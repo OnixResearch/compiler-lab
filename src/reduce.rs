@@ -1,0 +1,1062 @@
+use crate::lab::{self, CaseReport, Observation, Outcome, RunConfig};
+use anyhow::{Context, Result, ensure};
+use compiler_lab::{
+    case::{Case, Condition, Step},
+    process::{ProcessOutput, ProcessStatus},
+};
+use serde::Serialize;
+use std::{fs, path::Path};
+
+const GUARANTEE: &str = "A complete search reaches a local minimum for the listed transformations. Each accepted change restarts the search. No global minimum is claimed. An evaluation limit can stop the search before a local minimum.";
+const TRANSFORMATIONS: &str = "Contiguous input and step chunks at full, repeated half, and single sizes. Inputs retain one row. Constants decrease to zero, one, half, or one cleared bit. Branches become either scalar arm or a simpler condition. Loops become scalar steps or use a smaller limit.";
+const UNSUPPORTED: &str = "Reference failures, oracle disagreements, timeouts, invalid output, unavailable tools, unverified compilers, harness errors, and compiler failures without a verified panic diagnostic are not reduction targets. Signal exits lack a signal number in the process schema and are not reduction targets.";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct FailureIdentity {
+    backend: String,
+    phase: String,
+    outcome: Outcome,
+    exit_code: Option<i32>,
+    diagnostic: Option<String>,
+    references: Vec<String>,
+}
+
+fn reference_names(config: &RunConfig) -> Vec<String> {
+    let mut names = Vec::new();
+    if config.lane.includes_clif() {
+        names.push("clif-interpreter".to_owned());
+    }
+    if config.lane.includes_rust() {
+        names.push("rustc-O0".to_owned());
+    }
+    if config.lane.includes_wasm() {
+        names.push("wasm-cranelift".to_owned());
+    }
+    names
+}
+
+fn process(observation: &Observation) -> Option<&ProcessOutput> {
+    observation.process.as_ref().or_else(|| {
+        let run = observation.rust_run.as_ref()?;
+        if observation.phase == "build" {
+            Some(&run.build)
+        } else {
+            run.execution.as_ref()
+        }
+    })
+}
+
+fn compiler_verified(observation: &Observation) -> bool {
+    if observation.backend.starts_with("clif-") || observation.backend.starts_with("wasm-") {
+        observation.phase == "compile_and_execute" && observation.process.is_some()
+    } else {
+        observation
+            .rust_run
+            .as_ref()
+            .is_some_and(|run| run.backend_verified)
+    }
+}
+
+fn environment_diagnostic(text: &str) -> bool {
+    let text = text.to_ascii_lowercase();
+    [
+        "no such file or directory",
+        "no such command:",
+        "not installed",
+        "permission denied",
+        "operation not permitted",
+        "no space left",
+        "out of memory",
+        "memory allocation",
+        "cannot allocate memory",
+        "resource temporarily unavailable",
+        "failed to download",
+        "could not resolve host",
+        "failed to get",
+        "failed to connect",
+        "connection refused",
+        "dyld:",
+        "error while loading shared libraries",
+        "failed to load codegen backend",
+        "could not load codegen backend",
+        "incompatible rustc version",
+        "rustc version does not match",
+        "failed to load libgccjit",
+        "linking with",
+        "linker command failed",
+        "failed to run custom build command",
+    ]
+    .iter()
+    .any(|marker| text.contains(marker))
+}
+
+fn valid_report(case: &Case, config: &RunConfig, report: &CaseReport) -> bool {
+    report.seed == case.seed
+        && report.expected == case.expected()
+        && valid_observations(report, &reference_names(config))
+}
+
+fn valid_observations(report: &CaseReport, required_references: &[String]) -> bool {
+    if report.schema != 1 || report.expected.is_empty() || required_references.is_empty() {
+        return false;
+    }
+    for name in required_references {
+        let mut references = report
+            .observations
+            .iter()
+            .filter(|item| &item.backend == name);
+        let Some(reference) = references.next() else {
+            return false;
+        };
+        if references.next().is_some()
+            || reference.outcome != Outcome::Pass
+            || reference.values.as_deref() != Some(report.expected.as_slice())
+            || !compiler_verified(reference)
+            || process(reference).is_none_or(|output| output.status != ProcessStatus::Success)
+        {
+            return false;
+        }
+    }
+    !report.observations.iter().any(|item| {
+        matches!(
+            item.outcome,
+            Outcome::Unavailable
+                | Outcome::Unverified
+                | Outcome::HarnessError
+                | Outcome::StorageLimit
+        ) || environment_diagnostic(&item.note)
+            || process(item).is_some_and(|output| {
+                environment_diagnostic(&output.stderr) || environment_diagnostic(&output.stdout)
+            })
+    })
+}
+
+fn panic_diagnostic(text: &str) -> String {
+    let mut diagnostic = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        if let Some((thread, rest)) = line.split_once("' (")
+            && thread.starts_with("thread '")
+            && let Some((id, location)) = rest.split_once(") panicked at")
+            && !id.is_empty()
+            && id.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            diagnostic.push_str(thread);
+            diagnostic.push_str("' panicked at");
+            diagnostic.push_str(location);
+        } else {
+            diagnostic.push_str(line);
+        }
+    }
+    diagnostic
+}
+
+fn identity(observation: &Observation, references: &[String]) -> Option<FailureIdentity> {
+    if references.contains(&observation.backend) || !compiler_verified(observation) {
+        return None;
+    }
+    let output = process(observation)?;
+    let diagnostic = match observation.outcome {
+        Outcome::Mismatch if output.status == ProcessStatus::Success => None,
+        Outcome::ExecutionFailure | Outcome::CompilerFailure
+            if output.status == ProcessStatus::Failure && output.exit_code.is_some() =>
+        {
+            let text = output.stderr.trim();
+            if observation.outcome == Outcome::CompilerFailure
+                && !text.contains("internal compiler error")
+                && !text.contains("panicked at")
+            {
+                return None;
+            }
+            // Remove only the variable thread ID. Preserve the panic location and message.
+            Some(panic_diagnostic(text))
+        }
+        _ => return None,
+    };
+    if observation.outcome == Outcome::Mismatch
+        && observation.values.as_ref().is_none_or(Vec::is_empty)
+    {
+        return None;
+    }
+    Some(FailureIdentity {
+        backend: observation.backend.clone(),
+        phase: observation.phase.clone(),
+        outcome: observation.outcome,
+        exit_code: output.exit_code,
+        diagnostic,
+        references: references.to_vec(),
+    })
+}
+
+fn select_failure(case: &Case, config: &RunConfig, report: &CaseReport) -> Option<FailureIdentity> {
+    if !valid_report(case, config, report) {
+        return None;
+    }
+    select_observation(report, &reference_names(config))
+}
+
+fn select_observation(report: &CaseReport, references: &[String]) -> Option<FailureIdentity> {
+    report.observations.iter().find_map(|item| {
+        let failure = identity(item, references)?;
+        if failure.outcome == Outcome::Mismatch
+            && (item
+                .values
+                .as_ref()
+                .is_none_or(|values| values.len() != report.expected.len())
+                || item.values.as_deref() == Some(report.expected.as_slice()))
+        {
+            return None;
+        }
+        Some(failure)
+    })
+}
+
+pub(crate) fn supported(case: &Case, config: &RunConfig, report: &CaseReport) -> bool {
+    select_failure(case, config, report).is_some()
+}
+
+fn reproduces(
+    case: &Case,
+    config: &RunConfig,
+    report: &CaseReport,
+    target: &FailureIdentity,
+) -> bool {
+    valid_report(case, config, report)
+        && report.observations.iter().any(|item| {
+            identity(item, &target.references).as_ref() == Some(target)
+                && (item.outcome != Outcome::Mismatch
+                    || item.values.as_ref().is_some_and(|values| {
+                        values.len() == case.inputs.len() && *values != report.expected
+                    }))
+        })
+}
+
+#[derive(Serialize)]
+struct Attempt {
+    evaluation: u32,
+    transformation: String,
+    accepted: bool,
+    case: Case,
+    report: Option<CaseReport>,
+    error: Option<String>,
+}
+
+#[derive(Serialize)]
+struct ReductionReport {
+    schema: u32,
+    max_evaluations: u32,
+    evaluations: u32,
+    success: bool,
+    status: String,
+    failure: Option<FailureIdentity>,
+    local_minimum: bool,
+    guarantee: &'static str,
+    transformations: &'static str,
+    unsupported_failures: &'static str,
+    accepted_reductions: Vec<u32>,
+    attempts: Vec<Attempt>,
+    final_evaluation: Option<u32>,
+}
+
+impl ReductionReport {
+    fn new(max_evaluations: u32, failure: Option<FailureIdentity>) -> Self {
+        Self {
+            schema: 1,
+            max_evaluations,
+            evaluations: 0,
+            success: false,
+            status: "The original report has no supported compiler defect".to_owned(),
+            failure,
+            local_minimum: false,
+            guarantee: GUARANTEE,
+            transformations: TRANSFORMATIONS,
+            unsupported_failures: UNSUPPORTED,
+            accepted_reductions: Vec::new(),
+            attempts: Vec::new(),
+            final_evaluation: None,
+        }
+    }
+
+    fn attempt<F>(
+        &mut self,
+        case: &Case,
+        transformation: String,
+        config: &RunConfig,
+        target: &FailureIdentity,
+        evaluate: &mut F,
+    ) -> Result<bool>
+    where
+        F: FnMut(&Case) -> Result<CaseReport>,
+    {
+        ensure!(
+            self.evaluations < self.max_evaluations,
+            "The evaluation limit is exhausted"
+        );
+        self.evaluations += 1;
+        let (report, error) = match evaluate(case) {
+            Ok(report) => (Some(report), None),
+            Err(error) => (None, Some(format!("{error:#}"))),
+        };
+        let accepted = report
+            .as_ref()
+            .is_some_and(|report| reproduces(case, config, report, target));
+        self.attempts.push(Attempt {
+            evaluation: self.evaluations,
+            transformation,
+            accepted,
+            case: case.clone(),
+            report,
+            error,
+        });
+        Ok(accepted)
+    }
+}
+
+fn smaller_integers(value: u64) -> Vec<u64> {
+    let mut values = vec![0, 1, value / 2];
+    for bit in 0..64 {
+        if value & (1u64 << bit) != 0 {
+            values.push(value & !(1u64 << bit));
+        }
+    }
+    values.retain(|candidate| *candidate < value);
+    values.sort_unstable();
+    values.dedup();
+    values
+}
+
+// Return true when the visitor stops the search.
+fn neighbors<F>(case: &Case, mut visit: F) -> Result<bool>
+where
+    F: FnMut(Case, String) -> Result<bool>,
+{
+    for inputs in [true, false] {
+        let len = if inputs {
+            case.inputs.len()
+        } else {
+            case.steps.len()
+        };
+        let mut chunk = len;
+        while chunk != 0 {
+            if !inputs || chunk < len {
+                for start in 0..=len - chunk {
+                    let mut candidate = case.clone();
+                    if inputs {
+                        candidate.inputs.drain(start..start + chunk);
+                    } else {
+                        candidate.steps.drain(start..start + chunk);
+                    }
+                    let name = if inputs { "inputs" } else { "steps" };
+                    if visit(
+                        candidate,
+                        format!("Remove {name} {start}..{}", start + chunk),
+                    )? {
+                        return Ok(true);
+                    }
+                }
+            }
+            chunk = if chunk == 1 { 0 } else { chunk.div_ceil(2) };
+        }
+    }
+    for index in 0..case.inputs.len() {
+        for column in 0..2 {
+            for value in smaller_integers(case.inputs[index][column]) {
+                let mut candidate = case.clone();
+                candidate.inputs[index][column] = value;
+                if visit(
+                    candidate,
+                    format!("Reduce input {index} column {column} to {value}"),
+                )? {
+                    return Ok(true);
+                }
+            }
+        }
+    }
+    for (index, step) in case.steps.iter().enumerate() {
+        let immediate = match *step {
+            Step::Scalar { immediate, .. }
+            | Step::Branch { immediate, .. }
+            | Step::Loop { immediate, .. } => immediate,
+        };
+        for value in smaller_integers(immediate) {
+            let mut candidate = case.clone();
+            match &mut candidate.steps[index] {
+                Step::Scalar { immediate, .. }
+                | Step::Branch { immediate, .. }
+                | Step::Loop { immediate, .. } => *immediate = value,
+            }
+            if visit(
+                candidate,
+                format!("Reduce step {index} immediate to {value}"),
+            )? {
+                return Ok(true);
+            }
+        }
+        match *step {
+            Step::Scalar { .. } => {}
+            Step::Branch {
+                condition,
+                pivot,
+                then_op,
+                else_op,
+                immediate,
+            } => {
+                for (arm, op) in [then_op, else_op].into_iter().enumerate() {
+                    if arm == 1 && then_op == else_op {
+                        continue;
+                    }
+                    let mut candidate = case.clone();
+                    candidate.steps[index] = Step::Scalar { op, immediate };
+                    if visit(candidate, format!("Replace branch {index} with {op:?}"))? {
+                        return Ok(true);
+                    }
+                }
+                for value in smaller_integers(pivot) {
+                    let mut candidate = case.clone();
+                    if let Step::Branch { pivot, .. } = &mut candidate.steps[index] {
+                        *pivot = value;
+                    }
+                    if visit(candidate, format!("Reduce branch {index} pivot to {value}"))? {
+                        return Ok(true);
+                    }
+                }
+                for simpler in [Condition::Equal, Condition::UnsignedLess] {
+                    let rank = |value| match value {
+                        Condition::Equal => 0,
+                        Condition::UnsignedLess => 1,
+                        Condition::SignedLess => 2,
+                    };
+                    if rank(simpler) >= rank(condition) {
+                        continue;
+                    }
+                    let mut candidate = case.clone();
+                    if let Step::Branch { condition, .. } = &mut candidate.steps[index] {
+                        *condition = simpler;
+                    }
+                    if visit(
+                        candidate,
+                        format!("Reduce branch {index} condition to {simpler:?}"),
+                    )? {
+                        return Ok(true);
+                    }
+                }
+            }
+            Step::Loop {
+                limit,
+                op,
+                immediate,
+            } => {
+                let mut candidate = case.clone();
+                candidate.steps[index] = Step::Scalar { op, immediate };
+                if visit(
+                    candidate,
+                    format!("Replace loop {index} with a scalar step"),
+                )? {
+                    return Ok(true);
+                }
+                for value in 0..limit {
+                    let mut candidate = case.clone();
+                    if let Step::Loop { limit, .. } = &mut candidate.steps[index] {
+                        *limit = value;
+                    }
+                    if visit(candidate, format!("Reduce loop {index} limit to {value}"))? {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+    }
+    Ok(false)
+}
+
+fn reduce_with<F>(
+    original: &Case,
+    config: &RunConfig,
+    saved: &CaseReport,
+    max_evaluations: u32,
+    mut evaluate: F,
+) -> Result<(Case, ReductionReport)>
+where
+    F: FnMut(&Case) -> Result<CaseReport>,
+{
+    ensure!(
+        max_evaluations != 0,
+        "The evaluation limit must be positive"
+    );
+    let failure = select_failure(original, config, saved);
+    let mut evidence = ReductionReport::new(max_evaluations, failure.clone());
+    let mut current = original.clone();
+    let Some(target) = failure else {
+        return Ok((current, evidence));
+    };
+    if !evidence.attempt(
+        &current,
+        "Reproduce the original failure".to_owned(),
+        config,
+        &target,
+        &mut evaluate,
+    )? {
+        evidence.status = "The original failure does not reproduce".to_owned();
+        evidence.final_evaluation = Some(evidence.evaluations);
+        return Ok((current, evidence));
+    }
+    if max_evaluations > 1 {
+        loop {
+            let mut accepted = None;
+            let mut limited = false;
+            let stopped = neighbors(&current, |candidate, transformation| {
+                // Reserve one evaluation for the final reproduction.
+                if evidence.evaluations >= max_evaluations - 1 {
+                    limited = true;
+                    return Ok(true);
+                }
+                if evidence.attempt(&candidate, transformation, config, &target, &mut evaluate)? {
+                    evidence.accepted_reductions.push(evidence.evaluations);
+                    accepted = Some(candidate);
+                    return Ok(true);
+                }
+                Ok(false)
+            })?;
+            if let Some(candidate) = accepted {
+                current = candidate;
+            } else {
+                evidence.local_minimum = !stopped && !limited;
+                break;
+            }
+        }
+        evidence.success = evidence.attempt(
+            &current,
+            "Reproduce the final failure".to_owned(),
+            config,
+            &target,
+            &mut evaluate,
+        )?;
+    } else {
+        evidence.success = true;
+    }
+    evidence.final_evaluation = Some(evidence.evaluations);
+    evidence.status = if !evidence.success {
+        "The final failure does not reproduce"
+    } else if evidence.local_minimum {
+        "The final failure reproduces at a local minimum"
+    } else {
+        "The final failure reproduces. The evaluation limit prevents a local-minimum guarantee"
+    }
+    .to_owned();
+    Ok((current, evidence))
+}
+
+/// Reduce a saved failure and preserve the original and final replay bundles.
+pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
+    ensure!(
+        max_evaluations != 0,
+        "The evaluation limit must be positive"
+    );
+    let case_bytes = fs::read(bundle.join("case.json")).context("Read the saved case")?;
+    let config_bytes =
+        fs::read(bundle.join("config.json")).context("Read the saved configuration")?;
+    let report_bytes = fs::read(bundle.join("report.json")).context("Read the saved report")?;
+    let case: Case = serde_json::from_slice(&case_bytes).context("Read the case schema")?;
+    let config: RunConfig =
+        serde_json::from_slice(&config_bytes).context("Read the configuration schema")?;
+    let saved: CaseReport =
+        serde_json::from_slice(&report_bytes).context("Read the report schema")?;
+    case.validate()?;
+    config.validate()?;
+    lab::reserve_directory(out)?;
+    let out = fs::canonicalize(out)?;
+    let original = out.join("original");
+    fs::create_dir(&original)?;
+    fs::write(original.join("case.json"), case_bytes)?;
+    fs::write(original.join("config.json"), config_bytes)?;
+    fs::write(original.join("report.json"), report_bytes)?;
+    for name in ["case.rs", "case.clif"] {
+        let source = bundle.join(name);
+        if source.is_file() {
+            fs::copy(source, original.join(name))?;
+        }
+    }
+    let work = out.join("work");
+    fs::create_dir(&work)?;
+    let mut rust = None;
+    let (final_case, evidence) =
+        reduce_with(&case, &config, &saved, max_evaluations, |candidate| {
+            lab::evaluate(candidate, &config, &work, &mut rust)
+        })?;
+    let final_report = evidence
+        .final_evaluation
+        .and_then(|evaluation| {
+            evidence
+                .attempts
+                .iter()
+                .find(|attempt| attempt.evaluation == evaluation)
+        })
+        .and_then(|attempt| attempt.report.as_ref());
+    lab::save_bundle(&out, &final_case, &config, final_report)?;
+    lab::write_json(&out.join("reduction.json"), &evidence)?;
+    println!("{}", evidence.status);
+    println!(
+        "Inputs: {} -> {}",
+        case.inputs.len(),
+        final_case.inputs.len()
+    );
+    println!("Steps: {} -> {}", case.steps.len(), final_case.steps.len());
+    println!(
+        "Evaluations: {} / {}",
+        evidence.evaluations, max_evaluations
+    );
+    println!("Report: {}", out.join("reduction.json").display());
+    Ok(evidence.success)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lab::Lane;
+    use compiler_lab::case::{Op, SCHEMA};
+
+    fn case() -> Case {
+        Case {
+            schema: SCHEMA,
+            seed: 31,
+            inputs: vec![[14, 12], [9, 7], [2, 8]],
+            steps: vec![
+                Step::Scalar {
+                    op: Op::Add,
+                    immediate: 8,
+                },
+                Step::Loop {
+                    limit: 5,
+                    op: Op::Xor,
+                    immediate: 13,
+                },
+                Step::Branch {
+                    condition: Condition::SignedLess,
+                    pivot: 6,
+                    then_op: Op::Add,
+                    else_op: Op::Sub,
+                    immediate: 11,
+                },
+                Step::Scalar {
+                    op: Op::Mul,
+                    immediate: 3,
+                },
+            ],
+        }
+    }
+
+    fn observation(backend: &str, values: Vec<u64>, outcome: Outcome) -> Observation {
+        Observation {
+            backend: backend.to_owned(),
+            phase: "compile_and_execute".to_owned(),
+            outcome,
+            values: Some(values.clone()),
+            note: String::new(),
+            process: Some(ProcessOutput {
+                status: ProcessStatus::Success,
+                exit_code: Some(0),
+                stdout: serde_json::to_string(&values).unwrap(),
+                stderr: String::new(),
+                elapsed_ms: 0,
+            }),
+            rust_run: None,
+        }
+    }
+
+    fn report(case: &Case, defect: bool) -> CaseReport {
+        let expected = case.expected();
+        let mut values = expected.clone();
+        if defect {
+            values[0] ^= 1;
+        }
+        CaseReport {
+            schema: 1,
+            seed: case.seed,
+            expected: expected.clone(),
+            observations: vec![
+                observation("clif-interpreter", expected, Outcome::Pass),
+                observation(
+                    "clif-speed",
+                    values,
+                    if defect {
+                        Outcome::Mismatch
+                    } else {
+                        Outcome::Pass
+                    },
+                ),
+            ],
+        }
+    }
+
+    fn arithmetic_defect(case: &Case) -> bool {
+        case.inputs.iter().any(|input| input[0] == 9)
+            && case.steps.iter().any(|step| {
+                matches!(
+                    step,
+                    Step::Scalar {
+                        op: Op::Mul,
+                        immediate: 3
+                    }
+                )
+            })
+    }
+
+    #[test]
+    fn reduction_preserves_the_defect_and_reaches_a_deterministic_local_minimum() {
+        let original = case();
+        let config = RunConfig::default();
+        let saved = report(&original, true);
+        let evaluate = |candidate: &Case| Ok(report(candidate, arithmetic_defect(candidate)));
+        let (reduced, evidence) = reduce_with(&original, &config, &saved, 2_000, evaluate).unwrap();
+        assert!(evidence.success);
+        assert!(evidence.local_minimum);
+        assert_eq!(reduced.inputs, vec![[9, 0]]);
+        assert_eq!(reduced.steps.len(), 1);
+        assert!(matches!(
+            reduced.steps[0],
+            Step::Scalar {
+                op: Op::Mul,
+                immediate: 3
+            }
+        ));
+        assert!(!evidence.accepted_reductions.is_empty());
+        let (_, repeated) = reduce_with(&original, &config, &saved, 2_000, evaluate).unwrap();
+        assert_eq!(
+            serde_json::to_value(&evidence).unwrap(),
+            serde_json::to_value(&repeated).unwrap()
+        );
+        assert_eq!(original.inputs.len(), 3);
+        assert_eq!(original.steps.len(), 4);
+    }
+
+    #[test]
+    fn a_passing_saved_case_does_not_start_reduction() {
+        let original = case();
+        let saved = report(&original, false);
+        let (_, evidence) = reduce_with(&original, &RunConfig::default(), &saved, 50, |_| {
+            panic!("A passing case cannot need evaluation")
+        })
+        .unwrap();
+        assert!(!evidence.success);
+        assert_eq!(evidence.evaluations, 0);
+    }
+
+    #[test]
+    fn a_changed_failure_type_cannot_replace_a_mismatch() {
+        let original = case();
+        let saved = report(&original, true);
+        let (_, evidence) =
+            reduce_with(&original, &RunConfig::default(), &saved, 50, |candidate| {
+                let mut changed = report(candidate, true);
+                let failure = &mut changed.observations[1];
+                failure.outcome = Outcome::CompilerFailure;
+                failure.values = None;
+                let output = failure.process.as_mut().unwrap();
+                output.status = ProcessStatus::Failure;
+                output.exit_code = Some(101);
+                output.stderr = "thread 'main' panicked at compiler invariant".to_owned();
+                Ok(changed)
+            })
+            .unwrap();
+        assert!(!evidence.success);
+        assert_eq!(evidence.evaluations, 1);
+        assert!(evidence.accepted_reductions.is_empty());
+    }
+
+    #[test]
+    fn a_reference_with_wrong_values_cannot_validate_a_mismatch() {
+        let original = case();
+        let saved = report(&original, true);
+        for disagreement in [false, true] {
+            let (_, evidence) =
+                reduce_with(&original, &RunConfig::default(), &saved, 50, |candidate| {
+                    let mut changed = report(candidate, true);
+                    changed.observations[0].values.as_mut().unwrap()[0] ^= 2;
+                    if disagreement {
+                        changed.observations[0].outcome = Outcome::OracleDisagreement;
+                    }
+                    Ok(changed)
+                })
+                .unwrap();
+            assert!(!evidence.success);
+            assert_eq!(evidence.evaluations, 1);
+        }
+    }
+
+    #[test]
+    fn a_missing_reference_cannot_validate_a_mismatch() {
+        let original = case();
+        let saved = report(&original, true);
+        let (_, evidence) =
+            reduce_with(&original, &RunConfig::default(), &saved, 50, |candidate| {
+                let mut changed = report(candidate, true);
+                changed.observations.remove(0);
+                Ok(changed)
+            })
+            .unwrap();
+        assert!(!evidence.success);
+        assert_eq!(evidence.evaluations, 1);
+    }
+
+    #[test]
+    fn an_absent_or_unverified_compiler_cannot_receive_success() {
+        let original = case();
+        let saved = report(&original, true);
+        for outcome in [
+            Outcome::Unavailable,
+            Outcome::Unverified,
+            Outcome::HarnessError,
+        ] {
+            let (_, evidence) =
+                reduce_with(&original, &RunConfig::default(), &saved, 50, |candidate| {
+                    let mut changed = report(candidate, true);
+                    changed.observations[1].outcome = outcome;
+                    Ok(changed)
+                })
+                .unwrap();
+            assert!(!evidence.success);
+        }
+    }
+
+    #[test]
+    fn environment_diagnostics_cannot_be_compiler_defects() {
+        let original = case();
+        let mut saved = report(&original, true);
+        let failure = &mut saved.observations[1];
+        failure.outcome = Outcome::CompilerFailure;
+        let output = failure.process.as_mut().unwrap();
+        output.status = ProcessStatus::Failure;
+        output.exit_code = Some(101);
+        output.stderr = "thread 'main' panicked at no space left on device".to_owned();
+        assert!(select_failure(&original, &RunConfig::default(), &saved).is_none());
+    }
+
+    #[test]
+    fn panic_identity_preserves_the_exit_and_diagnostic() {
+        let original = case();
+        let config = RunConfig::default();
+        let mut saved = report(&original, true);
+        let failure = &mut saved.observations[1];
+        failure.outcome = Outcome::CompilerFailure;
+        failure.values = None;
+        let output = failure.process.as_mut().unwrap();
+        output.status = ProcessStatus::Failure;
+        output.exit_code = Some(101);
+        output.stderr = "thread 'main' panicked at integer invariant".to_owned();
+        let target = select_failure(&original, &config, &saved).unwrap();
+        assert!(reproduces(&original, &config, &saved, &target));
+        saved.observations[1].process.as_mut().unwrap().stderr =
+            "thread 'main' panicked at another invariant".to_owned();
+        assert!(!reproduces(&original, &config, &saved, &target));
+        saved.observations[1].process.as_mut().unwrap().stderr =
+            "thread 'main' panicked at integer invariant".to_owned();
+        saved.observations[1].process.as_mut().unwrap().exit_code = Some(1);
+        assert!(!reproduces(&original, &config, &saved, &target));
+    }
+
+    #[test]
+    fn a_final_reproduction_failure_cannot_receive_success() {
+        let original = case();
+        let saved = report(&original, true);
+        let mut calls = 0;
+        let (_, evidence) = reduce_with(&original, &RunConfig::default(), &saved, 3, |candidate| {
+            calls += 1;
+            Ok(report(candidate, calls < 3))
+        })
+        .unwrap();
+        assert!(!evidence.success);
+        assert_eq!(evidence.evaluations, 3);
+        assert_eq!(evidence.accepted_reductions, vec![2]);
+        assert_eq!(evidence.final_evaluation, Some(3));
+    }
+
+    #[test]
+    fn the_evaluation_limit_includes_initial_and_final_reproduction() {
+        let original = case();
+        let saved = report(&original, true);
+        for limit in [1, 2, 3, 9] {
+            let mut calls = 0;
+            let (_, evidence) = reduce_with(
+                &original,
+                &RunConfig::default(),
+                &saved,
+                limit,
+                |candidate| {
+                    calls += 1;
+                    Ok(report(candidate, true))
+                },
+            )
+            .unwrap();
+            assert!(evidence.success);
+            assert_eq!(evidence.evaluations, calls);
+            assert!(calls <= limit);
+            assert_eq!(evidence.local_minimum, limit == 9);
+        }
+    }
+
+    #[test]
+    fn structural_reductions_include_equal_branch_arms_and_loop_limits() {
+        let mut original = case();
+        original.inputs = vec![[0, 0]];
+        original.steps = vec![Step::Branch {
+            condition: Condition::Equal,
+            pivot: 0,
+            then_op: Op::Mul,
+            else_op: Op::Mul,
+            immediate: 0,
+        }];
+        let mut scalar_seen = false;
+        neighbors(&original, |candidate, _| {
+            scalar_seen |= matches!(
+                candidate.steps.as_slice(),
+                [Step::Scalar {
+                    op: Op::Mul,
+                    immediate: 0
+                }]
+            );
+            Ok(false)
+        })
+        .unwrap();
+        assert!(scalar_seen);
+        original.steps = vec![Step::Loop {
+            limit: 4,
+            op: Op::Mul,
+            immediate: 0,
+        }];
+        let mut limits = Vec::new();
+        neighbors(&original, |candidate, _| {
+            if let [Step::Loop { limit, .. }] = candidate.steps.as_slice() {
+                limits.push(*limit);
+            }
+            Ok(false)
+        })
+        .unwrap();
+        assert_eq!(limits, vec![0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn compiler_and_phase_changes_cannot_preserve_the_failure() {
+        let original = case();
+        let config = RunConfig::default();
+        let saved = report(&original, true);
+        let target = select_failure(&original, &config, &saved).unwrap();
+        let mut changed = report(&original, true);
+        changed.observations[1].backend = "clif-none".to_owned();
+        assert!(!reproduces(&original, &config, &changed, &target));
+        changed.observations[1].backend = "clif-speed".to_owned();
+        changed.observations[1].phase = "execute".to_owned();
+        assert!(!reproduces(&original, &config, &changed, &target));
+    }
+
+    #[test]
+    fn a_rust_mismatch_needs_verified_reference_and_candidate_compilers() {
+        use compiler_lab::rust_backend::RustRun;
+
+        let original = case();
+        let config = RunConfig {
+            lane: Lane::Rust,
+            ..RunConfig::default()
+        };
+        let mut saved = report(&original, true);
+        for (index, name) in ["rustc-O0", "rustc-O2"].into_iter().enumerate() {
+            let item = &mut saved.observations[index];
+            let output = item.process.take().unwrap();
+            item.backend = name.to_owned();
+            item.phase = "execute".to_owned();
+            item.rust_run = Some(RustRun {
+                build: ProcessOutput {
+                    status: ProcessStatus::Success,
+                    exit_code: Some(0),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                    elapsed_ms: 0,
+                },
+                execution: Some(output),
+                backend_verified: true,
+                evidence: String::new(),
+            });
+        }
+        assert!(select_failure(&original, &config, &saved).is_some());
+        saved.observations[1]
+            .rust_run
+            .as_mut()
+            .unwrap()
+            .backend_verified = false;
+        assert!(select_failure(&original, &config, &saved).is_none());
+        saved.observations[1]
+            .rust_run
+            .as_mut()
+            .unwrap()
+            .backend_verified = true;
+        saved.observations[0]
+            .rust_run
+            .as_mut()
+            .unwrap()
+            .backend_verified = false;
+        assert!(select_failure(&original, &config, &saved).is_none());
+    }
+
+    #[test]
+    fn eligibility_requires_a_defect_and_valid_references() {
+        let original = case();
+        let config = RunConfig::default();
+        let mut saved = report(&original, true);
+        assert!(supported(&original, &config, &saved));
+        assert!(!supported(&original, &config, &report(&original, false)));
+        saved.observations[0].values.as_mut().unwrap()[0] ^= 2;
+        assert!(!supported(&original, &config, &saved));
+        saved = report(&original, true);
+        saved.observations[1].outcome = Outcome::Unavailable;
+        assert!(!supported(&original, &config, &saved));
+        saved = report(&original, true);
+        saved.observations[1].outcome = Outcome::CompilerFailure;
+        let output = saved.observations[1].process.as_mut().unwrap();
+        output.status = ProcessStatus::Failure;
+        output.exit_code = None;
+        output.stderr =
+            "thread 'main' panicked at src/engine.rs:12:3:\ninteger invariant".to_owned();
+        assert!(!supported(&original, &config, &saved));
+    }
+
+    #[test]
+    fn panic_thread_ids_can_change_but_locations_and_messages_cannot() {
+        let original = case();
+        let config = RunConfig::default();
+        let mut saved = report(&original, true);
+        saved.observations[1].outcome = Outcome::CompilerFailure;
+        saved.observations[1].values = None;
+        let output = saved.observations[1].process.as_mut().unwrap();
+        output.status = ProcessStatus::Failure;
+        output.exit_code = Some(101);
+        output.stderr =
+            "thread 'main' (123) panicked at src/engine.rs:12:3:\ninteger invariant".to_owned();
+        let target = select_failure(&original, &config, &saved).unwrap();
+        saved.observations[1].process.as_mut().unwrap().stderr =
+            "thread 'main' (456) panicked at src/engine.rs:12:3:\ninteger invariant".to_owned();
+        assert!(reproduces(&original, &config, &saved, &target));
+        saved.observations[1].process.as_mut().unwrap().stderr =
+            "thread 'main' (456) panicked at src/engine.rs:13:3:\ninteger invariant".to_owned();
+        assert!(!reproduces(&original, &config, &saved, &target));
+        saved.observations[1].process.as_mut().unwrap().stderr =
+            "thread 'main' (456) panicked at src/engine.rs:12:3:\nanother invariant".to_owned();
+        assert!(!reproduces(&original, &config, &saved, &target));
+    }
+
+    #[test]
+    fn storage_stops_cannot_replace_or_validate_a_compiler_defect() {
+        let original = case();
+        let config = RunConfig::default();
+        let mut saved = report(&original, true);
+        let target = select_failure(&original, &config, &saved).unwrap();
+        saved.observations[1].outcome = Outcome::StorageLimit;
+        saved.observations[1].process.as_mut().unwrap().status = ProcessStatus::StorageLimit;
+        assert!(!supported(&original, &config, &saved));
+        assert!(!reproduces(&original, &config, &saved, &target));
+
+        let mut saved = report(&original, true);
+        let mut stopped = observation("clif-none", Vec::new(), Outcome::StorageLimit);
+        stopped.process.as_mut().unwrap().status = ProcessStatus::StorageLimit;
+        saved.observations.push(stopped);
+        assert!(!supported(&original, &config, &saved));
+        assert!(!reproduces(&original, &config, &saved, &target));
+    }
+}

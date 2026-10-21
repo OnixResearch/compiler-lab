@@ -1,0 +1,486 @@
+use crate::{
+    coverage::{FeedbackTiming, InstrumentedCompiler, is_storage_stop},
+    coverage_cache::{CacheReport, CacheSettings, PreparationTiming},
+    lab, reduce,
+};
+use anyhow::{Context, Result, ensure};
+use compiler_lab::{
+    case::{self, Case},
+    coverage_map::HitSet,
+    coverage_runtime::CounterTimings,
+    process::{ProcessOutput, ProcessStatus, run_command_with_budget},
+    storage::{StorageBudget, StorageLimits, StorageUsage, remove_owned_tree},
+};
+use serde::Serialize;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    time::{Duration, Instant},
+};
+
+#[derive(Serialize)]
+pub struct Settings {
+    pub cases: u32,
+    pub seed: u64,
+    pub size: usize,
+    pub timeout_ms: u64,
+    pub max_reduction_evaluations: u32,
+    pub storage_limits: StorageLimits,
+    pub cache: CacheSettings,
+}
+
+#[derive(Serialize)]
+struct Config<'a> {
+    schema: u32,
+    manifest: &'a Path,
+    metric: &'static str,
+    settings: &'a Settings,
+    compiler: &'static str,
+    host_os: &'static str,
+    host_arch: &'static str,
+}
+
+struct CorpusCase {
+    index: u32,
+    case: Case,
+}
+
+#[derive(Serialize)]
+struct Trial {
+    index: u32,
+    seed: u64,
+    parent: Option<u32>,
+    passed: bool,
+    retained: bool,
+    new_region_entries: usize,
+    total_region_entries: usize,
+    bundle: Option<PathBuf>,
+    failure: Option<PathBuf>,
+    coverage_error: Option<String>,
+    report_error: Option<String>,
+    reduction: Option<ProcessOutput>,
+    artifacts_removed: bool,
+    timing: TrialTiming,
+}
+
+#[derive(Default, Serialize)]
+struct Report {
+    schema: u32,
+    requested_cases: u32,
+    completed_cases: u32,
+    passed_cases: u32,
+    failed_cases: u32,
+    coverage_failures: u32,
+    baseline_region_entries: usize,
+    covered_region_entries: usize,
+    corpus_size: usize,
+    complete: bool,
+    passed: bool,
+    storage_limits: StorageLimits,
+    storage_usage: Option<StorageUsage>,
+    storage_limited: bool,
+    stop_reason: Option<String>,
+    results: Vec<Trial>,
+    build_cache: Option<CacheReport>,
+    preparation: Option<PreparationTiming>,
+    timing: CampaignTiming,
+}
+
+#[derive(Default, Serialize)]
+struct TrialTiming {
+    generation_ns: u64,
+    replay_ns: u64,
+    feedback: Option<FeedbackTiming>,
+    report_ns: u64,
+    total_ns: u64,
+}
+
+#[derive(Default, Serialize)]
+struct CampaignTiming {
+    total_ns: u64,
+    generation_ns: u64,
+    replay_ns: u64,
+    decode_ns: u64,
+    evaluate_ns: u64,
+    feedback_write_ns: u64,
+    report_ns: u64,
+    counters: CounterTimings,
+}
+
+impl CampaignTiming {
+    fn record(&mut self, timing: &TrialTiming) {
+        self.generation_ns += timing.generation_ns;
+        self.replay_ns += timing.replay_ns;
+        self.report_ns += timing.report_ns;
+        if let Some(feedback) = &timing.feedback {
+            self.decode_ns += feedback.decode_ns;
+            self.evaluate_ns += feedback.evaluate_ns;
+            self.feedback_write_ns += feedback.write_ns;
+            let counters = &feedback.counters;
+            self.counters.worker_engine_ns += counters.worker_engine_ns;
+            self.counters.worker_capture_ns += counters.worker_capture_ns;
+            self.counters.worker_encode_ns += counters.worker_encode_ns;
+            self.counters.worker_decode_ns += counters.worker_decode_ns;
+            self.counters.merge_ns += counters.merge_ns;
+            self.counters.parent_capture_ns += counters.parent_capture_ns;
+            self.counters.parent_encode_ns += counters.parent_encode_ns;
+            self.counters.worker_payload_bytes += counters.worker_payload_bytes;
+        }
+    }
+}
+
+fn elapsed_ns(started: Instant) -> u64 {
+    started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
+}
+
+fn copy_bundle(source: &Path, destination: &Path) -> Result<()> {
+    fs::create_dir(destination)?;
+    for name in [
+        "case.json",
+        "config.json",
+        "case.rs",
+        "case.clif",
+        "case.wasm",
+        "report.json",
+    ] {
+        let path = source.join(name);
+        if path.is_file() {
+            fs::copy(path, destination.join(name))?;
+        }
+    }
+    Ok(())
+}
+
+pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
+    let started = Instant::now();
+    ensure!(
+        (1..=100_000).contains(&settings.cases),
+        "Invalid guided case count"
+    );
+    ensure!(
+        (3..=case::MAX_STEPS).contains(&settings.size),
+        "Invalid guided case size"
+    );
+    ensure!(
+        (1..=3_600_000).contains(&settings.timeout_ms),
+        "Invalid process timeout"
+    );
+    ensure!(
+        settings.max_reduction_evaluations > 0,
+        "The reduction limit must be positive"
+    );
+    let manifest = manifest.canonicalize().context("Find the lab manifest")?;
+    lab::reserve_directory(out)?;
+    let out = out.canonicalize()?;
+    let budget = StorageBudget::new(&out, settings.storage_limits)?;
+    for name in ["instrumentation", "trials", "corpus", "failures"] {
+        fs::create_dir(out.join(name))?;
+    }
+    lab::write_json(
+        &out.join("config.json"),
+        &Config {
+            schema: 4,
+            manifest: &manifest,
+            metric: "executed cranelift-codegen source region entries",
+            settings: &settings,
+            compiler: cranelift_codegen::VERSION,
+            host_os: std::env::consts::OS,
+            host_arch: std::env::consts::ARCH,
+        },
+    )?;
+    let config = lab::RunConfig {
+        timeout_ms: settings.timeout_ms,
+        ..Default::default()
+    };
+    let timeout = Duration::from_millis(settings.timeout_ms)
+        .saturating_mul(5)
+        .saturating_add(Duration::from_secs(5));
+    let mut corpus = Vec::<CorpusCase>::new();
+    let mut coverage = HitSet::default();
+    let mut compiler = None;
+    let mut report = Report {
+        schema: 4,
+        requested_cases: settings.cases,
+        storage_limits: settings.storage_limits,
+        results: Vec::with_capacity(settings.cases as usize),
+        ..Default::default()
+    };
+    lab::write_json(&out.join("guided.json"), &report)?;
+    let campaign = (|| -> Result<()> {
+        budget.check()?;
+        compiler = Some(InstrumentedCompiler::prepare(
+            &manifest,
+            &out.join("instrumentation"),
+            &budget,
+            &settings.cache,
+        )?);
+        let compiler = compiler
+            .as_ref()
+            .context("The instrumented compiler is absent")?;
+        report.build_cache = Some(compiler.cache.clone());
+        report.preparation = Some(compiler.preparation.clone());
+        for index in 0..settings.cases {
+            budget.check()?;
+            let trial_started = Instant::now();
+            let generation_started = Instant::now();
+            let seed = settings.seed.wrapping_add(u64::from(index));
+            let (case, parent) = if index % 4 != 0 && !corpus.is_empty() {
+                let parent = &corpus[(index as usize - 1) % corpus.len()];
+                (case::mutate(&parent.case, seed)?, Some(parent.index))
+            } else {
+                (case::generate(seed, settings.size), None)
+            };
+            let name = format!("case-{index:06}");
+            let trial = out.join("trials").join(&name);
+            fs::create_dir(&trial)?;
+            let input = trial.join("input");
+            fs::create_dir(&input)?;
+            lab::save_bundle(&input, &case, &config, None)?;
+            let generation_ns = elapsed_ns(generation_started);
+            let result_path = trial.join("result");
+            let mut command = Command::new(&compiler.binary);
+            command
+                .arg("replay")
+                .arg(&input)
+                .arg("--out")
+                .arg(&result_path)
+                .arg("--collect-counters")
+                .env("LLVM_PROFILE_FILE", "/dev/null");
+            let replay_started = Instant::now();
+            let mut execution = run_command_with_budget(&mut command, timeout, &budget)?;
+            let replay_ns = elapsed_ns(replay_started);
+            let observed = compiler.measure(&mut execution, &trial.join("feedback.bin"), &budget);
+            let feedback = observed
+                .as_ref()
+                .ok()
+                .map(|observed| observed.timing.clone());
+            let report_started = Instant::now();
+            lab::write_json(&trial.join("execution.json"), &execution)?;
+            let result = (|| -> Result<lab::CaseReport> {
+                let bytes = fs::read(result_path.join("report.json"))
+                    .context("Read the case replay report")?;
+                serde_json::from_slice(&bytes).context("Decode the case replay report")
+            })();
+            let (result, report_error) = match result {
+                Ok(result) => (Some(result), None),
+                Err(error) => (None, Some(format!("{error:#}"))),
+            };
+            let report_ns = elapsed_ns(report_started);
+            let passed = execution.status == ProcessStatus::Success
+                && result.as_ref().is_some_and(lab::CaseReport::passed);
+            let mut record = Trial {
+                index,
+                seed,
+                parent,
+                passed,
+                retained: false,
+                new_region_entries: 0,
+                total_region_entries: coverage.count(),
+                bundle: None,
+                failure: None,
+                coverage_error: None,
+                report_error,
+                reduction: None,
+                artifacts_removed: false,
+                timing: TrialTiming {
+                    generation_ns,
+                    replay_ns,
+                    feedback,
+                    report_ns,
+                    total_ns: 0,
+                },
+            };
+            if execution.status == ProcessStatus::StorageLimit {
+                report.storage_limited = true;
+                report.stop_reason = Some(execution.stderr.clone());
+            }
+            if passed {
+                report.passed_cases += 1;
+            } else if !report.storage_limited {
+                report.failed_cases += 1;
+            }
+            if !passed {
+                let failure = preserve_failure(
+                    &out,
+                    &name,
+                    &input,
+                    &result_path,
+                    result.is_some(),
+                    &execution,
+                )?;
+                record.bundle = Some(failure.clone());
+                if !report.storage_limited
+                    && result
+                        .as_ref()
+                        .is_some_and(|result| reduce::supported(&case, &config, result))
+                {
+                    let mut command = Command::new(&compiler.binary);
+                    command
+                        .arg("reduce")
+                        .arg(&failure)
+                        .arg("--out")
+                        .arg(failure.join("reduced"))
+                        .arg("--max-evaluations")
+                        .arg(settings.max_reduction_evaluations.to_string())
+                        .env("LLVM_PROFILE_FILE", "/dev/null");
+                    let reduction = run_command_with_budget(
+                        &mut command,
+                        timeout
+                            .saturating_mul(settings.max_reduction_evaluations)
+                            .saturating_add(Duration::from_secs(10)),
+                        &budget,
+                    )?;
+                    lab::write_json(&failure.join("reduction-command.json"), &reduction)?;
+                    if reduction.status == ProcessStatus::StorageLimit {
+                        report.storage_limited = true;
+                        report.stop_reason = Some(reduction.stderr.clone());
+                    }
+                    record.reduction = Some(reduction);
+                }
+                record.failure = Some(failure);
+            }
+            if !report.storage_limited {
+                match observed {
+                    Ok(observed) if passed => {
+                        let new = observed.hits.difference(&coverage)?;
+                        record.new_region_entries = new.count();
+                        if record.new_region_entries > 0 {
+                            if corpus.is_empty() {
+                                report.baseline_region_entries = record.new_region_entries;
+                            }
+                            let retained = out.join("corpus").join(&name);
+                            copy_bundle(&result_path, &retained)?;
+                            lab::write_json(
+                                &retained.join("new-region-entries.json"),
+                                &serde_json::json!({"entries": compiler.mapping.entries(&new)?}),
+                            )?;
+                            fs::copy(
+                                trial.join("execution.json"),
+                                retained.join("execution.json"),
+                            )?;
+                            fs::copy(trial.join("feedback.bin"), retained.join("feedback.bin"))?;
+                            record.bundle = Some(retained);
+                            coverage.extend(new)?;
+                            record.retained = true;
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(error) => {
+                        if is_storage_stop(&error) {
+                            report.storage_limited = true;
+                            report.stop_reason = Some(format!("{error:#}"));
+                        }
+                        record.coverage_error = Some(format!("{error:#}"));
+                        report.coverage_failures += 1;
+                    }
+                }
+            }
+            if passed && record.coverage_error.is_none() && !report.storage_limited {
+                remove_owned_tree(&out, &trial)?;
+                record.artifacts_removed = true;
+            } else if record.failure.is_none() {
+                let failure = preserve_failure(
+                    &out,
+                    &name,
+                    &input,
+                    &result_path,
+                    result.is_some(),
+                    &execution,
+                )?;
+                if let Some(error) = &record.coverage_error {
+                    fs::write(failure.join("coverage-error.txt"), error)?;
+                }
+                record.bundle = Some(failure.clone());
+                record.failure = Some(failure);
+            }
+            record.total_region_entries = coverage.count();
+            if record.retained {
+                corpus.push(CorpusCase { index, case });
+            }
+            let status = if report.storage_limited {
+                "storage limit"
+            } else if record.coverage_error.is_some() {
+                "coverage failure"
+            } else if passed {
+                "pass"
+            } else {
+                "failure"
+            };
+            if let Some(error) = &record.coverage_error {
+                eprintln!("case {} coverage: {error}", index + 1);
+            }
+            println!(
+                "case {}: {}, {} new region entries, {} retained cases",
+                index + 1,
+                status,
+                record.new_region_entries,
+                corpus.len()
+            );
+            report.completed_cases += 1;
+            report.covered_region_entries = coverage.count();
+            report.corpus_size = corpus.len();
+            record.timing.total_ns = elapsed_ns(trial_started);
+            report.timing.record(&record.timing);
+            report.results.push(record);
+            report.storage_usage = Some(budget.usage()?);
+            report.timing.total_ns = elapsed_ns(started);
+            let report_started = Instant::now();
+            lab::write_json(&out.join("guided.json"), &report)?;
+            report.timing.report_ns += elapsed_ns(report_started);
+            if report.storage_limited {
+                break;
+            }
+        }
+        budget.check()?;
+        Ok(())
+    })();
+    if let Err(error) = campaign {
+        report.storage_limited |= is_storage_stop(&error);
+        report.stop_reason = Some(format!("{error:#}"));
+        eprintln!("{error:#}");
+    }
+    match budget.usage() {
+        Ok(usage) => report.storage_usage = Some(usage),
+        Err(error) => {
+            report.stop_reason = Some(format!("Storage accounting failed: {error:#}"));
+            eprintln!("{error:#}");
+        }
+    }
+    report.complete =
+        report.completed_cases == report.requested_cases && report.stop_reason.is_none();
+    report.passed = report.complete
+        && report.failed_cases == 0
+        && report.coverage_failures == 0
+        && !corpus.is_empty();
+    let entries = match compiler {
+        Some(compiler) if coverage.count() > 0 => compiler.mapping.entries(&coverage)?,
+        _ => Default::default(),
+    };
+    lab::write_json(
+        &out.join("region-entries.json"),
+        &serde_json::json!({"entries": entries}),
+    )?;
+    report.timing.total_ns = elapsed_ns(started);
+    let report_started = Instant::now();
+    lab::write_json(&out.join("guided.json"), &report)?;
+    report.timing.report_ns += elapsed_ns(report_started);
+    report.timing.total_ns = elapsed_ns(started);
+    lab::write_json(&out.join("timing.json"), &report.timing)?;
+    println!("Report: {}", out.join("guided.json").display());
+    Ok(report.passed)
+}
+
+fn preserve_failure(
+    out: &Path,
+    name: &str,
+    input: &Path,
+    result: &Path,
+    has_report: bool,
+    execution: &ProcessOutput,
+) -> Result<PathBuf> {
+    let failure = out.join("failures").join(name);
+    copy_bundle(if has_report { result } else { input }, &failure)?;
+    lab::write_json(&failure.join("execution.json"), execution)?;
+    Ok(failure)
+}

@@ -1,0 +1,22 @@
+require_version: true
+clean:
+  enabled: true
+  keep:
+    - SSH_AUTH_SOCK
+inputs:
+  devenv:
+    url: github:cachix/devenv/b904dcb51fe48c30db250038241507f60752f222?dir=src/modules
+  nixpkgs:
+    url: github:NixOS/nixpkgs/f205b5574fd0cb7da5b702a2da51507b7f4fdd1b
+  git-hooks:
+    url: github:cachix/git-hooks.nix/1ba1dbfe28738c9a71c266be6efa5b89e75491a9
+    inputs:
+      nixpkgs:
+        follows: nixpkgs
+  rust-overlay:
+    url: github:oxalica/rust-overlay/5424e1e6dda30b0626935d2a03a6526db4858d60
+    overlays:
+      - default
+    inputs:
+      nixpkgs:
+        follows: nixpkgs

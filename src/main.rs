@@ -1,0 +1,496 @@
+mod coverage;
+mod coverage_cache;
+mod guided;
+mod lab;
+mod panic_probe;
+mod reduce;
+mod self_probe;
+mod self_test;
+
+use anyhow::{Context, Result, ensure};
+use clap::{Args, Parser, Subcommand, ValueEnum};
+use compiler_lab::{
+    case,
+    codegen::{CodegenConfig, GccConfig},
+    coverage_runtime::{self, Snapshot},
+    engine,
+    rust_backend::RustBackend,
+    storage::StorageLimits,
+    wasm,
+};
+use std::{fs, path::PathBuf, process::ExitCode};
+
+#[derive(Parser)]
+#[command(
+    version,
+    about = "Differential compiler tests for Rust, CLIF, and WebAssembly"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// Generate a reproducible Rust, CLIF, and Wasm case bundle.
+    Generate {
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(3..=256))]
+        size: u32,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Compare compiler results and preserve failures.
+    Run {
+        #[command(flatten)]
+        options: RunOptions,
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Repeat a case with its saved compiler configuration.
+    Replay {
+        bundle: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long, hide = true)]
+        collect_counters: bool,
+    },
+    /// Collect Cranelift compiler coverage through cargo-llvm-cov.
+    Coverage {
+        #[arg(long, default_value_t = 32, value_parser = clap::value_parser!(u32).range(1..=100000))]
+        cases: u32,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(3..=256))]
+        size: u32,
+        #[arg(long, default_value = "Cargo.toml")]
+        manifest_path: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[command(flatten)]
+        storage: StorageOptions,
+    },
+    /// Retain integer cases that reach new Cranelift compiler code.
+    Guided {
+        #[arg(long, default_value_t = 32, value_parser = clap::value_parser!(u32).range(1..=100000))]
+        cases: u32,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(3..=256))]
+        size: u32,
+        #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
+        timeout_ms: u64,
+        #[arg(long, default_value_t = 128, value_parser = clap::value_parser!(u32).range(1..=10000))]
+        max_reduction_evaluations: u32,
+        #[arg(long, default_value = "Cargo.toml")]
+        manifest_path: PathBuf,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[command(flatten)]
+        cache: BuildCacheOptions,
+        #[command(flatten)]
+        storage: StorageOptions,
+    },
+    /// Reduce a saved compiler defect and preserve its failure.
+    Reduce {
+        bundle: PathBuf,
+        #[arg(long, default_value_t = 128, value_parser = clap::value_parser!(u32).range(1..=10000))]
+        max_evaluations: u32,
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Compile this tool and compare its self-probe results.
+    SelfTest {
+        #[arg(long, default_value = "Cargo.toml")]
+        manifest_path: PathBuf,
+        #[command(flatten)]
+        options: ProbeOptions,
+        #[arg(long, value_enum)]
+        rust_backend: Vec<RustCandidate>,
+        #[command(flatten)]
+        codegen: CodegenOptions,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[command(flatten)]
+        storage: StorageOptions,
+    },
+    #[command(hide = true)]
+    PanicProbe {
+        #[arg(long, value_enum)]
+        scenario: panic_probe::Scenario,
+    },
+    #[command(hide = true)]
+    SelfProbe {
+        #[command(flatten)]
+        options: ProbeOptions,
+        #[arg(long)]
+        work: PathBuf,
+        #[arg(long)]
+        numeric_only: bool,
+    },
+    #[command(hide = true)]
+    Worker {
+        #[arg(long)]
+        case: PathBuf,
+        #[arg(long)]
+        mode: String,
+        #[arg(long, hide = true)]
+        collect_counters: bool,
+    },
+    #[command(hide = true)]
+    WasmWorker {
+        #[arg(long)]
+        case: PathBuf,
+        #[arg(long)]
+        module: PathBuf,
+        #[arg(long)]
+        strategy: String,
+    },
+}
+
+#[derive(Args)]
+struct RunOptions {
+    #[arg(long, default_value_t = 32, value_parser = clap::value_parser!(u32).range(1..=100000))]
+    cases: u32,
+    #[arg(long, default_value_t = 1)]
+    seed: u64,
+    #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(3..=256))]
+    size: u32,
+    #[arg(long, value_enum, default_value_t = lab::Lane::Clif)]
+    lane: lab::Lane,
+    /// Add a compiler candidate to the Rust lane.
+    #[arg(long, value_enum)]
+    rust_backend: Vec<RustCandidate>,
+    #[command(flatten)]
+    codegen: CodegenOptions,
+    #[arg(long, default_value = "1.99.0")]
+    toolchain: String,
+    #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
+    timeout_ms: u64,
+}
+
+#[derive(Args)]
+struct ProbeOptions {
+    #[arg(long, default_value_t = 8, value_parser = clap::value_parser!(u32).range(1..=32))]
+    cases: u32,
+    #[arg(long, default_value_t = 1)]
+    seed: u64,
+    #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(3..=256))]
+    size: u32,
+    #[arg(long, default_value = "1.99.0")]
+    toolchain: String,
+    #[arg(long, default_value_t = 300000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
+    timeout_ms: u64,
+}
+
+#[derive(Args)]
+struct BuildCacheOptions {
+    #[arg(long)]
+    build_cache: Option<PathBuf>,
+    #[arg(long, default_value_t = 512, value_parser = clap::value_parser!(u64).range(1..))]
+    max_cache_mib: u64,
+}
+
+impl BuildCacheOptions {
+    fn settings(self, min_free_bytes: u64) -> Result<coverage_cache::CacheSettings> {
+        Ok(coverage_cache::CacheSettings {
+            directory: self.build_cache,
+            max_bytes: self
+                .max_cache_mib
+                .checked_mul(1024 * 1024)
+                .context("The cache size limit is too large")?,
+            min_free_bytes,
+        })
+    }
+}
+
+#[derive(Args)]
+struct CodegenOptions {
+    #[arg(long, requires_all = ["gcc_sysroot", "gcc_library"])]
+    gcc_backend: Option<PathBuf>,
+    #[arg(long, requires_all = ["gcc_backend", "gcc_library"])]
+    gcc_sysroot: Option<PathBuf>,
+    #[arg(long, requires_all = ["gcc_backend", "gcc_sysroot"])]
+    gcc_library: Option<PathBuf>,
+}
+
+impl CodegenOptions {
+    fn config(self) -> Result<CodegenConfig> {
+        let gcc = match (self.gcc_backend, self.gcc_sysroot, self.gcc_library) {
+            (None, None, None) => None,
+            (Some(backend), Some(sysroot), Some(library)) => Some(GccConfig {
+                backend: std::path::absolute(backend).context("Resolve the GCC backend path")?,
+                sysroot: std::path::absolute(sysroot).context("Resolve the GCC sysroot path")?,
+                library: std::path::absolute(library).context("Resolve the GCC library path")?,
+            }),
+            _ => anyhow::bail!("GCC needs its backend, sysroot, and library paths"),
+        };
+        Ok(CodegenConfig { gcc })
+    }
+}
+
+#[derive(Args)]
+struct StorageOptions {
+    #[arg(long, default_value_t = 2048, value_parser = clap::value_parser!(u64).range(1..))]
+    max_storage_mib: u64,
+    #[arg(long, default_value_t = 1024)]
+    min_free_mib: u64,
+}
+
+impl StorageOptions {
+    fn limits(self) -> Result<StorageLimits> {
+        const MIB: u64 = 1024 * 1024;
+        Ok(StorageLimits {
+            max_bytes: self
+                .max_storage_mib
+                .checked_mul(MIB)
+                .context("The storage limit is too large")?,
+            min_free_bytes: self
+                .min_free_mib
+                .checked_mul(MIB)
+                .context("The free-space limit is too large")?,
+        })
+    }
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum RustCandidate {
+    RaJit,
+    Rustd,
+    CgClif,
+    CgGcc,
+}
+
+fn selected_backends(candidates: Vec<RustCandidate>) -> (Vec<RustBackend>, Vec<RustBackend>) {
+    let mut daemons = Vec::new();
+    let mut codegen = Vec::new();
+    for candidate in candidates {
+        let backend = match candidate {
+            RustCandidate::RaJit => RustBackend::RaJit,
+            RustCandidate::Rustd => RustBackend::Rustd,
+            RustCandidate::CgClif => RustBackend::CgClif,
+            RustCandidate::CgGcc => RustBackend::CgGcc,
+        };
+        let selected = match backend {
+            RustBackend::RaJit | RustBackend::Rustd => &mut daemons,
+            _ => &mut codegen,
+        };
+        if !selected.contains(&backend) {
+            selected.push(backend);
+        }
+    }
+    (daemons, codegen)
+}
+
+fn execute(cli: Cli) -> Result<bool> {
+    match cli.command {
+        Commands::Generate { seed, size, out } => {
+            let case = case::generate(seed, size as usize);
+            let config = lab::RunConfig::default();
+            lab::reserve_directory(&out)?;
+            lab::save_bundle(&out, &case, &config, None)?;
+            println!("Case: {}", out.display());
+            Ok(true)
+        }
+        Commands::Run { options, out } => {
+            ensure!(
+                options.lane.includes_rust() || options.rust_backend.is_empty(),
+                "--rust-backend needs --lane rust, both, or all"
+            );
+            let (daemons, codegen_backends) = selected_backends(options.rust_backend);
+            let config = lab::RunConfig {
+                lane: options.lane,
+                daemons,
+                codegen_backends,
+                codegen: options.codegen.config()?,
+                toolchain: options.toolchain,
+                timeout_ms: options.timeout_ms,
+            };
+            let out = out.unwrap_or_else(|| lab::default_output("run"));
+            lab::campaign(
+                &out,
+                options.seed,
+                options.cases,
+                options.size as usize,
+                config,
+            )
+        }
+        Commands::Replay {
+            bundle,
+            out,
+            collect_counters,
+        } => {
+            let out = out.unwrap_or_else(|| lab::default_output("replay"));
+            if collect_counters {
+                coverage_runtime::begin_collection()?;
+            }
+            let passed = lab::replay(&bundle, &out)?;
+            if collect_counters {
+                let counters = coverage_runtime::finish_collection()?;
+                serde_json::to_writer(std::io::stdout().lock(), &counters)?;
+            }
+            Ok(passed)
+        }
+        Commands::Coverage {
+            cases,
+            seed,
+            size,
+            manifest_path,
+            out,
+            storage,
+        } => coverage::collect(&manifest_path, &out, cases, seed, size, storage.limits()?),
+        Commands::Guided {
+            cases,
+            seed,
+            size,
+            timeout_ms,
+            max_reduction_evaluations,
+            manifest_path,
+            out,
+            storage,
+            cache,
+        } => {
+            let out = out.unwrap_or_else(|| lab::default_output("guided"));
+            let storage_limits = storage.limits()?;
+            let cache = cache.settings(storage_limits.min_free_bytes)?;
+            guided::run(
+                &manifest_path,
+                &out,
+                guided::Settings {
+                    cases,
+                    seed,
+                    size: size as usize,
+                    timeout_ms,
+                    max_reduction_evaluations,
+                    storage_limits,
+                    cache,
+                },
+            )
+        }
+        Commands::Reduce {
+            bundle,
+            max_evaluations,
+            out,
+        } => {
+            let out = out.unwrap_or_else(|| lab::default_output("reduce"));
+            reduce::run(&bundle, &out, max_evaluations)
+        }
+        Commands::PanicProbe { scenario } => panic_probe::execute(scenario),
+        Commands::SelfTest {
+            manifest_path,
+            options,
+            rust_backend,
+            codegen,
+            out,
+            storage,
+        } => {
+            let (daemons, codegen_backends) = selected_backends(rust_backend);
+            let out = out.unwrap_or_else(|| lab::default_output("self-test"));
+            self_test::run(
+                &manifest_path,
+                &out,
+                self_test::Settings {
+                    cases: options.cases,
+                    seed: options.seed,
+                    size: options.size as usize,
+                    toolchain: &options.toolchain,
+                    timeout: std::time::Duration::from_millis(options.timeout_ms),
+                    daemons,
+                    codegen_backends,
+                    codegen: codegen.config()?,
+                    storage_limits: storage.limits()?,
+                },
+            )
+        }
+        Commands::SelfProbe {
+            options,
+            work,
+            numeric_only,
+        } => {
+            let report = self_probe::run(
+                options.cases,
+                options.seed,
+                options.size as usize,
+                &work,
+                &options.toolchain,
+                std::time::Duration::from_millis(options.timeout_ms),
+                numeric_only,
+            )?;
+            serde_json::to_writer(std::io::stdout().lock(), &report)?;
+            Ok(if numeric_only {
+                report.numeric_passed()
+            } else {
+                report.passed()
+            })
+        }
+        Commands::Worker {
+            case,
+            mode,
+            collect_counters,
+        } => {
+            let preparation_started = collect_counters.then(std::time::Instant::now);
+            if collect_counters {
+                coverage_runtime::prepare_worker()?;
+            }
+            let preparation_ns = preparation_started.map_or(0, |started| {
+                started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
+            });
+            let bytes = fs::read(&case).with_context(|| format!("Read {}", case.display()))?;
+            let case: case::Case =
+                serde_json::from_slice(&bytes).context("Read the case schema")?;
+            case.validate()?;
+            let engine_started = collect_counters.then(std::time::Instant::now);
+            let values = engine::run(&case, &mode)?;
+            let engine_ns = engine_started.map_or(0, |started| {
+                started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
+            });
+            let (counters, capture_ns) = if collect_counters {
+                let started = std::time::Instant::now();
+                let counters = Snapshot::capture()?;
+                let elapsed = started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64;
+                (Some(counters), elapsed.saturating_add(preparation_ns))
+            } else {
+                (None, 0)
+            };
+            lab::write_worker_report(values, counters, engine_ns, capture_ns)?;
+            Ok(true)
+        }
+        Commands::WasmWorker {
+            case,
+            module,
+            strategy,
+        } => {
+            let case: case::Case = serde_json::from_slice(
+                &fs::read(&case).with_context(|| format!("Read {}", case.display()))?,
+            )
+            .context("Read the case schema")?;
+            case.validate()?;
+            let bytes = fs::read(&module)
+                .with_context(|| format!("Read the Wasm module {}", module.display()))?;
+            let values = wasm::run_encoded(&case, &bytes, &strategy)?;
+            let report = lab::WasmWorkerReport {
+                schema: 1,
+                wasmtime_version: wasm::WASMTIME_VERSION.to_owned(),
+                strategy,
+                module_blake3: blake3::hash(&bytes).to_hex().to_string(),
+                host_os: std::env::consts::OS.to_owned(),
+                host_arch: std::env::consts::ARCH.to_owned(),
+                values,
+            };
+            serde_json::to_writer(std::io::stdout().lock(), &report)?;
+            Ok(true)
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    match execute(Cli::parse()) {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::from(1),
+        Err(error) => {
+            eprintln!("error: {error:#}");
+            ExitCode::from(2)
+        }
+    }
+}

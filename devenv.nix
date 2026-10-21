@@ -1,0 +1,46 @@
+{
+  config,
+  inputs,
+  pkgs,
+  ...
+}:
+let
+  environment = import ./nix/dev-environment.nix { inherit pkgs; };
+  devenvSourceVersion =
+    (builtins.fromTOML (builtins.readFile "${inputs.devenv}/../../Cargo.toml"))
+    .workspace.package.version;
+in
+{
+  devenv.latestVersion = devenvSourceVersion;
+  packages = environment.packages;
+  env.COMPILER_LAB_STATE = config.devenv.state;
+  enterShell = environment.shellHook;
+
+  tasks."lab:check" = {
+    description = "Check Rust, Nix format, and unit tests";
+    exec = ''
+      set -euo pipefail
+      ${environment.shellHook}
+      cargo fmt --all -- --check
+      nixfmt --check flake.nix devenv.nix nix/*.nix
+      cargo clippy --locked --all-targets -- -D warnings
+      cargo test --locked
+    '';
+  };
+
+  tasks."lab:smoke" = {
+    description = "Compare Rust, CLIF, and Wasm results";
+    exec = ''
+      set -euo pipefail
+      ${environment.shellHook}
+      cargo run --locked -- run --lane all --cases 4 --timeout-ms 30000
+    '';
+  };
+
+  enterTest = ''
+    set -euo pipefail
+    ${environment.shellHook}
+    cargo test --locked
+    cargo run --locked -- run --lane all --cases 4 --timeout-ms 30000
+  '';
+}
