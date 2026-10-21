@@ -1,0 +1,751 @@
+//! Compiler checks with explicit identities and bounded child processes.
+
+pub mod conformance;
+pub mod corpus;
+pub mod daemon;
+pub mod debugger;
+pub mod memory;
+pub mod mir;
+pub mod regression;
+pub mod revisions;
+pub mod source_fuzz;
+pub mod target;
+
+use crate::codegen::{CodegenSelection, GccConfig};
+use crate::process::{
+    ProcessOutput, ProcessStatus, run_command_to_file_with_budget, run_command_with_budget,
+};
+use crate::rust_backend::{CompilerSetupTimeout, CompilerStorageStop, UnavailableTool};
+use crate::storage::{StorageBudget, StorageLimitError, StorageLimits};
+use anyhow::{Context, Result, ensure};
+use clap::{Args, Subcommand, ValueEnum};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::fs::{self, File};
+use std::io::{BufWriter, Read, Write};
+use std::path::{Component, Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+#[derive(Debug, Subcommand)]
+pub enum Checks {
+    /// Compare clean and retained compiler states across source edits.
+    Revisions(revisions::Options),
+    /// Check MIR with the selected compiler and validation flags.
+    Mir(mir::Options),
+    /// Execute Rust semantic fixtures or a pinned upstream suite.
+    Conformance(conformance::Options),
+    /// Export and reproduce a saved compiler failure.
+    Regression(regression::Options),
+    /// Compare check, build, and test results for pinned projects.
+    Corpus(corpus::Options),
+    /// Inspect actual breakpoints, local values, and stack frames.
+    Debugger(debugger::Options),
+    /// Compile mutations of an explicit Rust source corpus.
+    SourceFuzz(source_fuzz::Options),
+    /// Check memory validity before native compiler comparisons.
+    Memory(memory::Options),
+    /// Compile and execute an explicit target through a named runner.
+    Target(target::Options),
+}
+
+pub fn execute(check: Checks) -> Result<bool> {
+    match check {
+        Checks::Revisions(options) => revisions::run(options),
+        Checks::Mir(options) => mir::run(options),
+        Checks::Conformance(options) => conformance::run(options),
+        Checks::Regression(options) => regression::run(options),
+        Checks::Corpus(options) => corpus::run(options),
+        Checks::Debugger(options) => debugger::run(options),
+        Checks::SourceFuzz(options) => source_fuzz::run(options),
+        Checks::Memory(options) => memory::run(options),
+        Checks::Target(options) => target::run(options),
+    }
+}
+
+#[derive(Args, Debug, Clone, Serialize)]
+pub struct CommonOptions {
+    #[arg(long)]
+    pub out: PathBuf,
+    #[arg(long, default_value = "1.99.0")]
+    pub toolchain: String,
+    #[arg(long, default_value_t = 30000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
+    pub timeout_ms: u64,
+    #[arg(long, default_value_t = 2048, value_parser = clap::value_parser!(u64).range(1..))]
+    pub max_storage_mib: u64,
+    #[arg(long, default_value_t = 1024)]
+    pub min_free_mib: u64,
+}
+
+impl CommonOptions {
+    pub fn session(&self) -> Result<Session> {
+        ensure!(!self.toolchain.is_empty(), "The toolchain name is empty");
+        ensure!(self.timeout_ms > 0, "The process timeout must exceed zero");
+        let limits = StorageLimits {
+            max_bytes: self
+                .max_storage_mib
+                .checked_mul(1024 * 1024)
+                .context("The storage limit is too large")?,
+            min_free_bytes: self
+                .min_free_mib
+                .checked_mul(1024 * 1024)
+                .context("The free-space limit is too large")?,
+        };
+        ensure!(limits.max_bytes > 0, "The storage limit must exceed zero");
+        if let Some(parent) = self
+            .out
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+        {
+            fs::create_dir_all(parent)?;
+        }
+        fs::create_dir(&self.out)
+            .with_context(|| format!("Create a new output directory at {}", self.out.display()))?;
+        let root = self.out.canonicalize()?;
+        let budget = StorageBudget::new(&root, limits)?;
+        let session = Session {
+            root,
+            budget,
+            timeout: Duration::from_millis(self.timeout_ms),
+            limits,
+            sequence: 0,
+        };
+        session.write("request.json", self)?;
+        Ok(session)
+    }
+}
+
+pub struct Session {
+    pub root: PathBuf,
+    pub budget: StorageBudget,
+    pub timeout: Duration,
+    limits: StorageLimits,
+    sequence: u64,
+}
+
+#[derive(Serialize)]
+struct CommandEvidence {
+    program: PathBuf,
+    arguments: Vec<OsString>,
+    directory: Option<PathBuf>,
+    environment_blake3: BTreeMap<String, Option<String>>,
+}
+
+impl Session {
+    fn command_archive(&mut self, label: &str, command: &Command) -> Result<PathBuf> {
+        ensure!(!label.is_empty(), "The command label is empty");
+        let label: String = label
+            .chars()
+            .map(|character| {
+                if character.is_ascii_alphanumeric() || matches!(character, '-' | '_') {
+                    character
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let relative = format!("commands/{:06}-{label}", self.sequence);
+        self.sequence = self
+            .sequence
+            .checked_add(1)
+            .context("The command counter is too large")?;
+        let archive = self.root.join(&relative);
+        let environment_blake3 = command
+            .get_envs()
+            .map(|(name, value)| {
+                (
+                    name.to_string_lossy().into_owned(),
+                    value.map(|value| blake3::hash(value.as_encoded_bytes()).to_hex().to_string()),
+                )
+            })
+            .collect();
+        self.write(
+            &format!("{relative}/command.json"),
+            &CommandEvidence {
+                program: PathBuf::from(command.get_program()),
+                arguments: command.get_args().map(OsString::from).collect(),
+                directory: command.get_current_dir().map(Path::to_owned),
+                environment_blake3,
+            },
+        )?;
+        Ok(archive)
+    }
+
+    pub fn run(&mut self, label: &str, command: &mut Command) -> Result<ProcessOutput> {
+        let archive = self.command_archive(label, command)?;
+        self.capture(command, &archive, None)
+    }
+
+    pub fn run_to_file(
+        &mut self,
+        label: &str,
+        command: &mut Command,
+        stdout: &Path,
+    ) -> Result<ProcessOutput> {
+        let archive = self.command_archive(label, command)?;
+        self.capture(command, &archive, Some(stdout))
+    }
+
+    fn capture(
+        &self,
+        command: &mut Command,
+        archive: &Path,
+        stdout: Option<&Path>,
+    ) -> Result<ProcessOutput> {
+        let result = match stdout {
+            Some(path) => {
+                run_command_to_file_with_budget(command, self.timeout, path, &self.budget)
+            }
+            None => run_command_with_budget(command, self.timeout, &self.budget),
+        };
+        match result {
+            Ok(output) => {
+                let relative = archive
+                    .join("process.json")
+                    .strip_prefix(&self.root)?
+                    .to_owned();
+                self.write(
+                    relative
+                        .to_str()
+                        .context("The evidence path is not UTF-8")?,
+                    &output,
+                )?;
+                Ok(output)
+            }
+            Err(error) => {
+                let relative = archive
+                    .join("error.json")
+                    .strip_prefix(&self.root)?
+                    .to_owned();
+                self.write(relative.to_str().context("The evidence path is not UTF-8")?, &serde_json::json!({"outcome": Outcome::from_error(&error), "error": format!("{error:#}")}))?;
+                Err(error)
+            }
+        }
+    }
+
+    pub fn write<T: Serialize>(&self, relative: &str, value: &T) -> Result<()> {
+        let relative = Path::new(relative);
+        safe_relative(relative)?;
+        let mut path = self.root.clone();
+        let mut components = relative.components().peekable();
+        while let Some(component) = components.next() {
+            path.push(component);
+            match fs::symlink_metadata(&path) {
+                Ok(metadata) => ensure!(
+                    !metadata.file_type().is_symlink(),
+                    "Evidence cannot traverse a symbolic link"
+                ),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    if components.peek().is_some() {
+                        fs::create_dir(&path)?;
+                    }
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
+        let file = self.budget.create_stdout(&path)?;
+        let mut writer = BufWriter::new(file);
+        serde_json::to_writer_pretty(&mut writer, value)?;
+        writer.write_all(b"\n")?;
+        writer.flush().context("Flush validation evidence")
+    }
+
+    pub fn check_storage(&self) -> Result<()> {
+        self.budget.check().map(|_| ())
+    }
+
+    pub fn finish<T: Serialize>(&self, report: &T, passed: bool) -> Result<bool> {
+        let mut value = serde_json::to_value(report)?;
+        let object = value
+            .as_object_mut()
+            .context("The validation report must be an object")?;
+        object.insert("passed".into(), serde_json::Value::Bool(passed));
+        object.insert(
+            "host_os".into(),
+            serde_json::Value::String(std::env::consts::OS.into()),
+        );
+        object.insert(
+            "host_arch".into(),
+            serde_json::Value::String(std::env::consts::ARCH.into()),
+        );
+        self.write("report.json", &value)?;
+        let usage = self.budget.usage();
+        let storage_failure = self.check_storage().err();
+        let storage_outcome = storage_failure.as_ref().map(Outcome::from_error);
+        let storage_error = storage_failure.map(|error| format!("{error:#}"));
+        self.write(
+            "storage.json",
+            &serde_json::json!({
+                "limits": self.limits,
+                "usage": usage.as_ref().ok(),
+                "error": storage_error,
+            }),
+        )?;
+        let passed = passed && storage_error.is_none();
+        if storage_error.is_some() {
+            let object = value.as_object_mut().expect("The report is an object");
+            object.insert("passed".into(), serde_json::Value::Bool(false));
+            object.insert("outcome".into(), serde_json::to_value(storage_outcome)?);
+            object.insert("storage_error".into(), serde_json::to_value(storage_error)?);
+            self.write("report.json", &value)?;
+        }
+        println!("Validation: {}", if passed { "pass" } else { "fail" });
+        println!("Report: {}", self.root.join("report.json").display());
+        Ok(passed)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    Pass,
+    Fail,
+    Unavailable,
+    Unsupported,
+    Unverified,
+    Timeout,
+    StorageLimit,
+    HarnessError,
+}
+
+impl Outcome {
+    pub fn from_process(process: &ProcessOutput) -> Self {
+        match process.status {
+            ProcessStatus::Success => Self::Pass,
+            ProcessStatus::Failure => Self::Fail,
+            ProcessStatus::Timeout => Self::Timeout,
+            ProcessStatus::StorageLimit => Self::StorageLimit,
+        }
+    }
+
+    pub fn from_error(error: &anyhow::Error) -> Self {
+        if error.downcast_ref::<UnavailableTool>().is_some()
+            || error
+                .downcast_ref::<std::io::Error>()
+                .is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+        {
+            Self::Unavailable
+        } else if error.downcast_ref::<CompilerSetupTimeout>().is_some() {
+            Self::Timeout
+        } else if error.downcast_ref::<StorageLimitError>().is_some()
+            || error.downcast_ref::<CompilerStorageStop>().is_some()
+        {
+            Self::StorageLimit
+        } else {
+            Self::HarnessError
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Toolchain {
+    pub name: String,
+    pub rustc: PathBuf,
+    pub cargo: PathBuf,
+    pub sysroot: PathBuf,
+    pub host: String,
+    pub version: String,
+    pub rustc_blake3: String,
+    pub cargo_blake3: String,
+}
+
+impl Toolchain {
+    pub fn resolve(session: &mut Session, name: &str) -> Result<Self> {
+        ensure!(!name.is_empty(), "The toolchain name is empty");
+        let rustup = find_tool("rustup")?;
+        let mut rustc = Command::new(&rustup);
+        clean_environment(&mut rustc);
+        rustc.args(["which", "--toolchain", name, "rustc"]);
+        let output = session.run("select-rustc", &mut rustc)?;
+        require_tool_output(&output, name)?;
+        let rustc = selected_path(&output.stdout)?;
+        let mut cargo = Command::new(rustup);
+        clean_environment(&mut cargo);
+        cargo.args(["which", "--toolchain", name, "cargo"]);
+        let output = session.run("select-cargo", &mut cargo)?;
+        require_tool_output(&output, name)?;
+        let cargo = selected_path(&output.stdout)?;
+        let mut version = Command::new(&rustc);
+        clean_environment(&mut version);
+        version.arg("-vV");
+        let output = session.run("rustc-version", &mut version)?;
+        require_tool_output(&output, name)?;
+        let version = output.stdout;
+        let host = version
+            .lines()
+            .find_map(|line| line.strip_prefix("host: "))
+            .context("The compiler has no host triple")?
+            .to_owned();
+        ensure!(
+            !host.is_empty() && !host.contains(['/', '\\']),
+            "The compiler host triple is invalid"
+        );
+        let mut sysroot = Command::new(&rustc);
+        clean_environment(&mut sysroot);
+        sysroot.args(["--print", "sysroot"]);
+        let output = session.run("rustc-sysroot", &mut sysroot)?;
+        require_tool_output(&output, name)?;
+        let sysroot = PathBuf::from(output.stdout.trim())
+            .canonicalize()
+            .context("Resolve the compiler sysroot")?;
+        let selected = Self {
+            name: name.to_owned(),
+            rustc_blake3: hash_file(&rustc)?,
+            cargo_blake3: hash_file(&cargo)?,
+            rustc,
+            cargo,
+            sysroot,
+            host,
+            version,
+        };
+        session.write("toolchain.json", &selected)?;
+        Ok(selected)
+    }
+
+    pub fn rustc_command(&self) -> Command {
+        let mut command = Command::new(&self.rustc);
+        clean_environment(&mut command);
+        command.env("RUSTUP_TOOLCHAIN", &self.name);
+        command
+    }
+
+    pub fn cargo_command(&self) -> Command {
+        let mut command = Command::new(&self.cargo);
+        clean_environment(&mut command);
+        command
+            .env("RUSTUP_TOOLCHAIN", &self.name)
+            .env("RUSTC", &self.rustc)
+            .env("CARGO_TERM_COLOR", "never");
+        command
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Backend {
+    Rustc,
+    CgClif,
+    CgGcc,
+}
+
+#[derive(Args, Debug, Clone, Serialize)]
+pub struct CompilerOptions {
+    #[arg(long, value_enum, default_value_t = Backend::Rustc)]
+    pub backend: Backend,
+    #[arg(long, requires_all = ["gcc_sysroot", "gcc_library"])]
+    pub gcc_backend: Option<PathBuf>,
+    #[arg(long, requires_all = ["gcc_backend", "gcc_library"])]
+    pub gcc_sysroot: Option<PathBuf>,
+    #[arg(long, requires_all = ["gcc_backend", "gcc_sysroot"])]
+    pub gcc_library: Option<PathBuf>,
+}
+
+pub struct Compiler {
+    pub toolchain: Toolchain,
+    pub backend: Backend,
+    selection: Option<CodegenSelection>,
+}
+
+impl Compiler {
+    pub fn resolve(
+        session: &mut Session,
+        toolchain: &str,
+        options: &CompilerOptions,
+    ) -> Result<Self> {
+        let toolchain = Toolchain::resolve(session, toolchain)?;
+        let selection = match options.backend {
+            Backend::Rustc => None,
+            Backend::CgClif => Some(CodegenSelection::cranelift(
+                &toolchain.sysroot,
+                &toolchain.rustc,
+                &toolchain.host,
+            )?),
+            Backend::CgGcc => {
+                let config = match (
+                    &options.gcc_backend,
+                    &options.gcc_sysroot,
+                    &options.gcc_library,
+                ) {
+                    (Some(backend), Some(sysroot), Some(library)) => Some(GccConfig {
+                        backend: backend.clone(),
+                        sysroot: sysroot.clone(),
+                        library: library.clone(),
+                    }),
+                    _ => None,
+                };
+                Some(CodegenSelection::gcc(
+                    config.as_ref(),
+                    &toolchain.rustc,
+                    &toolchain.host,
+                )?)
+            }
+        };
+        session.write("compiler.json", &serde_json::json!({"backend": options.backend, "toolchain": toolchain, "selection": selection}))?;
+        Ok(Self {
+            toolchain,
+            backend: options.backend,
+            selection,
+        })
+    }
+
+    pub fn command(&self, optimization: u8) -> Result<Command> {
+        ensure!(
+            optimization <= 3,
+            "The optimization level must be 0 through 3"
+        );
+        let mut command = self.toolchain.rustc_command();
+        if let Some(selection) = &self.selection {
+            command.args(selection.flags(optimization)?);
+            configure_library(&mut command, selection);
+        } else {
+            command.arg(format!("-Copt-level={optimization}"));
+        }
+        Ok(command)
+    }
+
+    pub fn cargo_command(&self, optimization: u8) -> Result<Command> {
+        ensure!(
+            optimization <= 3,
+            "The optimization level must be 0 through 3"
+        );
+        let mut command = self.toolchain.cargo_command();
+        if let Some(selection) = &self.selection {
+            selection.configure(&mut command, &selection.flags(optimization)?);
+        } else {
+            command.env(
+                "CARGO_ENCODED_RUSTFLAGS",
+                format!("-Copt-level={optimization}"),
+            );
+        }
+        Ok(command)
+    }
+
+    pub fn panic_unwind(&self) -> bool {
+        self.backend == Backend::Rustc
+    }
+}
+
+fn configure_library(command: &mut Command, selection: &CodegenSelection) {
+    if let (Some(library), Some(directory)) = (&selection.library, &selection.library_directory) {
+        command
+            .env("CG_GCCJIT_LIBRARY_PATH", &library.path)
+            .env("GCC_PATH", directory)
+            .env("LIBRARY_PATH", directory)
+            .env("LD_LIBRARY_PATH", directory)
+            .env("DYLD_LIBRARY_PATH", directory);
+    }
+}
+
+fn selected_path(stdout: &str) -> Result<PathBuf> {
+    let path = PathBuf::from(stdout.trim());
+    ensure!(
+        path.is_absolute() && executable(&path),
+        "Tool selection returned an invalid executable"
+    );
+    Ok(path)
+}
+
+fn require_tool_output(output: &ProcessOutput, name: &str) -> Result<()> {
+    match output.status {
+        ProcessStatus::Success => Ok(()),
+        ProcessStatus::Timeout => Err(CompilerSetupTimeout {
+            stage: "Validation toolchain selection",
+            evidence: PathBuf::from("commands"),
+        }
+        .into()),
+        ProcessStatus::StorageLimit => Err(CompilerStorageStop {
+            evidence: PathBuf::from("commands"),
+            detail: output.stderr.clone(),
+        }
+        .into()),
+        ProcessStatus::Failure => Err(UnavailableTool {
+            tool: name.to_owned(),
+            detail: format!("{}\n{}", output.stdout, output.stderr),
+        }
+        .into()),
+    }
+}
+
+pub fn find_tool(name: &str) -> Result<PathBuf> {
+    let path = Path::new(name);
+    if path.components().count() > 1 || path.is_absolute() {
+        let path = std::path::absolute(path)?;
+        if executable(&path) {
+            return Ok(path);
+        }
+    } else {
+        for directory in tool_directories() {
+            let candidate = directory.join(name);
+            if executable(&candidate) {
+                return Ok(candidate);
+            }
+        }
+    }
+    Err(UnavailableTool {
+        tool: name.to_owned(),
+        detail: "No executable exists at the selected path".into(),
+    }
+    .into())
+}
+
+fn tool_directories() -> Vec<PathBuf> {
+    let mut directories: Vec<_> = std::env::var_os("PATH")
+        .map(|path| std::env::split_paths(&path).collect())
+        .unwrap_or_default();
+    if let Some(home) = std::env::var_os("HOME") {
+        directories.push(PathBuf::from(home).join(".cargo/bin"));
+    }
+    if let Ok(directory) = std::env::current_dir() {
+        directories.push(directory.join(".tools/bin"));
+    }
+    directories
+}
+
+fn clean_environment(command: &mut Command) {
+    for (key, _) in std::env::vars_os() {
+        let name = key.to_string_lossy();
+        if matches!(
+            name.as_ref(),
+            "RUSTFLAGS"
+                | "CARGO_ENCODED_RUSTFLAGS"
+                | "RUSTC_WRAPPER"
+                | "RUSTC_WORKSPACE_WRAPPER"
+                | "RUSTC_BOOTSTRAP"
+                | "CARGO_TARGET_DIR"
+                | "CARGO_BUILD_TARGET"
+                | "CARGO_INCREMENTAL"
+                | "LLVM_PROFILE_FILE"
+                | "CG_GCCJIT_LIBRARY_PATH"
+                | "GCC_PATH"
+        ) || name.starts_with("CARGO_PROFILE_")
+            || name.starts_with("CARGO_BUILD_RUST")
+            || name.starts_with("CARGO_TARGET_")
+            || name.starts_with("CARGO_LLVM_COV")
+            || name.starts_with("__CARGO_LLVM_COV")
+        {
+            command.env_remove(key);
+        }
+    }
+    if let Ok(path) = std::env::join_paths(tool_directories()) {
+        command.env("PATH", path);
+    }
+    command.env("RUSTUP_AUTO_INSTALL", "0");
+}
+
+fn executable(path: &Path) -> bool {
+    let Ok(metadata) = fs::metadata(path) else {
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        metadata.is_file() && metadata.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        metadata.is_file()
+    }
+}
+
+pub fn hash_file(path: &Path) -> Result<String> {
+    let mut file =
+        File::open(path).with_context(|| format!("Read identity at {}", path.display()))?;
+    let mut hash = blake3::Hasher::new();
+    let mut buffer = [0_u8; 64 * 1024];
+    loop {
+        let count = file.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        hash.update(&buffer[..count]);
+    }
+    Ok(hash.finalize().to_hex().to_string())
+}
+
+pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
+    let file = File::create(path).with_context(|| format!("Create {}", path.display()))?;
+    let mut writer = BufWriter::new(file);
+    serde_json::to_writer_pretty(&mut writer, value)?;
+    writer.write_all(b"\n")?;
+    writer
+        .flush()
+        .with_context(|| format!("Flush {}", path.display()))
+}
+
+pub fn process_passed(process: &ProcessOutput) -> bool {
+    process.status == ProcessStatus::Success && process.exit_code == Some(0)
+}
+
+pub fn safe_relative(path: &Path) -> Result<()> {
+    ensure!(
+        !path.as_os_str().is_empty()
+            && path
+                .components()
+                .all(|part| matches!(part, Component::Normal(_))),
+        "The path must contain only normal relative components"
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session(root: &Path, max_bytes: u64) -> Session {
+        let limits = StorageLimits {
+            max_bytes,
+            min_free_bytes: 0,
+        };
+        Session {
+            root: root.to_owned(),
+            budget: StorageBudget::new(root, limits).unwrap(),
+            timeout: Duration::from_secs(1),
+            limits,
+            sequence: 0,
+        }
+    }
+
+    #[test]
+    fn final_report_growth_cannot_preserve_a_pass() {
+        let directory = tempfile::tempdir().unwrap();
+        let session = session(directory.path(), 128);
+        let report = serde_json::json!({"schema": 1, "passed": true, "outcome": "pass", "evidence": "x".repeat(1024)});
+        assert!(!session.finish(&report, true).unwrap());
+        let report: serde_json::Value =
+            serde_json::from_reader(File::open(directory.path().join("report.json")).unwrap())
+                .unwrap();
+        assert_eq!(report["passed"], false);
+        assert_eq!(report["outcome"], "storage_limit");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn evidence_links_cannot_replace_an_external_file() {
+        use std::os::unix::fs::symlink;
+        let directory = tempfile::tempdir().unwrap();
+        let external = tempfile::tempdir().unwrap();
+        let destination = external.path().join("report.json");
+        fs::write(&destination, b"retain").unwrap();
+        symlink(external.path(), directory.path().join("redirect")).unwrap();
+        let session = session(directory.path(), 1024 * 1024);
+        assert!(session.write("redirect/report.json", &true).is_err());
+        assert_eq!(fs::read(destination).unwrap(), b"retain");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn command_evidence_rejects_links_before_directory_creation() {
+        use std::os::unix::fs::symlink;
+        let directory = tempfile::tempdir().unwrap();
+        let external = tempfile::tempdir().unwrap();
+        symlink(external.path(), directory.path().join("commands")).unwrap();
+        let mut session = session(directory.path(), 1024 * 1024);
+        assert!(
+            session
+                .command_archive("probe", &Command::new("unused"))
+                .is_err()
+        );
+        assert!(!external.path().join("000000-probe").exists());
+    }
+}

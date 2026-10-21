@@ -37,12 +37,14 @@
           pkgs = packagesFor system;
           environment = import ./nix/dev-environment.nix { inherit pkgs; };
           codegen = import ./nix/codegen.nix { inherit pkgs; };
+          validation = import ./nix/validation.nix { inherit pkgs; };
           package = pkgs.callPackage ./nix/package.nix { inherit (environment) toolchain; };
         in
         {
           compiler-lab = package;
           default = package;
           codegen-toolchain = codegen.toolchain;
+          validation-toolchain = validation.toolchain;
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           gcc-backend = codegen.gccBackend;
@@ -65,6 +67,7 @@
           pkgs = packagesFor system;
           environment = import ./nix/dev-environment.nix { inherit pkgs; };
           codegen = import ./nix/codegen.nix { inherit pkgs; };
+          validation = import ./nix/validation.nix { inherit pkgs; };
         in
         {
           default = pkgs.mkShell {
@@ -73,6 +76,10 @@
           codegen = pkgs.mkShell {
             packages = environment.packages ++ [ codegen.toolchain ];
             shellHook = environment.shellHook + codegen.setup;
+          };
+          validation = pkgs.mkShell {
+            packages = environment.packages ++ validation.packages;
+            shellHook = environment.shellHook + validation.setup;
           };
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
@@ -96,6 +103,7 @@
           pkgs = packagesFor system;
           environment = import ./nix/dev-environment.nix { inherit pkgs; };
           codegen = import ./nix/codegen.nix { inherit pkgs; };
+          validation = import ./nix/validation.nix { inherit pkgs; };
           package = self.packages.${system}.default;
         in
         {
@@ -136,6 +144,31 @@
                   exit 1
                 fi
               '';
+          validation =
+            pkgs.runCommand "compiler-lab-validation"
+              {
+                nativeBuildInputs = [
+                  package
+                  environment.toolchain
+                  validation.toolchain
+                  pkgs.rustup
+                  pkgs.stdenv.cc
+                ];
+              }
+              ''
+                export COMPILER_LAB_STATE="$TMPDIR/validation-state"
+                ${environment.shellHook}
+                ${validation.setup}
+                mkdir -p "$out"
+                compiler-lab validate revisions --out "$out/revisions"
+                compiler-lab validate mir --toolchain ${validation.channel} \
+                  --compare-executables --out "$out/mir"
+                compiler-lab validate conformance --fixture aggregates \
+                  --fixture cross-crate-generics --out "$out/conformance"
+                compiler-lab validate corpus --out "$out/corpus"
+                compiler-lab validate target --toolchain ${validation.channel} \
+                  --target wasm32-unknown-unknown --mode wasmtime --out "$out/target"
+              '';
           format =
             pkgs.runCommand "compiler-lab-format"
               {
@@ -148,11 +181,27 @@
                 cargo fmt --manifest-path ${package.src}/Cargo.toml --all -- --check
                 nixfmt --check ${./flake.nix} ${./devenv.nix} \
                   ${./nix/dev-environment.nix} ${./nix/package.nix} ${./nix/codegen.nix} \
-                  ${./nix/coverage.nix}
+                  ${./nix/coverage.nix} ${./nix/validation.nix}
                 touch "$out"
               '';
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          debugger =
+            pkgs.runCommand "compiler-lab-debugger-smoke"
+              {
+                nativeBuildInputs = [
+                  package
+                  environment.toolchain
+                  pkgs.rustup
+                  pkgs.stdenv.cc
+                  pkgs.lldb
+                ];
+              }
+              ''
+                export COMPILER_LAB_STATE="$TMPDIR/debugger-state"
+                ${environment.shellHook}
+                compiler-lab validate debugger --debugger ${pkgs.lldb}/bin/lldb --out "$out"
+              '';
           cg-gcc =
             pkgs.runCommand "compiler-lab-cg-gcc-smoke"
               {

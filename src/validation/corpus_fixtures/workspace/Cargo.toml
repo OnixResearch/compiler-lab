@@ -1,0 +1,3 @@
+[workspace]
+members = ["answer", "consumer"]
+resolver = "2"

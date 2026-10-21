@@ -1,4 +1,5 @@
 {
+  git,
   lib,
   makeRustPlatform,
   runtimeShell,
@@ -25,6 +26,7 @@ rustPlatform.buildRustPackage {
     ];
   };
   cargoLock.lockFile = ../Cargo.lock;
+  nativeBuildInputs = [ git ];
   doCheck = true;
 
   postPatch = ''

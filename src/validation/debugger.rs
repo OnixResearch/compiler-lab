@@ -1,0 +1,658 @@
+use super::{
+    CommonOptions, Compiler, CompilerOptions, Outcome, Session, find_tool, hash_file,
+    process_passed,
+};
+use anyhow::{Context, Result, ensure};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const DRIVER: &str = include_str!("debugger_drivers/lldb_driver.py");
+const SOURCE: &str = r#"#[repr(C)]
+struct Pair {
+    left: i64,
+    right: i64,
+}
+
+#[inline(never)]
+fn debug_inner(seed: i64) -> i64 {
+    let mut scalar = seed - 48;
+    let mut pair = Pair { left: seed + 8, right: 4660 };
+    std::hint::black_box((&scalar, &pair)); // BREAK_FIRST
+    scalar += 5;
+    pair.left += 3;
+    std::hint::black_box((&scalar, &pair)); // BREAK_SECOND
+    scalar + pair.left + pair.right
+}
+
+#[inline(never)]
+fn debug_outer() -> i64 {
+    let outer_seed = 11_i64;
+    let result = debug_inner(outer_seed);
+    std::hint::black_box((&outer_seed, result));
+    result
+}
+
+fn main() {
+    let result = debug_outer();
+    std::hint::black_box(result);
+    assert_eq!(result, 4650);
+}
+"#;
+
+#[derive(clap::Args, Debug, Clone)]
+pub struct Options {
+    #[command(flatten)]
+    pub common: CommonOptions,
+    #[command(flatten)]
+    pub compiler: CompilerOptions,
+    /// Select an LLDB executable with Python SB API support.
+    #[arg(long)]
+    pub debugger: Option<PathBuf>,
+    /// Select the executable target. The default is the compiler host.
+    #[arg(long)]
+    pub target: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+struct Identity {
+    executable: PathBuf,
+    blake3: String,
+    version: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SourceLocation {
+    file: PathBuf,
+    line: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Breakpoint {
+    index: usize,
+    id: u32,
+    locations: Vec<SourceLocation>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Frame {
+    index: usize,
+    function: String,
+    file: PathBuf,
+    line: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Local {
+    value: Option<i64>,
+    type_name: String,
+    error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Observation {
+    index: usize,
+    state: String,
+    stop_reason: String,
+    breakpoint_id: u32,
+    hit_breakpoint_ids: Vec<u32>,
+    hits: u32,
+    frames: Vec<Frame>,
+    locals: BTreeMap<String, Local>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DecodedResult {
+    schema: u32,
+    target: String,
+    breakpoints: Vec<Breakpoint>,
+    observations: Vec<Observation>,
+    fatal_kind: Option<String>,
+    error: Option<String>,
+    cleanup_error: Option<String>,
+    inferior_stdout: String,
+    inferior_stderr: String,
+}
+
+#[derive(Debug, Serialize)]
+struct Check {
+    name: String,
+    passed: bool,
+    expected: String,
+    observed: String,
+}
+
+#[derive(Debug, Serialize)]
+struct Fixture {
+    source: PathBuf,
+    source_blake3: String,
+    executable: PathBuf,
+    executable_blake3: Option<String>,
+    breakpoint_lines: [u32; 2],
+}
+
+#[derive(Debug, Serialize)]
+struct Report {
+    schema: u32,
+    request: serde_json::Value,
+    outcome: Outcome,
+    passed: bool,
+    debugger: Option<Identity>,
+    target: Option<String>,
+    fixture: Fixture,
+    decoded: Option<DecodedResult>,
+    checks: Vec<Check>,
+    detail: Option<String>,
+}
+
+pub fn run(options: Options) -> Result<bool> {
+    let mut session = options.common.session()?;
+    let root = session
+        .root
+        .canonicalize()
+        .context("Cannot resolve the evidence directory")?;
+    let lines = [source_line("BREAK_FIRST"), source_line("BREAK_SECOND")];
+    let source = root.join("debugger_fixture.rs");
+    let executable = root.join("debugger_fixture");
+    fs::write(&source, SOURCE).context("Cannot preserve the debugger fixture")?;
+    session.check_storage()?;
+    let mut report = Report {
+        schema: 1,
+        request: serde_json::json!({
+            "toolchain": options.common.toolchain,
+            "backend": options.compiler.backend,
+            "gcc_backend": options.compiler.gcc_backend,
+            "gcc_sysroot": options.compiler.gcc_sysroot,
+            "gcc_library": options.compiler.gcc_library,
+            "debugger": options.debugger,
+            "target": options.target,
+            "timeout_ms": options.common.timeout_ms,
+            "max_storage_mib": options.common.max_storage_mib,
+            "min_free_mib": options.common.min_free_mib,
+            "driver": "lldb-python-sb-api",
+        }),
+        outcome: Outcome::Unverified,
+        passed: false,
+        debugger: None,
+        target: None,
+        fixture: Fixture {
+            source,
+            source_blake3: blake3::hash(SOURCE.as_bytes()).to_hex().to_string(),
+            executable,
+            executable_blake3: None,
+            breakpoint_lines: lines,
+        },
+        decoded: None,
+        checks: Vec::new(),
+        detail: None,
+    };
+    match execute(&options, &mut session, &mut report) {
+        Ok(outcome) => report.outcome = outcome,
+        Err(error) => {
+            report.outcome = Outcome::from_error(&error);
+            report.detail = Some(format!("{error:#}"));
+        }
+    }
+    report.passed = report.outcome == Outcome::Pass;
+    session.finish(&report, report.passed)
+}
+
+fn source_line(marker: &str) -> u32 {
+    SOURCE
+        .lines()
+        .position(|line| line.contains(marker))
+        .expect("fixture marker") as u32
+        + 1
+}
+
+fn debugger_path(requested: Option<&Path>) -> Result<PathBuf> {
+    let path = requested.unwrap_or_else(|| Path::new("lldb"));
+    find_tool(path.to_str().context("The debugger name is not UTF-8")?)
+}
+
+fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Result<Outcome> {
+    // Proxy executables select the tool from argv[0]. Keep its name.
+    let debugger = std::path::absolute(debugger_path(options.debugger.as_deref())?)
+        .context("Cannot resolve the debugger executable")?;
+    let debugger_hash = hash_file(&debugger)?;
+    let version = session.run("debugger-version", Command::new(&debugger).arg("--version"))?;
+    report.debugger = Some(Identity {
+        executable: debugger.clone(),
+        blake3: debugger_hash,
+        version: format!("{}{}", version.stdout, version.stderr),
+    });
+    if !process_passed(&version) {
+        return Ok(Outcome::from_process(&version));
+    }
+    let compiler = Compiler::resolve(session, &options.common.toolchain, &options.compiler)?;
+    let target = options
+        .target
+        .clone()
+        .unwrap_or_else(|| compiler.toolchain.host.clone());
+    report.target = Some(target.clone());
+    let mut compile = compiler.command(0)?;
+    compile
+        .arg(&report.fixture.source)
+        .args([
+            "--crate-name",
+            "debugger_fixture",
+            "--edition",
+            "2021",
+            "--target",
+        ])
+        .arg(&target)
+        .args([
+            "-Cdebuginfo=2",
+            "-Cstrip=none",
+            "-Cforce-frame-pointers=yes",
+        ])
+        .arg("-o")
+        .arg(&report.fixture.executable);
+    if target.contains("apple-darwin") {
+        compile.arg("-Csplit-debuginfo=packed");
+    } else {
+        compile.arg("-Csplit-debuginfo=off");
+    }
+    let output = session.run("debugger-compile", &mut compile)?;
+    if !process_passed(&output) {
+        return Ok(Outcome::from_process(&output));
+    }
+    report.fixture.executable_blake3 = Some(hash_file(&report.fixture.executable)?);
+    let root = report
+        .fixture
+        .source
+        .parent()
+        .context("The fixture has no directory")?;
+    let driver = root.join("lldb_driver.py");
+    let commands = root.join("lldb_commands.txt");
+    let result = root.join("lldb_result.json");
+    fs::write(&driver, DRIVER).context("Cannot preserve the LLDB driver")?;
+    let configuration = serde_json::json!({
+        "source": report.fixture.source,
+        "executable": report.fixture.executable,
+        "lines": report.fixture.breakpoint_lines,
+        "working_directory": root,
+        "result": result,
+    });
+    session.write("debugger-configuration.json", &configuration)?;
+    let encoded = hex_bytes(&serde_json::to_vec(&configuration)?);
+    let driver_path = driver.to_str().context("The driver path is not UTF-8")?;
+    ensure!(
+        !driver_path.contains(['\n', '\r']),
+        "The driver path contains a line break"
+    );
+    let quoted = driver_path.replace('\\', "\\\\").replace('"', "\\\"");
+    fs::write(&commands, format!(
+        "command script import \"{quoted}\"\nscript lldb_driver.compiler_lab_run(bytes.fromhex(\"{encoded}\").decode(\"utf-8\"))\nquit\n"
+    )).context("Cannot preserve the LLDB commands")?;
+    session.check_storage()?;
+    let output = session.run(
+        "debugger-inspect",
+        Command::new(&debugger)
+            .env("PYTHONDONTWRITEBYTECODE", "1")
+            .env_remove("DEVELOPER_DIR")
+            .env_remove("SDKROOT")
+            .args(["--batch", "--no-lldbinit", "--source"])
+            .arg(&commands),
+    )?;
+    if !process_passed(&output) {
+        return Ok(Outcome::from_process(&output));
+    }
+    let raw = match fs::read(&result) {
+        Ok(raw) => raw,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            report.detail = Some("LLDB did not produce SB API observations. Read the debugger output for Python or launch errors.".to_owned());
+            return Ok(Outcome::Unsupported);
+        }
+        Err(error) => return Err(error).context("Cannot read the LLDB observations"),
+    };
+    let decoded: DecodedResult =
+        serde_json::from_slice(&raw).context("The LLDB observation format is invalid")?;
+    let outcome = match decoded.fatal_kind.as_deref() {
+        Some("unavailable") => Outcome::Unavailable,
+        Some("unsupported") => Outcome::Unsupported,
+        Some(_) => Outcome::HarnessError,
+        None if decoded.cleanup_error.is_some() => Outcome::HarnessError,
+        None => {
+            report.checks = validate(
+                &decoded,
+                &report.fixture.source,
+                &report.fixture.breakpoint_lines,
+            );
+            if report.checks.iter().all(|check| check.passed) {
+                Outcome::Pass
+            } else {
+                Outcome::Fail
+            }
+        }
+    };
+    report.detail = decoded
+        .error
+        .clone()
+        .or_else(|| decoded.cleanup_error.clone());
+    report.decoded = Some(decoded);
+    Ok(outcome)
+}
+
+fn hex_bytes(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut result = String::with_capacity(bytes.len() * 2);
+    for &byte in bytes {
+        result.push(HEX[(byte >> 4) as usize] as char);
+        result.push(HEX[(byte & 15) as usize] as char);
+    }
+    result
+}
+
+fn function_matches(observed: &str, expected: &str) -> bool {
+    let name = observed.split('(').next().unwrap_or("").trim();
+    name == expected
+        || name
+            .strip_prefix(expected)
+            .and_then(|suffix| suffix.strip_prefix("::h"))
+            .is_some_and(|hash| {
+                hash.len() == 16 && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+            })
+}
+
+fn validate(decoded: &DecodedResult, source: &Path, lines: &[u32; 2]) -> Vec<Check> {
+    let mut checks = Vec::new();
+    let mut check = |name: String, passed: bool, expected: String, observed: String| {
+        checks.push(Check {
+            name,
+            passed,
+            expected,
+            observed,
+        });
+    };
+    check(
+        "schema".into(),
+        decoded.schema == 1,
+        "1".into(),
+        decoded.schema.to_string(),
+    );
+    check(
+        "target".into(),
+        !decoded.target.is_empty(),
+        "A debugger target triple".into(),
+        decoded.target.clone(),
+    );
+    check(
+        "driver-errors".into(),
+        decoded.fatal_kind.is_none() && decoded.error.is_none() && decoded.cleanup_error.is_none(),
+        "No driver or cleanup errors".into(),
+        format!(
+            "{:?} {:?} {:?}",
+            decoded.fatal_kind, decoded.error, decoded.cleanup_error
+        ),
+    );
+    check(
+        "breakpoint-count".into(),
+        decoded.breakpoints.len() == 2,
+        "2".into(),
+        decoded.breakpoints.len().to_string(),
+    );
+    check(
+        "observation-count".into(),
+        decoded.observations.len() == 2,
+        "2".into(),
+        decoded.observations.len().to_string(),
+    );
+    for (index, &line) in lines.iter().enumerate() {
+        let breakpoint = decoded.breakpoints.get(index);
+        let resolved = breakpoint.is_some_and(|point| {
+            point.index == index
+                && point.id > 0
+                && !point.locations.is_empty()
+                && point
+                    .locations
+                    .iter()
+                    .all(|location| location.file == source && location.line == line)
+        });
+        check(
+            format!("breakpoint-{index}-location"),
+            resolved,
+            format!("{}:{line}", source.display()),
+            format!("{breakpoint:?}"),
+        );
+        let observation = decoded.observations.get(index);
+        let stopped = observation.is_some_and(|state| {
+            state.index == index
+                && state.state == "stopped"
+                && state.stop_reason == "breakpoint"
+                && state.hits == 1
+                && breakpoint.is_some_and(|point| {
+                    point.id == state.breakpoint_id && state.hit_breakpoint_ids.contains(&point.id)
+                })
+        });
+        check(
+            format!("breakpoint-{index}-hit"),
+            stopped,
+            "One hit at the requested breakpoint".into(),
+            format!("{observation:?}"),
+        );
+        for (frame_index, function) in [
+            "debugger_fixture::debug_inner",
+            "debugger_fixture::debug_outer",
+            "debugger_fixture::main",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let frame = observation.and_then(|state| state.frames.get(frame_index));
+            let valid = frame.is_some_and(|frame| {
+                frame.index == frame_index
+                    && function_matches(&frame.function, function)
+                    && frame.file == source
+                    && frame.line > 0
+                    && (frame_index != 0 || frame.line == line)
+            });
+            check(
+                format!("breakpoint-{index}-frame-{frame_index}"),
+                valid,
+                (*function).into(),
+                format!("{frame:?}"),
+            );
+        }
+        for (name, expected) in [
+            ("scalar", -37 + index as i64 * 5),
+            ("pair.left", 19 + index as i64 * 3),
+            ("pair.right", 4660),
+            ("seed", 11),
+            ("outer_seed", 11),
+        ] {
+            let local = observation.and_then(|state| state.locals.get(name));
+            let valid = local.is_some_and(|local| {
+                local.value == Some(expected)
+                    && local.error.is_none()
+                    && !local.type_name.is_empty()
+            });
+            check(
+                format!("breakpoint-{index}-local-{name}"),
+                valid,
+                expected.to_string(),
+                format!("{local:?}"),
+            );
+        }
+    }
+    checks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn observations() -> DecodedResult {
+        let source = PathBuf::from("/fixture/debugger_fixture.rs");
+        let lines = [11, 14];
+        DecodedResult {
+            schema: 1,
+            target: "aarch64-apple-darwin".into(),
+            breakpoints: lines
+                .iter()
+                .enumerate()
+                .map(|(index, &line)| Breakpoint {
+                    index,
+                    id: index as u32 + 1,
+                    locations: vec![SourceLocation {
+                        file: source.clone(),
+                        line,
+                    }],
+                })
+                .collect(),
+            observations: lines
+                .iter()
+                .enumerate()
+                .map(|(index, &line)| Observation {
+                    index,
+                    state: "stopped".into(),
+                    stop_reason: "breakpoint".into(),
+                    breakpoint_id: index as u32 + 1,
+                    hit_breakpoint_ids: vec![index as u32 + 1],
+                    hits: 1,
+                    frames: ["debug_inner", "debug_outer", "main"]
+                        .iter()
+                        .enumerate()
+                        .map(|(frame_index, name)| Frame {
+                            index: frame_index,
+                            function: format!("debugger_fixture::{name}"),
+                            file: source.clone(),
+                            line,
+                        })
+                        .collect(),
+                    locals: [
+                        ("scalar", -37 + index as i64 * 5),
+                        ("pair.left", 19 + index as i64 * 3),
+                        ("pair.right", 4660),
+                        ("seed", 11),
+                        ("outer_seed", 11),
+                    ]
+                    .into_iter()
+                    .map(|(name, value)| {
+                        (
+                            name.into(),
+                            Local {
+                                value: Some(value),
+                                type_name: "i64".into(),
+                                error: None,
+                            },
+                        )
+                    })
+                    .collect(),
+                })
+                .collect(),
+            fatal_kind: None,
+            error: None,
+            cleanup_error: None,
+            inferior_stdout: String::new(),
+            inferior_stderr: String::new(),
+        }
+    }
+
+    fn accepted(decoded: &DecodedResult) -> bool {
+        validate(
+            decoded,
+            Path::new("/fixture/debugger_fixture.rs"),
+            &[11, 14],
+        )
+        .iter()
+        .all(|check| check.passed)
+    }
+
+    #[test]
+    fn accepts_complete_live_state_records() {
+        assert!(accepted(&observations()));
+    }
+
+    #[test]
+    fn rejects_wrong_scalar_and_aggregate_values() {
+        for name in ["scalar", "pair.left", "pair.right", "outer_seed"] {
+            let mut decoded = observations();
+            decoded.observations[1].locals.get_mut(name).unwrap().value = Some(0);
+            assert!(!accepted(&decoded), "{name}");
+        }
+    }
+
+    #[test]
+    fn rejects_missing_or_false_frame_names() {
+        let mut decoded = observations();
+        decoded.observations[0].frames.remove(1);
+        assert!(!accepted(&decoded));
+        let mut decoded = observations();
+        decoded.observations[0].frames[1].function = "other::debugger_fixture::debug_outer".into();
+        assert!(!accepted(&decoded));
+    }
+
+    #[test]
+    fn rejects_unreadable_values_even_with_expected_numbers() {
+        let mut decoded = observations();
+        decoded.observations[0]
+            .locals
+            .get_mut("scalar")
+            .unwrap()
+            .error = Some("Memory is not readable.".into());
+        assert!(!accepted(&decoded));
+    }
+
+    #[test]
+    fn rejects_missing_hits_wrong_lines_and_early_exit() {
+        let mut decoded = observations();
+        decoded.observations[0].hit_breakpoint_ids = vec![99];
+        assert!(!accepted(&decoded));
+        let mut decoded = observations();
+        decoded.observations[0].frames[0].line = 12;
+        assert!(!accepted(&decoded));
+        let mut decoded = observations();
+        decoded.observations.pop();
+        assert!(!accepted(&decoded));
+    }
+
+    #[test]
+    fn compile_success_without_state_cannot_pass() {
+        let mut decoded = observations();
+        decoded.observations.clear();
+        assert!(!accepted(&decoded));
+    }
+
+    #[test]
+    fn rejects_reordered_stops_and_unresolved_source_locations() {
+        let mut decoded = observations();
+        decoded.observations.swap(0, 1);
+        assert!(!accepted(&decoded));
+        let mut decoded = observations();
+        decoded.breakpoints[0].locations.clear();
+        assert!(!accepted(&decoded));
+        let mut decoded = observations();
+        decoded.breakpoints[0].locations[0].file = PathBuf::from("/other/debugger_fixture.rs");
+        assert!(!accepted(&decoded));
+    }
+
+    #[test]
+    fn rejects_signal_stops_and_repeated_breakpoint_hits() {
+        let mut decoded = observations();
+        decoded.observations[0].stop_reason = "signal".into();
+        assert!(!accepted(&decoded));
+        let mut decoded = observations();
+        decoded.observations[0].hits = 2;
+        assert!(!accepted(&decoded));
+    }
+
+    #[test]
+    fn permission_and_cleanup_errors_cannot_pass() {
+        let mut decoded = observations();
+        decoded.fatal_kind = Some("unavailable".into());
+        decoded.error = Some("ptrace: Operation not permitted".into());
+        assert!(!accepted(&decoded));
+        let mut decoded = observations();
+        decoded.cleanup_error = Some("The process did not terminate.".into());
+        assert!(!accepted(&decoded));
+    }
+}

@@ -1,0 +1,1085 @@
+use super::regression::{
+    FailureKind, SourceFailure, assertion_diagnostic, preserves_assertion, preserves_ice,
+    save_source_failure,
+};
+use super::{
+    CommonOptions, Compiler, CompilerOptions, Outcome, Session, Toolchain, hash_file,
+    process_passed, safe_relative,
+};
+use crate::process::{ProcessOutput, ProcessStatus};
+use crate::rust_backend::UnavailableTool;
+use anyhow::{Context, Result, ensure};
+use clap::{Args, ValueEnum};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+const MIRI_FLAGS: &str = "-Zmiri-seed=0";
+const ASAN_OPTIONS: &str = "halt_on_error=1:abort_on_error=0:detect_leaks=0";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DetectorMode {
+    Miri,
+    Address,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct Options {
+    #[command(flatten)]
+    pub common: CommonOptions,
+    #[command(flatten)]
+    pub compiler: CompilerOptions,
+    #[arg(long, value_enum, default_value = "miri")]
+    pub detector: DetectorMode,
+    /// Select an installed, date-pinned nightly toolchain.
+    #[arg(long, default_value = "nightly-2026-10-19")]
+    pub detector_toolchain: String,
+    /// Use a prepared Miri sysroot without changes to its contents.
+    #[arg(long)]
+    pub miri_sysroot: Option<PathBuf>,
+    #[arg(long)]
+    pub candidate_toolchain: Option<String>,
+    /// Import a schema-1 JSON manifest with explicit validity contracts.
+    #[arg(long)]
+    pub case_manifest: Option<PathBuf>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ImportManifest {
+    schema: u32,
+    cases: Vec<ImportedCase>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ImportedCase {
+    name: String,
+    source: PathBuf,
+    expected_stdout: String,
+    validity_contract: Option<String>,
+}
+struct Case {
+    name: String,
+    source: String,
+    origin: String,
+    contract: String,
+    expected: String,
+    invalid_control: bool,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Validity {
+    Unknown,
+    DetectorAccepted,
+    DetectorRejected,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Verdict {
+    Unverified,
+    Pass,
+    InvalidControlRejected,
+    DetectorControlFailed,
+    ValidCaseRejected,
+    ReferenceInvalid,
+    CandidateDefect,
+}
+#[derive(Serialize)]
+struct CaseReport {
+    name: String,
+    origin: String,
+    source: PathBuf,
+    source_blake3: String,
+    validity_contract: String,
+    expected_stdout: String,
+    expected_stderr: String,
+    invalid_control: bool,
+    validity: Validity,
+    detector_compile: Option<ProcessOutput>,
+    detector_execution: Option<ProcessOutput>,
+    reference_compile: Option<ProcessOutput>,
+    reference_execution: Option<ProcessOutput>,
+    candidate_compile: Option<ProcessOutput>,
+    candidate_execution: Option<ProcessOutput>,
+    outcome: Outcome,
+    verdict: Verdict,
+    compiler_defect: bool,
+}
+#[derive(Clone, Serialize)]
+struct DetectorIdentity {
+    mode: DetectorMode,
+    toolchain: Toolchain,
+    miri: Option<PathBuf>,
+    miri_blake3: Option<String>,
+    cargo_miri: Option<PathBuf>,
+    cargo_miri_blake3: Option<String>,
+    sysroot: Option<PathBuf>,
+    flags: Vec<String>,
+    runtime_options: Option<String>,
+}
+#[derive(Serialize)]
+struct Report {
+    schema: u32,
+    area: &'static str,
+    request: serde_json::Value,
+    limitations: &'static str,
+    detector: Option<DetectorIdentity>,
+    reference: Option<Toolchain>,
+    candidate: Option<Toolchain>,
+    detector_setup: Option<ProcessOutput>,
+    cases: Vec<CaseReport>,
+    outcome: Outcome,
+    error: Option<String>,
+    passed: bool,
+}
+
+pub fn run(options: Options) -> Result<bool> {
+    let mut session = options.common.session()?;
+    let mut report = Report {
+        schema: 1,
+        area: "memory",
+        request: serde_json::json!({
+            "toolchain": options.common.toolchain,
+            "candidate_toolchain": options.candidate_toolchain,
+            "backend": options.compiler.backend,
+            "detector": options.detector,
+            "detector_toolchain": options.detector_toolchain,
+            "miri_sysroot": options.miri_sysroot,
+            "case_manifest": options.case_manifest,
+            "timeout_ms": options.common.timeout_ms,
+            "max_storage_mib": options.common.max_storage_mib,
+            "min_free_mib": options.common.min_free_mib,
+            "reference_optimization": 0, "candidate_optimization": 2, "edition": "2021"
+        }),
+        limitations: "Miri screens particular executions under its memory model. It is not an independent oracle for all rustc semantics. AddressSanitizer does not check all alias or type rules. Contracts and exact reference results remain required. Child process bounds are not a security sandbox.",
+        detector: None,
+        reference: None,
+        candidate: None,
+        detector_setup: None,
+        cases: Vec::new(),
+        outcome: Outcome::Unverified,
+        error: None,
+        passed: false,
+    };
+    if let Err(error) = execute(&options, &mut session, &mut report) {
+        if report.outcome == Outcome::Unverified {
+            report.outcome = Outcome::from_error(&error);
+        }
+        report.error = Some(format!("{error:#}"));
+        report.passed = false;
+    }
+    session.finish(&report, report.passed)
+}
+
+fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Result<()> {
+    fs::create_dir(session.root.join("tmp"))?;
+    let mut cases = builtin_cases();
+    if let Some(manifest) = &options.case_manifest {
+        ensure!(
+            !fs::symlink_metadata(manifest)?.file_type().is_symlink(),
+            "A source manifest cannot be a symbolic link"
+        );
+        let original = bounded_read(manifest)?;
+        fs::write(session.root.join("import-manifest.json"), original)?;
+        cases.extend(import_cases(manifest)?);
+    }
+    // Imported valid cases must precede the deliberate invalid control.
+    cases.sort_by_key(|case| case.invalid_control);
+    for (index, case) in cases.iter().enumerate() {
+        session.check_storage()?;
+        let directory = session.root.join(format!("case-{index:04}"));
+        fs::create_dir_all(directory.join("src"))?;
+        let source = directory.join("src/main.rs");
+        fs::write(&source, &case.source)?;
+        fs::write(
+            directory.join("Cargo.toml"),
+            format!(
+                "[package]\nname = \"memory-case-{index:04}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[workspace]\n"
+            ),
+        )?;
+        report.cases.push(CaseReport {
+            name: case.name.clone(),
+            origin: case.origin.clone(),
+            source_blake3: hash_file(&source)?,
+            source,
+            validity_contract: case.contract.clone(),
+            expected_stdout: case.expected.clone(),
+            expected_stderr: String::new(),
+            invalid_control: case.invalid_control,
+            validity: Validity::Unknown,
+            detector_compile: None,
+            detector_execution: None,
+            reference_compile: None,
+            reference_execution: None,
+            candidate_compile: None,
+            candidate_execution: None,
+            outcome: Outcome::Unverified,
+            verdict: Verdict::Unverified,
+            compiler_defect: false,
+        });
+    }
+    let detector = prepare_detector(options, session, report)?;
+    report.detector = Some(detector.clone());
+    for (index, case) in report.cases.iter_mut().enumerate() {
+        screen_case(session, &detector, index, case)?;
+    }
+    let control_passed = report
+        .cases
+        .iter()
+        .filter(|case| case.invalid_control)
+        .all(|case| case.verdict == Verdict::InvalidControlRejected);
+    if !control_passed {
+        report.outcome = report
+            .cases
+            .iter()
+            .find(|case| case.invalid_control)
+            .map_or(Outcome::Unverified, |case| case.outcome);
+        return Ok(());
+    }
+    let reference = Toolchain::resolve(session, &options.common.toolchain)?;
+    report.reference = Some(reference.clone());
+    let candidate = Compiler::resolve(
+        session,
+        options
+            .candidate_toolchain
+            .as_deref()
+            .unwrap_or(&options.common.toolchain),
+        &options.compiler,
+    )?;
+    report.candidate = Some(candidate.toolchain.clone());
+    if reference.host != candidate.toolchain.host || reference.host != detector.toolchain.host {
+        report.outcome = Outcome::Unsupported;
+        report.error =
+            Some("Detector, reference, and candidate host targets must match".to_owned());
+        return Ok(());
+    }
+    let detector_evidence = serde_json::json!({
+        "identity": detector,
+        "setup": report.detector_setup,
+        "control": report.cases.iter().find(|case| case.invalid_control)
+    });
+    for (index, case) in report.cases.iter_mut().enumerate() {
+        if !case.invalid_control && case.validity == Validity::DetectorAccepted {
+            compare_native(session, &reference, &candidate, index, case)?;
+            export_failure(
+                session,
+                &reference,
+                &candidate,
+                &detector_evidence,
+                index,
+                case,
+            )?;
+        }
+    }
+    report.passed = report
+        .cases
+        .iter()
+        .all(|case| case.outcome == Outcome::Pass);
+    report.outcome = if report.passed {
+        Outcome::Pass
+    } else {
+        report
+            .cases
+            .iter()
+            .find(|case| case.outcome != Outcome::Pass)
+            .map_or(Outcome::Unverified, |case| case.outcome)
+    };
+    Ok(())
+}
+
+fn pinned_nightly(name: &str) -> bool {
+    let Some(date) = name.strip_prefix("nightly-") else {
+        return false;
+    };
+    date.len() == 10
+        && date.bytes().enumerate().all(|(index, byte)| {
+            if index == 4 || index == 7 {
+                byte == b'-'
+            } else {
+                byte.is_ascii_digit()
+            }
+        })
+}
+fn missing(detail: impl Into<String>) -> anyhow::Error {
+    UnavailableTool {
+        tool: "memory detector".to_owned(),
+        detail: detail.into(),
+    }
+    .into()
+}
+fn prepare_detector(
+    options: &Options,
+    session: &mut Session,
+    report: &mut Report,
+) -> Result<DetectorIdentity> {
+    if !pinned_nightly(&options.detector_toolchain) {
+        report.outcome = Outcome::Unsupported;
+        anyhow::bail!("Select a date-pinned nightly detector toolchain");
+    }
+    let toolchain = Toolchain::resolve(session, &options.detector_toolchain)?;
+    let mut identity = DetectorIdentity {
+        mode: options.detector,
+        toolchain,
+        miri: None,
+        miri_blake3: None,
+        cargo_miri: None,
+        cargo_miri_blake3: None,
+        sysroot: None,
+        flags: Vec::new(),
+        runtime_options: None,
+    };
+    if options.detector == DetectorMode::Address {
+        if !address_target_supported(&identity.toolchain.host) {
+            report.detector = Some(identity);
+            report.outcome = Outcome::Unsupported;
+            return Err(missing(
+                "The address sanitizer does not support this host target",
+            ));
+        }
+        identity.flags = vec![
+            "-Zsanitizer=address".to_owned(),
+            "-Copt-level=0".to_owned(),
+            "-Cdebuginfo=1".to_owned(),
+        ];
+        identity.runtime_options = Some(ASAN_OPTIONS.to_owned());
+        return Ok(identity);
+    }
+    let miri = identity.toolchain.sysroot.join("bin/miri");
+    let cargo_miri = identity.toolchain.sysroot.join("bin/cargo-miri");
+    for executable in [&miri, &cargo_miri] {
+        if !executable.is_file() {
+            report.detector = Some(identity);
+            return Err(missing(format!(
+                "Missing pinned component {}",
+                executable.display()
+            )));
+        }
+    }
+    identity.miri_blake3 = Some(hash_file(&miri)?);
+    identity.cargo_miri_blake3 = Some(hash_file(&cargo_miri)?);
+    identity.miri = Some(miri);
+    identity.cargo_miri = Some(cargo_miri);
+    identity.flags = vec![MIRI_FLAGS.to_owned()];
+    let supplied_sysroot = options
+        .miri_sysroot
+        .clone()
+        .or_else(|| std::env::var_os("MIRI_SYSROOT").map(PathBuf::from));
+    let prepared = supplied_sysroot
+        .as_ref()
+        .map(|path| {
+            path.canonicalize().map_err(|error| {
+                missing(format!("Cannot resolve the prepared Miri sysroot: {error}"))
+            })
+        })
+        .transpose()?;
+    identity.sysroot = Some(
+        prepared
+            .clone()
+            .unwrap_or_else(|| session.root.join("miri-sysroot")),
+    );
+    report.detector = Some(identity.clone());
+    if let Some(sysroot) = prepared {
+        if !sysroot
+            .join("lib/rustlib")
+            .join(&identity.toolchain.host)
+            .join("lib")
+            .is_dir()
+        {
+            return Err(missing("The prepared Miri sysroot has no host libraries"));
+        }
+    } else {
+        let library = identity
+            .toolchain
+            .sysroot
+            .join("lib/rustlib/src/rust/library");
+        if !library.is_dir() {
+            return Err(missing("The pinned Miri toolchain needs rust-src"));
+        }
+        let mut setup = miri_command(session, &identity)?;
+        setup.args(["miri", "setup", "--target", &identity.toolchain.host]);
+        setup.env("MIRI_LIB_SRC", library);
+        let output = session.run("memory-miri-setup", &mut setup)?;
+        let succeeded = process_passed(&output);
+        let outcome = Outcome::from_process(&output);
+        report.detector_setup = Some(output);
+        if !succeeded {
+            report.outcome = if outcome == Outcome::Fail {
+                Outcome::Unavailable
+            } else {
+                outcome
+            };
+            return Err(missing(
+                "Miri sysroot setup failed. Inspect the recorded process output",
+            ));
+        }
+    }
+    Ok(identity)
+}
+fn address_target_supported(target: &str) -> bool {
+    matches!(
+        target,
+        "aarch64-apple-darwin"
+            | "aarch64-unknown-fuchsia"
+            | "aarch64-unknown-linux-gnu"
+            | "x86_64-apple-darwin"
+            | "x86_64-unknown-fuchsia"
+            | "x86_64-unknown-freebsd"
+            | "x86_64-unknown-linux-gnu"
+    )
+}
+fn clean_environment(command: &mut Command) {
+    for (name, _) in std::env::vars_os() {
+        let name = name.to_string_lossy();
+        if name.starts_with("CARGO_TARGET_") || name.starts_with("CARGO_PROFILE_") {
+            command.env_remove(name.as_ref());
+        }
+    }
+    for variable in [
+        "RUSTFLAGS",
+        "CARGO_ENCODED_RUSTFLAGS",
+        "RUSTC_WRAPPER",
+        "RUSTC_WORKSPACE_WRAPPER",
+        "MIRI_BE_RUSTC",
+        "MIRI_CALLED_FROM_SETUP",
+        "MIRI_CALLED_FROM_RUSTDOC",
+        "MIRI_NO_STD",
+        "MIRI_LIB_SRC",
+    ] {
+        command.env_remove(variable);
+    }
+}
+fn miri_command(session: &Session, identity: &DetectorIdentity) -> Result<Command> {
+    let mut command = identity.toolchain.cargo_command();
+    clean_environment(&mut command);
+    let mut paths = vec![identity.toolchain.sysroot.join("bin")];
+    if let Some(path) = std::env::var_os("PATH") {
+        paths.extend(std::env::split_paths(&path));
+    }
+    // Cargo honors PATH order when PATH explicitly contains CARGO_HOME/bin.
+    let cargo_home = std::env::var_os("CARGO_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cargo")));
+    if let Some(home) = cargo_home {
+        let binaries = home.join("bin");
+        if !paths.contains(&binaries) {
+            paths.push(binaries);
+        }
+    }
+    command.env("PATH", std::env::join_paths(paths)?);
+    command
+        .env("CARGO", &identity.toolchain.cargo)
+        .env("RUSTC", &identity.toolchain.rustc);
+    command.env(
+        "MIRI",
+        identity.miri.as_ref().context("Missing Miri identity")?,
+    );
+    command.env(
+        "MIRI_SYSROOT",
+        identity.sysroot.as_ref().context("Missing Miri sysroot")?,
+    );
+    command
+        .env("MIRIFLAGS", MIRI_FLAGS)
+        .env("CARGO_NET_OFFLINE", "true")
+        .env("CARGO_INCREMENTAL", "0");
+    command.env("CARGO_TARGET_DIR", session.root.join("miri-target"));
+    command.env_remove("RUSTC_BOOTSTRAP");
+    command.current_dir(&session.root);
+    command_temporary_directory(session, &mut command);
+    Ok(command)
+}
+
+fn command_temporary_directory(session: &Session, command: &mut Command) {
+    let directory = session.root.join("tmp");
+    command
+        .env("TMPDIR", &directory)
+        .env("TMP", &directory)
+        .env("TEMP", directory);
+}
+
+fn screen_case(
+    session: &mut Session,
+    detector: &DetectorIdentity,
+    index: usize,
+    case: &mut CaseReport,
+) -> Result<()> {
+    let label = format!("memory-{index:04}-detector");
+    let directory = case.source.parent().unwrap().parent().unwrap();
+    let execution = match detector.mode {
+        DetectorMode::Miri => {
+            let mut command = miri_command(session, detector)?;
+            command.args([
+                "miri",
+                "run",
+                "--offline",
+                "--quiet",
+                "--target",
+                &detector.toolchain.host,
+            ]);
+            command
+                .arg("--manifest-path")
+                .arg(directory.join("Cargo.toml"));
+            session.run(&label, &mut command)?
+        }
+        DetectorMode::Address => {
+            let binary = directory.join("address-screen");
+            let mut compile = detector.toolchain.rustc_command();
+            command_temporary_directory(session, &mut compile);
+            clean_environment(&mut compile);
+            compile.env_remove("RUSTC_BOOTSTRAP");
+            compile.arg(&case.source).args([
+                "--edition=2021",
+                "--target",
+                &detector.toolchain.host,
+            ]);
+            compile.args(&detector.flags).arg("-o").arg(&binary);
+            let output = session.run(&format!("{label}-compile"), &mut compile)?;
+            let compiled = process_passed(&output);
+            case.outcome = Outcome::from_process(&output);
+            case.detector_compile = Some(output);
+            if !compiled {
+                if case.outcome == Outcome::Fail {
+                    case.outcome = Outcome::Unsupported;
+                }
+                return Ok(());
+            }
+            let mut run = Command::new(binary);
+            command_temporary_directory(session, &mut run);
+            run.env("ASAN_OPTIONS", ASAN_OPTIONS);
+            session.run(&format!("{label}-run"), &mut run)?
+        }
+    };
+    case.validity = detector_validity(
+        detector.mode,
+        &execution,
+        &case.expected_stdout,
+        case.invalid_control,
+    );
+    case.outcome = Outcome::from_process(&execution);
+    if case.outcome == Outcome::Fail && execution.stderr.contains("unsupported operation") {
+        case.outcome = Outcome::Unsupported;
+    }
+    case.detector_execution = Some(execution);
+    if case.invalid_control {
+        if case.validity == Validity::DetectorRejected {
+            case.verdict = Verdict::InvalidControlRejected;
+            case.outcome = Outcome::Pass;
+        } else {
+            case.verdict = Verdict::DetectorControlFailed;
+            if case.outcome == Outcome::Pass {
+                case.outcome = Outcome::Unverified;
+            }
+        }
+    } else if case.validity == Validity::DetectorRejected {
+        case.verdict = Verdict::ValidCaseRejected;
+        case.outcome = Outcome::Unverified;
+    } else if matches!(case.outcome, Outcome::Pass | Outcome::Fail) {
+        case.outcome = Outcome::Unverified;
+    }
+    Ok(())
+}
+fn detector_validity(
+    mode: DetectorMode,
+    output: &ProcessOutput,
+    expected: &str,
+    invalid: bool,
+) -> Validity {
+    if process_passed(output) && (invalid || output.stdout == expected) {
+        return Validity::DetectorAccepted;
+    }
+    if output.status != ProcessStatus::Failure {
+        return Validity::Unknown;
+    }
+    let diagnostic = match mode {
+        DetectorMode::Miri => output.stderr.contains("error: Undefined Behavior"),
+        DetectorMode::Address => {
+            output.stderr.contains("ERROR: AddressSanitizer:")
+                && output.stderr.contains("heap-buffer-overflow")
+        }
+    };
+    if diagnostic {
+        Validity::DetectorRejected
+    } else {
+        Validity::Unknown
+    }
+}
+fn exact_result(output: &ProcessOutput, expected: &str) -> bool {
+    process_passed(output) && output.stdout == expected && output.stderr.is_empty()
+}
+fn native_verdict(validity: Validity, reference_ok: bool, candidate_ok: bool) -> Verdict {
+    if validity != Validity::DetectorAccepted {
+        Verdict::Unverified
+    } else if !reference_ok {
+        Verdict::ReferenceInvalid
+    } else if !candidate_ok {
+        Verdict::CandidateDefect
+    } else {
+        Verdict::Pass
+    }
+}
+fn compare_native(
+    session: &mut Session,
+    reference: &Toolchain,
+    candidate: &Compiler,
+    index: usize,
+    case: &mut CaseReport,
+) -> Result<()> {
+    let directory = case.source.parent().unwrap().parent().unwrap();
+    let reference_binary = directory.join("reference");
+    let mut compile = reference.rustc_command();
+    command_temporary_directory(session, &mut compile);
+    clean_environment(&mut compile);
+    compile.env_remove("RUSTC_BOOTSTRAP");
+    compile.arg(&case.source).args([
+        "--edition=2021",
+        "-Copt-level=0",
+        "--target",
+        &reference.host,
+    ]);
+    compile.arg("-o").arg(&reference_binary);
+    let output = session.run(
+        &format!("memory-{index:04}-reference-compile"),
+        &mut compile,
+    )?;
+    let compiled = process_passed(&output);
+    case.outcome = Outcome::from_process(&output);
+    case.reference_compile = Some(output);
+    let reference_ok = if compiled {
+        let mut command = Command::new(&reference_binary);
+        command_temporary_directory(session, &mut command);
+        let output = session.run(&format!("memory-{index:04}-reference-run"), &mut command)?;
+        let valid = exact_result(&output, &case.expected_stdout);
+        case.outcome = Outcome::from_process(&output);
+        case.reference_execution = Some(output);
+        valid
+    } else {
+        false
+    };
+    if !reference_ok {
+        case.verdict = native_verdict(case.validity, false, false);
+        if matches!(case.outcome, Outcome::Pass | Outcome::Fail) {
+            case.outcome = Outcome::Unverified;
+        }
+        return Ok(());
+    }
+    let binary = directory.join("candidate");
+    let mut compile = candidate.command(2)?;
+    command_temporary_directory(session, &mut compile);
+    // Keep backend environment settings from the shared compiler command.
+    compile
+        .arg(&case.source)
+        .args(["--edition=2021", "--target", &reference.host]);
+    compile.arg("-o").arg(&binary);
+    let output = session.run(
+        &format!("memory-{index:04}-candidate-compile"),
+        &mut compile,
+    )?;
+    let compiled = process_passed(&output);
+    case.outcome = Outcome::from_process(&output);
+    case.candidate_compile = Some(output);
+    let candidate_ok = if compiled {
+        let mut command = Command::new(binary);
+        command_temporary_directory(session, &mut command);
+        let output = session.run(&format!("memory-{index:04}-candidate-run"), &mut command)?;
+        let valid = exact_result(&output, &case.expected_stdout);
+        case.outcome = Outcome::from_process(&output);
+        case.candidate_execution = Some(output);
+        valid
+    } else {
+        false
+    };
+    if matches!(case.outcome, Outcome::Timeout | Outcome::StorageLimit) {
+        case.verdict = Verdict::Unverified;
+        return Ok(());
+    }
+    case.verdict = native_verdict(case.validity, true, candidate_ok);
+    case.compiler_defect = case.verdict == Verdict::CandidateDefect;
+    case.outcome = if candidate_ok {
+        Outcome::Pass
+    } else {
+        Outcome::Fail
+    };
+    Ok(())
+}
+
+fn export_failure(
+    session: &Session,
+    reference: &Toolchain,
+    candidate: &Compiler,
+    detector: &serde_json::Value,
+    index: usize,
+    case: &CaseReport,
+) -> Result<()> {
+    let Some((kind, diagnostic, expected_exit)) = export_kind(case) else {
+        return Ok(());
+    };
+    let command = candidate.command(2)?;
+    let mut rustc_args = command
+        .get_args()
+        .map(|argument| {
+            argument
+                .to_str()
+                .map(str::to_owned)
+                .context("Compiler arguments must use UTF-8")
+        })
+        .collect::<Result<Vec<_>>>()?;
+    rustc_args.extend([
+        "--edition=2021".to_owned(),
+        "--target".to_owned(),
+        reference.host.clone(),
+    ]);
+    let mut commands = Vec::new();
+    let prefix = format!("memory-{index:04}-");
+    for entry in fs::read_dir(session.root.join("commands"))? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if !name.to_string_lossy().contains(&prefix) {
+            continue;
+        }
+        let command: serde_json::Value =
+            serde_json::from_slice(&fs::read(entry.path().join("command.json"))?)?;
+        let process: serde_json::Value =
+            serde_json::from_slice(&fs::read(entry.path().join("process.json"))?)?;
+        commands.push(serde_json::json!({"archive": name, "command": command, "process": process}));
+    }
+    let compiler_identity = serde_json::from_slice(&fs::read(session.root.join("compiler.json"))?)?;
+    let failure = SourceFailure {
+        schema: 1,
+        source: PathBuf::from("src/main.rs"),
+        source_blake3: case.source_blake3.clone(),
+        rustc_args,
+        kind,
+        diagnostic,
+        expected_exit,
+        toolchain: candidate.toolchain.name.clone(),
+        compiler_identity,
+        commands: serde_json::json!(commands),
+        source_origin: serde_json::json!({
+            "area": "memory", "case": case, "detector": detector, "reference": reference,
+            "detector_control_rejected": true
+        }),
+        fuzzer_origin: serde_json::Value::Null,
+        eligibility: Outcome::Pass,
+        reference_outcome: Some(Outcome::Pass),
+        build: case
+            .candidate_compile
+            .as_ref()
+            .context("Missing candidate build evidence")?
+            .clone(),
+        execution: case.candidate_execution.clone(),
+    };
+    save_source_failure(
+        session,
+        &PathBuf::from(format!("case-{index:04}")),
+        &failure,
+    )
+}
+
+fn export_kind(case: &CaseReport) -> Option<(FailureKind, String, Option<i32>)> {
+    if case.invalid_control
+        || case.validity != Validity::DetectorAccepted
+        || case.outcome != Outcome::Fail
+        || !case.compiler_defect
+        || !process_passed(case.reference_compile.as_ref()?)
+        || !exact_result(case.reference_execution.as_ref()?, &case.expected_stdout)
+    {
+        return None;
+    }
+    let build = case.candidate_compile.as_ref()?;
+    if preserves_ice(build, &build.stderr, None) {
+        return Some((FailureKind::Ice, build.stderr.clone(), build.exit_code));
+    }
+    let execution = case.candidate_execution.as_ref()?;
+    let diagnostic = assertion_diagnostic(&execution.stderr)?;
+    if preserves_assertion(build, execution, &diagnostic, execution.exit_code) {
+        Some((FailureKind::Assertion, diagnostic, execution.exit_code))
+    } else {
+        None
+    }
+}
+
+fn builtin_cases() -> Vec<Case> {
+    let fixtures = [
+        (
+            "heap_slice",
+            include_str!("memory_fixtures/heap_slice.rs"),
+            "44:13:17\n",
+            "All slice indices are in bounds. The slice copy has equal lengths. Integer sums do not overflow.",
+        ),
+        (
+            "pointer_allocation",
+            include_str!("memory_fixtures/pointer_allocation.rs"),
+            "10:20:27:12\n",
+            "Pointer offsets 0 through 3 remain in one live, aligned allocation of initialized i64 values. No reference overlaps a write.",
+        ),
+        (
+            "alias_safe",
+            include_str!("memory_fixtures/alias_safe.rs"),
+            "12:2:3:6\n",
+            "Mutable slices are disjoint. The later mutable borrow ends before shared reads. All arithmetic remains in range.",
+        ),
+        (
+            "destructor_move",
+            include_str!("memory_fixtures/destructor_move.rs"),
+            "2:1:2\n",
+            "Each Item has one owner. Moves do not invoke Drop. Explicit drops append IDs 1 and 2 exactly once. RefCell borrows do not overlap.",
+        ),
+    ];
+    let mut cases: Vec<_> = fixtures
+        .into_iter()
+        .map(|(name, source, expected, contract)| Case {
+            name: name.to_owned(),
+            source: source.to_owned(),
+            origin: format!("builtin:{name}"),
+            contract: contract.to_owned(),
+            expected: expected.to_owned(),
+            invalid_control: false,
+        })
+        .collect();
+    cases.push(Case {
+        name: "invalid_heap_control".to_owned(), source: include_str!("memory_fixtures/invalid_heap.rs").to_owned(),
+        origin: "builtin:invalid_heap_control".to_owned(),
+        contract: "Deliberately invalid. A volatile u64 read starts one element beyond a two-element heap allocation. Use only as a detector control. Never compare native compiler results.".to_owned(),
+        expected: String::new(), invalid_control: true,
+    });
+    cases
+}
+fn bounded_read(path: &Path) -> Result<String> {
+    let metadata = fs::metadata(path)?;
+    ensure!(
+        metadata.is_file() && metadata.len() <= 1024 * 1024,
+        "Input must be a regular file of at most one MiB"
+    );
+    fs::read_to_string(path).with_context(|| format!("Cannot read {}", path.display()))
+}
+fn import_cases(manifest_path: &Path) -> Result<Vec<Case>> {
+    ensure!(
+        !fs::symlink_metadata(manifest_path)?
+            .file_type()
+            .is_symlink(),
+        "A source manifest cannot be a symbolic link"
+    );
+    let manifest_path = manifest_path.canonicalize()?;
+    let root = manifest_path
+        .parent()
+        .context("Manifest has no parent directory")?;
+    let manifest: ImportManifest = serde_json::from_str(&bounded_read(&manifest_path)?)?;
+    ensure!(
+        manifest.schema == 1,
+        "The source manifest must use schema 1"
+    );
+    ensure!(
+        !manifest.cases.is_empty() && manifest.cases.len() <= 256,
+        "The manifest must contain 1 to 256 cases"
+    );
+    manifest
+        .cases
+        .into_iter()
+        .map(|case| {
+            ensure!(
+                !case.name.trim().is_empty(),
+                "Each imported case needs a name"
+            );
+            let contract = case
+                .validity_contract
+                .filter(|value| !value.trim().is_empty())
+                .context("Reject imported unsafe cases without a validity contract")?;
+            safe_relative(&case.source)?;
+            let mut source = root.to_path_buf();
+            for component in case.source.components() {
+                source.push(component);
+                ensure!(
+                    !fs::symlink_metadata(&source)?.file_type().is_symlink(),
+                    "Imported sources cannot traverse symbolic links"
+                );
+            }
+            let source = source.canonicalize()?;
+            ensure!(
+                source.starts_with(root),
+                "Imported source escapes its manifest directory"
+            );
+            Ok(Case {
+                name: case.name,
+                source: bounded_read(&source)?,
+                origin: source.display().to_string(),
+                contract,
+                expected: case.expected_stdout,
+                invalid_control: false,
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn output(status: ProcessStatus, stderr: &str) -> ProcessOutput {
+        ProcessOutput {
+            status,
+            exit_code: Some(1),
+            stdout: String::new(),
+            stderr: stderr.to_owned(),
+            elapsed_ms: 1,
+        }
+    }
+    #[test]
+    fn invalid_control_needs_a_detector_diagnostic() {
+        let rejected = output(
+            ProcessStatus::Failure,
+            "error: Undefined Behavior: out-of-bounds pointer use",
+        );
+        assert_eq!(
+            detector_validity(DetectorMode::Miri, &rejected, "", true),
+            Validity::DetectorRejected
+        );
+        let panic = output(ProcessStatus::Failure, "thread 'main' panicked");
+        assert_eq!(
+            detector_validity(DetectorMode::Miri, &panic, "", true),
+            Validity::Unknown
+        );
+        let timeout = output(ProcessStatus::Timeout, "error: Undefined Behavior");
+        assert_eq!(
+            detector_validity(DetectorMode::Miri, &timeout, "", true),
+            Validity::Unknown
+        );
+        let asan = output(
+            ProcessStatus::Failure,
+            "ERROR: AddressSanitizer: heap-buffer-overflow",
+        );
+        assert_eq!(
+            detector_validity(DetectorMode::Address, &asan, "", true),
+            Validity::DetectorRejected
+        );
+    }
+    #[test]
+    fn reference_failure_has_precedence() {
+        assert_eq!(
+            native_verdict(Validity::DetectorAccepted, false, false),
+            Verdict::ReferenceInvalid
+        );
+        assert_eq!(
+            native_verdict(Validity::Unknown, true, false),
+            Verdict::Unverified
+        );
+        assert_eq!(
+            native_verdict(Validity::DetectorRejected, true, false),
+            Verdict::Unverified
+        );
+        assert_eq!(
+            native_verdict(Validity::DetectorAccepted, true, false),
+            Verdict::CandidateDefect
+        );
+    }
+    #[test]
+    fn imports_require_validity_contracts() {
+        let directory = tempfile::tempdir().unwrap();
+        fs::write(directory.path().join("case.rs"), "fn main() {}\n").unwrap();
+        let manifest = directory.path().join("cases.json");
+        fs::write(
+            &manifest,
+            r#"{"schema":1,"cases":[{"name":"unsafe","source":"case.rs","expected_stdout":""}]}"#,
+        )
+        .unwrap();
+        assert!(import_cases(&manifest).is_err());
+    }
+    #[test]
+    fn export_requires_validity_reference_and_a_reproducible_failure_kind() {
+        let mut success = output(ProcessStatus::Success, "");
+        success.exit_code = Some(0);
+        let mut case = CaseReport {
+            name: "case".to_owned(),
+            origin: "builtin:test".to_owned(),
+            source: PathBuf::from("src/main.rs"),
+            source_blake3: String::new(),
+            validity_contract: "A valid allocation".to_owned(),
+            expected_stdout: String::new(),
+            expected_stderr: String::new(),
+            invalid_control: false,
+            validity: Validity::DetectorAccepted,
+            detector_compile: None,
+            detector_execution: Some(success.clone()),
+            reference_compile: Some(success.clone()),
+            reference_execution: Some(success.clone()),
+            candidate_compile: Some(output(
+                ProcessStatus::Failure,
+                "error: internal compiler error: selected defect",
+            )),
+            candidate_execution: None,
+            outcome: Outcome::Fail,
+            verdict: Verdict::CandidateDefect,
+            compiler_defect: true,
+        };
+        assert!(matches!(export_kind(&case), Some((FailureKind::Ice, _, _))));
+        case.validity = Validity::Unknown;
+        assert!(export_kind(&case).is_none());
+        case.validity = Validity::DetectorAccepted;
+        case.invalid_control = true;
+        assert!(export_kind(&case).is_none());
+        case.invalid_control = false;
+        case.reference_execution = Some(output(ProcessStatus::Failure, "reference failed"));
+        assert!(export_kind(&case).is_none());
+        case.reference_execution = Some(success.clone());
+        case.candidate_compile = Some(success.clone());
+        success.stdout = "different output".to_owned();
+        case.candidate_execution = Some(success);
+        assert!(export_kind(&case).is_none());
+        case.candidate_execution = Some(output(
+            ProcessStatus::Failure,
+            "thread 'main' panicked at src/main.rs:1:1:\nassertion failed: selected invariant",
+        ));
+        assert!(matches!(
+            export_kind(&case),
+            Some((FailureKind::Assertion, _, _))
+        ));
+    }
+
+    fn real_detector(mode: &str) {
+        use clap::Parser;
+        #[derive(Parser)]
+        struct Cli {
+            #[command(flatten)]
+            options: Options,
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let output = directory.path().join("evidence");
+        let cli = Cli::parse_from([
+            "memory",
+            "--out",
+            output.to_str().unwrap(),
+            "--timeout-ms",
+            "180000",
+            "--detector",
+            mode,
+        ]);
+        assert!(run(cli.options).unwrap());
+        let report: serde_json::Value =
+            serde_json::from_slice(&fs::read(output.join("report.json")).unwrap()).unwrap();
+        let cases = report["cases"].as_array().unwrap();
+        assert!(
+            cases
+                .iter()
+                .filter(|case| case["invalid_control"] == false)
+                .all(|case| case["validity"] == "detector_accepted" && case["verdict"] == "pass")
+        );
+        let control = cases
+            .iter()
+            .find(|case| case["invalid_control"] == true)
+            .unwrap();
+        assert_eq!(control["verdict"], "invalid_control_rejected");
+        assert_eq!(control["compiler_defect"], false);
+        assert!(control["candidate_execution"].is_null());
+    }
+    #[test]
+    #[ignore = "Requires pinned Miri, rust-src, cached sysroot dependencies, and native toolchains"]
+    fn real_miri_accepts_valid_cases_and_rejects_control() {
+        real_detector("miri");
+    }
+    #[test]
+    #[ignore = "Requires a pinned nightly toolchain with address sanitizer support"]
+    fn real_address_sanitizer_accepts_valid_cases_and_rejects_control() {
+        real_detector("address");
+    }
+}

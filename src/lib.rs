@@ -6,4 +6,5 @@ pub mod engine;
 pub mod process;
 pub mod rust_backend;
 pub mod storage;
+pub mod validation;
 pub mod wasm;

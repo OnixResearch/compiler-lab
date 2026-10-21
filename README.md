@@ -166,6 +166,184 @@ cargo run --locked -- run \
 
 `--lane all` also selects the Rust and direct CLIF lanes. Bundles preserve `case.wasm`, the Wasmtime version, explicit strategy, and module hash.
 
+## Validate compiler correctness
+
+`validate` checks explicit compiler properties. Each subcommand creates a new output directory. The directory contains `request.json`, `report.json`, compiler identities, toolchain identities, storage records, and command archives.
+
+```sh
+devenv shell -- cargo run --locked -- validate mir \
+  --toolchain nightly-2026-10-19 \
+  --compare-executables \
+  --out runs/validation-mir
+```
+
+The output directory must not exist. Exit code `0` means that every requested check passed. Exit code `1` means that a check failed, was unverified, or found an unavailable tool. Exit code `2` means invalid arguments or a command error.
+
+| Command | Observation |
+| --- | --- |
+| `revisions` | Compile and execute ordered source revisions with clean and retained compiler state. |
+| `mir` | Emit MIR, run `-Zvalidate-mir`, and compare optimized MIR execution. |
+| `conformance` | Execute fixed semantic fixtures or a pinned upstream test suite. |
+| `regression` | Export or repeat a saved failure with its exact predicate. |
+| `corpus` | Compare check, build, and test outcomes for pinned projects. |
+| `debugger` | Inspect breakpoints, local values, and stack frames through LLDB. |
+| `source-fuzz` | Compile syntax-aware mutations of an explicit Rust corpus. |
+| `memory` | Check validity with Miri or AddressSanitizer before native comparison. |
+| `target` | Compile and execute a target through a named runner. |
+
+A missing optional tool produces `unavailable`. The command does not use a substitute tool. An `unverified` result does not establish a compiler defect.
+
+### Ordered source revisions
+
+`revisions` compiles each revision from a complete source snapshot. It compares non-incremental builds with clean and retained Cargo state. `--sequence` reads a schema 1 JSON sequence with explicit expected output and exit code.
+
+`--daemon` also selects a private persistent ra-jit or rustd server. The command records build reuse, cache files, executable hashes, and daemon readiness. `--internal-toolchain` runs upstream query assertions with an exact dated nightly.
+
+```sh
+./target/debug/compiler-lab validate revisions \
+  --internal-toolchain nightly-2026-10-19 \
+  --out runs/validation-revisions
+```
+
+### MIR validation
+
+`mir` uses three checks for each built-in fixture. It emits MIR, it runs `-Zvalidate-mir`, and it runs `-Zvalidate-mir` with `-Zmir-opt-level=4`. `--dump-mir` keeps pass output for one rustc filter.
+
+`--compare-executables` executes the optimized and unoptimized child binaries. `--debug-toolchain` repeats the checks with a linked debug-assertion compiler. That option also needs `--debug-provenance` with a build record.
+
+### Semantic conformance
+
+`conformance` executes fixed fixtures for aggregates, enums, generics, trait objects, closures, function pointers, moves, constants, cross-crate generics, and unwinding. It compares stdout and exit status at optimization levels 0 and 2.
+
+```sh
+./target/debug/compiler-lab validate conformance \
+  --fixture aggregates \
+  --fixture cross-crate-generics \
+  --out runs/validation-conformance
+```
+
+`--mode daemon` uses a persistent compiler server instead of a separate rustc process. `--mode compiletest` runs the upstream bootstrap harness from a clean Rust checkout:
+
+```sh
+./target/debug/compiler-lab validate conformance \
+  --mode compiletest \
+  --rust-checkout .tools/rust-validation \
+  --rust-revision 6a58677913ae3e443146503de3933abef0b2eda3 \
+  --suite-filter tests/ui/consts/tuple-struct-constructors.rs \
+  --toolchain nightly-2026-10-19 \
+  --max-storage-mib 16384 \
+  --timeout-ms 1800000 \
+  --out runs/validation-compiletest
+```
+
+The checkout must contain the commit identity and the required submodules. `--llvm-config` and `--llvm-filecheck` select external LLVM tools. The harness can download its pinned CI LLVM archive. Upstream directives own the test expectations.
+
+On macOS, bootstrap sets `DYLD_LIBRARY_PATH` to the stage0 compiler libraries. The selected C compiler must therefore match the stage0 LLVM. The `validation` development shell puts the host compiler first for this reason.
+
+### Saved failure regression
+
+`regression` accepts a lab, reduction, or source-fuzz bundle. It reproduces the saved failure with the recorded compiler arguments and references. `--control` marks an intentional fault or diagnostic-panic control.
+
+```sh
+./target/debug/compiler-lab validate regression \
+  --bundle runs/source-campaign/failures/trial-000000 \
+  --out runs/validation-regression
+```
+
+`--source` accepts standalone Rust source with `--failure-kind` and an exact `--diagnostic` marker. The command writes `failure.json` only after it reproduces the selected predicate.
+
+`--latest-nightly` rechecks the installed nightly without an update. `--bisect` limits a compiler search with `--bisect-start` and `--bisect-end`. The command records external tool output, not a confirmed compiler defect.
+
+### Pinned project corpus
+
+`corpus` compares `cargo check`, `cargo build`, and `cargo test` outcomes for a pinned project. The built-in workspace has two crates and a controlled dependency edit. `--manifest` selects a schema 1 project manifest with BLAKE3 tree identities.
+
+`--allow-git` permits HTTPS Git acquisition at exact commit identities. Without that option, the command accepts snapshots only. The command reports each stage separately:
+
+| Stage | Meaning |
+| --- | --- |
+| `check` | The project type-checks. |
+| `build` | The project builds its binaries and tests. |
+| `test` | The project test binary passes. |
+
+A reference failure can make a candidate outcome unverified. The command does not count an unavailable tool as a pass.
+
+### Debugger inspection
+
+`debugger` compiles a fixed program with debug information. It launches LLDB through the Python SB API. The check requires two resolved breakpoints, the expected source locations, three stack frames, and exact local values.
+
+```sh
+./target/debug/compiler-lab validate debugger \
+  --debugger /usr/bin/lldb \
+  --out runs/validation-debugger
+```
+
+The debugger must support the Python SB API. The batch session must also have permission to debug processes. A denied permission produces `unavailable` with the LLDB output. The command records breakpoint identifiers, hit counts, frames, local types, and values.
+
+### Source mutation campaigns
+
+`source-fuzz` compiles syntax-aware mutations from an explicit Rust corpus. The programs do not execute. A campaign accepts `--trials`, `--seed`, `--max-source-bytes`, and an optional `--manifest`.
+
+```sh
+./target/debug/compiler-lab validate source-fuzz campaign \
+  --trials 100 \
+  --seed 1 \
+  --out runs/validation-source-fuzz
+```
+
+An internal-feature seed needs `--include-internal`. Each failure has an explicit contract, such as an ICE marker or an assertion. `--reduce-steps` limits same-ICE reduction attempts.
+
+`source-fuzz replay` compiles one exact trial artifact with its original contract. The replay rejects a changed source, a changed failure kind, or a changed marker.
+
+### Memory and unsafe code
+
+`memory` checks validity before a native compiler comparison. The default detector is Miri at the date-pinned `nightly-2026-10-19`. `--detector address` selects AddressSanitizer.
+
+```sh
+./target/debug/compiler-lab validate memory \
+  --detector miri \
+  --miri-sysroot runs/validation-miri/miri-sysroot \
+  --out runs/validation-memory
+```
+
+`--miri-sysroot` uses a prepared sysroot without changes. `--case-manifest` imports sources with explicit validity contracts. The report separates detector rejection, control failure, reference invalidity, and candidate defect. An invalid control case must fail.
+
+### Target and runner evidence
+
+`target` compiles and executes one target through a named mode:
+
+| Mode | Execution evidence |
+| --- | --- |
+| `compile-only` | The target artifact and compiler output. |
+| `native` | Direct host execution of the target binary. |
+| `wasmtime` | Explicit Wasmtime Cranelift and Winch execution. |
+| `emulator` | Execution through an external emulator and runner arguments. |
+| `ssh` | Execution on a dedicated remote endpoint. |
+
+```sh
+./target/debug/compiler-lab validate target \
+  --target wasm32-unknown-unknown \
+  --mode wasmtime \
+  --out runs/validation-wasm
+```
+
+`--mode emulator` needs `--runner`. Each `--runner-arg` value is one argument, and exactly one value must contain `{binary}`. `--mode ssh` needs `--endpoint` and `--isolated-endpoint`. The command rejects shared endpoints.
+
+Cross-target execution records the compiler sysroot, linker, runner, target, architecture, operating system, and artifact hashes. Compilation alone does not prove that the target executes.
+
+### Validation Nix checks
+
+The flake exposes the pinned validation toolchain and native checks:
+
+```sh
+nix build .#validation-toolchain
+nix build .#checks.aarch64-darwin.validation --no-link --print-out-paths
+nix build .#checks.aarch64-linux.validation --no-link --print-out-paths
+nix build .#checks.aarch64-linux.debugger --no-link --print-out-paths
+```
+
+The `validation` check runs revisions, MIR validation, two conformance fixtures, the built-in corpus, and Wasmtime execution. The Linux `debugger` check runs the LLDB inspection inside the native Linux sandbox.
+
 ## Test compiler-lab itself
 
 From the development shell, compile this tool through its own compiler adapters:
@@ -464,7 +642,7 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 
 | Check | Observed result |
 | --- | --- |
-| Unit tests | 125 passed on macOS AArch64. The earlier 100-test suite also passed on Linux AArch64. |
+| Unit tests | 131 library tests and 62 CLI tests passed. The earlier 125-test suite passed on macOS AArch64. |
 | `smoke-core` | 16 cases passed across six reference and candidate modes |
 | `smoke-both` | rustd verified eight cases. ra-jit verified seven cases. Its cold Cargo build remained unverified. |
 | `boundary-replay` | Maximum seed and 256-step case passed |
@@ -503,6 +681,20 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `fast-coverage-storage-stop` | A forced run-size limit preserved a resource-failure report. |
 | `fast-coverage-verification.json` | All-lane CLI, unsupported collection, Clippy, and native Nix package checks passed. |
 | `build-reuse-verification.json` | Shared cache, timing, compiler upgrade, exact LLVM parity, Clippy, and native package checks passed. |
+| `validation-final-revisions` | Internal query assertions passed with the pinned nightly. |
+| `validation-final-matrix/mir` | MIR emit, validation, and optimized execution passed. |
+| `validation-final-matrix/conformance` | Aggregates, enums, and generics fixtures passed at O0 and O2. |
+| `validation-final-matrix/corpus` | The pinned workspace passed check, build, and test stages. |
+| `validation-final-matrix/source-fuzz` | Forty mutation trials passed. A replay of a passing trial refused the run. |
+| `validation-final-matrix/memory-miri` | Miri accepted four valid cases and rejected the invalid control. |
+| `validation-final-matrix/memory-address` | AddressSanitizer accepted four valid cases and rejected the invalid control. |
+| `validation-final-matrix/target-wasm2` and `target-native3` | Wasmtime and native host execution passed with hardware evidence. |
+| `validation-final-matrix/target-missing-runner` | Emulator mode without a runner returned `unsupported`. |
+| `validation-final-matrix/regression-control` | The diagnostic control reproduced as a deliberate control. |
+| `validation-final-matrix/regression-refusal` | A source without the failure predicate returned `no_reproduced_failure`. |
+| `validation-final-compiletest` | The pinned upstream suite passed at O0 and O2. |
+| `compiler-lab-debugger-smoke` | The Linux LLDB check passed every breakpoint, frame, and local-value check. |
+| `checks.aarch64-linux.validation`, `checks.aarch64-darwin.validation`, and `checks.aarch64-darwin.format` | Native validation and format checks passed. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

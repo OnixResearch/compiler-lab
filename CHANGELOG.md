@@ -39,6 +39,17 @@
 - Reuse instrumented builds across campaigns with complete input identities, atomic publication, bounded storage, and independent run copies.
 - Use BLAKE3 for application identities and retain MD5 for LLVM protocol references.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.
+- Add a `validate` command family for compiler state, semantics, diagnostics, memory, and targets.
+- Compare ordered source revisions with clean and retained Cargo state and private compiler daemons.
+- Emit MIR with `-Zvalidate-mir` and optional optimized execution and debug-assertion compiler checks.
+- Execute semantic fixtures or a pinned upstream bootstrap suite through an exact Rust checkout.
+- Export and repeat saved failures with exact ICE or assertion predicates, latest-nightly checks, and optional bisection.
+- Compare check, build, and test outcomes for a pinned project corpus with BLAKE3 tree identities.
+- Inspect breakpoints, stack frames, and local values through the LLDB Python SB API.
+- Compile syntax-aware source mutations with explicit corpus identities and failure contracts.
+- Check memory validity with Miri or AddressSanitizer before native compiler comparisons.
+- Compile and execute an explicit target through Wasmtime, an emulator, the host, or a dedicated SSH endpoint.
+- Add the pinned validation toolchain, validation shell, and native validation and debugger checks.
 
 ## 0.1.0
 

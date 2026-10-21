@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "seeds": [
+    {"id":"arithmetic","source":"arithmetic.rs","origin":"compiler-lab built-in corpus","revision":"1","edition":"2024","category":"ordinary","dependencies":[],"flags":[]},
+    {"id":"generics","source":"generics.rs","origin":"compiler-lab built-in corpus","revision":"1","edition":"2024","category":"ordinary","dependencies":[],"flags":[]},
+    {"id":"patterns","source":"patterns.rs","origin":"compiler-lab built-in corpus","revision":"1","edition":"2024","category":"ordinary","dependencies":[],"flags":[]},
+    {"id":"borrows","source":"borrows.rs","origin":"compiler-lab built-in corpus","revision":"1","edition":"2021","category":"ordinary","dependencies":[],"flags":[]},
+    {"id":"consts","source":"consts.rs","origin":"compiler-lab built-in corpus","revision":"1","edition":"2024","category":"ordinary","dependencies":[],"flags":[]},
+    {"id":"known-crash","source":"known_crash.rs","origin":"compiler-lab exclusion fixture","revision":"1","edition":"2024","category":"ordinary","dependencies":[],"flags":[]},
+    {"id":"internal-feature","source":"internal_feature.rs","origin":"compiler-lab exclusion fixture","revision":"1","edition":"2024","category":"internal_feature","dependencies":[],"flags":[]}
+  ]
+}
