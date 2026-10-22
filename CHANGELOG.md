@@ -38,6 +38,12 @@
 - Make schema 4 guided reports preserve feedback evidence, cache provenance, and stage timing.
 - Reuse instrumented builds across campaigns with complete input identities, atomic publication, bounded storage, and independent run copies.
 - Use BLAKE3 for application identities and retain MD5 for LLVM protocol references.
+- Add a C differential lane that compares C at O0 with the integer model and C at O2 with O0.
+- Select the C compiler with `--c-compiler` and preserve `case.c` in bundles.
+- Keep missing C compilers and C compile failures as observations.
+- Add `validate snapshots capture` and `validate snapshots diff` with schema 1 MIR snapshots.
+- Compare MIR snapshots by function and ignore const-evaluation duplicates.
+- Reject unknown snapshot fields and unsupported snapshot schema versions.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.
 - Add a `validate` command family for compiler state, semantics, diagnostics, memory, and targets.
 - Compare ordered source revisions with clean and retained Cargo state and private compiler daemons.

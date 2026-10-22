@@ -176,6 +176,9 @@ struct RunOptions {
     codegen: CodegenOptions,
     #[arg(long, default_value = "1.99.0")]
     toolchain: String,
+    /// Select the C compiler for the C lane.
+    #[arg(long, default_value = "cc")]
+    c_compiler: String,
     #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
     timeout_ms: u64,
 }
@@ -320,6 +323,7 @@ fn execute(cli: Cli) -> Result<bool> {
                 codegen_backends,
                 codegen: options.codegen.config()?,
                 toolchain: options.toolchain,
+                c_compiler: options.c_compiler,
                 timeout_ms: options.timeout_ms,
             };
             let out = out.unwrap_or_else(|| lab::default_output("run"));

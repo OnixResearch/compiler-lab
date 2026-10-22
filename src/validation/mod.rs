@@ -9,6 +9,7 @@ pub mod memory;
 pub mod mir;
 pub mod regression;
 pub mod revisions;
+pub mod snapshots;
 pub mod source_fuzz;
 pub mod target;
 
@@ -47,6 +48,8 @@ pub enum Checks {
     SourceFuzz(source_fuzz::Options),
     /// Run selected checks for several Rust backends.
     Matrix(matrix::Options),
+    /// Capture or compare versioned MIR snapshots.
+    Snapshots(snapshots::Options),
     /// Check memory validity before native compiler comparisons.
     Memory(memory::Options),
     /// Compile and execute an explicit target through a named runner.
@@ -63,6 +66,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Debugger(options) => debugger::run(options),
         Checks::SourceFuzz(options) => source_fuzz::run(options),
         Checks::Matrix(options) => matrix::run(options),
+        Checks::Snapshots(options) => snapshots::run(options),
         Checks::Memory(options) => memory::run(options),
         Checks::Target(options) => target::run(options),
     }

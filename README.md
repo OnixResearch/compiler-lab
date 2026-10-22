@@ -82,7 +82,8 @@ The output directory must not exist. Without `--out`, the tool creates a unique 
 | `rust` | rustc O0, checked against the integer model | rustc O2 and selected daemon or codegen backends. |
 | `both` | Rust and CLIF references | Rust and CLIF candidates. |
 | `wasm` | Integer model | Wasmtime Cranelift and Winch. |
-| `all` | All references | Rust, CLIF, and Wasm candidates. |
+| `c` | C at O0, checked against the integer model | The same C source at O2. |
+| `all` | All references | Rust, CLIF, C, and Wasm candidates. |
 
 Each case has 116 inputs. These include zero, integer limits, shift boundaries, bit patterns, and seeded random values. `--size` selects 3 through 256 scalar, branch, or loop steps. Loops execute at most 32 iterations.
 
@@ -164,7 +165,22 @@ cargo run --locked -- run \
   --out runs/wasm
 ```
 
-`--lane all` also selects the Rust and direct CLIF lanes. Bundles preserve `case.wasm`, the Wasmtime version, explicit strategy, and module hash.
+`--lane all` also selects the Rust, C, and direct CLIF lanes. Bundles preserve `case.wasm`, the Wasmtime version, explicit strategy, and module hash.
+
+### C differential lane
+
+`--lane c` emits equivalent C from the case generator. It compiles the same source at O0 and O2 with `--c-compiler`. The default compiler is `cc`.
+
+```sh
+./target/debug/compiler-lab run \
+  --lane c \
+  --cases 8 \
+  --out runs/c-lane
+```
+
+The O0 program must match the integer model. The O2 program must match the O0 values. A missing compiler produces `unavailable`. Compile and execution failures remain observations, and they do not abort the campaign.
+
+The C source uses explicit unsigned arithmetic, masked shifts, and a rotate helper. Bundles preserve `case.c`. The lane does not use a proof backend.
 
 ## Validate compiler correctness
 
@@ -191,6 +207,7 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `memory` | Check validity with Miri or AddressSanitizer before native comparison. |
 | `target` | Compile and execute a target through a named runner. |
 | `matrix` | Run selected checks for rustc, cg-clif, and cg-gcc. |
+| `snapshots` | Capture a normalized MIR snapshot, or compare two snapshots by function. |
 
 A missing optional tool produces `unavailable`. The command does not use a substitute tool. An `unverified` result does not establish a compiler defect.
 
@@ -356,6 +373,26 @@ An internal-feature seed needs `--include-internal`. Each failure has an explici
 
 Cross-target execution records the compiler sysroot, linker, runner, target, architecture, operating system, and artifact hashes. Compilation alone does not prove that the target executes.
 
+### Versioned MIR snapshots
+
+`snapshots capture` emits MIR with `-Zunpretty=mir` and keeps normalized function bodies. It records a schema version, the source BLAKE3 hash, the rustc BLAKE3 hash, and the sysroot. Function names use `<source>` in place of the absolute source path.
+
+```sh
+./target/debug/compiler-lab validate snapshots \
+  --toolchain nightly-2026-10-19 \
+  --out runs/snapshot-before \
+  capture --source src/validation/mir_fixtures/drop_order.rs
+
+./target/debug/compiler-lab validate snapshots \
+  --out runs/snapshot-diff \
+  diff --before runs/snapshot-before/snapshot.json \
+       --after runs/snapshot-after/snapshot.json
+```
+
+`diff` reports added, removed, and changed functions. A changed function records the first different line. Const-evaluation MIR does not repeat function entries.
+
+Snapshots use schema `1`. Unknown fields and unsupported schema versions fail the command. A valid diff always exits `0`, and `diff.json` records the result. An IR difference is evidence, not a failure.
+
 ### Validation Nix checks
 
 The flake exposes the pinned validation toolchain and native checks:
@@ -423,6 +460,7 @@ A bundle contains:
 case.json      Serialized steps and inputs
 case.rs        Complete Rust executable source
 case.clif      Cranelift function source
+case.c         Equivalent C source
 case.wasm      Core WebAssembly module
 config.json    Compiler selection and process timeout
 report.json    Observations, when execution occurs
@@ -723,6 +761,12 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `checks.aarch64-linux.validation`, `checks.aarch64-darwin.validation`, and `checks.aarch64-darwin.format` | Native validation and format checks passed. |
 | `matrix-clif` | Every check passed for rustc and cg-clif in one matrix run. |
 | `compiler-lab-validation-gcc` | Every matrix check passed for cg-gcc on Linux. |
+| `c-lane` and `c-lane-boundary` | Eight seeded cases and two 256-step boundary cases passed through C at O0 and O2. |
+| `c-lane-missing` | A missing C compiler returned `unavailable` with code 1. |
+| `snapshot-before`, `snapshot-after`, and `snapshot-diff` | Two MIR snapshots retained three and four functions, and the diff reported the added function. |
+| `snapshot-repeat-diff` and `snapshot-changed-diff` | A repeat source produced identical snapshots, and a changed body produced one changed function. |
+| `snapshot-v2`, `snapshot-extra`, and `snapshot-empty` | Unsupported schema, unknown field, and empty source inputs returned code 2. |
+| `all-lane-c` | Two cases passed with Rust, C, CLIF, and Wasm lanes together. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

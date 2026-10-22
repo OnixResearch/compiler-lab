@@ -202,6 +202,75 @@ impl Case {
         let function = crate::engine::build_function(self, crate::engine::frontend_config()?)?;
         Ok(function.display().to_string())
     }
+
+    /// The caller must supply a valid case.
+    pub fn to_c(&self) -> String {
+        self.validate().expect("C source needs a valid case");
+        let mut source = String::from(
+            "#include <inttypes.h>\n#include <stdint.h>\n#include <stdio.h>\n\nstatic uint64_t rotl64(uint64_t value, uint32_t shift) {\n    return (value << shift) | (value >> ((64u - shift) & 63u));\n}\n\nstatic uint64_t generated(uint64_t x, uint64_t y) {\n",
+        );
+        for step in &self.steps {
+            match *step {
+                Step::Scalar { op, immediate } => {
+                    writeln!(
+                        source,
+                        "    x = {};",
+                        c_op(op, "x", &format!("y ^ {}u", immediate))
+                    )
+                    .unwrap();
+                }
+                Step::Branch {
+                    condition,
+                    pivot,
+                    then_op,
+                    else_op,
+                    immediate,
+                } => {
+                    let rhs = format!("y ^ {}u", immediate);
+                    let comparison = match condition {
+                        Condition::Equal => format!("x == (y ^ {}u)", pivot),
+                        Condition::UnsignedLess => format!("x < (y ^ {}u)", pivot),
+                        Condition::SignedLess => {
+                            format!("((int64_t)x) < ((int64_t)(y ^ {}u))", pivot)
+                        }
+                    };
+                    writeln!(
+                        source,
+                        "    if ({comparison}) {{ x = {}; }} else {{ x = {}; }}",
+                        c_op(then_op, "x", &rhs),
+                        c_op(else_op, "x", &rhs)
+                    )
+                    .unwrap();
+                }
+                Step::Loop {
+                    limit,
+                    op,
+                    immediate,
+                } => {
+                    writeln!(
+                        source,
+                        "    for (uint64_t index = 0; index < (y % {}u); ++index) {{",
+                        u64::from(limit) + 1
+                    )
+                    .unwrap();
+                    writeln!(
+                        source,
+                        "        x = {};",
+                        c_op(op, "x", &format!("y ^ {}u ^ index", immediate))
+                    )
+                    .unwrap();
+                    source.push_str("    }\n");
+                }
+            }
+        }
+        source.push_str("    return x ^ rotl64(y, 17);\n}\n\nint main(void) {\n");
+        writeln!(source, "    const uint64_t inputs[][2] = {{").unwrap();
+        for [a, b] in &self.inputs {
+            writeln!(source, "        {{{a}u, {b}u}},").unwrap();
+        }
+        source.push_str("    };\n    for (size_t index = 0; index < sizeof(inputs) / sizeof(inputs[0]); ++index) {\n        printf(\"%\" PRIu64 \"\\n\", generated(inputs[index][0], inputs[index][1]));\n    }\n    return 0;\n}\n");
+        source
+    }
 }
 
 fn model_op(op: Op, x: u64, rhs: u64) -> u64 {
@@ -217,6 +286,21 @@ fn model_op(op: Op, x: u64, rhs: u64) -> u64 {
         Op::Shr => x.wrapping_shr(shift),
         Op::SignedShr => (x as i64).wrapping_shr(shift) as u64,
         Op::RotateLeft => x.rotate_left(shift),
+    }
+}
+
+fn c_op(op: Op, x: &str, rhs: &str) -> String {
+    match op {
+        Op::Add => format!("{x} + ({rhs})"),
+        Op::Sub => format!("{x} - ({rhs})"),
+        Op::Mul => format!("{x} * ({rhs})"),
+        Op::Xor => format!("{x} ^ ({rhs})"),
+        Op::And => format!("{x} & ({rhs})"),
+        Op::Or => format!("{x} | ({rhs})"),
+        Op::Shl => format!("{x} << (({rhs}) & 63u)"),
+        Op::Shr => format!("{x} >> (({rhs}) & 63u)"),
+        Op::SignedShr => format!("(uint64_t)((int64_t){x} >> (({rhs}) & 63u))"),
+        Op::RotateLeft => format!("rotl64({x}, (uint32_t)(({rhs}) & 63u))"),
     }
 }
 

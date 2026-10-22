@@ -23,6 +23,7 @@ use std::{
 pub enum Lane {
     Clif,
     Rust,
+    C,
     Both,
     Wasm,
     All,
@@ -40,6 +41,10 @@ impl Lane {
     pub(crate) fn includes_wasm(self) -> bool {
         matches!(self, Self::Wasm | Self::All)
     }
+
+    pub(crate) fn includes_c(self) -> bool {
+        matches!(self, Self::C | Self::All)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,8 +56,14 @@ pub struct RunConfig {
     pub codegen_backends: Vec<RustBackend>,
     #[serde(default)]
     pub codegen: CodegenConfig,
+    #[serde(default = "default_c_compiler")]
+    pub c_compiler: String,
     pub toolchain: String,
     pub timeout_ms: u64,
+}
+
+fn default_c_compiler() -> String {
+    "cc".to_owned()
 }
 
 impl Default for RunConfig {
@@ -62,6 +73,7 @@ impl Default for RunConfig {
             daemons: Vec::new(),
             codegen_backends: Vec::new(),
             codegen: CodegenConfig::default(),
+            c_compiler: default_c_compiler(),
             toolchain: "1.99.0".to_owned(),
             timeout_ms: 10_000,
         }
@@ -75,6 +87,10 @@ impl RunConfig {
             "Invalid process timeout"
         );
         ensure!(!self.toolchain.is_empty(), "The Rust toolchain is empty");
+        ensure!(
+            !self.c_compiler.is_empty() && !self.c_compiler.contains(['\n', '\r']),
+            "The C compiler name is invalid"
+        );
         ensure!(
             self.lane.includes_rust()
                 || (self.daemons.is_empty() && self.codegen_backends.is_empty()),
@@ -200,6 +216,7 @@ pub fn save_bundle(
     write_json(&directory.join("config.json"), config)?;
     fs::write(directory.join("case.rs"), case.to_rust())?;
     fs::write(directory.join("case.clif"), case.to_clif()?)?;
+    fs::write(directory.join("case.c"), case.to_c())?;
     fs::write(directory.join("case.wasm"), wasm::encode(case)?)?;
     if let Some(report) = report {
         write_json(&directory.join("report.json"), report)?;
@@ -585,6 +602,81 @@ fn rust_observation(
     }
 }
 
+fn c_observation(
+    work: &Path,
+    case: &Case,
+    compiler: &str,
+    optimization: u8,
+    timeout: Duration,
+) -> Result<Observation> {
+    let backend = format!("c-o{optimization}");
+    let directory = work.join("c").join(format!("{:016x}", case.seed));
+    fs::create_dir_all(&directory)?;
+    let source = directory.join("case.c");
+    fs::write(&source, case.to_c())?;
+    let binary = directory.join("program");
+    let mut compile = Command::new(compiler);
+    compile
+        .current_dir(&directory)
+        .arg("-std=c11")
+        .arg(format!("-O{optimization}"))
+        .arg(&source)
+        .arg("-o")
+        .arg(&binary);
+    let compiled = match run_command(&mut compile, timeout) {
+        Ok(process) => process,
+        Err(error) => return Ok(error_observation(&backend, error)),
+    };
+    let mut outcome = process_outcome(&compiled, true);
+    if outcome == Outcome::Pass {
+        let mut execution = Command::new(&binary);
+        execution.current_dir(&directory);
+        let run = match run_command(&mut execution, timeout) {
+            Ok(process) => process,
+            Err(error) => return Ok(error_observation(&backend, error)),
+        };
+        outcome = process_outcome(&run, false);
+        let values = if outcome == Outcome::Pass {
+            match run
+                .stdout
+                .split_whitespace()
+                .map(str::parse::<u64>)
+                .collect::<std::result::Result<Vec<_>, _>>()
+            {
+                Ok(values) if values.len() == case.inputs.len() => Some(values),
+                Ok(_) => {
+                    outcome = Outcome::InvalidOutput;
+                    None
+                }
+                Err(_) => {
+                    outcome = Outcome::InvalidOutput;
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        return Ok(Observation {
+            backend,
+            phase: "execute".to_owned(),
+            outcome,
+            values,
+            note: format!("Compiled with {compiler} -O{optimization}"),
+            process: Some(run),
+            rust_run: None,
+        });
+    }
+    Ok(Observation {
+        backend,
+        phase: "compile".to_owned(),
+        outcome,
+        values: None,
+        note: format!("Compiled with {compiler} -O{optimization}"),
+        process: Some(compiled),
+        rust_run: None,
+    })
+}
+
 pub(crate) fn evaluate(
     case: &Case,
     config: &RunConfig,
@@ -608,6 +700,18 @@ pub(crate) fn evaluate(
                 compare(&mut candidate, &reference_values, false);
                 observations.push(candidate);
             }
+        }
+    }
+    if config.lane.includes_c() {
+        let timeout = Duration::from_millis(config.timeout_ms);
+        let mut reference = c_observation(work, case, &config.c_compiler, 0, timeout)?;
+        compare(&mut reference, &expected, true);
+        let reference_values = reference.values.clone();
+        observations.push(reference);
+        if let Some(reference_values) = reference_values {
+            let mut candidate = c_observation(work, case, &config.c_compiler, 2, timeout)?;
+            compare(&mut candidate, &reference_values, false);
+            observations.push(candidate);
         }
     }
     if config.lane.includes_wasm() {
