@@ -431,7 +431,9 @@ Both modes report every unstable function. One report also records the first dif
 ```sh
 ./target/debug/compiler-lab validate ecosystem \
   --out runs/ecosystem-verdicts \
-  verdicts --vermilion-root path/to/vermilion
+  --timeout-ms 3600000 \
+  verdicts --vermilion-root path/to/vermilion \
+  --python /usr/bin/python3
 
 ./target/debug/compiler-lab validate ecosystem \
   --out runs/ecosystem-specs \
@@ -443,6 +445,24 @@ Both modes report every unstable function. One report also records the first dif
 ```
 
 `verdicts` runs Vermilion `scripts/run_differential.py`. That script already compares Verus and Lean verdicts. The command records its identity and exit code.
+
+The Lean lane needs these prerequisites:
+
+```sh
+# Lean 4.33.0 through elan
+curl -fL -o elan.tar.gz \
+  https://github.com/leanprover/elan/releases/latest/download/elan-aarch64-apple-darwin.tar.gz
+tar -xzf elan.tar.gz -C ~/.elan/bin
+~/.elan/bin/elan-init -y
+~/.elan/bin/elan toolchain install leanprover/lean4:v4.33.0
+~/.elan/bin/elan default leanprover/lean4:v4.33.0
+
+git clone https://github.com/ilyasergey/vermilion.git
+cd vermilion
+PATH=$HOME/.elan/bin:$HOME/.cargo/bin:$PATH ./scripts/build.sh
+```
+
+The build downloads the pinned Mathlib cache. It uses about 8 GiB on disk. The verdict command inherits `PATH`. Put `~/.elan/bin` and `~/.cargo/bin` on that path before the command runs.
 
 `specs` runs `cargo test` in a `verus-spec-check` project. That project supplies property, fuzz, model-check, and mutation harnesses.
 
@@ -549,7 +569,7 @@ Mutation coverage uses a `verus-spec-check` project. The project must contain th
 
 The mutation harness prints killed and total mutants per function. `guarded-drift` means no mutant survived. `blind-spot` means at least one mutant survived.
 
-Cross-verifier verdicts remain `unavailable` until Vermilion is present. The record does not substitute a second encoding.
+The provenance record still reports cross-verifier verdicts as `unavailable`. The Vermilion differential measures its own corpus. It has no per-function mapping yet. Use `validate ecosystem verdicts` for the whole corpus.
 
 ### Tool identities
 
@@ -961,6 +981,9 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `snapshot-verus-vstd` | A vstd probe captured three VIR functions. |
 | `snapshot-verus-churn-fix` | One source was identical across the same Verus binary after token canonicalization. |
 | `ecosystem-tools` | Verus was available. Vermilion, Lean, Lake, and Z3 were unavailable with exact errors. |
+| `ecosystem-tools-lean` | Lean 4.33.0, Lake 5.0.0, Z3 4.12.5, and the Vermilion checkout were available. |
+| `vermilion-differential` | Verdict parity was 191 of 191 cases. Failure-span agreement was 93 of 93. |
+| Vermilion example | Lean verified all 3 obligations in `examples/m1-pipeline/simple.rs`. |
 | `verus-corpus-pass` and `verus-corpus-fail` | One valid source passed. One malformed source failed the corpus command. |
 | `ecosystem-verdict-unavailable` and `ecosystem-spec-unavailable` | Missing Vermilion and spec-check checkouts returned `unavailable` with exit 1. |
 | `provenance-attrib-semantic` | Three functions stayed identical across Verus 0.2026.07.12 and 0.2026.10.18 after metadata normalization. |
