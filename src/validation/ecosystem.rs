@@ -285,7 +285,7 @@ fn verus_corpus(
     )
 }
 
-fn collect_sources(directory: &Path, sources: &mut Vec<PathBuf>) -> Result<()> {
+pub(crate) fn collect_sources(directory: &Path, sources: &mut Vec<PathBuf>) -> Result<()> {
     for entry in fs::read_dir(directory)
         .with_context(|| format!("Read the Verus corpus at {}", directory.display()))?
     {

@@ -211,6 +211,7 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `snapshots` | Capture rustc MIR, Charon LLBC, or Verus VIR snapshots. Compare snapshots by function. |
 | `tools` | Record identities for reused Charon, Eurydice, Scylla, Verus, Vermilion, Lean, Lake, and Z3 tools. |
 | `ecosystem` | Drive Vermilion verdicts, verus-spec-check harnesses, or a Verus corpus. |
+| `provenance` | Record per-function VIR and LLBC fingerprints. Attribute drift to one front end. |
 
 A missing optional tool produces `unavailable`. The command does not use a substitute tool. An `unverified` result does not establish a compiler defect.
 
@@ -486,6 +487,45 @@ Snapshots use schema `1`. Unknown fields and unsupported schema versions fail th
 A missing binary produces `unavailable` with exit `1`. The command uses no substitute tool. It records the Charon and Eurydice hashes, rustc hash, and generated C hash.
 
 The probe subset uses wrapping arithmetic, branches, and bounded loops. It cannot panic. Eurydice makes no guarantee for Rust programs that panic.
+
+
+### Front-end provenance
+
+`provenance` links one fingerprint per function across the Verus VIR layer and the Charon LLBC layer. It does not encode proofs.
+
+```sh
+./target/debug/compiler-lab validate provenance \
+  --out runs/provenance \
+  records --corpus corpus/ --verus bin/verus --charon bin/charon
+```
+
+The command also compares two toolchain cells and two corpus versions.
+
+```sh
+./target/debug/compiler-lab validate provenance \
+  --out runs/provenance-attrib \
+  attrib --corpus corpus/ --after-corpus corpus-next/ \
+  --before-verus bin/verus-old --after-verus bin/verus-new \
+  --before-charon bin/charon-old --after-charon bin/charon-new
+```
+
+Each function gets one change label:
+
+| Label | Meaning |
+| --- | --- |
+| `proof-front-end` | Only the VIR fingerprint changed. |
+| `executable-front-end` | Only the LLBC fingerprint changed. |
+| `both-front-ends` | Both fingerprints changed. |
+| `source-and-front-end` | The source and at least one fingerprint changed. |
+| `source` | Only the source text changed. |
+| `added` or `removed` | The function exists in one cell only. |
+| `producer-nondeterminism` | The source is identical but a fingerprint changed. |
+
+The report also names the first changed token, for example `158: :async_ret -> :hidden`. A metadata field can change between producer versions. Read the first change before a semantic conclusion.
+
+A source can use `verus!` syntax. Charon then records an LLBC error for that source. The VIR layer remains comparable. A source with no accepted front end fails the command.
+
+Verdicts and mutation scores remain `unavailable` until Vermilion and `verus-spec-check` are present. The record does not substitute a second encoding.
 
 ### Tool identities
 
@@ -899,6 +939,8 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `ecosystem-tools` | Verus was available. Vermilion, Lean, Lake, and Z3 were unavailable with exact errors. |
 | `verus-corpus-pass` and `verus-corpus-fail` | One valid source passed. One malformed source failed the corpus command. |
 | `ecosystem-verdict-unavailable` and `ecosystem-spec-unavailable` | Missing Vermilion and spec-check checkouts returned `unavailable` with exit 1. |
+| `provenance-attrib` | Three Verus `verus!` functions changed only in VIR across 0.2026.07.12 and 0.2026.10.18. The first changes were metadata fields. |
+| `provenance-source` | A source edit changed one function. Two functions stayed identical. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

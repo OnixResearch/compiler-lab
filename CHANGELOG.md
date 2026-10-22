@@ -53,6 +53,9 @@
 - Add Verus VIR churn across two pinned binaries.
 - Drive Vermilion verdict differentials and `verus-spec-check` instead of a second implementation.
 - Add a Verus front-end corpus check with accepted and rejected sources.
+- Add per-function VIR and LLBC provenance records.
+- Attribute drift to the proof front end, executable front end, or source.
+- Record the first changed VIR token and keep absent verdicts explicit.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.
 - Add a `validate` command family for compiler state, semantics, diagnostics, memory, and targets.
 - Compare ordered source revisions with clean and retained Cargo state and private compiler daemons.

@@ -111,21 +111,21 @@ struct CaptureTools<'a> {
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SourceIdentity {
-    origin: String,
-    blake3: String,
+pub(crate) struct SourceIdentity {
+    pub(crate) origin: String,
+    pub(crate) blake3: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ProducerIdentity {
+pub(crate) struct ProducerIdentity {
     #[serde(default = "default_producer_kind")]
-    kind: String,
+    pub(crate) kind: String,
     #[serde(default)]
-    version: String,
-    toolchain: String,
-    rustc_blake3: String,
-    sysroot: String,
+    pub(crate) version: String,
+    pub(crate) toolchain: String,
+    pub(crate) rustc_blake3: String,
+    pub(crate) sysroot: String,
 }
 
 fn default_producer_kind() -> String {
@@ -134,18 +134,18 @@ fn default_producer_kind() -> String {
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct FunctionSnapshot {
-    signature: String,
-    body: Vec<String>,
+pub(crate) struct FunctionSnapshot {
+    pub(crate) signature: String,
+    pub(crate) body: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Snapshot {
-    schema: u32,
-    source: SourceIdentity,
-    producer: ProducerIdentity,
-    functions: BTreeMap<String, FunctionSnapshot>,
+pub(crate) struct Snapshot {
+    pub(crate) schema: u32,
+    pub(crate) source: SourceIdentity,
+    pub(crate) producer: ProducerIdentity,
+    pub(crate) functions: BTreeMap<String, FunctionSnapshot>,
 }
 
 #[derive(Debug, Serialize)]
@@ -402,7 +402,7 @@ fn capture_charon(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn charon_snapshot(
+pub(crate) fn charon_snapshot(
     session: &mut Session,
     binary: &Path,
     version: &str,
@@ -521,7 +521,7 @@ fn capture_verus(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn verus_snapshot(
+pub(crate) fn verus_snapshot(
     session: &mut Session,
     binary: &Path,
     version: &str,

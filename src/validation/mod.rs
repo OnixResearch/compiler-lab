@@ -9,6 +9,7 @@ pub mod matrix;
 pub mod memory;
 pub mod mir;
 pub mod pipeline;
+pub mod provenance;
 pub mod regression;
 pub mod revisions;
 pub mod snapshots;
@@ -59,6 +60,8 @@ pub enum Checks {
     Tools(tools::Options),
     /// Drive Verus and Vermilion external runners.
     Ecosystem(ecosystem::Options),
+    /// Attribute front-end drift across two toolchain cells.
+    Provenance(provenance::Options),
     /// Check memory validity before native compiler comparisons.
     Memory(memory::Options),
     /// Compile and execute an explicit target through a named runner.
@@ -79,6 +82,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Snapshots(options) => snapshots::run(options),
         Checks::Tools(options) => tools::run(options),
         Checks::Ecosystem(options) => ecosystem::run(options),
+        Checks::Provenance(options) => provenance::run(options),
         Checks::Memory(options) => memory::run(options),
         Checks::Target(options) => target::run(options),
     }
