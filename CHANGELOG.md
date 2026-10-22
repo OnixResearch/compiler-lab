@@ -44,6 +44,10 @@
 - Add `validate snapshots capture` and `validate snapshots diff` with schema 1 MIR snapshots.
 - Compare MIR snapshots by function and ignore const-evaluation duplicates.
 - Reject unknown snapshot fields and unsupported snapshot schema versions.
+- Add `validate tools` identity probes for Charon, Eurydice, and Scylla binaries.
+- Add a Charon LLBC producer to snapshots and a two-binary churn comparison.
+- Add a differential Charon and Eurydice pipeline check against rustc at C O0 and O2.
+- Keep missing Aeneas toolchain binaries as `unavailable` observations.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.
 - Add a `validate` command family for compiler state, semantics, diagnostics, memory, and targets.
 - Compare ordered source revisions with clean and retained Cargo state and private compiler daemons.

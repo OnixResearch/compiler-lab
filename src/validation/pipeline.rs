@@ -1,0 +1,517 @@
+//! Differential checks for the reused Charon and Eurydice translation pipeline.
+
+use super::{
+    CommonOptions, Outcome, Session, Toolchain, hash_file, process_passed, snapshots, tools,
+};
+use crate::case::{Case, generate};
+use anyhow::{Context, Result, ensure};
+use serde::Serialize;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const ENTRY: &str = "compiler_lab_probe";
+
+#[derive(clap::Args, Debug, Clone)]
+pub struct Options {
+    #[command(flatten)]
+    pub common: CommonOptions,
+    /// Number of generated probe cases.
+    #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=16))]
+    pub cases: u32,
+    /// First generated case seed.
+    #[arg(long, default_value_t = 1)]
+    pub seed: u64,
+    /// Number of generated steps.
+    #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(3..=256))]
+    pub size: u32,
+    /// Charon binary. The command searches PATH when this option is absent.
+    #[arg(long)]
+    pub charon: Option<PathBuf>,
+    /// Eurydice binary. The command searches PATH when this option is absent.
+    #[arg(long)]
+    pub eurydice: Option<PathBuf>,
+    /// Path to the Eurydice glue header.
+    #[arg(long)]
+    pub glue_header: Option<PathBuf>,
+    /// C compiler for generated C.
+    #[arg(long, default_value = "cc")]
+    pub c_compiler: String,
+}
+
+#[derive(Debug, Serialize)]
+struct Stage {
+    name: String,
+    status: String,
+    detail: String,
+}
+
+#[derive(Debug, Serialize)]
+struct Observation {
+    case: u64,
+    optimization: u8,
+    expected: usize,
+    observed: Option<usize>,
+    matched: bool,
+    backend: String,
+}
+
+#[derive(Debug, Serialize)]
+struct Report {
+    schema: u32,
+    outcome: Outcome,
+    charon_version: String,
+    charon_blake3: String,
+    eurydice_blake3: String,
+    rust_blake3: Option<String>,
+    generated_c_blake3: Option<String>,
+    stages: Vec<Stage>,
+    observations: Vec<Observation>,
+}
+
+pub fn run(options: Options) -> Result<bool> {
+    let mut session = options.common.session()?;
+    session.write(
+        "request.json",
+        &serde_json::json!({
+            "out": options.common.out,
+            "toolchain": options.common.toolchain,
+            "cases": options.cases,
+            "seed": options.seed,
+            "size": options.size,
+            "charon": options.charon,
+            "eurydice": options.eurydice,
+            "glue_header": options.glue_header,
+            "c_compiler": options.c_compiler,
+        }),
+    )?;
+    let charon = tools::locate(options.charon.as_deref(), "charon");
+    let eurydice = tools::locate(options.eurydice.as_deref(), "eurydice");
+    let c_compiler = resolve_c_compiler(&options.c_compiler);
+    let (charon, eurydice, c_compiler) = match (charon, eurydice, c_compiler) {
+        (Ok(charon), Ok(eurydice), Ok(c_compiler)) => (charon, eurydice, c_compiler),
+        (charon, eurydice, c_compiler) => {
+            let errors = [charon.err(), eurydice.err(), c_compiler.err()]
+                .into_iter()
+                .flatten()
+                .map(|error| format!("{error:#}"))
+                .collect::<Vec<_>>();
+            session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "outcome": Outcome::Unavailable,
+                    "errors": errors,
+                }),
+                false,
+            )?;
+            return Ok(false);
+        }
+    };
+    let charon_version = tools::version(&mut session, "charon", &charon)?;
+    ensure!(
+        snapshots::supported_charon(&charon_version),
+        "The Charon version {} is not supported",
+        charon_version
+    );
+    let charon_blake3 = hash_file(&charon)?;
+    let eurydice_blake3 = hash_file(&eurydice)?;
+    let glue_header = match resolve_glue(&eurydice, &options.glue_header) {
+        Ok(header) => header,
+        Err(error) => {
+            session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "outcome": Outcome::Unverified,
+                    "error": format!("{error:#}"),
+                }),
+                false,
+            )?;
+            return Ok(false);
+        }
+    };
+    let toolchain = Toolchain::resolve(&mut session, &options.common.toolchain)?;
+    let mut report = Report {
+        schema: 1,
+        outcome: Outcome::Pass,
+        charon_version,
+        charon_blake3,
+        eurydice_blake3,
+        rust_blake3: None,
+        generated_c_blake3: None,
+        stages: Vec::new(),
+        observations: Vec::new(),
+    };
+    let mut passed = true;
+    for index in 0..options.cases {
+        let seed = options
+            .seed
+            .checked_add(u64::from(index))
+            .context("The pipeline seed range is too large")?;
+        let case = generate(seed, options.size as usize);
+        let expected = case.expected();
+        let work = session.root.join("cases").join(format!("{seed:016x}"));
+        fs::create_dir_all(&work)?;
+        match run_case(
+            &mut session,
+            &mut report,
+            &case,
+            &expected,
+            &work,
+            &charon,
+            &eurydice,
+            &glue_header,
+            &c_compiler,
+            &toolchain,
+        ) {
+            Ok(true) => {}
+            Ok(false) => passed = false,
+            Err(error) => {
+                report
+                    .stages
+                    .push(stage("error", "pipeline", &format!("{error:#}")));
+                passed = false;
+            }
+        }
+    }
+    if !passed {
+        report.outcome = Outcome::Fail;
+    }
+    session.write("pipeline.json", &report)?;
+    session.finish(
+        &serde_json::json!({
+            "schema": 1,
+            "outcome": report.outcome,
+            "pipeline": "pipeline.json",
+            "observations": report.observations.len(),
+        }),
+        passed,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_case(
+    session: &mut Session,
+    report: &mut Report,
+    case: &Case,
+    expected: &[u64],
+    work: &Path,
+    charon: &Path,
+    eurydice: &Path,
+    glue_header: &Path,
+    c_compiler: &Path,
+    toolchain: &Toolchain,
+) -> Result<bool> {
+    let seed = case.seed;
+    let probe = case.to_rust_probe(ENTRY);
+    let (_, root) = snapshots::write_charon_llbc(
+        session,
+        charon,
+        &report.charon_version,
+        probe.as_bytes(),
+        &work.join("charon"),
+        &format!("pipeline-{seed:016x}-charon"),
+    )?;
+    let llbc = root
+        .get("charon_version")
+        .and_then(|version| version.as_str())
+        .context("Charon output has no version")?;
+    report.stages.push(stage(
+        "pass",
+        "charon",
+        &format!("Charon {llbc} produced LLBC"),
+    ));
+    let c_output = work.join("c");
+    fs::create_dir_all(&c_output)?;
+    let mut command = Command::new(eurydice);
+    command
+        .arg(work.join("charon/input.llbc"))
+        .arg("--output")
+        .arg(&c_output);
+    let output = session.run(&format!("pipeline-{seed:016x}-eurydice"), &mut command)?;
+    ensure!(
+        process_passed(&output),
+        "Eurydice failed: {}",
+        first_stderr(&output)
+    );
+    report.stages.push(stage(
+        "pass",
+        "eurydice",
+        &format!("Eurydice {} produced C", eurydice.display()),
+    ));
+    let mut generated = Vec::new();
+    collect_c(&c_output, &mut generated)?;
+    generated.sort();
+    ensure!(!generated.is_empty(), "Eurydice produced no C files");
+    let mut generated_hashes = String::new();
+    for path in &generated {
+        generated_hashes.push_str(&hash_file(path)?);
+    }
+    report.generated_c_blake3 = Some(
+        blake3::hash(generated_hashes.as_bytes())
+            .to_hex()
+            .to_string(),
+    );
+    report.stages.push(stage(
+        "pass",
+        "c-output",
+        &format!("{} generated C files", generated.len()),
+    ));
+    let rust = rust_observation(session, toolchain, case, work, &probe, expected, seed)?;
+    report.rust_blake3 = rust.blake3.clone();
+    report.observations.push(rust.observation);
+    let harness = work.join("compiler_lab_harness.c");
+    fs::write(&harness, c_harness(case))?;
+    let mut matched = true;
+    for optimization in [0_u8, 2] {
+        let observation = c_observation(
+            session,
+            c_compiler,
+            optimization,
+            work,
+            &harness,
+            &generated,
+            glue_header,
+            case,
+            expected,
+        )?;
+        matched &= observation.matched;
+        report.observations.push(observation);
+    }
+    Ok(matched && rust_matched(&report.observations, seed))
+}
+
+struct RustObservation {
+    observation: Observation,
+    blake3: Option<String>,
+}
+
+fn rust_observation(
+    session: &mut Session,
+    toolchain: &Toolchain,
+    case: &Case,
+    work: &Path,
+    probe: &str,
+    expected: &[u64],
+    seed: u64,
+) -> Result<RustObservation> {
+    let probe_path = work.join("probe.rs");
+    fs::write(&probe_path, probe)?;
+    let harness = work.join("rust_harness.rs");
+    fs::write(
+        &harness,
+        format!(
+            "include!(\"probe.rs\");\nfn main() {{\n    let inputs: &[[u64; 2]] = &[\n{}    ];\n    for &[a, b] in inputs {{\n        println!(\"{{}}\", {ENTRY}(std::hint::black_box(a), std::hint::black_box(b)));\n    }}\n}}\n",
+            case.inputs
+                .iter()
+                .map(|[a, b]| format!("        [{a}u64, {b}u64],\n"))
+                .collect::<String>()
+        ),
+    )?;
+    let binary = work.join("rust-program");
+    let mut build = toolchain.rustc_command();
+    build
+        .args(["--edition=2021", "-O", "-o"])
+        .arg(&binary)
+        .arg(&harness);
+    let output = session.run(&format!("pipeline-{seed:016x}-rust-build"), &mut build)?;
+    ensure!(
+        process_passed(&output),
+        "The Rust harness did not compile: {}",
+        first_stderr(&output)
+    );
+    let mut run = Command::new(&binary);
+    let output = session.run(&format!("pipeline-{seed:016x}-rust-run"), &mut run)?;
+    ensure!(
+        process_passed(&output),
+        "The Rust harness did not execute: {}",
+        first_stderr(&output)
+    );
+    let observed = parse_values(&output.stdout)?;
+    let matched = observed.as_deref() == Some(expected);
+    Ok(RustObservation {
+        observation: Observation {
+            case: seed,
+            optimization: 0,
+            expected: expected.len(),
+            observed: observed.as_ref().map(Vec::len),
+            matched,
+            backend: "rustc-o".to_owned(),
+        },
+        blake3: Some(hash_file(&binary)?),
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn c_observation(
+    session: &mut Session,
+    compiler: &Path,
+    optimization: u8,
+    work: &Path,
+    harness: &Path,
+    generated: &[PathBuf],
+    glue_header: &Path,
+    case: &Case,
+    expected: &[u64],
+) -> Result<Observation> {
+    let binary = work.join(format!("c-program-o{optimization}"));
+    let include = glue_header
+        .parent()
+        .context("The glue header has no parent")?;
+    let mut command = Command::new(compiler);
+    command
+        .current_dir(work)
+        .args(["-std=c11"])
+        .arg(format!("-O{optimization}"))
+        .arg("-I")
+        .arg(include)
+        .arg(harness);
+    command.args(generated);
+    command.arg("-o").arg(&binary);
+    let output = session.run(
+        &format!("pipeline-{:016x}-c-build-o{optimization}", case.seed),
+        &mut command,
+    )?;
+    ensure!(
+        process_passed(&output),
+        "The generated C did not compile at O{optimization}: {}",
+        first_stderr(&output)
+    );
+    let mut run = Command::new(&binary);
+    let output = session.run(
+        &format!("pipeline-{:016x}-c-run-o{optimization}", case.seed),
+        &mut run,
+    )?;
+    ensure!(
+        process_passed(&output),
+        "The generated C did not execute at O{optimization}: {}",
+        first_stderr(&output)
+    );
+    let observed = parse_values(&output.stdout)?;
+    Ok(Observation {
+        case: case.seed,
+        optimization,
+        expected: expected.len(),
+        matched: observed.as_deref() == Some(expected),
+        observed: observed.as_ref().map(Vec::len),
+        backend: format!("eurydice-c-o{optimization}"),
+    })
+}
+
+fn rust_matched(observations: &[Observation], seed: u64) -> bool {
+    observations
+        .iter()
+        .find(|item| item.case == seed && item.backend == "rustc-o")
+        .is_some_and(|item| item.matched)
+}
+
+fn stage(status: &str, name: &str, detail: &str) -> Stage {
+    Stage {
+        name: name.to_owned(),
+        status: status.to_owned(),
+        detail: detail.to_owned(),
+    }
+}
+
+fn resolve_c_compiler(name: &str) -> Result<PathBuf> {
+    ensure!(!name.is_empty(), "The C compiler name is empty");
+    if name.contains(['/', '\\']) {
+        tools::locate(Some(Path::new(name)), "C compiler")
+    } else {
+        tools::locate(None, name)
+    }
+}
+
+fn resolve_glue(eurydice: &Path, explicit: &Option<PathBuf>) -> Result<PathBuf> {
+    if let Some(header) = explicit {
+        ensure!(header.is_file(), "The glue header does not exist");
+        return Ok(header.clone());
+    }
+    let mut candidates = Vec::new();
+    if let Some(parent) = eurydice.parent() {
+        candidates.push(parent.join("include/eurydice_glue.h"));
+        candidates.push(parent.join("../include/eurydice_glue.h"));
+        candidates.push(parent.join("eurydice_glue.h"));
+    }
+    for candidate in candidates {
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+    }
+    anyhow::bail!("The glue header is not available. Use --glue-header")
+}
+
+fn collect_c(directory: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
+    for entry in fs::read_dir(directory)
+        .with_context(|| format!("Read the generated C at {}", directory.display()))?
+    {
+        let path = entry?.path();
+        if path.is_dir() {
+            collect_c(&path, files)?;
+        } else if path.extension().is_some_and(|extension| extension == "c") {
+            files.push(path);
+        }
+    }
+    Ok(())
+}
+
+fn parse_values(stdout: &str) -> Result<Option<Vec<u64>>> {
+    let values = stdout
+        .split_whitespace()
+        .map(str::parse::<u64>)
+        .collect::<std::result::Result<Vec<_>, _>>();
+    Ok(values.ok())
+}
+
+fn first_stderr(output: &super::ProcessOutput) -> String {
+    output
+        .stderr
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("no diagnostic")
+        .to_owned()
+}
+
+fn c_harness(case: &Case) -> String {
+    let inputs = case
+        .inputs
+        .iter()
+        .map(|[a, b]| format!("        {{{a}u, {b}u}},\n"))
+        .collect::<String>();
+    format!(
+        "#include <inttypes.h>\n#include <stdint.h>\n#include <stdio.h>\n\nuint64_t {ENTRY}(uint64_t x, uint64_t y);\n\nint main(void) {{\n    const uint64_t inputs[][2] = {{\n{inputs}    }};\n    for (size_t index = 0; index < sizeof(inputs) / sizeof(inputs[0]); ++index) {{\n        printf(\"%\" PRIu64 \"\\n\", {ENTRY}(inputs[index][0], inputs[index][1]));\n    }}\n    return 0;\n}}\n"
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn c_harness_calls_the_probe_for_every_input() {
+        let case = generate(3, 8);
+        let harness = c_harness(&case);
+        assert!(harness.contains("uint64_t compiler_lab_probe(uint64_t x, uint64_t y);"));
+        assert_eq!(
+            harness
+                .matches("compiler_lab_probe(inputs[index][0]")
+                .count(),
+            1
+        );
+        assert_eq!(harness.matches("u, ").count(), case.inputs.len());
+    }
+
+    #[test]
+    fn probe_uses_the_entry_name_and_steps() {
+        let case = generate(3, 8);
+        let probe = case.to_rust_probe(ENTRY);
+        assert!(probe.contains("pub extern \"C\" fn compiler_lab_probe"));
+        assert!(probe.contains("rotate_left(17)"));
+    }
+
+    #[test]
+    fn values_parse_only_unsigned_decimals() {
+        assert_eq!(parse_values("1\n2\n").ok().flatten(), Some(vec![1, 2]));
+        assert_eq!(parse_values("x\n").ok().flatten(), None);
+    }
+}

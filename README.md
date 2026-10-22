@@ -207,7 +207,9 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `memory` | Check validity with Miri or AddressSanitizer before native comparison. |
 | `target` | Compile and execute a target through a named runner. |
 | `matrix` | Run selected checks for rustc, cg-clif, and cg-gcc. |
-| `snapshots` | Capture a normalized MIR snapshot, or compare two snapshots by function. |
+| `pipeline` | Compare the Charon and Eurydice C pipeline with rustc. |
+| `snapshots` | Capture a rustc MIR or Charon LLBC snapshot. Compare snapshots by function. |
+| `tools` | Record identities for reused Charon, Eurydice, and Scylla binaries. |
 
 A missing optional tool produces `unavailable`. The command does not use a substitute tool. An `unverified` result does not establish a compiler defect.
 
@@ -373,25 +375,76 @@ An internal-feature seed needs `--include-internal`. Each failure has an explici
 
 Cross-target execution records the compiler sysroot, linker, runner, target, architecture, operating system, and artifact hashes. Compilation alone does not prove that the target executes.
 
-### Versioned MIR snapshots
+### Versioned snapshots
 
-`snapshots capture` emits MIR with `-Zunpretty=mir` and keeps normalized function bodies. It records a schema version, the source BLAKE3 hash, the rustc BLAKE3 hash, and the sysroot. Function names use `<source>` in place of the absolute source path.
+`snapshots capture` keeps normalized function bodies from one producer. The `mir` producer uses `-Zunpretty=mir`. The `charon` producer reads the LLBC JSON from a pinned Charon binary.
 
 ```sh
 ./target/debug/compiler-lab validate snapshots \
   --toolchain nightly-2026-10-19 \
-  --out runs/snapshot-before \
+  --out runs/snapshot-mir \
   capture --source src/validation/mir_fixtures/drop_order.rs
 
+./target/debug/compiler-lab validate snapshots \
+  --out runs/snapshot-charon \
+  capture --producer charon \
+  --charon /nix/store/…-charon-0.1.184/bin/charon \
+  --source src/validation/mir_fixtures/drop_order.rs
+```
+
+A snapshot records the schema version, the source BLAKE3 hash, and the producer identity. Charon snapshots record `charon_version`. Only Charon `0.1.x` encodes are accepted.
+
+The MIR producer replaces absolute source paths with `<source>`. The Charon producer keeps local crate functions only. Numeric item IDs, variant indexes, and source locations become placeholders. These values change when an unrelated function appears.
+
+```sh
 ./target/debug/compiler-lab validate snapshots \
   --out runs/snapshot-diff \
   diff --before runs/snapshot-before/snapshot.json \
        --after runs/snapshot-after/snapshot.json
 ```
 
-`diff` reports added, removed, and changed functions. A changed function records the first different line. Const-evaluation MIR does not repeat function entries.
+`diff` reports added, removed, and changed functions. A changed function records the first different line.
 
-Snapshots use schema `1`. Unknown fields and unsupported schema versions fail the command. A valid diff always exits `0`, and `diff.json` records the result. An IR difference is evidence, not a failure.
+`churn` captures one Rust corpus with two Charon binaries. It reports every unstable function.
+
+```sh
+./target/debug/compiler-lab validate snapshots \
+  --out runs/snapshot-churn \
+  churn --corpus corpus/ \
+  --before-charon bin/charon-0.1.184 \
+  --after-charon bin/charon-0.1.218
+```
+
+Snapshots use schema `1`. Unknown fields and unsupported schema versions fail the command. A valid diff always exits `0`. An IR difference is evidence, not a failure.
+
+### External translation pipeline
+
+`pipeline` reuses Charon and Eurydice. It does not contain a Rust to C translator. It generates probe functions, translates them, compiles C at O0 and O2, and compares results with rustc.
+
+```sh
+./target/debug/compiler-lab validate pipeline \
+  --charon bin/charon \
+  --eurydice bin/eurydice \
+  --glue-header include/eurydice_glue.h \
+  --cases 1 \
+  --out runs/pipeline
+```
+
+A missing binary produces `unavailable` with exit `1`. The command uses no substitute tool. It records the Charon and Eurydice hashes, rustc hash, and generated C hash.
+
+The probe subset uses wrapping arithmetic, branches, and bounded loops. It cannot panic. Eurydice makes no guarantee for Rust programs that panic.
+
+### Tool identities
+
+`tools` probes the reused binaries without a translation run.
+
+```sh
+./target/debug/compiler-lab validate tools \
+  --charon bin/charon \
+  --out runs/tools
+```
+
+Each report records the resolved path, BLAKE3 hash, version, and an exact error for a missing tool. Missing tools produce `unavailable` with exit `1`.
 
 ### Validation Nix checks
 
@@ -767,6 +820,11 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `snapshot-repeat-diff` and `snapshot-changed-diff` | A repeat source produced identical snapshots, and a changed body produced one changed function. |
 | `snapshot-v2`, `snapshot-extra`, and `snapshot-empty` | Unsupported schema, unknown field, and empty source inputs returned code 2. |
 | `all-lane-c` | Two cases passed with Rust, C, CLIF, and Wasm lanes together. |
+| `tools-probe` | Charon 0.1.184 was available. Eurydice and Scylla were unavailable with exact errors. |
+| `snapshot-charon-a`, `-b`, and `-diff` | Charon snapshots kept four and five functions. The diff reported only the added function. |
+| `snapshot-charon-change` | A changed probe body produced one changed function at the changed constant. |
+| `snapshot-churn` | One corpus source was identical at Charon 0.1.184 against the same binary. |
+| `pipeline-unavailable` | A missing Eurydice binary returned `unavailable` with exit 1. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

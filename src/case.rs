@@ -136,6 +136,38 @@ impl Case {
         self.validate().expect("Rust source needs a valid case");
         let mut source =
             String::from("#[inline(never)]\nfn generated(mut x: u64, y: u64) -> u64 {\n");
+        self.append_rust_steps(&mut source);
+        source.push_str(
+            "    x ^ y.rotate_left(17)\n}\n\nfn main() {\n    let inputs: &[[u64; 2]] = &[\n",
+        );
+        for [a, b] in &self.inputs {
+            writeln!(source, "        [{a}u64, {b}u64],").unwrap();
+        }
+        source.push_str("    ];\n    for &[a, b] in inputs {\n        println!(\"{}\", generated(std::hint::black_box(a), std::hint::black_box(b)));\n    }\n}\n");
+        source
+    }
+
+    /// Emit one exported probe function for the external translation pipeline.
+    ///
+    /// The caller must supply a valid case and a Rust identifier.
+    pub fn to_rust_probe(&self, entry: &str) -> String {
+        self.validate().expect("Rust probe needs a valid case");
+        assert!(
+            !entry.is_empty()
+                && entry
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || character == '_'),
+            "Rust probe entry needs an identifier"
+        );
+        let mut source = format!(
+            "#[inline(never)]\npub extern \"C\" fn {entry}(mut x: u64, y: u64) -> u64 {{\n"
+        );
+        self.append_rust_steps(&mut source);
+        source.push_str("    x ^ y.rotate_left(17)\n}\n");
+        source
+    }
+
+    fn append_rust_steps(&self, source: &mut String) {
         for step in &self.steps {
             match *step {
                 Step::Scalar { op, immediate } => {
@@ -188,14 +220,6 @@ impl Case {
                 }
             }
         }
-        source.push_str(
-            "    x ^ y.rotate_left(17)\n}\n\nfn main() {\n    let inputs: &[[u64; 2]] = &[\n",
-        );
-        for [a, b] in &self.inputs {
-            writeln!(source, "        [{a}u64, {b}u64],").unwrap();
-        }
-        source.push_str("    ];\n    for &[a, b] in inputs {\n        println!(\"{}\", generated(std::hint::black_box(a), std::hint::black_box(b)));\n    }\n}\n");
-        source
     }
 
     pub fn to_clif(&self) -> Result<String> {

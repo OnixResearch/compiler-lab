@@ -1,0 +1,185 @@
+//! Identity probes for the reused Aeneas toolchain binaries.
+
+use super::{CommonOptions, Outcome, Session, hash_file};
+use anyhow::{Context, Result, ensure};
+use serde::Serialize;
+use std::env;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+#[derive(clap::Args, Debug, Clone)]
+pub struct Options {
+    #[command(flatten)]
+    pub common: CommonOptions,
+    /// Charon binary. The command searches PATH when this option is absent.
+    #[arg(long)]
+    pub charon: Option<PathBuf>,
+    /// Eurydice binary. The command searches PATH when this option is absent.
+    #[arg(long)]
+    pub eurydice: Option<PathBuf>,
+    /// Scylla binary. The command searches PATH when this option is absent.
+    #[arg(long)]
+    pub scylla: Option<PathBuf>,
+}
+
+#[derive(Debug, Serialize)]
+struct ToolReport {
+    name: String,
+    requested: String,
+    resolved: Option<String>,
+    available: bool,
+    version: Option<String>,
+    blake3: Option<String>,
+    error: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+struct Report {
+    schema: u32,
+    outcome: Outcome,
+    tools: Vec<ToolReport>,
+}
+
+pub fn run(options: Options) -> Result<bool> {
+    let mut session = options.common.session()?;
+    session.write(
+        "request.json",
+        &serde_json::json!({
+            "out": options.common.out,
+            "timeout_ms": options.common.timeout_ms,
+            "charon": options.charon,
+            "eurydice": options.eurydice,
+            "scylla": options.scylla,
+        }),
+    )?;
+    let mut tools = Vec::new();
+    for (name, explicit) in [
+        ("charon", options.charon),
+        ("eurydice", options.eurydice),
+        ("scylla", options.scylla),
+    ] {
+        tools.push(probe(&mut session, name, explicit.as_deref()));
+    }
+    let outcome = if tools.iter().all(|tool| tool.available) {
+        Outcome::Pass
+    } else {
+        Outcome::Unavailable
+    };
+    let passed = outcome == Outcome::Pass;
+    session.finish(
+        &Report {
+            schema: 1,
+            outcome,
+            tools,
+        },
+        passed,
+    )
+}
+
+pub(crate) fn locate(explicit: Option<&Path>, name: &str) -> Result<PathBuf> {
+    if let Some(path) = explicit {
+        ensure!(path.is_file(), "The {} binary does not exist", name);
+        return Ok(path.to_path_buf());
+    }
+    let path = env::var_os("PATH").context("PATH is empty")?;
+    for directory in env::split_paths(&path) {
+        let candidate = directory.join(name);
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+    }
+    anyhow::bail!("The {name} binary is not available")
+}
+
+pub(crate) fn version(session: &mut Session, name: &str, binary: &Path) -> Result<String> {
+    let mut command = Command::new(binary);
+    command.arg("--version");
+    let mut output = session.run(&format!("{name}-version"), &mut command)?;
+    if !super::process_passed(&output) {
+        let mut fallback = Command::new(binary);
+        fallback.arg("version");
+        output = session.run(&format!("{name}-version-fallback"), &mut fallback)?;
+        ensure!(super::process_passed(&output), "The {name} version failed");
+    }
+    let version = output
+        .stdout
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .or_else(|| output.stderr.lines().map(str::trim).next())
+        .unwrap_or_default()
+        .to_owned();
+    ensure!(!version.is_empty(), "The {name} version is empty");
+    Ok(version)
+}
+
+fn probe(session: &mut Session, name: &str, explicit: Option<&Path>) -> ToolReport {
+    let requested = explicit
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|| format!("PATH:{name}"));
+    let resolved = match locate(explicit, name) {
+        Ok(path) => path,
+        Err(error) => {
+            return ToolReport {
+                name: name.to_owned(),
+                requested,
+                resolved: None,
+                available: false,
+                version: None,
+                blake3: None,
+                error: Some(format!("{error:#}")),
+            };
+        }
+    };
+    let blake3 = match hash_file(&resolved) {
+        Ok(hash) => hash,
+        Err(error) => {
+            return ToolReport {
+                name: name.to_owned(),
+                requested,
+                resolved: Some(resolved.display().to_string()),
+                available: false,
+                version: None,
+                blake3: None,
+                error: Some(format!("{error:#}")),
+            };
+        }
+    };
+    match version(session, name, &resolved) {
+        Ok(version) => ToolReport {
+            name: name.to_owned(),
+            requested,
+            resolved: Some(resolved.display().to_string()),
+            available: true,
+            version: Some(version),
+            blake3: Some(blake3),
+            error: None,
+        },
+        Err(error) => ToolReport {
+            name: name.to_owned(),
+            requested,
+            resolved: Some(resolved.display().to_string()),
+            available: true,
+            version: None,
+            blake3: Some(blake3),
+            error: Some(format!("Version probe failed: {error:#}")),
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn explicit_missing_binary_is_unavailable() {
+        let missing = Path::new("/definitely/not/a/compiler-lab-tool");
+        assert!(locate(Some(missing), "charon").is_err());
+    }
+
+    #[test]
+    fn path_search_returns_a_file() {
+        let path = locate(None, "sh").expect("sh is on PATH");
+        assert!(path.is_file());
+    }
+}
