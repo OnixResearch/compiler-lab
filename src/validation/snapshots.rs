@@ -18,6 +18,20 @@ pub enum Producer {
     Mir,
     /// Function bodies from a Charon LLBC file.
     Charon,
+    /// Verus VIR from the Verus verification front end.
+    Verus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum VirStage {
+    /// Plain VIR.
+    Vir,
+    /// VIR before simplification.
+    Simple,
+    /// Polymorphized VIR.
+    Poly,
+    /// VIR in the SST form used by verification condition generation.
+    Sst,
 }
 
 #[derive(clap::Args, Debug, Clone)]
@@ -43,6 +57,15 @@ pub enum Action {
         /// Keep only functions from this crate.
         #[arg(long)]
         crate_name: Option<String>,
+        /// Verus binary for the Verus producer. The command searches PATH when this option is absent.
+        #[arg(long)]
+        verus: Option<PathBuf>,
+        /// Select the Verus VIR stage.
+        #[arg(long, value_enum, default_value_t = VirStage::Vir)]
+        vir_stage: VirStage,
+        /// Use the Verus standard library instead of the minimal front end.
+        #[arg(long)]
+        vstd: bool,
     },
     /// Compare two retained snapshots.
     Diff {
@@ -63,6 +86,27 @@ pub enum Action {
         #[arg(long)]
         crate_name: Option<String>,
     },
+    /// Compare Verus VIR snapshots of one corpus across two Verus binaries.
+    ChurnVerus {
+        #[arg(long)]
+        corpus: PathBuf,
+        #[arg(long)]
+        before_verus: PathBuf,
+        #[arg(long)]
+        after_verus: PathBuf,
+        #[arg(long, value_enum, default_value_t = VirStage::Vir)]
+        vir_stage: VirStage,
+        #[arg(long)]
+        vstd: bool,
+    },
+}
+
+struct CaptureTools<'a> {
+    charon: Option<&'a Path>,
+    crate_name: Option<&'a str>,
+    verus: Option<&'a Path>,
+    vir_stage: VirStage,
+    vstd: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -149,13 +193,21 @@ pub fn run(options: Options) -> Result<bool> {
             producer,
             charon,
             crate_name,
+            verus,
+            vir_stage,
+            vstd,
         } => capture(
             &mut session,
             &options.common,
             &source,
             producer,
-            charon.as_deref(),
-            crate_name.as_deref(),
+            CaptureTools {
+                charon: charon.as_deref(),
+                crate_name: crate_name.as_deref(),
+                verus: verus.as_deref(),
+                vir_stage,
+                vstd,
+            },
         ),
         Action::Diff { before, after } => diff(&session, &before, &after),
         Action::Churn {
@@ -170,6 +222,20 @@ pub fn run(options: Options) -> Result<bool> {
             &after_charon,
             crate_name.as_deref(),
         ),
+        Action::ChurnVerus {
+            corpus,
+            before_verus,
+            after_verus,
+            vir_stage,
+            vstd,
+        } => churn_verus(
+            &mut session,
+            &corpus,
+            &before_verus,
+            &after_verus,
+            vir_stage,
+            vstd,
+        ),
     }
 }
 
@@ -178,8 +244,7 @@ fn capture(
     common: &CommonOptions,
     source: &Path,
     producer: Producer,
-    charon: Option<&Path>,
-    crate_name: Option<&str>,
+    tools: CaptureTools<'_>,
 ) -> Result<bool> {
     let bytes = fs::read(source)
         .with_context(|| format!("Read the snapshot source at {}", source.display()))?;
@@ -191,7 +256,7 @@ fn capture(
     let snapshot = match producer {
         Producer::Mir => capture_mir(session, common, source, &bytes),
         Producer::Charon => {
-            let binary = match super::tools::locate(charon, "charon") {
+            let binary = match super::tools::locate(tools.charon, "charon") {
                 Ok(binary) => binary,
                 Err(error) => {
                     session.finish(
@@ -205,7 +270,31 @@ fn capture(
                     return Ok(false);
                 }
             };
-            capture_charon(session, &binary, source, &bytes, crate_name)
+            capture_charon(session, &binary, source, &bytes, tools.crate_name)
+        }
+        Producer::Verus => {
+            let binary = match super::tools::locate(tools.verus, "verus") {
+                Ok(binary) => binary,
+                Err(error) => {
+                    session.finish(
+                        &serde_json::json!({
+                            "schema": SCHEMA,
+                            "outcome": Outcome::Unavailable,
+                            "error": format!("{error:#}"),
+                        }),
+                        false,
+                    )?;
+                    return Ok(false);
+                }
+            };
+            capture_verus(
+                session,
+                &binary,
+                source,
+                &bytes,
+                tools.vir_stage,
+                tools.vstd,
+            )
         }
     };
     let snapshot = match snapshot {
@@ -401,6 +490,315 @@ pub(crate) fn supported_charon(version: &str) -> bool {
     version.starts_with("0.1.")
 }
 
+fn capture_verus(
+    session: &mut Session,
+    binary: &Path,
+    source: &Path,
+    bytes: &[u8],
+    stage: VirStage,
+    vstd: bool,
+) -> Result<Snapshot> {
+    let raw_version = super::tools::version(session, "verus", binary)?;
+    let version = parse_verus_version(&raw_version)?;
+    ensure!(
+        version.starts_with("0."),
+        "The Verus version {} is not supported",
+        version
+    );
+    let work = session.root.join("verus");
+    fs::create_dir_all(&work)?;
+    verus_snapshot(
+        session,
+        binary,
+        &version,
+        source,
+        bytes,
+        &work,
+        "snapshot-verus",
+        stage,
+        vstd,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn verus_snapshot(
+    session: &mut Session,
+    binary: &Path,
+    version: &str,
+    source: &Path,
+    bytes: &[u8],
+    work: &Path,
+    label: &str,
+    stage: VirStage,
+    vstd: bool,
+) -> Result<Snapshot> {
+    fs::create_dir_all(work)?;
+    let source_path = work.join("source.rs");
+    fs::write(&source_path, bytes).context("Preserve the snapshot source")?;
+    let log = work.join("vir");
+    let mut command = Command::new(binary);
+    command
+        .args(["--log-all", "--log-dir"])
+        .arg(&log)
+        .args(["--no-verify", "--crate-type=lib"]);
+    if !vstd {
+        command.args(["--no-vstd", "--cfg", "verus_no_vstd"]);
+    }
+    command.arg(&source_path);
+    let output = session.run(label, &mut command)?;
+    ensure!(
+        process_passed(&output),
+        "The Verus front end did not produce VIR: {}",
+        first_stderr(&output)
+    );
+    let mut candidates = Vec::new();
+    for entry in
+        fs::read_dir(&log).with_context(|| format!("Read the Verus VIR at {}", log.display()))?
+    {
+        let path = entry?.path();
+        if path.extension().is_some_and(|extension| extension == "vir")
+            && stage_matches(&path, stage)
+        {
+            candidates.push(path);
+        }
+    }
+    candidates.sort();
+    ensure!(
+        candidates.len() == 1,
+        "The Verus output has {} {} stage files",
+        candidates.len(),
+        vir_stage_name(stage)
+    );
+    let text = fs::read_to_string(&candidates[0]).context("Read the Verus VIR output")?;
+    let functions = vir_functions(&text)?;
+    ensure!(!functions.is_empty(), "The Verus output has no functions");
+    Ok(Snapshot {
+        schema: SCHEMA,
+        source: SourceIdentity {
+            origin: source.display().to_string(),
+            blake3: blake3::hash(bytes).to_hex().to_string(),
+        },
+        producer: ProducerIdentity {
+            kind: format!("verus-vir-{}", vir_stage_name(stage)),
+            version: version.to_owned(),
+            toolchain: "verus".to_owned(),
+            rustc_blake3: hash_file(binary)?,
+            sysroot: binary
+                .parent()
+                .map(|path| path.display().to_string())
+                .unwrap_or_default(),
+        },
+        functions,
+    })
+}
+
+pub(crate) fn parse_verus_version(raw: &str) -> Result<String> {
+    let version = raw
+        .split(" | ")
+        .find_map(|line| line.strip_prefix("Version: "))
+        .or_else(|| {
+            raw.lines()
+                .find_map(|line| line.trim().strip_prefix("Version: "))
+        })
+        .context("The Verus version is absent")?
+        .trim()
+        .to_owned();
+    ensure!(!version.is_empty(), "The Verus version is empty");
+    Ok(version)
+}
+
+fn vir_stage_name(stage: VirStage) -> &'static str {
+    match stage {
+        VirStage::Vir => "vir",
+        VirStage::Simple => "simple",
+        VirStage::Poly => "poly",
+        VirStage::Sst => "sst",
+    }
+}
+
+fn stage_matches(path: &Path, stage: VirStage) -> bool {
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    let stem = name.strip_suffix(".vir").unwrap_or(name);
+    match stage {
+        VirStage::Vir => {
+            !stem.ends_with("-simple") && !stem.ends_with("-poly") && !stem.ends_with("-sst")
+        }
+        VirStage::Simple => stem.ends_with("-simple"),
+        VirStage::Poly => stem.ends_with("-poly"),
+        VirStage::Sst => stem.ends_with("-sst"),
+    }
+}
+
+fn vir_functions(text: &str) -> Result<BTreeMap<String, FunctionSnapshot>> {
+    let normalized = normalize_vir(text);
+    let mut functions = BTreeMap::new();
+    let mut offset = 0;
+    while let Some(relative) = normalized[offset..].find("(Function") {
+        let start = offset + relative;
+        let segment =
+            balanced_segment(&normalized, start).context("A Verus function is unclosed")?;
+        let name = vir_function_name(segment).context("A Verus function has no name")?;
+        let body_start = segment.find(" :body ").unwrap_or(segment.len());
+        let signature = segment[..body_start].to_owned();
+        let body = vir_tokens(&segment[body_start..]);
+        let mut key = name.clone();
+        let mut suffix = 1;
+        while functions.contains_key(&key) {
+            key = format!("{name}#{suffix}");
+            suffix += 1;
+        }
+        functions.insert(key, FunctionSnapshot { signature, body });
+        offset = start + segment.len();
+    }
+    Ok(functions)
+}
+
+fn vir_function_name(segment: &str) -> Option<String> {
+    let needle = ":name (Fun :path ";
+    let start = segment.find(needle)? + needle.len();
+    let end = segment[start..]
+        .find(|character: char| character.is_whitespace() || character == ')')
+        .map(|relative| start + relative)
+        .unwrap_or(segment.len());
+    let name = segment[start..end].trim();
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+fn normalize_vir(text: &str) -> String {
+    let characters = text.chars().collect::<Vec<_>>();
+    let mut stripped = String::with_capacity(text.len());
+    let mut index = 0;
+    while index < characters.len() {
+        if characters[index] == '(' && characters.get(index + 1) == Some(&'@') {
+            let mut quote = index + 2;
+            while characters
+                .get(quote)
+                .is_some_and(|character| *character == '@' || character.is_whitespace())
+            {
+                quote += 1;
+            }
+            if characters.get(quote) == Some(&'"') {
+                let mut close = quote + 1;
+                while close < characters.len() && characters[close] != '"' {
+                    close += 1;
+                }
+                stripped.push_str("(span \"<span>\"");
+                index = close + 1;
+                continue;
+            }
+        }
+        stripped.push(characters[index]);
+        index += 1;
+    }
+    let stripped = mask_rustc_ids(&stripped);
+    canonical_join(&vir_tokens(&stripped))
+}
+
+fn canonical_join(tokens: &[String]) -> String {
+    let mut joined = String::new();
+    for token in tokens {
+        match token.as_str() {
+            "(" => {
+                if !joined.is_empty() && !joined.ends_with('(') {
+                    joined.push(' ');
+                }
+                joined.push('(');
+            }
+            ")" => joined.push(')'),
+            word => {
+                if !joined.is_empty() && !joined.ends_with('(') {
+                    joined.push(' ');
+                }
+                joined.push_str(word);
+            }
+        }
+    }
+    joined
+}
+
+fn mask_rustc_ids(text: &str) -> String {
+    let characters = text.chars().collect::<Vec<_>>();
+    let mut masked = String::with_capacity(text.len());
+    let mut index = 0;
+    while index < characters.len() {
+        if characters[index..].starts_with(&['R', 'u', 's', 't', 'c', 'I', 'd']) {
+            masked.push_str("RustcId ");
+            index += "RustcId".len();
+            while characters
+                .get(index)
+                .is_some_and(|character| character.is_whitespace())
+            {
+                index += 1;
+            }
+            while characters
+                .get(index)
+                .is_some_and(|character| character.is_ascii_digit())
+            {
+                index += 1;
+            }
+            masked.push_str("<id>");
+            continue;
+        }
+        masked.push(characters[index]);
+        index += 1;
+    }
+    masked
+}
+
+fn balanced_segment(text: &str, start: usize) -> Option<&str> {
+    let mut depth = 0_u32;
+    let mut quoted = false;
+    let mut escaped = false;
+    for (offset, character) in text[start..].char_indices() {
+        if quoted {
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == '"' {
+                quoted = false;
+            }
+            continue;
+        }
+        match character {
+            '"' => quoted = true,
+            '(' => depth += 1,
+            ')' => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(&text[start..start + offset + character.len_utf8()]);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn vir_tokens(text: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    for character in text.chars() {
+        if character.is_whitespace() || character == '(' || character == ')' {
+            if !current.is_empty() {
+                tokens.push(std::mem::take(&mut current));
+            }
+            if !character.is_whitespace() {
+                tokens.push(character.to_string());
+            }
+        } else {
+            current.push(character);
+        }
+    }
+    if !current.is_empty() {
+        tokens.push(current);
+    }
+    tokens
+}
+
 fn first_stderr(output: &super::ProcessOutput) -> String {
     output
         .stderr
@@ -556,16 +954,18 @@ struct ChurnEntry {
     added: Vec<String>,
     removed: Vec<String>,
     changed: Vec<String>,
+    first_change: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
 struct ChurnReport {
     schema: u32,
     outcome: Outcome,
+    producer: String,
     before_version: String,
     after_version: String,
-    before_charon_blake3: String,
-    after_charon_blake3: String,
+    before_blake3: String,
+    after_blake3: String,
     sources: Vec<ChurnEntry>,
     unstable: Vec<String>,
 }
@@ -606,6 +1006,111 @@ fn churn(
         supported_charon(&before_version) && supported_charon(&after_version),
         "A Charon version is not supported"
     );
+    let before_hash = hash_file(&before_binary)?;
+    let after_hash = hash_file(&after_binary)?;
+    churn_corpus(
+        session,
+        corpus,
+        "charon-llbc",
+        &before_version,
+        &after_version,
+        &before_hash,
+        &after_hash,
+        |session, after, source, bytes, work, label| {
+            let (binary, version) = if after {
+                (&after_binary, &after_version)
+            } else {
+                (&before_binary, &before_version)
+            };
+            charon_snapshot(
+                session, binary, version, source, bytes, work, label, crate_name,
+            )
+        },
+    )
+}
+
+fn churn_verus(
+    session: &mut Session,
+    corpus: &Path,
+    before_verus: &Path,
+    after_verus: &Path,
+    stage: VirStage,
+    vstd: bool,
+) -> Result<bool> {
+    let binaries = [
+        super::tools::locate(Some(before_verus), "verus"),
+        super::tools::locate(Some(after_verus), "verus"),
+    ];
+    let (before_binary, after_binary) = match binaries {
+        [Ok(before), Ok(after)] => (before, after),
+        [before, after] => {
+            let errors = [before.err(), after.err()]
+                .into_iter()
+                .flatten()
+                .map(|error| format!("{error:#}"))
+                .collect::<Vec<_>>();
+            session.finish(
+                &serde_json::json!({
+                    "schema": SCHEMA,
+                    "outcome": Outcome::Unavailable,
+                    "errors": errors,
+                }),
+                false,
+            )?;
+            return Ok(false);
+        }
+    };
+    let before_version = parse_verus_version(&super::tools::version(
+        session,
+        "verus-before",
+        &before_binary,
+    )?)?;
+    let after_version = parse_verus_version(&super::tools::version(
+        session,
+        "verus-after",
+        &after_binary,
+    )?)?;
+    ensure!(
+        before_version.starts_with("0.") && after_version.starts_with("0."),
+        "A Verus version is not supported"
+    );
+    let before_hash = hash_file(&before_binary)?;
+    let after_hash = hash_file(&after_binary)?;
+    churn_corpus(
+        session,
+        corpus,
+        &format!("verus-vir-{}", vir_stage_name(stage)),
+        &before_version,
+        &after_version,
+        &before_hash,
+        &after_hash,
+        |session, after, source, bytes, work, label| {
+            let (binary, version) = if after {
+                (&after_binary, &after_version)
+            } else {
+                (&before_binary, &before_version)
+            };
+            verus_snapshot(
+                session, binary, version, source, bytes, work, label, stage, vstd,
+            )
+        },
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn churn_corpus<F>(
+    session: &mut Session,
+    corpus: &Path,
+    producer: &str,
+    before_version: &str,
+    after_version: &str,
+    before_hash: &str,
+    after_hash: &str,
+    mut produce: F,
+) -> Result<bool>
+where
+    F: FnMut(&mut Session, bool, &Path, &[u8], &Path, &str) -> Result<Snapshot>,
+{
     let mut sources = fs::read_dir(corpus)
         .with_context(|| format!("Read the corpus at {}", corpus.display()))?
         .map(|entry| entry.map(|entry| entry.path()))
@@ -620,29 +1125,30 @@ fn churn(
             .with_context(|| format!("Read the churn source at {}", source.display()))?;
         ensure!(!bytes.is_empty(), "A churn source is empty");
         let mut snapshots = Vec::with_capacity(2);
-        for (variant, binary, version) in [
-            ("before", &before_binary, &before_version),
-            ("after", &after_binary, &after_version),
-        ] {
+        for (position, after) in [false, true].into_iter().enumerate() {
+            let variant = if after { "after" } else { "before" };
             let work = session
                 .root
                 .join("churn")
                 .join(format!("{index:04}-{variant}"));
-            snapshots.push(charon_snapshot(
+            snapshots.push(produce(
                 session,
-                binary,
-                version,
+                after,
                 source,
                 &bytes,
                 &work,
-                &format!("churn-{index:04}-{variant}"),
-                crate_name,
+                &format!("churn-{index:04}-{position}"),
             )?);
         }
         let report = compare(&snapshots[0], &snapshots[1]);
         unstable.extend(report.added.iter().cloned());
         unstable.extend(report.removed.iter().cloned());
         unstable.extend(report.changed.iter().map(|item| item.function.clone()));
+        let first_change = report.changed.first().and_then(|item| {
+            item.first_change
+                .as_ref()
+                .map(|(line, before, after)| format!("{line}: {before} -> {after}"))
+        });
         entries.push(ChurnEntry {
             source: source.display().to_string(),
             identical: report.identical,
@@ -653,6 +1159,7 @@ fn churn(
                 .into_iter()
                 .map(|item| item.function)
                 .collect(),
+            first_change,
         });
     }
     session.write(
@@ -660,10 +1167,11 @@ fn churn(
         &ChurnReport {
             schema: SCHEMA,
             outcome: Outcome::Pass,
-            before_version,
-            after_version,
-            before_charon_blake3: hash_file(&before_binary)?,
-            after_charon_blake3: hash_file(&after_binary)?,
+            producer: producer.to_owned(),
+            before_version: before_version.to_owned(),
+            after_version: after_version.to_owned(),
+            before_blake3: before_hash.to_owned(),
+            after_blake3: after_hash.to_owned(),
             sources: entries,
             unstable: unstable.into_iter().collect(),
         },
@@ -673,6 +1181,7 @@ fn churn(
             "schema": SCHEMA,
             "outcome": Outcome::Pass,
             "churn": "churn.json",
+            "producer": producer,
             "source_count": sources.len(),
         }),
         true,
@@ -946,5 +1455,46 @@ mod tests {
         assert!(supported_charon("0.1.184"));
         assert!(!supported_charon("0.2.0"));
         assert!(!supported_charon(""));
+    }
+
+    #[test]
+    fn vir_functions_read_name_signature_and_body() {
+        let vir = "(@ \"/tmp/a.rs:1:1: 1:9 (#0)\" (Function :name (Fun :path probe::f) :params () :body (@ \"/tmp/a.rs:2:1: 2:5 (#0)\" (> Block () (VarIdent \"x\" (VarIdentDisambiguate RustcId 4)))) :extra ())\n(module_id probe::)";
+        let functions = vir_functions(vir).expect("valid VIR");
+        assert_eq!(functions.len(), 1);
+        assert!(
+            functions["probe::f"]
+                .signature
+                .contains(":name (Fun :path probe::f)")
+        );
+        assert!(
+            functions["probe::f"]
+                .body
+                .contains(&"\"<span>\"".to_owned())
+        );
+        assert!(functions["probe::f"].body.contains(&"<id>".to_owned()));
+        assert!(!functions["probe::f"].body.contains(&"4".to_owned()));
+    }
+
+    #[test]
+    fn vir_stage_files_are_distinguished() {
+        assert!(stage_matches(Path::new("crate.vir"), VirStage::Vir));
+        assert!(stage_matches(
+            Path::new("crate-simple.vir"),
+            VirStage::Simple
+        ));
+        assert!(stage_matches(Path::new("crate-poly.vir"), VirStage::Poly));
+        assert!(stage_matches(Path::new("crate-sst.vir"), VirStage::Sst));
+        assert!(!stage_matches(Path::new("crate-simple.vir"), VirStage::Vir));
+    }
+
+    #[test]
+    fn verus_version_lines_are_parsed() {
+        let raw = "Verus | Version: 0.2026.07.12.0b42f4c | Profile: release";
+        assert_eq!(
+            parse_verus_version(raw).expect("version"),
+            "0.2026.07.12.0b42f4c"
+        );
+        assert!(parse_verus_version("Verus").is_err());
     }
 }

@@ -48,6 +48,11 @@
 - Add a Charon LLBC producer to snapshots and a two-binary churn comparison.
 - Add a differential Charon and Eurydice pipeline check against rustc at C O0 and O2.
 - Keep missing Aeneas toolchain binaries as `unavailable` observations.
+- Probe Verus, Vermilion, Lean, Lake, and Z3 identities beside Charon and Eurydice.
+- Add a Verus VIR producer with four VIR stages and canonical token diffing.
+- Add Verus VIR churn across two pinned binaries.
+- Drive Vermilion verdict differentials and `verus-spec-check` instead of a second implementation.
+- Add a Verus front-end corpus check with accepted and rejected sources.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.
 - Add a `validate` command family for compiler state, semantics, diagnostics, memory, and targets.
 - Compare ordered source revisions with clean and retained Cargo state and private compiler daemons.

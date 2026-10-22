@@ -208,8 +208,9 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `target` | Compile and execute a target through a named runner. |
 | `matrix` | Run selected checks for rustc, cg-clif, and cg-gcc. |
 | `pipeline` | Compare the Charon and Eurydice C pipeline with rustc. |
-| `snapshots` | Capture a rustc MIR or Charon LLBC snapshot. Compare snapshots by function. |
-| `tools` | Record identities for reused Charon, Eurydice, and Scylla binaries. |
+| `snapshots` | Capture rustc MIR, Charon LLBC, or Verus VIR snapshots. Compare snapshots by function. |
+| `tools` | Record identities for reused Charon, Eurydice, Scylla, Verus, Vermilion, Lean, Lake, and Z3 tools. |
+| `ecosystem` | Drive Vermilion verdicts, verus-spec-check harnesses, or a Verus corpus. |
 
 A missing optional tool produces `unavailable`. The command does not use a substitute tool. An `unverified` result does not establish a compiler defect.
 
@@ -394,7 +395,59 @@ Cross-target execution records the compiler sysroot, linker, runner, target, arc
 
 A snapshot records the schema version, the source BLAKE3 hash, and the producer identity. Charon snapshots record `charon_version`. Only Charon `0.1.x` encodes are accepted.
 
-The MIR producer replaces absolute source paths with `<source>`. The Charon producer keeps local crate functions only. Numeric item IDs, variant indexes, and source locations become placeholders. These values change when an unrelated function appears.
+The `verus` producer runs the Verus front end with `--no-verify` and reads one VIR stage.
+
+```sh
+./target/debug/compiler-lab validate snapshots \
+  --out runs/snapshot-verus \
+  capture --producer verus \
+  --verus bin/verus \
+  --vir-stage vir \
+  --source probe.rs
+```
+
+`--vir-stage` selects `vir`, `simple`, `poly`, or `sst`. A missing stage returns `unverified`. `--vstd` keeps the Verus standard library. Without it, the producer adds `--no-vstd`.
+
+The MIR producer replaces absolute source paths with `<source>`. The Charon producer keeps local crate functions only. The Verus producer masks source spans and rustc local IDs. Numeric Charon item IDs and source locations become placeholders. These values change when an unrelated function appears.
+
+`churn` captures one Rust corpus with two Charon binaries. `churn-verus` does the same for two Verus binaries, with one VIR stage.
+
+```sh
+./target/debug/compiler-lab validate snapshots \
+  --out runs/snapshot-churn \
+  churn-verus --corpus corpus/ \
+  --before-verus bin/verus-0.2026.07.12 \
+  --after-verus bin/verus-0.2026.10.18 \
+  --vir-stage vir
+```
+
+Both modes report every unstable function. One report also records the first difference.
+
+### Verus ecosystem adapters
+
+`ecosystem` drives pinned external runners. It does not encode proofs.
+
+```sh
+./target/debug/compiler-lab validate ecosystem \
+  --out runs/ecosystem-verdicts \
+  verdicts --vermilion-root path/to/vermilion
+
+./target/debug/compiler-lab validate ecosystem \
+  --out runs/ecosystem-specs \
+  specs --spec-check path/to/verus-spec-check
+
+./target/debug/compiler-lab validate ecosystem \
+  --out runs/verus-corpus \
+  corpus --corpus verified-src/ --verus bin/verus
+```
+
+`verdicts` runs Vermilion `scripts/run_differential.py`. That script already compares Verus and Lean verdicts. The command records its identity and exit code.
+
+`specs` runs `cargo test` in a `verus-spec-check` project. That project supplies property, fuzz, model-check, and mutation harnesses.
+
+`corpus` runs `verus --no-verify --crate-type=lib` on each Rust source. It records accepted and rejected sources. It skips `target`, `.git`, and `generated` directories. A rejected source fails the command.
+
+A missing checkout, script, manifest, or binary produces `unavailable` with exit `1`.
 
 ```sh
 ./target/debug/compiler-lab validate snapshots \
@@ -445,6 +498,21 @@ The probe subset uses wrapping arithmetic, branches, and bounded loops. It canno
 ```
 
 Each report records the resolved path, BLAKE3 hash, version, and an exact error for a missing tool. Missing tools produce `unavailable` with exit `1`.
+
+The command probes these names:
+
+| Probe | Kind |
+| --- | --- |
+| `charon` | Binary |
+| `eurydice` | Binary |
+| `scylla` | Binary |
+| `verus` | Binary |
+| `vermilion` | Checkout directory |
+| `lean` | Binary |
+| `lake` | Binary |
+| `z3` | Binary |
+
+A version probe failure keeps the binary available and records the error.
 
 ### Validation Nix checks
 
@@ -825,6 +893,12 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `snapshot-charon-change` | A changed probe body produced one changed function at the changed constant. |
 | `snapshot-churn` | One corpus source was identical at Charon 0.1.184 against the same binary. |
 | `pipeline-unavailable` | A missing Eurydice binary returned `unavailable` with exit 1. |
+| `snapshot-verus-a` and `-b` | One VIR function captured at Verus 0.2026.07.12. The diff reported the changed function. |
+| `snapshot-verus-vstd` | A vstd probe captured three VIR functions. |
+| `snapshot-verus-churn-fix` | One source was identical across the same Verus binary after token canonicalization. |
+| `ecosystem-tools` | Verus was available. Vermilion, Lean, Lake, and Z3 were unavailable with exact errors. |
+| `verus-corpus-pass` and `verus-corpus-fail` | One valid source passed. One malformed source failed the corpus command. |
+| `ecosystem-verdict-unavailable` and `ecosystem-spec-unavailable` | Missing Vermilion and spec-check checkouts returned `unavailable` with exit 1. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

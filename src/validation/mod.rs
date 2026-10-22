@@ -4,6 +4,7 @@ pub mod conformance;
 pub mod corpus;
 pub mod daemon;
 pub mod debugger;
+pub mod ecosystem;
 pub mod matrix;
 pub mod memory;
 pub mod mir;
@@ -56,6 +57,8 @@ pub enum Checks {
     Snapshots(snapshots::Options),
     /// Record identities for Charon, Eurydice, and Scylla binaries.
     Tools(tools::Options),
+    /// Drive Verus and Vermilion external runners.
+    Ecosystem(ecosystem::Options),
     /// Check memory validity before native compiler comparisons.
     Memory(memory::Options),
     /// Compile and execute an explicit target through a named runner.
@@ -75,6 +78,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Pipeline(options) => pipeline::run(options),
         Checks::Snapshots(options) => snapshots::run(options),
         Checks::Tools(options) => tools::run(options),
+        Checks::Ecosystem(options) => ecosystem::run(options),
         Checks::Memory(options) => memory::run(options),
         Checks::Target(options) => target::run(options),
     }

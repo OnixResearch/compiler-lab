@@ -20,6 +20,21 @@ pub struct Options {
     /// Scylla binary. The command searches PATH when this option is absent.
     #[arg(long)]
     pub scylla: Option<PathBuf>,
+    /// Verus binary. The command searches PATH when this option is absent.
+    #[arg(long)]
+    pub verus: Option<PathBuf>,
+    /// Vermilion checkout. The command records its path.
+    #[arg(long)]
+    pub vermilion: Option<PathBuf>,
+    /// Lean binary. The command searches PATH when this option is absent.
+    #[arg(long)]
+    pub lean: Option<PathBuf>,
+    /// Lake binary. The command searches PATH when this option is absent.
+    #[arg(long)]
+    pub lake: Option<PathBuf>,
+    /// Z3 binary. The command searches PATH when this option is absent.
+    #[arg(long)]
+    pub z3: Option<PathBuf>,
 }
 
 #[derive(Debug, Serialize)]
@@ -50,6 +65,11 @@ pub fn run(options: Options) -> Result<bool> {
             "charon": options.charon,
             "eurydice": options.eurydice,
             "scylla": options.scylla,
+            "verus": options.verus,
+            "vermilion": options.vermilion,
+            "lean": options.lean,
+            "lake": options.lake,
+            "z3": options.z3,
         }),
     )?;
     let mut tools = Vec::new();
@@ -57,8 +77,17 @@ pub fn run(options: Options) -> Result<bool> {
         ("charon", options.charon),
         ("eurydice", options.eurydice),
         ("scylla", options.scylla),
+        ("verus", options.verus),
+        ("vermilion", options.vermilion.clone()),
+        ("lean", options.lean),
+        ("lake", options.lake),
+        ("z3", options.z3),
     ] {
-        tools.push(probe(&mut session, name, explicit.as_deref()));
+        if name == "vermilion" {
+            tools.push(probe_checkout("vermilion", options.vermilion.as_deref()));
+        } else {
+            tools.push(probe(&mut session, name, explicit.as_deref()));
+        }
     }
     let outcome = if tools.iter().all(|tool| tool.available) {
         Outcome::Pass
@@ -104,13 +133,49 @@ pub(crate) fn version(session: &mut Session, name: &str, binary: &Path) -> Resul
     let version = output
         .stdout
         .lines()
+        .chain(output.stderr.lines())
         .map(str::trim)
-        .find(|line| !line.is_empty())
-        .or_else(|| output.stderr.lines().map(str::trim).next())
-        .unwrap_or_default()
-        .to_owned();
+        .filter(|line| !line.is_empty())
+        .take(3)
+        .collect::<Vec<_>>()
+        .join(" | ");
     ensure!(!version.is_empty(), "The {name} version is empty");
     Ok(version)
+}
+
+fn probe_checkout(name: &str, explicit: Option<&Path>) -> ToolReport {
+    let requested = explicit
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|| format!("checkout:{name}"));
+    match explicit {
+        Some(path) if path.is_dir() => ToolReport {
+            name: name.to_owned(),
+            requested,
+            resolved: Some(path.display().to_string()),
+            available: true,
+            version: Some("checkout".to_owned()),
+            blake3: None,
+            error: None,
+        },
+        Some(_) => ToolReport {
+            name: name.to_owned(),
+            requested,
+            resolved: None,
+            available: false,
+            version: None,
+            blake3: None,
+            error: Some(format!("The {name} checkout is not a directory")),
+        },
+        None => ToolReport {
+            name: name.to_owned(),
+            requested,
+            resolved: None,
+            available: false,
+            version: None,
+            blake3: None,
+            error: Some(format!("The {name} checkout is absent. Use --{name}")),
+        },
+    }
 }
 
 fn probe(session: &mut Session, name: &str, explicit: Option<&Path>) -> ToolReport {
