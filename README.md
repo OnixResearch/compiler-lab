@@ -212,6 +212,7 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `tools` | Record identities for reused Charon, Eurydice, Scylla, Verus, Vermilion, Lean, Lake, and Z3 tools. |
 | `ecosystem` | Drive Vermilion verdicts, verus-spec-check harnesses, or a Verus corpus. |
 | `provenance` | Record per-function VIR and LLBC fingerprints. Attribute drift to one front end. |
+| `oracle-matrix` | Ask runtime, Verus, and Lean about each generated mutant. |
 
 A missing optional tool produces `unavailable`. The command does not use a substitute tool. An `unverified` result does not establish a compiler defect.
 
@@ -570,6 +571,37 @@ Mutation coverage uses a `verus-spec-check` project. The project must contain th
 The mutation harness prints killed and total mutants per function. `guarded-drift` means no mutant survived. `blind-spot` means at least one mutant survived.
 
 The provenance record still reports cross-verifier verdicts as `unavailable`. The Vermilion differential measures its own corpus. It has no per-function mapping yet. Use `validate ecosystem verdicts` for the whole corpus.
+
+### Cross-oracle mutant matrix
+
+`oracle-matrix` asks three oracles about each body mutant. The mutant bodies come from `verus-spec-check`. The oracles are the runtime property harness, the pinned Verus SMT verifier, and the Vermilion Lean backend. The command does not write a mutator, an SMT encoding, or a Lean encoder.
+
+```sh
+./target/debug/compiler-lab validate oracle-matrix \
+  --out runs/oracle-matrix \
+  --min-free-mib 128 --max-storage-mib 4096 --timeout-ms 180000 \
+  --spec-project project/ --vermilion-root path/to/vermilion \
+  --cross-verus path/to/old/rust_verify --limit 512
+```
+
+The command needs a `verus-spec-check` project and a built Vermilion checkout. The project runs `cargo test --lib --no-run` with `VERUS_SPEC_CHECK_PRINT_EXPANSION=1`. The command parses that printed expansion. It also copies the project, strips the `#[vcheck` lines, and adds runtime probes. Each probe calls the generated `__vcheck_mutant_run_<index>_<function>` runner.
+
+Each mutant receives one runtime outcome and two prover verdicts:
+
+| Verdict | Meaning |
+| --- | --- |
+| `pass` | The prover accepted the mutant. |
+| `fail` | The prover rejected the mutant. |
+| `unknown` | Lean automation could not close the goal. |
+| `unsupported` | The Vermilion adapter refused the construct. |
+| `translation` | The Vermilion translation stopped before Lean. |
+| `error` | The command or tool failed. |
+
+`unknown` is not a false verdict. Vermilion leaves a failed automation goal as `sorry`. The command reads that message. A `pass` or `fail` needs a closed obligation.
+
+`both-accept` names a surviving mutant that both provers accept. The report marks a runtime kill that both provers accept as `proof-blind-spot`. A cross-version column records a second Verus binary. The summary counts each row where the two Verus verdicts differ.
+
+The Lean lane needs Lean 4.33, Lake, and the built Vermilion checkout. Put `~/.elan/bin` and `~/.cargo/bin` on `PATH`. The Vermilion build uses about 8 GiB on disk. Pass `--rust-toolchain` when the pinned checkout uses another Rust version.
 
 ### Tool identities
 
@@ -991,6 +1023,9 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `provenance-scale` | Eight functions stayed identical across the same two Verus versions. |
 | `provenance-scale-drift` | Eight source edits produced six `guarded-drift` and two `blind-spot` labels. |
 | Mutation harness | The after revision killed 52 of 55 mutants. |
+| `oracle-matrix` | All 51 generated mutants ran. Runtime killed 48 and survived 3. |
+| Oracle verdicts | Verus rejected 48 mutants. It accepted 3 mutants. Lean closed 2 obligations and left 49 goals as `unknown`. |
+| Cross Verus | Verus 0.2026.07.12 and the pinned 0.2026.07.20 fork agreed on every mutant. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

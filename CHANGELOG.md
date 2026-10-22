@@ -60,6 +60,9 @@
 - Read `verus-spec-check` mutation coverage per function.
 - Label changed functions as guarded drift or blind spot.
 - Record Lean 4.33, Lake, Mathlib, and the Vermilion differential lane.
+- Ask runtime, Verus, and Lean about each mutant that `verus-spec-check` already generates.
+- Keep Lean automation gaps as `unknown` rather than as false verdicts.
+- Add a second Verus version column and count cross-version verdict splits.
 - Reach 191 of 191 verdict parity with 93 of 93 failure spans.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.
 - Add a `validate` command family for compiler state, semantics, diagnostics, memory, and targets.

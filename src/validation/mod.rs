@@ -8,6 +8,7 @@ pub mod ecosystem;
 pub mod matrix;
 pub mod memory;
 pub mod mir;
+pub mod oracle_matrix;
 pub mod pipeline;
 pub mod provenance;
 pub mod regression;
@@ -62,6 +63,8 @@ pub enum Checks {
     Ecosystem(ecosystem::Options),
     /// Attribute front-end drift across two toolchain cells.
     Provenance(provenance::Options),
+    /// Ask runtime, Verus, and Lean about each generated mutant.
+    OracleMatrix(oracle_matrix::Options),
     /// Check memory validity before native compiler comparisons.
     Memory(memory::Options),
     /// Compile and execute an explicit target through a named runner.
@@ -83,6 +86,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Tools(options) => tools::run(options),
         Checks::Ecosystem(options) => ecosystem::run(options),
         Checks::Provenance(options) => provenance::run(options),
+        Checks::OracleMatrix(options) => oracle_matrix::run(options),
         Checks::Memory(options) => memory::run(options),
         Checks::Target(options) => target::run(options),
     }
