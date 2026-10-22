@@ -4,6 +4,7 @@ pub mod conformance;
 pub mod corpus;
 pub mod daemon;
 pub mod debugger;
+pub mod matrix;
 pub mod memory;
 pub mod mir;
 pub mod regression;
@@ -44,6 +45,8 @@ pub enum Checks {
     Debugger(debugger::Options),
     /// Compile mutations of an explicit Rust source corpus.
     SourceFuzz(source_fuzz::Options),
+    /// Run selected checks for several Rust backends.
+    Matrix(matrix::Options),
     /// Check memory validity before native compiler comparisons.
     Memory(memory::Options),
     /// Compile and execute an explicit target through a named runner.
@@ -59,6 +62,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Corpus(options) => corpus::run(options),
         Checks::Debugger(options) => debugger::run(options),
         Checks::SourceFuzz(options) => source_fuzz::run(options),
+        Checks::Matrix(options) => matrix::run(options),
         Checks::Memory(options) => memory::run(options),
         Checks::Target(options) => target::run(options),
     }

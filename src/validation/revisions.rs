@@ -1,5 +1,8 @@
 use super::daemon::{DaemonKind, IsolatedDaemon, compiler_proof};
-use super::{CommonOptions, Outcome, Session, Toolchain, hash_file, process_passed, safe_relative};
+use super::{
+    Backend, CommonOptions, Compiler, CompilerOptions, Outcome, Session, Toolchain, hash_file,
+    process_passed, safe_relative,
+};
 use crate::process::{ProcessOutput, ProcessStatus};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -13,6 +16,8 @@ use std::time::{Duration, Instant};
 pub struct Options {
     #[command(flatten)]
     pub common: CommonOptions,
+    #[command(flatten)]
+    pub compiler: CompilerOptions,
     /// Read a schema 1 JSON sequence. Replay always starts with empty caches.
     #[arg(long)]
     pub sequence: Option<PathBuf>,
@@ -83,6 +88,7 @@ pub fn run(options: Options) -> Result<bool> {
     session.write("request.json", &serde_json::json!({
         "sequence": options.sequence, "daemon": options.daemon, "daemon_tools": options.daemon_tools,
         "toolchain": options.common.toolchain, "internal_toolchain": options.internal_toolchain,
+        "backend": options.compiler.backend,
         "timeout_ms": options.common.timeout_ms, "max_storage_mib": options.common.max_storage_mib,
         "min_free_mib": options.common.min_free_mib,
     }))?;
@@ -136,8 +142,17 @@ fn campaign(
     };
     session.write("sequence.json", &sequence)?;
     validate_sequence(&sequence)?;
-    let toolchain = Toolchain::resolve(session, &options.common.toolchain)?;
+    let compiler = Compiler::resolve(session, &options.common.toolchain, &options.compiler)?;
+    let toolchain = &compiler.toolchain;
     session.write("compiler.json", &toolchain)?;
+    session.write(
+        "backend.json",
+        &serde_json::json!({"backend": options.compiler.backend}),
+    )?;
+    ensure!(
+        options.daemon.is_empty() || options.compiler.backend == Backend::Rustc,
+        "Persistent daemons need the rustc backend"
+    );
     let workspace = session.root.join("workspace");
     fs::create_dir(&workspace)?;
     write_manifests(&workspace, &sequence)?;
@@ -159,7 +174,7 @@ fn campaign(
                     format!("{index:04}-{mode}")
                 });
             let observation = compile_revision(
-                session, &toolchain, &sequence, revision, index, mode, &workspace, &target,
+                session, &compiler, &sequence, revision, index, mode, &workspace, &target,
             )?;
             passed &= observation.outcome == Outcome::Pass;
             session.write(&format!("results/{index:04}-{mode}.json"), &observation)?;
@@ -197,13 +212,13 @@ fn campaign(
         let result = daemon_sequence(
             session,
             &daemon,
-            &toolchain,
+            toolchain,
             &sequence,
             &workspace,
             observations,
         );
         // Shutdown runs after each error. It never addresses the user's daemon home.
-        let shutdown = daemon.finish(session, &toolchain, &workspace);
+        let shutdown = daemon.finish(session, toolchain, &workspace);
         match result {
             Ok(ok) => passed &= ok,
             Err(error) => {
@@ -235,7 +250,7 @@ fn base_flags() -> [&'static str; 5] {
 #[allow(clippy::too_many_arguments)]
 fn compile_revision(
     session: &mut Session,
-    toolchain: &Toolchain,
+    compiler: &Compiler,
     sequence: &Sequence,
     revision: &Revision,
     index: usize,
@@ -259,7 +274,7 @@ fn compile_revision(
         if artifact.exists() {
             fs::remove_file(&artifact)?;
         }
-        let mut command = toolchain.rustc_command();
+        let mut command = compiler.command(0)?;
         command
             .current_dir(workspace)
             .args(base_flags())

@@ -1,0 +1,282 @@
+//! Run selected validation checks for several Rust backends.
+
+use super::conformance::Fixture;
+use super::{Backend, CommonOptions, CompilerOptions, Outcome, Session};
+use anyhow::{Result, ensure};
+use clap::{Args, ValueEnum};
+use serde::Serialize;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Check {
+    Revisions,
+    Mir,
+    Conformance,
+    Corpus,
+}
+
+impl Check {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Revisions => "revisions",
+            Self::Mir => "mir",
+            Self::Conformance => "conformance",
+            Self::Corpus => "corpus",
+        }
+    }
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct Options {
+    #[command(flatten)]
+    pub common: CommonOptions,
+    /// Select the Rust backends. The default is rustc.
+    #[arg(long, value_enum)]
+    pub backend: Vec<Backend>,
+    /// Select the checks. The default selects every check.
+    #[arg(long, value_enum)]
+    pub check: Vec<Check>,
+    /// Select fixed conformance fixtures. The default selects three fixtures.
+    #[arg(long, value_enum)]
+    pub fixture: Vec<Fixture>,
+    #[arg(long)]
+    pub gcc_backend: Option<PathBuf>,
+    #[arg(long)]
+    pub gcc_sysroot: Option<PathBuf>,
+    #[arg(long)]
+    pub gcc_library: Option<PathBuf>,
+}
+
+#[derive(Serialize)]
+struct CheckRecord {
+    name: &'static str,
+    outcome: Outcome,
+    passed: bool,
+    elapsed_ms: u128,
+    report: PathBuf,
+    error: Option<String>,
+}
+
+#[derive(Serialize)]
+struct BackendRecord {
+    backend: Backend,
+    passed: bool,
+    checks: Vec<CheckRecord>,
+}
+
+pub fn run(options: Options) -> Result<bool> {
+    let backends = selected_backends(&options.backend)?;
+    let checks = selected_checks(&options.check)?;
+    let fixtures = if options.fixture.is_empty() {
+        vec![Fixture::Aggregates, Fixture::Enums, Fixture::Generics]
+    } else {
+        options.fixture.clone()
+    };
+    let session = options.common.session()?;
+    let request = serde_json::json!({
+        "out": options.common.out,
+        "toolchain": options.common.toolchain,
+        "timeout_ms": options.common.timeout_ms,
+        "max_storage_mib": options.common.max_storage_mib,
+        "min_free_mib": options.common.min_free_mib,
+        "backends": backends,
+        "checks": checks.clone(),
+        "fixtures": fixtures,
+        "gcc_backend": options.gcc_backend,
+        "gcc_sysroot": options.gcc_sysroot,
+        "gcc_library": options.gcc_library,
+    });
+    session.write("request.json", &request)?;
+    let mut records = Vec::new();
+    for backend in backends {
+        let directory = session.root.join(backend_name(backend));
+        fs::create_dir(&directory)?;
+        let compiler = CompilerOptions {
+            backend,
+            gcc_backend: options.gcc_backend.clone(),
+            gcc_sysroot: options.gcc_sysroot.clone(),
+            gcc_library: options.gcc_library.clone(),
+        };
+        let mut checks_record = Vec::new();
+        for check in checks.clone() {
+            let report = directory.join(check.name());
+            let started = Instant::now();
+            let result = execute_check(check, &options, &compiler, &fixtures, report.clone());
+            let (outcome, passed, error) = match result {
+                Ok(passed) => (
+                    if passed { Outcome::Pass } else { Outcome::Fail },
+                    passed,
+                    None,
+                ),
+                Err(error) => (
+                    Outcome::from_error(&error),
+                    false,
+                    Some(format!("{error:#}")),
+                ),
+            };
+            checks_record.push(CheckRecord {
+                name: check.name(),
+                outcome,
+                passed,
+                elapsed_ms: started.elapsed().as_millis(),
+                report: relative_report(&session, &report),
+                error,
+            });
+        }
+        let passed = checks_record.iter().all(|check| check.passed);
+        session.write(
+            &format!("{}/summary.json", backend_name(backend)),
+            &serde_json::json!({"backend": backend, "passed": passed, "checks": checks_record}),
+        )?;
+        records.push(BackendRecord {
+            backend,
+            passed,
+            checks: checks_record,
+        });
+    }
+    let passed = records.iter().all(|record| record.passed);
+    session.finish(
+        &serde_json::json!({
+            "schema": 1,
+            "module": "matrix",
+            "request": request,
+            "passed": passed,
+            "backends": records,
+            "scope": "Each check keeps its own report. Shared success needs every selected check.",
+        }),
+        passed,
+    )
+}
+
+fn selected_backends(requested: &[Backend]) -> Result<Vec<Backend>> {
+    let selected = if requested.is_empty() {
+        vec![Backend::Rustc]
+    } else {
+        requested.to_vec()
+    };
+    for (index, backend) in selected.iter().enumerate() {
+        ensure!(
+            !selected[..index].contains(backend),
+            "The backend selection contains a duplicate"
+        );
+    }
+    Ok(selected)
+}
+
+fn selected_checks(requested: &[Check]) -> Result<Vec<Check>> {
+    let selected = if requested.is_empty() {
+        vec![
+            Check::Revisions,
+            Check::Mir,
+            Check::Conformance,
+            Check::Corpus,
+        ]
+    } else {
+        requested.to_vec()
+    };
+    for (index, check) in selected.iter().enumerate() {
+        ensure!(
+            !selected[..index].contains(check),
+            "The check selection contains a duplicate"
+        );
+    }
+    Ok(selected)
+}
+
+fn backend_name(backend: Backend) -> &'static str {
+    match backend {
+        Backend::Rustc => "rustc",
+        Backend::CgClif => "cg-clif",
+        Backend::CgGcc => "cg-gcc",
+    }
+}
+
+fn relative_report(session: &Session, report: &Path) -> PathBuf {
+    report
+        .strip_prefix(&session.root)
+        .unwrap_or(report)
+        .to_owned()
+}
+
+fn execute_check(
+    check: Check,
+    options: &Options,
+    compiler: &CompilerOptions,
+    fixtures: &[Fixture],
+    out: PathBuf,
+) -> Result<bool> {
+    let common = CommonOptions {
+        out,
+        ..options.common.clone()
+    };
+    match check {
+        Check::Revisions => super::revisions::run(super::revisions::Options {
+            common,
+            compiler: compiler.clone(),
+            sequence: None,
+            daemon: Vec::new(),
+            daemon_tools: PathBuf::from(".tools/bin"),
+            internal_toolchain: None,
+        }),
+        Check::Mir => super::mir::run(super::mir::Options {
+            common,
+            compiler: compiler.clone(),
+            source: None,
+            edition: "2024".into(),
+            dump_mir: None,
+            compare_executables: true,
+            debug_toolchain: None,
+            debug_provenance: None,
+        }),
+        Check::Conformance => super::conformance::run(super::conformance::Options {
+            common,
+            compiler: compiler.clone(),
+            mode: super::conformance::Mode::Builtin,
+            fixture: fixtures.to_vec(),
+            rust_checkout: None,
+            rust_revision: None,
+            suite_filter: Vec::new(),
+            exclude: Vec::new(),
+            python: PathBuf::from("python3"),
+            llvm_filecheck: None,
+            llvm_config: None,
+            daemon: super::conformance::DaemonSelection::RaJit,
+            daemon_tools: PathBuf::from(".tools/bin"),
+            daemon_codegen: super::conformance::DaemonCodegen::Cranelift,
+        }),
+        Check::Corpus => super::corpus::run(super::corpus::Options {
+            common,
+            compiler: compiler.clone(),
+            manifest: None,
+            allow_git: false,
+            optimization: 0,
+        }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn selections_reject_duplicates_and_keep_order() {
+        assert_eq!(
+            selected_backends(&[Backend::CgClif, Backend::Rustc]).expect("valid"),
+            vec![Backend::CgClif, Backend::Rustc]
+        );
+        assert!(selected_backends(&[Backend::Rustc, Backend::Rustc]).is_err());
+        assert_eq!(
+            selected_checks(&[]).expect("default"),
+            vec![
+                Check::Revisions,
+                Check::Mir,
+                Check::Conformance,
+                Check::Corpus
+            ]
+        );
+        assert!(selected_checks(&[Check::Mir, Check::Mir]).is_err());
+    }
+}

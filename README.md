@@ -190,6 +190,7 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `source-fuzz` | Compile syntax-aware mutations of an explicit Rust corpus. |
 | `memory` | Check validity with Miri or AddressSanitizer before native comparison. |
 | `target` | Compile and execute a target through a named runner. |
+| `matrix` | Run selected checks for rustc, cg-clif, and cg-gcc. |
 
 A missing optional tool produces `unavailable`. The command does not use a substitute tool. An `unverified` result does not establish a compiler defect.
 
@@ -209,7 +210,31 @@ A missing optional tool produces `unavailable`. The command does not use a subst
 
 `mir` uses three checks for each built-in fixture. It emits MIR, it runs `-Zvalidate-mir`, and it runs `-Zvalidate-mir` with `-Zmir-opt-level=4`. `--dump-mir` keeps pass output for one rustc filter.
 
+`--backend` selects the compiler for executable comparisons. MIR emission and validation always use the rustc frontend.
+
 `--compare-executables` executes the optimized and unoptimized child binaries. `--debug-toolchain` repeats the checks with a linked debug-assertion compiler. That option also needs `--debug-provenance` with a build record.
+
+### Backend matrix
+
+`matrix` runs selected checks for one or more Rust backends. The checks keep their own reports. A shared summary records each outcome.
+
+```sh
+./target/debug/compiler-lab validate matrix \
+  --backend rustc \
+  --backend cg-clif \
+  --toolchain nightly-2026-10-19 \
+  --out runs/validation-matrix
+```
+
+| Option | Default | Function |
+| --- | --- | --- |
+| `--backend` | `rustc` | Select rustc, cg-clif, or cg-gcc. |
+| `--check` | Every check | Select `revisions`, `mir`, `conformance`, or `corpus`. |
+| `--fixture` | Three fixtures | Select conformance fixtures. |
+
+Each backend uses its own subdirectory, such as `rustc/` or `cg-clif/`. Duplicate backend and check selections are rejected. cg-gcc needs `--gcc-backend`, `--gcc-sysroot`, and `--gcc-library`.
+
+`revisions` also accepts `--backend`. Persistent daemons need the rustc backend, because each daemon selects its own code generation.
 
 ### Semantic conformance
 
@@ -340,9 +365,10 @@ nix build .#validation-toolchain
 nix build .#checks.aarch64-darwin.validation --no-link --print-out-paths
 nix build .#checks.aarch64-linux.validation --no-link --print-out-paths
 nix build .#checks.aarch64-linux.debugger --no-link --print-out-paths
+nix build .#checks.aarch64-linux.validation-gcc --no-link --print-out-paths
 ```
 
-The `validation` check runs revisions, MIR validation, two conformance fixtures, the built-in corpus, and Wasmtime execution. The Linux `debugger` check runs the LLDB inspection inside the native Linux sandbox.
+The `validation` check runs revisions, MIR validation, two conformance fixtures, the built-in corpus, and Wasmtime execution. The Linux `debugger` check runs the LLDB inspection inside the native Linux sandbox. The Linux `validation-gcc` check runs every matrix check with the cg-gcc backend.
 
 ## Test compiler-lab itself
 
@@ -642,7 +668,7 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 
 | Check | Observed result |
 | --- | --- |
-| Unit tests | 131 library tests and 62 CLI tests passed. The earlier 125-test suite passed on macOS AArch64. |
+| Unit tests | 132 library tests and 62 CLI tests passed. The earlier 125-test suite passed on macOS AArch64. |
 | `smoke-core` | 16 cases passed across six reference and candidate modes |
 | `smoke-both` | rustd verified eight cases. ra-jit verified seven cases. Its cold Cargo build remained unverified. |
 | `boundary-replay` | Maximum seed and 256-step case passed |
@@ -695,6 +721,8 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `validation-final-compiletest` | The pinned upstream suite passed at O0 and O2. |
 | `compiler-lab-debugger-smoke` | The Linux LLDB check passed every breakpoint, frame, and local-value check. |
 | `checks.aarch64-linux.validation`, `checks.aarch64-darwin.validation`, and `checks.aarch64-darwin.format` | Native validation and format checks passed. |
+| `matrix-clif` | Every check passed for rustc and cg-clif in one matrix run. |
+| `compiler-lab-validation-gcc` | Every matrix check passed for cg-gcc on Linux. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

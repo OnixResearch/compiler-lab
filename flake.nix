@@ -226,6 +226,30 @@
                   exit 1
                 fi
               '';
+          validation-gcc =
+            pkgs.runCommand "compiler-lab-validation-gcc"
+              {
+                nativeBuildInputs = [
+                  package
+                  pkgs.rustup
+                  codegen.toolchain
+                  pkgs.stdenv.cc
+                ];
+              }
+              ''
+                export CARGO_HOME="$TMPDIR/cargo"
+                export RUSTUP_HOME="$TMPDIR/rustup"
+                ${codegen.setup}
+                if ! compiler-lab validate matrix --backend cg-gcc \
+                  --toolchain ${codegen.channel} --timeout-ms 120000 \
+                  --gcc-backend ${codegen.gccBackend}/lib/librustc_codegen_gcc.so \
+                  --gcc-sysroot ${codegen.gccSysroot} \
+                  --gcc-library ${codegen.gccLibrary}/lib/libgccjit.so --out "$out"
+                then
+                  cat "$out/report.json"
+                  exit 1
+                fi
+              '';
         }
       );
 

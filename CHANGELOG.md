@@ -50,6 +50,9 @@
 - Check memory validity with Miri or AddressSanitizer before native compiler comparisons.
 - Compile and execute an explicit target through Wasmtime, an emulator, the host, or a dedicated SSH endpoint.
 - Add the pinned validation toolchain, validation shell, and native validation and debugger checks.
+- Add backend selection to source revisions and MIR executable comparisons.
+- Add a matrix command that runs revisions, MIR, conformance, and corpus checks across Rust backends.
+- Add a Linux matrix check for the cg-gcc backend.
 
 ## 0.1.0
 

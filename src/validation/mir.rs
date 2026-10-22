@@ -4,7 +4,10 @@
 use super::regression::{
     FailureKind as RegressionFailureKind, SourceFailure, preserves_ice, save_source_failure,
 };
-use super::{CommonOptions, Outcome, Session, Toolchain, hash_file, process_passed};
+use super::{
+    Backend, CommonOptions, Compiler, CompilerOptions, Outcome, Session, Toolchain, hash_file,
+    process_passed,
+};
 use crate::process::{ProcessOutput, ProcessStatus};
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
@@ -17,6 +20,8 @@ use std::process::Command;
 pub struct Options {
     #[command(flatten)]
     pub common: CommonOptions,
+    #[command(flatten)]
+    pub compiler: CompilerOptions,
     /// Use one standalone source instead of the built-in set.
     #[arg(long)]
     pub source: Option<PathBuf>,
@@ -209,6 +214,7 @@ struct SemanticCheck {
 struct Configuration {
     role: String,
     requested_toolchain: String,
+    backend: Backend,
     identity: Option<Toolchain>,
     resolution: Observation,
     build_provenance: Option<Artifact>,
@@ -250,6 +256,7 @@ pub fn run(options: Options) -> Result<bool> {
     let request = serde_json::json!({
         "out": options.common.out,
         "toolchain": options.common.toolchain,
+        "backend": options.compiler.backend,
         "timeout_ms": options.common.timeout_ms,
         "max_storage_mib": options.common.max_storage_mib,
         "min_free_mib": options.common.min_free_mib,
@@ -433,7 +440,9 @@ fn check_configuration(
     provenance: Option<&Path>,
 ) -> Configuration {
     let mut configuration = Configuration {
-        role: role.into(), requested_toolchain: name.into(), identity: None,
+        role: role.into(), requested_toolchain: name.into(),
+        backend: options.compiler.backend,
+        identity: None,
         resolution: Observation::absent(Outcome::Unverified, "Compiler resolution did not run"),
         build_provenance: None, provenance_origin: provenance.map(Path::to_path_buf),
         assertion_activation_observed: false,
@@ -441,7 +450,7 @@ fn check_configuration(
         capabilities: Vec::new(), mir_checks: Vec::new(), semantic_checks: Vec::new(), passed: false,
     };
     let root = session.root.join(role);
-    let preparation = (|| -> Result<Toolchain> {
+    let preparation = (|| -> Result<Compiler> {
         fs::create_dir(&root)?;
         if let Some(provenance) = provenance {
             let retained = root.join("debug-build-provenance");
@@ -453,18 +462,23 @@ fn check_configuration(
             )?;
             configuration.build_provenance = Some(artifact(&retained)?);
         }
-        let toolchain = Toolchain::resolve(session, name)?;
-        session.write(&format!("{role}/compiler.json"), &toolchain)?;
-        Ok(toolchain)
+        let compiler = Compiler::resolve(session, name, &options.compiler)?;
+        session.write(&format!("{role}/compiler.json"), &compiler.toolchain)?;
+        session.write(
+            &format!("{role}/backend.json"),
+            &serde_json::json!({"backend": options.compiler.backend}),
+        )?;
+        Ok(compiler)
     })();
-    let toolchain = match preparation {
-        Ok(toolchain) => toolchain,
+    let compiler = match preparation {
+        Ok(compiler) => compiler,
         Err(error) => {
             configuration.resolution = Observation::error(error);
             record_blocked_checks(&mut configuration, options, sources);
             return configuration;
         }
     };
+    let toolchain = compiler.toolchain.clone();
     configuration.resolution = Observation::absent(Outcome::Pass, "Selected compiler resolved");
     let probe = root.join("capability.rs");
     if let Err(error) = fs::write(&probe, "fn main() { std::hint::black_box(1_u32); }\n")
@@ -514,7 +528,7 @@ fn check_configuration(
             .all(|probe| probe.observation.passed());
         for source in sources {
             configuration.semantic_checks.push(if supported {
-                compare_executables(session, options, &toolchain, source, &root, role)
+                compare_executables(session, options, &compiler, source, &root, role)
             } else {
                 let outcome = configuration
                     .capabilities
@@ -590,6 +604,17 @@ fn record_blocked_checks(configuration: &mut Configuration, options: &Options, s
 
 fn compiler_command(toolchain: &Toolchain, edition: &str) -> Command {
     let mut command = toolchain.rustc_command();
+    configure_command(&mut command, edition);
+    command
+}
+
+fn backend_command(compiler: &Compiler, edition: &str) -> Result<Command> {
+    let mut command = compiler.command(0)?;
+    configure_command(&mut command, edition);
+    Ok(command)
+}
+
+fn configure_command(command: &mut Command, edition: &str) {
     command
         .env_remove("RUSTC_BOOTSTRAP")
         .env_remove("RUSTFLAGS")
@@ -601,7 +626,6 @@ fn compiler_command(toolchain: &Toolchain, edition: &str) -> Command {
         .arg(format!("--edition={edition}"))
         .arg("--crate-name=mir_case")
         .arg("--color=never");
-    command
 }
 
 fn command_arguments(command: &Command) -> Vec<String> {
@@ -889,7 +913,7 @@ fn unsupported_diagnostic(stderr: &str) -> bool {
 fn compare_executables(
     session: &mut Session,
     options: &Options,
-    toolchain: &Toolchain,
+    compiler: &Compiler,
     source: &Source,
     root: &Path,
     role: &str,
@@ -897,7 +921,7 @@ fn compare_executables(
     let mut executions = Vec::new();
     for level in [0, 4] {
         executions.push(execute_level(
-            session, options, toolchain, source, root, role, level,
+            session, options, compiler, source, root, role, level,
         ));
     }
     let (outcome, detail) = semantic_outcome(&executions, source.expected_stdout.as_deref());
@@ -912,7 +936,7 @@ fn compare_executables(
 fn execute_level(
     session: &mut Session,
     options: &Options,
-    toolchain: &Toolchain,
+    compiler: &Compiler,
     source: &Source,
     root: &Path,
     role: &str,
@@ -921,26 +945,28 @@ fn execute_level(
     let directory = root.join(format!("{}-execute-{level}", source.name));
     let binary = directory.join("program");
     let stdout_path = directory.join("stdout.bin");
-    let mut command = compiler_command(toolchain, &options.edition);
+    let mut execution = Execution {
+        mir_level: level,
+        arguments: Vec::new(),
+        compile: Observation::absent(Outcome::Unverified, "Executable compilation did not run"),
+        execution: None,
+        stdout: None,
+    };
+    let mut command = match backend_command(compiler, &options.edition) {
+        Ok(command) => command,
+        Err(error) => {
+            execution.compile = Observation::error(error);
+            return execution;
+        }
+    };
     command
-        .args([
-            "--emit=link",
-            "-Zvalidate-mir",
-            "-Copt-level=0",
-            "-Cdebug-assertions=yes",
-        ])
+        .args(["--emit=link", "-Zvalidate-mir", "-Cdebug-assertions=yes"])
         .arg(format!("-Zmir-opt-level={level}"))
         .arg(&source.path)
         .arg("-o")
         .arg(&binary)
         .current_dir(&directory);
-    let mut execution = Execution {
-        mir_level: level,
-        arguments: command_arguments(&command),
-        compile: Observation::absent(Outcome::Unverified, "Executable compilation did not run"),
-        execution: None,
-        stdout: None,
-    };
+    execution.arguments = command_arguments(&command);
     let result = (|| -> Result<()> {
         fs::create_dir(&directory)?;
         let process = session.run(
@@ -951,7 +977,7 @@ fn execute_level(
         export_ice(
             session,
             options,
-            toolchain,
+            &compiler.toolchain,
             &source.path,
             &source.origin,
             &command,
