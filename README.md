@@ -521,11 +521,35 @@ Each function gets one change label:
 | `added` or `removed` | The function exists in one cell only. |
 | `producer-nondeterminism` | The source is identical but a fingerprint changed. |
 
-The report also names the first changed token, for example `158: :async_ret -> :hidden`. A metadata field can change between producer versions. Read the first change before a semantic conclusion.
+The report also names the first changed token, for example `297: ReadPlace -> Binary`. Known producer metadata fields do not enter the fingerprint. The list holds these fields:
+
+```
+:async_ret  :hidden  :extra_dependencies  :ret
+:outer_ret  :inner_ret  :ens_has_return
+:unwind_spec  :atomic_update
+:exec_assume_termination  :impls_cannot_extend_spec  :is_drop
+```
+
+A new producer field needs an explicit list entry.
 
 A source can use `verus!` syntax. Charon then records an LLBC error for that source. The VIR layer remains comparable. A source with no accepted front end fails the command.
 
-Verdicts and mutation scores remain `unavailable` until Vermilion and `verus-spec-check` are present. The record does not substitute a second encoding.
+Mutation coverage uses a `verus-spec-check` project. The project must contain the same function leaf names as the corpus. Pass one project per cell.
+
+```sh
+./target/debug/compiler-lab validate provenance \
+  --out runs/provenance-mutation \
+  attrib --corpus corpus/ --after-corpus corpus-next/ \
+  --before-verus bin/verus --after-verus bin/verus \
+  --before-charon bin/charon --after-charon bin/charon \
+  --before-spec-project project-before/ \
+  --after-spec-project project-after/ \
+  --mutation-target-dir project-before/target
+```
+
+The mutation harness prints killed and total mutants per function. `guarded-drift` means no mutant survived. `blind-spot` means at least one mutant survived.
+
+Cross-verifier verdicts remain `unavailable` until Vermilion is present. The record does not substitute a second encoding.
 
 ### Tool identities
 
@@ -939,8 +963,11 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `ecosystem-tools` | Verus was available. Vermilion, Lean, Lake, and Z3 were unavailable with exact errors. |
 | `verus-corpus-pass` and `verus-corpus-fail` | One valid source passed. One malformed source failed the corpus command. |
 | `ecosystem-verdict-unavailable` and `ecosystem-spec-unavailable` | Missing Vermilion and spec-check checkouts returned `unavailable` with exit 1. |
-| `provenance-attrib` | Three Verus `verus!` functions changed only in VIR across 0.2026.07.12 and 0.2026.10.18. The first changes were metadata fields. |
-| `provenance-source` | A source edit changed one function. Two functions stayed identical. |
+| `provenance-attrib-semantic` | Three functions stayed identical across Verus 0.2026.07.12 and 0.2026.10.18 after metadata normalization. |
+| `provenance-source-semantic` | A source edit changed one function. Two functions stayed identical. |
+| `provenance-scale` | Eight functions stayed identical across the same two Verus versions. |
+| `provenance-scale-drift` | Eight source edits produced six `guarded-drift` and two `blind-spot` labels. |
+| Mutation harness | The after revision killed 52 of 55 mutants. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

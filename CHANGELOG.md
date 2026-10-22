@@ -56,6 +56,9 @@
 - Add per-function VIR and LLBC provenance records.
 - Attribute drift to the proof front end, executable front end, or source.
 - Record the first changed VIR token and keep absent verdicts explicit.
+- Ignore known Verus producer metadata fields in VIR fingerprints.
+- Read `verus-spec-check` mutation coverage per function.
+- Label changed functions as guarded drift or blind spot.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.
 - Add a `validate` command family for compiler state, semantics, diagnostics, memory, and targets.
 - Compare ordered source revisions with clean and retained Cargo state and private compiler daemons.

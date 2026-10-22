@@ -4,7 +4,7 @@
 //! compares two records. It names the first observation that changed.
 
 use super::snapshots::{self, FunctionSnapshot, VirStage};
-use super::{CommonOptions, Outcome, Session, tools};
+use super::{CommonOptions, Outcome, Session, process_passed, tools};
 use anyhow::{Context, Result, ensure};
 use clap::Subcommand;
 use serde::{Deserialize, Serialize};
@@ -12,8 +12,25 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 const SCHEMA: u32 = 1;
+
+/// Verus VIR producer fields that carry no function semantics.
+const METADATA_FIELDS: &[&str] = &[
+    ":async_ret",
+    ":atomic_update",
+    ":ens_has_return",
+    ":extra_dependencies",
+    ":hidden",
+    ":impls_cannot_extend_spec",
+    ":is_drop",
+    ":inner_ret",
+    ":outer_ret",
+    ":ret",
+    ":unwind_spec",
+    ":exec_assume_termination",
+];
 
 #[derive(clap::Args, Debug, Clone)]
 pub struct Options {
@@ -42,6 +59,15 @@ pub enum Action {
         vstd: bool,
         #[arg(long, default_value_t = 64, value_parser = clap::value_parser!(u32).range(1..=1024))]
         limit: u32,
+        /// Verus-spec-check project for mutation coverage.
+        #[arg(long)]
+        spec_project: Option<PathBuf>,
+        /// Cargo binary.
+        #[arg(long, default_value = "cargo")]
+        cargo: String,
+        /// Shared Cargo target directory for the mutation harness.
+        #[arg(long)]
+        mutation_target_dir: Option<PathBuf>,
     },
     /// Compare two toolchain cells and attribute each changed function.
     Attrib {
@@ -65,6 +91,18 @@ pub enum Action {
         vstd: bool,
         #[arg(long, default_value_t = 64, value_parser = clap::value_parser!(u32).range(1..=1024))]
         limit: u32,
+        /// Verus-spec-check project for the before mutation coverage.
+        #[arg(long)]
+        before_spec_project: Option<PathBuf>,
+        /// Verus-spec-check project for the after mutation coverage.
+        #[arg(long)]
+        after_spec_project: Option<PathBuf>,
+        /// Cargo binary.
+        #[arg(long, default_value = "cargo")]
+        cargo: String,
+        /// Shared Cargo target directory for the mutation harness.
+        #[arg(long)]
+        mutation_target_dir: Option<PathBuf>,
     },
 }
 
@@ -94,6 +132,8 @@ struct Layer {
     version: String,
     blake3: String,
     #[serde(default)]
+    signature: Vec<String>,
+    #[serde(default)]
     body: Vec<String>,
 }
 
@@ -101,6 +141,17 @@ struct Layer {
 #[serde(deny_unknown_fields)]
 struct FunctionRecord {
     layers: BTreeMap<String, Layer>,
+    #[serde(default)]
+    mutation: Option<MutationScore>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+struct MutationScore {
+    killed: u64,
+    total: u64,
+    surviving: u64,
+    percent: u64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -121,14 +172,14 @@ struct Record {
     sources: Vec<RecordSource>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct Observations {
     verdicts: Observation,
     mutation: Observation,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 struct Observation {
     outcome: String,
@@ -169,6 +220,9 @@ pub fn run(options: Options) -> Result<bool> {
             stage,
             vstd,
             limit,
+            spec_project,
+            cargo,
+            mutation_target_dir,
         } => records(
             &mut session,
             &corpus,
@@ -179,6 +233,9 @@ pub fn run(options: Options) -> Result<bool> {
             limit,
             "record",
             "provenance.json",
+            spec_project.as_deref(),
+            &cargo,
+            mutation_target_dir.as_deref(),
         ),
         Action::Attrib {
             corpus,
@@ -190,6 +247,10 @@ pub fn run(options: Options) -> Result<bool> {
             stage,
             vstd,
             limit,
+            before_spec_project,
+            after_spec_project,
+            cargo,
+            mutation_target_dir,
         } => attrib(
             &mut session,
             &corpus,
@@ -201,6 +262,10 @@ pub fn run(options: Options) -> Result<bool> {
             stage.stage(),
             vstd,
             limit,
+            before_spec_project.as_deref(),
+            after_spec_project.as_deref(),
+            &cargo,
+            mutation_target_dir.as_deref(),
         ),
     }
 }
@@ -216,6 +281,9 @@ fn records(
     limit: u32,
     label: &str,
     file: &str,
+    spec_project: Option<&Path>,
+    cargo: &str,
+    mutation_target_dir: Option<&Path>,
 ) -> Result<bool> {
     let verus = tools::locate(verus, "verus").context("Locate Verus")?;
     let charon = tools::locate(charon, "charon").context("Locate Charon")?;
@@ -291,6 +359,7 @@ fn records(
                     .entry(path.clone())
                     .or_insert_with(|| FunctionRecord {
                         layers: BTreeMap::new(),
+                        mutation: None,
                     })
                     .layers
                     .insert(
@@ -299,6 +368,7 @@ fn records(
                             producer: snapshot.producer.kind.clone(),
                             version: snapshot.producer.version.clone(),
                             blake3: fingerprint,
+                            signature: snapshots::vir_tokens(&function.signature),
                             body: function.body.clone(),
                         },
                     );
@@ -317,10 +387,35 @@ fn records(
             errors,
         });
     }
+    let mut observations = Observations::absent();
+    let mut passed = true;
+    if let Some(project) = spec_project {
+        match mutation_scores(session, project, cargo, mutation_target_dir) {
+            Ok((scores, overall)) => {
+                for source in &mut sources {
+                    for (function, record) in &mut source.functions {
+                        let name = function.rsplit("::").next().unwrap_or(function);
+                        record.mutation = scores.get(name).cloned();
+                    }
+                }
+                observations.mutation = Observation {
+                    outcome: "available".to_owned(),
+                    detail: overall,
+                };
+            }
+            Err(error) => {
+                observations.mutation = Observation {
+                    outcome: "fail".to_owned(),
+                    detail: format!("{error:#}"),
+                };
+                passed = false;
+            }
+        }
+    }
     let record = Record {
         schema: SCHEMA,
         label: label.to_owned(),
-        observations: Observations::absent(),
+        observations,
         sources,
     };
     session.write(file, &record)?;
@@ -333,8 +428,9 @@ fn records(
             "function_count": function_count,
             "verus_version": verus_version,
             "charon_version": charon_version,
+            "observations": record.observations,
         }),
-        true,
+        passed,
     )
 }
 
@@ -350,6 +446,10 @@ fn attrib(
     stage: VirStage,
     vstd: bool,
     limit: u32,
+    before_spec_project: Option<&Path>,
+    after_spec_project: Option<&Path>,
+    cargo: &str,
+    mutation_target_dir: Option<&Path>,
 ) -> Result<bool> {
     let before = build_record(
         session,
@@ -361,6 +461,9 @@ fn attrib(
         limit,
         "before",
         "before.json",
+        before_spec_project,
+        cargo,
+        mutation_target_dir,
     )?;
     let after = build_record(
         session,
@@ -372,6 +475,9 @@ fn attrib(
         limit,
         "after",
         "after.json",
+        after_spec_project,
+        cargo,
+        mutation_target_dir,
     )?;
     let report = compare(&before, &after)?;
     session.write("attribution.json", &report)?;
@@ -393,6 +499,94 @@ fn attrib(
     )
 }
 
+fn mutation_scores(
+    session: &mut Session,
+    project: &Path,
+    cargo: &str,
+    target_dir: Option<&Path>,
+) -> Result<(BTreeMap<String, MutationScore>, String)> {
+    ensure!(
+        project.join("Cargo.toml").is_file(),
+        "The spec project has no manifest at {}",
+        project.join("Cargo.toml").display()
+    );
+    let cargo = tools::locate(None, cargo).context("Locate Cargo")?;
+    let mut command = Command::new(cargo);
+    command
+        .current_dir(project)
+        .args(["test", "--", "--nocapture"]);
+    if let Some(target_dir) = target_dir {
+        command.env("CARGO_TARGET_DIR", target_dir);
+    }
+    let output = session.run("mutation-coverage", &mut command)?;
+    ensure!(
+        process_passed(&output),
+        "The mutation harness failed: {}",
+        first_line(&output.stderr)
+    );
+    let text = format!("{}\n{}", output.stdout, output.stderr);
+    parse_mutation_report(&text)
+}
+
+fn parse_mutation_report(text: &str) -> Result<(BTreeMap<String, MutationScore>, String)> {
+    let mut scores = BTreeMap::new();
+    let mut overall = None;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with("overall:") {
+            overall = Some(line.to_owned());
+            continue;
+        }
+        if !line.contains("ensures clause kills") {
+            continue;
+        }
+        let tokens = line.split_whitespace().collect::<Vec<_>>();
+        let Some(name) = tokens.first() else {
+            continue;
+        };
+        let ratio = tokens
+            .iter()
+            .find(|token| token.contains('/') && !token.contains('%'))
+            .context("The mutation line has no ratio")?;
+        let (killed, total) = ratio
+            .split_once('/')
+            .context("The mutation ratio is malformed")?;
+        let killed = killed.parse::<u64>().context("Parse killed mutants")?;
+        let total = total.parse::<u64>().context("Parse total mutants")?;
+        ensure!(total > 0, "The mutation line has no mutants");
+        ensure!(killed <= total, "The mutation ratio exceeds one");
+        let percent = killed
+            .checked_mul(100)
+            .context("The mutation percent is too large")?
+            / total;
+        scores.insert(
+            (*name).to_owned(),
+            MutationScore {
+                killed,
+                total,
+                surviving: total - killed,
+                percent,
+            },
+        );
+    }
+    ensure!(
+        !scores.is_empty(),
+        "The mutation harness reported no functions"
+    );
+    let count = scores.len();
+    Ok((
+        scores,
+        overall.unwrap_or_else(|| format!("{count} functions scored")),
+    ))
+}
+
+fn first_line(text: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("no output")
+        .to_owned()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_record(
     session: &mut Session,
@@ -404,6 +598,9 @@ fn build_record(
     limit: u32,
     label: &str,
     file: &str,
+    spec_project: Option<&Path>,
+    cargo: &str,
+    mutation_target_dir: Option<&Path>,
 ) -> Result<Record> {
     let passed = records(
         session,
@@ -415,6 +612,9 @@ fn build_record(
         limit,
         label,
         file,
+        spec_project,
+        cargo,
+        mutation_target_dir,
     )?;
     ensure!(passed, "The provenance record failed");
     let raw = fs::read(session.root.join(file)).context("Read the provenance record")?;
@@ -441,12 +641,51 @@ fn version_summary(record: &Record, layer: &str) -> String {
 
 fn fingerprint(function: &FunctionSnapshot) -> Result<String> {
     let mut joined = String::new();
-    joined.push_str(&function.signature);
-    for token in &function.body {
+    let signature = snapshots::vir_tokens(&function.signature);
+    for token in semantic_body(&signature)
+        .into_iter()
+        .chain(semantic_body(&function.body))
+    {
         joined.push('\u{1f}');
-        joined.push_str(token);
+        joined.push_str(&token);
     }
     Ok(blake3::hash(joined.as_bytes()).to_hex().to_string())
+}
+
+fn semantic_body(body: &[String]) -> Vec<String> {
+    let mut tokens = Vec::with_capacity(body.len());
+    let mut index = 0;
+    while index < body.len() {
+        if METADATA_FIELDS.contains(&body[index].as_str()) {
+            index += 1;
+            if body.get(index).is_some_and(|token| token == "(") {
+                index = skip_value(body, index);
+            } else {
+                index += 1;
+            }
+            continue;
+        }
+        tokens.push(body[index].clone());
+        index += 1;
+    }
+    tokens
+}
+
+fn skip_value(body: &[String], start: usize) -> usize {
+    let mut depth = 0_u32;
+    for (offset, token) in body[start..].iter().enumerate() {
+        match token.as_str() {
+            "(" => depth += 1,
+            ")" => {
+                depth -= 1;
+                if depth == 0 {
+                    return start + offset + 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    body.len()
 }
 
 #[derive(Debug, Serialize)]
@@ -473,6 +712,8 @@ struct Summary {
     both_front_ends: usize,
     source_and_front_end: usize,
     producer_nondeterminism: usize,
+    guarded_drift: usize,
+    blind_spot: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -482,6 +723,8 @@ struct Attribution {
     change: String,
     changed_layers: Vec<String>,
     first_change: Option<String>,
+    mutation: Option<MutationScore>,
+    observation: Option<String>,
     before_layers: Vec<LayerView>,
     after_layers: Vec<LayerView>,
 }
@@ -533,14 +776,16 @@ fn compare(before: &Record, after: &Record) -> Result<AttributionReport> {
                         if source_changed {
                             summary.source_only += 1;
                             summary.changed += 1;
-                            attributions.push(attribution(
+                            let entry = attribution(
                                 source,
                                 &path,
                                 "source",
                                 &[],
                                 before_function,
                                 after_function,
-                            ));
+                            );
+                            record_observation(&mut summary, &entry);
+                            attributions.push(entry);
                         } else {
                             summary.unchanged += 1;
                         }
@@ -556,14 +801,16 @@ fn compare(before: &Record, after: &Record) -> Result<AttributionReport> {
                         _ => {}
                     }
                     summary.changed += 1;
-                    attributions.push(attribution(
+                    let entry = attribution(
                         source,
                         &path,
                         change,
                         &changed_layers,
                         before_function,
                         after_function,
-                    ));
+                    );
+                    record_observation(&mut summary, &entry);
+                    attributions.push(entry);
                 }
                 (None, Some(after_function)) => {
                     summary.added += 1;
@@ -574,6 +821,7 @@ fn compare(before: &Record, after: &Record) -> Result<AttributionReport> {
                         &[],
                         &FunctionRecord {
                             layers: BTreeMap::new(),
+                            mutation: None,
                         },
                         after_function,
                     ));
@@ -588,6 +836,7 @@ fn compare(before: &Record, after: &Record) -> Result<AttributionReport> {
                         before_function,
                         &FunctionRecord {
                             layers: BTreeMap::new(),
+                            mutation: None,
                         },
                     ));
                 }
@@ -599,10 +848,18 @@ fn compare(before: &Record, after: &Record) -> Result<AttributionReport> {
         schema: SCHEMA,
         before: before.label.clone(),
         after: after.label.clone(),
-        observations: Observations::absent(),
+        observations: after.observations.clone(),
         summary,
         functions: attributions,
     })
+}
+
+fn record_observation(summary: &mut Summary, entry: &Attribution) {
+    match entry.observation.as_deref() {
+        Some("guarded-drift") => summary.guarded_drift += 1,
+        Some("blind-spot") => summary.blind_spot += 1,
+        _ => {}
+    }
 }
 
 fn changed_layers(before: &FunctionRecord, after: &FunctionRecord) -> Vec<String> {
@@ -652,14 +909,30 @@ fn attribution(
         change: change.to_owned(),
         changed_layers: changed_layers.to_vec(),
         first_change,
+        mutation: after.mutation.clone(),
+        observation: after.mutation.as_ref().map(|score| {
+            if score.surviving == 0 {
+                "guarded-drift".to_owned()
+            } else {
+                "blind-spot".to_owned()
+            }
+        }),
         before_layers: layer_views(before),
         after_layers: layer_views(after),
     }
 }
 
 fn first_change(layer: &str, before: &FunctionRecord, after: &FunctionRecord) -> Option<String> {
-    let before = before.layers.get(layer)?.body.as_slice();
-    let after = after.layers.get(layer)?.body.as_slice();
+    let before_layer = before.layers.get(layer)?;
+    let after_layer = after.layers.get(layer)?;
+    let before = semantic_body(&before_layer.signature)
+        .into_iter()
+        .chain(semantic_body(&before_layer.body))
+        .collect::<Vec<_>>();
+    let after = semantic_body(&after_layer.signature)
+        .into_iter()
+        .chain(semantic_body(&after_layer.body))
+        .collect::<Vec<_>>();
     let shared = before.len().min(after.len());
     for index in 0..shared {
         if before[index] != after[index] {
@@ -726,21 +999,30 @@ fn render_markdown(report: &AttributionReport) -> String {
         "| Producer nondeterminism | {} |",
         report.summary.producer_nondeterminism
     );
+    let _ = writeln!(text, "| Guarded drift | {} |", report.summary.guarded_drift);
+    let _ = writeln!(text, "| Blind spot | {} |", report.summary.blind_spot);
     let _ = writeln!(text, "\n## Functions\n");
     let _ = writeln!(
         text,
-        "| Source | Function | Change | Layers | First change |"
+        "| Source | Function | Change | Layers | First change | Mutation | Observation |"
     );
-    let _ = writeln!(text, "| --- | --- | --- | --- | --- |");
+    let _ = writeln!(text, "| --- | --- | --- | --- | --- | --- | --- |");
     for function in &report.functions {
+        let mutation = function
+            .mutation
+            .as_ref()
+            .map(|score| format!("{}/{}", score.killed, score.total))
+            .unwrap_or_else(|| "-".to_owned());
         let _ = writeln!(
             text,
-            "| {} | {} | {} | {} | {} |",
+            "| {} | {} | {} | {} | {} | {} | {} |",
             function.source,
             function.function,
             function.change,
             function.changed_layers.join(", "),
-            function.first_change.as_deref().unwrap_or("-")
+            function.first_change.as_deref().unwrap_or("-"),
+            mutation,
+            function.observation.as_deref().unwrap_or("-")
         );
     }
     text
@@ -755,6 +1037,7 @@ mod tests {
             producer: "probe".to_owned(),
             version: "1".to_owned(),
             blake3: hash.to_owned(),
+            signature: Vec::new(),
             body: Vec::new(),
         }
     }
@@ -765,6 +1048,7 @@ mod tests {
                 ("vir".to_owned(), layer(vir)),
                 ("llbc".to_owned(), layer(llbc)),
             ]),
+            mutation: None,
         }
     }
 
@@ -785,6 +1069,41 @@ mod tests {
         );
         assert_eq!(classify(true, &["vir".to_owned()]), "source-and-front-end");
         assert_eq!(classify(true, &[]), "source");
+    }
+
+    #[test]
+    fn mutation_report_names_killed_and_total() {
+        let text = "mutation coverage report\n\
+            strong_double ensures clause kills 5/5 body mutants (100%)\n\
+            weak_double ensures clause kills 3/5 body mutants (60%)\n\
+            overall: 8 / 10 (80%)\n";
+        let (scores, overall) = parse_mutation_report(text).expect("parse report");
+        let weak = scores.get("weak_double").expect("weak score");
+        assert_eq!((weak.killed, weak.total, weak.surviving), (3, 5, 2));
+        assert_eq!(overall, "overall: 8 / 10 (80%)");
+    }
+
+    #[test]
+    fn producer_metadata_does_not_change_semantic_tokens() {
+        let old = [
+            ":params".to_owned(),
+            "(".to_owned(),
+            ")".to_owned(),
+            ":async_ret".to_owned(),
+            "None".to_owned(),
+        ];
+        let new = [
+            ":params".to_owned(),
+            "(".to_owned(),
+            ")".to_owned(),
+            ":hidden".to_owned(),
+            "(".to_owned(),
+            ")".to_owned(),
+        ];
+        assert_eq!(semantic_body(&old), semantic_body(&new));
+        let old = [":body".to_owned(), "ReadPlace".to_owned()];
+        let new = [":body".to_owned(), "Binary".to_owned()];
+        assert_ne!(semantic_body(&old), semantic_body(&new));
     }
 
     #[test]

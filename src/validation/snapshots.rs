@@ -778,7 +778,7 @@ fn balanced_segment(text: &str, start: usize) -> Option<&str> {
     None
 }
 
-fn vir_tokens(text: &str) -> Vec<String> {
+pub(crate) fn vir_tokens(text: &str) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut current = String::new();
     for character in text.chars() {
