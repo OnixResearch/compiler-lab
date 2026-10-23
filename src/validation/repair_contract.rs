@@ -321,6 +321,31 @@ impl VisitMut for Assertions {
     }
 
     fn visit_expr_mut(&mut self, expr: &mut verus_syn::Expr) {
+        // Loop proof clauses do not change execution scope.
+        // Native verification still checks every new proof clause.
+        match expr {
+            verus_syn::Expr::While(loop_) => {
+                loop_.invariant_except_break = None;
+                loop_.invariant = None;
+                loop_.invariant_ensures = None;
+                loop_.ensures = None;
+                loop_.decreases = None;
+            }
+            verus_syn::Expr::ForLoop(loop_) => {
+                loop_.invariant_except_break = None;
+                loop_.invariant = None;
+                loop_.ensures = None;
+                loop_.decreases = None;
+            }
+            verus_syn::Expr::Loop(loop_) => {
+                loop_.invariant_except_break = None;
+                loop_.invariant = None;
+                loop_.invariant_ensures = None;
+                loop_.ensures = None;
+                loop_.decreases = None;
+            }
+            _ => {}
+        }
         let statement = match expr {
             verus_syn::Expr::Assert(assertion) => {
                 Some(format!("assert {}", assertion.expr.to_token_stream()))
@@ -509,6 +534,15 @@ mod tests {
         let shadowed = "verus! { fn f(x: u64) { proof { let x = 1; assert(x > 0); } } }";
         assert!(compare(original, guarded).is_err());
         assert!(compare(original, shadowed).is_err());
+    }
+
+    #[test]
+    fn loop_proof_annotations_preserve_original_assertion_contexts() {
+        let original = "verus! { fn f(mut x: u64) { while x > 0 { assert(x > 0); x = x - 1; } assert(x == 0); } }";
+        let annotated = "verus! { fn f(mut x: u64) { while x > 0 invariant x >= 0 decreases x { assert(x > 0); x = x - 1; } assert(x == 0); } }";
+        let changed_guard = "verus! { fn f(mut x: u64) { while x > 1 invariant x >= 0 decreases x { assert(x > 0); x = x - 1; } assert(x == 0); } }";
+        assert!(compare(original, annotated).is_ok());
+        assert!(compare(original, changed_guard).is_err());
     }
 
     #[test]

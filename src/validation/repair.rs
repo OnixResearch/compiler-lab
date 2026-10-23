@@ -4,6 +4,8 @@
 //! supplies the independent acceptance check. A candidate needs a Verus
 //! verdict and a Lean verdict.
 
+pub mod corpus;
+
 use super::{
     CommonOptions, Outcome, Session, process_passed, repair_audit,
     repair_checker::{Checker, Sandbox},
@@ -33,6 +35,8 @@ pub enum Action {
     Run(RunOptions),
     /// Recheck candidates from an existing ExVerus results directory.
     Recheck(RecheckOptions),
+    /// Check a fixed corpus of saved repairs, references, and controls.
+    Corpus(corpus::Options),
 }
 
 #[derive(Args, Debug, Clone)]
@@ -97,6 +101,18 @@ pub struct RecheckOptions {
 
 #[derive(Args, Debug, Clone)]
 pub struct AcceptanceOptions {
+    #[command(flatten)]
+    pub verifier: VerifierOptions,
+    /// Caller-owned task manifest with original source and optional harness paths.
+    #[arg(long)]
+    pub originals: PathBuf,
+    /// Let repair change executable code under the frozen contract and harness.
+    #[arg(long)]
+    pub allow_implementation_repair: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct VerifierOptions {
     /// Verus `rust_verify` binary.
     #[arg(long)]
     pub rust_verify: PathBuf,
@@ -112,12 +128,6 @@ pub struct AcceptanceOptions {
     /// Toolchain for the Verus runtime libraries.
     #[arg(long, default_value = "1.96.0")]
     pub rust_toolchain: String,
-    /// Caller-owned task manifest with original source and optional harness paths.
-    #[arg(long)]
-    pub originals: PathBuf,
-    /// Let repair change executable code under the frozen contract and harness.
-    #[arg(long)]
-    pub allow_implementation_repair: bool,
     /// Lynette binary for proof-only executable comparison.
     #[arg(long)]
     pub lynette: Option<PathBuf>,
@@ -199,7 +209,7 @@ pub fn run(options: Options) -> Result<bool> {
     match options.action {
         Action::Run(run) => invoke(&mut session, run),
         Action::Recheck(recheck) => {
-            if let Err(error) = recheck.acceptance.validate() {
+            if let Err(error) = recheck.acceptance.verifier.validate() {
                 return unavailable(&session, &error);
             }
             let context = prepare_context(&mut session, &recheck.acceptance, None)?;
@@ -213,6 +223,7 @@ pub fn run(options: Options) -> Result<bool> {
             )?;
             finish(&session, false, None, None, rows, files, &context)
         }
+        Action::Corpus(options) => corpus::run(&mut session, options),
     }
 }
 
@@ -238,7 +249,7 @@ fn invoke(session: &mut Session, options: RunOptions) -> Result<bool> {
             PathBuf::new()
         }
     };
-    if let Err(error) = options.acceptance.validate() {
+    if let Err(error) = options.acceptance.verifier.validate() {
         missing.push(error);
     }
     if !missing.is_empty() {
@@ -314,7 +325,7 @@ fn invoke(session: &mut Session, options: RunOptions) -> Result<bool> {
     )
 }
 
-impl AcceptanceOptions {
+impl VerifierOptions {
     fn validate(&self) -> std::result::Result<(), String> {
         if !self.rust_verify.is_file() {
             return Err(format!(
@@ -382,7 +393,7 @@ fn prepare_context(
 ) -> Result<CheckContext> {
     let originals = Originals::load(&acceptance.originals, &session.root.join("originals"))?;
     session.write("originals.json", &originals)?;
-    let lynette = match (&acceptance.lynette, exverus) {
+    let lynette = match (&acceptance.verifier.lynette, exverus) {
         (Some(path), _) => tools::locate(Some(path), "lynette")?,
         (None, Some(root)) => tools::locate(
             Some(&root.join("verus-proof-synthesis/utils/lynette/source/target/debug/lynette")),
@@ -390,14 +401,15 @@ fn prepare_context(
         )?,
         (None, None) => tools::locate(None, "lynette")?,
     };
-    let sysroot = rust_sysroot(session, &acceptance.rust_toolchain)?;
+    let sysroot = rust_sysroot(session, &acceptance.verifier.rust_toolchain)?;
     let verifier_root = acceptance
+        .verifier
         .rust_verify
         .parent()
         .context("The Verus binary needs a parent")?;
     let checker = Checker::prepare(
         session,
-        &acceptance.vermilion_root,
+        &acceptance.verifier.vermilion_root,
         &sysroot,
         verifier_root,
         &lynette,
@@ -426,30 +438,12 @@ fn collect_rows(
             if rows.len() >= limit as usize {
                 break;
             }
-            let external = status.verification_status;
-            let mut row = Row {
-                task: task.clone(),
-                external_status: external.clone(),
-                verus: "not-run".to_owned(),
-                lean: "not-run".to_owned(),
-                accepted: false,
-                reason: String::new(),
-                candidate: None,
-                detail: None,
-                proof_status: "unverified".to_owned(),
-                claim: None,
-            };
-            if external != "verification_pass" {
-                row.reason = format!("ExVerus status is {external}");
+            let mut row = Row::new(task, status.verification_status);
+            if row.external_status != "verification_pass" {
+                row.reason = format!("ExVerus status is {}", row.external_status);
                 rows.push(row);
                 continue;
             }
-            let Some(original) = context.originals.tasks.get(&task) else {
-                row.reason = "The task has no caller-owned original obligation".to_owned();
-                row.proof_status = "contract-rejected".to_owned();
-                rows.push(row);
-                continue;
-            };
             let Some(candidate) = status.last_repaired_code_path else {
                 row.reason = "ExVerus reported success without a candidate file".to_owned();
                 rows.push(row);
@@ -460,103 +454,7 @@ fn collect_rows(
             } else {
                 candidate
             };
-            let bytes = match fs::read(&candidate) {
-                Ok(bytes) => bytes,
-                Err(error) => {
-                    row.reason = format!("Read the external candidate: {error}");
-                    rows.push(row);
-                    continue;
-                }
-            };
-            let case = session.root.join("lean-cases").join(format!(
-                "{:04}-{}",
-                rows.len(),
-                sanitize(&task)
-            ));
-            fs::create_dir_all(&case)?;
-            let copy = case.join("candidate-input.rs");
-            fs::write(&copy, &bytes)?;
-            row.candidate = Some(copy.display().to_string());
-            let contract = match original.compare(&bytes, acceptance.allow_implementation_repair) {
-                Ok(evidence) => evidence,
-                Err(error) => {
-                    row.reason = format!("{error:#}");
-                    row.proof_status = "contract-rejected".to_owned();
-                    rows.push(row);
-                    continue;
-                }
-            };
-            if acceptance.allow_implementation_repair {
-                if original.harness.is_none() {
-                    row.reason =
-                        "Implementation repair requires a caller-owned frozen harness".to_owned();
-                    row.proof_status = "contract-rejected".to_owned();
-                    rows.push(row);
-                    continue;
-                }
-            } else {
-                let mut compare = context.checker.command(&context.lynette);
-                compare.arg("compare").arg(&original.source).arg(&copy);
-                let output = context.checker.run(
-                    session,
-                    &format!("repair-executable-{}", sanitize(&task)),
-                    &compare,
-                    &case,
-                )?;
-                if !process_passed(&output) {
-                    row.reason =
-                        "Proof-only repair did not preserve the original executable".to_owned();
-                    row.detail = Some(diagnostic_line(&output.stderr));
-                    row.proof_status = "contract-rejected".to_owned();
-                    rows.push(row);
-                    continue;
-                }
-            }
-            let checked = original.checked_source(&bytes)?;
-            let checked_path = case.join("candidate.rs");
-            fs::write(&checked_path, &checked)?;
-            let (verus, verus_detail) =
-                verus_verdict(session, acceptance, context, &checked_path, &task)?;
-            let (lean, lean_detail) = lean_verdict(session, acceptance, context, &case, &task)?;
-            let audit = if lean == "pass" {
-                Some(repair_audit::run(session, &context.checker, &case)?)
-            } else {
-                None
-            };
-            let audit_passed = audit.as_ref().is_some_and(|audit| audit.passed);
-            let (accepted, reason) = decide(&external, &verus, &lean);
-            row.accepted = accepted && audit_passed;
-            row.reason = if accepted && !audit_passed {
-                "The native Lean assumption audit did not pass".to_owned()
-            } else {
-                reason
-            };
-            row.proof_status = if row.accepted {
-                "proved"
-            } else if verus == "toolchain-error" || lean == "error" {
-                "checker-error"
-            } else if verus == "unsupported" || lean == "unsupported" {
-                "unsupported"
-            } else {
-                "unknown"
-            }
-            .to_owned();
-            row.verus = verus;
-            row.lean = lean;
-            row.detail = verus_detail
-                .or(lean_detail)
-                .or_else(|| audit.as_ref().and_then(|audit| audit.detail.clone()));
-            row.claim = Some(ClaimEvidence {
-                contract,
-                checked_source_blake3: super::repair_contract::digest(&checked),
-                checker_blake3: context.checker.evidence.closure_blake3.clone(),
-                runtime_policy: if acceptance.allow_implementation_repair {
-                    "implementation-repair-with-frozen-harness"
-                } else {
-                    "proof-only-lynette-comparison"
-                },
-                lean_audit: audit,
-            });
+            let row = check_candidate(session, acceptance, context, row, &candidate, rows.len())?;
             rows.push(row);
         }
         if rows.len() >= limit as usize {
@@ -565,6 +463,130 @@ fn collect_rows(
     }
     context.checker.verify_identity()?;
     Ok((rows, file_count))
+}
+
+impl Row {
+    fn new(task: String, external_status: String) -> Self {
+        Self {
+            task,
+            external_status,
+            verus: "not-run".to_owned(),
+            lean: "not-run".to_owned(),
+            accepted: false,
+            reason: String::new(),
+            candidate: None,
+            detail: None,
+            proof_status: "unverified".to_owned(),
+            claim: None,
+        }
+    }
+}
+
+fn check_candidate(
+    session: &mut Session,
+    acceptance: &AcceptanceOptions,
+    context: &CheckContext,
+    mut row: Row,
+    candidate: &Path,
+    index: usize,
+) -> Result<Row> {
+    let task = &row.task;
+    let Some(original) = context.originals.tasks.get(task) else {
+        row.reason = "The task has no caller-owned original obligation".to_owned();
+        row.proof_status = "contract-rejected".to_owned();
+        return Ok(row);
+    };
+    let bytes = match fs::read(candidate) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            row.reason = format!("Read the external candidate: {error}");
+            row.proof_status = "checker-error".to_owned();
+            return Ok(row);
+        }
+    };
+    let case = session
+        .root
+        .join("lean-cases")
+        .join(format!("{index:04}-{}", sanitize(task)));
+    fs::create_dir_all(&case)?;
+    let copy = case.join("candidate-input.rs");
+    fs::write(&copy, &bytes)?;
+    row.candidate = Some(copy.display().to_string());
+    let contract = match original.compare(&bytes, acceptance.allow_implementation_repair) {
+        Ok(evidence) => evidence,
+        Err(error) => {
+            row.reason = format!("{error:#}");
+            row.proof_status = "contract-rejected".to_owned();
+            return Ok(row);
+        }
+    };
+    if acceptance.allow_implementation_repair {
+        if original.harness.is_none() {
+            row.reason = "Implementation repair requires a caller-owned frozen harness".to_owned();
+            row.proof_status = "contract-rejected".to_owned();
+            return Ok(row);
+        }
+    } else {
+        let mut compare = context.checker.command(&context.lynette);
+        compare.arg("compare").arg(&original.source).arg(&copy);
+        let output = context.checker.run(
+            session,
+            &format!("repair-executable-{}", sanitize(task)),
+            &compare,
+            &case,
+        )?;
+        if !process_passed(&output) {
+            row.reason = "Proof-only repair did not preserve the original executable".to_owned();
+            row.detail = Some(diagnostic_line(&output.stderr));
+            row.proof_status = "contract-rejected".to_owned();
+            return Ok(row);
+        }
+    }
+    let checked = original.checked_source(&bytes)?;
+    let checked_path = case.join("candidate.rs");
+    fs::write(&checked_path, &checked)?;
+    let (verus, verus_detail) = verus_verdict(session, acceptance, context, &checked_path, task)?;
+    let (lean, lean_detail) = lean_verdict(session, acceptance, context, &case, task)?;
+    let audit = if lean == "pass" {
+        Some(repair_audit::run(session, &context.checker, &case)?)
+    } else {
+        None
+    };
+    let audit_passed = audit.as_ref().is_some_and(|audit| audit.passed);
+    let (accepted, reason) = decide(&verus, &lean);
+    row.accepted = accepted && audit_passed;
+    row.reason = if accepted && !audit_passed {
+        "The native Lean assumption audit did not pass".to_owned()
+    } else {
+        reason
+    };
+    row.proof_status = if row.accepted {
+        "proved"
+    } else if verus == "toolchain-error" || lean == "error" || (lean == "pass" && !audit_passed) {
+        "checker-error"
+    } else if verus == "unsupported" || lean == "unsupported" {
+        "unsupported"
+    } else {
+        "unknown"
+    }
+    .to_owned();
+    row.verus = verus;
+    row.lean = lean;
+    row.detail = verus_detail
+        .or(lean_detail)
+        .or_else(|| audit.as_ref().and_then(|audit| audit.detail.clone()));
+    row.claim = Some(ClaimEvidence {
+        contract,
+        checked_source_blake3: super::repair_contract::digest(&checked),
+        checker_blake3: context.checker.evidence.closure_blake3.clone(),
+        runtime_policy: if acceptance.allow_implementation_repair {
+            "implementation-repair-with-frozen-harness"
+        } else {
+            "proof-only-lynette-comparison"
+        },
+        lean_audit: audit,
+    });
+    Ok(row)
 }
 
 fn status_files(root: &Path, since: Option<SystemTime>) -> Result<Vec<PathBuf>> {
@@ -613,10 +635,7 @@ fn decode_statuses(path: &Path) -> Result<BTreeMap<String, ExternalStatus>> {
     Ok(statuses)
 }
 
-fn decide(external: &str, verus: &str, lean: &str) -> (bool, String) {
-    if external != "verification_pass" {
-        return (false, format!("ExVerus status is {external}"));
-    }
+fn decide(verus: &str, lean: &str) -> (bool, String) {
     if verus != "pass" {
         return (
             false,
@@ -649,10 +668,11 @@ fn verus_verdict(
     task: &str,
 ) -> Result<(String, Option<String>)> {
     let root = acceptance
+        .verifier
         .rust_verify
         .parent()
         .context("The Verus binary needs a parent directory")?;
-    let mut command = context.checker.command(&acceptance.rust_verify);
+    let mut command = context.checker.command(&acceptance.verifier.rust_verify);
     command
         .arg(source)
         .args(["--crate-type=lib", "--no-cheating"])
@@ -671,7 +691,10 @@ fn verus_verdict(
     if process_passed(&output) {
         return Ok(("pass".to_owned(), None));
     }
-    let verdict = if output.stderr.contains("incompatible version of rustc")
+    let verdict = if matches!(
+        output.status,
+        crate::process::ProcessStatus::Timeout | crate::process::ProcessStatus::StorageLimit
+    ) || output.stderr.contains("incompatible version of rustc")
         || output.stderr.contains("could not find the Z3")
     {
         "toolchain-error"
@@ -685,13 +708,14 @@ fn verus_verdict(
 
 fn verus_z3(acceptance: &AcceptanceOptions) -> Option<PathBuf> {
     if acceptance
+        .verifier
         .verus_z3
         .as_ref()
         .is_some_and(|path| path.is_file())
     {
-        return acceptance.verus_z3.clone();
+        return acceptance.verifier.verus_z3.clone();
     }
-    let root = acceptance.rust_verify.parent()?;
+    let root = acceptance.verifier.rust_verify.parent()?;
     [root.join("z3"), root.join("libexec/verus/z3")]
         .into_iter()
         .find(|path| path.is_file())
@@ -710,7 +734,7 @@ fn lean_verdict(
     command
         .arg(case)
         .arg("candidate.rs")
-        .args(["--lib", &acceptance.lake_lib]);
+        .args(["--lib", &acceptance.verifier.lake_lib]);
     let output = context.checker.run(
         session,
         &format!("repair-lean-{}", sanitize(task)),
@@ -822,7 +846,9 @@ fn diagnostic_line(text: &str) -> String {
         .collect::<Vec<_>>();
     lines
         .iter()
-        .find(|line| line.starts_with("error") || line.starts_with("note:"))
+        .find(|line| {
+            line.starts_with("error") || line.contains("error[") || line.starts_with("note:")
+        })
         .or_else(|| lines.first())
         .copied()
         .unwrap_or("no output")
@@ -835,11 +861,10 @@ mod tests {
 
     #[test]
     fn acceptance_needs_both_provers() {
-        assert!(decide("verification_pass", "pass", "pass").0);
-        assert!(!decide("verification_error", "pass", "pass").0);
-        assert!(!decide("verification_pass", "fail", "pass").0);
-        assert!(!decide("verification_pass", "pass", "unknown").0);
-        assert!(!decide("verification_pass", "pass", "unsupported").0);
+        assert!(decide("pass", "pass").0);
+        assert!(!decide("fail", "pass").0);
+        assert!(!decide("pass", "unknown").0);
+        assert!(!decide("pass", "unsupported").0);
     }
 
     #[test]

@@ -78,6 +78,10 @@
 - Reuse sequence-prefix and signed-integer lemmas without changes to candidate contracts or executable code.
 - Preserve folded spec-function applications and machine clips before bounded proof rewrites.
 - Accept the unchanged ExVerus sum-negatives candidate with Verus, Lean, and native assumption audits.
+- Add a hash-pinned repair corpus with saved candidates, published references, and contract controls.
+- Reuse one isolated acceptance checker for the complete fixed corpus.
+- Preserve assertion execution contexts across proof-only loop annotations.
+- Reject changed corpus artifact identities before any proof check.
 - Check a pinned static RISC-V binary through the upstream Rocq and LPS checker and proof controls.
 - Reach 191 of 191 verdict parity with 93 of 93 failure spans.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.

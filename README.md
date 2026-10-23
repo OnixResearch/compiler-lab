@@ -642,6 +642,9 @@ Proof-only repair is the default. The checker freezes contracts, specification d
 
 Use `--allow-implementation-repair` to change executable code with a frozen harness. Contracts, specification definitions, and original assertions must remain unchanged. The checker freezes each original assertion's scope and previous statements. It verifies the candidate with the original harness.
 
+The assertion-context comparison excludes loop proof clauses.
+It still preserves loop guards, bindings, and executable statement prefixes.
+
 
 ```sh
 ./target/debug/compiler-lab validate repair \
@@ -683,7 +686,7 @@ Set `VERUS_ROOT` to the external tool's Verus release. Another root can select a
 
 An API key and an omp Codex OAuth credential are not interchangeable. The Codex smoke run used a temporary local Chat Completions adapter and `AUTOVERUS_CONFIG_FILE`. That adapter sent requests to the Codex subscription endpoint, not `api.openai.com`.
 
-The command accepts a candidate only with all six checks:
+`run` and `recheck` accept a candidate only with all six checks:
 
 | Check | Evidence |
 | --- | --- |
@@ -733,6 +736,52 @@ To recheck an existing ExVerus run, skip the external program:
 ```
 
 A missing ExVerus checkout, `uv`, Verus binary, Vermilion checkout, `rustup`, or `lake` produces `unavailable` with exit code 1. The command writes the exact missing item.
+
+#### Fixed repair corpus
+
+`repair corpus` checks a fixed manifest through the same acceptance gate.
+It does not generate candidates or call a model.
+
+```sh
+./target/debug/compiler-lab validate repair \
+  --out runs/repair-corpus --timeout-ms 3600000 \
+  --min-free-mib 64 --max-storage-mib 2048 \
+  corpus --manifest tests/fixtures/repair-corpus/manifest.json \
+  --exverus-root path/to/exverus \
+  --rust-verify path/to/rust_verify \
+  --vermilion-root path/to/vermilion --lynette path/to/lynette
+```
+
+The manifest selects two saved generated candidates, three published references, and one synthetic contract control.
+Its domains cover arithmetic, sequences, loops, and mutable references.
+Each source, candidate, and external status record has a pinned BLAKE3 identity.
+
+The ExVerus source revision is `4e513a1c49e8ba0731a4e23b3b9fe4e20662cd8c`.
+That revision does not contain the two local pipeline outputs.
+Preserve their Rust files and status records at the manifest paths.
+External source files do not enter the tracked corpus because their redistribution terms are unclear.
+
+The command rejects missing or changed artifacts before the checker starts.
+It freezes all input snapshots and original obligations, then uses one isolated checker for the complete set.
+`corpus.json` records the frozen inputs.
+`report.json` separates saved candidates, references, synthetic controls, and verdict classes.
+
+Saved candidates need real ExVerus success records.
+Published references and synthetic controls do not claim ExVerus success.
+Only the saved `sum_negatives` candidate records a counterexample-repair phase.
+The saved Diffy candidate records initial-generation success.
+
+The baseline passes only when all declared control outcomes match and no checker error occurs.
+It does not mean every candidate has a proof.
+Unresolved proofs remain `unknown`, and unsupported cases remain unaccepted.
+
+#### Harbor boundary
+
+[Harbor](https://docs.harborframework.com/tasks/verifier) supplies agent trials and numerical rewards, not proof semantics.
+It is not a dependency of the fixed corpus command.
+A live-agent comparison can use Harbor as an external controller with a separate verifier environment.
+That verifier must call the existing acceptance gate.
+
 
 ### Static RISC-V binary proof
 
@@ -1097,7 +1146,7 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 
 | Check | Observed result |
 | --- | --- |
-| Unit tests | 182 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
+| Unit tests | 188 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
 | `smoke-core` | 16 cases passed across six reference and candidate modes |
 | `smoke-both` | rustd verified eight cases. ra-jit verified seven cases. Its cold Cargo build remained unverified. |
 | `boundary-replay` | Maximum seed and 256-step case passed |
@@ -1196,6 +1245,8 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `binary-proof-changed-elf` | A different ELF failed its pinned hash check before any kernel invocation. |
 | Shared termination support | The recorded sequence termination goal passed with the shared positivity lemma and only the allowed Lean assumptions. |
 | `repair-generator-isolated` | The restricted launcher reached ExVerus without a provider key. No candidate appeared, and trusted artifact hashes stayed unchanged. |
+| `repair-corpus-verified` | Saved: 1 accepted, 1 unsupported. References: 1 accepted, 2 unsupported. Contract control rejected. Both declared controls matched. |
+| Corpus identity control | A changed source hash stopped the command before proof checks with exit code 2. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 
