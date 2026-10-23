@@ -617,7 +617,30 @@ The Lean lane needs Lean 4.33, Lake, and the built Vermilion checkout. Put `~/.e
   --model gpt-4o --source CLEANED_VB --debug
 ```
 
-ExVerus needs its own setup. Follow the ExVerus README. Install `uv`, initialize the submodule, source `setup.sh`, and set an LLM provider key. Run `uv run vinv check --strict` first. The command inherits this environment. Add `uv` to `PATH` or pass `--uv path/to/uv`.
+ExVerus needs its own setup. Follow the ExVerus README. Use Python 3.12 because `tiktoken` fails on Python 3.14. The pinned Verus release needs Rust 1.88.0. The Lynette parser needs a separate build.
+
+```sh
+git clone --depth 1 --recurse-submodules --shallow-submodules \
+  https://github.com/claudeyj/exverus.git
+cd exverus
+~/.local/bin/uv sync --python 3.12
+
+curl -fL -o verus.zip \
+  https://github.com/verus-lang/verus/releases/download/release/0.2025.07.12.0b6f3cb/verus-0.2025.07.12.0b6f3cb-arm64-macos.zip
+unzip -q verus.zip -d ../verus-2025
+rustup toolchain install 1.88.0-aarch64-apple-darwin --profile minimal
+cargo build --manifest-path \
+  verus-proof-synthesis/utils/lynette/source/Cargo.toml
+
+export PATH="$PWD/../verus-2025/verus-arm64-macos:$HOME/.local/bin:$PATH"
+export VERUS_PATH="$PWD/../verus-2025/verus-arm64-macos/verus"
+export LYNETTE_PATH="$PWD/verus-proof-synthesis/utils/lynette/source/target/debug/lynette"
+export OPENAI_API_KEY=...
+source ./setup.sh
+uv run vinv check --strict
+```
+
+The Verus directory must be on `PATH`. ExVerus finds `verus` with `shutil.which`. A bare `VERUS_PATH` is not sufficient. The command inherits this environment. Add `uv` to `PATH` or pass `--uv path/to/uv`.
 
 The command accepts a candidate only under three conditions:
 
@@ -1068,6 +1091,7 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `repair-unavailable` | A missing ExVerus checkout and missing `uv` produced `unavailable` with exit code 1. |
 | `repair-recheck` | A synthetic ExVerus pass record around a known passing candidate was accepted. Verus and Lean both passed. |
 | `repair-reject` | A synthetic ExVerus pass record around a known failing candidate was rejected. Verus failed and Lean left a goal open. |
+| `repair-exverus` | The external ExVerus invocation started two tasks. The run stopped at the missing `OPENAI_API_KEY` and wrote no candidate. The command failed with exit code 1. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

@@ -267,7 +267,7 @@ fn invoke(session: &mut Session, options: RunOptions) -> Result<bool> {
         "exverus-repair",
         true,
         output.exit_code,
-        (!process_passed(&output)).then(|| diagnostic_line(&output.stderr)),
+        (!process_passed(&output) || rows.is_empty()).then(|| external_detail(&output)),
         rows,
         files,
     )
@@ -628,6 +628,22 @@ fn sanitize(text: &str) -> String {
         .collect()
 }
 
+fn external_detail(output: &super::ProcessOutput) -> String {
+    let lines = output
+        .stderr
+        .lines()
+        .chain(output.stdout.lines())
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>();
+    for needle in ["Processing error", "was not set", "Traceback"] {
+        if let Some(line) = lines.iter().find(|line| line.contains(needle)) {
+            return (*line).to_owned();
+        }
+    }
+    diagnostic_line(&output.stderr)
+}
+
 fn diagnostic_line(text: &str) -> String {
     let lines = text
         .lines()
@@ -671,6 +687,23 @@ mod tests {
         let status = statuses.get("task").unwrap();
         assert_eq!(status.verification_status, "verification_pass");
         assert!(status.last_repaired_code_path.is_none());
+    }
+
+    #[test]
+    fn external_detail_prefers_the_task_error() {
+        let output = crate::process::ProcessOutput {
+            status: crate::process::ProcessStatus::Success,
+            exit_code: Some(0),
+            stdout: String::new(),
+            stderr:
+                "Traceback (most recent call last):\nProcessing error: OPENAI_API_KEY was not set\n"
+                    .to_owned(),
+            elapsed_ms: 0,
+        };
+        assert_eq!(
+            external_detail(&output),
+            "Processing error: OPENAI_API_KEY was not set"
+        );
     }
 
     #[test]
