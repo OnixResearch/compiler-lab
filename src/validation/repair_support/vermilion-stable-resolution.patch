@@ -1,0 +1,255 @@
+diff --git a/crates/vermilion_direct/src/lower.rs b/crates/vermilion_direct/src/lower.rs
+index 0b24c5d..6433c37 100644
+--- a/crates/vermilion_direct/src/lower.rs
++++ b/crates/vermilion_direct/src/lower.rs
+@@ -3339,6 +3339,63 @@ fn split_cond_setup<'x>(
+     Some((flat, guard, resolutions))
+ }
+ 
++/// Check the effects before a loop-head resolution moves to loop entry.
++/// Reject new aliases, mutable call arguments, and unknown statement effects.
++fn preserves_resolution(
++    stm: &Stm,
++    registry: &SpecRegistry,
++    target: &VarIdent,
++    root: &VarIdent,
++) -> bool {
++    let destination_is_stable = |dest: &vir::sst::Dest| {
++        !matches!(undecorate(&dest.dest.typ), TypX::MutRef(_))
++            && destination_var(&dest.dest).is_ok_and(|ident| {
++                ident != target && resolve_mut_root(registry, ident) != *root
++            })
++    };
++    match &stm.x {
++        StmX::Assign { lhs, rhs } => {
++            !matches!(undecorate(&rhs.typ), TypX::MutRef(_)) && destination_is_stable(lhs)
++        }
++        StmX::Call { args, dest, body, .. } => {
++            args.iter().all(|arg| !matches!(undecorate(&arg.typ), TypX::MutRef(_)))
++                && dest.as_ref().is_none_or(destination_is_stable)
++                && body.as_ref().is_none_or(|body| {
++                    preserves_resolution(body, registry, target, root)
++                })
++        }
++        StmX::Block(stms) => stms
++            .iter()
++            .all(|stm| preserves_resolution(stm, registry, target, root)),
++        StmX::If(_, then_stm, else_stm) => {
++            preserves_resolution(then_stm, registry, target, root)
++                && else_stm.as_ref().is_none_or(|stm| {
++                    preserves_resolution(stm, registry, target, root)
++                })
++        }
++        StmX::Loop { cond, body, .. } => {
++            cond.as_ref().is_none_or(|(stm, _)| {
++                preserves_resolution(stm, registry, target, root)
++            }) && preserves_resolution(body, registry, target, root)
++        }
++        StmX::DeadEnd(body)
++        | StmX::OpenInvariant(body)
++        | StmX::AssertQuery { body, .. }
++        | StmX::ClosureInner { body, .. } => {
++            preserves_resolution(body, registry, target, root)
++        }
++        StmX::Assert(..)
++        | StmX::AssertBitVector { .. }
++        | StmX::AssertCompute(..)
++        | StmX::Assume(_)
++        | StmX::Fuel(..)
++        | StmX::RevealString(_)
++        | StmX::Return { .. }
++        | StmX::BreakOrContinue { .. } => true,
++        _ => false,
++    }
++}
++
+ fn assert_id_string(assert_id: &Option<vir::sst::AssertId>, default: &str) -> String {
+     assert_id
+         .as_ref()
+@@ -4352,24 +4409,52 @@ impl Lowering<'_> {
+         }
+         let loop_env = self.env.clone();
+ 
+-        // The condition setup may only bind temporaries (pure substitution).
+-        // The one structured exception is a `&mut`-resolving setup (a live
+-        // borrow that resolves when the loop exits): recognized and split
+-        // into the real condition plus the exit-path resolutions, which are
+-        // replayed in the continuation below.
++        // Stable, unconditional prefix resolutions use the ordinary snapshot
++        // rule. Only false-arm resolutions move to the loop continuation.
++        // All other setup statements must remain pure substitutions.
+         let saved_statements = std::mem::take(&mut self.statements);
+         let mut exit_resolutions: Vec<&Stm> = Vec::new();
+         let mut condition_assertions: Vec<Clause> = Vec::new();
+         let mut condition_last_assertion = None;
+         let condition = match cond {
+             Some((cond_stm, cond_exp)) => {
+-                if let Some((prefix, real_cond, resolutions)) =
+-                    split_cond_setup(cond_stm, cond_exp)
+-                {
+-                    // Evaluate the ordinary temporary/call prefix exactly as
+-                    // for any pure condition setup. Only the false-arm
+-                    // prophecy resolutions are relocated to the loop exit.
+-                    for setup in prefix {
++                let (prefix, real_cond, resolutions) =
++                    split_cond_setup(cond_stm, cond_exp).unwrap_or_else(|| {
++                        let mut prefix = Vec::new();
++                        flatten_block(std::slice::from_ref(cond_stm), &mut prefix);
++                        (prefix, cond_exp, Vec::new())
++                    });
++                let mut leading_resolutions = true;
++                for setup in prefix {
++                    let resolution = match &setup.x {
++                        StmX::Assume(exp) if leading_resolutions => match &exp.x {
++                            ExpX::UnaryOpr(UnaryOpr::HasResolved(typ), target) => {
++                                Some((typ, target))
++                            }
++                            _ => None,
++                        },
++                        _ => None,
++                    };
++                    if let Some((typ, target)) = resolution {
++                        if matches!(undecorate(typ), TypX::MutRef(_)) {
++                            let (ExpX::Var(ident) | ExpX::VarLoc(ident)) = &target.x else {
++                                return Err("unsupported loop-head resolution target".to_owned());
++                            };
++                            let root = resolve_mut_root(self.ctx.registry, ident);
++                            if !self.env.contains_key(&root)
++                                || self.ctx.registry.returned_mut_futures.borrow().contains(&root)
++                                || !preserves_resolution(cond_stm, self.ctx.registry, ident, &root)
++                                || !preserves_resolution(body, self.ctx.registry, ident, &root)
++                            {
++                                return Err(
++                                    "unsupported loop-head resolution: the reference is not stable"
++                                        .to_owned(),
++                                );
++                            }
++                        }
++                        self.statement(setup)?;
++                    } else {
++                        leading_resolutions = false;
+                         self.eval_pure_setup(
+                             setup,
+                             &Expr::True,
+@@ -4378,31 +4463,14 @@ impl Lowering<'_> {
+                         )
+                         .map_err(|error| {
+                             format!(
+-                                "unsupported SST loop: the while condition's setup prefix is \
++                                "unsupported SST loop: the while condition's setup is \
+                                  not a pure computation ({error})"
+                             )
+                         })?;
+                     }
+-                    exit_resolutions = resolutions;
+-                    Some(lower_exp(self.ctx, &self.env, real_cond)?)
+-                } else {
+-                    // A pure setup (temporary binds, functional-view calls
+-                    // like `Vec::len`, short-circuit `if`s) folds into env
+-                    // substitution; the condition stays one expression.
+-                    self.eval_pure_setup(
+-                        cond_stm,
+-                        &Expr::True,
+-                        &mut condition_assertions,
+-                        &mut condition_last_assertion,
+-                    )
+-                    .map_err(|error| {
+-                        format!(
+-                            "unsupported SST loop: the while condition's setup is \
+-                             not a pure computation ({error})"
+-                        )
+-                    })?;
+-                    Some(lower_exp(self.ctx, &self.env, cond_exp)?)
+                 }
++                exit_resolutions = resolutions;
++                Some(lower_exp(self.ctx, &self.env, real_cond)?)
+             }
+             None => None,
+         };
+diff --git a/docs/ir.md b/docs/ir.md
+index 40e4195..c4f0ea4 100644
+--- a/docs/ir.md
++++ b/docs/ir.md
+@@ -319,13 +319,23 @@ BINOP     ::= add | sub | mul | ediv | emod
+   condition they make safe to evaluate. Short-circuit arms contribute guarded
+   implications, and established checks are included among loop exit facts.
+   c170–c172 pin success, failure-span parity, and unreachable-RHS behavior;
+-  no new textual-IR form is involved. The canonical
+-  Verus mutable-borrow form may have a pure assignment/call prefix followed by
+-  one branch whose true arm assigns `true` and whose false arm resolves one or
+-  more borrows then assigns `false`; the prefix is evaluated and the
+-  resolution effects are moved to loop exit. Other condition setup effects
+-  fail closed. `<Vec<T> as
+-  Clone>::clone` for machine-int/bool `T` lowers with the synthesized
++  no new textual-IR form is involved.
++
++  The canonical Verus mutable-borrow form has one branch with `true` and
++  `false` result assignments. The false arm resolves one or more borrows.
++  A pure prefix can precede that branch. The adapter evaluates the prefix
++  and applies the false-arm resolutions at loop exit.
++
++  Leading, unconditional `HasResolved` markers also use the ordinary
++  resolution rule. A mutable-reference target must exist before the loop
++  and stay unchanged throughout its setup and body. The effect check
++  compares destination identities and their alias roots. It rejects reference
++  binds, mutable call arguments, returned-reference prophecies, unsupported
++  destinations, and unknown effects. The adapter records the stable snapshot
++  once before the loop.
++
++  Other condition setup effects fail closed. `<Vec<T> as Clone>::clone`
++  for machine-int/bool `T` lowers with the synthesized
+   contract `result == vec` (vstd's per-element `cloned::<T>` collapses to
+   equality for those `T`; the `call_ensures` FnDef encoding behind
+   `cloned` is an SMT artifact this boundary does not carry). Other
+diff --git b/tests/differential/compiler_lab_loop_head_resolution_ok.rs b/tests/differential/compiler_lab_loop_head_resolution_ok.rs
+new file mode 100644
+index 0000000..29d2a6d
+--- /dev/null
++++ b/tests/differential/compiler_lab_loop_head_resolution_ok.rs
+@@ -0,0 +1,20 @@
++// expect: pass
++use vstd::prelude::*;
++verus! {
++#[verifier::loop_isolation(false)]
++fn inspect_after_update(value: &mut u64, count: u64)
++    requires *old(value) <= 100, count <= 8,
++    ensures *final(value) == *old(value) + 1,
++{
++    *value = *value + 1;
++    let mut i: u64 = 0;
++    while i < count
++        invariant i <= count, *value == *old(value) + 1,
++        decreases count - i,
++    {
++        let observed = *value;
++        assert(observed == *old(value) + 1);
++        i = i + 1;
++    }
++}
++}
+diff --git b/tests/differential/compiler_lab_loop_head_resolution_wrong.rs b/tests/differential/compiler_lab_loop_head_resolution_wrong.rs
+new file mode 100644
+index 0000000..ff7fae5
+--- /dev/null
++++ b/tests/differential/compiler_lab_loop_head_resolution_wrong.rs
+@@ -0,0 +1,20 @@
++// expect: fail
++use vstd::prelude::*;
++verus! {
++#[verifier::loop_isolation(false)]
++fn inspect_after_update(value: &mut u64, count: u64)
++    requires *old(value) <= 100, count <= 8,
++    ensures *final(value) == *old(value) + 2,
++{
++    *value = *value + 1;
++    let mut i: u64 = 0;
++    while i < count
++        invariant i <= count, *value == *old(value) + 1,
++        decreases count - i,
++    {
++        let observed = *value;
++        assert(observed == *old(value) + 1);
++        i = i + 1;
++    }
++}
++}

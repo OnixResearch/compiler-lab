@@ -717,6 +717,14 @@ Its first proof attempt normalizes range predicates and conditionals, but preser
 The existing rewrite strategy follows only if that attempt fails.
 The patch preserves theorem statements, hashes, and proof budgets.
 
+The checker also applies a recorded adapter patch and compiles it before identity capture.
+It supports leading, unconditional loop-head reference resolutions only when the reference stays unchanged.
+The effect check rejects alias creation, mutable call arguments, returned-reference prophecies, and unknown effects.
+The existing loop-exit resolution rule remains unchanged.
+
+The adapter build uses the Verus checkout's Rust toolchain and cached Cargo dependencies.
+It runs offline in the checker sandbox.
+
 Conditional prefix equalities use grind patterns, not global simp rewrites.
 Global prefix simplification can block recursive spec equations.
 Lean smoke proofs cover the shared lemmas and their boundary cases.
@@ -774,6 +782,10 @@ The saved Diffy candidate records initial-generation success.
 The baseline passes only when all declared control outcomes match and no checker error occurs.
 It does not mean every candidate has a proof.
 Unresolved proofs remain `unknown`, and unsupported cases remain unaccepted.
+
+The `cell_2_sum` reference now reaches Lean without a condition-setup refusal.
+Pinned Verus passes.
+Lean leaves `candidate.myfun.invariant_preserve_0_1` and `candidate.myfun.invariant_preserve_0_2` unresolved, so its proof status remains `unknown`.
 
 #### Harbor boundary
 
@@ -1247,6 +1259,8 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `repair-generator-isolated` | The restricted launcher reached ExVerus without a provider key. No candidate appeared, and trusted artifact hashes stayed unchanged. |
 | `repair-corpus-verified` | Saved: 1 accepted, 1 unsupported. References: 1 accepted, 2 unsupported. Contract control rejected. Both declared controls matched. |
 | Corpus identity control | A changed source hash stopped the command before proof checks with exit code 2. |
+| `repair-corpus-stable-resolution` | Saved: 1 accepted, 1 unsupported. References: 1 accepted, 1 unknown, 1 unsupported. Contract control rejected, both declared controls matched. |
+| Stable resolution controls | Verus and Lean accepted the valid final-state control and rejected its false counterpart, with unchanged mutable and checked-condition controls. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

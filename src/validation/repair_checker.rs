@@ -200,6 +200,7 @@ impl Checker {
             "lake-manifest.json",
             "lean-toolchain",
             "docs/vcgen.md",
+            "docs/ir.md",
         ] {
             copy_tree(&upstream.join(entry), &root.join(entry))?;
         }
@@ -281,7 +282,25 @@ impl Checker {
                 allowed_lean_axioms: ["propext", "Classical.choice", "Quot.sound"],
             },
         };
-        checker.prepare_proof_strategy(session)?;
+        checker.prepare_source_patches(session)?;
+        let mut adapter_build = checker.command(tools::locate(None, "bash")?);
+        adapter_build.args([
+            "-c",
+            "repository=\"$PWD\"; source scripts/verus_env.sh && rustup run \"$verus_toolchain\" cargo build --release --locked --offline --manifest-path crates/vermilion_direct/Cargo.toml",
+        ]);
+        let mut adapter_build = checker.sandbox.wrap(
+            &adapter_build,
+            &[checker.root.clone(), home.clone(), tmp.clone()],
+            false,
+            true,
+        )?;
+        let output = session.run("repair-adapter-build", &mut adapter_build)?;
+        ensure!(
+            process_passed(&output),
+            "The isolated Vermilion adapter build failed: {}{}",
+            output.stdout,
+            output.stderr
+        );
         let mut build = checker.command(tools::locate(None, "lake")?);
         build.args(["build", "Vermilion.Obligations", "vrml_gen"]);
         let mut build =
@@ -379,31 +398,40 @@ impl Checker {
         Ok(checker)
     }
 
-    fn prepare_proof_strategy(&self, session: &mut Session) -> Result<()> {
+    fn prepare_source_patches(&self, session: &mut Session) -> Result<()> {
         let patch = tools::locate(None, "patch")?;
-        let source = self
-            .root
-            .join(&self.evidence.support.proof_strategy_patch.path);
         let writable = [self.root.clone(), session.root.join("checker-tmp")];
-        let command = |reverse: bool| -> Result<Command> {
-            let mut command = self.command(&patch);
-            command
-                .args(["--forward", "--batch", "-p1", "-F0", "-i"])
-                .arg(&source);
-            if reverse {
-                command.args(["--dry-run", "--reverse"]);
+        for (label, relative) in [
+            (
+                "proof-strategy",
+                &self.evidence.support.proof_strategy_patch.path,
+            ),
+            (
+                "stable-resolution",
+                &self.evidence.support.adapter_patch.path,
+            ),
+        ] {
+            let source = self.root.join(relative);
+            let command = |reverse: bool| -> Result<Command> {
+                let mut command = self.command(&patch);
+                command
+                    .args(["--forward", "--batch", "-p1", "-F0", "-i"])
+                    .arg(&source);
+                if reverse {
+                    command.args(["--dry-run", "--reverse"]);
+                }
+                self.sandbox.wrap(&command, &writable, false, true)
+            };
+            let output = session.run(&format!("repair-{label}-check"), &mut command(true)?)?;
+            if !process_passed(&output) {
+                let output = session.run(&format!("repair-{label}-apply"), &mut command(false)?)?;
+                ensure!(
+                    process_passed(&output),
+                    "The Vermilion {label} patch failed: {}{}",
+                    output.stdout,
+                    output.stderr
+                );
             }
-            self.sandbox.wrap(&command, &writable, false, true)
-        };
-        let output = session.run("repair-proof-strategy-check", &mut command(true)?)?;
-        if !process_passed(&output) {
-            let output = session.run("repair-proof-strategy-apply", &mut command(false)?)?;
-            ensure!(
-                process_passed(&output),
-                "The Vermilion proof strategy patch failed: {}{}",
-                output.stdout,
-                output.stderr
-            );
         }
         Ok(())
     }

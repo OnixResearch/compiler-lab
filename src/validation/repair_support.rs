@@ -10,10 +10,12 @@ const SUPPORT: &str = include_str!("repair_support/Sequence.lean");
 const INTEGER: &str = include_str!("repair_support/Integer.lean");
 const SMOKE: &str = include_str!("repair_support/Smoke.lean");
 const PROOF_STRATEGY: &str = include_str!("repair_support/vermilion-opaque-first.patch");
+const ADAPTER: &str = include_str!("repair_support/vermilion-stable-resolution.patch");
 const SUPPORT_PATH: &str = "lean/Vermilion/RepairSupport.lean";
 const INTEGER_PATH: &str = "lean/Vermilion/RepairInteger.lean";
 const SMOKE_PATH: &str = ".vermilion/repair-support-smoke.lean";
 const PROOF_STRATEGY_PATH: &str = ".vermilion/repair-proof-strategy.patch";
+const ADAPTER_PATH: &str = ".vermilion/repair-stable-resolution.patch";
 const OBLIGATIONS_PATH: &str = "lean/Vermilion/Obligations.lean";
 const IMPORT: &str = "import Vermilion.RepairSupport\n";
 
@@ -32,6 +34,8 @@ pub(super) struct SupportEvidence {
     pub integer_support: SourceEvidence,
     pub proof_strategy_source: &'static str,
     pub proof_strategy_patch: SourceEvidence,
+    pub adapter_source: &'static str,
+    pub adapter_patch: SourceEvidence,
     pub smoke: SourceEvidence,
     pub import_root: SourceEvidence,
     pub upstream_import_root_blake3: String,
@@ -69,6 +73,7 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
     install(&root, SUPPORT_PATH, SUPPORT)?;
     install(&root, SMOKE_PATH, SMOKE)?;
     install(&root, PROOF_STRATEGY_PATH, PROOF_STRATEGY)?;
+    install(&root, ADAPTER_PATH, ADAPTER)?;
     if !obligations.starts_with(IMPORT) {
         fs::write(&obligations_path, format!("{IMPORT}{obligations}"))
             .context("Install the reusable Lean support import")?;
@@ -83,13 +88,15 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
     }
 
     Ok(SupportEvidence {
-        schema: 2,
+        schema: 3,
         source: "src/validation/repair_support/Sequence.lean",
         support: evidence(&root, SUPPORT_PATH)?,
         integer_source: "src/validation/repair_support/Integer.lean",
         integer_support: evidence(&root, INTEGER_PATH)?,
         proof_strategy_source: "src/validation/repair_support/vermilion-opaque-first.patch",
         proof_strategy_patch: evidence(&root, PROOF_STRATEGY_PATH)?,
+        adapter_source: "src/validation/repair_support/vermilion-stable-resolution.patch",
+        adapter_patch: evidence(&root, ADAPTER_PATH)?,
         smoke: evidence(&root, SMOKE_PATH)?,
         import_root: evidence(&root, OBLIGATIONS_PATH)?,
         upstream_import_root_blake3: blake3::hash(upstream_obligations.as_bytes())
