@@ -199,6 +199,7 @@ impl Checker {
             "lakefile.lean",
             "lake-manifest.json",
             "lean-toolchain",
+            "docs/vcgen.md",
         ] {
             copy_tree(&upstream.join(entry), &root.join(entry))?;
         }
@@ -280,6 +281,7 @@ impl Checker {
                 allowed_lean_axioms: ["propext", "Classical.choice", "Quot.sound"],
             },
         };
+        checker.prepare_proof_strategy(session)?;
         let mut build = checker.command(tools::locate(None, "lake")?);
         build.args(["build", "Vermilion.Obligations", "vrml_gen"]);
         let mut build =
@@ -307,7 +309,8 @@ impl Checker {
         let output = session.run("repair-support-smoke", &mut smoke)?;
         ensure!(
             process_passed(&output),
-            "The reusable Lean support proof failed: {}",
+            "The reusable Lean support proof failed: {}{}",
+            output.stdout,
             output.stderr
         );
         let mut cache = checker.command(tools::locate(None, "lake")?);
@@ -374,6 +377,35 @@ impl Checker {
         checker.capture_identity(verifier_root, lynette, sysroot, &lean_root)?;
         session.write("checker.json", &checker.evidence)?;
         Ok(checker)
+    }
+
+    fn prepare_proof_strategy(&self, session: &mut Session) -> Result<()> {
+        let patch = tools::locate(None, "patch")?;
+        let source = self
+            .root
+            .join(&self.evidence.support.proof_strategy_patch.path);
+        let writable = [self.root.clone(), session.root.join("checker-tmp")];
+        let command = |reverse: bool| -> Result<Command> {
+            let mut command = self.command(&patch);
+            command
+                .args(["--forward", "--batch", "-p1", "-F0", "-i"])
+                .arg(&source);
+            if reverse {
+                command.args(["--dry-run", "--reverse"]);
+            }
+            self.sandbox.wrap(&command, &writable, false, true)
+        };
+        let output = session.run("repair-proof-strategy-check", &mut command(true)?)?;
+        if !process_passed(&output) {
+            let output = session.run("repair-proof-strategy-apply", &mut command(false)?)?;
+            ensure!(
+                process_passed(&output),
+                "The Vermilion proof strategy patch failed: {}{}",
+                output.stdout,
+                output.stderr
+            );
+        }
+        Ok(())
     }
 
     pub fn command(&self, program: impl AsRef<OsStr>) -> Command {
@@ -455,7 +487,7 @@ impl Checker {
         }
         for name in [
             "lean", "lake", "rustup", "cargo", "bash", "python3", "find", "grep", "sed", "cat",
-            "head", "tail", "mkdir", "touch", "basename", "dirname", "env",
+            "head", "tail", "mkdir", "touch", "basename", "dirname", "env", "patch",
         ] {
             collect_artifacts(&tools::locate(None, name)?, &mut visited, &mut artifacts)?;
         }

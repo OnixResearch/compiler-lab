@@ -1,0 +1,79 @@
+diff --git a/docs/vcgen.md b/docs/vcgen.md
+index d3739a0..24663f8 100644
+--- a/docs/vcgen.md
++++ b/docs/vcgen.md
+@@ -94,9 +94,12 @@ invariant_break`), the Rust `span`, the `assertId`, and an `origin` string.
+     (x : τ) …                       -- one per binder in Γ_σ
+     (h : P) …                       -- one per hypothesis in H_σ
+     : φ := by
+-  <one interleaved bounded-rw loop for all recursive unfolds,
+-   normalizing ground arithmetic after each rewrite>
+-  vrml [U_nonrecursive, σ.B]        -- unfolds and broadcast hints share the simp set
++  first
++  | vrml []
++  |
++    <one interleaved bounded-rw loop for all recursive unfolds,
++     normalizing ground arithmetic after each rewrite>
++    vrml [U_nonrecursive, σ.B]
+ ```
+ 
+ i.e. logically the closed proposition
+@@ -547,6 +550,11 @@ before the logical VCs that consume them. Any unrepresentable target or
+ dependency cycle must fail closed rather than falling back to an ambient
+ instance.
+ 
++The first attempt normalizes range predicates and conditionals with `vrml []`.
++It keeps spec-function applications and machine clips folded for congruence.
++The ladder retains its context caps and per-rung budgets.
++
++
+ The rendered machine attempt does not alter a sequent. It interleaves bounded
+ recursive rewrites and normalizes ground arithmetic between them; the
+ ladder's collection-aware simp discharger unfolds cardinality definitions
+@@ -614,6 +622,11 @@ reading of Verus's unconstrained off-range semantics. What varies per
+ obligation is which defining equations the machine attempt may use — the
+ `unfolds` set `U = { f | V_σ(f) > 0 }` frozen at emission time:
+ 
++The first attempt separates range normalization from definition rewrites and machine-clip expansion.
++If it fails, the following visibility-controlled strategies apply.
++The theorem statements and statement hashes remain unchanged.
++
++
+ - **non-recursive** `f ∈ U`: its `@[simp]`-style ground equation is handed to
+   `vrml` as `vrml [f, …]`;
+ - **recursive** `f ∈ U` with `V_σ(f) = n`: bounded rewriting — never
+diff --git a/lean/Vermilion/Ir/Render.lean b/lean/Vermilion/Ir/Render.lean
+index 58bcf39..083f926 100644
+--- a/lean/Vermilion/Ir/Render.lean
++++ b/lean/Vermilion/Ir/Render.lean
+@@ -217,6 +217,11 @@ def renderObligation (recursiveNames : Array String)
+     out := out ++
+       s!"\n    ({leanSegment hypothesis.name} : {hypothesis.proposition.renderTop})"
+   out := out ++ s!" :\n    {obligation.goal.renderTop} := by\n"
++  -- Keep folded invariant applications available for congruence.
++  -- The existing ladder retains its context caps and rung budgets.
++  out := out ++ "  first\n"
++  out := out ++ "  | vrml []\n"
++  out := out ++ "  | \n"
+   -- One interleaved loop over ALL recursive unfolds: a mutual chain
+   -- alternates definitions (`is_even 4 → is_odd 3 → …`), which separate
+   -- per-function loops cannot follow. `rw` with a list rewrites with the
+@@ -229,15 +234,15 @@ def renderObligation (recursiveNames : Array String)
+     let rounds := bounded.foldl (fun acc (_, n) => acc + n) 0
+     let alts := String.intercalate " | " ((bounded.map (·.1)).toList.map
+       fun name => s!"(rw [{name}]; try norm_num)")
+-    out := out ++ s!"  iterate {rounds} (try first | {alts})\n"
++    out := out ++ s!"    iterate {rounds} (try first | {alts})\n"
+   -- The `vrml [...]` simp set carries both the revealed spec-fn
+   -- definitions (`unfolds`) and the broadcast-use hint lemmas
+   -- (`obligation.hints`, resolved from the vstd mirror registry).
+   let simpNames := unfolds.toList ++ obligation.hints.toList
+   if simpNames.isEmpty then
+-    out := out ++ "  vrml\n"
++    out := out ++ "    vrml\n"
+   else
+-    out := out ++ s!"  vrml [{String.intercalate ", " simpNames}]\n"
++    out := out ++ s!"    vrml [{String.intercalate ", " simpNames}]\n"
+   out := out ++ s!"-- vrml:end {name}\n"
+   return out
+ 

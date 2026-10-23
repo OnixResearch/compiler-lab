@@ -705,7 +705,19 @@ ExVerus can write only its results, uv cache, and isolated temporary directory. 
 
 `checker.json` binds artifacts, tool versions, environment, proof support, and the assumption policy. Candidate claims bind original source, preserved obligations, checked source, harness, and checker hashes. Normalized VIR fingerprints remain separate.
 
-The checker installs one shared sequence-positivity lemma from existing Vermilion sequence facts. A Lean smoke proof checks the recorded termination goal. Native assumption audits reject `sorryAx` and every axiom outside the policy.
+Shared sequence lemmas cover positivity, prefixes, final elements, and complete prefixes.
+Signed-integer lemmas cover range widening and casts.
+These lemmas reuse Vermilion and Lean libraries.
+
+The checker applies a recorded Vermilion patch inside its private workspace.
+Its first proof attempt normalizes range predicates and conditionals, but preserves folded spec-function applications and machine clips.
+The existing rewrite strategy follows only if that attempt fails.
+The patch preserves theorem statements, hashes, and proof budgets.
+
+Conditional prefix equalities use grind patterns, not global simp rewrites.
+Global prefix simplification can block recursive spec equations.
+Lean smoke proofs cover the shared lemmas and their boundary cases.
+Native assumption audits reject `sorryAx` and every axiom outside the policy.
 
 The host OS, dynamic loader, native tools, and reused semantics remain trust assumptions. Source-level repair acceptance is not a native-binary or compiler-correctness proof.
 
@@ -1174,7 +1186,8 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `repair-exverus` | The external ExVerus invocation started two tasks. The run stopped at the missing `OPENAI_API_KEY` and wrote no candidate. The command failed with exit code 1. |
 | `repair-exverus-codex-complete` | Model: `gpt-5.6-sol` through the omp Codex login, external passes: 2, accepted: 0, rejected: 2, Lean `unknown`: 0. |
 | `verusbench_diffy_brs1` repair candidate | Pinned Verus rejection: ambiguous mutable-reference postconditions, also rejected by the Lean front end. |
-| `verusbench_mbpp_task_id_133` repair candidate | Pinned Verus pass, Lean termination proof did not close: `seq.dropLast.len < seq.len`. |
+| `verusbench_mbpp_task_id_133` initial check | Pinned Verus pass, Lean termination proof did not close: `seq.dropLast.len < seq.len`. |
+| `repair-sum-negatives-accepted` | Accepted: 1, rejected: 0, unknown: 0. Pinned Verus, all 19 Lean obligations, and native assumption audits passed. |
 | `repair-policy-bound` | Six synthetic probes and two ExVerus candidates produced 1 acceptance, 4 contract rejections, 2 unsupported results, and 1 unresolved proof. |
 | `repair-implementation-bound` | Implementation repair passed both provers and native assumption audits with a frozen acceptance harness. |
 | `oracle-witness-smoke` | All 48 runtime kills retain counterexamples, with 49 clause-evaluation witnesses and 31 property-failure witnesses. |

@@ -1,6 +1,6 @@
 import Vermilion.Obligations
 
-open Vermilion
+namespace Vermilion
 
 -- This theorem has the recorded termination context and measure.
 theorem compilerLabDropLastTermination (seq : Vermilion.Seq α)
@@ -8,8 +8,78 @@ theorem compilerLabDropLastTermination (seq : Vermilion.Seq α)
     seq.dropLast.len.toNat < seq.len.toNat := by
   first
   | omega
-  | (simp_all
-     all_goals omega)
+  | simp_all
+
+theorem compilerLabPrefixDrop (seq : Seq α) (index : Int)
+
+    (h_range : inUnsignedRange 64 index) (h_guard : index < seq.len) :
+    seq.subrange 0 index = (seq.subrange 0 (index + 1)).dropLast := by
+  vrml []
+
+theorem compilerLabPrefixLast [Inhabited α] (seq : Seq α) (index : Int)
+
+    (h_range : inUnsignedRange 64 index) (h_guard : index < seq.len) :
+    (seq.subrange 0 (index + 1)).last = seq.index index := by
+  vrml []
+
+theorem compilerLabPrefixExit (seq : Seq α) (index : Int)
+
+    (h_upper : index ≤ seq.len) (h_exit : ¬index < seq.len) :
+    seq.subrange 0 index = seq := by
+  vrml []
+
+theorem compilerLabSignedWiden (value : Int) (h_range : inSignedRange 64 value) :
+    sclip 128 value = value := by
+  vrml []
+
+theorem compilerLabIndexWrap (index : Int) (h_range : inUnsignedRange 64 (index + 1)) :
+    (index + 1) % 18446744073709551616 = index + 1 := by
+  vrml []
+
+section BranchJoin
+
+variable {α : Type} (f : α → Int) (before after : α)
+
+variable (sum result test value : Int)
+
+variable (h_before : f before = sum)
+
+variable (h_step : f after = f before + iteP (test < 0) test 0)
+
+variable (h_value : test < 0 → value = test)
+
+variable (h_range : test < 0 → inSignedRange 64 value)
+
+variable (h_add : test < 0 → inSignedRange 128 (sum + sclip 128 value))
+
+variable (h_then : test < 0 → result = sclip 128 (sum + sclip 128 value))
+
+variable (h_else : ¬test < 0 → result = sum)
+
+include h_before h_step h_value h_range h_add h_then h_else
+
+theorem compilerLabSignedBranchJoin : f after = result := by
+  vrml []
+
+end BranchJoin
+
+example : inSignedRange 0 (-1) ∧ sclip 0 (-1) ≠ -1 := by
+  norm_num [inSignedRange, sclip, iteP]
+
+example : sclip 1 (-1) = -1 ∧ sclip 1 0 = 0 := by
+  norm_num [sclip, iteP]
 
 #print axioms Vermilion.Seq.len_pos_iff_ne_zero
 #print axioms compilerLabDropLastTermination
+#print axioms Vermilion.Seq.dropLast_subrange_zero_succ
+#print axioms Vermilion.Seq.last_subrange_zero_succ
+#print axioms Vermilion.sclip_of_inSignedRange
+#print axioms Vermilion.inSignedRange_mono
+#print axioms compilerLabPrefixDrop
+#print axioms compilerLabPrefixLast
+#print axioms compilerLabPrefixExit
+#print axioms compilerLabSignedWiden
+#print axioms compilerLabIndexWrap
+#print axioms compilerLabSignedBranchJoin
+
+end Vermilion

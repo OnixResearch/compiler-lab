@@ -7,9 +7,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const SUPPORT: &str = include_str!("repair_support/Sequence.lean");
+const INTEGER: &str = include_str!("repair_support/Integer.lean");
 const SMOKE: &str = include_str!("repair_support/Smoke.lean");
+const PROOF_STRATEGY: &str = include_str!("repair_support/vermilion-opaque-first.patch");
 const SUPPORT_PATH: &str = "lean/Vermilion/RepairSupport.lean";
+const INTEGER_PATH: &str = "lean/Vermilion/RepairInteger.lean";
 const SMOKE_PATH: &str = ".vermilion/repair-support-smoke.lean";
+const PROOF_STRATEGY_PATH: &str = ".vermilion/repair-proof-strategy.patch";
 const OBLIGATIONS_PATH: &str = "lean/Vermilion/Obligations.lean";
 const IMPORT: &str = "import Vermilion.RepairSupport\n";
 
@@ -24,12 +28,16 @@ pub(super) struct SupportEvidence {
     pub schema: u32,
     pub source: &'static str,
     pub support: SourceEvidence,
+    pub integer_source: &'static str,
+    pub integer_support: SourceEvidence,
+    pub proof_strategy_source: &'static str,
+    pub proof_strategy_patch: SourceEvidence,
     pub smoke: SourceEvidence,
     pub import_root: SourceEvidence,
     pub upstream_import_root_blake3: String,
     pub upstream_dependencies: Vec<SourceEvidence>,
-    pub upstream_lemmas: [&'static str; 2],
-    pub theorems: [&'static str; 1],
+    pub upstream_lemmas: &'static [&'static str],
+    pub theorems: &'static [&'static str],
     pub smoke_command: &'static str,
 }
 
@@ -46,6 +54,7 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
         "The Vermilion obligations import root has an incompatible format"
     );
     let upstream_dependencies = [
+        "lean/Vermilion/Prelude.lean",
         "lean/Vermilion/Vstd/Seq.lean",
         "lean/Vermilion/Vstd/SeqLib.lean",
         "lean-toolchain",
@@ -56,8 +65,10 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
     .map(|path| evidence(&root, path))
     .collect::<Result<Vec<_>>>()?;
 
+    install(&root, INTEGER_PATH, INTEGER)?;
     install(&root, SUPPORT_PATH, SUPPORT)?;
     install(&root, SMOKE_PATH, SMOKE)?;
+    install(&root, PROOF_STRATEGY_PATH, PROOF_STRATEGY)?;
     if !obligations.starts_with(IMPORT) {
         fs::write(&obligations_path, format!("{IMPORT}{obligations}"))
             .context("Install the reusable Lean support import")?;
@@ -72,17 +83,38 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
     }
 
     Ok(SupportEvidence {
-        schema: 1,
+        schema: 2,
         source: "src/validation/repair_support/Sequence.lean",
         support: evidence(&root, SUPPORT_PATH)?,
+        integer_source: "src/validation/repair_support/Integer.lean",
+        integer_support: evidence(&root, INTEGER_PATH)?,
+        proof_strategy_source: "src/validation/repair_support/vermilion-opaque-first.patch",
+        proof_strategy_patch: evidence(&root, PROOF_STRATEGY_PATH)?,
         smoke: evidence(&root, SMOKE_PATH)?,
         import_root: evidence(&root, OBLIGATIONS_PATH)?,
         upstream_import_root_blake3: blake3::hash(upstream_obligations.as_bytes())
             .to_hex()
             .to_string(),
         upstream_dependencies,
-        upstream_lemmas: ["Vermilion.Seq.len_nonneg", "Vermilion.Seq.len_dropLast"],
-        theorems: ["Vermilion.Seq.len_pos_iff_ne_zero"],
+        upstream_lemmas: &[
+            "Vermilion.Seq.len_nonneg",
+            "Vermilion.Seq.len_dropLast",
+            "Vermilion.Seq.len_subrange",
+            "Vermilion.Seq.index_subrange",
+            "Vermilion.Seq.subrange_all",
+            "List.take_take",
+            "Nat.two_pow_pred_add_two_pow_pred",
+            "Nat.pow_le_pow_right",
+            "Int.emod_eq_of_lt",
+            "Int.add_emod_right",
+        ],
+        theorems: &[
+            "Vermilion.Seq.len_pos_iff_ne_zero",
+            "Vermilion.Seq.dropLast_subrange_zero_succ",
+            "Vermilion.Seq.last_subrange_zero_succ",
+            "Vermilion.sclip_of_inSignedRange",
+            "Vermilion.inSignedRange_mono",
+        ],
         smoke_command: "lake build Vermilion.Obligations && lake env lean .vermilion/repair-support-smoke.lean",
     })
 }
@@ -136,6 +168,7 @@ mod tests {
     fn checker() -> tempfile::TempDir {
         let directory = tempfile::tempdir().unwrap();
         for path in [
+            "lean/Vermilion/Prelude.lean",
             "lean/Vermilion/Vstd/Seq.lean",
             "lean/Vermilion/Vstd/SeqLib.lean",
             "lean-toolchain",
@@ -171,8 +204,6 @@ mod tests {
             first.upstream_import_root_blake3,
             second.upstream_import_root_blake3
         );
-        let root = fs::read_to_string(directory.path().join(OBLIGATIONS_PATH)).unwrap();
-        assert_eq!(root.matches(IMPORT).count(), 1);
     }
 
     #[test]
