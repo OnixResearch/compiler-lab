@@ -12,6 +12,7 @@ pub mod oracle_matrix;
 pub mod pipeline;
 pub mod provenance;
 pub mod regression;
+pub mod repair;
 pub mod revisions;
 pub mod snapshots;
 pub mod source_fuzz;
@@ -65,6 +66,8 @@ pub enum Checks {
     Provenance(provenance::Options),
     /// Ask runtime, Verus, and Lean about each generated mutant.
     OracleMatrix(oracle_matrix::Options),
+    /// Run external proof repair and recheck each candidate.
+    Repair(repair::Options),
     /// Check memory validity before native compiler comparisons.
     Memory(memory::Options),
     /// Compile and execute an explicit target through a named runner.
@@ -87,6 +90,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Ecosystem(options) => ecosystem::run(options),
         Checks::Provenance(options) => provenance::run(options),
         Checks::OracleMatrix(options) => oracle_matrix::run(options),
+        Checks::Repair(options) => repair::run(options),
         Checks::Memory(options) => memory::run(options),
         Checks::Target(options) => target::run(options),
     }

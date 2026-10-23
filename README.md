@@ -213,6 +213,7 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `ecosystem` | Drive Vermilion verdicts, verus-spec-check harnesses, or a Verus corpus. |
 | `provenance` | Record per-function VIR and LLBC fingerprints. Attribute drift to one front end. |
 | `oracle-matrix` | Ask runtime, Verus, and Lean about each generated mutant. |
+| `repair` | Run external proof repair and recheck each candidate. |
 
 A missing optional tool produces `unavailable`. The command does not use a substitute tool. An `unverified` result does not establish a compiler defect.
 
@@ -602,6 +603,44 @@ Each mutant receives one runtime outcome and two prover verdicts:
 `both-accept` names a surviving mutant that both provers accept. The report marks a runtime kill that both provers accept as `proof-blind-spot`. A cross-version column records a second Verus binary. The summary counts each row where the two Verus verdicts differ.
 
 The Lean lane needs Lean 4.33, Lake, and the built Vermilion checkout. Put `~/.elan/bin` and `~/.cargo/bin` on `PATH`. The Vermilion build uses about 8 GiB on disk. Pass `--rust-toolchain` when the pinned checkout uses another Rust version.
+
+### External proof repair
+
+`repair` drives ExVerus as a separate program. It does not generate proofs itself. ExVerus runs its counterexample-guided repair. The command then checks every new repaired file with a pinned Verus binary and the Vermilion Lean runner.
+
+```sh
+./target/debug/compiler-lab validate repair \
+  --out runs/repair --timeout-ms 3600000 \
+  run --exverus-root path/to/exverus \
+  --rust-verify path/to/exverus/.verus-checkout/source/target-verus/release/rust_verify \
+  --vermilion-root path/to/vermilion \
+  --model gpt-4o --source CLEANED_VB --debug
+```
+
+ExVerus needs its own setup. Follow the ExVerus README. Install `uv`, initialize the submodule, source `setup.sh`, and set an LLM provider key. Run `uv run vinv check --strict` first. The command inherits this environment. Add `uv` to `PATH` or pass `--uv path/to/uv`.
+
+The command accepts a candidate only under three conditions:
+
+| Condition | Evidence |
+| --- | --- |
+| ExVerus passed | `verification_status` is `verification_pass`. |
+| Pinned Verus passed | `rust_verify` exits with code zero. |
+| Lean passed | `scripts/run_example.sh --lib M1Pipeline` exits with code zero. |
+
+A Lean `unknown` is a rejection. Lean automation did not close every goal. The report keeps the external status, both independent verdicts, the candidate path, and one diagnostic line.
+
+The command considers only repair status files written after it started. ExVerus caches old results. The command needs `rustup` and `lake` on `PATH`. Use `--verus-z3` when the Verus installation has no sibling Z3 binary.
+
+To recheck an existing ExVerus run, skip the external program:
+
+```sh
+./target/debug/compiler-lab validate repair \
+  --out runs/repair-recheck --timeout-ms 180000 \
+  recheck --results-dir path/to/exverus/results/pipeline_debug/gpt-4o/CLEANED_VB \
+  --rust-verify path/to/rust_verify --vermilion-root path/to/vermilion
+```
+
+A missing ExVerus checkout, `uv`, Verus binary, Vermilion checkout, `rustup`, or `lake` produces `unavailable` with exit code 1. The command writes the exact missing item.
 
 ### Tool identities
 
@@ -1026,6 +1065,9 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `oracle-matrix` | All 51 generated mutants ran. Runtime killed 48 and survived 3. |
 | Oracle verdicts | Verus rejected 48 mutants. It accepted 3 mutants. Lean closed 2 obligations and left 49 goals as `unknown`. |
 | Cross Verus | Verus 0.2026.07.12 and the pinned 0.2026.07.20 fork agreed on every mutant. |
+| `repair-unavailable` | A missing ExVerus checkout and missing `uv` produced `unavailable` with exit code 1. |
+| `repair-recheck` | A synthetic ExVerus pass record around a known passing candidate was accepted. Verus and Lean both passed. |
+| `repair-reject` | A synthetic ExVerus pass record around a known failing candidate was rejected. Verus failed and Lean left a goal open. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 
