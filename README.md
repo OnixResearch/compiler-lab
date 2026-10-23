@@ -634,6 +634,7 @@ cargo build --manifest-path \
 
 export PATH="$PWD/../verus-2025/verus-arm64-macos:$HOME/.local/bin:$PATH"
 export VERUS_PATH="$PWD/../verus-2025/verus-arm64-macos/verus"
+export VERUS_ROOT="$PWD/../verus-2025/verus-arm64-macos"
 export LYNETTE_PATH="$PWD/verus-proof-synthesis/utils/lynette/source/target/debug/lynette"
 export OPENAI_API_KEY=...
 source ./setup.sh
@@ -641,6 +642,10 @@ uv run vinv check --strict
 ```
 
 The Verus directory must be on `PATH`. ExVerus finds `verus` with `shutil.which`. A bare `VERUS_PATH` is not sufficient. The command inherits this environment. Add `uv` to `PATH` or pass `--uv path/to/uv`.
+
+Set `VERUS_ROOT` to the external tool's Verus release. Another root can select an incompatible `vstd` library.
+
+An API key and an omp Codex OAuth credential are not interchangeable. The Codex smoke run used a temporary local Chat Completions adapter and `AUTOVERUS_CONFIG_FILE`. That adapter sent requests to the Codex subscription endpoint, not `api.openai.com`.
 
 The command accepts a candidate only under three conditions:
 
@@ -1092,6 +1097,9 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `repair-recheck` | A synthetic ExVerus pass record around a known passing candidate was accepted. Verus and Lean both passed. |
 | `repair-reject` | A synthetic ExVerus pass record around a known failing candidate was rejected. Verus failed and Lean left a goal open. |
 | `repair-exverus` | The external ExVerus invocation started two tasks. The run stopped at the missing `OPENAI_API_KEY` and wrote no candidate. The command failed with exit code 1. |
+| `repair-exverus-codex-complete` | Model: `gpt-5.6-sol` through the omp Codex login, external passes: 2, accepted: 0, rejected: 2, Lean `unknown`: 0. |
+| `verusbench_diffy_brs1` repair candidate | Pinned Verus rejection: ambiguous mutable-reference postconditions, also rejected by the Lean front end. |
+| `verusbench_mbpp_task_id_133` repair candidate | Pinned Verus pass, Lean termination proof did not close: `seq.dropLast.len < seq.len`. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 
