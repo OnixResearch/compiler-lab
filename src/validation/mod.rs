@@ -1,5 +1,6 @@
 //! Compiler checks with explicit identities and bounded child processes.
 
+pub mod binary_proof;
 pub mod conformance;
 pub mod corpus;
 pub mod daemon;
@@ -13,6 +14,10 @@ pub mod pipeline;
 pub mod provenance;
 pub mod regression;
 pub mod repair;
+mod repair_audit;
+mod repair_checker;
+mod repair_contract;
+mod repair_support;
 pub mod revisions;
 pub mod snapshots;
 pub mod source_fuzz;
@@ -68,6 +73,8 @@ pub enum Checks {
     OracleMatrix(oracle_matrix::Options),
     /// Run external proof repair and recheck each candidate.
     Repair(repair::Options),
+    /// Check a pinned static RISC-V binary with the upstream Rocq kernel.
+    BinaryProof(binary_proof::Options),
     /// Check memory validity before native compiler comparisons.
     Memory(memory::Options),
     /// Compile and execute an explicit target through a named runner.
@@ -91,6 +98,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Provenance(options) => provenance::run(options),
         Checks::OracleMatrix(options) => oracle_matrix::run(options),
         Checks::Repair(options) => repair::run(options),
+        Checks::BinaryProof(options) => binary_proof::run(options),
         Checks::Memory(options) => memory::run(options),
         Checks::Target(options) => target::run(options),
     }

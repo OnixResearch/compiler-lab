@@ -602,11 +602,46 @@ Each mutant receives one runtime outcome and two prover verdicts:
 
 `both-accept` names a surviving mutant that both provers accept. The report marks a runtime kill that both provers accept as `proof-blind-spot`. A cross-version column records a second Verus binary. The summary counts each row where the two Verus verdicts differ.
 
+`runtime-evidence.json` retains concrete inputs, clause-evaluation witnesses, property failures, and the upstream runner's counterexample. Each record binds its contract, source, dependencies, executable, and tool identities. Missing evidence remains explicit.
+
+Replay one recorded witness:
+
+```sh
+./target/debug/compiler-lab validate oracle-matrix \
+  --out runs/oracle-replay --timeout-ms 180000 \
+  --replay runs/oracle-matrix/runtime-evidence.json \
+  --witness witness-identity
+```
+
+Replace `witness-identity` with a recorded identity. Retain the runtime project and its executable. Replay repeats the deterministic proptest ChaCha prefix and checks the exact input, attempt, property event, and outcome.
+
+Property reach means clause evaluation. Implication engagement remains unmeasured. A surviving mutant does not establish the property.
+
+
 The Lean lane needs Lean 4.33, Lake, and the built Vermilion checkout. Put `~/.elan/bin` and `~/.cargo/bin` on `PATH`. The Vermilion build uses about 8 GiB on disk. Pass `--rust-toolchain` when the pinned checkout uses another Rust version.
 
 ### External proof repair
 
 `repair` drives ExVerus as a separate program. It does not generate proofs itself. ExVerus runs its counterexample-guided repair. The command then checks every new repaired file with a pinned Verus binary and the Vermilion Lean runner.
+
+Use `--originals` to supply a caller-owned manifest. Paths are relative to that manifest. Each task names its original source and an optional acceptance harness:
+
+```json
+{
+  "schema": 1,
+  "tasks": {
+    "task-name": {
+      "source": "original.rs",
+      "harness": "acceptance.rs"
+    }
+  }
+}
+```
+
+Proof-only repair is the default. The checker freezes contracts, specification definitions, original assertions, and caller harnesses before ExVerus starts. The upstream Lynette parser compares executable code.
+
+Use `--allow-implementation-repair` to change executable code with a frozen harness. Contracts, specification definitions, and original assertions must remain unchanged. The checker freezes each original assertion's scope and previous statements. It verifies the candidate with the original harness.
+
 
 ```sh
 ./target/debug/compiler-lab validate repair \
@@ -614,6 +649,7 @@ The Lean lane needs Lean 4.33, Lake, and the built Vermilion checkout. Put `~/.e
   run --exverus-root path/to/exverus \
   --rust-verify path/to/exverus/.verus-checkout/source/target-verus/release/rust_verify \
   --vermilion-root path/to/vermilion \
+  --originals original-tasks.json \
   --model gpt-4o --source CLEANED_VB --debug
 ```
 
@@ -647,17 +683,32 @@ Set `VERUS_ROOT` to the external tool's Verus release. Another root can select a
 
 An API key and an omp Codex OAuth credential are not interchangeable. The Codex smoke run used a temporary local Chat Completions adapter and `AUTOVERUS_CONFIG_FILE`. That adapter sent requests to the Codex subscription endpoint, not `api.openai.com`.
 
-The command accepts a candidate only under three conditions:
+The command accepts a candidate only with all six checks:
 
-| Condition | Evidence |
+| Check | Evidence |
 | --- | --- |
-| ExVerus passed | `verification_status` is `verification_pass`. |
-| Pinned Verus passed | `rust_verify` exits with code zero. |
-| Lean passed | `scripts/run_example.sh --lib M1Pipeline` exits with code zero. |
+| Frozen obligations | Original contracts, specification definitions, assertions, and harnesses remain intact. |
+| Executable policy | Lynette accepts proof-only edits, or the caller selects implementation repair with a frozen harness. |
+| External result | ExVerus reports `verification_pass`. |
+| Native Verus | The pinned `rust_verify` accepts the candidate with `--no-cheating`. |
+| Lean proof | The Vermilion runner closes every obligation. |
+| Assumption audit | Lean compiles generated modules and audits each theorem against `propext`, `Classical.choice`, and `Quot.sound`. |
 
-A Lean `unknown` is a rejection. Lean automation did not close every goal. The report keeps the external status, both independent verdicts, the candidate path, and one diagnostic line.
+An unresolved goal produces `unknown`, not a counterexample. The report separates contract rejection, unsupported constructs, checker errors, and accepted proofs. No unresolved proof receives acceptance.
 
 The command considers only repair status files written after it started. ExVerus caches old results. The command needs `rustup` and `lake` on `PATH`. Use `--verus-z3` when the Verus installation has no sibling Z3 binary.
+
+The checker copies source, scripts, and local build products into a private workspace. An OS sandbox blocks network access and writes outside the candidate case. Shared dependencies remain read-only.
+
+ExVerus can write only its results, uv cache, and isolated temporary directory. The launcher uses `uv run --no-sync` to keep its existing environment read-only.
+
+
+`checker.json` binds artifacts, tool versions, environment, proof support, and the assumption policy. Candidate claims bind original source, preserved obligations, checked source, harness, and checker hashes. Normalized VIR fingerprints remain separate.
+
+The checker installs one shared sequence-positivity lemma from existing Vermilion sequence facts. A Lean smoke proof checks the recorded termination goal. Native assumption audits reject `sorryAx` and every axiom outside the policy.
+
+The host OS, dynamic loader, native tools, and reused semantics remain trust assumptions. Source-level repair acceptance is not a native-binary or compiler-correctness proof.
+
 
 To recheck an existing ExVerus run, skip the external program:
 
@@ -665,10 +716,34 @@ To recheck an existing ExVerus run, skip the external program:
 ./target/debug/compiler-lab validate repair \
   --out runs/repair-recheck --timeout-ms 180000 \
   recheck --results-dir path/to/exverus/results/pipeline_debug/gpt-4o/CLEANED_VB \
-  --rust-verify path/to/rust_verify --vermilion-root path/to/vermilion
+  --rust-verify path/to/rust_verify --vermilion-root path/to/vermilion \
+  --originals original-tasks.json --lynette path/to/lynette
 ```
 
 A missing ExVerus checkout, `uv`, Verus binary, Vermilion checkout, `rustup`, or `lake` produces `unavailable` with exit code 1. The command writes the exact missing item.
+
+### Static RISC-V binary proof
+
+`binary-proof` checks the upstream static `exit0` control through existing Rocq and Linux Process Semantics tools. It defines no instruction semantics.
+
+```sh
+container image pull --platform linux/amd64 \
+  ghcr.io/theorem-labs/oss-fuzz-theorems-checker@sha256:cc9ae43a9f4b0dd59d7c8d30727d36e039bfe72a2a9f9c4a99c68e413037e902
+
+./target/debug/compiler-lab validate binary-proof \
+  --out runs/binary-proof --fetch \
+  --runtime container --runtime-bin path/to/container \
+  --timeout-ms 360000 --min-free-mib 128
+```
+
+Docker and an explicit checker command are alternative runtime routes. Use `--proofs-root` to reuse the pinned source bundle without a fetch. Use `--binary` to check a local copy against the pinned ELF hash.
+
+The checker runs without network access in a digest-pinned image. It checks the exact theorem through upstream `oft.check.check_proof`, then executes upstream positive and negative proof controls.
+
+The report binds the binary, statement, source bundle, build configuration, checker image, model commit, PyYAML dependency, and actual assumptions. A changed binary or statement receives rejection.
+
+The theorem establishes termination in LPS under its launch, input, memory, and environment premises. Every execution exits with status 0 or 2. This is not a compiler-correctness proof.
+
 
 ### Tool identities
 
@@ -1006,11 +1081,11 @@ cargo test --locked --offline
 cargo clippy --locked --offline --all-targets -- -D warnings
 ```
 
-`runs/` preserves current smoke evidence and results from earlier source revisions:
+`runs/` preserves current smoke evidence and results from earlier source revisions. Older repair entries use schema 1. Current repair checks use schema 2 with frozen obligations and native assumption audits:
 
 | Check | Observed result |
 | --- | --- |
-| Unit tests | 132 library tests and 62 CLI tests passed. The earlier 125-test suite passed on macOS AArch64. |
+| Unit tests | 182 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
 | `smoke-core` | 16 cases passed across six reference and candidate modes |
 | `smoke-both` | rustd verified eight cases. ra-jit verified seven cases. Its cold Cargo build remained unverified. |
 | `boundary-replay` | Maximum seed and 256-step case passed |
@@ -1100,12 +1175,24 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `repair-exverus-codex-complete` | Model: `gpt-5.6-sol` through the omp Codex login, external passes: 2, accepted: 0, rejected: 2, Lean `unknown`: 0. |
 | `verusbench_diffy_brs1` repair candidate | Pinned Verus rejection: ambiguous mutable-reference postconditions, also rejected by the Lean front end. |
 | `verusbench_mbpp_task_id_133` repair candidate | Pinned Verus pass, Lean termination proof did not close: `seq.dropLast.len < seq.len`. |
+| `repair-policy-bound` | Six synthetic probes and two ExVerus candidates produced 1 acceptance, 4 contract rejections, 2 unsupported results, and 1 unresolved proof. |
+| `repair-implementation-bound` | Implementation repair passed both provers and native assumption audits with a frozen acceptance harness. |
+| `oracle-witness-smoke` | All 48 runtime kills retain counterexamples, with 49 clause-evaluation witnesses and 31 property-failure witnesses. |
+| `oracle-property-final` | Replay reproduced the exact failed input, property event, runtime kill, and clause evaluation. |
+| `binary-proof-final` | The pinned RISC-V ELF passed Rocq, with 4 positive controls and 5 negative controls. |
+| `binary-proof-changed-elf` | A different ELF failed its pinned hash check before any kernel invocation. |
+| Shared termination support | The recorded sequence termination goal passed with the shared positivity lemma and only the allowed Lean assumptions. |
+| `repair-generator-isolated` | The restricted launcher reached ExVerus without a provider key. No candidate appeared, and trusted artifact hashes stayed unchanged. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 
 Native execution covers the host ISA only. The generated case language contains scalar integer operations, branches, and bounded loops. Generated-case campaigns do not accept arbitrary CLIF or Rust source. The self-test accepts this tool's source checkout. This tool does not reproduce the complete CLIR research framework.
 
 ## Sources
+
+- [Formal verification article](https://www.anthropic.com/research/formal-verification): Fixed claims, external proof generation, independent checks, and proof-library reuse.
+- [OSS Verify proofs](https://github.com/theorem-labs/oss-verify-proofs): Exact binary statements, Rocq proofs, checker controls, and trust assumptions.
+- [Linux Process Semantics](https://github.com/theorem-labs/rocq-linux-process-semantics): The reused RISC-V Linux process model.
 
 - [CLIR paper](https://arxiv.org/html/2606.26977): SSA structure, live data dependencies, and differential compiler tests.
 - [Cranelift](https://cranelift.dev/): IR construction, interpretation, and native compilation.

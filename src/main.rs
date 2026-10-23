@@ -35,7 +35,7 @@ enum Commands {
     /// Check compiler state, Rust semantics, diagnostics, memory, and targets.
     Validate {
         #[command(subcommand)]
-        check: compiler_lab::validation::Checks,
+        check: Box<compiler_lab::validation::Checks>,
     },
     /// Generate a reproducible Rust, CLIF, and Wasm case bundle.
     Generate {
@@ -298,7 +298,7 @@ fn selected_backends(candidates: Vec<RustCandidate>) -> (Vec<RustBackend>, Vec<R
 
 fn execute(cli: Cli) -> Result<bool> {
     match cli.command {
-        Commands::Validate { check } => compiler_lab::validation::execute(check),
+        Commands::Validate { check } => compiler_lab::validation::execute(*check),
         Commands::TargetWasmWorker { module } => {
             compiler_lab::validation::target::wasm_worker(&module)?;
             Ok(true)

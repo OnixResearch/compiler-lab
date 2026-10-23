@@ -66,6 +66,16 @@
 - Run ExVerus as an external proof repair program.
 - Recheck every new ExVerus candidate with pinned Verus and Lean.
 - Reject a candidate when Lean automation leaves a goal open.
+- Freeze caller-owned contracts, specification definitions, assertion contexts, and acceptance harnesses before proof repair.
+- Reject executable changes without explicit implementation repair and a frozen harness.
+- Isolate proof checks with OS write restrictions, network isolation, and native Verus trust controls.
+- Restrict ExVerus writes to results, cache, and isolated temporary storage without project environment changes.
+- Audit every generated Lean theorem against the native axiom policy.
+- Bind repair claims to exact sources, obligations, tools, libraries, environment, and assumptions.
+- Retain runtime clause witnesses and concrete mutant counterexamples with identity-checked replay.
+- Separate unresolved proof obligations from runtime counterexamples.
+- Reuse upstream sequence facts for shared termination proof support.
+- Check a pinned static RISC-V binary through the upstream Rocq and LPS checker and proof controls.
 - Reach 191 of 191 verdict parity with 93 of 93 failure spans.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.
 - Add a `validate` command family for compiler state, semantics, diagnostics, memory, and targets.

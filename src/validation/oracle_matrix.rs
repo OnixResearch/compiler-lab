@@ -4,6 +4,10 @@
 //! its generated runners. Verus supplies the SMT verdict. Vermilion
 //! supplies the Lean verdict.
 
+mod instrument;
+mod replay;
+mod witness;
+
 use super::{CommonOptions, Outcome, Session, process_passed, tools};
 use anyhow::{Context, Result, ensure};
 use clap::Args;
@@ -19,11 +23,17 @@ pub struct Options {
     #[command(flatten)]
     pub common: CommonOptions,
     /// Cargo project with `#[vcheck_cov_mutate]` functions.
-    #[arg(long)]
-    pub spec_project: PathBuf,
+    #[arg(long, required_unless_present = "replay")]
+    pub spec_project: Option<PathBuf>,
     /// Vermilion checkout.
-    #[arg(long)]
-    pub vermilion_root: PathBuf,
+    #[arg(long, required_unless_present = "replay")]
+    pub vermilion_root: Option<PathBuf>,
+    /// Runtime evidence artifact for exact witness replay.
+    #[arg(long, requires = "witness")]
+    pub replay: Option<PathBuf>,
+    /// Witness identity from the runtime evidence artifact.
+    #[arg(long, requires = "replay")]
+    pub witness: Option<String>,
     /// Source relative to the spec project.
     #[arg(long, default_value = "src/lib.rs")]
     pub source: PathBuf,
@@ -51,6 +61,7 @@ struct Report {
     spec_project: String,
     vermilion_root: String,
     expansion_blake3: String,
+    runtime_evidence: String,
     summary: Summary,
     mutants: Vec<Row>,
 }
@@ -76,6 +87,7 @@ struct Row {
     function: String,
     mutant: u32,
     runtime: String,
+    runtime_evidence: witness::Runtime,
     verus: String,
     lean: String,
     cross_verus: Option<String>,
@@ -86,6 +98,19 @@ struct Row {
 
 pub fn run(options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
+    if let Some(path) = &options.replay {
+        return replay::run(&mut session, &options, path);
+    }
+    let project = options
+        .spec_project
+        .as_deref()
+        .context("The matrix requires a spec project")?
+        .canonicalize()?;
+    let vermilion = options
+        .vermilion_root
+        .as_deref()
+        .context("The matrix requires a Vermilion checkout")?
+        .canonicalize()?;
     session.write(
         "request.json",
         &serde_json::json!({
@@ -97,15 +122,16 @@ pub fn run(options: Options) -> Result<bool> {
     )?;
     let cargo = tools::locate(None, &options.cargo).context("Locate Cargo")?;
     let rustup = tools::locate(None, "rustup").context("Locate rustup")?;
-    let source_path = options.spec_project.join(&options.source);
+    let source_path = project.join(&options.source);
     let source = fs::read_to_string(&source_path)
         .with_context(|| format!("Read {}", source_path.display()))?;
-    validate_vermilion(&options.vermilion_root)?;
-    let expansion = expansion(&mut session, &options.spec_project, &cargo)?;
+    validate_vermilion(&vermilion)?;
+    let expansion = expansion(&mut session, &project, &cargo)?;
     let sysroot = rust_sysroot(&mut session, &rustup, &options.rust_toolchain)?;
     let runtime = runtime_outcomes(
         &mut session,
-        &options.spec_project,
+        &project,
+        &options.source,
         &source,
         &expansion,
         &cargo,
@@ -135,7 +161,7 @@ pub fn run(options: Options) -> Result<bool> {
         fs::create_dir_all(&case)?;
         let file = format!("matrix_{function}_{index}.rs");
         fs::write(case.join(&file), &mutant_source)?;
-        let checkout = options.vermilion_root.join(".verus-checkout");
+        let checkout = vermilion.join(".verus-checkout");
         let release = checkout.join("source/target-verus/release");
         let (verus, verus_detail) = verus_verdict(
             &mut session,
@@ -165,22 +191,30 @@ pub fn run(options: Options) -> Result<bool> {
         };
         let (lean, lean_detail) = lean_verdict(
             &mut session,
-            &options.vermilion_root,
+            &vermilion,
             &case,
             &file,
             &options.lake_lib,
             &function,
             index,
         )?;
-        let runtime = runtime
+        let runtime_evidence = runtime
             .get(&(function.clone(), index))
             .cloned()
-            .unwrap_or_else(|| "inconclusive".to_owned());
-        let (verdict_class, observation) = classify(&runtime, &verus, &lean);
+            .context("The runtime evidence has no mutant row")?;
+        let runtime = runtime_evidence.outcome.clone();
+        let checked_runtime =
+            if runtime == "killed" && runtime_evidence.distinguishing_input.is_none() {
+                "inconclusive"
+            } else {
+                &runtime
+            };
+        let (verdict_class, observation) = classify(checked_runtime, &verus, &lean);
         rows.push(Row {
             function,
             mutant: index,
             runtime,
+            runtime_evidence,
             verus,
             lean,
             cross_verus,
@@ -191,11 +225,12 @@ pub fn run(options: Options) -> Result<bool> {
     }
     let summary = summarize(&rows);
     let report = Report {
-        schema: 1,
+        schema: 2,
         outcome: Outcome::Pass,
-        spec_project: options.spec_project.display().to_string(),
-        vermilion_root: options.vermilion_root.display().to_string(),
+        spec_project: project.display().to_string(),
+        vermilion_root: vermilion.display().to_string(),
         expansion_blake3: blake3::hash(expansion.as_bytes()).to_hex().to_string(),
+        runtime_evidence: "runtime-evidence.json".into(),
         summary,
         mutants: rows,
     };
@@ -204,9 +239,10 @@ pub fn run(options: Options) -> Result<bool> {
         .context("Write the matrix summary")?;
     session.finish(
         &serde_json::json!({
-            "schema": 1,
+            "schema": 2,
             "outcome": Outcome::Pass,
             "matrix": "matrix.json",
+            "runtime_evidence": "runtime-evidence.json",
             "summary": report.summary,
         }),
         true,
@@ -338,10 +374,11 @@ fn rust_sysroot(session: &mut Session, rustup: &Path, toolchain: &str) -> Result
 fn runtime_outcomes(
     session: &mut Session,
     project: &Path,
+    source_path: &Path,
     source: &str,
     expansion: &str,
     cargo: &Path,
-) -> Result<BTreeMap<(String, u32), String>> {
+) -> Result<BTreeMap<(String, u32), witness::Runtime>> {
     let copy = session.root.join("runtime-project");
     fs::create_dir_all(copy.join("src"))?;
     let manifest = fs::read_to_string(project.join("Cargo.toml"))?;
@@ -360,53 +397,43 @@ fn runtime_outcomes(
         copy.join("Cargo.toml"),
         toml::to_string_pretty(&manifest).context("Encode the Cargo manifest")?,
     )?;
+    if project.join("Cargo.lock").is_file() {
+        fs::copy(project.join("Cargo.lock"), copy.join("Cargo.lock"))?;
+    }
     let stripped = source
         .lines()
         .filter(|line| !line.trim_start().starts_with("#[vcheck"))
         .collect::<Vec<_>>()
         .join("\n");
     let runners = runner_names(expansion)?;
+    let instrumented = instrument::expand(expansion)?;
+    let emitted = &instrumented.source;
     let mut tests = String::new();
     for (function, index) in runners.keys() {
         tests.push_str(&format!(
-            "\n    #[test]\n    fn __matrix_probe_{}_{}() {{\n        let outcome = __vcheck_mutant_run_{}_{}();\n        let text = match outcome {{\n            ::verus_spec_check::cov_mutate::MutantOutcome::Killed => \"killed\",\n            ::verus_spec_check::cov_mutate::MutantOutcome::Survived => \"survived\",\n            ::verus_spec_check::cov_mutate::MutantOutcome::Inconclusive => \"inconclusive\",\n        }};\n        println!(\"MATRIX\\t{}\\t{}\\t{{}}\", text);\n    }}\n",
+            "\n    #[test]\n    fn __matrix_probe_{}_{}__case() {{\n        let outcome = __vcheck_mutant_run_{}_{}();\n        let text = match outcome {{\n            ::verus_spec_check::cov_mutate::MutantOutcome::Killed => \"killed\",\n            ::verus_spec_check::cov_mutate::MutantOutcome::Survived => \"survived\",\n            ::verus_spec_check::cov_mutate::MutantOutcome::Inconclusive => \"inconclusive\",\n        }};\n        println!(\"MATRIX\\t{}\\t{}\\t{{}}\", text);\n    }}\n",
             function, index, index, function, function, index
         ));
     }
-    let close = expansion
+    let close = emitted
         .rfind('}')
         .context("The expansion module is unclosed")?;
-    let mut runtime_source = String::with_capacity(source.len() + expansion.len() + tests.len());
+    let mut runtime_source = String::with_capacity(source.len() + emitted.len() + tests.len());
     runtime_source.push_str(&stripped);
     runtime_source.push('\n');
-    runtime_source.push_str(&expansion[..close]);
+    runtime_source.push_str(&emitted[..close]);
     runtime_source.push_str(&tests);
-    runtime_source.push_str(&expansion[close..]);
+    runtime_source.push_str(&emitted[close..]);
     fs::write(copy.join("src/lib.rs"), runtime_source)?;
-    let mut command = Command::new(cargo);
-    command
-        .current_dir(&copy)
-        .args(["test", "--lib", "__matrix_probe", "--", "--nocapture"]);
-    let output = session.run("matrix-runtime", &mut command)?;
-    ensure!(
-        process_passed(&output),
-        "The runtime mutant probes failed: {}",
-        first_line(&output.stderr)
-    );
-    let mut outcomes = BTreeMap::new();
-    for line in output.stdout.lines() {
-        let fields = line.split('\t').collect::<Vec<_>>();
-        if fields.len() != 4 || fields[0] != "MATRIX" {
-            continue;
-        }
-        let index = fields[2].parse::<u32>().context("Parse a mutant index")?;
-        outcomes.insert((fields[1].to_owned(), index), fields[3].to_owned());
-    }
-    ensure!(
-        !outcomes.is_empty(),
-        "The runtime probes reported no mutants"
-    );
-    Ok(outcomes)
+    replay::capture(
+        session,
+        project,
+        source_path,
+        source,
+        expansion,
+        instrumented.properties,
+        cargo,
+    )
 }
 
 fn absolute_paths(value: &toml::Value, root: &Path) -> toml::Value {
@@ -707,6 +734,55 @@ fn render(report: &Report) -> String {
             row.verdict_class,
             row.observation
         );
+    }
+    let _ = writeln!(text, "\n## Runtime witnesses\n");
+    let _ = writeln!(
+        text,
+        "Property reach means clause evaluation. Implication engagement is not measured."
+    );
+    let _ = writeln!(
+        text,
+        "A survived mutant is not proof. A killed label without a counterexample is not evidence of a proof blind spot."
+    );
+    let _ = writeln!(
+        text,
+        "Use `runtime-evidence.json` with `--replay` and `--witness`. Keep `runtime-project` and the source checkout unchanged.\n"
+    );
+    let _ = writeln!(
+        text,
+        "| Function | Mutant | Ensures clause | Reached | Witness identity |"
+    );
+    let _ = writeln!(text, "| --- | --- | --- | --- | --- |");
+    for row in &report.mutants {
+        for property in &row.runtime_evidence.properties {
+            let witness = property.evaluation_witness.as_ref();
+            let _ = writeln!(
+                text,
+                "| {} | {} | {} | {} | {} |",
+                row.function,
+                row.mutant,
+                property.index,
+                if witness.is_some() {
+                    "yes"
+                } else {
+                    "no evidence"
+                },
+                witness
+                    .map(|witness| witness.identity.as_str())
+                    .unwrap_or("none")
+            );
+        }
+        if let Some(witness) = &row.runtime_evidence.distinguishing_input {
+            let _ = writeln!(
+                text,
+                "\nDistinguishing input for `{}-{}`: `{}`.\n",
+                row.function, row.mutant, witness.identity
+            );
+            let _ = writeln!(text, "```text\n{}\n```\n", witness.input_debug);
+        }
+        for missing in &row.runtime_evidence.missing_evidence {
+            let _ = writeln!(text, "\n`{}-{}`: {}", row.function, row.mutant, missing);
+        }
     }
     text
 }
