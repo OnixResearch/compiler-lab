@@ -17,6 +17,7 @@ pub mod repair;
 mod repair_audit;
 mod repair_checker;
 mod repair_contract;
+mod repair_provenance;
 mod repair_support;
 pub mod revisions;
 pub mod snapshots;

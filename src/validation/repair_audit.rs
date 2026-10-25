@@ -1,6 +1,6 @@
 //! Audit the assumptions of every generated obligation with Lean itself.
 
-use super::{Session, process_passed, repair_checker::Checker, tools};
+use super::{Session, process_passed, repair_checker::Checker, repair_provenance, tools};
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -14,6 +14,7 @@ pub(super) struct Audit {
     pub roots: Vec<String>,
     pub axioms: Vec<String>,
     pub modules: Vec<(String, String)>,
+    pub proof_provenance: Option<repair_provenance::Summary>,
     pub detail: Option<String>,
 }
 
@@ -129,6 +130,7 @@ pub(super) fn run(session: &mut Session, checker: &Checker, case: &Path) -> Resu
                 roots: roots.into_iter().collect(),
                 axioms: Vec::new(),
                 modules: Vec::new(),
+                proof_provenance: None,
                 detail: Some(format!(
                     "The generated proof module did not kernel-check: {}",
                     result.stderr
@@ -153,7 +155,7 @@ pub(super) fn run(session: &mut Session, checker: &Checker, case: &Path) -> Resu
         .arg(&case_root)
         .arg(format!("--plugin={}", plugin.display()))
         .arg(&audit_path)
-        .env("LEAN_PATH", lean_path);
+        .env("LEAN_PATH", &lean_path);
     let result = checker.run(session, "repair-lean-assumptions", &command, case)?;
     let mut axioms = BTreeSet::new();
     let mut detail = None;
@@ -193,6 +195,49 @@ pub(super) fn run(session: &mut Session, checker: &Checker, case: &Path) -> Resu
             result.stderr
         ));
     }
+    // Provenance failure must not change the native proof verdict.
+    let proof_provenance = detail.is_none().then(|| {
+        let mut export = || -> Result<repair_provenance::Summary> {
+            let mut source = String::new();
+            for (module, _) in &modules {
+                source.push_str(&format!("import {module}\n"));
+            }
+            source.push_str(repair_provenance::EXTRACTOR);
+            source.push_str("\nrun_cmd CompilerLab.ProofProvenance.exportFromEnvironment\n");
+            let path = case.join("proof-provenance.lean");
+            fs::write(&path, source)?;
+            let mut command = checker.command(&lean);
+            command
+                .arg("-R")
+                .arg(&case_root)
+                .arg(format!("--plugin={}", plugin.display()))
+                .arg(&path)
+                .env("LEAN_PATH", &lean_path)
+                .env("COMPILER_LAB_PROOF_INPUT", &manifest_path)
+                .env(
+                    "COMPILER_LAB_PROOF_OUTPUT",
+                    case.join("proof-provenance-native.json"),
+                );
+            let result = checker.run(session, "repair-lean-provenance", &command, case)?;
+            ensure!(
+                process_passed(&result),
+                "The native Lean provenance export failed: {}{}",
+                result.stdout,
+                result.stderr
+            );
+            repair_provenance::capture(
+                checker,
+                &case_root,
+                &manifest,
+                &manifest_bytes,
+                &roots,
+                &modules,
+                &axioms,
+            )
+        };
+        export()
+            .unwrap_or_else(|error| repair_provenance::Summary::unavailable(format!("{error:#}")))
+    });
     let module_hashes = modules
         .into_iter()
         .map(|(module, source)| Ok((module, super::hash_file(&source)?)))
@@ -203,6 +248,7 @@ pub(super) fn run(session: &mut Session, checker: &Checker, case: &Path) -> Resu
         roots: roots.into_iter().collect(),
         axioms: axioms.into_iter().collect(),
         modules: module_hashes,
+        proof_provenance,
         detail,
     })
 }

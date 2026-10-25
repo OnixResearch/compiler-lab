@@ -106,6 +106,9 @@
 - Remove exact duplicate proof assumptions without changes to context caps or proof budgets.
 - Pin conditional-average acceptance with both provers, native assumption audits, and a false Boolean-branch control.
 - Pin frozen all-elements-equal acceptance with both provers, native assumption audits, and a false early-return control.
+- Trace native Lean proof dependencies with per-root axioms, separate type and body edges, and module identities.
+- Preserve case-local compiled proof snapshots and bind graph identities to audited source, manifest, extractor, and checker hashes.
+- Keep provenance completeness separate from proof acceptance and preserve negative-control outcomes.
 - Check a pinned static RISC-V binary through the upstream Rocq and LPS checker and proof controls.
 - Reach 191 of 191 verdict parity with 93 of 93 failure spans.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.

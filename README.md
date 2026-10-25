@@ -717,6 +717,29 @@ ExVerus can write only its results, uv cache, and isolated temporary directory. 
 
 `checker.json` binds artifacts, tool versions, environment, proof support, and the assumption policy. Candidate claims bind original source, preserved obligations, checked source, harness, and checker hashes. Normalized VIR fingerprints remain separate.
 
+After a successful native audit, the command records `claim.lean_audit.proof_provenance`.
+Its path is relative to the candidate case.
+Its BLAKE3 digest covers the exact `proof-provenance.json` bytes.
+
+Native Lean extracts declaration references from checked types and available proof bodies.
+The graph keeps type edges, body edges, module ownership, and each root's axiom closure separate.
+It retains Rust spans, assertion IDs, theorem names, and statement hashes from the obligation manifest.
+
+Graph identities bind the case, checker, checked source, manifest, extractor, and compiled modules.
+Generated module snapshots and available companion files remain under the case's `proof-modules/` directory.
+Trusted library modules reuse checker artifact hashes.
+Case-scoped identities separate reused declaration names.
+Read-only snapshots preserve earlier proofs after shared cache changes.
+
+Provenance status is `complete`, `partial`, or `unavailable`.
+Missing references, unavailable expected bodies, or unresolved modules prevent complete status.
+Provenance failure does not change proof acceptance.
+Unproved cases do not receive proof graphs.
+
+Edges record `Expr.const` references, not premise necessity or all structural kernel dependencies.
+Local premise binders are not global axioms.
+This feature does not add Verus proof certificates.
+
 Shared sequence lemmas cover positivity, prefixes, final elements, and complete prefixes.
 Signed-integer lemmas cover range widening and casts.
 These lemmas reuse Vermilion and Lean libraries.
@@ -1232,7 +1255,7 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 
 | Check | Observed result |
 | --- | --- |
-| Unit tests | 193 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
+| Unit tests | 204 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
 | `smoke-core` | 16 cases passed across six reference and candidate modes |
 | `smoke-both` | rustd verified eight cases. ra-jit verified seven cases. Its cold Cargo build remained unverified. |
 | `boundary-replay` | Maximum seed and 256-step case passed |
@@ -1366,6 +1389,10 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | All-elements corpus audits | All 250 obligations across eleven external cases passed, with only `propext`, `Classical.choice`, and `Quot.sound`. |
 | Early-return preservation | All nine new statement hashes and both source hashes remained unchanged. |
 | Invalid early-return control | The true result from the mismatch branch remained `unknown` and unaccepted. |
+| `repair-proof-provenance` | All 19 expectations matched, and all 13 accepted cases received complete graphs. |
+| Proof graph roots | All 270 audited roots had source, module, and axiom identities. |
+| Proof graph integrity | Graph and snapshot digests matched, and reused module names retained distinct snapshots. |
+| Missing proof declaration | An absent declaration remained explicit without an invented proof node. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 
