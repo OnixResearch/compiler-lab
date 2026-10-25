@@ -802,9 +802,9 @@ It does not generate candidates or call a model.
   --vermilion-root path/to/vermilion --lynette path/to/lynette
 ```
 
-The manifest selects two saved generated candidates, eight published references, and seven synthetic controls.
+The manifest selects two saved generated candidates, nine published references, and eight synthetic controls.
 
-Its domains cover arithmetic, Booleans, sequences, loops, and mutable references.
+Its domains cover arithmetic, Booleans, sequences, loops, early returns, and mutable references.
 Each source, candidate, and external status record has a pinned BLAKE3 identity.
 
 The ExVerus source revision is `4e513a1c49e8ba0731a4e23b3b9fe4e20662cd8c`.
@@ -826,7 +826,7 @@ The baseline passes only when all declared control outcomes match and no checker
 It does not mean every candidate has a proof.
 Unresolved proofs remain `unknown`, and unsupported cases remain unaccepted.
 
-The manifest records `proved` for both saved candidates and all eight published references.
+The manifest records `proved` for both saved candidates and all nine published references.
 Their source bytes, contracts, and executable bodies remain unchanged.
 
 The array-copy reference checks length and element preservation after vector construction and repeated `push` calls.
@@ -845,10 +845,14 @@ Proof search reuses the existing `Vermilion.Seq.subrange_push` theorem.
 The conditional-average reference checks three Boolean branches, unsigned division, and prefix preservation through a mutable vector.
 Shared push-prefix support proves it without source, contract, or theorem-statement changes.
 
+The all-elements-equal reference checks a quantified Boolean result, an early false return, and the final true result.
+This case needs no verifier or proof-library changes.
+
+
 
 
 Two controls prove legacy updated-value semantics and stable snapshots across disjoint mutable updates.
-Four false claims remain `unknown` and unaccepted.
+Five false claims remain `unknown` and unaccepted.
 The contract-weakening control receives rejection before proof checks.
 
 
@@ -1358,6 +1362,10 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | Average preservation | All 30 statement hashes and both source hashes remained unchanged. |
 | Boolean branch control | The false value in the false branch remained `unknown` and unaccepted. |
 | Average regression controls | Eight Lean checks and two pinned Verus checks matched the expected positive and negative outcomes. |
+| `repair-corpus-all-elements` | Two saved candidates and nine references accepted, with all 19 expected outcomes matched. |
+| All-elements corpus audits | All 250 obligations across eleven external cases passed, with only `propext`, `Classical.choice`, and `Quot.sound`. |
+| Early-return preservation | All nine new statement hashes and both source hashes remained unchanged. |
+| Invalid early-return control | The true result from the mismatch branch remained `unknown` and unaccepted. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

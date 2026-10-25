@@ -257,6 +257,56 @@
       "expected": "proved"
     },
     {
+      "id": "reference-all-elements-equal",
+      "task": "all_elements_equals",
+      "domains": [
+        "arithmetic",
+        "booleans",
+        "sequences",
+        "loops",
+        "early-returns"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/unverified/3-task_id_284.rs",
+        "blake3": "d242d46e4b60706197acc508af7952435712516df5d87dbbce54e8d8f4303d6b"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/3-task_id_284-ok.rs",
+        "blake3": "5184ea0a281059a1ae11eb11f581ca8dcecbfd8d53e52bb8585637ff3864222e"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "control-all-elements-wrong",
+      "task": "all_elements_wrong",
+      "domains": [
+        "booleans",
+        "sequences",
+        "loops",
+        "early-returns"
+      ],
+      "original": {
+        "root": "corpus",
+        "path": "controls/all-elements-wrong.rs",
+        "blake3": "0840fc5af89c466e36da314e1a59f9820e53bb3f375bd845d6c5af7f62062dc7"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/all-elements-wrong.rs",
+        "blake3": "0840fc5af89c466e36da314e1a59f9820e53bb3f375bd845d6c5af7f62062dc7"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Reject a true result from the mismatch branch."
+      },
+      "expected": "unknown"
+    },
+    {
       "id": "control-conditional-push-wrong",
       "task": "conditional_push",
       "domains": [
