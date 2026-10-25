@@ -273,7 +273,7 @@ impl Checker {
             environment,
             evidence: Evidence {
                 schema: 1,
-                scope: "Source contracts through the pinned Verus front end, SMT solver, Vermilion translation, and Lean kernel. This is not a native-binary proof.",
+                scope: "Source contracts through the pinned Verus front end, SMT solver, Vermilion translation, and Lean kernel under a 64-bit integer model. This is not a native-binary proof.",
                 environment: BTreeMap::new(),
                 versions: BTreeMap::new(),
                 artifacts: Vec::new(),
@@ -413,6 +413,10 @@ impl Checker {
             (
                 "native-effects",
                 &self.evidence.support.native_effects_patch.path,
+            ),
+            (
+                "integer-bounds",
+                &self.evidence.support.integer_bounds_patch.path,
             ),
         ] {
             let source = self.root.join(relative);

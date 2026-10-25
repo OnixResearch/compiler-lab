@@ -162,6 +162,29 @@
       "expected": "proved"
     },
     {
+      "id": "reference-array-concat-strong",
+      "task": "concat",
+      "domains": [
+        "arithmetic",
+        "sequences",
+        "loops"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/unverified/1-array_concat_strong.rs",
+        "blake3": "ae98f342025383765e72b2a25f0777fd77d99f70b4fb33736b13a604e8185a6e"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/1-array_concat_strong-ok.rs",
+        "blake3": "f9918359345b84abe1c9ddc67a60117550ceee038a84347af9b01e99e6f61420"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
       "id": "control-weakened-contract",
       "task": "identity",
       "domains": [

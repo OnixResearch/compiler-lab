@@ -748,6 +748,16 @@ The existing loop-exit resolution rule remains unchanged.
 The adapter build uses the Verus checkout's Rust toolchain and cached Cargo dependencies.
 It runs offline in the checker sandbox.
 
+The adapter evaluates integer-bound operators for literal widths 8, 16, 32, 64, and 128.
+It reuses existing integer literals without a new IR form or Lean axiom.
+Symbolic widths and other widths cause refusal.
+
+Word-sized bounds use the existing fixed 64-bit integer model.
+The adapter rejects explicit 32-bit word-bound expressions.
+A default symbolic architecture selects the 64-bit specialization, not a proof for both architectures.
+The checker records this scope and the bound-operator patch.
+
+
 Conditional prefix equalities use grind patterns, not global simp rewrites.
 Global prefix simplification can block recursive spec equations.
 Lean smoke proofs cover the shared lemmas and their boundary cases.
@@ -783,7 +793,7 @@ It does not generate candidates or call a model.
   --vermilion-root path/to/vermilion --lynette path/to/lynette
 ```
 
-The manifest selects two saved generated candidates, four published references, and five synthetic controls.
+The manifest selects two saved generated candidates, five published references, and five synthetic controls.
 
 Its domains cover arithmetic, sequences, loops, and mutable references.
 Each source, candidate, and external status record has a pinned BLAKE3 identity.
@@ -807,11 +817,15 @@ The baseline passes only when all declared control outcomes match and no checker
 It does not mean every candidate has a proof.
 Unresolved proofs remain `unknown`, and unsupported cases remain unaccepted.
 
-The manifest records `proved` for both saved candidates and all four published references.
+The manifest records `proved` for both saved candidates and all five published references.
 Their source bytes, contracts, and executable bodies remain unchanged.
 
 The array-copy reference checks length and element preservation after vector construction and repeated `push` calls.
 This case needs no verifier or proof-library changes.
+
+The concatenation reference checks two-source indexing, branch-dependent values, and `usize::MAX`.
+It uses the same frozen-contract acceptance gate.
+
 
 
 Two controls prove legacy updated-value semantics and stable snapshots across disjoint mutable updates.
@@ -1302,6 +1316,10 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | Mutable-reference compatibility controls | Eight Lean checks and two pinned Verus checks matched expected positive and negative outcomes. |
 | `repair-corpus-array-copy` | Two saved candidates and four published references accepted. All 11 expected outcomes matched, with no unsupported cases or checker errors. |
 | Array-copy corpus audits | All 139 Lean obligations across six external cases passed, with only `propext`, `Classical.choice`, and `Quot.sound`. |
+| `repair-corpus-array-concat` | Two saved candidates and five references accepted. All 12 expected outcomes matched, with no unsupported cases or checker errors. |
+| Concatenation corpus audits | All 171 Lean obligations across seven external cases passed, with only `propext`, `Classical.choice`, and `Quot.sound`. |
+| Integer-bound controls | Correct bounds passed, false claims failed, and symbolic or unsupported widths received refusal. |
+| Integer regressions | The architecture guard and six existing integer regressions matched their expected results. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

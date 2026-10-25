@@ -93,6 +93,9 @@
 - Accept the unchanged Diffy and reverse cases with both provers and native assumption audits.
 - Check legacy postcondition semantics and disjoint mutable updates with positive and negative controls.
 - Pin frozen array-copy acceptance with both provers and native assumption audits.
+- Evaluate Verus integer-bound operators with existing integer literals in the private adapter.
+- Record the 64-bit integer-model scope and reject unsupported word-bound architectures.
+- Pin frozen array-concatenation acceptance with both provers and native assumption audits.
 - Check a pinned static RISC-V binary through the upstream Rocq and LPS checker and proof controls.
 - Reach 191 of 191 verdict parity with 93 of 93 failure spans.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.

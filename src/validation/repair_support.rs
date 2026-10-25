@@ -12,12 +12,14 @@ const SMOKE: &str = include_str!("repair_support/Smoke.lean");
 const PROOF_STRATEGY: &str = include_str!("repair_support/vermilion-opaque-first.patch");
 const ADAPTER: &str = include_str!("repair_support/vermilion-stable-resolution.patch");
 const NATIVE_EFFECTS: &str = include_str!("repair_support/vermilion-native-effects.patch");
+const INTEGER_BOUNDS: &str = include_str!("repair_support/vermilion-integer-bounds.patch");
 const SUPPORT_PATH: &str = "lean/Vermilion/RepairSupport.lean";
 const INTEGER_PATH: &str = "lean/Vermilion/RepairInteger.lean";
 const SMOKE_PATH: &str = ".vermilion/repair-support-smoke.lean";
 const PROOF_STRATEGY_PATH: &str = ".vermilion/repair-proof-strategy.patch";
 const ADAPTER_PATH: &str = ".vermilion/repair-stable-resolution.patch";
 const NATIVE_EFFECTS_PATH: &str = ".vermilion/repair-native-effects.patch";
+const INTEGER_BOUNDS_PATH: &str = ".vermilion/repair-integer-bounds.patch";
 const OBLIGATIONS_PATH: &str = "lean/Vermilion/Obligations.lean";
 const IMPORT: &str = "import Vermilion.RepairSupport\n";
 
@@ -40,6 +42,8 @@ pub(super) struct SupportEvidence {
     pub adapter_patch: SourceEvidence,
     pub native_effects_source: &'static str,
     pub native_effects_patch: SourceEvidence,
+    pub integer_bounds_source: &'static str,
+    pub integer_bounds_patch: SourceEvidence,
     pub smoke: SourceEvidence,
     pub import_root: SourceEvidence,
     pub upstream_import_root_blake3: String,
@@ -79,6 +83,7 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
     install(&root, PROOF_STRATEGY_PATH, PROOF_STRATEGY)?;
     install(&root, ADAPTER_PATH, ADAPTER)?;
     install(&root, NATIVE_EFFECTS_PATH, NATIVE_EFFECTS)?;
+    install(&root, INTEGER_BOUNDS_PATH, INTEGER_BOUNDS)?;
     if !obligations.starts_with(IMPORT) {
         fs::write(&obligations_path, format!("{IMPORT}{obligations}"))
             .context("Install the reusable Lean support import")?;
@@ -93,7 +98,7 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
     }
 
     Ok(SupportEvidence {
-        schema: 4,
+        schema: 5,
         source: "src/validation/repair_support/Sequence.lean",
         support: evidence(&root, SUPPORT_PATH)?,
         integer_source: "src/validation/repair_support/Integer.lean",
@@ -104,6 +109,8 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
         adapter_patch: evidence(&root, ADAPTER_PATH)?,
         native_effects_source: "src/validation/repair_support/vermilion-native-effects.patch",
         native_effects_patch: evidence(&root, NATIVE_EFFECTS_PATH)?,
+        integer_bounds_source: "src/validation/repair_support/vermilion-integer-bounds.patch",
+        integer_bounds_patch: evidence(&root, INTEGER_BOUNDS_PATH)?,
         smoke: evidence(&root, SMOKE_PATH)?,
         import_root: evidence(&root, OBLIGATIONS_PATH)?,
         upstream_import_root_blake3: blake3::hash(upstream_obligations.as_bytes())
