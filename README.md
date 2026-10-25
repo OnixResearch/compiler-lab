@@ -793,7 +793,7 @@ It does not generate candidates or call a model.
   --vermilion-root path/to/vermilion --lynette path/to/lynette
 ```
 
-The manifest selects two saved generated candidates, five published references, and five synthetic controls.
+The manifest selects two saved generated candidates, six published references, and six synthetic controls.
 
 Its domains cover arithmetic, sequences, loops, and mutable references.
 Each source, candidate, and external status record has a pinned BLAKE3 identity.
@@ -817,7 +817,7 @@ The baseline passes only when all declared control outcomes match and no checker
 It does not mean every candidate has a proof.
 Unresolved proofs remain `unknown`, and unsupported cases remain unaccepted.
 
-The manifest records `proved` for both saved candidates and all five published references.
+The manifest records `proved` for both saved candidates and all six published references.
 Their source bytes, contracts, and executable bodies remain unchanged.
 
 The array-copy reference checks length and element preservation after vector construction and repeated `push` calls.
@@ -827,9 +827,12 @@ The concatenation reference checks two-source indexing, branch-dependent values,
 It uses the same frozen-contract acceptance gate.
 
 
+The append reference checks prefix preservation, the final element, and an 8-bit modulo counter.
+The shared `last_push` lemma reuses existing sequence length and index facts.
+
 
 Two controls prove legacy updated-value semantics and stable snapshots across disjoint mutable updates.
-Two false postconditions remain `unknown` and unaccepted.
+Three false postconditions remain `unknown` and unaccepted.
 The contract-weakening control receives rejection before proof checks.
 
 
@@ -1320,6 +1323,9 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | Concatenation corpus audits | All 171 Lean obligations across seven external cases passed, with only `propext`, `Classical.choice`, and `Quot.sound`. |
 | Integer-bound controls | Correct bounds passed, false claims failed, and symbolic or unsupported widths received refusal. |
 | Integer regressions | The architecture guard and six existing integer regressions matched their expected results. |
+| `repair-corpus-array-append` | Two saved candidates and six references accepted. All 14 expectations matched, with no unsupported cases or checker errors. |
+| Append corpus audits | All 195 Lean obligations across eight external cases passed, with only `propext`, `Classical.choice`, and `Quot.sound`. |
+| Final-element control | Both provers left the false final-element claim unaccepted as `unknown`. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

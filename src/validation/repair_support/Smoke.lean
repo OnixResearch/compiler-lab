@@ -22,6 +22,12 @@ theorem compilerLabPrefixLast [Inhabited α] (seq : Seq α) (index : Int)
     (seq.subrange 0 (index + 1)).last = seq.index index := by
   vrml []
 
+theorem compilerLabPushLast [Inhabited α] (before after : Seq α) (value : α)
+
+    (update : after = before.push value) : after.last = value := by
+
+  vrml []
+
 theorem compilerLabPrefixExit (seq : Seq α) (index : Int)
 
     (h_upper : index ≤ seq.len) (h_exit : ¬index < seq.len) :
@@ -171,10 +177,12 @@ example : sclip 1 (-1) = -1 ∧ sclip 1 0 = 0 := by
 #print axioms compilerLabDropLastTermination
 #print axioms Vermilion.Seq.dropLast_subrange_zero_succ
 #print axioms Vermilion.Seq.last_subrange_zero_succ
+#print axioms Vermilion.Seq.last_push
 #print axioms Vermilion.sclip_of_inSignedRange
 #print axioms Vermilion.inSignedRange_mono
 #print axioms compilerLabPrefixDrop
 #print axioms compilerLabPrefixLast
+#print axioms compilerLabPushLast
 #print axioms compilerLabPrefixExit
 #print axioms compilerLabSignedWiden
 #print axioms compilerLabIndexWrap

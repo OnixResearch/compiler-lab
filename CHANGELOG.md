@@ -96,6 +96,8 @@
 - Evaluate Verus integer-bound operators with existing integer literals in the private adapter.
 - Record the 64-bit integer-model scope and reject unsupported word-bound architectures.
 - Pin frozen array-concatenation acceptance with both provers and native assumption audits.
+- Reuse sequence length and index facts to prove a general final-element lemma for `push`.
+- Pin frozen append acceptance with both provers, native assumption audits, and a false final-element control.
 - Check a pinned static RISC-V binary through the upstream Rocq and LPS checker and proof controls.
 - Reach 191 of 191 verdict parity with 93 of 93 failure spans.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.

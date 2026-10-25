@@ -7,6 +7,18 @@ namespace Vermilion.Seq
   have hnonneg := len_nonneg s
   omega
 
+@[simp, grind =]
+theorem last_push [Inhabited α] (s : Seq α) (x : α) :
+    (s.push x).last = x := by
+
+  rw [last, len_push]
+
+  have h : s.len + 1 - 1 = s.len := by omega
+
+  rw [h]
+
+  exact index_push_last s x
+
 @[grind =]
 theorem dropLast_subrange_zero_succ (s : Seq α) (i : Int)
 

@@ -185,6 +185,51 @@
       "expected": "proved"
     },
     {
+      "id": "reference-array-append-long",
+      "task": "append",
+      "domains": [
+        "arithmetic",
+        "sequences",
+        "loops"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/unverified/1-array-append-long-1.rs",
+        "blake3": "5c92a8fdca57d0f8d267ebffaff4189fc6dc5fa3d2fef7848eea4d44a662d760"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/1-array-append-long-1-ok.rs",
+        "blake3": "c75b91f98d16336b842418e32214ccdff57199af948f806555a2390bf1bba50b"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "control-last-push-wrong",
+      "task": "last_push_wrong",
+      "domains": [
+        "sequences"
+      ],
+      "original": {
+        "root": "corpus",
+        "path": "controls/last-push-wrong.rs",
+        "blake3": "fce51cb51b0a82624f656813fb2b8ea1981d27901004d6ca5aae2e46277b3c40"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/last-push-wrong.rs",
+        "blake3": "fce51cb51b0a82624f656813fb2b8ea1981d27901004d6ca5aae2e46277b3c40"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Reject a false final-element claim after two distinct pushes."
+      },
+      "expected": "unknown"
+    },
+    {
       "id": "control-weakened-contract",
       "task": "identity",
       "domains": [

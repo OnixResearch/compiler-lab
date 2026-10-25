@@ -119,6 +119,8 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
         upstream_dependencies,
         upstream_lemmas: &[
             "Vermilion.Seq.len_nonneg",
+            "Vermilion.Seq.len_push",
+            "Vermilion.Seq.index_push_last",
             "Vermilion.Seq.len_dropLast",
             "Vermilion.Seq.len_subrange",
             "Vermilion.Seq.index_subrange",
@@ -136,6 +138,7 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
             "Vermilion.Seq.len_pos_iff_ne_zero",
             "Vermilion.Seq.dropLast_subrange_zero_succ",
             "Vermilion.Seq.last_subrange_zero_succ",
+            "Vermilion.Seq.last_push",
             "Vermilion.Seq.reflection_of_three_regions",
             "Vermilion.sclip_of_inSignedRange",
             "Vermilion.inSignedRange_mono",
