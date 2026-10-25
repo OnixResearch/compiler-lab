@@ -40,6 +40,7 @@
     {
       "id": "saved-diffy-brs1",
       "task": "verusbench_diffy_brs1",
+      "postcondition_style": "legacy",
       "domains": [
         "arithmetic",
         "sequences",
@@ -66,7 +67,7 @@
         "model": "gpt-5.6-sol",
         "phase": "init_gen"
       },
-      "expected": null
+      "expected": "proved"
     },
     {
       "id": "reference-arg-free",
@@ -88,11 +89,12 @@
       "source": {
         "kind": "published_reference"
       },
-      "expected": null
+      "expected": "proved"
     },
     {
       "id": "reference-reverse",
       "task": "reverse",
+      "postcondition_style": "legacy",
       "domains": [
         "sequences",
         "loops",
@@ -111,7 +113,7 @@
       "source": {
         "kind": "published_reference"
       },
-      "expected": null
+      "expected": "proved"
     },
     {
       "id": "reference-cell-2-sum",
@@ -157,6 +159,106 @@
         "purpose": "Reject contract weakening with an unchanged executable body."
       },
       "expected": "contract-rejected"
+    },
+    {
+      "id": "control-legacy-increment",
+      "task": "increment",
+      "domains": [
+        "arithmetic",
+        "mutable-references"
+      ],
+      "postcondition_style": "legacy",
+      "original": {
+        "root": "corpus",
+        "path": "controls/legacy-increment.rs",
+        "blake3": "d963f435a4d356a332e87102ea2207d427983bfc353aed4db364f35e82151779"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/legacy-increment.rs",
+        "blake3": "d963f435a4d356a332e87102ea2207d427983bfc353aed4db364f35e82151779"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Accept the updated value in a legacy mutable-reference postcondition."
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "control-legacy-unchanged",
+      "task": "increment",
+      "domains": [
+        "arithmetic",
+        "mutable-references"
+      ],
+      "postcondition_style": "legacy",
+      "original": {
+        "root": "corpus",
+        "path": "controls/legacy-unchanged.rs",
+        "blake3": "eb3b6a01fdef2d280bd3bd9cd14e64a5208d3bf98942030d84660ccc6b594b87"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/legacy-unchanged.rs",
+        "blake3": "eb3b6a01fdef2d280bd3bd9cd14e64a5208d3bf98942030d84660ccc6b594b87"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Reject a legacy postcondition that claims the entry value after an increment."
+      },
+      "expected": "unknown"
+    },
+    {
+      "id": "control-disjoint-update",
+      "task": "disjoint",
+      "postcondition_style": "legacy",
+      "domains": [
+        "arithmetic",
+        "sequences",
+        "loops",
+        "mutable-references"
+      ],
+      "original": {
+        "root": "corpus",
+        "path": "controls/disjoint-update.rs",
+        "blake3": "d8fe7883b33d5a25aaef834c2df98c99359a1787890ce9f77e41096d243c2c8b"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/disjoint-update.rs",
+        "blake3": "d8fe7883b33d5a25aaef834c2df98c99359a1787890ce9f77e41096d243c2c8b"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Check a stable snapshot across updates to a distinct mutable reference."
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "control-disjoint-snapshot",
+      "task": "disjoint",
+      "postcondition_style": "legacy",
+      "domains": [
+        "arithmetic",
+        "sequences",
+        "loops",
+        "mutable-references"
+      ],
+      "original": {
+        "root": "corpus",
+        "path": "controls/disjoint-update-wrong.rs",
+        "blake3": "5c5b1295256f83dccd642e7685189e065ecb094fd866ed7088e7dfd11ffb010c"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/disjoint-update-wrong.rs",
+        "blake3": "5c5b1295256f83dccd642e7685189e065ecb094fd866ed7088e7dfd11ffb010c"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Reject a false stable snapshot after unrelated mutable updates."
+      },
+      "expected": "unknown"
     }
   ]
 }

@@ -141,6 +141,26 @@ theorem compilerLabUpdateDoesNotExtendPrefix :
     (Seq.update ([0, 3] : Seq Int) 0 2).index 1 > 2 := by
   norm_num [Seq.update, Seq.index]
 
+theorem compilerLabThreeRegionReflection [Inhabited α]
+    (before after : Seq α) (n : Int) (bits : Nat)
+
+    (h_range : inUnsignedRange bits before.len)
+    (h_upper : n ≤ before.len / 2)
+
+    (hleft : ∀ i : Int, 0 ≤ i ∧ i < n →
+      after.index i = before.index (before.len - 1 - i))
+
+    (hmiddle : ∀ i : Int, n ≤ i ∧ i < before.len - n →
+      after.index i = before.index i)
+
+    (hright : ∀ i : Int, before.len - n ≤ i ∧ i < before.len →
+      after.index i = before.index (before.len - 1 - i))
+
+    (h_exit : ¬ n < (before.len / 2) % (2 : Int) ^ bits) :
+    ∀ i : Int, 0 ≤ i ∧ i < before.len →
+      after.index i = before.index (before.len - i - 1) := by
+  vrml []
+
 example : inSignedRange 0 (-1) ∧ sclip 0 (-1) ≠ -1 := by
   norm_num [inSignedRange, sclip, iteP]
 
@@ -164,5 +184,7 @@ example : sclip 1 (-1) = -1 ∧ sclip 1 0 = 0 := by
 #print axioms compilerLabElementRangeAfterUpdate
 #print axioms compilerLabWrittenValueExceedsBound
 #print axioms compilerLabUpdateDoesNotExtendPrefix
+#print axioms Vermilion.Seq.reflection_of_three_regions
+#print axioms compilerLabThreeRegionReflection
 
 end Vermilion

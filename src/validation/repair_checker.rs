@@ -222,7 +222,7 @@ impl Checker {
             &upstream.join(".lake/packages").canonicalize()?,
             &root.join(".lake/packages"),
         )?;
-        link_directory(
+        prepare_verus_checkout(
             &upstream.join(".verus-checkout").canonicalize()?,
             &root.join(".verus-checkout"),
         )?;
@@ -410,6 +410,10 @@ impl Checker {
                 "stable-resolution",
                 &self.evidence.support.adapter_patch.path,
             ),
+            (
+                "native-effects",
+                &self.evidence.support.native_effects_patch.path,
+            ),
         ] {
             let source = self.root.join(relative);
             let command = |reverse: bool| -> Result<Command> {
@@ -508,6 +512,7 @@ impl Checker {
             self.root.join("target/debug/vrml_sync"),
             self.root
                 .join("crates/vermilion_direct/target/release/vermilion_direct"),
+            self.root.join(".verus-checkout/source/vir"),
             verifier_root.to_owned(),
             lynette.to_owned(),
         ] {
@@ -559,6 +564,29 @@ impl Checker {
         self.evidence.closure_blake3 = identity.finalize().to_hex().to_string();
         Ok(())
     }
+}
+
+fn prepare_verus_checkout(source: &Path, destination: &Path) -> Result<()> {
+    fs::create_dir_all(destination)?;
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let target = destination.join(entry.file_name());
+        if entry.file_name() != "source" {
+            link_directory(&entry.path(), &target)?;
+            continue;
+        }
+        fs::create_dir_all(&target)?;
+        for child in fs::read_dir(entry.path())? {
+            let child = child?;
+            let child_target = target.join(child.file_name());
+            if child.file_name() == "vir" {
+                copy_tree(&child.path(), &child_target)?;
+            } else {
+                link_directory(&child.path(), &child_target)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 fn copy_tree(source: &Path, destination: &Path) -> Result<()> {

@@ -43,4 +43,36 @@ theorem last_subrange_zero_succ [Inhabited α] (s : Seq α) (i : Int)
 
 attribute [grind =] subrange_all
 
+theorem reflection_of_three_regions [Inhabited α]
+    (before after : Seq α) (n : Int)
+
+    (hleft : ∀ i : Int, 0 ≤ i ∧ i < n →
+      after.index i = before.index (before.len - 1 - i))
+
+    (hmiddle : ∀ i : Int, n ≤ i ∧ i < before.len - n →
+      after.index i = before.index i)
+
+    (hright : ∀ i : Int, before.len - n ≤ i ∧ i < before.len →
+      after.index i = before.index (before.len - 1 - i))
+
+    (hhalf : n = before.len / 2) :
+    ∀ i : Int, 0 ≤ i ∧ i < before.len →
+      after.index i = before.index (before.len - i - 1) := by
+  intro i hi
+
+  have hreflection : before.len - 1 - i = before.len - i - 1 := by omega
+
+  by_cases hleftIndex : i < n
+  · simpa only [hreflection] using hleft i ⟨hi.1, hleftIndex⟩
+
+  · by_cases hrightIndex : before.len - n ≤ i
+    · simpa only [hreflection] using hright i ⟨hrightIndex, hi.2⟩
+
+    · have hcenter : i = before.len - i - 1 := by omega
+
+      calc
+        after.index i = before.index i := hmiddle i ⟨by omega, by omega⟩
+
+        _ = before.index (before.len - i - 1) := congrArg before.index hcenter
+
 end Vermilion.Seq

@@ -3,6 +3,7 @@
 use super::{
     AcceptanceOptions, Row, VerifierOptions, check_candidate, decode_statuses, prepare_context,
 };
+use crate::validation::repair_contract::PostconditionStyle;
 use crate::validation::{Outcome, Session, safe_relative};
 use anyhow::{Context, Result, ensure};
 use clap::Args;
@@ -50,6 +51,8 @@ struct Case {
     candidate: Artifact,
     source: Source,
     expected: Option<Expected>,
+    #[serde(default)]
+    postcondition_style: PostconditionStyle,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -341,7 +344,10 @@ fn load(session: &Session, manifest: &Path, exverus: Option<&Path>) -> Result<In
         }
         originals.insert(
             case.id.clone(),
-            serde_json::json!({"source": snapshots[0].path}),
+            serde_json::json!({
+                "source": snapshots[0].path,
+                "postcondition_style": case.postcondition_style,
+            }),
         );
         let candidate = snapshots[1].path.clone();
         cases.push(Input {

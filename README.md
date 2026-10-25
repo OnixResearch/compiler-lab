@@ -632,11 +632,20 @@ Use `--originals` to supply a caller-owned manifest. Paths are relative to that 
   "tasks": {
     "task-name": {
       "source": "original.rs",
-      "harness": "acceptance.rs"
+      "harness": "acceptance.rs",
+      "postcondition_style": "native"
     }
   }
 }
 ```
+
+`postcondition_style` defaults to `native`.
+Set it to `legacy` for old mutable-reference postconditions.
+The field is optional in each original task and each corpus case.
+The checker binds the setting to the contract identity.
+Legacy mode adds Verus's compatibility attribute only to the checked source.
+Frozen input files remain unchanged.
+
 
 Proof-only repair is the default. The checker freezes contracts, specification definitions, original assertions, and caller harnesses before ExVerus starts. The upstream Lynette parser compares executable code.
 
@@ -721,9 +730,19 @@ A bounded `seq_updates` attempt reuses existing sequence-update equations before
 It excludes quantified element-range hypotheses from that attempt.
 A failed attempt restores the original context.
 
+A bounded `seq_reflection` attempt proves reflected sequence indices from three regions.
+It reuses existing index equations and reduces remainders only after interval checks.
+The theorem statements and proof budgets remain unchanged.
+
+
 The checker also applies a recorded adapter patch and compiles it before identity capture.
 It supports leading, unconditional loop-head reference resolutions only when the reference stays unchanged.
-The effect check rejects alias creation, mutable call arguments, returned-reference prophecies, and unknown effects.
+
+A private Verus source copy exposes the existing assignment-analysis API.
+The adapter checks loop-local mutations with that API.
+It rejects target aliases, reference rebinds, returned-reference prophecies, unsupported destinations, and unknown effects.
+It accepts disjoint reference copies and mutable calls.
+
 The existing loop-exit resolution rule remains unchanged.
 
 The adapter build uses the Verus checkout's Rust toolchain and cached Cargo dependencies.
@@ -764,7 +783,8 @@ It does not generate candidates or call a model.
   --vermilion-root path/to/vermilion --lynette path/to/lynette
 ```
 
-The manifest selects two saved generated candidates, three published references, and one synthetic contract control.
+The manifest selects two saved generated candidates, three published references, and five synthetic controls.
+
 Its domains cover arithmetic, sequences, loops, and mutable references.
 Each source, candidate, and external status record has a pinned BLAKE3 identity.
 
@@ -787,9 +807,13 @@ The baseline passes only when all declared control outcomes match and no checker
 It does not mean every candidate has a proof.
 Unresolved proofs remain `unknown`, and unsupported cases remain unaccepted.
 
-The unchanged `cell_2_sum` reference passes both provers and the native assumption audit.
-Its source bytes, contract, executable body, and theorem statement hashes remain unchanged.
-The manifest records `proved` as its expected result.
+The manifest records `proved` for both saved candidates and all three published references.
+Their source bytes, contracts, and executable bodies remain unchanged.
+
+Two controls prove legacy updated-value semantics and stable snapshots across disjoint mutable updates.
+Two false postconditions remain `unknown` and unaccepted.
+The contract-weakening control receives rejection before proof checks.
+
 
 #### Harbor boundary
 
@@ -1162,7 +1186,7 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 
 | Check | Observed result |
 | --- | --- |
-| Unit tests | 188 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
+| Unit tests | 190 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
 | `smoke-core` | 16 cases passed across six reference and candidate modes |
 | `smoke-both` | rustd verified eight cases. ra-jit verified seven cases. Its cold Cargo build remained unverified. |
 | `boundary-replay` | Maximum seed and 256-step case passed |
@@ -1268,6 +1292,10 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `repair-corpus-cell-2-sum-proved` | Saved: 1 accepted, 1 unsupported. References: 2 accepted, 1 unsupported. Contract control rejected, all 3 expected outcomes matched. |
 | `cell_2_sum` acceptance | Pinned Verus, all 29 Lean obligations, and the native assumption audit passed with only permitted axioms. |
 | Sequence-update controls | Eight Lean checks and two pinned Verus checks matched expected positive and negative outcomes. |
+| `repair-corpus-complete` | Two saved candidates and three references accepted. All 10 expected outcomes matched, with no unsupported cases or checker errors. |
+| External proof audits | All 125 Lean obligations across five external cases passed, with only `propext`, `Classical.choice`, and `Quot.sound`. |
+| Corpus compatibility controls | Valid legacy and disjoint-update claims passed, false claims stayed unaccepted, and contract weakening received rejection before proof checks. |
+| Mutable-reference compatibility controls | Eight Lean checks and two pinned Verus checks matched expected positive and negative outcomes. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

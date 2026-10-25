@@ -21,6 +21,16 @@ struct Manifest {
 struct Input {
     source: PathBuf,
     harness: Option<PathBuf>,
+    #[serde(default)]
+    postcondition_style: PostconditionStyle,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum PostconditionStyle {
+    #[default]
+    Native,
+    Legacy,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -31,6 +41,7 @@ pub(super) struct Original {
     pub contract_blake3: String,
     pub harness: Option<PathBuf>,
     pub harness_blake3: Option<String>,
+    pub postcondition_style: PostconditionStyle,
     #[serde(skip)]
     snapshot: Snapshot,
 }
@@ -48,6 +59,7 @@ pub(super) struct ContractEvidence {
     pub contract_blake3: String,
     pub harness_blake3: Option<String>,
     pub implementation_repair: bool,
+    pub postcondition_style: PostconditionStyle,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -109,9 +121,13 @@ impl Originals {
                     task,
                     source: source_copy,
                     source_blake3: digest(&source_bytes),
-                    contract_blake3: digest(&serde_json::to_vec(&contract)?),
+                    contract_blake3: digest(&serde_json::to_vec(&(
+                        input.postcondition_style,
+                        &contract,
+                    ))?),
                     harness,
                     harness_blake3,
+                    postcondition_style: input.postcondition_style,
                     snapshot: contract,
                 },
             );
@@ -139,12 +155,21 @@ impl Original {
             contract_blake3: self.contract_blake3.clone(),
             harness_blake3: self.harness_blake3.clone(),
             implementation_repair,
+            postcondition_style: self.postcondition_style,
         })
     }
 
     pub fn checked_source(&self, candidate: &[u8]) -> Result<Vec<u8>> {
         self.check_frozen()?;
-        let mut bytes = candidate.to_vec();
+        let prefix: &[u8] = match self.postcondition_style {
+            PostconditionStyle::Native => b"",
+            PostconditionStyle::Legacy => {
+                b"#![verifier::deprecated_postcondition_mut_ref_style(true)]\n"
+            }
+        };
+        let mut bytes = Vec::with_capacity(prefix.len() + candidate.len());
+        bytes.extend_from_slice(prefix);
+        bytes.extend_from_slice(candidate);
         if let Some(harness) = &self.harness {
             bytes.extend_from_slice(b"\n");
             bytes.extend_from_slice(&fs::read(harness)?);
@@ -543,6 +568,46 @@ mod tests {
         let changed_guard = "verus! { fn f(mut x: u64) { while x > 1 invariant x >= 0 decreases x { assert(x > 0); x = x - 1; } assert(x == 0); } }";
         assert!(compare(original, annotated).is_ok());
         assert!(compare(original, changed_guard).is_err());
+    }
+
+    #[test]
+    fn postcondition_interpretation_binds_the_obligation_identity() {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(
+            root.path().join("source.rs"),
+            "verus! { fn f(value: &mut u64) ensures *value == *old(value) {} }",
+        )
+        .unwrap();
+        let mut identities = Vec::new();
+        for style in ["native", "legacy"] {
+            let manifest = root.path().join(format!("{style}.json"));
+            fs::write(
+                &manifest,
+                serde_json::to_vec(&serde_json::json!({
+                    "schema": 1,
+                    "tasks": {"f": {"source": "source.rs", "postcondition_style": style}},
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+            let originals = Originals::load(&manifest, &root.path().join(style)).unwrap();
+            let original = &originals.tasks["f"];
+            identities.push((
+                original.source_blake3.clone(),
+                original.contract_blake3.clone(),
+            ));
+        }
+        assert_eq!(identities[0].0, identities[1].0);
+        assert_ne!(identities[0].1, identities[1].1);
+    }
+
+    #[test]
+    fn candidates_cannot_override_frozen_postcondition_attributes() {
+        let original = "verus! { fn f(value: &mut u64) ensures *value == *old(value) {} }";
+        let crate_override = "#![verifier::deprecated_postcondition_mut_ref_style(false)]\nverus! { fn f(value: &mut u64) ensures *value == *old(value) {} }";
+        let function_override = "verus! { #[verifier::deprecated_postcondition_mut_ref_style(false)] fn f(value: &mut u64) ensures *value == *old(value) {} }";
+        assert!(compare(original, crate_override).is_err());
+        assert!(compare(original, function_override).is_err());
     }
 
     #[test]

@@ -87,6 +87,11 @@
 - Reuse sequence-update equations in bounded proof search without quantified element-range expansion.
 - Accept the unchanged `cell_2_sum` reference with Verus, all 29 Lean obligations, and native assumption audits.
 - Pin `cell_2_sum` acceptance as a fixed corpus expectation.
+- Bind native or legacy postcondition semantics to caller-owned contract identities without changes to frozen source files.
+- Reuse Verus assignment analysis for loop-local reference effects in a private source copy.
+- Reuse a three-region sequence reflection theorem for bounded reverse proofs.
+- Accept the unchanged Diffy and reverse cases with both provers and native assumption audits.
+- Check legacy postcondition semantics and disjoint mutable updates with positive and negative controls.
 - Check a pinned static RISC-V binary through the upstream Rocq and LPS checker and proof controls.
 - Reach 191 of 191 verdict parity with 93 of 93 failure spans.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.

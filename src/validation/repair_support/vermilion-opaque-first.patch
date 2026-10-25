@@ -1,5 +1,5 @@
 diff --git a/docs/vcgen.md b/docs/vcgen.md
-index d3739a0..59fd124 100644
+index d3739a0..6184c1b 100644
 --- a/docs/vcgen.md
 +++ b/docs/vcgen.md
 @@ -94,9 +94,12 @@ invariant_break`), the Rust `span`, the `assertId`, and an `origin` string.
@@ -18,7 +18,7 @@ index d3739a0..59fd124 100644
  ```
  
  i.e. logically the closed proposition
-@@ -547,6 +550,16 @@ before the logical VCs that consume them. Any unrepresentable target or
+@@ -547,6 +550,21 @@ before the logical VCs that consume them. Any unrepresentable target or
  dependency cycle must fail closed rather than falling back to an ambient
  instance.
  
@@ -31,11 +31,16 @@ index d3739a0..59fd124 100644
 +It reduces modulo only after interval proofs establish that reduction.
 +A failed attempt restores the original context, and proof budgets stay unchanged.
 +
++Signed updates use the existing conditional clip identity.
++A bounded `seq_reflection` rung applies a three-region reflection theorem.
++Its arithmetic proof removes a quotient remainder only after interval bounds establish that reduction.
++The theorem statements, hashes, and budgets remain unchanged.
++
 +
  The rendered machine attempt does not alter a sequent. It interleaves bounded
  recursive rewrites and normalizes ground arithmetic between them; the
  ladder's collection-aware simp discharger unfolds cardinality definitions
-@@ -614,6 +627,11 @@ reading of Verus's unconstrained off-range semantics. What varies per
+@@ -614,6 +632,11 @@ reading of Verus's unconstrained off-range semantics. What varies per
  obligation is which defining equations the machine attempt may use — the
  `unfolds` set `U = { f | V_σ(f) > 0 }` frozen at emission time:
  
@@ -83,10 +88,10 @@ index 58bcf39..083f926 100644
    return out
  
 diff --git a/lean/Vermilion/Obligations.lean b/lean/Vermilion/Obligations.lean
-index 29db668..1b16d5f 100644
+index 29db668..cfa89b9 100644
 --- a/lean/Vermilion/Obligations.lean
 +++ b/lean/Vermilion/Obligations.lean
-@@ -285,6 +285,59 @@ elab "vrml_scalar_saturate" : tactic => do
+@@ -285,6 +286,71 @@ elab "vrml_scalar_saturate" : tactic => do
      | _, _, _, _ => pure ()
    evalTactic (← `(tactic| omega))
  
@@ -140,17 +145,30 @@ index 29db668..1b16d5f 100644
 +    try simp (disch := omega) only [Int.emod_eq_of_lt] at *))
 +
 +  evalTactic (← `(tactic|
-+    grind only [Vermilion.Seq.len_update, Vermilion.Seq.index_update_same,
++    grind only [Vermilion.inSignedRange, Vermilion.sclip_of_inSignedRange,
++      Vermilion.Seq.len_update, Vermilion.Seq.index_update_same,
 +      Vermilion.Seq.index_update_other]))
++
++macro "vrml_sequence_reflection" : tactic =>
++  `(tactic|
++    (apply Vermilion.Seq.reflection_of_three_regions
++     · assumption
++     · assumption
++     · assumption
++
++     · simp (disch := omega) only
++         [Vermilion.inUnsignedRange, Int.reducePow, Int.emod_eq_of_lt] at *
++       omega))
 +
  open Lean Meta Elab Tactic in
  /-- Guard splitting (dalek-lite DL5): Dafny-method-style call contracts
  arrive as implication pairs `G → …` / `¬G → …` over *opaque*
-@@ -425,6 +478,7 @@ elab "vrml_ladder" : tactic => do
+@@ -425,6 +491,8 @@ elab "vrml_ladder" : tactic => do
        let seconds := Syntax.mkNumLit (toString smtTimeout)
        `(tactic| smt (trust := false) (timeout := .some $seconds) [*])
    let rungs : List (String × Nat × Syntax.Tactic) := [
 +    ("seq_updates", rungBudget, ← `(tactic| vrml_sequence_updates)),
++    ("seq_reflection", rungBudget, ← `(tactic| vrml_sequence_reflection)),
      ("grind", rungBudget, ← `(tactic| grind)),
      ("omega", rungBudget, ← `(tactic| omega)),
      ("simp_all", rungBudget, ← `(tactic| simp_all)),

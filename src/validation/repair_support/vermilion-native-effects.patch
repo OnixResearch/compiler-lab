@@ -1,0 +1,181 @@
+diff --git a/.verus-checkout/source/vir/src/sst_util.rs b/.verus-checkout/source/vir/src/sst_util.rs
+index 53a491e..a681ce7 100644
+--- a/.verus-checkout/source/vir/src/sst_util.rs
++++ b/.verus-checkout/source/vir/src/sst_util.rs
+@@ -18,6 +18,26 @@ use air::scope_map::ScopeMap;
+ use std::collections::{HashMap, HashSet};
+ use std::sync::Arc;
+ 
++/// Annotate complete check bodies with native assignment information.
++pub fn compute_check_assign_info(
++    params: &crate::sst::Pars,
++    local_decls: &[crate::sst::LocalDecl],
++    body: &Stm,
++) -> Stm {
++    crate::sst_vars::compute_assign_info(&mut Default::default(), params, local_decls, body)
++}
++
++/// Inspect native loop-local mutations without a separate effect model.
++pub fn loop_may_modify(
++    stm: &Stm,
++    affects: impl FnMut(&UniqueIdent) -> bool,
++) -> Option<bool> {
++    let StmX::Loop { modified_vars: Some(modified), .. } = &stm.x else {
++        return None;
++    };
++    Some(modified.vars.keys().any(affects))
++}
++
+ fn free_vars_exp_scope(
+     exp: &Exp,
+     scope_map: &mut crate::sst_visitor::VisitorScopeMap,
+diff --git a/crates/vermilion_direct/src/lower.rs b/crates/vermilion_direct/src/lower.rs
+index 6433c37..41c2cf1 100644
+--- a/crates/vermilion_direct/src/lower.rs
++++ b/crates/vermilion_direct/src/lower.rs
+@@ -3340,7 +3340,7 @@ fn split_cond_setup<'x>(
+ }
+ 
+ /// Check the effects before a loop-head resolution moves to loop entry.
+-/// Reject new aliases, mutable call arguments, and unknown statement effects.
++/// Retain alias restrictions after the native loop mutation check.
+ fn preserves_resolution(
+     stm: &Stm,
+     registry: &SpecRegistry,
+@@ -3348,18 +3348,39 @@ fn preserves_resolution(
+     root: &VarIdent,
+ ) -> bool {
+     let destination_is_stable = |dest: &vir::sst::Dest| {
+-        !matches!(undecorate(&dest.dest.typ), TypX::MutRef(_))
+-            && destination_var(&dest.dest).is_ok_and(|ident| {
+-                ident != target && resolve_mut_root(registry, ident) != *root
+-            })
++        destination_var(&dest.dest).is_ok_and(|ident| {
++            ident != target && resolve_mut_root(registry, ident) != *root
++        })
++    };
++    let reference_is_disjoint = |exp: &Exp| match &exp.x {
++        ExpX::Var(ident) | ExpX::VarLoc(ident) => {
++            ident != target && resolve_mut_root(registry, ident) != *root
++        }
++        _ => false,
+     };
+     match &stm.x {
+         StmX::Assign { lhs, rhs } => {
+-            !matches!(undecorate(&rhs.typ), TypX::MutRef(_)) && destination_is_stable(lhs)
++            destination_is_stable(lhs)
++                && if matches!(undecorate(&rhs.typ), TypX::MutRef(_)) {
++                    lhs.is_init && reference_is_disjoint(rhs)
++                } else {
++                    !matches!(undecorate(&lhs.dest.typ), TypX::MutRef(_))
++                }
+         }
+         StmX::Call { args, dest, body, .. } => {
+-            args.iter().all(|arg| !matches!(undecorate(&arg.typ), TypX::MutRef(_)))
+-                && dest.as_ref().is_none_or(destination_is_stable)
++            args.iter().all(|arg| {
++                if matches!(&arg.x, ExpX::Loc(_)) {
++                    destination_var(arg).is_ok_and(|ident| {
++                        ident != target && resolve_mut_root(registry, ident) != *root
++                    })
++                } else {
++                    !matches!(undecorate(&arg.typ), TypX::MutRef(_))
++                        || reference_is_disjoint(arg)
++                }
++            }) && dest.as_ref().is_none_or(|dest| {
++                !matches!(undecorate(&dest.dest.typ), TypX::MutRef(_))
++                    && destination_is_stable(dest)
++            })
+                 && body.as_ref().is_none_or(|body| {
+                     preserves_resolution(body, registry, target, root)
+                 })
+@@ -4360,6 +4381,7 @@ impl Lowering<'_> {
+         invs: &vir::sst::LoopInvs,
+         decrease: &[Exp],
+         isolated: bool,
++        native_loop: &Stm,
+     ) -> Result<(), String> {
+         // Entry: every at-entry invariant holds under the current context.
+         for (index, inv) in invs.iter().enumerate() {
+@@ -4443,6 +4465,11 @@ impl Lowering<'_> {
+                             let root = resolve_mut_root(self.ctx.registry, ident);
+                             if !self.env.contains_key(&root)
+                                 || self.ctx.registry.returned_mut_futures.borrow().contains(&root)
++                                || vir::sst_util::loop_may_modify(native_loop, |var| {
++                                    var == ident
++                                        || resolve_mut_root(self.ctx.registry, var) == root
++                                })
++                                .unwrap_or(true)
+                                 || !preserves_resolution(cond_stm, self.ctx.registry, ident, &root)
+                                 || !preserves_resolution(body, self.ctx.registry, ident, &root)
+                             {
+@@ -5568,10 +5595,11 @@ impl Lowering<'_> {
+                         invs,
+                         decrease,
+                         false,
++                        stm,
+                     )?;
+                 } else {
+                     self.lower_loop(
+-                        *id, label, *is_for_loop, cond, body, invs, decrease, true,
++                        *id, label, *is_for_loop, cond, body, invs, decrease, true, stm,
+                     )?;
+                 }
+             }
+diff --git a/crates/vermilion_direct/src/middle.rs b/crates/vermilion_direct/src/middle.rs
+index 915cec2..36f4be8 100644
+--- a/crates/vermilion_direct/src/middle.rs
++++ b/crates/vermilion_direct/src/middle.rs
+@@ -177,6 +177,25 @@ pub fn function_ssts(export: &Export) -> Result<MiddleOutput, String> {
+         )
+         .map_err(vir_error)?;
+         for function in krate_sst.functions.iter() {
++            let mut function = function.clone();
++            if funs.contains(&function.x.name) {
++                let data = &mut Arc::make_mut(&mut function).x;
++                for check in [
++                    &mut data.exec_proof_check,
++                    &mut data.recommends_check,
++                    &mut data.safe_api_check,
++                ]
++                .into_iter()
++                .flatten()
++                {
++                    let check = Arc::make_mut(check);
++                    check.body = vir::sst_util::compute_check_assign_info(
++                        &data.pars,
++                        &check.local_decls,
++                        &check.body,
++                    );
++                }
++            }
+             if function.x.exec_proof_check.is_some() && funs.contains(&function.x.name) {
+                 result.push(function.clone());
+             }
+diff --git a/docs/ir.md b/docs/ir.md
+index c4f0ea4..aa048b9 100644
+--- a/docs/ir.md
++++ b/docs/ir.md
+@@ -326,13 +326,15 @@ BINOP     ::= add | sub | mul | ediv | emod
+   A pure prefix can precede that branch. The adapter evaluates the prefix
+   and applies the false-arm resolutions at loop exit.
+ 
+-  Leading, unconditional `HasResolved` markers also use the ordinary
+-  resolution rule. A mutable-reference target must exist before the loop
+-  and stay unchanged throughout its setup and body. The effect check
+-  compares destination identities and their alias roots. It rejects reference
+-  binds, mutable call arguments, returned-reference prophecies, unsupported
+-  destinations, and unknown effects. The adapter records the stable snapshot
+-  once before the loop.
++  Leading, unconditional `HasResolved` markers use the ordinary resolution rule.
++  The mutable-reference target must exist before the loop and remain outside its native mutation set.
++  A private Verus source copy exposes the existing assignment-analysis pass.
++  The adapter uses loop-local mutations, not cumulative earlier mutations.
++
++  It rejects target aliases, reference rebinds, returned-reference prophecies, unsupported destinations, and unknown effects.
++  The adapter accepts fresh disjoint reference copies and unrelated mutable calls.
++  The adapter records the stable snapshot before the loop.
++  An absent mutation set causes refusal.
+ 
+   Other condition setup effects fail closed. `<Vec<T> as Clone>::clone`
+   for machine-int/bool `T` lowers with the synthesized
