@@ -783,7 +783,7 @@ It does not generate candidates or call a model.
   --vermilion-root path/to/vermilion --lynette path/to/lynette
 ```
 
-The manifest selects two saved generated candidates, three published references, and five synthetic controls.
+The manifest selects two saved generated candidates, four published references, and five synthetic controls.
 
 Its domains cover arithmetic, sequences, loops, and mutable references.
 Each source, candidate, and external status record has a pinned BLAKE3 identity.
@@ -807,8 +807,12 @@ The baseline passes only when all declared control outcomes match and no checker
 It does not mean every candidate has a proof.
 Unresolved proofs remain `unknown`, and unsupported cases remain unaccepted.
 
-The manifest records `proved` for both saved candidates and all three published references.
+The manifest records `proved` for both saved candidates and all four published references.
 Their source bytes, contracts, and executable bodies remain unchanged.
+
+The array-copy reference checks length and element preservation after vector construction and repeated `push` calls.
+This case needs no verifier or proof-library changes.
+
 
 Two controls prove legacy updated-value semantics and stable snapshots across disjoint mutable updates.
 Two false postconditions remain `unknown` and unaccepted.
@@ -1296,6 +1300,8 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | External proof audits | All 125 Lean obligations across five external cases passed, with only `propext`, `Classical.choice`, and `Quot.sound`. |
 | Corpus compatibility controls | Valid legacy and disjoint-update claims passed, false claims stayed unaccepted, and contract weakening received rejection before proof checks. |
 | Mutable-reference compatibility controls | Eight Lean checks and two pinned Verus checks matched expected positive and negative outcomes. |
+| `repair-corpus-array-copy` | Two saved candidates and four published references accepted. All 11 expected outcomes matched, with no unsupported cases or checker errors. |
+| Array-copy corpus audits | All 139 Lean obligations across six external cases passed, with only `propext`, `Classical.choice`, and `Quot.sound`. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 
