@@ -208,6 +208,29 @@
       "expected": "proved"
     },
     {
+      "id": "reference-array-split",
+      "task": "split_array",
+      "domains": [
+        "arithmetic",
+        "sequences",
+        "loops"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/unverified/1-id-262.rs",
+        "blake3": "51ee0367f9e180e80ea308893a85b6aa820c4654af4aa08d40420b181ad2180d"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/1-id-262-ok.rs",
+        "blake3": "aa56a1ff662c43636b5af27fd48fa70556155c4c275302111c0b766cdd776916"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
       "id": "control-last-push-wrong",
       "task": "last_push_wrong",
       "domains": [

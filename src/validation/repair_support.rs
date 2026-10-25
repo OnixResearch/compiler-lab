@@ -125,6 +125,7 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
             "Vermilion.Seq.len_subrange",
             "Vermilion.Seq.index_subrange",
             "Vermilion.Seq.subrange_all",
+            "Vermilion.Seq.subrange_push",
             "Vermilion.Seq.len_update",
             "Vermilion.Seq.index_update_same",
             "Vermilion.Seq.index_update_other",

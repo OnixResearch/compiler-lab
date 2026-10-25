@@ -793,7 +793,7 @@ It does not generate candidates or call a model.
   --vermilion-root path/to/vermilion --lynette path/to/lynette
 ```
 
-The manifest selects two saved generated candidates, six published references, and six synthetic controls.
+The manifest selects two saved generated candidates, seven published references, and six synthetic controls.
 
 Its domains cover arithmetic, sequences, loops, and mutable references.
 Each source, candidate, and external status record has a pinned BLAKE3 identity.
@@ -817,7 +817,7 @@ The baseline passes only when all declared control outcomes match and no checker
 It does not mean every candidate has a proof.
 Unresolved proofs remain `unknown`, and unsupported cases remain unaccepted.
 
-The manifest records `proved` for both saved candidates and all six published references.
+The manifest records `proved` for both saved candidates and all seven published references.
 Their source bytes, contracts, and executable bodies remain unchanged.
 
 The array-copy reference checks length and element preservation after vector construction and repeated `push` calls.
@@ -829,6 +829,9 @@ It uses the same frozen-contract acceptance gate.
 
 The append reference checks prefix preservation, the final element, and an 8-bit modulo counter.
 The shared `last_push` lemma reuses existing sequence length and index facts.
+
+The split reference checks two subrange equalities after separate loops and a tuple return.
+Proof search reuses the existing `Vermilion.Seq.subrange_push` theorem.
 
 
 Two controls prove legacy updated-value semantics and stable snapshots across disjoint mutable updates.
@@ -1326,6 +1329,10 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | `repair-corpus-array-append` | Two saved candidates and six references accepted. All 14 expectations matched, with no unsupported cases or checker errors. |
 | Append corpus audits | All 195 Lean obligations across eight external cases passed, with only `propext`, `Classical.choice`, and `Quot.sound`. |
 | Final-element control | Both provers left the false final-element claim unaccepted as `unknown`. |
+| `repair-corpus-array-split-final` | Two saved candidates and seven references accepted. All 15 expectations matched, with no unsupported cases or checker errors. |
+| Split corpus audits | All 211 Lean obligations across nine external cases passed, with only `propext`, `Classical.choice`, and `Quot.sound`. |
+| Split statement preservation | All 16 split statement hashes stayed identical. Both source hashes remained unchanged. |
+| Split build setup | The final run disabled the Cargo compiler cache after a storage-accounting error during adapter compilation. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

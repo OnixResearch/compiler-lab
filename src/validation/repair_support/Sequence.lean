@@ -53,7 +53,7 @@ theorem last_subrange_zero_succ [Inhabited α] (s : Seq α) (i : Int)
 
   simpa using index_subrange s 0 (i + 1) i (by omega) low (by omega)
 
-attribute [grind =] subrange_all
+attribute [grind =] subrange_all subrange_push
 
 theorem reflection_of_three_regions [Inhabited α]
     (before after : Seq α) (n : Int)
