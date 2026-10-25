@@ -15,6 +15,7 @@ in
     pkgs.git
     pkgs.nixfmt
     pkgs.stdenv.cc
+    pkgs.tlaplus
   ];
 
   shellHook = ''
@@ -28,6 +29,8 @@ in
     export RUSTC_WORKSPACE_WRAPPER=""
     export CARGO_BUILD_RUSTC_WRAPPER=""
     export CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=""
+    export COMPILER_LAB_TLA_JAVA="${pkgs.jre8}/bin/java"
+    export COMPILER_LAB_TLA2TOOLS="${pkgs.tlaplus}/share/java/tla2tools.jar"
     export PATH="${pkgs.rustup}/bin:${toolchain}/bin:$PATH:$PWD/.tools/bin"
     mkdir -p "$CARGO_HOME" "$RUSTUP_HOME/toolchains"
     ln -sfn ${toolchain} "$RUSTUP_HOME/toolchains/${version}-${target}"

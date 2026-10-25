@@ -28,6 +28,89 @@ pub struct ProcessOutput {
     pub elapsed_ms: u64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProcessTrace {
+    pub schema: u32,
+    pub stdout_captured: bool,
+    pub budget_enabled: bool,
+    pub events: Vec<ProcessEvent>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "event", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ProcessEvent {
+    PrecheckPassed {},
+    PrecheckBlocked {},
+    Spawned {},
+    StdoutClosed {},
+    StderrClosed {},
+    Reaped { success: bool },
+    StorageObserved {},
+    Stop { cause: StopCause },
+    TerminationRequested {},
+    ExecutionFinished {},
+    FinalStorageChecked { exceeded: bool },
+    ResultSelected { status: ProcessStatus },
+    CleanupFinished {},
+    Returned { status: ProcessStatus },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StopCause {
+    Timeout,
+    StorageLimit,
+}
+
+trait EventSink {
+    const ENABLED: bool;
+
+    fn emit(&mut self, event: impl FnOnce() -> ProcessEvent);
+}
+
+struct NoTrace;
+
+impl EventSink for NoTrace {
+    const ENABLED: bool = false;
+
+    #[inline(always)]
+    fn emit(&mut self, _event: impl FnOnce() -> ProcessEvent) {}
+}
+
+impl EventSink for ProcessTrace {
+    const ENABLED: bool = true;
+
+    fn emit(&mut self, event: impl FnOnce() -> ProcessEvent) {
+        self.events.push(event());
+    }
+}
+
+/// Return process events, including cleanup events, when execution fails.
+pub fn run_command_traced(
+    command: &mut Command,
+    timeout: Duration,
+    stdout_path: Option<&Path>,
+    budget: Option<&StorageBudget>,
+) -> (Result<ProcessOutput>, ProcessTrace) {
+    let mut trace = ProcessTrace {
+        schema: 1,
+        stdout_captured: stdout_path.is_none(),
+        budget_enabled: budget.is_some(),
+        events: Vec::new(),
+    };
+    #[cfg(unix)]
+    let result = unix::run_with_sink(command, timeout, stdout_path, budget, &mut trace);
+    #[cfg(not(unix))]
+    let result = {
+        let _ = (command, timeout, stdout_path, budget);
+        Err(anyhow::anyhow!(
+            "bounded process execution needs Unix process groups"
+        ))
+    };
+    (result, trace)
+}
+
 pub fn run_command(command: &mut Command, timeout: Duration) -> Result<ProcessOutput> {
     #[cfg(unix)]
     {
@@ -105,14 +188,15 @@ mod unix {
 
     const STORAGE_CHECK_INTERVAL: Duration = Duration::from_millis(100);
 
-    struct ProcessGroup {
+    struct ProcessGroup<'a, S: EventSink> {
         child: Child,
         group: libc::pid_t,
         reaped: bool,
         termination_requested: bool,
+        sink: &'a mut S,
     }
 
-    impl ProcessGroup {
+    impl<S: EventSink> ProcessGroup<'_, S> {
         fn terminate(&mut self) -> Result<()> {
             // A second signal can target a reused group ID.
             if self.termination_requested {
@@ -127,17 +211,27 @@ mod unix {
                 }
             }
             self.termination_requested = true;
+            self.sink.emit(|| ProcessEvent::TerminationRequested {});
             Ok(())
         }
     }
 
-    impl Drop for ProcessGroup {
+    impl<S: EventSink> Drop for ProcessGroup<'_, S> {
         fn drop(&mut self) {
             let _ = self.terminate();
             if !self.reaped {
                 let _ = self.child.kill();
-                let _ = self.child.wait();
+                let status = self.child.wait();
+                if S::ENABLED
+                    && let Ok(status) = status
+                {
+                    self.reaped = true;
+                    self.sink.emit(|| ProcessEvent::Reaped {
+                        success: status.success(),
+                    });
+                }
             }
+            self.sink.emit(|| ProcessEvent::CleanupFinished {});
         }
     }
 
@@ -166,14 +260,21 @@ mod unix {
             })
         }
 
-        fn drain(&mut self) -> Result<()> {
+        fn drain<S: EventSink>(
+            &mut self,
+            sink: &mut S,
+            closed: impl FnOnce() -> ProcessEvent,
+        ) -> Result<()> {
             let mut buffer = [0_u8; 8192];
             // Limit work per pass so an endless writer cannot prevent timeout control.
             for _ in 0..32 {
                 match self.pipe.read(&mut buffer) {
                     Ok(0) => {
+                        if S::ENABLED && !self.eof {
+                            sink.emit(closed);
+                        }
                         self.eof = true;
-                        break;
+                        return Ok(());
                     }
                     Ok(count) => {
                         let retained = count.min(OUTPUT_LIMIT - self.bytes.len());
@@ -214,8 +315,22 @@ mod unix {
         stdout_path: Option<&Path>,
         budget: Option<&StorageBudget>,
     ) -> Result<ProcessOutput> {
+        run_with_sink(command, timeout, stdout_path, budget, &mut NoTrace)
+    }
+
+    pub(super) fn run_with_sink<S: EventSink>(
+        command: &mut Command,
+        timeout: Duration,
+        stdout_path: Option<&Path>,
+        budget: Option<&StorageBudget>,
+        sink: &mut S,
+    ) -> Result<ProcessOutput> {
         let start = Instant::now();
         if let Some(cause) = storage_cause(budget)? {
+            sink.emit(|| ProcessEvent::PrecheckBlocked {});
+            sink.emit(|| ProcessEvent::Returned {
+                status: ProcessStatus::StorageLimit,
+            });
             return Ok(ProcessOutput {
                 status: ProcessStatus::StorageLimit,
                 exit_code: None,
@@ -224,6 +339,7 @@ mod unix {
                 elapsed_ms: start.elapsed().as_millis().min(u64::MAX as u128) as u64,
             });
         }
+        sink.emit(|| ProcessEvent::PrecheckPassed {});
         let stdout_file = stdout_path
             .map(|path| match budget {
                 Some(budget) => budget.create_stdout(path),
@@ -246,7 +362,9 @@ mod unix {
             group,
             reaped: false,
             termination_requested: false,
+            sink,
         };
+        process.sink.emit(|| ProcessEvent::Spawned {});
         let mut stdout = if capture_stdout {
             Some(Capture::new(
                 process
@@ -271,18 +389,28 @@ mod unix {
         let mut next_storage_check = Instant::now() + STORAGE_CHECK_INTERVAL;
         loop {
             if let Some(stdout) = &mut stdout {
-                stdout.drain()?;
+                stdout.drain(process.sink, || ProcessEvent::StdoutClosed {})?;
             }
-            stderr.drain()?;
+            stderr.drain(process.sink, || ProcessEvent::StderrClosed {})?;
             if exit.is_none() {
                 exit = process
                     .child
                     .try_wait()
                     .context("cannot wait for child process")?;
                 process.reaped = exit.is_some();
+                if S::ENABLED
+                    && let Some(status) = &exit
+                {
+                    process.sink.emit(|| ProcessEvent::Reaped {
+                        success: status.success(),
+                    });
+                }
             }
             if budget.is_some() && Instant::now() >= next_storage_check {
                 storage_limit = storage_cause(budget)?;
+                if S::ENABLED && storage_limit.is_some() {
+                    process.sink.emit(|| ProcessEvent::StorageObserved {});
+                }
                 next_storage_check = Instant::now() + STORAGE_CHECK_INTERVAL;
             }
             if storage_limit.is_none()
@@ -294,6 +422,13 @@ mod unix {
             }
             if storage_limit.is_some() || start.elapsed() >= timeout {
                 timed_out = storage_limit.is_none();
+                process.sink.emit(|| ProcessEvent::Stop {
+                    cause: if timed_out {
+                        StopCause::Timeout
+                    } else {
+                        StopCause::StorageLimit
+                    },
+                });
                 process.terminate()?;
                 if exit.is_none() {
                     exit = Some(
@@ -303,19 +438,27 @@ mod unix {
                             .context("cannot reap stopped process")?,
                     );
                     process.reaped = true;
+                    process.sink.emit(|| ProcessEvent::Reaped {
+                        success: exit.as_ref().unwrap().success(),
+                    });
                 }
                 // Drain bytes already in the pipes. Do not wait for detached pipe holders.
                 if let Some(stdout) = &mut stdout {
-                    stdout.drain()?;
+                    stdout.drain(process.sink, || ProcessEvent::StdoutClosed {})?;
                 }
-                stderr.drain()?;
+                stderr.drain(process.sink, || ProcessEvent::StderrClosed {})?;
                 break;
             }
             std::thread::sleep(
                 Duration::from_millis(5).min(timeout.saturating_sub(start.elapsed())),
             );
         }
-        if let Some(cause) = storage_cause(budget)? {
+        process.sink.emit(|| ProcessEvent::ExecutionFinished {});
+        let final_storage = storage_cause(budget)?;
+        process.sink.emit(|| ProcessEvent::FinalStorageChecked {
+            exceeded: final_storage.is_some(),
+        });
+        if let Some(cause) = final_storage {
             storage_limit.get_or_insert(cause);
             process.terminate()?;
         }
@@ -327,7 +470,7 @@ mod unix {
             }
             stderr.push_str(&format!("[compiler-lab: {cause}]\n"));
         }
-        Ok(ProcessOutput {
+        let output = ProcessOutput {
             status: if storage_limit.is_some() {
                 ProcessStatus::StorageLimit
             } else if timed_out {
@@ -341,7 +484,15 @@ mod unix {
             stdout: stdout.map_or_else(String::new, Capture::finish),
             stderr,
             elapsed_ms: start.elapsed().as_millis().min(u64::MAX as u128) as u64,
-        })
+        };
+        process.sink.emit(|| ProcessEvent::ResultSelected {
+            status: output.status.clone(),
+        });
+        drop(process);
+        sink.emit(|| ProcessEvent::Returned {
+            status: output.status.clone(),
+        });
+        Ok(output)
     }
 }
 
@@ -350,6 +501,100 @@ mod tests {
     use super::*;
     use crate::storage::StorageLimits;
     use std::time::Instant;
+
+    #[test]
+    fn trace_events_reject_unknown_fields_instead_of_discarding_evidence() {
+        let source = r#"{
+            "schema": 1,
+            "stdout_captured": false,
+            "budget_enabled": true,
+            "events": [
+                {"event": "precheck_blocked", "unexpected": true},
+                {"event": "returned", "status": "storage_limit"}
+            ]
+        }"#;
+        assert!(serde_json::from_str::<ProcessTrace>(source).is_err());
+    }
+
+    #[test]
+    fn trace_orders_completion_and_cleanup_for_captured_and_redirected_stdout() {
+        for redirected in [false, true] {
+            let directory = tempfile::tempdir().unwrap();
+            let path = directory.path().join("stdout");
+            let mut command = Command::new("/bin/sh");
+            command
+                .arg("-c")
+                .arg("printf output; printf diagnostic >&2; exit 7");
+            let (result, trace) = run_command_traced(
+                &mut command,
+                Duration::from_secs(5),
+                redirected.then_some(path.as_path()),
+                None,
+            );
+            let output = result.unwrap();
+            assert_eq!(output.status, ProcessStatus::Failure);
+            assert_eq!(output.exit_code, Some(7));
+            assert_eq!(trace.stdout_captured, !redirected);
+            let events = &trace.events;
+            assert!(matches!(events[0], ProcessEvent::PrecheckPassed {}));
+            assert!(matches!(events[1], ProcessEvent::Spawned {}));
+            assert_eq!(
+                events
+                    .iter()
+                    .filter(|event| matches!(event, ProcessEvent::StdoutClosed {}))
+                    .count(),
+                usize::from(!redirected),
+            );
+            assert_eq!(
+                events
+                    .iter()
+                    .filter(|event| matches!(event, ProcessEvent::StderrClosed {}))
+                    .count(),
+                1,
+            );
+            assert_eq!(
+                events
+                    .iter()
+                    .filter(|event| matches!(event, ProcessEvent::Reaped { success: false }))
+                    .count(),
+                1,
+            );
+            assert!(matches!(
+                &events[events.len() - 6..],
+                [
+                    ProcessEvent::ExecutionFinished {},
+                    ProcessEvent::FinalStorageChecked { exceeded: false },
+                    ProcessEvent::ResultSelected {
+                        status: ProcessStatus::Failure
+                    },
+                    ProcessEvent::TerminationRequested {},
+                    ProcessEvent::CleanupFinished {},
+                    ProcessEvent::Returned {
+                        status: ProcessStatus::Failure
+                    },
+                ]
+            ));
+            if redirected {
+                assert_eq!(std::fs::read_to_string(&path).unwrap(), "output");
+                assert!(output.stdout.is_empty());
+            } else {
+                assert_eq!(output.stdout, "output");
+            }
+            assert_eq!(output.stderr, "diagnostic");
+        }
+    }
+
+    #[test]
+    fn spawn_error_retains_only_observed_precheck() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut command = Command::new(directory.path().join("absent"));
+        let (result, trace) = run_command_traced(&mut command, Duration::from_secs(1), None, None);
+        assert!(result.is_err());
+        assert!(matches!(
+            trace.events.as_slice(),
+            [ProcessEvent::PrecheckPassed {}]
+        ));
+    }
 
     #[test]
     fn both_pipes_drain_after_the_capture_limit() {
@@ -387,8 +632,54 @@ mod tests {
     fn exited_parent_cannot_leave_a_pipe_open_forever() {
         let mut command = Command::new("/bin/sh");
         command.arg("-c").arg("sleep 30 & exit 0");
-        let output = run_command(&mut command, Duration::from_millis(50)).unwrap();
+        let (result, trace) =
+            run_command_traced(&mut command, Duration::from_millis(50), None, None);
+        let output = result.unwrap();
         assert_eq!(output.status, ProcessStatus::Timeout);
+        assert_eq!(
+            trace
+                .events
+                .iter()
+                .filter(|event| matches!(event, ProcessEvent::TerminationRequested {}))
+                .count(),
+            1,
+        );
+        assert_eq!(
+            trace
+                .events
+                .iter()
+                .filter(|event| matches!(event, ProcessEvent::Reaped { .. }))
+                .count(),
+            1,
+        );
+        let stop = trace
+            .events
+            .iter()
+            .position(|event| {
+                matches!(
+                    event,
+                    ProcessEvent::Stop {
+                        cause: StopCause::Timeout
+                    }
+                )
+            })
+            .unwrap();
+        assert!(matches!(
+            trace.events[stop + 1],
+            ProcessEvent::TerminationRequested {}
+        ));
+        assert!(matches!(
+            &trace.events[trace.events.len() - 3..],
+            [
+                ProcessEvent::ResultSelected {
+                    status: ProcessStatus::Timeout
+                },
+                ProcessEvent::CleanupFinished {},
+                ProcessEvent::Returned {
+                    status: ProcessStatus::Timeout
+                },
+            ]
+        ));
     }
 
     #[test]
@@ -412,13 +703,22 @@ mod tests {
         assert_eq!(output.status, ProcessStatus::StorageLimit);
         assert_eq!(output.exit_code, None);
         assert!(!marker.exists());
-        let output = run_command_to_file_with_budget(
+        let (output, trace) = run_command_traced(
             &mut command,
             Duration::from_secs(1),
-            &evidence,
-            &budget,
-        )
-        .unwrap();
+            Some(&evidence),
+            Some(&budget),
+        );
+        let output = output.unwrap();
+        assert!(matches!(
+            trace.events.as_slice(),
+            [
+                ProcessEvent::PrecheckBlocked {},
+                ProcessEvent::Returned {
+                    status: ProcessStatus::StorageLimit
+                },
+            ]
+        ));
         assert_eq!(output.status, ProcessStatus::StorageLimit);
         assert_eq!(std::fs::read_to_string(evidence).unwrap(), "retain");
         assert!(!marker.exists());

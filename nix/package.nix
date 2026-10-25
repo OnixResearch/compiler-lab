@@ -30,7 +30,7 @@ rustPlatform.buildRustPackage {
   doCheck = true;
 
   postPatch = ''
-    substituteInPlace src/process.rs \
+    substituteInPlace src/process.rs src/validation/tla/scenarios.rs \
       --replace-fail 'Command::new("/bin/sh")' 'Command::new("${runtimeShell}")'
   '';
 

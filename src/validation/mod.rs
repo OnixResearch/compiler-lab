@@ -23,6 +23,7 @@ pub mod revisions;
 pub mod snapshots;
 pub mod source_fuzz;
 pub mod target;
+pub mod tla;
 pub mod tools;
 
 use crate::codegen::{CodegenSelection, GccConfig};
@@ -76,6 +77,8 @@ pub enum Checks {
     Repair(repair::Options),
     /// Check a pinned static RISC-V binary with the upstream Rocq kernel.
     BinaryProof(binary_proof::Options),
+    /// Check process lifecycle models and Rust event traces through native TLC.
+    Tla(tla::Options),
     /// Check memory validity before native compiler comparisons.
     Memory(memory::Options),
     /// Compile and execute an explicit target through a named runner.
@@ -100,6 +103,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::OracleMatrix(options) => oracle_matrix::run(options),
         Checks::Repair(options) => repair::run(options),
         Checks::BinaryProof(options) => binary_proof::run(options),
+        Checks::Tla(options) => tla::run(options),
         Checks::Memory(options) => memory::run(options),
         Checks::Target(options) => target::run(options),
     }

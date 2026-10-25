@@ -214,8 +214,66 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `provenance` | Record per-function VIR and LLBC fingerprints. Attribute drift to one front end. |
 | `oracle-matrix` | Ask runtime, Verus, and Lean about each generated mutant. |
 | `repair` | Run external proof repair and recheck each candidate. |
+| `tla` | Check finite process lifecycle models and observed Rust traces through native TLC. |
 
 A missing optional tool produces `unavailable`. The command does not use a substitute tool. An `unverified` result does not establish a compiler defect.
+
+### TLA process lifecycle checks
+
+`tla` runs native TLC through the existing timeout, storage, and command-evidence machinery.
+The development shell supplies pinned `tlaplus` and Java paths.
+Use `--java` and `--tla2tools` to select explicit files.
+Missing tools, partial native output, and tool failures cannot produce a pass.
+
+```sh
+devenv shell -- ./target/debug/compiler-lab validate tla \
+  --out runs/tla --min-free-mib 64
+```
+
+The command checks stdout capture and redirection, with and without a storage budget.
+It also executes Rust scenarios and validates their recorded event order.
+Normal process calls use a static no-op recorder.
+The trace path records actual EOF, exit-status collection, stop, cleanup, and return events.
+
+| Property | Checked rule |
+| --- | --- |
+| `TypeOK` | State fields stay within declared finite domains. |
+| `AtMostOneSignal` | The runner requests process-group termination at most once. |
+| `ReapedBeforeResult` | The runner collects each spawned child's exit status before result selection. |
+| `StoragePrecedence` | An observed storage failure overrides success, failure, or timeout. |
+| `ResultMeaningful` | The result agrees with the observed stop cause and exit status. |
+| `EventuallyReturns` | Weak fairness and successful OS operations lead to a return. |
+
+Models and configurations reside in `src/validation/tla/models/`.
+Each run retains exact inputs, native output, event traces, tool identities, and compiled source snapshots.
+The report binds these artifacts with BLAKE3 hashes.
+It separates model checks, observed executions, imported traces, deliberate controls, and counterexample reproduction.
+
+Add an existing schema 1 trace with `--trace`.
+The command preserves its original bytes and checks it through the same native trace model.
+Imported traces establish protocol conformance, not proof that this tool observed their events.
+
+```sh
+devenv shell -- ./target/debug/compiler-lab validate tla \
+  --trace runs/tla/cases/normal-exit/trace.json \
+  --out runs/tla-import --min-free-mib 64
+```
+
+Trace inputs are limited to 64 KiB and 256 events.
+Unknown fields and unsupported schemas cause failure.
+Native deadlock checks reject invalid, incomplete, and trailing events.
+Deliberate controls test repeated termination, absent exit-status collection, incorrect result precedence, and incomplete OS-error traces.
+Counterexample reproduction uses the saved original model and configuration, not generated `SpecTE` exports.
+
+This is a finite protocol check, not proof of Rust, OS, signal-delivery, or compiler correctness.
+The model abstracts wall-clock time, output bytes, and process identifiers.
+Detached descendants and guaranteed signal delivery stay outside its scope.
+The host, Java runtime, TLC, and recorded observations remain trusted.
+Verus and Lean proof acceptance stays unchanged.
+
+The flake exposes `checks.<system>.tla` for installed CLI execution.
+The macOS package check currently stops in two repair sandbox tests before TLC execution.
+
 
 ### Ordered source revisions
 
@@ -1255,7 +1313,7 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 
 | Check | Observed result |
 | --- | --- |
-| Unit tests | 204 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
+| Unit tests | 212 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
 | `smoke-core` | 16 cases passed across six reference and candidate modes |
 | `smoke-both` | rustd verified eight cases. ra-jit verified seven cases. Its cold Cargo build remained unverified. |
 | `boundary-replay` | Maximum seed and 256-step case passed |
@@ -1393,6 +1451,16 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | Proof graph roots | All 270 audited roots had source, module, and axiom identities. |
 | Proof graph integrity | Graph and snapshot digests matched, and reused module names retained distinct snapshots. |
 | Missing proof declaration | An absent declaration remained explicit without an invented proof node. |
+| `tla-strict-final` | All 24 expected results matched, including a valid imported trace. |
+| TLA model configurations | Safety and fair progress passed across all four stdout and budget configurations. |
+| TLA counterexample | Repeated termination violated `AtMostOneSignal` with nine states and reproduced from the saved inputs. |
+| Rust trace conformance | All ten completed scenarios passed, including descendant pipes, storage prechecks, redirected output, and storage precedence over timeout. |
+| TLA negative controls | All seven invalid or incomplete traces received native rejection. |
+| TLA artifact integrity | All 172 artifact hashes, two tool hashes, nine source snapshots, and 24 native outputs matched. |
+| TLA failure boundaries | Invalid imported traces, unavailable tools, timeouts, and storage limits all returned exit code 1. |
+| Default process compatibility | Two fresh Rust and CLIF comparison cases passed. |
+| Nix TLA package check | Two repair sandbox tests failed before TLC execution, and the daemon rejected the requested sandbox override. |
+| Strict trace input controls | Unknown event fields, unsupported schemas, and oversized inputs all failed with exit code 1. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 
@@ -1403,6 +1471,8 @@ Native execution covers the host ISA only. The generated case language contains 
 - [Formal verification article](https://www.anthropic.com/research/formal-verification): Fixed claims, external proof generation, independent checks, and proof-library reuse.
 - [OSS Verify proofs](https://github.com/theorem-labs/oss-verify-proofs): Exact binary statements, Rocq proofs, checker controls, and trust assumptions.
 - [Linux Process Semantics](https://github.com/theorem-labs/rocq-linux-process-semantics): The reused RISC-V Linux process model.
+- [TLC documentation](https://docs.tlapl.us/using:tlc:start): Native finite-state model checks and temporal properties.
+- [TLA trace validation](https://docs.tlapl.us/using:trace_validation): Connections between observed execution traces and specification states.
 
 - [CLIR paper](https://arxiv.org/html/2606.26977): SSA structure, live data dependencies, and differential compiler tests.
 - [Cranelift](https://cranelift.dev/): IR construction, interpretation, and native compilation.

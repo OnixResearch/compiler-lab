@@ -169,6 +169,17 @@
                 compiler-lab validate target --toolchain ${validation.channel} \
                   --target wasm32-unknown-unknown --mode wasmtime --out "$out/target"
               '';
+          tla =
+            pkgs.runCommand "compiler-lab-tla"
+              {
+                nativeBuildInputs = [ package ];
+              }
+              ''
+                compiler-lab validate tla \
+                  --java ${pkgs.jre8}/bin/java \
+                  --tla2tools ${pkgs.tlaplus}/share/java/tla2tools.jar \
+                  --min-free-mib 0 --out "$out"
+              '';
           format =
             pkgs.runCommand "compiler-lab-format"
               {

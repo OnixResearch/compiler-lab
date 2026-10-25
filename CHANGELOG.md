@@ -109,6 +109,13 @@
 - Trace native Lean proof dependencies with per-root axioms, separate type and body edges, and module identities.
 - Preserve case-local compiled proof snapshots and bind graph identities to audited source, manifest, extractor, and checker hashes.
 - Keep provenance completeness separate from proof acceptance and preserve negative-control outcomes.
+- Add native TLC lifecycle checks with pinned Java and TLA tools in the development shell.
+- Record opt-in Rust process events without trace allocation in normal calls.
+- Validate observed event order, storage precedence, cleanup, and return through the TLA model.
+- Retain exact model inputs, native counterexamples, source snapshots, and artifact hashes.
+- Reject invalid and incomplete traces and reproduce deliberate model failures from saved inputs.
+- Keep finite model checks separate from Rust correctness and existing Verus and Lean proof acceptance.
+- Reject unknown fields on payload-free events without changes to their JSON format.
 - Check a pinned static RISC-V binary through the upstream Rocq and LPS checker and proof controls.
 - Reach 191 of 191 verdict parity with 93 of 93 failure spans.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.
