@@ -63,6 +63,84 @@ theorem compilerLabSignedBranchJoin : f after = result := by
 
 end BranchJoin
 
+section GuardedUpdate
+
+variable (before middle after : Seq Int) (index value bound : Int)
+
+variable (indexBits elementBits : Nat)
+
+variable (h_low : 0 ≤ index) (h_high : index < before.len)
+
+variable (h_next : inUnsignedRange indexBits (index + 1))
+
+variable (h_prefix : ∀ k : Int, 0 ≤ k ∧ k < index → before.index k ≤ bound)
+
+variable (h_value : value = before.index index)
+
+variable (h_update : value > bound → middle = before.update index bound)
+
+variable (h_then : value > bound → after = middle)
+
+variable (h_else : ¬value > bound → after = before)
+
+include h_update h_then h_else
+
+theorem compilerLabGuardedUpdateLength
+
+    (_h_before_range : ∀ k : Int,
+      0 ≤ k ∧ k < before.len → inUnsignedRange elementBits (before.index k))
+
+    (_h_middle_range : value > bound → ∀ k : Int,
+      0 ≤ k ∧ k < middle.len → inUnsignedRange elementBits (middle.index k))
+
+    (_h_after_range : ∀ k : Int,
+      0 ≤ k ∧ k < after.len → inUnsignedRange elementBits (after.index k)) :
+
+    after.len = before.len := by
+  vrml []
+
+include h_low h_high h_next h_prefix h_value
+
+theorem compilerLabGuardedUpdatePrefix
+
+    (_h_before_range : ∀ k : Int,
+      0 ≤ k ∧ k < before.len → inUnsignedRange elementBits (before.index k))
+
+    (_h_middle_range : value > bound → ∀ k : Int,
+      0 ≤ k ∧ k < middle.len → inUnsignedRange elementBits (middle.index k))
+
+    (_h_after_range : ∀ k : Int,
+      0 ≤ k ∧ k < after.len → inUnsignedRange elementBits (after.index k)) :
+
+    ∀ k : Int, 0 ≤ k ∧ k < (index + 1) % (2 : Int) ^ indexBits →
+
+      after.index k ≤ bound := by
+  vrml []
+
+end GuardedUpdate
+
+theorem compilerLabElementRangeAfterUpdate
+
+    (before after : Seq Int) (index value : Int) (bits : Nat)
+
+    (h_low : 0 ≤ index) (h_high : index < before.len)
+
+    (h_range : ∀ k : Int,
+      0 ≤ k ∧ k < before.len → inUnsignedRange bits (before.index k))
+
+    (_h_update : after = before.update index value) :
+
+    inUnsignedRange bits (before.index index) := by
+  vrml []
+
+theorem compilerLabWrittenValueExceedsBound :
+    (Seq.update ([0] : Seq Int) 0 3).index 0 > 2 := by
+  norm_num [Seq.update, Seq.index]
+
+theorem compilerLabUpdateDoesNotExtendPrefix :
+    (Seq.update ([0, 3] : Seq Int) 0 2).index 1 > 2 := by
+  norm_num [Seq.update, Seq.index]
+
 example : inSignedRange 0 (-1) ∧ sclip 0 (-1) ≠ -1 := by
   norm_num [inSignedRange, sclip, iteP]
 
@@ -81,5 +159,10 @@ example : sclip 1 (-1) = -1 ∧ sclip 1 0 = 0 := by
 #print axioms compilerLabSignedWiden
 #print axioms compilerLabIndexWrap
 #print axioms compilerLabSignedBranchJoin
+#print axioms compilerLabGuardedUpdateLength
+#print axioms compilerLabGuardedUpdatePrefix
+#print axioms compilerLabElementRangeAfterUpdate
+#print axioms compilerLabWrittenValueExceedsBound
+#print axioms compilerLabUpdateDoesNotExtendPrefix
 
 end Vermilion

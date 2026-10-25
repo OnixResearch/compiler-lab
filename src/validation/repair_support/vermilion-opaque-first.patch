@@ -1,5 +1,5 @@
 diff --git a/docs/vcgen.md b/docs/vcgen.md
-index d3739a0..24663f8 100644
+index d3739a0..59fd124 100644
 --- a/docs/vcgen.md
 +++ b/docs/vcgen.md
 @@ -94,9 +94,12 @@ invariant_break`), the Rust `span`, the `assertId`, and an `origin` string.
@@ -18,7 +18,7 @@ index d3739a0..24663f8 100644
  ```
  
  i.e. logically the closed proposition
-@@ -547,6 +550,11 @@ before the logical VCs that consume them. Any unrepresentable target or
+@@ -547,6 +550,16 @@ before the logical VCs that consume them. Any unrepresentable target or
  dependency cycle must fail closed rather than falling back to an ambient
  instance.
  
@@ -26,11 +26,16 @@ index d3739a0..24663f8 100644
 +It keeps spec-function applications and machine clips folded for congruence.
 +The ladder retains its context caps and per-rung budgets.
 +
++A bounded `seq_updates` rung precedes generic `grind` and uses existing sequence-update equations.
++This attempt excludes quantified element-range hypotheses to prevent recursive index instantiation.
++It reduces modulo only after interval proofs establish that reduction.
++A failed attempt restores the original context, and proof budgets stay unchanged.
++
 +
  The rendered machine attempt does not alter a sequent. It interleaves bounded
  recursive rewrites and normalizes ground arithmetic between them; the
  ladder's collection-aware simp discharger unfolds cardinality definitions
-@@ -614,6 +622,11 @@ reading of Verus's unconstrained off-range semantics. What varies per
+@@ -614,6 +627,11 @@ reading of Verus's unconstrained off-range semantics. What varies per
  obligation is which defining equations the machine attempt may use — the
  `unfolds` set `U = { f | V_σ(f) > 0 }` frozen at emission time:
  
@@ -77,3 +82,75 @@ index 58bcf39..083f926 100644
    out := out ++ s!"-- vrml:end {name}\n"
    return out
  
+diff --git a/lean/Vermilion/Obligations.lean b/lean/Vermilion/Obligations.lean
+index 29db668..1b16d5f 100644
+--- a/lean/Vermilion/Obligations.lean
++++ b/lean/Vermilion/Obligations.lean
+@@ -285,6 +285,59 @@ elab "vrml_scalar_saturate" : tactic => do
+     | _, _, _, _ => pure ()
+   evalTactic (← `(tactic| omega))
+ 
++open Lean Meta Elab Tactic in
++/-- Prove sequence-update goals with existing sequence equations.
++This attempt excludes quantified element-range facts from proof search.
++The ladder restores the original context if this attempt fails. -/
++elab "vrml_sequence_updates" : tactic => do
++  let goal ← getMainGoal
++  let containsUpdate := fun (e : Expr) =>
++    (e.find? fun node => node.isConstOf ``Vermilion.Seq.update).isSome
++
++  let hasUpdate ← goal.withContext do
++    if containsUpdate (← getMainTarget) then return true
++    for decl in ← getLCtx do
++      unless decl.isImplementationDetail do
++        if containsUpdate decl.type then return true
++    return false
++
++  unless hasUpdate do throwError "no sequence update in the context"
++
++  let ranges ← goal.withContext do
++    let mut ranges : Array FVarId := #[]
++
++    for decl in ← getLCtx do
++      if decl.isImplementationDetail then continue
++      unless decl.type.isForall do continue
++
++      let isRange ← forallTelescopeReducing decl.type fun xs body => do
++        unless ← xs.anyM (fun x => return !(← isProp (← inferType x))) do
++          return false
++
++        let body ← whnf body
++        match body.getAppFnArgs with
++        | (``And, #[lower, upper]) =>
++          match lower.getAppFnArgs, upper.getAppFnArgs with
++          | (``LE.le, #[_, _, _, value]), (``LT.lt, #[_, _, value', _]) =>
++            return value == value' &&
++              value.getAppFn.isConstOf ``Vermilion.Seq.index
++          | _, _ => return false
++        | _ => return false
++
++      if isRange then ranges := ranges.push decl.fvarId
++
++    return ranges
++
++  let goal ← goal.tryClearMany ranges
++  replaceMainGoal [goal]
++
++  evalTactic (← `(tactic|
++    try simp (disch := omega) only [Int.emod_eq_of_lt] at *))
++
++  evalTactic (← `(tactic|
++    grind only [Vermilion.Seq.len_update, Vermilion.Seq.index_update_same,
++      Vermilion.Seq.index_update_other]))
++
+ open Lean Meta Elab Tactic in
+ /-- Guard splitting (dalek-lite DL5): Dafny-method-style call contracts
+ arrive as implication pairs `G → …` / `¬G → …` over *opaque*
+@@ -425,6 +478,7 @@ elab "vrml_ladder" : tactic => do
+       let seconds := Syntax.mkNumLit (toString smtTimeout)
+       `(tactic| smt (trust := false) (timeout := .some $seconds) [*])
+   let rungs : List (String × Nat × Syntax.Tactic) := [
++    ("seq_updates", rungBudget, ← `(tactic| vrml_sequence_updates)),
+     ("grind", rungBudget, ← `(tactic| grind)),
+     ("omega", rungBudget, ← `(tactic| omega)),
+     ("simp_all", rungBudget, ← `(tactic| simp_all)),

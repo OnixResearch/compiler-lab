@@ -134,7 +134,7 @@
       "source": {
         "kind": "published_reference"
       },
-      "expected": null
+      "expected": "proved"
     },
     {
       "id": "control-weakened-contract",

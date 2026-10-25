@@ -717,6 +717,10 @@ Its first proof attempt normalizes range predicates and conditionals, but preser
 The existing rewrite strategy follows only if that attempt fails.
 The patch preserves theorem statements, hashes, and proof budgets.
 
+A bounded `seq_updates` attempt reuses existing sequence-update equations before general proof search.
+It excludes quantified element-range hypotheses from that attempt.
+A failed attempt restores the original context.
+
 The checker also applies a recorded adapter patch and compiles it before identity capture.
 It supports leading, unconditional loop-head reference resolutions only when the reference stays unchanged.
 The effect check rejects alias creation, mutable call arguments, returned-reference prophecies, and unknown effects.
@@ -783,9 +787,9 @@ The baseline passes only when all declared control outcomes match and no checker
 It does not mean every candidate has a proof.
 Unresolved proofs remain `unknown`, and unsupported cases remain unaccepted.
 
-The `cell_2_sum` reference now reaches Lean without a condition-setup refusal.
-Pinned Verus passes.
-Lean leaves `candidate.myfun.invariant_preserve_0_1` and `candidate.myfun.invariant_preserve_0_2` unresolved, so its proof status remains `unknown`.
+The unchanged `cell_2_sum` reference passes both provers and the native assumption audit.
+Its source bytes, contract, executable body, and theorem statement hashes remain unchanged.
+The manifest records `proved` as its expected result.
 
 #### Harbor boundary
 
@@ -1261,6 +1265,9 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | Corpus identity control | A changed source hash stopped the command before proof checks with exit code 2. |
 | `repair-corpus-stable-resolution` | Saved: 1 accepted, 1 unsupported. References: 1 accepted, 1 unknown, 1 unsupported. Contract control rejected, both declared controls matched. |
 | Stable resolution controls | Verus and Lean accepted the valid final-state control and rejected its false counterpart, with unchanged mutable and checked-condition controls. |
+| `repair-corpus-cell-2-sum-proved` | Saved: 1 accepted, 1 unsupported. References: 2 accepted, 1 unsupported. Contract control rejected, all 3 expected outcomes matched. |
+| `cell_2_sum` acceptance | Pinned Verus, all 29 Lean obligations, and the native assumption audit passed with only permitted axioms. |
+| Sequence-update controls | Eight Lean checks and two pinned Verus checks matched expected positive and negative outcomes. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

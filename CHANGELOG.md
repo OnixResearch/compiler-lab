@@ -84,6 +84,9 @@
 - Reject changed corpus artifact identities before any proof check.
 - Support stable, unconditional loop-head reference resolutions without changes to frozen corpus inputs.
 - Build the patched adapter inside the isolated checker before artifact identity capture.
+- Reuse sequence-update equations in bounded proof search without quantified element-range expansion.
+- Accept the unchanged `cell_2_sum` reference with Verus, all 29 Lean obligations, and native assumption audits.
+- Pin `cell_2_sum` acceptance as a fixed corpus expectation.
 - Check a pinned static RISC-V binary through the upstream Rocq and LPS checker and proof controls.
 - Reach 191 of 191 verdict parity with 93 of 93 failure spans.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.
