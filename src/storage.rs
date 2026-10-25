@@ -1,6 +1,8 @@
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::fmt;
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 
 /// Defaults: 2 GiB maximum storage and 1 GiB minimum free space.
@@ -55,6 +57,8 @@ pub struct StorageBudget {
     limits: StorageLimits,
     #[cfg(unix)]
     directory: std::sync::Arc<std::fs::File>,
+    #[cfg(unix)]
+    root_identity: (u64, u64),
 }
 
 impl StorageBudget {
@@ -72,11 +76,15 @@ impl StorageBudget {
         #[cfg(unix)]
         {
             let directory = unix::open_root(&root)?;
+            let metadata = directory
+                .metadata()
+                .context("Read anchored storage root metadata")?;
             Ok(Self {
                 root,
                 supplied_root,
                 limits,
                 directory: std::sync::Arc::new(directory),
+                root_identity: (metadata.dev(), metadata.ino()),
             })
         }
         #[cfg(not(unix))]
@@ -97,8 +105,15 @@ impl StorageBudget {
     pub fn usage(&self) -> Result<StorageUsage> {
         #[cfg(unix)]
         {
-            unix::usage(&self.directory)
-                .with_context(|| format!("Account storage under {}", self.root.display()))
+            let usage = unix::usage(&self.directory)
+                .with_context(|| format!("Account storage under {}", self.root.display()))?;
+            let metadata = std::fs::symlink_metadata(&self.root)
+                .with_context(|| format!("Read storage root {}", self.root.display()))?;
+            ensure!(
+                metadata.is_dir() && (metadata.dev(), metadata.ino()) == self.root_identity,
+                "The storage root changed"
+            );
+            Ok(usage)
         }
         #[cfg(not(unix))]
         {
@@ -276,9 +291,12 @@ mod unix {
         }
     }
 
-    fn count(directory: &File) -> Result<u64> {
-        let mut entries =
-            Directory::open(directory.as_raw_fd()).context("Read storage directory")?;
+    pub(super) fn count(directory: &File) -> Result<u64> {
+        let mut entries = match Directory::open(directory.as_raw_fd()) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+            Err(error) => return Err(error).context("Read storage directory"),
+        };
         let mut bytes = 0_u64;
         while let Some(name) = entries.next().context("Read storage directory entry")? {
             if name.to_bytes() == b"." || name.to_bytes() == b".." {
@@ -516,6 +534,39 @@ mod tests {
         let error = unix::usage(&file).unwrap_err();
         let error = error.downcast_ref::<std::io::Error>().unwrap();
         assert_eq!(error.raw_os_error(), Some(libc::ENOTDIR));
+    }
+
+    #[test]
+    fn removed_child_after_open_does_not_abort_accounting() {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join("retained"), [1; 7]).unwrap();
+        let child_path = root.path().join("child");
+        fs::create_dir(&child_path).unwrap();
+        let child = unix::open_root(&child_path).unwrap();
+        fs::remove_dir(&child_path).unwrap();
+        assert_eq!(unix::count(&child).unwrap(), 0);
+        let budget = StorageBudget::new(root.path(), limits(7, 0)).unwrap();
+        assert_eq!(budget.check().unwrap().used_bytes, 7);
+    }
+
+    #[test]
+    fn removed_root_remains_an_accounting_error() {
+        let root = tempfile::tempdir().unwrap();
+        let budget = StorageBudget::new(root.path(), limits(1, 0)).unwrap();
+        fs::remove_dir(root.path()).unwrap();
+        let error = budget.usage().unwrap_err();
+        let error = error.downcast_ref::<std::io::Error>().unwrap();
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+    }
+
+    #[test]
+    fn replacement_root_remains_an_accounting_error() {
+        let root = tempfile::tempdir().unwrap();
+        let budget = StorageBudget::new(root.path(), limits(1024, 0)).unwrap();
+        fs::remove_dir(root.path()).unwrap();
+        fs::create_dir(root.path()).unwrap();
+        fs::write(root.path().join("replacement"), [1; 7]).unwrap();
+        assert!(budget.check().is_err());
     }
 
     #[test]

@@ -194,5 +194,7 @@ example : sclip 1 (-1) = -1 ∧ sclip 1 0 = 0 := by
 #print axioms compilerLabUpdateDoesNotExtendPrefix
 #print axioms Vermilion.Seq.reflection_of_three_regions
 #print axioms compilerLabThreeRegionReflection
+#print axioms Vermilion.Seq.forall_index_push
+#print axioms Vermilion.emod_ediv_emod_of_bounds
 
 end Vermilion

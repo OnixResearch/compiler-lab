@@ -87,4 +87,21 @@ theorem reflection_of_three_regions [Inhabited α]
 
         _ = before.index (before.len - i - 1) := congrArg before.index hcenter
 
+theorem forall_index_push [Inhabited α] (s : Seq α) (x : α)
+    (P : Int → α → Prop)
+
+    (hprefix : ∀ i : Int, 0 ≤ i ∧ i < s.len → P i (s.index i))
+    (final : P s.len x) :
+    ∀ i : Int, 0 ≤ i ∧ i < s.len + 1 → P i ((s.push x).index i) := by
+
+  intro i hi
+  by_cases hold : i < s.len
+
+  · simpa only [index_push_prefix s x i hi.1 hold] using hprefix i ⟨hi.1, hold⟩
+
+  · have heq : i = s.len := by omega
+    subst i
+
+    simpa only [index_push_last] using final
+
 end Vermilion.Seq

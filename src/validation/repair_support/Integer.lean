@@ -66,4 +66,16 @@ theorem inSignedRange_mono {small large : Nat} {x : Int}
   · omega
   · omega
 
+@[grind =]
+theorem emod_ediv_emod_of_bounds (value modulus divisor : Int)
+
+    (hvalue : 0 ≤ value ∧ value < modulus) (hdivisor : 0 < divisor) :
+    ((value % modulus) / divisor) % modulus = value / divisor := by
+
+  rw [Int.emod_eq_of_lt hvalue.1 hvalue.2]
+  apply Int.emod_eq_of_lt (Int.ediv_nonneg hvalue.1 (by omega))
+
+  have hle := Int.ediv_le_self divisor hvalue.1
+  omega
+
 end Vermilion

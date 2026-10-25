@@ -734,6 +734,15 @@ A bounded `seq_reflection` attempt proves reflected sequence indices from three 
 It reuses existing index equations and reduces remainders only after interval checks.
 The theorem statements and proof budgets remain unchanged.
 
+A bounded `seq_push` attempt separates a sequence predicate into its old prefix and final element.
+It reuses sequence index equations and a guarded integer-division identity.
+Division needs a nonnegative numerator below the modulus and a positive divisor.
+
+Before the hypothesis-count check, the ladder removes exact duplicate propositions.
+The node cap still measures the complete original context.
+The hypothesis cap and proof budgets stay unchanged.
+
+
 
 The checker also applies a recorded adapter patch and compiles it before identity capture.
 It supports leading, unconditional loop-head reference resolutions only when the reference stays unchanged.
@@ -793,9 +802,9 @@ It does not generate candidates or call a model.
   --vermilion-root path/to/vermilion --lynette path/to/lynette
 ```
 
-The manifest selects two saved generated candidates, seven published references, and six synthetic controls.
+The manifest selects two saved generated candidates, eight published references, and seven synthetic controls.
 
-Its domains cover arithmetic, sequences, loops, and mutable references.
+Its domains cover arithmetic, Booleans, sequences, loops, and mutable references.
 Each source, candidate, and external status record has a pinned BLAKE3 identity.
 
 The ExVerus source revision is `4e513a1c49e8ba0731a4e23b3b9fe4e20662cd8c`.
@@ -817,7 +826,7 @@ The baseline passes only when all declared control outcomes match and no checker
 It does not mean every candidate has a proof.
 Unresolved proofs remain `unknown`, and unsupported cases remain unaccepted.
 
-The manifest records `proved` for both saved candidates and all seven published references.
+The manifest records `proved` for both saved candidates and all eight published references.
 Their source bytes, contracts, and executable bodies remain unchanged.
 
 The array-copy reference checks length and element preservation after vector construction and repeated `push` calls.
@@ -833,9 +842,13 @@ The shared `last_push` lemma reuses existing sequence length and index facts.
 The split reference checks two subrange equalities after separate loops and a tuple return.
 Proof search reuses the existing `Vermilion.Seq.subrange_push` theorem.
 
+The conditional-average reference checks three Boolean branches, unsigned division, and prefix preservation through a mutable vector.
+Shared push-prefix support proves it without source, contract, or theorem-statement changes.
+
+
 
 Two controls prove legacy updated-value semantics and stable snapshots across disjoint mutable updates.
-Three false postconditions remain `unknown` and unaccepted.
+Four false claims remain `unknown` and unaccepted.
 The contract-weakening control receives rejection before proof checks.
 
 
@@ -1161,6 +1174,11 @@ The maximum counts regular-file lengths, not allocated disk blocks. Symbolic lin
 
 The guard checks before a child starts, during execution, and after exit. It checks active commands about every 100 milliseconds. A limit failure signals the child process group once and returns exit code `1`. These checks do not enforce a disk quota. A child can exceed a limit between checks.
 
+The counter ignores a child directory that disappears before its directory iterator opens.
+Other I/O errors still stop the command.
+The guard rejects a missing or replaced run root.
+
+
 | Command | Removed data | Preserved data |
 | --- | --- | --- |
 | `guided` | Successful trial directories and temporary build. | Cases, failures, command evidence, mapping cache, and instrumented executable. |
@@ -1210,7 +1228,7 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 
 | Check | Observed result |
 | --- | --- |
-| Unit tests | 190 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
+| Unit tests | 193 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
 | `smoke-core` | 16 cases passed across six reference and candidate modes |
 | `smoke-both` | rustd verified eight cases. ra-jit verified seven cases. Its cold Cargo build remained unverified. |
 | `boundary-replay` | Maximum seed and 256-step case passed |
@@ -1333,6 +1351,13 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | Split corpus audits | All 211 Lean obligations across nine external cases passed, with only `propext`, `Classical.choice`, and `Quot.sound`. |
 | Split statement preservation | All 16 split statement hashes stayed identical. Both source hashes remained unchanged. |
 | Split build setup | The final run disabled the Cargo compiler cache after a storage-accounting error during adapter compilation. |
+| Storage deletion race | The smoke produced 68 errors across 113,252 samples before the fix and zero errors across 101,082 samples after it. |
+| Cache-enabled corpus | The complete corpus passed with an explicit Kache wrapper and no storage-accounting errors. |
+| `repair-corpus-conditional-average` | Two saved candidates and eight references accepted, with all 17 expected outcomes matched. |
+| Average corpus audits | All 241 obligations across ten external cases passed, with only `propext`, `Classical.choice`, and `Quot.sound`. |
+| Average preservation | All 30 statement hashes and both source hashes remained unchanged. |
+| Boolean branch control | The false value in the false branch remained `unknown` and unaccepted. |
+| Average regression controls | Eight Lean checks and two pinned Verus checks matched the expected positive and negative outcomes. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

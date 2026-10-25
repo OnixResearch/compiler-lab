@@ -231,6 +231,56 @@
       "expected": "proved"
     },
     {
+      "id": "reference-conditional-average",
+      "task": "conditional_average",
+      "postcondition_style": "legacy",
+      "domains": [
+        "arithmetic",
+        "booleans",
+        "sequences",
+        "loops",
+        "mutable-references"
+      ],
+      "original": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/unverified/conditional_average.rs",
+        "blake3": "b49d3aaf3b30476ee47a952cd1b491a286061c27425db71f0f3bebade80e0881"
+      },
+      "candidate": {
+        "root": "exverus",
+        "path": "Benchmarks/one-step-dataset/verified/conditional_average-ok.rs",
+        "blake3": "90fe4c9ec541dd633be47672c5f900dba4d29c3786f4d8fe9cc0bef890ab4fc4"
+      },
+      "source": {
+        "kind": "published_reference"
+      },
+      "expected": "proved"
+    },
+    {
+      "id": "control-conditional-push-wrong",
+      "task": "conditional_push",
+      "domains": [
+        "booleans",
+        "sequences",
+        "loops"
+      ],
+      "original": {
+        "root": "corpus",
+        "path": "controls/conditional-push-wrong.rs",
+        "blake3": "a3de7e81a2c94f94042efbb785edd40a230c9e9ce08b8a5c48582bb17ce27594"
+      },
+      "candidate": {
+        "root": "corpus",
+        "path": "controls/conditional-push-wrong.rs",
+        "blake3": "a3de7e81a2c94f94042efbb785edd40a230c9e9ce08b8a5c48582bb17ce27594"
+      },
+      "source": {
+        "kind": "control",
+        "purpose": "Reject the wrong value in the false Boolean branch."
+      },
+      "expected": "unknown"
+    },
+    {
       "id": "control-last-push-wrong",
       "task": "last_push_wrong",
       "domains": [

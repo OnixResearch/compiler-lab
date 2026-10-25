@@ -98,7 +98,7 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
     }
 
     Ok(SupportEvidence {
-        schema: 5,
+        schema: 6,
         source: "src/validation/repair_support/Sequence.lean",
         support: evidence(&root, SUPPORT_PATH)?,
         integer_source: "src/validation/repair_support/Integer.lean",
@@ -133,6 +133,8 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
             "Nat.two_pow_pred_add_two_pow_pred",
             "Nat.pow_le_pow_right",
             "Int.emod_eq_of_lt",
+            "Int.ediv_nonneg",
+            "Int.ediv_le_self",
             "Int.add_emod_right",
         ],
         theorems: &[
@@ -141,6 +143,8 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
             "Vermilion.Seq.last_subrange_zero_succ",
             "Vermilion.Seq.last_push",
             "Vermilion.Seq.reflection_of_three_regions",
+            "Vermilion.Seq.forall_index_push",
+            "Vermilion.emod_ediv_emod_of_bounds",
             "Vermilion.sclip_of_inSignedRange",
             "Vermilion.inSignedRange_mono",
         ],
