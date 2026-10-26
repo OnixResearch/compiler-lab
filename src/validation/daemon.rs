@@ -181,15 +181,52 @@ impl IsolatedDaemon {
         Ok(())
     }
 
+    pub(crate) fn epoch(&self, session: &Session) -> Result<String> {
+        self.verify_private_state()?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let metadata = fs::symlink_metadata(self.home.join("daemon.sock"))?;
+            let value = serde_json::json!({
+                "socket": self.home.join("daemon.sock"), "device": metadata.dev(),
+                "inode": metadata.ino(), "ctime": metadata.ctime(), "ctime_ns": metadata.ctime_nsec(),
+                "mtime": metadata.mtime(), "mtime_ns": metadata.mtime_nsec(), "uid": metadata.uid(),
+            });
+            let bytes = serde_json::to_vec_pretty(&value)?;
+            let epoch = blake3::hash(&bytes).to_hex().to_string();
+            let directory = session.root.join("daemon-epochs");
+            fs::create_dir_all(&directory)?;
+            fs::write(directory.join(format!("{epoch}.json")), bytes)?;
+            Ok(epoch)
+        }
+        #[cfg(not(unix))]
+        anyhow::bail!("Daemon epochs need Unix socket metadata")
+    }
+
     pub fn finish(
         &self,
         session: &mut Session,
         toolchain: &Toolchain,
         workspace: &Path,
     ) -> Result<bool> {
+        let passed = self.stop(session, toolchain, workspace, "shutdown")?;
+        // Keep all private state when shutdown lacks proof.
+        if passed {
+            crate::storage::remove_owned_tree(&session.root, &self.root)?;
+        }
+        Ok(passed)
+    }
+
+    pub(crate) fn stop(
+        &self,
+        session: &mut Session,
+        toolchain: &Toolchain,
+        workspace: &Path,
+        label: &str,
+    ) -> Result<bool> {
         if let Err(error) = self.verify_private_state() {
             session.write(
-                &format!("{}-shutdown.json", self.kind.name()),
+                &format!("{}-{label}.json", self.kind.name()),
                 &serde_json::json!({
                     "passed": false, "stop_sent": false, "isolation_error": format!("{error:#}"),
                 }),
@@ -200,10 +237,10 @@ impl IsolatedDaemon {
             session,
             toolchain,
             workspace,
-            &format!("{}-final-status", self.kind.name()),
+            &format!("{}-{label}-status", self.kind.name()),
         );
         let stop = session.run(
-            &format!("{}-private-stop", self.kind.name()),
+            &format!("{}-{label}-stop", self.kind.name()),
             self.command(toolchain, workspace)?.arg("stop"),
         );
         let started = Instant::now();
@@ -213,7 +250,7 @@ impl IsolatedDaemon {
         let stopped = !self.home.join("daemon.sock").exists();
         let archive = session
             .root
-            .join(format!("{}-daemon-evidence", self.kind.name()));
+            .join(format!("{}-{label}-evidence", self.kind.name()));
         fs::create_dir_all(&archive)?;
         archive_files(&self.home, &archive)?;
         session.check_storage()?;
@@ -221,17 +258,13 @@ impl IsolatedDaemon {
             && stop.as_ref().is_ok_and(process_passed)
             && stopped;
         session.write(
-            &format!("{}-shutdown.json", self.kind.name()),
+            &format!("{}-{label}.json", self.kind.name()),
             &serde_json::json!({
                 "status_error": before.as_ref().err().map(|e| format!("{e:#}")),
                 "stop_error": stop.as_ref().err().map(|e| format!("{e:#}")),
                 "socket_removed": stopped, "passed": passed,
             }),
         )?;
-        // Keep all private state when shutdown lacks proof.
-        if passed {
-            crate::storage::remove_owned_tree(&session.root, &self.root)?;
-        }
         Ok(passed)
     }
 }

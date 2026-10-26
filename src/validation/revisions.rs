@@ -1,3 +1,4 @@
+use super::cache_protocol::{Artifact, Identity, Recordings, artifact};
 use super::daemon::{DaemonKind, IsolatedDaemon, compiler_proof};
 use super::{
     Backend, CommonOptions, Compiler, CompilerOptions, Outcome, Session, Toolchain, hash_file,
@@ -29,6 +30,12 @@ pub struct Options {
     /// Run internal query assertions with an exact dated nightly toolchain.
     #[arg(long)]
     pub internal_toolchain: Option<String>,
+    /// Repeat the source sequence with this compiler and the same retained cache.
+    #[arg(long)]
+    pub alternate_toolchain: Option<String>,
+    /// Restart each selected daemon halfway through its source sequence.
+    #[arg(long, requires = "daemon")]
+    pub restart_daemons: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -80,6 +87,8 @@ struct Observation {
     cache_files_before: usize,
     cache_files_after: usize,
     compiler_verified: bool,
+    compiler_blake3: Option<String>,
+    cache_protocol_valid: bool,
     detail: Option<String>,
 }
 
@@ -88,13 +97,23 @@ pub fn run(options: Options) -> Result<bool> {
     session.write("request.json", &serde_json::json!({
         "sequence": options.sequence, "daemon": options.daemon, "daemon_tools": options.daemon_tools,
         "toolchain": options.common.toolchain, "internal_toolchain": options.internal_toolchain,
+        "alternate_toolchain": options.alternate_toolchain, "restart_daemons": options.restart_daemons,
         "backend": options.compiler.backend,
         "timeout_ms": options.common.timeout_ms, "max_storage_mib": options.common.max_storage_mib,
         "min_free_mib": options.common.min_free_mib,
     }))?;
     let mut observations = Vec::new();
-    let result = campaign(&mut session, &options, &mut observations);
-    let (passed, error, outcome) = match result {
+    let mut recordings = Recordings::default();
+    let mut compilers = Vec::new();
+    let result = campaign(
+        &mut session,
+        &options,
+        &mut observations,
+        &mut recordings,
+        &mut compilers,
+    );
+    let traces = recordings.save();
+    let (mut passed, mut error, mut outcome) = match result {
         Ok(passed) => (
             passed,
             None,
@@ -106,11 +125,33 @@ pub fn run(options: Options) -> Result<bool> {
             Outcome::from_error(&error),
         ),
     };
+    let cache_protocol = match traces {
+        Ok(traces) => {
+            if traces.iter().any(|trace| !trace.check.valid) {
+                passed = false;
+                if outcome == Outcome::Pass {
+                    outcome = Outcome::Fail;
+                }
+            }
+            traces
+        }
+        Err(trace_error) => {
+            passed = false;
+            outcome = Outcome::from_error(&trace_error);
+            error = Some(format!(
+                "{}Cache trace capture: {trace_error:#}",
+                error.map(|error| format!("{error}. ")).unwrap_or_default()
+            ));
+            Vec::new()
+        }
+    };
     session.finish(&serde_json::json!({
-        "schema": 1, "kind": "revisions", "passed": passed, "outcome": outcome,
-        "error": error, "observations": observations,
-        "history": "sequence.json", "reference": "non-incremental observations",
+        "schema": 2, "kind": "revisions", "passed": passed, "outcome": outcome,
+        "error": error, "observations": observations, "cache_protocol": cache_protocol,
+        "compilers": compilers, "history": "sequence.json", "reference": "non-incremental observations",
         "flags": base_flags(), "compiler_execution": "Direct rustc executes for every crate at every revision",
+        "cache_reuse": "Internal cache hits remain unmeasured. Cache file counts show only cache state.",
+        "cache_key_scope": "Declared Rust sources, transitive dependency sources and direct artifacts, manifests, compiler records, and command configuration",
         "protocol_sources": [
             "https://github.com/indexable-inc/ra-jit/blob/main/docs/cargo.md",
             "https://github.com/DioxusLabs/rustd/blob/main/docs/cargo.md",
@@ -124,6 +165,8 @@ fn campaign(
     session: &mut Session,
     options: &Options,
     observations: &mut Vec<Observation>,
+    recordings: &mut Recordings,
+    compiler_records: &mut Vec<Artifact>,
 ) -> Result<bool> {
     let sequence = if let Some(path) = &options.sequence {
         let metadata = fs::symlink_metadata(path)?;
@@ -142,45 +185,67 @@ fn campaign(
     };
     session.write("sequence.json", &sequence)?;
     validate_sequence(&sequence)?;
-    let compiler = Compiler::resolve(session, &options.common.toolchain, &options.compiler)?;
-    let toolchain = &compiler.toolchain;
-    session.write("compiler.json", &toolchain)?;
-    session.write(
-        "backend.json",
-        &serde_json::json!({"backend": options.compiler.backend}),
-    )?;
     ensure!(
         options.daemon.is_empty() || options.compiler.backend == Backend::Rustc,
         "Persistent daemons need the rustc backend"
     );
+    let mut selected_compilers =
+        Vec::with_capacity(1 + usize::from(options.alternate_toolchain.is_some()));
+    for name in std::iter::once(&options.common.toolchain).chain(options.alternate_toolchain.iter())
+    {
+        ensure!(
+            selected_compilers
+                .iter()
+                .all(|(compiler, _): &(Compiler, String)| compiler.toolchain.name != *name),
+            "The alternate compiler must differ from the first compiler"
+        );
+        let compiler = Compiler::resolve(session, name, &options.compiler)?;
+        let bytes = fs::read(session.root.join("compiler.json"))?;
+        let identity = blake3::hash(&bytes).to_hex().to_string();
+        let directory = session.root.join("compiler-identities");
+        fs::create_dir_all(&directory)?;
+        let path = directory.join(format!("{identity}.json"));
+        fs::write(&path, bytes)?;
+        compiler_records.push(artifact(&path)?);
+        selected_compilers.push((compiler, identity));
+    }
     let workspace = session.root.join("workspace");
     fs::create_dir(&workspace)?;
     write_manifests(&workspace, &sequence)?;
     let mut passed = true;
     let mut previous = BTreeMap::new();
-    for (index, revision) in sequence.revisions.iter().enumerate() {
-        let history = session.root.join("history").join(format!("{index:04}"));
-        fs::create_dir_all(&history)?;
-        apply_snapshot(&history, &BTreeMap::new(), &revision.sources)?;
-        apply_snapshot(&workspace, &previous, &revision.sources)?;
-        previous = revision.sources.clone();
-        for mode in ["non-incremental", "fresh-incremental", "reused-incremental"] {
-            let target = session
-                .root
-                .join("targets")
-                .join(if mode == "reused-incremental" {
-                    mode.to_owned()
-                } else {
-                    format!("{index:04}-{mode}")
-                });
-            let observation = compile_revision(
-                session, &compiler, &sequence, revision, index, mode, &workspace, &target,
-            )?;
-            passed &= observation.outcome == Outcome::Pass;
-            session.write(&format!("results/{index:04}-{mode}.json"), &observation)?;
-            observations.push(observation);
+    for (compiler_index, (compiler, identity)) in selected_compilers.iter().enumerate() {
+        for (index, revision) in sequence.revisions.iter().enumerate() {
+            if compiler_index == 0 {
+                let history = session.root.join("history").join(format!("{index:04}"));
+                fs::create_dir_all(&history)?;
+                apply_snapshot(&history, &BTreeMap::new(), &revision.sources)?;
+            }
+            apply_snapshot(&workspace, &previous, &revision.sources)?;
+            previous.clone_from(&revision.sources);
+            for mode in ["non-incremental", "fresh-incremental", "reused-incremental"] {
+                let target = session
+                    .root
+                    .join("targets")
+                    .join(if mode == "reused-incremental" {
+                        mode.to_owned()
+                    } else {
+                        format!("{compiler_index:02}-{index:04}-{mode}")
+                    });
+                let observation = compile_revision(
+                    session, compiler, identity, recordings, &sequence, revision, index, mode,
+                    &workspace, &target,
+                )?;
+                passed &= observation.outcome == Outcome::Pass;
+                session.write(
+                    &format!("results/{compiler_index:02}-{index:04}-{mode}.json"),
+                    &observation,
+                )?;
+                observations.push(observation);
+            }
         }
     }
+    let toolchain = &selected_compilers[0].0.toolchain;
     let mut selected = BTreeSet::new();
     for &kind in &options.daemon {
         ensure!(
@@ -200,12 +265,22 @@ fn campaign(
                     cache_files_before: 0,
                     cache_files_after: 0,
                     compiler_verified: false,
+                    compiler_blake3: None,
+                    cache_protocol_valid: false,
                     detail: Some(format!("{error:#}")),
                 });
                 passed = false;
                 continue;
             }
         };
+        let bytes = serde_json::to_vec(&(toolchain, &daemon))?;
+        let identity = blake3::hash(&bytes).to_hex().to_string();
+        let path = session
+            .root
+            .join("compiler-identities")
+            .join(format!("{identity}.json"));
+        fs::write(&path, bytes)?;
+        compiler_records.push(artifact(&path)?);
         let workspace = session.root.join(format!("{}-workspace", kind.name()));
         fs::create_dir(&workspace)?;
         write_manifests(&workspace, &sequence)?;
@@ -213,9 +288,12 @@ fn campaign(
             session,
             &daemon,
             toolchain,
+            &identity,
             &sequence,
             &workspace,
             observations,
+            recordings,
+            options.restart_daemons,
         );
         // Shutdown runs after each error. It never addresses the user's daemon home.
         let shutdown = daemon.finish(session, toolchain, &workspace);
@@ -251,6 +329,8 @@ fn base_flags() -> [&'static str; 5] {
 fn compile_revision(
     session: &mut Session,
     compiler: &Compiler,
+    compiler_identity: &str,
+    recordings: &mut Recordings,
     sequence: &Sequence,
     revision: &Revision,
     index: usize,
@@ -264,16 +344,19 @@ fn compile_revision(
     let before = count_files(&cache)?;
     let mut builds = Vec::new();
     let mut outcome = Outcome::Pass;
-    let mut executable = None;
+    let mut execution = None;
+    let mut executable_blake3 = None;
+    let mut protocol_valid = true;
+    let mut detail = None;
+    let epoch = blake3::hash(b"direct rustc without a persistent server")
+        .to_hex()
+        .to_string();
     for krate in &sequence.crates {
-        let artifact = if krate.binary {
+        let output_path = if krate.binary {
             target.join(&krate.name)
         } else {
             target.join(format!("lib{}.rlib", krate.name))
         };
-        if artifact.exists() {
-            fs::remove_file(&artifact)?;
-        }
         let mut command = compiler.command(0)?;
         command
             .current_dir(workspace)
@@ -284,7 +367,7 @@ fn compile_revision(
             .arg(if krate.binary { "bin" } else { "rlib" })
             .arg(crate_source(krate))
             .arg("-o")
-            .arg(&artifact)
+            .arg(&output_path)
             .arg("-L")
             .arg(format!("dependency={}", target.display()));
         if incremental {
@@ -299,41 +382,68 @@ fn compile_revision(
                 target.join(format!("lib{dependency}.rlib")).display()
             ));
         }
-        let build = session.run(
+        let (sources, dependencies) =
+            declared_inputs(sequence, revision, krate, workspace, Some(target));
+        let inputs = Identity::capture(&sources, &dependencies, compiler_identity, &command)?;
+        let (recorder, snapshot) =
+            recordings.request(session, &output_path, krate.binary, &epoch, inputs)?;
+        // A successful fresh invocation must produce its own output artifact.
+        if output_path.exists() {
+            fs::remove_file(&output_path)?;
+        }
+        let archive = session.command_archive(
             &format!("revision-{index:04}-{mode}-{}", krate.name),
-            &mut command,
+            &command,
         )?;
+        let build = session.capture(&mut command, &archive, None)?;
         let ok = process_passed(&build);
+        recorder.build(&build, ok, &archive)?;
         if !ok {
             outcome = Outcome::from_process(&build);
+        } else if !output_path.is_file() {
+            outcome = Outcome::Fail;
+            detail = Some("The successful compiler invocation has no output artifact".into());
+        } else {
+            let inputs = Identity::capture(&sources, &dependencies, compiler_identity, &command)?;
+            recorder.bind(inputs, &epoch, &output_path, &snapshot)?;
+            if krate.binary {
+                executable_blake3 = Some(hash_file(&output_path)?);
+                let mut execute = Command::new(&output_path);
+                execute.current_dir(workspace).args(&sequence.arguments);
+                let archive = session
+                    .command_archive(&format!("revision-{index:04}-{mode}-execute"), &execute)?;
+                let output = session.capture(&mut execute, &archive, None)?;
+                recorder.execute(
+                    &output,
+                    &revision.expected.stdout,
+                    &revision.expected.stderr,
+                    revision.expected.exit_code,
+                    &archive,
+                )?;
+                if !matches_expected(&output, &revision.expected) {
+                    outcome = execution_outcome(&output);
+                }
+                execution = Some(output);
+            }
+        }
+        let checked = recorder.finish_request(ok && outcome == Outcome::Pass)?;
+        if !checked.valid {
+            protocol_valid = false;
+            outcome = Outcome::Fail;
+            detail = checked.detail;
         }
         builds.push(build);
-        if !ok {
+        if !ok || outcome != Outcome::Pass {
             break;
-        }
-        if krate.binary {
-            executable = Some(artifact);
         }
     }
     let after = count_files(&cache)?;
     let verified = builds.len() == sequence.crates.len() && builds.iter().all(process_passed);
-    let (execution, executable_blake3) = if let Some(executable) = executable {
-        let digest = hash_file(&executable)?;
-        let mut command = Command::new(&executable);
-        command.current_dir(workspace).args(&sequence.arguments);
-        let execution =
-            session.run(&format!("revision-{index:04}-{mode}-execute"), &mut command)?;
-        if !matches_expected(&execution, &revision.expected) {
-            outcome = execution_outcome(&execution);
-        }
-        (Some(execution), Some(digest))
-    } else {
-        (None, None)
-    };
-    let reuse_proved =
+    let cache_state_observed =
         !incremental || (after > 0 && (mode != "reused-incremental" || index == 0 || before > 0));
-    if !reuse_proved && outcome == Outcome::Pass {
+    if !cache_state_observed && outcome == Outcome::Pass {
         outcome = Outcome::Unverified;
+        detail = Some("Incremental cache state lacks evidence".into());
     }
     Ok(Observation {
         revision: index,
@@ -344,9 +454,51 @@ fn compile_revision(
         executable_blake3,
         cache_files_before: before,
         cache_files_after: after,
-        compiler_verified: verified && reuse_proved,
-        detail: (!reuse_proved).then(|| "Incremental cache state lacks evidence".into()),
+        compiler_verified: verified,
+        compiler_blake3: Some(compiler_identity.into()),
+        cache_protocol_valid: protocol_valid,
+        detail,
     })
+}
+
+fn declared_inputs(
+    sequence: &Sequence,
+    revision: &Revision,
+    krate: &CrateSpec,
+    workspace: &Path,
+    target: Option<&Path>,
+) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let mut names: BTreeSet<_> = krate.dependencies.iter().map(String::as_str).collect();
+    for dependency in sequence.crates.iter().rev() {
+        if names.contains(dependency.name.as_str()) {
+            names.extend(dependency.dependencies.iter().map(String::as_str));
+        }
+    }
+    let mut sources = Vec::new();
+    let mut dependencies = vec![
+        workspace.join("Cargo.toml"),
+        workspace.join(&krate.name).join("Cargo.toml"),
+    ];
+    for path in revision.sources.keys() {
+        let owner = path.split('/').next().unwrap_or_default();
+        if owner == krate.name {
+            sources.push(workspace.join(path));
+        } else if names.contains(owner) {
+            dependencies.push(workspace.join(path));
+        }
+    }
+    for dependency in &names {
+        dependencies.push(workspace.join(dependency).join("Cargo.toml"));
+    }
+    if let Some(target) = target {
+        for dependency in &krate.dependencies {
+            dependencies.push(target.join(format!("lib{dependency}.rlib")));
+        }
+    }
+    if workspace.join("Cargo.lock").is_file() {
+        dependencies.push(workspace.join("Cargo.lock"));
+    }
+    (sources, dependencies)
 }
 
 fn execution_outcome(output: &ProcessOutput) -> Outcome {
@@ -538,62 +690,62 @@ fn daemon_build(
     Ok(command)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn daemon_sequence(
     session: &mut Session,
     daemon: &IsolatedDaemon,
     toolchain: &Toolchain,
+    compiler_identity: &str,
     sequence: &Sequence,
     workspace: &Path,
     observations: &mut Vec<Observation>,
+    recordings: &mut Recordings,
+    restart: bool,
 ) -> Result<bool> {
     let mut previous = BTreeMap::new();
     let mut passed = true;
+    let binary = sequence.crates.last().context("No binary crate")?;
+    let executable = workspace.join("target/debug").join(&binary.name);
     for (index, revision) in sequence.revisions.iter().enumerate() {
-        apply_snapshot(workspace, &previous, &revision.sources)?;
-        previous = revision.sources.clone();
-        if index == 0 {
-            let preparation = session.run(
-                &format!("{}-prepare", daemon.kind.name()),
-                &mut daemon_build(daemon, toolchain, workspace)?,
-            )?;
-            ensure!(process_passed(&preparation), "Daemon preparation failed");
-            let started = Instant::now();
-            let mut ready = false;
-            let mut attempt = 0;
-            while started.elapsed() < session.timeout {
-                let status = daemon.status(
-                    session,
-                    toolchain,
-                    workspace,
-                    &format!("{}-ready-{attempt:04}", daemon.kind.name()),
-                )?;
-                let marker = format!("{}: ready", workspace.display());
-                ready = process_passed(&status)
-                    && status
-                        .stdout
-                        .lines()
-                        .chain(status.stderr.lines())
-                        .any(|line| line.trim() == marker);
-                if ready {
-                    break;
-                }
-                if !process_passed(&status) {
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(100));
-                attempt += 1;
-            }
+        let previous_epoch = if restart && index > 0 && index == sequence.revisions.len() / 2 {
+            let epoch = daemon.epoch(session)?;
             ensure!(
-                ready,
-                "Daemon workspace did not become ready before the deadline"
+                daemon.stop(session, toolchain, workspace, "restart")?,
+                "The private daemon did not stop before its restart"
             );
-            daemon.verify_private_state()?;
+            Some(epoch)
+        } else {
+            None
+        };
+        apply_snapshot(workspace, &previous, &revision.sources)?;
+        previous.clone_from(&revision.sources);
+        if index == 0 || previous_epoch.is_some() {
+            prepare_daemon(session, daemon, toolchain, workspace, index)?;
         }
-        let build = session.run(
+        let epoch = daemon.epoch(session)?;
+        if let Some(previous_epoch) = previous_epoch {
+            ensure!(
+                epoch != previous_epoch,
+                "The daemon restart did not change its socket epoch"
+            );
+        }
+        let before = count_files(&daemon.root)?;
+        let (sources, dependencies) = declared_inputs(sequence, revision, binary, workspace, None);
+        let mut command = daemon_build(daemon, toolchain, workspace)?;
+        let inputs = Identity::capture(&sources, &dependencies, compiler_identity, &command)?;
+        let (recorder, snapshot) =
+            recordings.request(session, &executable, true, &epoch, inputs)?;
+        // An earlier output cannot count as a fresh daemon result.
+        if executable.exists() {
+            fs::remove_file(&executable)?;
+        }
+        let archive = session.command_archive(
             &format!("revision-{index:04}-{}-build", daemon.kind.name()),
-            &mut daemon_build(daemon, toolchain, workspace)?,
+            &command,
         )?;
+        let build = session.capture(&mut command, &archive, None)?;
         let verified = compiler_proof(&build, daemon.kind);
+        recorder.build(&build, verified, &archive)?;
         let mut outcome = if !process_passed(&build) {
             Outcome::from_process(&build)
         } else if !verified {
@@ -601,26 +753,37 @@ fn daemon_sequence(
         } else {
             Outcome::Pass
         };
-        let binary = &sequence.crates.last().context("No binary crate")?.name;
-        let executable = workspace.join("target/debug").join(binary);
-        let (execution, digest) = if process_passed(&build) && executable.is_file() {
-            let digest = hash_file(&executable)?;
-            let mut command = Command::new(&executable);
-            command.current_dir(workspace).args(&sequence.arguments);
-            let execution = session.run(
+        let mut detail =
+            (!verified).then(|| "No daemon compiler marker proves this revision".into());
+        let mut execution = None;
+        let mut digest = None;
+        if verified && executable.is_file() {
+            let inputs = Identity::capture(&sources, &dependencies, compiler_identity, &command)?;
+            let epoch = daemon.epoch(session)?;
+            recorder.bind(inputs, &epoch, &executable, &snapshot)?;
+            digest = Some(hash_file(&executable)?);
+            let mut execute = Command::new(&executable);
+            execute.current_dir(workspace).args(&sequence.arguments);
+            let archive = session.command_archive(
                 &format!("revision-{index:04}-{}-execute", daemon.kind.name()),
-                &mut command,
+                &execute,
             )?;
-            if !matches_expected(&execution, &revision.expected) {
-                outcome = execution_outcome(&execution);
+            let output = session.capture(&mut execute, &archive, None)?;
+            recorder.execute(
+                &output,
+                &revision.expected.stdout,
+                &revision.expected.stderr,
+                revision.expected.exit_code,
+                &archive,
+            )?;
+            if !matches_expected(&output, &revision.expected) {
+                outcome = execution_outcome(&output);
             }
-            (Some(execution), Some(digest))
-        } else {
-            if process_passed(&build) {
-                outcome = Outcome::Fail;
-            }
-            (None, None)
-        };
+            execution = Some(output);
+        } else if verified {
+            outcome = Outcome::Fail;
+            detail = Some("The successful daemon invocation has no output artifact".into());
+        }
         let status = daemon.status(
             session,
             toolchain,
@@ -630,7 +793,15 @@ fn daemon_sequence(
         if !process_passed(&status) {
             outcome = Outcome::from_process(&status);
         }
-        daemon.verify_private_state()?;
+        let final_epoch = daemon.epoch(session)?;
+        if final_epoch != epoch {
+            recorder.restart(&final_epoch)?;
+        }
+        let checked = recorder.finish_request(outcome == Outcome::Pass)?;
+        if !checked.valid {
+            outcome = Outcome::Fail;
+            detail = checked.detail;
+        }
         let observation = Observation {
             revision: index,
             mode: daemon.kind.name().into(),
@@ -638,10 +809,12 @@ fn daemon_sequence(
             builds: vec![build],
             execution,
             executable_blake3: digest,
-            cache_files_before: 0,
+            cache_files_before: before,
             cache_files_after: count_files(&daemon.root)?,
             compiler_verified: verified,
-            detail: (!verified).then(|| "No daemon compiler marker proves this revision".into()),
+            compiler_blake3: Some(compiler_identity.into()),
+            cache_protocol_valid: checked.valid,
+            detail,
         };
         passed &= observation.outcome == Outcome::Pass;
         session.write(
@@ -651,6 +824,48 @@ fn daemon_sequence(
         observations.push(observation);
     }
     Ok(passed)
+}
+
+fn prepare_daemon(
+    session: &mut Session,
+    daemon: &IsolatedDaemon,
+    toolchain: &Toolchain,
+    workspace: &Path,
+    index: usize,
+) -> Result<()> {
+    let preparation = session.run(
+        &format!("{}-prepare-{index:04}", daemon.kind.name()),
+        &mut daemon_build(daemon, toolchain, workspace)?,
+    )?;
+    ensure!(process_passed(&preparation), "Daemon preparation failed");
+    let started = Instant::now();
+    let mut ready = false;
+    let mut attempt = 0;
+    while started.elapsed() < session.timeout {
+        let status = daemon.status(
+            session,
+            toolchain,
+            workspace,
+            &format!("{}-ready-{index:04}-{attempt:04}", daemon.kind.name()),
+        )?;
+        let marker = format!("{}: ready", workspace.display());
+        ready = process_passed(&status)
+            && status
+                .stdout
+                .lines()
+                .chain(status.stderr.lines())
+                .any(|line| line.trim() == marker);
+        if ready || !process_passed(&status) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        attempt += 1;
+    }
+    ensure!(
+        ready,
+        "Daemon workspace did not become ready before the deadline"
+    );
+    daemon.verify_private_state()
 }
 
 pub fn builtin_sequence() -> Sequence {

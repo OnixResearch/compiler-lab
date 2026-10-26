@@ -1,6 +1,7 @@
 //! Compiler checks with explicit identities and bounded child processes.
 
 pub mod binary_proof;
+pub mod cache_protocol;
 pub mod conformance;
 pub mod corpus;
 pub mod daemon;
@@ -49,6 +50,8 @@ use std::time::Duration;
 pub enum Checks {
     /// Compare clean and retained compiler states across source edits.
     Revisions(revisions::Options),
+    /// Check cache publication models and recorded revision events.
+    CacheProtocol(cache_protocol::Options),
     /// Check MIR with the selected compiler and validation flags.
     Mir(mir::Options),
     /// Execute Rust semantic fixtures or a pinned upstream suite.
@@ -94,6 +97,7 @@ pub enum Checks {
 pub fn execute(check: Checks) -> Result<bool> {
     match check {
         Checks::Revisions(options) => revisions::run(options),
+        Checks::CacheProtocol(options) => cache_protocol::run(options),
         Checks::Mir(options) => mir::run(options),
         Checks::Conformance(options) => conformance::run(options),
         Checks::Regression(options) => regression::run(options),

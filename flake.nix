@@ -187,6 +187,15 @@
                 compiler-lab validate repair-protocol \
                   --min-free-mib 0 --out "$out"
               '';
+          cache-protocol =
+            pkgs.runCommand "compiler-lab-cache-protocol"
+              {
+                nativeBuildInputs = [ package ];
+              }
+              ''
+                compiler-lab validate cache-protocol \
+                  --min-free-mib 0 --out "$out"
+              '';
           format =
             pkgs.runCommand "compiler-lab-format"
               {

@@ -198,6 +198,7 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | Command | Observation |
 | --- | --- |
 | `revisions` | Compile and execute ordered source revisions with clean and retained compiler state. |
+| `cache-protocol` | Check finite cache publication models and recorded revision events. |
 | `mir` | Emit MIR, run `-Zvalidate-mir`, and compare optimized MIR execution. |
 | `conformance` | Execute fixed semantic fixtures or a pinned upstream test suite. |
 | `regression` | Export or repeat a saved failure with its exact predicate. |
@@ -343,15 +344,85 @@ The Rust compiler, Stateright, its hash fingerprints, and the host OS remain tru
 
 ### Ordered source revisions
 
-`revisions` compiles each revision from a complete source snapshot. It compares non-incremental builds with clean and retained Cargo state. `--sequence` reads a schema 1 JSON sequence with explicit expected output and exit code.
+`revisions` compiles each revision from a complete source snapshot.
+It compares non-incremental builds with clean and retained rustc incremental state.
+`--sequence` reads a schema 1 JSON sequence with explicit expected output and exit code.
 
-`--daemon` also selects a private persistent ra-jit or rustd server. The command records build reuse, cache files, executable hashes, and daemon readiness. `--internal-toolchain` runs upstream query assertions with an exact dated nightly.
+`--daemon` also selects a private persistent ra-jit or rustd server.
+The command records cache state, executable hashes, daemon readiness, and cache protocol traces.
+`--internal-toolchain` runs upstream query assertions with an exact dated nightly.
+
+`--alternate-toolchain` repeats the sequence with another compiler and the same retained target.
+`--restart-daemons` restarts each selected daemon halfway through its sequence and preserves its private cache.
+Both daemon protocols need Rust 1.99.0.
+Keep daemon output paths short because Unix socket paths have a fixed length limit.
+
+Revision reports use schema 2. Sequence inputs and cache traces use schema 1.
 
 ```sh
 ./target/debug/compiler-lab validate revisions \
   --internal-toolchain nightly-2026-10-19 \
   --out runs/validation-revisions
 ```
+
+### Cache publication protocol
+
+`cache-protocol` checks a finite native Rust model through the existing Stateright dependency.
+The compiler and daemons retain all cache operations.
+The model checks publication and reuse eligibility.
+
+```sh
+./target/debug/compiler-lab validate revisions \
+  --toolchain 1.99.0 --alternate-toolchain 1.99.1 \
+  --daemon rustd --daemon ra-jit --restart-daemons \
+  --out runs/cp --min-free-mib 64
+
+./target/debug/compiler-lab validate cache-protocol \
+  --trace runs/cp/cache-protocol/targets/reused-incremental/probe/trace.json \
+  --out runs/cache-protocol --min-free-mib 64
+```
+
+Each finite model has two request slots.
+The command checks executable and library protocols separately.
+It also detects and replays a deliberate stale-reuse failure.
+
+| Property | Checked rule |
+| --- | --- |
+| `SuccessfulResultMatchesInputs` | A successful result has the requested input key |
+| `SuccessRequiresBuildOrValidReuse` | Success needs a verified build or a valid cached result |
+| `SuccessRequiresArtifactIdentity` | The captured output matches its artifact identity |
+| `SuccessRequiresCurrentEpoch` | A result belongs to the current daemon request and epoch |
+| `SuccessRequiresRuntimeComparison` | Executable output and exit status match the expected result |
+| `FailedBuildCannotPublish` | A failed or unverified build cannot publish an output |
+| `EventuallyReports` | Every finite acyclic path reaches its final report |
+
+Keys bind declared Rust sources, transitive dependency sources, manifests, compiler records, and command configuration.
+Direct rustc keys also include dependency artifacts.
+Configuration identity includes ambient environment values.
+Reports retain digests, not secret values.
+These records do not describe every rustc file access.
+
+The command deletes each previous output before a fresh build.
+A failed build cannot promote an old output snapshot.
+Invalid successful publications make the revision campaign fail.
+Actual traces record compiler invocations. They do not infer internal cache hits.
+Cache file counts show cache state, not proof of internal reuse.
+
+Daemon epochs use socket device, inode, and change timestamps.
+`daemon-epochs/` retains the metadata.
+A restart during a request prevents a successful result.
+A new request can use valid persistent artifacts under a new epoch.
+
+Trace inputs allow at most 4 MiB, 4,096 events, and 255 requests.
+Unknown fields, stale identities, incomplete requests, and events after the final result cause failure.
+The report retains command evidence, immutable output snapshots, compiled model sources, and a replayable counterexample.
+The flake exposes `checks.<system>.cache-protocol` for the installed command.
+
+This checks a finite protocol, not compiler correctness or upstream cache internals.
+Imported traces and compiler markers remain trusted observations.
+The Rust compiler, Stateright fingerprints, host OS, and file capture remain trusted.
+Verus and Lean acceptance remain unchanged.
+
 
 ### MIR validation
 
@@ -1379,7 +1450,7 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 
 | Check | Observed result |
 | --- | --- |
-| Unit tests | 219 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
+| Unit tests | 226 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
 | `smoke-core` | 16 cases passed across six reference and candidate modes |
 | `smoke-both` | rustd verified eight cases. ra-jit verified seven cases. Its cold Cargo build remained unverified. |
 | `boundary-replay` | Maximum seed and 256-step case passed |
@@ -1537,6 +1608,20 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | Changed repair traces | Missing audit, unknown Verus, changed candidate, and changed claim received rejection. |
 | Repair protocol artifact integrity | All 231 artifact hashes and twelve compiled source snapshots matched. |
 | Repair protocol failure boundaries | Invalid imports, malformed inputs, worker timeouts, and storage limits returned exit code 1. |
+| Cache models | Seven properties passed across 583 executable states and 548 library states. |
+| Stale-reuse control | A sixteen-state counterexample reproduced the input-identity failure. |
+| Live cache scenarios | All 56 observations passed across two compiler versions, source edits, dependency edits, and both daemon restarts. |
+| Failed-build controls | Five expected build failures stayed failed and ten initial or recovery builds passed. |
+| Old artifact controls | Three failed requests retained old output snapshots without a successful publication. |
+| Cache trace conformance | All 117 checks matched with `PATH=/nonexistent` across 108 real traces and 167 native requests. |
+| Changed cache traces | Stale source, dependency, compiler, configuration, and epoch identities received rejection. |
+| Cache evidence integrity | All 1,221 artifact hashes and twelve compiled source snapshots matched. |
+| Cache failure boundaries | Unknown fields, unsupported schemas, excess events, incomplete traces, oversized inputs, worker timeouts, and storage limits returned exit code 1. |
+| Nix cache protocol check | All four installed model and replay checks matched. |
+| Cache compatibility | The revision matrix and two Rust/CLIF comparison cases passed. |
+| Nix package rebuild | A later build failed at `process::tests::timeout_kills_descendants_with_open_pipes` on the `!marker.exists()` assertion. |
+
+Cache evidence: [`runs/cp-complete/report.json`](runs/cp-complete/report.json) and [`runs/cp-complete/integrity.json`](runs/cp-complete/integrity.json).
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

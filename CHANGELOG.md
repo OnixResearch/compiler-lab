@@ -126,6 +126,12 @@
 - Record concrete repair events and check each trace before the acceptance row returns.
 - Reject invalid acceptance traces and retain finite-model counterexamples, source snapshots, and artifact hashes.
 - Write storage-fixture diagnostics before budget breaches so process termination cannot prevent their emission.
+- Model compiler-cache publication and reuse with native Rust and the existing Stateright dependency.
+- Bind revision traces to source, dependency, compiler, configuration, output, and daemon epoch identities.
+- Compare compiler changes against one retained cache and exercise private daemon restarts.
+- Reject stale successful results, failed-build publication, and invalid or incomplete cache traces.
+- Preserve immutable output snapshots and replay the finite stale-reuse counterexample.
+- Expose `validate cache-protocol` and the installed Nix cache protocol check.
 - Check a pinned static RISC-V binary through the upstream Rocq and LPS checker and proof controls.
 - Reach 191 of 191 verdict parity with 93 of 93 failure spans.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.

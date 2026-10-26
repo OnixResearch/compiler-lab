@@ -140,6 +140,11 @@ enum Commands {
         #[command(flatten)]
         options: compiler_lab::validation::repair_protocol::WorkerOptions,
     },
+    #[command(name = "__cache-protocol-check", hide = true)]
+    CacheProtocolCheck {
+        #[command(flatten)]
+        options: compiler_lab::validation::cache_protocol::WorkerOptions,
+    },
     #[command(hide = true)]
     PanicProbe {
         #[arg(long, value_enum)]
@@ -330,6 +335,9 @@ fn execute(cli: Cli) -> Result<bool> {
         }
         Commands::RepairProtocolCheck { options } => {
             compiler_lab::validation::repair_protocol::run_worker(options)
+        }
+        Commands::CacheProtocolCheck { options } => {
+            compiler_lab::validation::cache_protocol::run_worker(options)
         }
         Commands::TargetWasmWorker { module } => {
             compiler_lab::validation::target::wasm_worker(&module)?;

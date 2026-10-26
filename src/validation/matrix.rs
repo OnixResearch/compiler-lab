@@ -220,6 +220,8 @@ fn execute_check(
             daemon: Vec::new(),
             daemon_tools: PathBuf::from(".tools/bin"),
             internal_toolchain: None,
+            alternate_toolchain: None,
+            restart_daemons: false,
         }),
         Check::Mir => super::mir::run(super::mir::Options {
             common,
