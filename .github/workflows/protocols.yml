@@ -61,6 +61,26 @@ jobs:
             --actors 2 --keys 3 --check-lifecycle \
             --timeout-ms 120000 --max-storage-mib 1024 --min-free-mib 128 \
             --out runs/protocols-keys
+      - name: Prepare pinned Miri sysroot
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          mkdir -p runs/protocols-memory-setup
+          nix develop .#validation --command env MIRI_SYSROOT="$PWD/.tools/miri-sysroot" \
+            bash -euo pipefail -c '
+            cargo +nightly-2026-10-19 miri --version
+            cargo +nightly-2026-10-19 miri setup
+          ' 2>&1 | tee runs/protocols-memory-setup/setup.log
+      - name: Check real Miri memory lane and invalid control
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        timeout-minutes: 20
+        run: |
+          nix develop .#validation --command ./target/debug/compiler-lab validate memory \
+            --detector miri --detector-toolchain nightly-2026-10-19 \
+            --miri-sysroot "$PWD/.tools/miri-sysroot" --check-lifecycle \
+            --timeout-ms 180000 --max-storage-mib 2048 --min-free-mib 256 \
+            --out runs/protocols-memory
       - name: Retain protocol evidence
         if: always()
         uses: actions/upload-artifact@v4

@@ -27,6 +27,7 @@ sha2 = "0.10"
 stateright = "=0.31.0"
 syn = { version = "2", features = ["full", "visit", "visit-mut", "extra-traits"] }
 toml = "0.9"
+tar = { version = "0.4", default-features = false }
 verus_syn = { version = "=0.0.0-2026-09-06-0133", features = ["full", "visit-mut", "extra-traits"] }
 wasm-encoder = "=0.261.0"
 wasmtime = { version = "=50.0.0", default-features = false, features = ["std", "runtime", "cranelift", "winch"] }
@@ -35,4 +36,4 @@ wasmtime = { version = "=50.0.0", default-features = false, features = ["std", "
 tempfile = "3"
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)"] }
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)", "cfg(kani)"] }

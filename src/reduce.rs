@@ -612,7 +612,7 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
 mod tests {
     use super::*;
     use crate::lab::Lane;
-    use compiler_lab::case::{Op, SCHEMA};
+    use compiler_lab::{case::SCHEMA, integer::Op};
 
     fn case() -> Case {
         Case {

@@ -8,6 +8,7 @@ pub mod daemon;
 pub mod debugger;
 pub mod ecosystem;
 pub mod isolation;
+pub mod kani;
 pub mod lifecycle;
 pub mod matrix;
 pub mod memory;
@@ -89,6 +90,8 @@ pub enum Checks {
     Lifecycle(lifecycle::Options),
     /// Check filesystem and network isolation with native Rust probes.
     Isolation(isolation::Options),
+    /// Check bounded symbolic properties with a pinned Kani verifier.
+    Kani(kani::Options),
     /// Check memory validity before native compiler comparisons.
     Memory(memory::Options),
     /// Compile and execute an explicit target through a named runner.
@@ -117,6 +120,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::BinaryProof(options) => binary_proof::run(options),
         Checks::Lifecycle(options) => lifecycle::run(options),
         Checks::Isolation(options) => isolation::run(options),
+        Checks::Kani(options) => kani::run(options),
         Checks::Memory(options) => memory::run(options),
         Checks::Target(options) => target::run(options),
     }

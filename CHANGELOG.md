@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add scheduled Miri checks on Linux and Darwin with a pinned nightly, prepared sysroot, invalid control, and retained setup evidence.
+- Add an optional Kani lane with pinned release archives, verifier identities, and an isolated Rust toolchain.
+- Share pure integer helpers between case evaluation and seven symbolic arithmetic, shift, and rotation proofs.
+- Retain proof sources, bounds, structured property results, counterexample playback, and artifact hashes.
+- Accept a proof only with exact claim evidence and complete safety checks. Keep incomplete, unsupported, and resource-limited results distinct from proofs.
+- Check a deliberate false-claim control and an insufficient-unwind control without classifying either as proved.
 - Add optional lifecycle trace checks to captured compiler commands without trace allocation on normal calls.
 - Bind runtime traces to process results, checker sources, and executable identities. Preserve original process errors and explicit incomplete traces.
 - Add bounded concurrent build-cache checks for publication, protected copies, eviction, interruption, and recovery.

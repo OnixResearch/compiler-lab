@@ -216,6 +216,7 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `debugger` | Inspect breakpoints, local values, and stack frames through LLDB. |
 | `source-fuzz` | Compile syntax-aware mutations of an explicit Rust corpus. |
 | `memory` | Check validity with Miri or AddressSanitizer before native comparison. |
+| `kani` | Check bounded symbolic properties of the shared integer helpers. |
 | `target` | Compile and execute a target through a named runner. |
 | `matrix` | Run selected checks for rustc, cg-clif, and cg-gcc. |
 | `pipeline` | Compare the Charon and Eurydice C pipeline with rustc. |
@@ -634,13 +635,61 @@ An internal-feature seed needs `--include-internal`. Each failure has an explici
 `memory` checks validity before a native compiler comparison. The default detector is Miri at the date-pinned `nightly-2026-10-19`. `--detector address` selects AddressSanitizer.
 
 ```sh
-./target/debug/compiler-lab validate memory \
-  --detector miri \
-  --miri-sysroot runs/validation-miri/miri-sysroot \
+nix develop .#validation --command \
+  env MIRI_SYSROOT="$PWD/.tools/miri-sysroot" \
+  cargo +nightly-2026-10-19 miri setup
+
+nix develop .#validation --command ./target/debug/compiler-lab validate memory \
+  --detector miri --detector-toolchain nightly-2026-10-19 \
+  --miri-sysroot "$PWD/.tools/miri-sysroot" --check-lifecycle \
+  --timeout-ms 180000 --max-storage-mib 2048 --min-free-mib 256 \
   --out runs/validation-memory
 ```
 
 `--miri-sysroot` uses a prepared sysroot without changes. `--case-manifest` imports sources with explicit validity contracts. The report separates detector rejection, control failure, reference invalidity, and candidate defect. An invalid control case must fail.
+
+The scheduled Linux and Darwin protocol jobs run this lane.
+They need four valid fixtures and rejection of the invalid-heap control.
+Setup logs and run evidence remain in CI artifacts for fourteen days.
+Miri checks selected executions under its memory model. It does not prove validity for all inputs.
+
+### Bounded symbolic integer proofs
+
+`kani` is a separate optional proof lane.
+It uses Kani 0.68.0, CBMC 6.11.0, and `nightly-2026-08-21` at the pinned Rust commit.
+This toolchain does not replace the project toolchain or the Miri toolchain.
+
+`src/integer.rs` supplies the same helpers to case evaluation and symbolic harnesses.
+Seven harnesses check 64-bit wrapping arithmetic, masked shifts, and rotation for all `u64` inputs.
+`src/validation/kani/harnesses.json` records each claim and input domain.
+The edition is 2021, and the unwind bound is two.
+
+```sh
+nix develop .#validation --command python3 nix/setup-kani.py
+cargo build --locked
+./target/debug/compiler-lab validate kani \
+  --kani .tools/kani/kani-0.68.0/bin/kani-driver \
+  --check-lifecycle --timeout-ms 120000 \
+  --max-storage-mib 2048 --min-free-mib 128 \
+  --out runs/validation-kani
+```
+
+The setup command explicitly downloads the pinned release into `.tools/kani`.
+It uses separate Cargo and Rustup state and records identities in `.tools/kani/identity.json`.
+The lane compares installed release files with the pinned SHA-256 archive before it runs proofs.
+`--kani-bundle` selects an explicit archive when the default download path is not available.
+
+The rotation control must produce a counterexample and concrete playback code.
+The insufficient-unwind control must remain `unverified` because its loop exceeds the bound.
+`lane_success` needs seven proofs and both expected controls.
+An expected counterexample or incomplete-unwind control does not become a proof.
+
+The output directory retains sources, bounds, tool identities, raw property results, counterexample playback, command evidence, and hashes.
+`proved` needs the named assertion and complete safety and unwind checks.
+Timeouts, storage limits, unsupported constructs, solver errors, and incomplete evidence cannot count as proofs.
+
+Kani, its Rust compiler, CBMC, and the solver remain trusted.
+These bounded results do not prove compiler correctness or replace Miri and Stateright.
 
 ### Target and runner evidence
 
@@ -1725,6 +1774,8 @@ Native execution covers the host ISA only. The generated case language contains 
 - [OSS Verify proofs](https://github.com/theorem-labs/oss-verify-proofs): Exact binary statements, Rocq proofs, checker controls, and trust assumptions.
 - [Linux Process Semantics](https://github.com/theorem-labs/rocq-linux-process-semantics): The reused RISC-V Linux process model.
 - [Stateright](https://github.com/stateright/stateright): Native Rust finite-state model checks and acyclic eventual-return properties.
+- [Miri](https://github.com/rust-lang/miri): Rust execution checks under an explicit memory model.
+- [Kani](https://model-checking.github.io/kani/): Bounded symbolic verification of Rust programs through CBMC.
 
 - [CLIR paper](https://arxiv.org/html/2606.26977): SSA structure, live data dependencies, and differential compiler tests.
 - [Cranelift](https://cranelift.dev/): IR construction, interpretation, and native compilation.

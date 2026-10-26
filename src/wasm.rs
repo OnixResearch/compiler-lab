@@ -1,4 +1,5 @@
-use crate::case::{Case, Condition, Op, Step};
+use crate::case::{Case, Condition, Step};
+use crate::integer::Op;
 use anyhow::{Context, Result, bail};
 use wasm_encoder::{
     BlockType, CodeSection, ExportKind, ExportSection, Function, FunctionSection, Instruction,

@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "integer_bits": 64,
+  "edition": "2021",
+  "unwind": 2,
+  "harnesses": [
+    {
+      "name": "addition_modulo_u64",
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals the low 64 bits of the unsigned 128-bit sum.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "subtraction_modulo_u64",
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals subtraction modulo 2^64.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "multiplication_low_word",
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals the low 64 bits of the unsigned 128-bit product.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "shift_left_low_word",
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals the low 64 bits of the left shift. The shift count equals rhs modulo 64.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "logical_shift_right",
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals the unsigned right shift with zero extension. The shift count equals rhs modulo 64.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "arithmetic_shift_right",
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals the signed right shift with sign extension. The shift count equals rhs modulo 64.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "rotate_left_concatenation",
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The result equals the high 64 bits after a left shift of two concatenated copies. The shift count equals rhs modulo 64.",
+      "input_domain": "x and rhs can have any u64 value."
+    },
+    {
+      "name": "rotation_counterexample_control",
+      "kind": "counterexample_control",
+      "expected": "counterexample",
+      "claim": "This deliberate false claim states that one-bit rotation leaves every value unchanged.",
+      "input_domain": "x can have any u64 value. The shift count is one."
+    },
+    {
+      "name": "insufficient_unwind_control",
+      "kind": "unwind_control",
+      "expected": "unverified",
+      "claim": "The loop counter equals the requested count after termination. The unwind bound cannot cover the full input domain.",
+      "input_domain": "count is a u8 value from zero through four."
+    }
+  ]
+}

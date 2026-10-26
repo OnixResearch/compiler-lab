@@ -6,9 +6,10 @@ mod fixture;
 
 use anyhow::{Context, Result, ensure};
 use compiler_lab::{
-    case::{self, Case, Condition, Op, Step},
+    case::{self, Case, Condition, Step},
     coverage_map::CoverageMap,
     coverage_runtime::{CollectedCounters, Snapshot},
+    integer::Op,
 };
 use md5::{Digest, Md5};
 use serde_json::{Value, json};
