@@ -1,3 +1,4 @@
+use super::child::{self, Mode};
 use super::{Artifact, artifact};
 use crate::process::{ProcessStatus, ProcessTrace, run_command_traced};
 use crate::storage::{StorageBudget, StorageLimits};
@@ -30,7 +31,7 @@ struct Evidence {
 
 struct Scenario {
     name: &'static str,
-    script: Option<&'static str>,
+    mode: Option<Mode>,
     timeout_ms: u64,
     max_bytes: Option<u64>,
     redirect: bool,
@@ -41,7 +42,7 @@ pub(super) fn run(session: &mut Session) -> Result<Vec<Observation>> {
     let scenarios = [
         Scenario {
             name: "normal-exit",
-            script: Some("printf retained; printf diagnostic >&2; exit 0"),
+            mode: Some(Mode::NormalExit),
             timeout_ms: 5000,
             max_bytes: Some(1024),
             redirect: false,
@@ -49,7 +50,7 @@ pub(super) fn run(session: &mut Session) -> Result<Vec<Observation>> {
         },
         Scenario {
             name: "nonzero-exit",
-            script: Some("printf failed >&2; exit 7"),
+            mode: Some(Mode::NonzeroExit),
             timeout_ms: 5000,
             max_bytes: None,
             redirect: false,
@@ -57,7 +58,7 @@ pub(super) fn run(session: &mut Session) -> Result<Vec<Observation>> {
         },
         Scenario {
             name: "redirected-stdout",
-            script: Some("printf streamed; printf diagnostic >&2; exit 0"),
+            mode: Some(Mode::RedirectedStdout),
             timeout_ms: 5000,
             max_bytes: None,
             redirect: true,
@@ -65,7 +66,7 @@ pub(super) fn run(session: &mut Session) -> Result<Vec<Observation>> {
         },
         Scenario {
             name: "exited-parent-open-pipes",
-            script: Some("sleep 30 & exit 0"),
+            mode: Some(Mode::ExitedParentOpenPipes),
             timeout_ms: 80,
             max_bytes: None,
             redirect: false,
@@ -73,7 +74,7 @@ pub(super) fn run(session: &mut Session) -> Result<Vec<Observation>> {
         },
         Scenario {
             name: "timeout-descendants",
-            script: Some("(sleep 1; printf escaped > \"$2\") & wait"),
+            mode: Some(Mode::TimeoutDescendants),
             timeout_ms: 80,
             max_bytes: None,
             redirect: false,
@@ -81,7 +82,7 @@ pub(super) fn run(session: &mut Session) -> Result<Vec<Observation>> {
         },
         Scenario {
             name: "storage-precheck",
-            script: Some("printf spawned > \"$2\""),
+            mode: Some(Mode::StoragePrecheck),
             timeout_ms: 5000,
             max_bytes: Some(1),
             redirect: true,
@@ -89,9 +90,7 @@ pub(super) fn run(session: &mut Session) -> Result<Vec<Observation>> {
         },
         Scenario {
             name: "storage-stop",
-            script: Some(
-                "(sleep 1; printf escaped > \"$2\") & printf retained; dd if=/dev/zero of=\"$1\" bs=2048 count=1 2>/dev/null; printf diagnostic >&2; wait",
-            ),
+            mode: Some(Mode::StorageStop),
             timeout_ms: 5000,
             max_bytes: Some(1024),
             redirect: false,
@@ -99,7 +98,7 @@ pub(super) fn run(session: &mut Session) -> Result<Vec<Observation>> {
         },
         Scenario {
             name: "late-storage",
-            script: Some("printf abcd > \"$1\"; printf retained; exit 0"),
+            mode: Some(Mode::LateStorage),
             timeout_ms: 5000,
             max_bytes: Some(3),
             redirect: false,
@@ -107,9 +106,7 @@ pub(super) fn run(session: &mut Session) -> Result<Vec<Observation>> {
         },
         Scenario {
             name: "streamed-storage",
-            script: Some(
-                "dd if=/dev/zero bs=2048 count=1 2>/dev/null; printf diagnostic >&2; sleep 30",
-            ),
+            mode: Some(Mode::StreamedStorage),
             timeout_ms: 5000,
             max_bytes: Some(1024),
             redirect: true,
@@ -117,7 +114,7 @@ pub(super) fn run(session: &mut Session) -> Result<Vec<Observation>> {
         },
         Scenario {
             name: "storage-over-timeout",
-            script: Some("printf abcd > \"$1\"; sleep 30"),
+            mode: Some(Mode::StorageOverTimeout),
             timeout_ms: 80,
             max_bytes: Some(3),
             redirect: false,
@@ -125,7 +122,7 @@ pub(super) fn run(session: &mut Session) -> Result<Vec<Observation>> {
         },
         Scenario {
             name: "spawn-error-incomplete",
-            script: None,
+            mode: None,
             timeout_ms: 5000,
             max_bytes: None,
             redirect: false,
@@ -157,15 +154,8 @@ fn observe(session: &mut Session, scenario: Scenario) -> Result<Observation> {
     let budget = limits
         .map(|limits| StorageBudget::new(&owned, limits))
         .transpose()?;
-    let mut command = if let Some(script) = scenario.script {
-        let mut command = Command::new("/bin/sh");
-        command
-            .arg("-c")
-            .arg(script)
-            .arg("sh")
-            .arg(&large)
-            .arg(&marker);
-        command
+    let mut command = if let Some(mode) = scenario.mode {
+        child::command(mode, &large, &marker)?
     } else {
         Command::new(directory.join("absent-executable"))
     };
@@ -179,7 +169,7 @@ fn observe(session: &mut Session, scenario: Scenario) -> Result<Observation> {
         scenario.redirect.then_some(stdout.as_path()),
         budget.as_ref(),
     );
-    let expected_error = scenario.script.is_none();
+    let expected_error = scenario.mode.is_none();
     let error_is_not_found = result.as_ref().err().is_some_and(|error| {
         error
             .downcast_ref::<std::io::Error>()

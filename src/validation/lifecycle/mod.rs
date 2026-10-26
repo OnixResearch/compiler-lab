@@ -1,21 +1,20 @@
-//! Check finite process protocols and observed Rust traces through native TLC.
+//! Check finite process protocols and observed event traces with native Rust.
 
+pub mod child;
 mod engine;
+mod model;
 mod scenarios;
 
 use super::{CommonOptions, Outcome, Session, hash_file};
-use crate::process::{ProcessEvent, ProcessStatus, ProcessTrace, StopCause};
+use crate::process::{ProcessEvent, ProcessStatus, ProcessTrace};
 use anyhow::{Context, Result, ensure};
 use clap::Args;
-use serde::Serialize;
+use model::Config;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-const LIFECYCLE: &str = include_str!("models/ProcessLifecycle.tla");
-const MODEL_CONFIG: &str = include_str!("models/ProcessLifecycle.cfg");
-const BROKEN_CONFIG: &str = include_str!("models/RepeatedTermination.cfg");
-const TRACE_MODEL: &str = include_str!("models/ProcessTrace.tla");
 const MAX_TRACE_BYTES: u64 = 64 * 1024;
 const MAX_EVENTS: usize = 256;
 
@@ -23,18 +22,28 @@ const MAX_EVENTS: usize = 256;
 pub struct Options {
     #[command(flatten)]
     pub common: CommonOptions,
-    /// Java binary. The shell supplies the pinned runtime by default.
-    #[arg(long)]
-    pub java: Option<PathBuf>,
-    /// Native tla2tools JAR. The shell supplies its pinned path.
-    #[arg(long)]
-    pub tla2tools: Option<PathBuf>,
     /// Add a saved schema 1 process trace to the built-in checks.
     #[arg(long)]
     pub trace: Vec<PathBuf>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Args, Debug)]
+pub struct WorkerOptions {
+    #[arg(long)]
+    config: PathBuf,
+    #[arg(long)]
+    out: PathBuf,
+    #[arg(long, conflicts_with = "replay")]
+    trace: Option<PathBuf>,
+    #[arg(long)]
+    replay: Option<PathBuf>,
+}
+
+pub fn run_worker(options: WorkerOptions) -> Result<bool> {
+    engine::worker(options)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct Artifact {
     path: PathBuf,
     blake3: String,
@@ -69,7 +78,14 @@ struct Case {
     trace: Option<Artifact>,
     parent_trace: Option<Artifact>,
     execution: Option<Artifact>,
+    counterexample: Option<Artifact>,
     check: engine::Check,
+}
+
+#[derive(Debug, Serialize)]
+struct CheckerIdentity {
+    name: &'static str,
+    version: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -77,8 +93,8 @@ struct Report {
     schema: u32,
     outcome: Outcome,
     scope: &'static str,
-    assumptions: [&'static str; 5],
-    tools: Option<engine::ToolEvidence>,
+    assumptions: [&'static str; 6],
+    checker: Option<CheckerIdentity>,
     executable: Option<Artifact>,
     compiled_sources: Vec<Artifact>,
     cases: Vec<Case>,
@@ -89,17 +105,18 @@ pub fn run(options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
     session.write("request.json", &options)?;
     let mut report = Report {
-        schema: 1,
+        schema: 2,
         outcome: Outcome::Unverified,
-        scope: "Finite TLA model checks and event conformance for sampled Rust executions. No proof of all Rust executions or compiler correctness.",
+        scope: "Finite Rust model checks and event conformance for sampled executions. No proof of all Rust executions or compiler correctness.",
         assumptions: [
-            "Weak fairness applies to enabled abstract lifecycle steps.",
+            "An enabled lifecycle transition eventually occurs. A strict finite rank excludes nonterminal cycles.",
             "Modeled OS operations return without errors. Partial OS-error traces cannot pass.",
             "Process groups receive at most one termination request. Signal delivery and detached descendants remain outside this model.",
             "Time, output bytes, process identifiers, and concurrent filesystem changes remain abstract.",
-            "The Java runtime, native TLC, host OS, and recorded event observations remain trusted.",
+            "The Rust compiler, Stateright, host OS, and recorded event observations remain trusted.",
+            "Stateright identifies states through hash fingerprints. Hash collisions remain a checker assumption.",
         ],
-        tools: None,
+        checker: None,
         executable: None,
         compiled_sources: Vec::new(),
         cases: Vec::new(),
@@ -116,12 +133,15 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
     session.check_storage()?;
     report.executable = Some(artifact(&std::env::current_exe()?.canonicalize()?)?);
     for (relative, source) in [
+        ("main.rs", include_str!("../../main.rs")),
         ("process.rs", include_str!("../../process.rs")),
         ("storage.rs", include_str!("../../storage.rs")),
         ("validation.rs", include_str!("../mod.rs")),
-        ("tla.rs", include_str!("mod.rs")),
-        ("tla-engine.rs", include_str!("engine.rs")),
-        ("tla-scenarios.rs", include_str!("scenarios.rs")),
+        ("lifecycle.rs", include_str!("mod.rs")),
+        ("lifecycle-engine.rs", include_str!("engine.rs")),
+        ("lifecycle-model.rs", include_str!("model.rs")),
+        ("lifecycle-scenarios.rs", include_str!("scenarios.rs")),
+        ("lifecycle-child.rs", include_str!("child.rs")),
         ("Cargo.toml", include_str!("../../../Cargo.toml")),
         ("Cargo.lock", include_str!("../../../Cargo.lock")),
         (
@@ -135,74 +155,112 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
             source,
         )?);
     }
-    let tool = match engine::resolve(
-        session,
-        options.java.as_deref(),
-        options.tla2tools.as_deref(),
-    ) {
-        Ok(tool) => tool,
-        Err(error) => {
-            report.outcome = match Outcome::from_error(&error) {
-                Outcome::Timeout => Outcome::Timeout,
-                Outcome::StorageLimit => Outcome::StorageLimit,
-                _ => Outcome::Unavailable,
-            };
-            report.detail = Some(format!("{error:#}"));
-            return Ok(());
-        }
-    };
-    report.tools = Some(tool.evidence.clone());
-    for (name, capture, budget) in [
+    let lock: toml::Value = toml::from_str(include_str!("../../../Cargo.lock"))?;
+    let version = lock
+        .get("package")
+        .and_then(toml::Value::as_array)
+        .and_then(|packages| {
+            packages.iter().find(|package| {
+                package.get("name").and_then(toml::Value::as_str) == Some("stateright")
+            })
+        })
+        .and_then(|package| package.get("version"))
+        .and_then(toml::Value::as_str)
+        .context("The compiled lock file has no Stateright identity")?;
+    report.checker = Some(CheckerIdentity {
+        name: "stateright",
+        version: version.to_owned(),
+    });
+    let model_source = report
+        .compiled_sources
+        .iter()
+        .find(|source| source.path.ends_with("lifecycle-model.rs"))
+        .context("The compiled lifecycle model is absent")?
+        .clone();
+    for (name, capture_stdout, budget_enabled) in [
         ("captured-budget", true, true),
         ("captured-no-budget", true, false),
         ("redirected-budget", false, true),
         ("redirected-no-budget", false, false),
     ] {
-        let config = MODEL_CONFIG
-            .replace(
-                "CaptureStdout = TRUE",
-                &format!("CaptureStdout = {}", boolean(capture)),
-            )
-            .replace(
-                "BudgetEnabled = TRUE",
-                &format!("BudgetEnabled = {}", boolean(budget)),
-            );
-        report.cases.push(check_model(
+        let case = check_model(
             session,
-            &tool,
+            &model_source,
             name,
             Kind::Model,
             Expected::Accept,
-            &config,
-        )?);
+            Config {
+                capture_stdout,
+                budget_enabled,
+                repeat_termination: false,
+            },
+            None,
+        )?;
+        if !case.check.completed {
+            report.outcome = case.check.outcome;
+            report.cases.push(case);
+            return Ok(());
+        }
+        report.cases.push(case);
     }
     report.cases.push(check_model(
         session,
-        &tool,
+        &model_source,
         "repeated-termination",
         Kind::ModelControl,
         Expected::RepeatedTermination,
-        BROKEN_CONFIG,
+        Config {
+            capture_stdout: true,
+            budget_enabled: true,
+            repeat_termination: true,
+        },
+        None,
     )?);
     let broken = report.cases.last().context("The model control is absent")?;
-    let saved_model = fs::read_to_string(&broken.inputs[0].path)?;
-    let saved_config = fs::read_to_string(&broken.inputs[1].path)?;
+    if !broken.matched {
+        report.outcome = if matches!(broken.check.outcome, Outcome::Pass | Outcome::Fail) {
+            Outcome::Fail
+        } else {
+            broken.check.outcome
+        };
+        report.detail =
+            Some("The repeated-termination control did not produce its expected failure".into());
+        return Ok(());
+    }
     ensure!(
-        saved_model == LIFECYCLE,
+        fs::read_to_string(&broken.inputs[0].path)? == include_str!("model.rs"),
         "The saved lifecycle model changed"
     );
+    let saved_config: Config = serde_json::from_slice(&fs::read(&broken.inputs[1].path)?)?;
+    let saved_counterexample = broken
+        .counterexample
+        .as_ref()
+        .context("The model counterexample is absent")?;
     let mut reproduction = check_model(
         session,
-        &tool,
+        &model_source,
         "repeated-termination-reproduction",
         Kind::Reproduction,
         Expected::RepeatedTermination,
-        &saved_config,
+        saved_config,
+        Some(saved_counterexample),
     )?;
     reproduction.matched &= reproduction.inputs[0].blake3 == broken.inputs[0].blake3
         && reproduction.inputs[1].blake3 == broken.inputs[1].blake3
         && reproduction.check.violation == broken.check.violation
-        && reproduction.check.counterexample_states == broken.check.counterexample_states;
+        && reproduction
+            .counterexample
+            .as_ref()
+            .map(|artifact| &artifact.blake3)
+            == broken
+                .counterexample
+                .as_ref()
+                .map(|artifact| &artifact.blake3);
+    if !reproduction.check.completed {
+        report.outcome = reproduction.check.outcome;
+        report.cases.push(reproduction);
+        return Ok(());
+    }
     report.cases.push(reproduction);
 
     let observations = scenarios::run(session)?;
@@ -215,7 +273,7 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         };
         let mut case = check_trace(
             session,
-            &tool,
+            &model_source,
             observation.name,
             if observation.expected_error {
                 Kind::TraceControl
@@ -281,7 +339,7 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
     ] {
         report.cases.push(check_trace(
             session,
-            &tool,
+            &model_source,
             name,
             Kind::TraceControl,
             Expected::InvalidTrace,
@@ -294,7 +352,7 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         let original = write_bytes(session, &format!("imports/{index:04}.json"), &bytes)?;
         report.cases.push(check_trace(
             session,
-            &tool,
+            &model_source,
             &format!("imported-{index:04}"),
             Kind::Imported,
             Expected::Accept,
@@ -326,32 +384,36 @@ fn forge_success(trace: &mut ProcessTrace) {
 
 fn check_model(
     session: &mut Session,
-    tool: &engine::Tool,
+    model_source: &Artifact,
     name: &str,
     kind: Kind,
     expected: Expected,
-    config: &str,
+    config: Config,
+    replay: Option<&Artifact>,
 ) -> Result<Case> {
     let directory = format!("cases/{name}");
-    let inputs = vec![
-        write_text(
-            session,
-            &format!("{directory}/ProcessLifecycle.tla"),
-            LIFECYCLE,
-        )?,
-        write_text(
-            session,
-            &format!("{directory}/ProcessLifecycle.cfg"),
-            config,
-        )?,
+    session.write(&format!("{directory}/config.json"), &config)?;
+    let mut inputs = vec![
+        model_source.clone(),
+        artifact(&session.root.join(&directory).join("config.json"))?,
     ];
-    let check = tool.check(
+    if let Some(replay) = replay {
+        inputs.push(replay.clone());
+    }
+    let check = engine::check(
         session,
         name,
         &session.root.join(&directory),
-        "ProcessLifecycle",
-        "ProcessLifecycle.cfg",
+        None,
+        replay.map(|saved| saved.path.as_path()),
     )?;
+    let counterexample = if let Some(saved) = &check.counterexample {
+        let path = format!("{directory}/counterexample.json");
+        session.write(&path, saved)?;
+        Some(artifact(&session.root.join(path))?)
+    } else {
+        None
+    };
     Ok(Case {
         name: name.into(),
         kind,
@@ -361,13 +423,14 @@ fn check_model(
         trace: None,
         parent_trace: None,
         execution: None,
+        counterexample,
         check,
     })
 }
 
 fn check_trace(
     session: &mut Session,
-    tool: &engine::Tool,
+    model_source: &Artifact,
     name: &str,
     kind: Kind,
     expected: Expected,
@@ -386,34 +449,22 @@ fn check_trace(
     let relative = format!("{directory}/trace.json");
     session.write(&relative, trace)?;
     let trace_artifact = artifact(&session.root.join(&relative))?;
+    let config = Config {
+        capture_stdout: trace.stdout_captured,
+        budget_enabled: trace.budget_enabled,
+        repeat_termination: false,
+    };
+    session.write(&format!("{directory}/config.json"), &config)?;
     let inputs = vec![
-        write_text(
-            session,
-            &format!("{directory}/ProcessLifecycle.tla"),
-            LIFECYCLE,
-        )?,
-        write_text(
-            session,
-            &format!("{directory}/ProcessTrace.tla"),
-            TRACE_MODEL,
-        )?,
-        write_text(
-            session,
-            &format!("{directory}/RecordedTrace.tla"),
-            &trace_module(trace),
-        )?,
-        write_text(
-            session,
-            &format!("{directory}/RecordedTrace.cfg"),
-            &trace_config(trace),
-        )?,
+        model_source.clone(),
+        artifact(&session.root.join(&directory).join("config.json"))?,
     ];
-    let check = tool.check(
+    let check = engine::check(
         session,
         name,
         &session.root.join(&directory),
-        "RecordedTrace",
-        "RecordedTrace.cfg",
+        Some(&trace_artifact.path),
+        None,
     )?;
     Ok(Case {
         name: name.into(),
@@ -424,13 +475,16 @@ fn check_trace(
         trace: Some(trace_artifact),
         parent_trace,
         execution: None,
+        counterexample: None,
         check,
     })
 }
 
 fn matches_expected(expected: Expected, check: &engine::Check) -> bool {
     match expected {
-        Expected::Accept => check.outcome == Outcome::Pass && check.temporal_checked,
+        Expected::Accept => {
+            check.outcome == Outcome::Pass && check.completed && check.temporal_checked
+        }
         Expected::RepeatedTermination => {
             check.outcome == Outcome::Fail
                 && check.completed
@@ -440,72 +494,10 @@ fn matches_expected(expected: Expected, check: &engine::Check) -> bool {
         Expected::InvalidTrace => {
             check.outcome == Outcome::Fail
                 && check.completed
-                && check.violation.as_deref() == Some("deadlock")
+                && check.violation.as_deref() == Some("TraceComplete")
                 && check.counterexample_states > 0
         }
     }
-}
-
-fn boolean(value: bool) -> &'static str {
-    if value { "TRUE" } else { "FALSE" }
-}
-
-fn status_name(status: &ProcessStatus) -> &'static str {
-    match status {
-        ProcessStatus::Success => "success",
-        ProcessStatus::Failure => "failure",
-        ProcessStatus::Timeout => "timeout",
-        ProcessStatus::StorageLimit => "storage_limit",
-    }
-}
-
-fn trace_module(trace: &ProcessTrace) -> String {
-    let mut text = String::from(
-        "---- MODULE RecordedTrace ----\nEXTENDS ProcessTrace\n\nRecordedEvents == <<\n",
-    );
-    for (index, event) in trace.events.iter().enumerate() {
-        let (kind, payload) = match event {
-            ProcessEvent::PrecheckPassed {} => ("precheck_passed", ""),
-            ProcessEvent::PrecheckBlocked {} => ("precheck_blocked", ""),
-            ProcessEvent::Spawned {} => ("spawned", ""),
-            ProcessEvent::StdoutClosed {} => ("stdout_closed", ""),
-            ProcessEvent::StderrClosed {} => ("stderr_closed", ""),
-            ProcessEvent::Reaped { success } => ("reaped", if *success { "true" } else { "false" }),
-            ProcessEvent::StorageObserved {} => ("storage_observed", ""),
-            ProcessEvent::Stop { cause } => (
-                "stop",
-                match cause {
-                    StopCause::Timeout => "timeout",
-                    StopCause::StorageLimit => "storage_limit",
-                },
-            ),
-            ProcessEvent::TerminationRequested {} => ("termination_requested", ""),
-            ProcessEvent::ExecutionFinished {} => ("execution_finished", ""),
-            ProcessEvent::FinalStorageChecked { exceeded } => (
-                "final_storage_checked",
-                if *exceeded { "true" } else { "false" },
-            ),
-            ProcessEvent::ResultSelected { status } => ("result_selected", status_name(status)),
-            ProcessEvent::CleanupFinished {} => ("cleanup_finished", ""),
-            ProcessEvent::Returned { status } => ("returned", status_name(status)),
-        };
-        if index > 0 {
-            text.push_str(",\n");
-        }
-        text.push_str(&format!(
-            "    [kind |-> \"{kind}\", payload |-> \"{payload}\"]"
-        ));
-    }
-    text.push_str("\n>>\n====\n");
-    text
-}
-
-fn trace_config(trace: &ProcessTrace) -> String {
-    format!(
-        "SPECIFICATION TraceSpec\nCONSTANTS\n    CaptureStdout = {}\n    BudgetEnabled = {}\n    RepeatTermination = FALSE\n    TraceEvents <- RecordedEvents\nINVARIANTS\n    TypeOK\n    AtMostOneSignal\n    ReapedBeforeResult\n    StoragePrecedence\n    ResultMeaningful\nPROPERTY TraceComplete\n",
-        boolean(trace.stdout_captured),
-        boolean(trace.budget_enabled),
-    )
 }
 
 fn read_trace(path: &Path) -> Result<(ProcessTrace, Vec<u8>)> {

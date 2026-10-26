@@ -120,6 +120,16 @@ enum Commands {
         #[command(flatten)]
         storage: StorageOptions,
     },
+    #[command(name = "__lifecycle-check", hide = true)]
+    LifecycleCheck {
+        #[command(flatten)]
+        options: compiler_lab::validation::lifecycle::WorkerOptions,
+    },
+    #[command(name = "__lifecycle-probe", hide = true)]
+    LifecycleProbe {
+        #[command(flatten)]
+        options: compiler_lab::validation::lifecycle::child::Options,
+    },
     #[command(hide = true)]
     PanicProbe {
         #[arg(long, value_enum)]
@@ -299,6 +309,12 @@ fn selected_backends(candidates: Vec<RustCandidate>) -> (Vec<RustBackend>, Vec<R
 fn execute(cli: Cli) -> Result<bool> {
     match cli.command {
         Commands::Validate { check } => compiler_lab::validation::execute(*check),
+        Commands::LifecycleCheck { options } => {
+            compiler_lab::validation::lifecycle::run_worker(options)
+        }
+        Commands::LifecycleProbe { options } => {
+            compiler_lab::validation::lifecycle::child::run(options)
+        }
         Commands::TargetWasmWorker { module } => {
             compiler_lab::validation::target::wasm_worker(&module)?;
             Ok(true)
