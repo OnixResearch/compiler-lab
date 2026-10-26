@@ -31,7 +31,8 @@ pub mod tools;
 
 use crate::codegen::{CodegenSelection, GccConfig};
 use crate::process::{
-    ProcessOutput, ProcessStatus, run_command_to_file_with_budget, run_command_with_budget,
+    ProcessOutput, ProcessStatus, run_command_to_file_with_budget, run_command_traced,
+    run_command_with_budget,
 };
 use crate::rust_backend::{CompilerSetupTimeout, CompilerStorageStop, UnavailableTool};
 use crate::storage::{StorageBudget, StorageLimitError, StorageLimits};
@@ -133,6 +134,9 @@ pub struct CommonOptions {
     pub max_storage_mib: u64,
     #[arg(long, default_value_t = 1024)]
     pub min_free_mib: u64,
+    /// Check each captured command against the finite process lifecycle model.
+    #[arg(long)]
+    pub check_lifecycle: bool,
 }
 
 impl CommonOptions {
@@ -161,13 +165,17 @@ impl CommonOptions {
             .with_context(|| format!("Create a new output directory at {}", self.out.display()))?;
         let root = self.out.canonicalize()?;
         let budget = StorageBudget::new(&root, limits)?;
-        let session = Session {
+        let mut session = Session {
             root,
             budget,
             timeout: Duration::from_millis(self.timeout_ms),
             limits,
             sequence: 0,
+            lifecycle_checker: None,
         };
+        if self.check_lifecycle {
+            session.lifecycle_checker = Some(lifecycle::runtime_identity(&session)?);
+        }
         session.write("request.json", self)?;
         Ok(session)
     }
@@ -179,6 +187,7 @@ pub struct Session {
     pub timeout: Duration,
     limits: StorageLimits,
     sequence: u64,
+    lifecycle_checker: Option<lifecycle::RuntimeIdentity>,
 }
 
 #[derive(Serialize)]
@@ -250,13 +259,20 @@ impl Session {
         archive: &Path,
         stdout: Option<&Path>,
     ) -> Result<ProcessOutput> {
-        let result = match stdout {
-            Some(path) => {
-                run_command_to_file_with_budget(command, self.timeout, path, &self.budget)
-            }
-            None => run_command_with_budget(command, self.timeout, &self.budget),
+        let (result, trace) = if self.lifecycle_checker.is_some() {
+            let (result, trace) =
+                run_command_traced(command, self.timeout, stdout, Some(&self.budget));
+            (result, Some(trace))
+        } else {
+            let result = match stdout {
+                Some(path) => {
+                    run_command_to_file_with_budget(command, self.timeout, path, &self.budget)
+                }
+                None => run_command_with_budget(command, self.timeout, &self.budget),
+            };
+            (result, None)
         };
-        match result {
+        let process_path = match &result {
             Ok(output) => {
                 let relative = archive
                     .join("process.json")
@@ -268,17 +284,56 @@ impl Session {
                         .context("The evidence path is not UTF-8")?,
                     &output,
                 )?;
-                Ok(output)
+                relative
             }
             Err(error) => {
                 let relative = archive
                     .join("error.json")
                     .strip_prefix(&self.root)?
                     .to_owned();
-                self.write(relative.to_str().context("The evidence path is not UTF-8")?, &serde_json::json!({"outcome": Outcome::from_error(&error), "error": format!("{error:#}")}))?;
-                Err(error)
+                self.write(relative.to_str().context("The evidence path is not UTF-8")?, &serde_json::json!({"outcome": Outcome::from_error(error), "error": format!("{error:#}")}))?;
+                relative
             }
+        };
+        if let Some(trace) = trace {
+            let relative = archive.strip_prefix(&self.root)?;
+            let trace_path = relative.join("lifecycle-trace.json");
+            self.write(
+                trace_path
+                    .to_str()
+                    .context("The lifecycle trace path is not UTF-8")?,
+                &trace,
+            )?;
+            let check = lifecycle::validate_runtime_trace(&trace)?;
+            self.write(
+                relative
+                    .join("lifecycle-check.json")
+                    .to_str()
+                    .context("The lifecycle check path is not UTF-8")?,
+                &serde_json::json!({
+                    "schema": 1,
+                    "kind": "observed_trace",
+                    "checker": self.lifecycle_checker,
+                    "command_blake3": hash_file(&archive.join("command.json"))?,
+                    "process": {
+                        "path": process_path,
+                        "blake3": hash_file(&self.root.join(&process_path))?,
+                    },
+                    "process_completed": result.is_ok(),
+                    "trace": {
+                        "path": trace_path,
+                        "blake3": hash_file(&self.root.join(&trace_path))?,
+                    },
+                    "check": check,
+                }),
+            )?;
+            ensure!(
+                result.is_err() || (check.outcome == Outcome::Pass && check.complete),
+                "The command lifecycle trace is invalid: {:?}",
+                check
+            );
         }
+        result
     }
 
     pub fn write<T: Serialize>(&self, relative: &str, value: &T) -> Result<()> {
@@ -318,6 +373,9 @@ impl Session {
             .as_object_mut()
             .context("The validation report must be an object")?;
         object.insert("passed".into(), serde_json::Value::Bool(passed));
+        if let Some(checker) = &self.lifecycle_checker {
+            object.insert("lifecycle_checker".into(), serde_json::to_value(checker)?);
+        }
         object.insert(
             "host_os".into(),
             serde_json::Value::String(std::env::consts::OS.into()),
@@ -760,7 +818,36 @@ mod tests {
             timeout: Duration::from_secs(1),
             limits,
             sequence: 0,
+            lifecycle_checker: None,
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn lifecycle_check_preserves_spawn_errors_as_incomplete_evidence() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut session = session(directory.path(), 1024 * 1024);
+        session.lifecycle_checker = Some(lifecycle::runtime_identity(&session).unwrap());
+        let error = session
+            .run(
+                "missing",
+                &mut Command::new(directory.path().join("absent")),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.downcast_ref::<std::io::Error>().unwrap().kind(),
+            std::io::ErrorKind::NotFound
+        );
+        let archive = directory.path().join("commands/000000-missing");
+        let evidence: serde_json::Value =
+            serde_json::from_reader(File::open(archive.join("lifecycle-check.json")).unwrap())
+                .unwrap();
+        assert_eq!(evidence["process_completed"], false);
+        assert_eq!(evidence["check"]["outcome"], "fail");
+        assert_eq!(evidence["check"]["complete"], false);
+        let process: serde_json::Value =
+            serde_json::from_reader(File::open(archive.join("error.json")).unwrap()).unwrap();
+        assert_eq!(process["outcome"], "unavailable");
     }
 
     #[test]

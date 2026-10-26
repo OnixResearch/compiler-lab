@@ -39,6 +39,8 @@ pub(super) struct Check {
     pub properties: Vec<String>,
     pub counterexample: Option<Counterexample>,
     pub trace: Option<TraceCheck>,
+    pub concurrent: Option<super::concurrent::Check>,
+    pub native: Option<super::native::Check>,
     pub detail: Option<String>,
     evidence: Option<Evidence>,
 }
@@ -53,6 +55,8 @@ impl Check {
             properties: Vec::new(),
             counterexample: None,
             trace: None,
+            concurrent: None,
+            native: None,
             detail: None,
             evidence: None,
         }
@@ -87,6 +91,52 @@ pub(super) fn check(
     if let Some(replay) = replay {
         command.arg("--replay").arg(replay);
     }
+    capture(session, label, &result_path, command)
+}
+
+pub(super) fn concurrent_check(
+    session: &mut Session,
+    label: &str,
+    config: super::concurrent::Config,
+    replay: Option<&Path>,
+    native: Option<(super::native::Scenario, &Path)>,
+) -> Result<Check> {
+    config.validate()?;
+    let directory = session.root.join("cases").join(label);
+    fs::create_dir_all(&directory)?;
+    let result_path = directory.join("result.json");
+    let mut command = Command::new(std::env::current_exe()?);
+    command
+        .arg("__cache-protocol-check")
+        .arg("--out")
+        .arg(&result_path)
+        .arg("--actors")
+        .arg(config.actors.to_string())
+        .arg("--keys")
+        .arg(config.keys.to_string());
+    if let Some((scenario, schedule)) = native {
+        command
+            .arg("--native")
+            .arg(scenario.name())
+            .arg("--native-schedule")
+            .arg(schedule);
+    } else if let Some(replay) = replay {
+        command.arg("--concurrent-replay").arg(replay);
+    } else {
+        command.arg("--concurrent");
+        if config.unsealed_control {
+            command.arg("--unsafe-control");
+        }
+    }
+    capture(session, label, &result_path, command)
+}
+
+fn capture(
+    session: &mut Session,
+    label: &str,
+    result_path: &Path,
+    mut command: Command,
+) -> Result<Check> {
     let archive = session.command_archive(label, &command)?;
     let output = session.capture(&mut command, &archive, None)?;
     let mut check = match output.status {
@@ -99,10 +149,10 @@ pub(super) fn check(
                 output.stderr
             );
             let checked: Check = serde_json::from_slice(
-                &fs::read(&result_path).context("Read the cache protocol worker result")?,
+                &fs::read(result_path).context("Read the cache protocol worker result")?,
             )?;
             ensure!(
-                checked.completed,
+                checked.completed || checked.outcome == Outcome::Fail,
                 "The cache protocol worker did not finish"
             );
             ensure!(
@@ -118,14 +168,73 @@ pub(super) fn check(
         process: artifact(&archive.join("process.json"))?,
         result: result_path
             .is_file()
-            .then(|| artifact(&result_path))
+            .then(|| artifact(result_path))
             .transpose()?,
     });
     Ok(check)
 }
 
-pub(super) fn worker(options: WorkerOptions) -> Result<bool> {
-    let checked = if let Some(path) = options.trace {
+pub(super) fn worker(
+    options: WorkerOptions,
+    native_actor: fn(super::NativeActorRequest) -> Result<bool>,
+) -> Result<bool> {
+    if let Some(role) = options.native_actor {
+        return native_actor(super::NativeActorRequest {
+            out: options.out,
+            root: options
+                .native_root
+                .context("The native actor has no cache directory")?,
+            control: options
+                .native_control
+                .context("The native actor has no control socket")?,
+            role,
+        });
+    }
+    let checked = if let Some(scenario) = options.native {
+        let native = super::native::run(
+            &options.out,
+            scenario,
+            options
+                .native_schedule
+                .as_deref()
+                .context("The native schedule is absent")?,
+        )?;
+        let mut check = Check::empty(if native.valid {
+            Outcome::Pass
+        } else {
+            Outcome::Fail
+        });
+        check.completed = native.completed;
+        check.detail = native.detail.clone();
+        check.native = Some(native);
+        check
+    } else if options.concurrent || options.concurrent_replay.is_some() {
+        let concurrent = if let Some(path) = options.concurrent_replay {
+            let metadata = fs::metadata(&path)?;
+            ensure!(
+                metadata.len() <= 4 * 1024 * 1024,
+                "The concurrent schedule exceeds 4 MiB"
+            );
+            super::concurrent::replay(serde_json::from_slice(&fs::read(path)?)?)?
+        } else {
+            super::concurrent::check(super::concurrent::Config {
+                actors: options.actors,
+                keys: options.keys,
+                unsealed_control: options.unsafe_control,
+            })?
+        };
+        let mut check = Check::empty(if concurrent.valid {
+            Outcome::Pass
+        } else {
+            Outcome::Fail
+        });
+        check.completed = concurrent.completed;
+        check.distinct_states = concurrent.distinct_states;
+        check.generated_states = concurrent.generated_states;
+        check.properties = concurrent.properties.clone();
+        check.concurrent = Some(concurrent);
+        check
+    } else if let Some(path) = options.trace {
         let trace = read_trace(&path)?;
         let validated = validate_trace(&trace)?;
         let mut check = Check::empty(if validated.valid {
@@ -182,6 +291,8 @@ pub(super) fn worker(options: WorkerOptions) -> Result<bool> {
                 .collect(),
             counterexample,
             trace: None,
+            concurrent: None,
+            native: None,
             detail: None,
             evidence: None,
         }

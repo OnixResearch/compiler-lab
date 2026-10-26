@@ -4,6 +4,7 @@ use compiler_lab::{
     coverage_map::CoverageMap,
     process::{ProcessStatus, run_command_to_file_with_budget},
     storage::{StorageBudget, StorageLimits, remove_owned_tree},
+    validation::cache_protocol::{CacheEvent, CacheProbe},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -915,10 +916,29 @@ impl InputIdentity {
     }
 }
 
+/// The normal cache path uses this zero-sized observer.
+struct NoProbe;
+
+impl CacheProbe for NoProbe {
+    const ENABLED: bool = false;
+    #[inline(always)]
+    fn observe(&self, _: CacheEvent, _: &Path) -> Result<()> {
+        Ok(())
+    }
+}
+
 struct Lock(File);
 
 impl Lock {
     fn acquire(path: &Path) -> Result<Self> {
+        Self::acquire_observed(path, CacheEvent::GlobalBlocked, &NoProbe)
+    }
+
+    fn acquire_observed<P: CacheProbe>(
+        path: &Path,
+        blocked: CacheEvent,
+        probe: &P,
+    ) -> Result<Self> {
         let file = OpenOptions::new()
             .read(true)
             .write(true)
@@ -931,6 +951,19 @@ impl Lock {
             file.metadata()?.is_file(),
             "Cache lock is not a regular file"
         );
+        if P::ENABLED {
+            loop {
+                if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+                    return Ok(Self(file));
+                }
+                let error = std::io::Error::last_os_error();
+                if error.kind() == std::io::ErrorKind::WouldBlock {
+                    probe.observe(blocked, path)?;
+                } else if error.kind() != std::io::ErrorKind::Interrupted {
+                    return Err(error).context("Probe instrumented build cache lock");
+                }
+            }
+        }
         loop {
             if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) } == 0 {
                 return Ok(Self(file));
@@ -1010,13 +1043,14 @@ fn sync_write(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-fn copy_regular(source: &Path, destination: &Path) -> Result<()> {
+fn copy_regular(source: &Path, destination: &Path, created: impl FnOnce()) -> Result<()> {
     let mut input = regular_file(source)?;
     let mut output = OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o600)
         .open(destination)?;
+    created();
     std::io::copy(&mut input, &mut output)?;
     output.set_permissions(input.metadata()?.permissions())?;
     output.sync_all()?;
@@ -1045,6 +1079,15 @@ impl BuildCache {
     }
 
     pub(crate) fn open(root: &Path, key: &str, settings: &CacheSettings) -> Result<Self> {
+        Self::open_observed(root, key, settings, &NoProbe)
+    }
+
+    pub(crate) fn open_observed<P: CacheProbe>(
+        root: &Path,
+        key: &str,
+        settings: &CacheSettings,
+        probe: &P,
+    ) -> Result<Self> {
         ensure!(
             key.len() == 64 && key.bytes().all(|byte| byte.is_ascii_hexdigit()),
             "Invalid build cache key"
@@ -1054,7 +1097,8 @@ impl BuildCache {
             "Maximum cache bytes must exceed zero"
         );
         plain_directory(root)?;
-        let global = Lock::acquire(&root.join("global.lock"))?;
+        let global =
+            Lock::acquire_observed(&root.join("global.lock"), CacheEvent::GlobalBlocked, probe)?;
         for directory in [root.join("entries"), root.join("locks")] {
             match fs::create_dir(&directory) {
                 Ok(()) => {}
@@ -1065,7 +1109,11 @@ impl BuildCache {
             }
         }
         drop(global);
-        let key_lock = Lock::acquire(&root.join("locks").join(format!("{key}.lock")))?;
+        let key_lock = Lock::acquire_observed(
+            &root.join("locks").join(format!("{key}.lock")),
+            CacheEvent::KeyBlocked,
+            probe,
+        )?;
         Ok(Self {
             root: root.to_path_buf(),
             key: key.to_owned(),
@@ -1085,6 +1133,7 @@ impl BuildCache {
         }
     }
 
+    #[cfg(test)]
     fn global_lock(&self) -> Result<Lock> {
         Lock::acquire(&self.root.join("global.lock"))
     }
@@ -1152,9 +1201,23 @@ impl BuildCache {
         budget: &StorageBudget,
         report: &mut CacheReport,
     ) -> Result<Option<CachedBuild>> {
-        let _global = self.global_lock()?;
-        self.clean_incomplete()?;
-        self.reserve(0, None)?;
+        self.lookup_observed(out, budget, report, &NoProbe)
+    }
+
+    pub(crate) fn lookup_observed<P: CacheProbe>(
+        &self,
+        out: &Path,
+        budget: &StorageBudget,
+        report: &mut CacheReport,
+        probe: &P,
+    ) -> Result<Option<CachedBuild>> {
+        let _global = Lock::acquire_observed(
+            &self.root.join("global.lock"),
+            CacheEvent::GlobalBlocked,
+            probe,
+        )?;
+        self.clean_incomplete_observed(probe)?;
+        self.reserve_observed(0, None, probe)?;
         let directory = self.entries().join(&self.key);
         if !path_present(&directory)? {
             return Ok(None);
@@ -1172,6 +1235,7 @@ impl BuildCache {
                 return Ok(None);
             }
         };
+        probe.observe(CacheEvent::CopyValidated, &directory)?;
         let install_start = Instant::now();
         let binary = out.join(format!(
             "compiler-lab-instrumented{}",
@@ -1182,12 +1246,17 @@ impl BuildCache {
             mapping.binary_hash(),
             mapping.profile_version()
         ));
+        let mut created = [false; 3];
         let copied = (|| -> Result<()> {
-            copy_regular(&directory.join(BINARY), &binary)?;
-            copy_regular(&directory.join(MAPPING), &mapping_path)?;
+            copy_regular(&directory.join(BINARY), &binary, || created[0] = true)?;
+            probe.observe(CacheEvent::BinaryCopied, &binary)?;
+            copy_regular(&directory.join(MAPPING), &mapping_path, || {
+                created[1] = true
+            })?;
             copy_regular(
                 &directory.join("build.json"),
                 &out.join("build-cached.json"),
+                || created[2] = true,
             )?;
             ensure!(
                 file_hash(&binary)? == entry.artifacts[BINARY],
@@ -1201,8 +1270,13 @@ impl BuildCache {
             Ok(())
         })();
         if let Err(error) = copied {
-            for path in [&binary, &mapping_path, &out.join("build-cached.json")] {
-                remove_owned_tree(out, path)?;
+            for (path, created) in [&binary, &mapping_path, &out.join("build-cached.json")]
+                .into_iter()
+                .zip(created)
+            {
+                if created {
+                    budget.remove_file(path)?;
+                }
             }
             return Err(error);
         }
@@ -1228,19 +1302,37 @@ impl BuildCache {
         }))
     }
 
+    #[cfg(test)]
     fn clean_incomplete(&self) -> Result<()> {
+        self.clean_incomplete_observed(&NoProbe)
+    }
+
+    fn clean_incomplete_observed<P: CacheProbe>(&self, probe: &P) -> Result<()> {
         for child in fs::read_dir(self.entries())? {
             let child = child?;
             if child.file_name().to_string_lossy().starts_with(".install-")
                 && owned_entry(&child.path())
             {
                 remove_owned_tree(&self.root, &child.path())?;
+                if P::ENABLED {
+                    probe.observe(CacheEvent::Recovered, &child.path())?;
+                }
             }
         }
         Ok(())
     }
 
+    #[cfg(test)]
     fn reserve(&self, incoming: u64, protected: Option<&Path>) -> Result<bool> {
+        self.reserve_observed(incoming, protected, &NoProbe)
+    }
+
+    fn reserve_observed<P: CacheProbe>(
+        &self,
+        incoming: u64,
+        protected: Option<&Path>,
+        probe: &P,
+    ) -> Result<bool> {
         let budget = StorageBudget::new(
             &self.root,
             StorageLimits {
@@ -1279,6 +1371,7 @@ impl BuildCache {
                 return Ok(false);
             };
             remove_owned_tree(&self.root, &directory)?;
+            probe.observe(CacheEvent::Evicted, &directory)?;
         }
     }
 
@@ -1289,7 +1382,22 @@ impl BuildCache {
         mapping: &Path,
         report: &mut CacheReport,
     ) -> Result<()> {
-        let _global = self.global_lock()?;
+        self.publish_observed(out, binary, mapping, report, &NoProbe)
+    }
+
+    pub(crate) fn publish_observed<P: CacheProbe>(
+        &self,
+        out: &Path,
+        binary: &Path,
+        mapping: &Path,
+        report: &mut CacheReport,
+        probe: &P,
+    ) -> Result<()> {
+        let _global = Lock::acquire_observed(
+            &self.root.join("global.lock"),
+            CacheEvent::GlobalBlocked,
+            probe,
+        )?;
         if report.publication == "unowned_entry_skipped" {
             report.binary_blake3 = file_hash(binary)?;
             return Ok(());
@@ -1319,7 +1427,7 @@ impl BuildCache {
             .saturating_add(bytes.len() as u64)
             .saturating_add(OWNER.len() as u64)
             .saturating_add(64);
-        if !self.reserve(incoming, None)? {
+        if !self.reserve_observed(incoming, None, probe)? {
             report.publication = "quota_skipped".to_owned();
             return Ok(());
         }
@@ -1332,8 +1440,9 @@ impl BuildCache {
         let result = (|| -> Result<bool> {
             sync_write(&temporary.join("owner"), OWNER.as_bytes())?;
             for (name, source) in &sources {
-                copy_regular(source, &temporary.join(name))?;
+                copy_regular(source, &temporary.join(name), || {})?;
             }
+            probe.observe(CacheEvent::TemporaryWritten, &temporary)?;
             sync_write(&temporary.join("entry.json"), &bytes)?;
             sync_write(
                 &temporary.join("seal.blake3"),
@@ -1341,7 +1450,8 @@ impl BuildCache {
             )?;
             sync_write(&temporary.join("access"), &[])?;
             self.validate(&temporary)?;
-            if !self.reserve(0, Some(&temporary))? {
+            probe.observe(CacheEvent::Sealed, &temporary)?;
+            if !self.reserve_observed(0, Some(&temporary), probe)? {
                 return Ok(false);
             }
             File::open(&temporary)?.sync_all()?;
@@ -1352,6 +1462,7 @@ impl BuildCache {
             );
             fs::rename(&temporary, &destination)?;
             File::open(self.entries())?.sync_all()?;
+            probe.observe(CacheEvent::Published, &destination)?;
             Ok(true)
         })();
         if !matches!(result, Ok(true)) {
@@ -1365,6 +1476,152 @@ impl BuildCache {
         .to_owned();
         Ok(())
     }
+}
+
+// These synthetic inputs test the real cache protocol, not compiler output.
+fn protocol_fixture(out: &Path) -> Result<(PathBuf, PathBuf)> {
+    fs::create_dir_all(out)?;
+    let binary = out.join(BINARY);
+    fs::write(&binary, b"#!/bin/sh\nexit 0\n")?;
+    fs::set_permissions(&binary, fs::Permissions::from_mode(0o700))?;
+    let binary_hash = file_hash(&binary)?;
+    let include = "native-cache-fixture";
+    #[derive(Serialize)]
+    struct Function {
+        name: u64,
+        hash: u64,
+        counters: usize,
+    }
+    #[derive(Serialize)]
+    struct MappingEntry {
+        file: usize,
+        location: (u32, u32),
+        alternatives: [usize; 1],
+    }
+    let functions = [Function {
+        name: 1,
+        hash: 2,
+        counters: 1,
+    }];
+    let nodes = serde_json::json!(["Zero", { "Counter": { "function": 0, "index": 0 } }]);
+    let files = serde_json::json!(["/native-cache-fixture.rs"]);
+    let entries = [MappingEntry {
+        file: 0,
+        location: (1, 1),
+        alternatives: [1],
+    }];
+    let empty = serde_json::json!([]);
+    let payload = serde_json::to_vec(&(
+        &binary_hash,
+        include,
+        11u64,
+        &functions,
+        &nodes,
+        &files,
+        &entries,
+        &empty,
+    ))?;
+    let mut hash = blake3::Hasher::new();
+    hash.update(b"CLCMAP03");
+    hash.update(&payload);
+    let mapping: CoverageMap = serde_json::from_value(serde_json::json!({
+        "binary_hash": binary_hash, "include": include, "profile_version": 11,
+        "functions": functions, "nodes": nodes, "files": files, "entries": entries, "dynamic_files": [],
+        "identity": *hash.finalize().as_bytes(),
+    }))?;
+    let mapping_path = out.join(MAPPING);
+    mapping.write(&mapping_path)?;
+    fs::write(out.join("build.json"), b"{\"native_cache_fixture\":true}\n")?;
+    fs::write(
+        out.join("build-inputs.json"),
+        serde_json::to_vec(&serde_json::json!({
+            "key": "a".repeat(64), "host": "native-cache-fixture", "cargo": "unused", "records": {}, "environment": {},
+        }))?,
+    )?;
+    Ok((binary, mapping_path))
+}
+
+pub(crate) fn run_protocol_actor(
+    request: compiler_lab::validation::cache_protocol::NativeActorRequest,
+) -> Result<bool> {
+    use compiler_lab::validation::cache_protocol::{NativeActorGate, NativeActorRole};
+    let gate = NativeActorGate::connect(&request.control)?;
+    let directory = request
+        .out
+        .parent()
+        .context("The native actor has no directory")?;
+    fs::create_dir_all(directory)?;
+    let eviction = matches!(request.role, NativeActorRole::Evict);
+    let key = if eviction { "b" } else { "a" }.repeat(64);
+    let settings = CacheSettings {
+        directory: Some(request.root.clone()),
+        max_bytes: if eviction { 1 } else { 16 * 1024 * 1024 },
+        min_free_bytes: 0,
+    };
+    let budget = StorageBudget::new(
+        directory,
+        StorageLimits {
+            max_bytes: 16 * 1024 * 1024,
+            min_free_bytes: 0,
+        },
+    )?;
+    let cache = BuildCache::open_observed(&request.root, &key, &settings, &gate)?;
+    gate.ready(directory)?;
+    let mut report = cache.report();
+    let mut identities = None;
+    match request.role {
+        NativeActorRole::Publish | NativeActorRole::Recover => {
+            if matches!(request.role, NativeActorRole::Recover) {
+                ensure!(
+                    cache
+                        .lookup_observed(directory, &budget, &mut report, &gate)?
+                        .is_none(),
+                    "Recovery observed an unpublished entry"
+                );
+            }
+            let source = request
+                .root
+                .parent()
+                .context("The native cache has no parent")?
+                .join("fixture");
+            let (binary, mapping) = protocol_fixture(&source)?;
+            cache.publish_observed(&source, &binary, &mapping, &mut report, &gate)?;
+            ensure!(
+                report.publication == "published",
+                "The native publication did not complete"
+            );
+        }
+        NativeActorRole::Copy => {
+            let copied = cache
+                .lookup_observed(directory, &budget, &mut report, &gate)?
+                .context("The native reader did not obtain the sealed entry")?;
+            copied.mapping.verify_binary(&copied.binary)?;
+            let binary_hash = file_hash(&copied.binary)?;
+            ensure!(
+                binary_hash == copied.mapping.binary_hash(),
+                "The copied identities differ"
+            );
+            identities = Some((binary_hash, copied.mapping.binary_hash().into()));
+        }
+        NativeActorRole::Evict => {
+            ensure!(
+                cache
+                    .lookup_observed(directory, &budget, &mut report, &gate)?
+                    .is_none(),
+                "The eviction actor obtained an unexpected entry"
+            );
+            ensure!(
+                !request
+                    .root
+                    .join("entries")
+                    .join("a".repeat(64))
+                    .try_exists()?,
+                "The native eviction did not remove the entry"
+            );
+        }
+    }
+    drop(cache);
+    gate.finish(&request.out, request.role, report.publication, identities)
 }
 
 #[cfg(test)]
@@ -1563,6 +1820,15 @@ mod tests {
 
     #[test]
     fn key_lock_serializes_publishers() {
+        struct Blocked(std::sync::mpsc::Sender<()>);
+        impl CacheProbe for Blocked {
+            fn observe(&self, event: CacheEvent, _: &Path) -> Result<()> {
+                if event == CacheEvent::KeyBlocked {
+                    self.0.send(())?;
+                }
+                Ok(())
+            }
+        }
         let temporary = tempfile::tempdir().unwrap();
         let root = temporary.path().to_path_buf();
         let key = "1".repeat(64);
@@ -1571,15 +1837,91 @@ mod tests {
         let (entered_tx, entered_rx) = std::sync::mpsc::channel();
         let (locked_tx, locked_rx) = std::sync::mpsc::channel();
         let second = std::thread::spawn(move || {
-            entered_tx.send(()).unwrap();
-            let cache = BuildCache::open(&root, &key, &configuration).unwrap();
+            let cache =
+                BuildCache::open_observed(&root, &key, &configuration, &Blocked(entered_tx))
+                    .unwrap();
             locked_tx.send(()).unwrap();
             drop(cache);
         });
-        entered_rx.recv().unwrap();
-        assert!(locked_rx.recv_timeout(Duration::from_millis(50)).is_err());
+        entered_rx.recv_timeout(Duration::from_secs(5)).unwrap();
         drop(first);
         locked_rx.recv_timeout(Duration::from_secs(5)).unwrap();
         second.join().unwrap();
+    }
+    #[test]
+    fn publication_and_lookup_bind_the_copied_binary_to_its_mapping() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path().join("cache");
+        fs::create_dir(&root).unwrap();
+        let source = temporary.path().join("fixture");
+        let (binary, mapping) = protocol_fixture(&source).unwrap();
+        let cache =
+            BuildCache::open(&root, &"a".repeat(64), &settings(&root, 1024 * 1024)).unwrap();
+        let mut report = cache.report();
+        cache
+            .publish(&source, &binary, &mapping, &mut report)
+            .unwrap();
+        assert_eq!(report.publication, "published");
+        let out = temporary.path().join("copy");
+        fs::create_dir(&out).unwrap();
+        let budget = StorageBudget::new(
+            &out,
+            StorageLimits {
+                max_bytes: 1024 * 1024,
+                min_free_bytes: 0,
+            },
+        )
+        .unwrap();
+        let copied = cache
+            .lookup(&out, &budget, &mut cache.report())
+            .unwrap()
+            .unwrap();
+        copied.mapping.verify_binary(&copied.binary).unwrap();
+        assert_eq!(
+            file_hash(&copied.binary).unwrap(),
+            copied.mapping.binary_hash()
+        );
+    }
+
+    #[test]
+    fn a_copy_error_removes_only_files_created_by_that_attempt() {
+        struct FailAfterBinary;
+        impl CacheProbe for FailAfterBinary {
+            fn observe(&self, event: CacheEvent, _: &Path) -> Result<()> {
+                ensure!(event != CacheEvent::BinaryCopied, "Deliberate copy failure");
+                Ok(())
+            }
+        }
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path().join("cache");
+        fs::create_dir(&root).unwrap();
+        let source = temporary.path().join("fixture");
+        let (binary, mapping) = protocol_fixture(&source).unwrap();
+        let cache =
+            BuildCache::open(&root, &"a".repeat(64), &settings(&root, 1024 * 1024)).unwrap();
+        cache
+            .publish(&source, &binary, &mapping, &mut cache.report())
+            .unwrap();
+        let out = temporary.path().join("copy");
+        fs::create_dir(&out).unwrap();
+        let budget = StorageBudget::new(
+            &out,
+            StorageLimits {
+                max_bytes: 1024 * 1024,
+                min_free_bytes: 0,
+            },
+        )
+        .unwrap();
+        assert!(
+            cache
+                .lookup_observed(&out, &budget, &mut cache.report(), &FailAfterBinary)
+                .is_err()
+        );
+        assert!(fs::read_dir(&out).unwrap().next().is_none());
+        assert!(root.join("entries").join("a".repeat(64)).is_dir());
+        let retained = out.join(BINARY);
+        fs::write(&retained, b"retained executable").unwrap();
+        assert!(cache.lookup(&out, &budget, &mut cache.report()).is_err());
+        assert_eq!(fs::read(&retained).unwrap(), b"retained executable");
     }
 }

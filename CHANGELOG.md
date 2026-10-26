@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Add optional lifecycle trace checks to captured compiler commands without trace allocation on normal calls.
+- Bind runtime traces to process results, checker sources, and executable identities. Preserve original process errors and explicit incomplete traces.
+- Add bounded concurrent build-cache checks for publication, protected copies, eviction, interruption, and recovery.
+- Connect checked model schedules to real cache operations through synchronized native actors.
+- Separate model replay from native reproduction and retain invalid-model controls with exact artifact identities.
+- Remove partial cache copies through anchored file deletion. Preserve existing run artifacts and sealed cache entries.
+- Add local protocol tasks and Linux and Darwin CI with larger scheduled bounds and retained failure evidence.
 - Add pinned devenv and flake inputs with lock files.
 - Share the Rust toolchain and project-local Cargo and Rustup state across both development shells.
 - Add the Nix package, app, formatter, unit checks, and installed CLI smoke check.

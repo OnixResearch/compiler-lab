@@ -1430,6 +1430,7 @@ mod tests {
                 timeout_ms: 30000,
                 max_storage_mib: 32,
                 min_free_mib: 0,
+                check_lifecycle: false,
             },
             compiler: CompilerOptions {
                 backend: Backend::Rustc,

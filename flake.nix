@@ -160,7 +160,7 @@
                 ${environment.shellHook}
                 ${validation.setup}
                 mkdir -p "$out"
-                compiler-lab validate revisions --out "$out/revisions"
+                compiler-lab validate revisions --check-lifecycle --out "$out/revisions"
                 compiler-lab validate mir --toolchain ${validation.channel} \
                   --compare-executables --out "$out/mir"
                 compiler-lab validate conformance --fixture aggregates \
@@ -175,7 +175,7 @@
                 nativeBuildInputs = [ package ];
               }
               ''
-                compiler-lab validate lifecycle \
+                compiler-lab validate lifecycle --check-lifecycle \
                   --min-free-mib 0 --out "$out"
               '';
           repair-protocol =
@@ -184,7 +184,7 @@
                 nativeBuildInputs = [ package ];
               }
               ''
-                compiler-lab validate repair-protocol \
+                compiler-lab validate repair-protocol --check-lifecycle \
                   --min-free-mib 0 --out "$out"
               '';
           cache-protocol =
@@ -193,7 +193,7 @@
                 nativeBuildInputs = [ package ];
               }
               ''
-                compiler-lab validate cache-protocol \
+                compiler-lab validate cache-protocol --check-lifecycle \
                   --min-free-mib 0 --out "$out"
               '';
           format =

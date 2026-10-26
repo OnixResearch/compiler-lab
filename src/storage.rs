@@ -127,6 +127,15 @@ impl StorageBudget {
         unix::create_stdout(&self.directory, relative)
             .with_context(|| format!("Create command output {}", path.display()))
     }
+
+    /// Remove an owned file without traversal through symbolic links.
+    /// An absent file needs no action. Directories remain unchanged.
+    #[cfg(unix)]
+    pub fn remove_file(&self, path: &Path) -> Result<()> {
+        let relative = relative_target(&self.root, &self.supplied_root, path)?;
+        unix::remove_file(&self.directory, &relative)
+            .with_context(|| format!("Remove owned file {}", path.display()))
+    }
 }
 
 fn check_usage(usage: StorageUsage, limits: StorageLimits) -> Result<StorageUsage> {
@@ -394,6 +403,13 @@ mod unix {
         Ok(())
     }
 
+    pub(super) fn remove_file(root: &File, relative: &Path) -> Result<()> {
+        let Some((parent, name)) = parent_directory(root, relative)? else {
+            return Ok(());
+        };
+        unlink(parent.as_raw_fd(), &name, 0)
+    }
+
     fn remove_contents(directory: &File) -> Result<()> {
         let mut entries = Directory::open(directory.as_raw_fd()).context("Read owned directory")?;
         while let Some(name) = entries.next().context("Read owned directory entry")? {
@@ -624,5 +640,33 @@ mod tests {
             fs::read_to_string(outside.path().join("evidence")).unwrap(),
             "retain"
         );
+    }
+
+    #[test]
+    fn owned_file_cleanup_preserves_directory_and_link_boundaries() {
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        let external = outside.path().join("evidence");
+        fs::write(&external, b"retain").unwrap();
+        symlink(outside.path(), root.path().join("ancestor")).unwrap();
+        symlink(&external, root.path().join("link")).unwrap();
+        fs::create_dir(root.path().join("directory")).unwrap();
+        let owned = root.path().join("partial");
+        fs::write(&owned, b"partial copy").unwrap();
+        let budget = StorageBudget::new(root.path(), limits(1024, 0)).unwrap();
+        assert!(
+            budget
+                .remove_file(&root.path().join("ancestor/evidence"))
+                .is_err()
+        );
+        assert!(budget.remove_file(&external).is_err());
+        assert!(budget.remove_file(&root.path().join("directory")).is_err());
+        assert!(root.path().join("directory").is_dir());
+        budget.remove_file(&owned).unwrap();
+        assert!(!owned.exists());
+        budget.remove_file(&root.path().join("absent")).unwrap();
+        budget.remove_file(&root.path().join("link")).unwrap();
+        assert!(fs::symlink_metadata(root.path().join("link")).is_err());
+        assert_eq!(fs::read(&external).unwrap(), b"retain");
     }
 }

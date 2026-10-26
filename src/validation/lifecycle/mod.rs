@@ -49,12 +49,96 @@ struct Artifact {
     blake3: String,
 }
 
+#[derive(Debug, Serialize)]
+pub(crate) struct RuntimeIdentity {
+    manifest: Artifact,
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct RuntimeTraceCheck {
+    pub outcome: Outcome,
+    pub complete: bool,
+    events: usize,
+    failed_event: Option<usize>,
+    violation: Option<String>,
+    detail: Option<String>,
+}
+
+pub(crate) fn validate_runtime_trace(trace: &ProcessTrace) -> Result<RuntimeTraceCheck> {
+    ensure!(
+        trace.schema == 1,
+        "The process trace schema is not supported"
+    );
+    ensure!(
+        trace.events.len() <= MAX_EVENTS,
+        "The process trace exceeds the event limit"
+    );
+    let check = engine::check_trace(
+        Config {
+            capture_stdout: trace.stdout_captured,
+            budget_enabled: trace.budget_enabled,
+            repeat_termination: false,
+        },
+        trace,
+    );
+    Ok(RuntimeTraceCheck {
+        outcome: check.outcome,
+        complete: check.temporal_checked,
+        events: trace.events.len(),
+        failed_event: check.failed_event,
+        violation: check.violation,
+        detail: check.detail,
+    })
+}
+
+pub(crate) fn runtime_identity(session: &Session) -> Result<RuntimeIdentity> {
+    let mut sources = Vec::new();
+    for (name, bytes) in [
+        ("model.rs", include_bytes!("model.rs").as_slice()),
+        ("engine.rs", include_bytes!("engine.rs").as_slice()),
+        ("lifecycle.rs", include_bytes!("mod.rs").as_slice()),
+        ("process.rs", include_bytes!("../../process.rs").as_slice()),
+        ("storage.rs", include_bytes!("../../storage.rs").as_slice()),
+        ("validation.rs", include_bytes!("../mod.rs").as_slice()),
+        (
+            "Cargo.lock",
+            include_bytes!("../../../Cargo.lock").as_slice(),
+        ),
+    ] {
+        sources.push(write_bytes(
+            session,
+            &format!("lifecycle/sources/{name}"),
+            bytes,
+        )?);
+    }
+    session.write(
+        "lifecycle/checker.json",
+        &serde_json::json!({
+            "schema": 1,
+            "kind": "runtime_trace_checker",
+            "checker": checker_identity()?,
+            "scope": "Finite lifecycle conformance for captured Session commands. This is not an exhaustive check of native execution.",
+            "assumptions": [
+                "Recorded events match actual process operations.",
+                "OS operations return without errors. Incomplete error traces cannot pass.",
+                "Signal delivery, detached descendants, and arbitrary schedules remain outside the model.",
+                "The Rust compiler, host OS, artifact capture, and reused semantics remain trusted.",
+            ],
+            "executable": artifact(&std::env::current_exe()?.canonicalize()?)?,
+            "sources": sources,
+        }),
+    )?;
+    Ok(RuntimeIdentity {
+        manifest: artifact(&session.root.join("lifecycle/checker.json"))?,
+    })
+}
+
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Kind {
     Model,
     ModelControl,
-    Reproduction,
+    ModelReplay,
     Observed,
     TraceControl,
     Imported,
@@ -105,7 +189,7 @@ pub fn run(options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
     session.write("request.json", &options)?;
     let mut report = Report {
-        schema: 2,
+        schema: 3,
         outcome: Outcome::Unverified,
         scope: "Finite Rust model checks and event conformance for sampled executions. No proof of all Rust executions or compiler correctness.",
         assumptions: [
@@ -155,22 +239,7 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
             source,
         )?);
     }
-    let lock: toml::Value = toml::from_str(include_str!("../../../Cargo.lock"))?;
-    let version = lock
-        .get("package")
-        .and_then(toml::Value::as_array)
-        .and_then(|packages| {
-            packages.iter().find(|package| {
-                package.get("name").and_then(toml::Value::as_str) == Some("stateright")
-            })
-        })
-        .and_then(|package| package.get("version"))
-        .and_then(toml::Value::as_str)
-        .context("The compiled lock file has no Stateright identity")?;
-    report.checker = Some(CheckerIdentity {
-        name: "stateright",
-        version: version.to_owned(),
-    });
+    report.checker = Some(checker_identity()?);
     let model_source = report
         .compiled_sources
         .iter()
@@ -239,8 +308,8 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
     let mut reproduction = check_model(
         session,
         &model_source,
-        "repeated-termination-reproduction",
-        Kind::Reproduction,
+        "repeated-termination-model-replay",
+        Kind::ModelReplay,
         Expected::RepeatedTermination,
         saved_config,
         Some(saved_counterexample),
@@ -541,4 +610,23 @@ fn write_bytes(session: &Session, relative: &str, bytes: &[u8]) -> Result<Artifa
     file.write_all(bytes)?;
     file.flush()?;
     artifact(&path)
+}
+
+fn checker_identity() -> Result<CheckerIdentity> {
+    let lock: toml::Value = toml::from_str(include_str!("../../../Cargo.lock"))?;
+    let version = lock
+        .get("package")
+        .and_then(toml::Value::as_array)
+        .and_then(|packages| {
+            packages.iter().find(|package| {
+                package.get("name").and_then(toml::Value::as_str) == Some("stateright")
+            })
+        })
+        .and_then(|package| package.get("version"))
+        .and_then(toml::Value::as_str)
+        .context("The compiled lock file has no Stateright identity")?;
+    Ok(CheckerIdentity {
+        name: "stateright",
+        version: version.to_owned(),
+    })
 }

@@ -17,7 +17,8 @@ in
   enterShell = environment.shellHook;
 
   tasks."lab:check" = {
-    description = "Check Rust, Nix format, and unit tests";
+    description = "Check format, unit tests, and protocols";
+    after = [ "lab:protocols" ];
     exec = ''
       set -euo pipefail
       ${environment.shellHook}
@@ -25,6 +26,15 @@ in
       nixfmt --check flake.nix devenv.nix nix/*.nix
       cargo clippy --locked --all-targets -- -D warnings
       cargo test --locked
+    '';
+  };
+
+  tasks."lab:protocols" = {
+    description = "Check native protocols and captured compiler events";
+    exec = ''
+      set -euo pipefail
+      ${environment.shellHook}
+      bash nix/protocols.sh
     '';
   };
 
@@ -41,6 +51,7 @@ in
     set -euo pipefail
     ${environment.shellHook}
     cargo test --locked
+    bash nix/protocols.sh
     cargo run --locked -- run --lane all --cases 4 --timeout-ms 30000
   '';
 }

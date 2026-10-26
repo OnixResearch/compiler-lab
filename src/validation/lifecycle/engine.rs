@@ -187,7 +187,7 @@ fn check_model(config: Config) -> Check {
     }
 }
 
-fn check_trace(config: Config, trace: &ProcessTrace) -> Check {
+pub(super) fn check_trace(config: Config, trace: &ProcessTrace) -> Check {
     let model = Lifecycle::new(config);
     let mut state = model.initial();
     let properties = model.properties();

@@ -1,0 +1,71 @@
+name: Native protocol checks
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "devenv.*"
+      - "flake.*"
+      - "nix/**"
+      - ".github/workflows/protocols.yml"
+  push:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "devenv.*"
+      - "flake.*"
+      - "nix/**"
+      - ".github/workflows/protocols.yml"
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: protocols-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  protocols:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Check default protocols and compiler traces
+        run: nix develop --command bash nix/protocols.sh
+      - name: Check larger actor bound
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          nix develop --command ./target/debug/compiler-lab validate cache-protocol \
+            --actors 3 --keys 2 --check-lifecycle \
+            --timeout-ms 120000 --max-storage-mib 1024 --min-free-mib 128 \
+            --out runs/protocols-actors
+      - name: Check larger key bound
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          nix develop --command ./target/debug/compiler-lab validate cache-protocol \
+            --actors 2 --keys 3 --check-lifecycle \
+            --timeout-ms 120000 --max-storage-mib 1024 --min-free-mib 128 \
+            --out runs/protocols-keys
+      - name: Retain protocol evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: protocols-${{ matrix.os }}-${{ github.run_attempt }}
+          path: runs/protocols*
+          if-no-files-found: warn
+          retention-days: 14

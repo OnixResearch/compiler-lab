@@ -337,7 +337,10 @@ fn execute(cli: Cli) -> Result<bool> {
             compiler_lab::validation::repair_protocol::run_worker(options)
         }
         Commands::CacheProtocolCheck { options } => {
-            compiler_lab::validation::cache_protocol::run_worker(options)
+            compiler_lab::validation::cache_protocol::run_worker(
+                options,
+                coverage_cache::run_protocol_actor,
+            )
         }
         Commands::TargetWasmWorker { module } => {
             compiler_lab::validation::target::wasm_worker(&module)?;

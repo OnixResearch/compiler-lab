@@ -21,10 +21,20 @@ The shell supplies the pinned Rust toolchain, `cargo-llvm-cov`, `nixfmt`, a C co
 ```sh
 devenv tasks run lab:check
 devenv tasks run lab:smoke
+devenv tasks run lab:protocols
 devenv test
 ```
 
-`lab:check` checks Rust and Nix format, Clippy, and the complete unit suite. `lab:smoke` and `devenv test` compare Rust, CLIF, and Wasm results.
+`lab:check` checks Rust and Nix format, Clippy, unit tests, and native protocols.
+`lab:protocols` checks all three protocol commands and real compiler executions with lifecycle traces.
+Each protocol run retains evidence under a unique `runs/protocols.*` directory.
+`lab:smoke` and `devenv test` compare Rust, CLIF, and Wasm results.
+`devenv test` also runs the protocol suite.
+
+The protocol CI workflow covers Linux and Darwin on source changes.
+Daily and manual runs also check three actors with two keys, then two actors with three keys.
+Each larger-bound command allows 120 seconds per worker, 1 GiB of run storage, and a 128 MiB free-space floor.
+CI retains protocol evidence for fourteen days, including failed runs.
 
 For automatic shell entry, run `direnv allow` after you inspect `.envrc`. The project uses the local `devenv direnvrc` integration.
 
@@ -198,7 +208,7 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | Command | Observation |
 | --- | --- |
 | `revisions` | Compile and execute ordered source revisions with clean and retained compiler state. |
-| `cache-protocol` | Check finite cache publication models and recorded revision events. |
+| `cache-protocol` | Check compiler-cache decisions, concurrent build-cache operations, native schedules, and recorded revision events. |
 | `mir` | Emit MIR, run `-Zvalidate-mir`, and compare optimized MIR execution. |
 | `conformance` | Execute fixed semantic fixtures or a pinned upstream test suite. |
 | `regression` | Export or repeat a saved failure with its exact predicate. |
@@ -220,6 +230,30 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `repair-protocol` | Check repair acceptance models and recorded verifier events with native Rust. |
 
 A missing optional tool produces `unavailable`. The command does not use a substitute tool. An `unverified` result does not establish a compiler defect.
+
+### Checked compiler process traces
+
+Add `--check-lifecycle` to a validation command to check captured process events against the existing lifecycle model:
+
+```sh
+./target/debug/compiler-lab validate revisions \
+  --check-lifecycle --out runs/checked-revisions --min-free-mib 128
+```
+
+The option covers `Session` command captures, including compiler identity probes and compiler executions.
+It does not add exhaustive state exploration to each subprocess.
+Calls without the option retain the static, allocation-free `NoTrace` path.
+
+Each command archive gains `lifecycle-trace.json` and `lifecycle-check.json`.
+The check binds the trace, command, process result, and compiled checker identity with BLAKE3 hashes.
+`lifecycle/checker.json` retains source snapshots and the executable identity.
+Runtime traces use the existing schema 1 event format and the 256-event limit.
+
+An invalid terminal trace stops the command as a harness error.
+A spawn or OS error retains its original classification and an explicit incomplete trace.
+A valid trace cannot change a process failure, timeout, or storage stop into success.
+These records establish observed finite-trace conformance, not proof of all native executions.
+
 
 ### Rust process lifecycle checks
 
@@ -256,7 +290,7 @@ This lane does not provide general temporal-logic or TLA+ support.
 Each run retains JSON configurations, checker results, event traces, counterexamples, and compiled source snapshots.
 The report binds these artifacts with BLAKE3 hashes.
 It records the native executable identity and the Stateright version from the compiled Cargo lock file.
-It separates model checks, observed executions, imported traces, deliberate controls, and counterexample reproduction.
+Report schema 3 separates model checks, observed executions, imported traces, deliberate controls, and model replay.
 
 Add an existing schema 1 trace with `--trace`.
 The command preserves its original bytes and checks each event through the same Rust transition function.
@@ -272,7 +306,9 @@ Trace inputs are limited to 64 KiB and 256 events.
 Unknown fields and unsupported schemas cause failure.
 The Rust checker rejects invalid, incomplete, and trailing events.
 Deliberate controls test repeated termination, absent exit-status collection, incorrect result precedence, and incomplete OS-error traces.
-Counterexample reproduction checks saved actions and states against the original configuration and compiled Rust model.
+Model replay checks saved actions and states against the original configuration and compiled Rust model.
+It does not execute the native program.
+The report labels this evidence `model_replay`.
 
 This is a finite protocol check, not proof of Rust, OS, signal-delivery, or compiler correctness.
 The model abstracts wall-clock time, output bytes, and process identifiers.
@@ -382,7 +418,7 @@ The model checks publication and reuse eligibility.
   --out runs/cache-protocol --min-free-mib 64
 ```
 
-Each finite model has two request slots.
+Each compiler-cache decision model has two request slots.
 The command checks executable and library protocols separately.
 It also detects and replays a deliberate stale-reuse failure.
 
@@ -417,6 +453,61 @@ Trace inputs allow at most 4 MiB, 4,096 events, and 255 requests.
 Unknown fields, stale identities, incomplete requests, and events after the final result cause failure.
 The report retains command evidence, immutable output snapshots, compiled model sources, and a replayable counterexample.
 The flake exposes `checks.<system>.cache-protocol` for the installed command.
+
+#### Concurrent instrumented build cache
+
+The command also checks a separate model for the real `BuildCache` in `src/coverage_cache.rs`.
+`--actors` and `--keys` each default to two and accept two or three.
+The model covers per-key and global locks, temporary installations, sealing, atomic publication, protected copies, eviction, interruption, and recovery.
+
+```sh
+./target/debug/compiler-lab validate cache-protocol \
+  --actors 3 --keys 2 --check-lifecycle \
+  --timeout-ms 120000 --out runs/cache-actors --min-free-mib 128
+```
+
+The model checks these safety rules:
+
+- Readers cannot use partial entries.
+- Copied binary and mapping identities agree.
+- Eviction cannot interrupt a protected copy.
+- Interruption cannot publish an unsealed entry.
+
+Each actor executes one bounded operation and allows at most one publication interruption.
+The progress property assumes fair enabled transitions and eventual OS lock release.
+It does not establish progress for arbitrary repeated crashes, lock schedules, or OS failures.
+
+Report schema 2 records selected bounds, model results, counterexample replay, native schedules, source snapshots, and artifact hashes.
+The deliberately invalid model allows publication before sealing.
+Its retained counterexample must fail the named safety property again during model replay.
+This control does not establish a defect in the real cache.
+
+Native cases execute real cache operations with synthetic executable and mapping inputs.
+Explicit socket barriers control event order without timing-dependent sleeps.
+Observed lock acquisition uses synchronized nonblocking attempts.
+Each blocked event follows a real kernel lock refusal at that schedule point.
+Normal cache calls retain blocking lock acquisition without probe allocation.
+Each case retains a checked model schedule, native events, process results, and file snapshots.
+
+A failed run-copy operation removes only files that it creates.
+It preserves existing run artifacts and the sealed cache entry.
+
+| Native case | Required observation |
+| --- | --- |
+| `publication-visibility` | A reader blocks until the publisher seals and publishes the entry. |
+| `protected-copy-eviction` | Eviction blocks until both protected copies complete. The run copy remains unchanged. |
+| `interrupted-publication-recovery` | SIGKILL leaves an unsealed temporary installation. Recovery removes it before a later publication succeeds. |
+
+These cases use two active logical actors, even when the model bound is larger.
+Setup and recovery can start more processes.
+Native evidence covers selected safe schedule prefixes, not all native schedules or native liveness.
+The report separates `model_replay` from `native_reproduction`.
+Publication and recovery cases link the invalid-model control and record that the real cache prevents its bad observation.
+Worker errors, timeouts, storage stops, and incomplete schedules cannot pass.
+
+The model assumes advisory locks, atomic same-filesystem rename, enough storage, and no external cache writer.
+It does not prove power-loss durability, compiler output correctness, or OS correctness.
+
 
 This checks a finite protocol, not compiler correctness or upstream cache internals.
 Imported traces and compiler markers remain trusted observations.

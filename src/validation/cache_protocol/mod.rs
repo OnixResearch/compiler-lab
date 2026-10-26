@@ -1,12 +1,19 @@
 //! Check finite cache decisions and recorded revision observations with native Rust.
 
+mod concurrent;
 mod engine;
 mod model;
+mod native;
+mod probe;
 mod trace;
 
 use super::{CommonOptions, Outcome, Session};
 use anyhow::{Context, Result};
 use clap::Args;
+pub use native::{
+    ActorGate as NativeActorGate, ActorRequest as NativeActorRequest, Role as NativeActorRole,
+};
+pub use probe::{CacheEvent, CacheProbe};
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,6 +27,12 @@ pub struct Options {
     /// Add a schema 1 cache trace from a revision campaign.
     #[arg(long)]
     pub trace: Vec<PathBuf>,
+    /// Set the actor bound for the concurrent BuildCache model.
+    #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(2..=3))]
+    pub actors: u8,
+    /// Set the key bound for the concurrent BuildCache model.
+    #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(2..=3))]
+    pub keys: u8,
 }
 
 #[derive(Args, Debug)]
@@ -34,10 +47,31 @@ pub struct WorkerOptions {
     trace: Option<PathBuf>,
     #[arg(long)]
     replay: Option<PathBuf>,
+    #[arg(long, conflicts_with_all = ["trace", "replay", "library", "concurrent_replay", "native", "native_actor"])]
+    concurrent: bool,
+    #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(2..=3))]
+    actors: u8,
+    #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(2..=3))]
+    keys: u8,
+    #[arg(long, conflicts_with_all = ["trace", "replay", "library", "unsafe_control", "native", "native_actor"])]
+    concurrent_replay: Option<PathBuf>,
+    #[arg(long, value_enum, requires = "native_schedule", conflicts_with_all = ["trace", "replay", "library", "unsafe_control", "native_actor"])]
+    native: Option<native::Scenario>,
+    #[arg(long, requires = "native")]
+    native_schedule: Option<PathBuf>,
+    #[arg(long, value_enum, requires_all = ["native_root", "native_control"], conflicts_with_all = ["trace", "replay", "library", "unsafe_control"])]
+    native_actor: Option<native::Role>,
+    #[arg(long, requires = "native_actor")]
+    native_root: Option<PathBuf>,
+    #[arg(long, requires = "native_actor")]
+    native_control: Option<PathBuf>,
 }
 
-pub fn run_worker(options: WorkerOptions) -> Result<bool> {
-    engine::worker(options)
+pub fn run_worker(
+    options: WorkerOptions,
+    native_actor: fn(NativeActorRequest) -> Result<bool>,
+) -> Result<bool> {
+    engine::worker(options, native_actor)
 }
 
 #[derive(Serialize)]
@@ -51,11 +85,22 @@ struct Case {
 }
 
 #[derive(Serialize)]
+struct Bounds {
+    selected: concurrent::Config,
+    default_actors: u8,
+    default_keys: u8,
+    actor_range_inclusive: [u8; 2],
+    key_range_inclusive: [u8; 2],
+    scheduled_actor_key_pairs: [[u8; 2]; 2],
+}
+
+#[derive(Serialize)]
 struct Report {
     schema: u32,
     outcome: Outcome,
     scope: &'static str,
-    assumptions: [&'static str; 4],
+    assumptions: [&'static str; 6],
+    concurrent_bounds: Bounds,
     checker: (&'static str, &'static str),
     executable: Option<Artifact>,
     sources: Vec<Artifact>,
@@ -67,16 +112,30 @@ pub fn run(options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
     session.write("request.json", &options)?;
     let mut report = Report {
-        schema: 1,
+        schema: 2,
         outcome: Outcome::Unverified,
-        scope: "Finite cache publication and reuse decisions with native trace checks. This does not prove compiler correctness or upstream cache internals.",
+        scope: "Finite compiler-cache decisions, concurrent BuildCache operations, model replay, native schedules, and imported traces. This does not prove compiler correctness.",
         assumptions: [
-            "The finite model uses an increasing rank and key equality. It does not cover arbitrary cyclic protocols or temporal logic.",
+            "The compiler-cache decision model uses an increasing rank and key equality. It does not cover arbitrary cyclic protocols.",
             "Declared source files, dependency files, compiler records, command configuration, and observed daemon epochs define the input boundary.",
             "Compiler markers, file observations, expected runtime results, and imported traces remain trusted observations. Internal cache hits remain unmeasured.",
             "Stateright, its state fingerprints, the Rust compiler, the host OS, and artifact capture remain trusted.",
+            "The concurrent model gives each actor one bounded operation and at most one publication interruption. Fair enabled transitions and eventual OS lock release permit completion.",
+            "The cache model assumes advisory locks, atomic same-filesystem rename, sufficient storage, and no external cache writer. Native schedules use synthetic inputs with real BuildCache operations.",
         ],
         checker: ("stateright", "0.31.0"),
+        concurrent_bounds: Bounds {
+            selected: concurrent::Config {
+                actors: options.actors,
+                keys: options.keys,
+                unsealed_control: false,
+            },
+            default_actors: 2,
+            default_keys: 2,
+            actor_range_inclusive: [2, 3],
+            key_range_inclusive: [2, 3],
+            scheduled_actor_key_pairs: [[3, 2], [2, 3]],
+        },
         executable: None,
         sources: Vec::new(),
         cases: Vec::new(),
@@ -97,6 +156,20 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         ("cache-model.rs", include_bytes!("model.rs").as_slice()),
         ("cache-engine.rs", include_bytes!("engine.rs").as_slice()),
         ("cache-trace.rs", include_bytes!("trace.rs").as_slice()),
+        (
+            "cache-concurrent.rs",
+            include_bytes!("concurrent.rs").as_slice(),
+        ),
+        ("cache-native.rs", include_bytes!("native.rs").as_slice()),
+        ("cache-probe.rs", include_bytes!("probe.rs").as_slice()),
+        (
+            "coverage-cache.rs",
+            include_bytes!("../../coverage_cache.rs").as_slice(),
+        ),
+        (
+            "coverage-map.rs",
+            include_bytes!("../../coverage_map.rs").as_slice(),
+        ),
         ("revisions.rs", include_bytes!("../revisions.rs").as_slice()),
         ("daemon.rs", include_bytes!("../daemon.rs").as_slice()),
         ("validation.rs", include_bytes!("../mod.rs").as_slice()),
@@ -186,12 +259,15 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
                 });
         report.cases.push(Case {
             name: "stale-reuse-replay".into(),
-            kind: "reproduction",
+            kind: "model_replay",
             expected_valid: false,
             matched,
             input: Some(saved),
             check: replay,
         });
+    }
+    if !add_concurrent_cases(session, options, report)? {
+        return finish_cases(report);
     }
     let mut controls_added = false;
     for (index, path) in options.trace.iter().enumerate() {
@@ -221,6 +297,121 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         }
     }
     finish_cases(report)
+}
+
+fn add_concurrent_cases(
+    session: &mut Session,
+    options: &Options,
+    report: &mut Report,
+) -> Result<bool> {
+    let config = concurrent::Config {
+        actors: options.actors,
+        keys: options.keys,
+        unsealed_control: false,
+    };
+    let check = engine::concurrent_check(session, "concurrent-build-cache", config, None, None)?;
+    let completed = check.completed;
+    report.cases.push(Case {
+        name: "concurrent-build-cache".into(),
+        kind: "model",
+        expected_valid: true,
+        matched: completed && check.outcome == Outcome::Pass,
+        input: None,
+        check,
+    });
+    if !completed {
+        return Ok(false);
+    }
+    let broken = concurrent::Config {
+        unsealed_control: true,
+        ..config
+    };
+    let check =
+        engine::concurrent_check(session, "unsealed-publication-control", broken, None, None)?;
+    let counterexample = check
+        .concurrent
+        .as_ref()
+        .and_then(|checked| checked.counterexample.as_ref());
+    let saved = counterexample
+        .map(|saved| {
+            session.write("concurrent-counterexample.json", saved)?;
+            artifact(&session.root.join("concurrent-counterexample.json"))
+        })
+        .transpose()?;
+    let original = counterexample.cloned();
+    let completed = check.completed;
+    report.cases.push(Case {
+        name: "unsealed-publication-control".into(),
+        kind: "model_control",
+        expected_valid: false,
+        matched: completed && check.outcome == Outcome::Fail && saved.is_some(),
+        input: saved.clone(),
+        check,
+    });
+    if !completed {
+        return Ok(false);
+    }
+    let native_control = saved.clone();
+    if let Some(saved) = saved {
+        let check = engine::concurrent_check(
+            session,
+            "unsealed-publication-replay",
+            config,
+            Some(&saved.path),
+            None,
+        )?;
+        let matched = check.completed
+            && check.outcome == Outcome::Fail
+            && check
+                .concurrent
+                .as_ref()
+                .and_then(|checked| checked.counterexample.as_ref())
+                .zip(original.as_ref())
+                .is_some_and(|(replayed, original)| {
+                    replayed.config == original.config
+                        && replayed.property == original.property
+                        && replayed.steps == original.steps
+                });
+        let completed = check.completed;
+        report.cases.push(Case {
+            name: "unsealed-publication-replay".into(),
+            kind: "model_replay",
+            expected_valid: false,
+            matched,
+            input: Some(saved),
+            check,
+        });
+        if !completed {
+            return Ok(false);
+        }
+    }
+    for scenario in native::Scenario::ALL {
+        let name = scenario.name();
+        let control = if matches!(scenario, native::Scenario::ProtectedCopyEviction) {
+            None
+        } else {
+            native_control.clone()
+        };
+        let schedule = concurrent::representative(config, name, control)?;
+        let relative = format!("schedules/{name}.json");
+        session.write(&relative, &schedule)?;
+        let input = artifact(&session.root.join(relative))?;
+        let check =
+            engine::concurrent_check(session, name, config, None, Some((scenario, &input.path)))?;
+        let completed = check.completed;
+        report.cases.push(Case {
+            name: name.into(),
+            kind: "native_reproduction",
+            expected_valid: true,
+            matched: completed && check.outcome == Outcome::Pass,
+            input: Some(input),
+            check,
+        });
+        if !completed {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn add_trace_controls(session: &mut Session, report: &mut Report, trace: &Trace) -> Result<()> {
