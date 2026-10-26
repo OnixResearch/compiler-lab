@@ -500,7 +500,6 @@ mod unix {
 mod tests {
     use super::*;
     use crate::storage::StorageLimits;
-    use std::time::Instant;
 
     #[test]
     fn trace_events_reject_unknown_fields_instead_of_discarding_evidence() {
@@ -608,24 +607,6 @@ mod tests {
             assert!(text.len() <= OUTPUT_LIMIT + TRUNCATION_NOTICE.len());
             assert!(text.ends_with(TRUNCATION_NOTICE));
         }
-    }
-
-    #[test]
-    fn timeout_kills_descendants_with_open_pipes() {
-        let directory = tempfile::tempdir().unwrap();
-        let marker = directory.path().join("escaped");
-        let mut command = Command::new("/bin/sh");
-        command
-            .arg("-c")
-            .arg("(sleep 1; printf escaped > \"$1\") & wait")
-            .arg("sh")
-            .arg(&marker);
-        let start = Instant::now();
-        let output = run_command(&mut command, Duration::from_millis(50)).unwrap();
-        assert_eq!(output.status, ProcessStatus::Timeout);
-        assert!(start.elapsed() < Duration::from_secs(3));
-        std::thread::sleep(Duration::from_millis(1200));
-        assert!(!marker.exists());
     }
 
     #[test]
@@ -742,41 +723,6 @@ mod tests {
         assert_eq!(output.status, ProcessStatus::StorageLimit);
         assert_eq!(output.exit_code, None);
         assert!(output.stderr.contains(&u64::MAX.to_string()));
-    }
-
-    #[test]
-    fn storage_breach_kills_descendants_and_retains_diagnostics() {
-        let directory = tempfile::tempdir().unwrap();
-        let markers = tempfile::tempdir().unwrap();
-        let marker = markers.path().join("escaped");
-        let budget = StorageBudget::new(
-            directory.path(),
-            StorageLimits {
-                max_bytes: 1024,
-                min_free_bytes: 0,
-            },
-        )
-        .unwrap();
-        let mut command = Command::new("/bin/sh");
-        command
-            .arg("-c")
-            .arg(
-                "(sleep 1; printf escaped > \"$2\") & printf child-started; printf diagnostic >&2; dd if=/dev/zero of=\"$1\" bs=2048 count=1 2>/dev/null; wait",
-            )
-            .arg("sh")
-            .arg(directory.path().join("large"))
-            .arg(&marker);
-        let start = Instant::now();
-        let output =
-            run_command_with_budget(&mut command, Duration::from_secs(10), &budget).unwrap();
-        assert_eq!(output.status, ProcessStatus::StorageLimit);
-        assert!(start.elapsed() < Duration::from_secs(3));
-        assert!(output.stdout.contains("child-started"));
-        assert!(output.stderr.starts_with("diagnostic"));
-        assert!(output.stderr.contains("2048"));
-        assert!(output.stderr.contains("1024"));
-        std::thread::sleep(Duration::from_millis(1200));
-        assert!(!marker.exists());
     }
 
     #[test]

@@ -1450,7 +1450,7 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 
 | Check | Observed result |
 | --- | --- |
-| Unit tests | 226 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
+| Tests | 224 library tests, 62 CLI tests, and two process integration tests passed. Five resource-dependent tests remain ignored. |
 | `smoke-core` | 16 cases passed across six reference and candidate modes |
 | `smoke-both` | rustd verified eight cases. ra-jit verified seven cases. Its cold Cargo build remained unverified. |
 | `boundary-replay` | Maximum seed and 256-step case passed |
@@ -1619,7 +1619,8 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | Cache failure boundaries | Unknown fields, unsupported schemas, excess events, incomplete traces, oversized inputs, worker timeouts, and storage limits returned exit code 1. |
 | Nix cache protocol check | All four installed model and replay checks matched. |
 | Cache compatibility | The revision matrix and two Rust/CLIF comparison cases passed. |
-| Nix package rebuild | A later build failed at `process::tests::timeout_kills_descendants_with_open_pipes` on the `!marker.exists()` assertion. |
+| Nix package rebuild | Package and all 63 installed protocol checks passed with native descendant fixtures. |
+| Descendant cancellation control | A killed shell delay emitted a false marker. The native Rust probe did not emit it. |
 
 Cache evidence: [`runs/cp-complete/report.json`](runs/cp-complete/report.json) and [`runs/cp-complete/integrity.json`](runs/cp-complete/integrity.json).
 

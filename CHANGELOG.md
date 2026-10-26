@@ -132,6 +132,8 @@
 - Reject stale successful results, failed-build publication, and invalid or incomplete cache traces.
 - Preserve immutable output snapshots and replay the finite stale-reuse counterexample.
 - Expose `validate cache-protocol` and the installed Nix cache protocol check.
+- Replace shell-based descendant termination fixtures with the existing native Rust probes.
+- Preserve timeout, storage, output-retention, and delayed-marker checks without shell cancellation races.
 - Check a pinned static RISC-V binary through the upstream Rocq and LPS checker and proof controls.
 - Reach 191 of 191 verdict parity with 93 of 93 failure spans.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.
