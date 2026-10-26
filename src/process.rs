@@ -761,7 +761,7 @@ mod tests {
         command
             .arg("-c")
             .arg(
-                "(sleep 1; printf escaped > \"$2\") & printf child-started; dd if=/dev/zero of=\"$1\" bs=2048 count=1 2>/dev/null; printf diagnostic >&2; wait",
+                "(sleep 1; printf escaped > \"$2\") & printf child-started; printf diagnostic >&2; dd if=/dev/zero of=\"$1\" bs=2048 count=1 2>/dev/null; wait",
             )
             .arg("sh")
             .arg(directory.path().join("large"))
@@ -844,9 +844,10 @@ mod tests {
         )
         .unwrap();
         let mut command = Command::new("/bin/sh");
+        // The budget can stop the child as soon as stdout exceeds its limit.
         command
             .arg("-c")
-            .arg("dd if=/dev/zero bs=2048 count=1 2>/dev/null; printf diagnostic >&2; sleep 30");
+            .arg("printf diagnostic >&2; dd if=/dev/zero bs=2048 count=1 2>/dev/null; sleep 30");
         let output =
             run_command_to_file_with_budget(&mut command, Duration::from_secs(10), &path, &budget)
                 .unwrap();

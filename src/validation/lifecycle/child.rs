@@ -76,12 +76,13 @@ fn descendant(options: &Options, mode: Mode) -> Result<Child> {
 }
 
 fn output(stdout: &[u8], stderr: &[u8]) -> Result<()> {
-    let mut out = io::stdout().lock();
-    out.write_all(stdout)?;
-    out.flush()?;
+    // Emit diagnostics before redirected stdout can exceed a storage budget.
     let mut err = io::stderr().lock();
     err.write_all(stderr)?;
     err.flush()?;
+    let mut out = io::stdout().lock();
+    out.write_all(stdout)?;
+    out.flush()?;
     Ok(())
 }
 
@@ -106,9 +107,8 @@ pub fn run(options: Options) -> Result<bool> {
         Mode::StoragePrecheck => fs::write(&options.marker, b"spawned")?,
         Mode::StorageStop => {
             let mut child = descendant(&options, Mode::DelayedMarker)?;
-            output(b"retained", b"")?;
+            output(b"retained", b"diagnostic")?;
             fs::write(&options.large, [0_u8; 2048])?;
-            output(b"", b"diagnostic")?;
             child
                 .wait()
                 .context("Wait for the lifecycle probe descendant")?;

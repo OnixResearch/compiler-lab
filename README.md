@@ -215,6 +215,8 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `oracle-matrix` | Ask runtime, Verus, and Lean about each generated mutant. |
 | `repair` | Run external proof repair and recheck each candidate. |
 | `lifecycle` | Check finite process lifecycle models and observed traces with native Rust. |
+| `isolation` | Check installed filesystem and network restrictions with native Rust probes. |
+| `repair-protocol` | Check repair acceptance models and recorded verifier events with native Rust. |
 
 A missing optional tool produces `unavailable`. The command does not use a substitute tool. An `unverified` result does not establish a compiler defect.
 
@@ -279,7 +281,65 @@ Verus and Lean proof acceptance stays unchanged.
 The Rust compiler, Stateright, host, and recorded observations remain trusted.
 Stateright uses hash fingerprints to identify states, so hash collisions remain a checker assumption.
 The flake exposes `checks.<system>.lifecycle` for installed CLI execution.
-Two existing repair sandbox tests block the macOS package build before lifecycle execution.
+Kernel sandbox controls run through `validate isolation` outside the Nix build sandbox.
+
+### Installed repair sandbox checks
+
+macOS prevents nested sandbox creation during Nix builds.
+The two kernel sandbox tests now run as installed CLI controls.
+The package retains its other unit tests and `doCheck = true`.
+The checker and generator sandbox policies remain unchanged.
+
+```sh
+nix run . -- validate isolation \
+  --out runs/isolation --min-free-mib 64
+```
+
+The command checks frozen-file and trusted-tool write rejection.
+Positive controls check case output, generator results, and private temporary files.
+Network controls use the same child and local TCP listener before, during, and after network restriction.
+A denial needs probe JSON and an OS permission error.
+A launch failure cannot count as a denial.
+Reports retain exact bytes, permissions, OS errors, command archives, source snapshots, and executable hashes.
+
+### Repair acceptance protocol checks
+
+`repair-protocol` uses the same pinned Rust model checker as `lifecycle`.
+It checks a finite acceptance protocol and concrete repair event traces.
+It does not run another proof checker or produce new proofs.
+
+```sh
+./target/debug/compiler-lab validate repair-protocol \
+  --out runs/repair-protocol --min-free-mib 64
+```
+
+| Property | Checked rule |
+| --- | --- |
+| `AcceptedRequiresFrozenClaims` | Acceptance needs the original source, contract, and harness bindings |
+| `AcceptedRequiresExecutablePolicy` | Acceptance needs executable preservation or the selected frozen-harness policy |
+| `AcceptedRequiresCandidateIdentity` | Candidate, checked source, and checker identities must match throughout verification |
+| `AcceptedRequiresBothVerifiers` | Both pinned Verus and Lean must pass |
+| `AcceptedRequiresAssumptionAudit` | The native Lean assumption audit must pass |
+| `EventuallyDecides` | Every path in the finite acyclic model reaches acceptance or rejection |
+
+Each checked repair row links to an `acceptance_trace` artifact.
+The trace records frozen claims, executable policy, source binding, verifier verdicts, audit, final identities, and decision.
+The repair command checks this trace before it returns the row.
+A later matching identity cannot clear an earlier mismatch.
+Unknown results, unsupported results, timeouts, storage limits, and checker errors cannot produce acceptance.
+
+Add recorded traces with `--trace path/to/acceptance-trace.json`.
+Trace inputs use schema 1 and allow at most 64 KiB and 128 events.
+Unknown fields, duplicate stages, missing acceptance stages, and events after a decision cause failure.
+Controls include unsafe early acceptance and deliberate trace changes.
+The report retains the model counterexample, command evidence, source snapshots, and artifact hashes.
+The flake exposes `checks.<system>.repair-protocol` for installed CLI execution.
+
+This is protocol conformance, not proof that a candidate, verifier implementation, or compiler is correct.
+Imported traces remain caller-supplied observations.
+Contract checks, recorded hashes, verifier results, and assumption audits remain trusted.
+The existing final checker identity audit still checks checker artifacts.
+The Rust compiler, Stateright, its hash fingerprints, and the host OS remain trusted.
 
 ### Ordered source revisions
 
@@ -1319,7 +1379,7 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 
 | Check | Observed result |
 | --- | --- |
-| Unit tests | 214 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
+| Unit tests | 219 library tests and 62 CLI tests passed. Five resource-dependent tests remain ignored. |
 | `smoke-core` | 16 cases passed across six reference and candidate modes |
 | `smoke-both` | rustd verified eight cases. ra-jit verified seven cases. Its cold Cargo build remained unverified. |
 | `boundary-replay` | Maximum seed and 256-step case passed |
@@ -1466,7 +1526,17 @@ cargo clippy --locked --offline --all-targets -- -D warnings
 | Rust lifecycle failure boundaries | Invalid imports, worker timeouts, and storage limits returned exit code 1. |
 | Strict trace input controls | Unknown fields, unsupported schemas, oversized inputs, and excess events returned exit code 1. |
 | Default process compatibility | Two fresh Rust and CLIF comparison cases passed. |
-| Nix lifecycle package check | Two existing repair sandbox test failures block the package build. |
+| Nix lifecycle package check | Package build and all 23 installed lifecycle checks passed. |
+| Installed sandbox controls | All ten filesystem and TCP controls passed with the unchanged sandbox policies. |
+| Storage diagnostic races | Both regression tests passed after diagnostics moved before budget breaches, with all assertions unchanged. |
+| Nix repair protocol check | All 36 installed model and trace controls matched their expected results. |
+| Repair acceptance model | Six properties passed across 1,280 states in the finite model. |
+| Unsafe acceptance control | The checker found a two-state counterexample to `AcceptedRequiresFrozenClaims`. |
+| Concrete repair acceptance | All 19 corpus expectations matched, with 13 accepted cases, five unknown results, and one rejected contract. |
+| Recorded repair traces | All 55 checks passed with `PATH=/nonexistent`, including 19 concrete acceptance or rejection traces. |
+| Changed repair traces | Missing audit, unknown Verus, changed candidate, and changed claim received rejection. |
+| Repair protocol artifact integrity | All 231 artifact hashes and twelve compiled source snapshots matched. |
+| Repair protocol failure boundaries | Invalid imports, malformed inputs, worker timeouts, and storage limits returned exit code 1. |
 
 The reduction smoke tests used isolated injected faults, not discovered compiler bugs. Verification removed those temporary sources and executables after it recorded the results. Reports and source snapshots remain available, but verification removed completed per-run build caches.
 

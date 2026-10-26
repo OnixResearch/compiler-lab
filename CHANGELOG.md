@@ -119,6 +119,13 @@
 - Reject invalid and incomplete traces and reproduce deliberate model failures from saved inputs.
 - Keep finite model checks separate from Rust correctness and existing Verus and Lean proof acceptance.
 - Reject unknown fields on payload-free events without changes to their JSON format.
+- Move macOS kernel sandbox controls to installed native CLI checks without weaker filesystem or network policies.
+- Check positive writes, private temporary paths, and actual TCP access beside permission-error controls.
+- Run the installed lifecycle and repair acceptance commands through Nix package checks.
+- Model repair acceptance with frozen claims, executable policy, persistent identities, both verifier passes, and native assumption audits.
+- Record concrete repair events and check each trace before the acceptance row returns.
+- Reject invalid acceptance traces and retain finite-model counterexamples, source snapshots, and artifact hashes.
+- Write storage-fixture diagnostics before budget breaches so process termination cannot prevent their emission.
 - Check a pinned static RISC-V binary through the upstream Rocq and LPS checker and proof controls.
 - Reach 191 of 191 verdict parity with 93 of 93 failure spans.
 - Add exact LLVM source-entry parity checks for isolated workers and source fixtures on Linux and macOS.

@@ -178,6 +178,15 @@
                 compiler-lab validate lifecycle \
                   --min-free-mib 0 --out "$out"
               '';
+          repair-protocol =
+            pkgs.runCommand "compiler-lab-repair-protocol"
+              {
+                nativeBuildInputs = [ package ];
+              }
+              ''
+                compiler-lab validate repair-protocol \
+                  --min-free-mib 0 --out "$out"
+              '';
           format =
             pkgs.runCommand "compiler-lab-format"
               {

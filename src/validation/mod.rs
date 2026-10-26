@@ -6,6 +6,7 @@ pub mod corpus;
 pub mod daemon;
 pub mod debugger;
 pub mod ecosystem;
+pub mod isolation;
 pub mod lifecycle;
 pub mod matrix;
 pub mod memory;
@@ -18,6 +19,7 @@ pub mod repair;
 mod repair_audit;
 mod repair_checker;
 mod repair_contract;
+pub mod repair_protocol;
 mod repair_provenance;
 mod repair_support;
 pub mod revisions;
@@ -75,10 +77,14 @@ pub enum Checks {
     OracleMatrix(oracle_matrix::Options),
     /// Run external proof repair and recheck each candidate.
     Repair(repair::Options),
+    /// Check repair acceptance models and recorded verifier events.
+    RepairProtocol(repair_protocol::Options),
     /// Check a pinned static RISC-V binary with the upstream Rocq kernel.
     BinaryProof(binary_proof::Options),
     /// Check process lifecycle models and event traces with native Rust.
     Lifecycle(lifecycle::Options),
+    /// Check filesystem and network isolation with native Rust probes.
+    Isolation(isolation::Options),
     /// Check memory validity before native compiler comparisons.
     Memory(memory::Options),
     /// Compile and execute an explicit target through a named runner.
@@ -102,8 +108,10 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Provenance(options) => provenance::run(options),
         Checks::OracleMatrix(options) => oracle_matrix::run(options),
         Checks::Repair(options) => repair::run(options),
+        Checks::RepairProtocol(options) => repair_protocol::run(options),
         Checks::BinaryProof(options) => binary_proof::run(options),
         Checks::Lifecycle(options) => lifecycle::run(options),
+        Checks::Isolation(options) => isolation::run(options),
         Checks::Memory(options) => memory::run(options),
         Checks::Target(options) => target::run(options),
     }

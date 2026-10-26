@@ -10,8 +10,10 @@ use super::{
     CommonOptions, Outcome, Session, process_passed, repair_audit,
     repair_checker::{Checker, Sandbox},
     repair_contract::{ContractEvidence, Originals},
+    repair_protocol::{self, Event, FrozenBindings, Subject, Trace, Verdict},
     tools,
 };
+use crate::process::ProcessStatus;
 use anyhow::{Context, Result, ensure};
 use clap::{Args, Subcommand};
 use serde::{Deserialize, Serialize};
@@ -173,6 +175,7 @@ struct Row {
     detail: Option<String>,
     proof_status: String,
     claim: Option<ClaimEvidence>,
+    acceptance_trace: Option<repair_protocol::Evidence>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -478,6 +481,7 @@ impl Row {
             detail: None,
             proof_status: "unverified".to_owned(),
             claim: None,
+            acceptance_trace: None,
         }
     }
 }
@@ -486,9 +490,55 @@ fn check_candidate(
     session: &mut Session,
     acceptance: &AcceptanceOptions,
     context: &CheckContext,
+    row: Row,
+    candidate: &Path,
+    index: usize,
+) -> Result<Row> {
+    let mut trace = Trace::new(&row.task);
+    let relative = format!(
+        "lean-cases/{index:04}-{}/acceptance-trace.json",
+        sanitize(&row.task)
+    );
+    let result = check_candidate_inner(
+        session, acceptance, context, row, candidate, index, &mut trace,
+    );
+    match result {
+        Ok(mut row) => {
+            trace.events.push(if row.accepted {
+                Event::Accepted {}
+            } else {
+                Event::Rejected {}
+            });
+            row.acceptance_trace = Some(repair_protocol::record(
+                session,
+                &relative,
+                &trace,
+                row.accepted,
+            )?);
+            Ok(row)
+        }
+        Err(error) => {
+            let verdict = match Outcome::from_error(&error) {
+                Outcome::Timeout => Verdict::Timeout,
+                Outcome::StorageLimit => Verdict::StorageLimit,
+                _ => Verdict::CheckerError,
+            };
+            trace.events.push(Event::Abort { verdict });
+            trace.events.push(Event::Rejected {});
+            repair_protocol::record(session, &relative, &trace, false)?;
+            Err(error)
+        }
+    }
+}
+
+fn check_candidate_inner(
+    session: &mut Session,
+    acceptance: &AcceptanceOptions,
+    context: &CheckContext,
     mut row: Row,
     candidate: &Path,
     index: usize,
+    trace: &mut Trace,
 ) -> Result<Row> {
     let task = &row.task;
     let Some(original) = context.originals.tasks.get(task) else {
@@ -496,6 +546,12 @@ fn check_candidate(
         row.proof_status = "contract-rejected".to_owned();
         return Ok(row);
     };
+    let bindings = FrozenBindings {
+        original_source_blake3: original.source_blake3.clone(),
+        contract_blake3: original.contract_blake3.clone(),
+        harness_blake3: original.harness_blake3.clone(),
+    };
+    trace.frozen = Some(bindings.clone());
     let bytes = match fs::read(candidate) {
         Ok(bytes) => bytes,
         Err(error) => {
@@ -515,13 +571,22 @@ fn check_candidate(
     let contract = match original.compare(&bytes, acceptance.allow_implementation_repair) {
         Ok(evidence) => evidence,
         Err(error) => {
+            trace.events.push(Event::FrozenClaims {
+                matched: false,
+                bindings,
+            });
             row.reason = format!("{error:#}");
             row.proof_status = "contract-rejected".to_owned();
             return Ok(row);
         }
     };
+    trace.events.push(Event::FrozenClaims {
+        matched: true,
+        bindings,
+    });
     if acceptance.allow_implementation_repair {
         if original.harness.is_none() {
+            trace.events.push(Event::Executable { matched: false });
             row.reason = "Implementation repair requires a caller-owned frozen harness".to_owned();
             row.proof_status = "contract-rejected".to_owned();
             return Ok(row);
@@ -536,33 +601,82 @@ fn check_candidate(
             &case,
         )?;
         if !process_passed(&output) {
+            trace.events.push(Event::Executable { matched: false });
             row.reason = "Proof-only repair did not preserve the original executable".to_owned();
             row.detail = Some(diagnostic_line(&output.stderr));
             row.proof_status = "contract-rejected".to_owned();
             return Ok(row);
         }
     }
+    trace.events.push(Event::Executable { matched: true });
     let checked = original.checked_source(&bytes)?;
     let checked_path = case.join("candidate.rs");
     fs::write(&checked_path, &checked)?;
-    let (verus, verus_detail) = verus_verdict(session, acceptance, context, &checked_path, task)?;
-    let (lean, lean_detail) = lean_verdict(session, acceptance, context, &case, task)?;
+    let subject = Subject {
+        candidate_blake3: contract.candidate_source_blake3.clone(),
+        checked_source_blake3: super::repair_contract::digest(&checked),
+        checker_blake3: context.checker.evidence.closure_blake3.clone(),
+    };
+    trace.subject = Some(subject.clone());
+    trace.events.push(Event::SourceBound {
+        subject: subject.clone(),
+    });
+    let verus_subject = candidate_subject(&copy, &checked_path, context)?;
+    let mut identity_matches = verus_subject == subject;
+    let (verus, verus_detail, verus_status) =
+        verus_verdict(session, acceptance, context, &checked_path, task)?;
+    trace.events.push(Event::Verus {
+        verdict: protocol_verdict(&verus, verus_status),
+        subject: verus_subject,
+    });
+    let lean_subject = candidate_subject(&copy, &checked_path, context)?;
+    identity_matches &= lean_subject == subject;
+    let (lean, lean_detail, lean_status) = lean_verdict(session, acceptance, context, &case, task)?;
+    trace.events.push(Event::Lean {
+        verdict: protocol_verdict(&lean, lean_status),
+        subject: lean_subject,
+    });
     let audit = if lean == "pass" {
-        Some(repair_audit::run(session, &context.checker, &case)?)
+        let audit_subject = candidate_subject(&copy, &checked_path, context)?;
+        identity_matches &= audit_subject == subject;
+        let audit = repair_audit::run(session, &context.checker, &case)?;
+        trace.events.push(Event::Audit {
+            verdict: if audit.passed {
+                Verdict::Pass
+            } else {
+                Verdict::CheckerError
+            },
+            subject: audit_subject,
+        });
+        Some(audit)
     } else {
         None
     };
     let audit_passed = audit.as_ref().is_some_and(|audit| audit.passed);
+    original.check_frozen()?;
+    let final_subject = candidate_subject(&copy, &checked_path, context)?;
+    let final_identity_matches = final_subject == subject;
+    identity_matches &= final_identity_matches;
+    trace.events.push(Event::FinalIdentity {
+        matched: final_identity_matches,
+        subject: final_subject,
+    });
     let (accepted, reason) = decide(&verus, &lean);
-    row.accepted = accepted && audit_passed;
-    row.reason = if accepted && !audit_passed {
+    row.accepted = accepted && audit_passed && identity_matches;
+    row.reason = if !identity_matches {
+        "The candidate identity changed during verification".to_owned()
+    } else if accepted && !audit_passed {
         "The native Lean assumption audit did not pass".to_owned()
     } else {
         reason
     };
     row.proof_status = if row.accepted {
         "proved"
-    } else if verus == "toolchain-error" || lean == "error" || (lean == "pass" && !audit_passed) {
+    } else if !identity_matches
+        || verus == "toolchain-error"
+        || lean == "error"
+        || (lean == "pass" && !audit_passed)
+    {
         "checker-error"
     } else if verus == "unsupported" || lean == "unsupported" {
         "unsupported"
@@ -577,8 +691,8 @@ fn check_candidate(
         .or_else(|| audit.as_ref().and_then(|audit| audit.detail.clone()));
     row.claim = Some(ClaimEvidence {
         contract,
-        checked_source_blake3: super::repair_contract::digest(&checked),
-        checker_blake3: context.checker.evidence.closure_blake3.clone(),
+        checked_source_blake3: subject.checked_source_blake3,
+        checker_blake3: subject.checker_blake3,
         runtime_policy: if acceptance.allow_implementation_repair {
             "implementation-repair-with-frozen-harness"
         } else {
@@ -587,6 +701,28 @@ fn check_candidate(
         lean_audit: audit,
     });
     Ok(row)
+}
+
+fn candidate_subject(candidate: &Path, checked: &Path, context: &CheckContext) -> Result<Subject> {
+    Ok(Subject {
+        candidate_blake3: super::hash_file(candidate)?,
+        checked_source_blake3: super::hash_file(checked)?,
+        checker_blake3: context.checker.evidence.closure_blake3.clone(),
+    })
+}
+
+fn protocol_verdict(verdict: &str, status: ProcessStatus) -> Verdict {
+    match status {
+        ProcessStatus::Timeout => Verdict::Timeout,
+        ProcessStatus::StorageLimit => Verdict::StorageLimit,
+        ProcessStatus::Success | ProcessStatus::Failure => match verdict {
+            "pass" => Verdict::Pass,
+            "fail" => Verdict::Fail,
+            "unknown" => Verdict::Unknown,
+            "unsupported" => Verdict::Unsupported,
+            _ => Verdict::CheckerError,
+        },
+    }
 }
 
 fn status_files(root: &Path, since: Option<SystemTime>) -> Result<Vec<PathBuf>> {
@@ -666,7 +802,7 @@ fn verus_verdict(
     context: &CheckContext,
     source: &Path,
     task: &str,
-) -> Result<(String, Option<String>)> {
+) -> Result<(String, Option<String>, ProcessStatus)> {
     let root = acceptance
         .verifier
         .rust_verify
@@ -689,7 +825,7 @@ fn verus_verdict(
         source.parent().context("The candidate has no parent")?,
     )?;
     if process_passed(&output) {
-        return Ok(("pass".to_owned(), None));
+        return Ok(("pass".to_owned(), None, output.status));
     }
     let verdict = if matches!(
         output.status,
@@ -703,7 +839,11 @@ fn verus_verdict(
     } else {
         "unsupported"
     };
-    Ok((verdict.to_owned(), Some(diagnostic_line(&output.stderr))))
+    Ok((
+        verdict.to_owned(),
+        Some(diagnostic_line(&output.stderr)),
+        output.status,
+    ))
 }
 
 fn verus_z3(acceptance: &AcceptanceOptions) -> Option<PathBuf> {
@@ -727,7 +867,7 @@ fn lean_verdict(
     context: &CheckContext,
     case: &Path,
     task: &str,
-) -> Result<(String, Option<String>)> {
+) -> Result<(String, Option<String>, ProcessStatus)> {
     let mut command = context
         .checker
         .command(context.checker.root.join("scripts/run_example.sh"));
@@ -741,15 +881,16 @@ fn lean_verdict(
         &command,
         case,
     )?;
-    let verdict = match output.exit_code {
-        Some(0) => "pass",
-        Some(1) => "unknown",
-        Some(3 | 4) => "unsupported",
+    let verdict = match (&output.status, output.exit_code) {
+        (ProcessStatus::Success, Some(0)) => "pass",
+        (ProcessStatus::Failure, Some(1)) => "unknown",
+        (ProcessStatus::Failure, Some(3 | 4)) => "unsupported",
         _ => "error",
     };
     Ok((
         verdict.to_owned(),
         (verdict != "pass").then(|| diagnostic_line(&output.stderr)),
+        output.status,
     ))
 }
 

@@ -130,6 +130,16 @@ enum Commands {
         #[command(flatten)]
         options: compiler_lab::validation::lifecycle::child::Options,
     },
+    #[command(name = "__isolation-probe", hide = true)]
+    IsolationProbe {
+        #[command(flatten)]
+        options: compiler_lab::validation::isolation::ProbeOptions,
+    },
+    #[command(name = "__repair-protocol-check", hide = true)]
+    RepairProtocolCheck {
+        #[command(flatten)]
+        options: compiler_lab::validation::repair_protocol::WorkerOptions,
+    },
     #[command(hide = true)]
     PanicProbe {
         #[arg(long, value_enum)]
@@ -314,6 +324,12 @@ fn execute(cli: Cli) -> Result<bool> {
         }
         Commands::LifecycleProbe { options } => {
             compiler_lab::validation::lifecycle::child::run(options)
+        }
+        Commands::IsolationProbe { options } => {
+            compiler_lab::validation::isolation::run_probe(options)
+        }
+        Commands::RepairProtocolCheck { options } => {
+            compiler_lab::validation::repair_protocol::run_worker(options)
         }
         Commands::TargetWasmWorker { module } => {
             compiler_lab::validation::target::wasm_worker(&module)?;
