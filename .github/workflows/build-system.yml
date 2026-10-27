@@ -23,6 +23,8 @@ permissions:
 
 jobs:
   matrix:
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -34,7 +36,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@v31
+      - name: Install the token-free Nix bootstrap
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p runs/build-system-setup "$RUNNER_TEMP/nix-bootstrap"
+          {
+            curl --fail --location https://releases.nixos.org/nix/nix-2.34.7/install \
+              --output "$RUNNER_TEMP/nix-bootstrap/install"
+            printf '%s\n' \
+              'experimental-features = nix-command flakes' \
+              'sandbox = true' \
+              "trusted-users = root $USER" \
+              'always-allow-substitutes = false' \
+              > "$RUNNER_TEMP/nix-bootstrap/nix.conf"
+            sh "$RUNNER_TEMP/nix-bootstrap/install" --daemon --yes --no-channel-add \
+              --nix-extra-conf-file "$RUNNER_TEMP/nix-bootstrap/nix.conf"
+            echo '/nix/var/nix/profiles/default/bin' >> "$GITHUB_PATH"
+            echo 'NIX_PROFILES=/nix/var/nix/profiles/default' >> "$GITHUB_ENV"
+            echo 'NIX_SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt' >> "$GITHUB_ENV"
+          } 2>&1 | tee runs/build-system-setup/nix-bootstrap.log
       - name: Download the private Mantle source bundle
         if: matrix.adapter == 'mantle'
         shell: bash
@@ -167,21 +188,111 @@ jobs:
             --timeout-ms 600000 --max-storage-mib 32768 --min-free-mib 1024 \
             --out runs/build-system-validation \
             2>&1 | tee runs/build-system-setup/validation.log
-      - name: Retain setup and validation evidence
+      - name: Show failed command and report diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          for path in sorted(Path("runs").glob("build-system-*/report.json")):
+              report = json.loads(path.read_text())
+              print(f"Report diagnostics: {path}", flush=True)
+              print(json.dumps({
+                  "outcome": report.get("outcome"),
+                  "error": report.get("error"),
+                  "adapters": [{
+                      "adapter": adapter.get("adapter"),
+                      "outcome": adapter.get("outcome"),
+                      "detail": adapter.get("detail"),
+                      "failed_stages": [{
+                          "request": stage.get("request"),
+                          "outcome": stage.get("outcome"),
+                          "detail": stage.get("detail"),
+                      } for stage in adapter.get("stages", []) if stage.get("outcome") != "pass"],
+                  } for adapter in report.get("adapters", [])],
+              }, indent=2), flush=True)
+          for path in sorted(Path("runs").glob("build-system-*/commands/*/process.json")):
+              process = json.loads(path.read_text())
+              if process.get("status") != "success":
+                  print(f"Failed command evidence: {path}", flush=True)
+                  command = path.with_name("command.json")
+                  if command.is_file():
+                      print(command.read_text(), flush=True)
+                  print(path.read_text(), flush=True)
+          for path in [
+              Path(".tools/build-system/nix/commands.json"),
+              Path(".tools/build-system/mantle/commands.json"),
+          ]:
+              if path.is_file():
+                  for command in json.loads(path.read_text()):
+                      if command.get("status") != 0:
+                          print(f"Failed setup command: {path}", flush=True)
+                          print(json.dumps(command, indent=2), flush=True)
+          PY
+      - name: Retain raw evidence as private release assets
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-system-${{ matrix.adapter }}-${{ matrix.os }}-${{ github.run_attempt }}
-          path: |
-            runs/build-system-*
-            .tools/build-system/setup.json
-            .tools/build-system/nix/commands.json
-            .tools/build-system/mantle/commands.json
-            .tools/build-system/mantle/versions.json
-            .tools/build-system/mantle/pins.json
-          if-no-files-found: warn
-          include-hidden-files: true
-          retention-days: 14
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVIDENCE_RELEASE_TAG: ${{ inputs.mantle_source_release_tag || vars.COMPILER_LAB_MANTLE_SOURCE_RELEASE }}
+          SOURCE_REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+          EVIDENCE_NAME: build-system-${{ matrix.adapter }}-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          if [[ "$SOURCE_REPOSITORY_PRIVATE" != true || -z "$EVIDENCE_RELEASE_TAG" ]]; then
+            echo "Evidence retention needs a release tag in this private repository" >&2
+            exit 1
+          fi
+          bundle_dir="$RUNNER_TEMP/compiler-lab-evidence"
+          mkdir -p "$bundle_dir"
+          paths=()
+          for path in runs/build-system-* \
+            .tools/build-system/setup.json \
+            .tools/build-system/nix/commands.json \
+            .tools/build-system/mantle/commands.json \
+            .tools/build-system/mantle/versions.json \
+            .tools/build-system/mantle/pins.json; do
+            if [[ -e "$path" ]]; then
+              paths+=("$path")
+            fi
+          done
+          if [[ ${#paths[@]} == 0 ]]; then
+            echo "No setup or validation evidence exists" >&2
+            exit 1
+          fi
+          # Keep each asset below the release API's 2-GiB limit without a second archive copy.
+          tar -czf - -- "${paths[@]}" |
+            split -b 1024m - "$bundle_dir/$EVIDENCE_NAME.tar.gz.part-"
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"]) / "compiler-lab-evidence"
+          name = os.environ["EVIDENCE_NAME"]
+          parts = []
+          for part in sorted(root.glob(name + ".tar.gz.part-*")):
+              with part.open("rb") as stream:
+                  digest = hashlib.file_digest(stream, "sha256").hexdigest()
+              parts.append({"name": part.name, "bytes": part.stat().st_size, "sha256": digest})
+          manifest = {
+              "schema": 1,
+              "commit": os.environ["GITHUB_SHA"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "parts": parts,
+              "format": "Concatenate parts in listed order to recover the gzip-compressed tar archive.",
+              "private_source_transfer": "Excluded. Downloaded archive and extracted repositories are under RUNNER_TEMP.",
+          }
+          (root / (name + ".json")).write_text(json.dumps(manifest, indent=2) + "\n")
+          print(json.dumps(manifest, indent=2))
+          PY
+          gh release upload "$EVIDENCE_RELEASE_TAG" "$bundle_dir/$EVIDENCE_NAME"* \
+            --repo "$GITHUB_REPOSITORY"
       - name: Remove the private source transfer files
         if: always() && matrix.adapter == 'mantle'
         shell: bash

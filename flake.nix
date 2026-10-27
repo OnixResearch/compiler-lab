@@ -87,7 +87,11 @@
             shellHook = environment.shellHook + validation.setup;
           };
           build-system = pkgs.mkShell {
-            packages = environment.packages ++ [ pkgs.python3 ];
+            packages = environment.packages ++ [
+              pkgs.python3
+              pkgs.pkg-config
+              pkgs.openssl
+            ];
             inherit (environment) shellHook;
           };
           statement-audit = pkgs.mkShell {
