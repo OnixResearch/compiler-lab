@@ -1,3 +1,4 @@
+mod benchmark;
 mod coverage;
 mod coverage_cache;
 mod guided;
@@ -37,6 +38,10 @@ enum Commands {
         #[command(subcommand)]
         check: Box<compiler_lab::validation::Checks>,
     },
+    /// Measure component and compiler latency with repeatable workloads.
+    Benchmark(benchmark::Options),
+    #[command(name = "__benchmark-worker", hide = true)]
+    BenchmarkWorker(benchmark::WorkerOptions),
     /// Generate a reproducible Rust, CLIF, and Wasm case bundle.
     Generate {
         #[arg(long, default_value_t = 1)]
@@ -243,7 +248,7 @@ impl BuildCacheOptions {
     }
 }
 
-#[derive(Args)]
+#[derive(Args, Clone)]
 struct CodegenOptions {
     #[arg(long, requires_all = ["gcc_sysroot", "gcc_library"])]
     gcc_backend: Option<PathBuf>,
@@ -324,6 +329,8 @@ fn selected_backends(candidates: Vec<RustCandidate>) -> (Vec<RustBackend>, Vec<R
 fn execute(cli: Cli) -> Result<bool> {
     match cli.command {
         Commands::Validate { check } => compiler_lab::validation::execute(*check),
+        Commands::Benchmark(options) => benchmark::run(options),
+        Commands::BenchmarkWorker(options) => benchmark::worker(options),
         Commands::LifecycleCheck { options } => {
             compiler_lab::validation::lifecycle::run_worker(options)
         }

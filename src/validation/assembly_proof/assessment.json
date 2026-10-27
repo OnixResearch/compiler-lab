@@ -1,0 +1,99 @@
+{
+  "schema": 1,
+  "status": "authenticated_kernel_path_not_exercised",
+  "proof_accepted": false,
+  "issue": "https://github.com/brittonr/compiler-lab/issues/1",
+  "native_api": {
+    "owner": "src/engine.rs",
+    "compile": "NativeProgram::compile(&Case, &str) -> anyhow::Result<NativeProgram>",
+    "execute": "NativeProgram::execute(&self, &[[u64; 2]]) -> Vec<u64>",
+    "capture": "NativeProgram::compile_with_artifact(&Case, &str) -> anyhow::Result<(NativeProgram, NativeArtifact)>",
+    "capture_boundary": "The capture copies the final function buffer after JIT finalization. It includes padding and constant pools. It rejects external relocations.",
+    "normal_execution": "Normal compilation and execution do not copy executable bytes.",
+    "domain": "Native execution checks selected inputs. Artifact capture does not prove any input."
+  },
+  "setup": {
+    "command": "python3 nix/setup-assembly-proof.py --out .tools/assembly-proof-prepared",
+    "requirements": ["Python 3", "Nix with flakes", "make", "C toolchain", "network access for initial acquisition"],
+    "nixpkgs": "f205b5574fd0cb7da5b702a2da51507b7f4fdd1b",
+    "observed_native_tools": ["OCaml 5.4.1", "camlp5 8.05.01", "findlib 1.9.8", "zarith 1.14"],
+    "observed_setup_result": "The earlier native HOL syntax extension and OCaml toplevel build succeeded. The authenticated schema-2 checker derivation has not run during these edits.",
+    "hol_revision": "d30e8239887b2348a063f82232a864de1cc2df15",
+    "hol_archive_sha256_sri": "sha256-WIUEOM9AtgZi14kRtE4ez0BsDgDv1xpxP7zpAgUx/6Q=",
+    "model_revision": "330672965f9ee29eaa27df14c484806d7b8ef0bc",
+    "model_archive_sha256_sri": "sha256-ZPEAPhhIFJgi6cu7H2Ap4PnrqdOCg/x98xfXLwjjm10=",
+    "note": "Tool setup is not proof acceptance. Schema 2 retains pristine source trees and a pinned Nix checker derivation. Mutable generated tools from older setups cannot authorize admission."
+  },
+  "admission": {
+    "source_records": "Exactly two unique repository records must match their pinned revisions, archives, and canonical source roots.",
+    "source_inventory": "Every retained source file must match its pinned archive. Extra directories, files, links, generated launchers, and shadow libraries receive rejection.",
+    "checker": "The checker builds from the compiler-owned pinned Nix expression. Recursive Nix store NAR verification covers its complete runtime closure. Caller-supplied binary hashes do not authorize execution.",
+    "loader": "The launcher uses immutable model and HOL roots. It clears inherited environment data and uses an empty HOME directory.",
+    "retained_evidence": "The offline validator requires the bundle, artifact.bin, case-specification.txt, and canonical certificate. It rejects changed or absent retained files.",
+    "controls": "Every stale-byte, stale-specification, changed-claim, changed-statement, changed-file, and missing-file control submits its actual altered evidence directory to the offline validator.",
+    "process_evidence": "Truncated stdout or stderr cannot authorize admission."
+  },
+  "infrastructure": [
+    {
+      "name": "Islaris",
+      "revision": "c978e10f50db5c40f0fdf113f5f76a779782c6f9",
+      "sources": [
+        "https://github.com/rems-project/islaris/blob/c978e10f50db5c40f0fdf113f5f76a779782c6f9/README.md",
+        "https://github.com/rems-project/islaris/blob/c978e10f50db5c40f0fdf113f5f76a779782c6f9/islaris.opam"
+      ],
+      "isla_revision": "b8e614bda4a20e42c37d8b216853653133d04322",
+      "snapshot_revision": "b58da9170470a422c9396983ac8f87f0a63ba6f8",
+      "requirements": ["Coq 8.19.0", "dune 3.9.1", "coq-lithium dev.2024-09-11.0.7945a29d", "isla-lang bda86c9f0bd28bbaa2481f50ddc986ede342805a", "Isla", "ISA snapshot", "GMP", "cross assemblers"],
+      "observed_gap": "The local checker image supplies Rocq 9.2, not the pinned Coq environment. Its opam index lacks coq-lithium and dune 3.9.1.",
+      "model_boundary": "The frontend emits instruction traces. Trace output alone does not establish the requested total machine theorem.",
+      "remaining_obligation": "Install compatible pinned tools. Prove all artifact paths, termination, ABI preservation, and memory safety. Recheck the proof with Coq."
+    },
+    {
+      "name": "Sail",
+      "revision": "dea849055e636ac8cbf2a7bd3755313aafcdd3da",
+      "model_revision": "7d0581642d0e3aaca367bbc5650aca7c53057543",
+      "sources": [
+        "https://github.com/rems-project/sail/blob/dea849055e636ac8cbf2a7bd3755313aafcdd3da/README.md",
+        "https://github.com/rems-project/sail-arm/blob/7d0581642d0e3aaca367bbc5650aca7c53057543/coq-sail-arm.opam",
+        "https://github.com/rems-project/sail-arm/blob/7d0581642d0e3aaca367bbc5650aca7c53057543/arm-v8.5-a/README.md"
+      ],
+      "model_boundary": "Sail supplies ISA definitions and theorem prover backends. Its executable emulator is not a universal artifact proof.",
+      "requirements": ["Pinned Arm model", "Compatible Coq and coq-sail-stdpp", "A proof for the exact artifact and the complete claim"],
+      "remaining_obligation": "Construct and independently check the machine theorem. No compiler-lab proof generator or certificate exists for this model."
+    },
+    {
+      "name": "HOL Light with s2n-bignum",
+      "revision": "330672965f9ee29eaa27df14c484806d7b8ef0bc",
+      "sources": [
+        "https://github.com/awslabs/s2n-bignum/blob/330672965f9ee29eaa27df14c484806d7b8ef0bc/SOUNDNESS.md",
+        "https://github.com/awslabs/s2n-bignum/blob/330672965f9ee29eaa27df14c484806d7b8ef0bc/arm/proofs/decode.ml",
+        "https://github.com/awslabs/s2n-bignum/blob/330672965f9ee29eaa27df14c484806d7b8ef0bc/arm/proofs/consttime.ml",
+        "https://github.com/awslabs/s2n-bignum/blob/330672965f9ee29eaa27df14c484806d7b8ef0bc/common/safety.ml"
+      ],
+      "available_facilities": ["Kernel-checked instruction decode rules", "ARM_MK_EXEC_RULE", "ARM_SIM_TAC", "mk_safety_spec", "PROVE_SAFETY_SPEC_TAC", "EventLoad", "EventStore", "EventJump", "memaccess_inbounds"],
+      "source_coverage_gap": "The pinned instruction and decode sources have no UDIV or SDIV semantics. Cranelift 0.137 lowers i64 urem with UDIV and MSUB.",
+      "source_coverage_evidence": "cranelift-codegen 0.137.0 src/isa/aarch64/lower.isle lines 1244-1248. src/engine.rs emits urem for loop counts.",
+      "source_coverage_limit": "This is source inspection. No generated-byte decoder check ran.",
+      "memory_boundary": "The model has flat memory. A final frame condition does not exclude transient writes or invalid reads. A separate event theorem is necessary.",
+      "trap_boundary": "The model excludes system-level exceptions. Stack misalignment can produce an undefined end state. Valid-call assumptions and event safety need explicit theorems.",
+      "independent_recheck": "A fresh kernel can replay a retained proof script without compiler execution. A theorem print cannot establish this result.",
+      "remaining_obligation": "Exercise the canonical kernel path and every rejection control. Resolve unsupported established-model instructions without a handwritten ISA substitute."
+    }
+  ],
+  "claim_not_established": [
+    "For every pair of u64 inputs and every valid initial state, execution terminates without traps.",
+    "The return value equals the independent mathematical case specification.",
+    "The function preserves the ABI and all declared memory conditions."
+  ],
+  "controls_not_exercised": [
+    "stale artifact bytes",
+    "stale case specification",
+    "wrong result",
+    "changed claim",
+    "unexpected axiom",
+    "unsupported reachable instruction",
+    "incomplete machine execution bound",
+    "offline certificate recheck"
+  ],
+  "acceptance_boundary": "The assembly-proof command needs a canonical complete theorem, a fresh kernel recheck, and every rejection control. Native execution, setup success, source hashes, and this assessment cannot produce proof acceptance."
+}

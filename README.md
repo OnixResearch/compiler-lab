@@ -73,6 +73,80 @@ cargo build --locked
 
 Native execution and process timeout control need Unix. This implementation uses Cranelift 0.137.0. The recorded smoke runs used macOS AArch64.
 
+## Reproducible benchmarks
+
+The benchmark command measures fixed seeds and case sizes without compiler-semantic changes.
+Use the pinned shell and keep the executable profile constant between runs.
+
+```sh
+nix develop --command cargo build --locked
+nix develop --command ./target/debug/compiler-lab benchmark \
+  --sizes 3 --seeds 1 --warmup 1 --samples 2 --iterations 10 \
+  --min-free-mib 128 --out runs/benchmark-smoke
+```
+
+For performance measurements, build with `cargo build --release --locked` and use `target/release/compiler-lab`.
+The default workload uses sizes 3, 24, and 96 with seeds 1 and 17.
+It retains two warm-up samples and ten measured samples for each workload.
+Use `--group components` or `--group compilers` for separate campaigns.
+Use `--lane rust`, `clif`, `c`, or `wasm` to select compiler lanes.
+
+| Workload | Measurement |
+| --- | --- |
+| Generation | Deterministic case generation, including input pairs |
+| Reference | The shared evaluator over every input pair |
+| Emission | Separate Rust, CLIF, C, and Core Wasm emission |
+| Rust | Cargo build and execution at optimization levels 0 and 2 |
+| CLIF | Native compilation and execution at `none`, `speed`, and `speed_and_size` |
+| C | Compilation and execution at optimization levels 0 and 2 |
+| Wasm | Separate Wasmtime Cranelift and Winch compilation and execution |
+
+Components use `Instant` wall time and `black_box` inputs and outputs.
+Each component sample repeats `--iterations` operations.
+Reference throughput counts input pairs. Other workloads count cases.
+Every compiler sample checks its outputs against the reference evaluator.
+
+| Cache scenario | State boundary |
+| --- | --- |
+| `cold` | A new worker, tool setup, and private target directory for every sample |
+| `warm` | One worker and prepared state across warm-up and measured samples |
+
+These names do not describe physical disk caches.
+The command does not clear OS caches, shared Cargo state, or Nix stores.
+Warm Rust runs retain Cargo products and do not rewrite unchanged source.
+C and CLIF recompile. Wasm retains its engine but compiles a new module.
+All backend and optimization results remain separate.
+
+Raw samples separate setup, compilation, execution, harness evidence overhead, and total case time.
+Setup includes source preparation and runtime initialization.
+Wasm setup also includes instantiation.
+Rust subprocess phase times use the existing millisecond process timer.
+The report records that resolution.
+Rust backend preparation outside those subprocesses remains in harness overhead.
+
+Cold samples also retain complete worker wall time.
+Warm worker wall time belongs to its complete batch, not each sample.
+Reports retain warm-up samples but exclude them from latency distributions and throughput.
+Distributions include minimum, p50, p90, p99, maximum, and mean latency per work unit.
+Failed or incomplete workloads receive no successful latency distribution.
+
+The report records the commit, dirty state, executable hash, dependency lock hash, CPU, OS, toolchain identities, seeds, sizes, flags, and cache settings.
+Use the same command with `--baseline runs/benchmark-smoke/report.json` and a new output directory to compare a candidate.
+The comparison reports percentage changes in median total latency for matching workloads.
+Positive changes mean greater latency.
+Incompatible host, profile, or measurement settings prevent numeric comparison.
+New, missing, failed, and changed workloads remain explicit.
+
+Optional Rust candidates use `--rust-backend cg-clif`, `cg-gcc`, `ra-jit`, or `rustd`.
+Use the existing GCC backend, sysroot, and library options for `cg-gcc`.
+Unavailable requested tools cause non-success. The command does not replace them with rustc.
+Daemon candidates use optimization level zero.
+
+The manual and weekly `Reproducible benchmarks` workflow retains raw reports for thirty days.
+It does not add timing gates to correctness checks.
+Different hosts, power states, background load, toolchain versions, and filesystem caches can change results.
+The local debug smoke verifies the measurement path, not a published performance baseline.
+
 ## Compare compiler results
 
 ```sh

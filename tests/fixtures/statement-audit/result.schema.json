@@ -1,0 +1,38 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"compiler-lab:statement-audit:result:1",
+  "title":"Shadow statement-audit campaign result",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["schema","kind","mode","proof_status","repair_acceptance_changed","passed","host_os","host_arch"],
+  "properties": {
+    "schema":{"const":1},"kind":{"const":"statement_audit"},"mode":{"const":"shadow"},
+    "proof_status":{"const":"not_evaluated"},"repair_acceptance_changed":{"const":false},
+    "independent_translation_validation":{"const":false},
+    "passed":{"type":"boolean"},"audit_passed":{"type":"boolean"},"controls_passed":{"type":"boolean"},
+    "configuration":{"type":"object"},"cases":{"type":"array","items":{"$ref":"#/$defs/case"}},
+    "manifest_blake3":{"$ref":"#/$defs/hash"},"corpus_blake3":{"$ref":"#/$defs/hash"},
+    "reference_reviews_blake3":{"$ref":"#/$defs/hash"},
+    "trust_boundary":{"type":"string"},"statement_audit":{"$ref":"#/$defs/outcome"},
+    "error":{"type":"string"},"host_os":{"type":"string"},"host_arch":{"type":"string"},
+    "lifecycle_checker":{"type":"object"},"outcome":{"type":"string"},"storage_error":{"type":"string"}
+  },
+  "$defs": {
+    "hash":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "outcome":{"enum":["restricted_equivalence","refusal","inconclusive","unsupported","unavailable","timeout","storage_limit","harness_error"]},
+    "case": {
+      "type":"object","additionalProperties":false,
+      "required":["id","proof_status","statement_audit","expected_control","control_satisfied","fixture_blake3","input_blake3","evidence","evidence_blake3","reason"],
+      "properties": {
+        "id":{"type":"string"},"proof_status":{"const":"not_evaluated"},
+        "statement_audit":{"$ref":"#/$defs/outcome"},
+        "expected_control":{"enum":["equivalent","non_success","unsupported"]},"control_satisfied":{"type":"boolean"},
+        "fixture_blake3":{"$ref":"#/$defs/hash"},
+        "input_blake3":{"oneOf":[{"$ref":"#/$defs/hash"},{"type":"null"}]},
+        "evidence":{"type":["string","null"]},
+        "evidence_blake3":{"oneOf":[{"$ref":"#/$defs/hash"},{"type":"null"}]},
+        "reason":{"type":["string","null"]}
+      }
+    }
+  }
+}

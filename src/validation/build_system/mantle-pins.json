@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "repository": "https://github.com/OnixResearch/mantle",
+  "revision": "db98fd8bcf2d96614b8fe7f49ec131408b43018d",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "native_report": "crunch-build-report-v1",
+  "request_schema": "mantle.build-request.v1",
+  "observation_schema": "mantle.build-observation.v1",
+  "report_schema_path": "schemas/machine-contracts/build-json-report.schema.json",
+  "contract_path": "crates/mantle-build-contract",
+  "nickel_revision": "1320a983e6c3d1e2fb53dd2464b084b4903b1426",
+  "bootstrap_rust_overlay_revision": "d98b91b1feae7ef07fa2ccb3aa3f83f11abfae54",
+  "bootstrap_toolchain": "nightly-2026-04-08",
+  "bootstrap_rust_version": "1.96.0-nightly",
+  "nixpkgs_revision": "f205b5574fd0cb7da5b702a2da51507b7f4fdd1b",
+  "platforms": ["x86_64-linux"],
+  "source_bytes": 658934620,
+  "source_files": 11972,
+  "local_source_pins": {
+    "artifactAuthSource": {
+      "revision": "5f3962d7471d1547e044f57daeda72f56621fd52",
+      "narHash": "sha256-Xr7ocFkPN15XYb6NA4bv3I9Q42NvoSYtXWfsrj7I3WY="
+    },
+    "tigerstyle": {
+      "revision": "bbf5fbb60679668ca8c42593fd617db2d0f89b43",
+      "narHash": "sha256-Dvt2C0WZBrZf4RWEXCDX17UAsFmJ1EzlL9GffWi7aG0="
+    }
+  },
+  "source_prerequisites": [
+    "git+ssh://git@github.com/brittonr/tigerstyle-rs.git?rev=bbf5fbb60679668ca8c42593fd617db2d0f89b43",
+    "git+ssh://git@github.com/OnixResearch/onix-artifact.git?rev=5f3962d7471d1547e044f57daeda72f56621fd52",
+    "git+https://git.onix.computer/z3tAR4For7qw8ZirkJzoDw1VNDDLM.git?rev=951c27f59003cea9bfdb40ed4d89653d50fada1f",
+    "git+https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=cc9e0fb611e75bb2d7f662435d1918653c93ce07",
+    "git+https://seed.radicle.garden/z4Tky6zvC8w4Y6c4YBzNxVbq5n752.git?rev=606489b5f40298181214bb76bc3457b607f225d9"
+  ]
+}

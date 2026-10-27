@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "profile": "repair-corpus-shadow-v1",
+  "supported": false,
+  "reason": "The checker uses Lean 4.33. The isolated auditor uses Lean 4.30.0-rc1. No auditor port exists.",
+  "corpus_manifest": "tests/fixtures/repair-corpus/manifest.json",
+  "reference_policy": "Freeze the original source, contract, harness, generated module and complete obligation map before review. Reject every missing, duplicate or extra declaration.",
+  "cases": [
+    {
+      "id": "reference-arg-free",
+      "original": {
+        "repository": "https://github.com/claudeyj/exverus",
+        "revision": "4e513a1c49e8ba0731a4e23b3b9fe4e20662cd8c",
+        "path": "cleaned-verusbench/Misc/unverified/arg_free.rs",
+        "blake3": "20356765d2e5dfa936f668ec44402beacbd410c7e2c3dfa8fb3b4c61caf36548"
+      },
+      "harness": {
+        "kind": "caller_owned_source_assertion",
+        "path": "cleaned-verusbench/Misc/unverified/arg_free.rs",
+        "line": 20,
+        "assertion": "assert(res == 25);",
+        "source_blake3": "20356765d2e5dfa936f668ec44402beacbd410c7e2c3dfa8fb3b4c61caf36548"
+      },
+      "contract": {
+        "preconditions": [],
+        "postconditions": ["The final source assertion needs res = 25."],
+        "termination": ["Both loops start at idx = 0 and stop at idx = 10. Each iteration adds one."],
+        "pre_post_state": ["res starts at 5. The first loop adds 10. The second loop adds 10."]
+      },
+      "reference": {
+        "kind": "authored_fixture_reference",
+        "path": "tests/fixtures/statement-audit/ArgFree.lean",
+        "declaration": "CompilerLab.ArgFree.finalAssertion",
+        "review_identity": "compiler-lab issue-4 implementation author",
+        "independent_review": false,
+        "sha256": "ef1357d77b1d87a6b0e5c614c615ec769d2bf0e028a6f20e3a8157a508ca7df9",
+        "trust": "The reference states each loop obligation. It does not prove that source execution supplies the loop contexts."
+      },
+      "generated": {
+        "module": "generated.candidate.choose_odd",
+        "checker_toolchain": "Lean 4.33",
+        "reference_kind": "regression_baseline",
+        "snapshot_module_sha256": "56a20f95329683957d8154f93e4ec023403e905d916898cd985b52a6637d2a9b",
+        "snapshot_manifest_sha256": "342cb01657a86beebbc05c427006c61332f1718d4abe714b08dd43d6373512df",
+        "candidate_blake3": "8c5b002aa5daa8835e7ac73c2b872944a7c26c63ade303fb8d621bbcdd24a8dd",
+        "candidate_sha256": "79c86450bceb84773d40107b88bed0d321deaabae54677502afd44c1be4489cb",
+        "obligation_map": [
+          {"name":"candidate.choose_odd.invariant_entry_0_0","statement_hash":"228a6ff77787ea5e","role":"first-loop-bound-entry","reference":"CompilerLab.ArgFree.firstBoundEntry"},
+          {"name":"candidate.choose_odd.invariant_entry_0_1","statement_hash":"7eeb28b3c2165d7b","role":"first-loop-state-entry","reference":"CompilerLab.ArgFree.firstStateEntry"},
+          {"name":"candidate.choose_odd.assert_0","statement_hash":"cda198ef751593f4","role":"first-loop-result-overflow","reference":"CompilerLab.ArgFree.firstValueRange"},
+          {"name":"candidate.choose_odd.assert_1","statement_hash":"bc4f0335b01f05d4","role":"first-loop-index-overflow","reference":"CompilerLab.ArgFree.firstIndexRange"},
+          {"name":"candidate.choose_odd.invariant_preserve_0_0","statement_hash":"7bd30c3979090ab3","role":"first-loop-bound-preservation","reference":"CompilerLab.ArgFree.firstBoundPreservation"},
+          {"name":"candidate.choose_odd.invariant_preserve_0_1","statement_hash":"821321ca37f50982","role":"first-loop-state-preservation","reference":"CompilerLab.ArgFree.firstStatePreservation"},
+          {"name":"candidate.choose_odd.assert_0_decreases","statement_hash":"0e5ab1827002e6a8","role":"first-loop-termination","reference":"CompilerLab.ArgFree.firstTermination"},
+          {"name":"candidate.choose_odd.invariant_entry_1_0","statement_hash":"a6a317241769f2d6","role":"second-loop-bound-entry","reference":"CompilerLab.ArgFree.secondBoundEntry"},
+          {"name":"candidate.choose_odd.invariant_entry_1_1","statement_hash":"625417255b1662db","role":"second-loop-state-entry","reference":"CompilerLab.ArgFree.secondStateEntry"},
+          {"name":"candidate.choose_odd.assert_2","statement_hash":"c3c1bbdee57a435f","role":"second-loop-result-overflow","reference":"CompilerLab.ArgFree.secondValueRange"},
+          {"name":"candidate.choose_odd.assert_3","statement_hash":"bf110279dcc6285e","role":"second-loop-index-overflow","reference":"CompilerLab.ArgFree.secondIndexRange"},
+          {"name":"candidate.choose_odd.invariant_preserve_1_0","statement_hash":"c130af6f23144d92","role":"second-loop-bound-preservation","reference":"CompilerLab.ArgFree.secondBoundPreservation"},
+          {"name":"candidate.choose_odd.invariant_preserve_1_1","statement_hash":"8f05b4eb1be752fb","role":"second-loop-state-preservation","reference":"CompilerLab.ArgFree.secondStatePreservation"},
+          {"name":"candidate.choose_odd.assert_1_decreases","statement_hash":"8ca08f51b135d6fd","role":"second-loop-termination","reference":"CompilerLab.ArgFree.secondTermination"},
+          {"name":"candidate.choose_odd.assert_4","statement_hash":"d749d80a93f5d699","role":"final-source-assertion","reference":"CompilerLab.ArgFree.finalAssertion"}
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1520 @@
+use super::super::{Outcome, Session};
+use super::model::{Adapter, BuildRequest, BuildResult, Setup};
+use crate::process::{ProcessOutput, ProcessStatus};
+use anyhow::{Context, Result, bail, ensure};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::fs::{self, File};
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const PINS: &str = include_str!("buck-bazel-pins.json");
+
+#[derive(Deserialize)]
+struct Targets {
+    build: Vec<String>,
+    test: Vec<String>,
+    binary: Vec<String>,
+}
+
+fn tool<'a>(setup: &'a Setup, name: &str) -> Result<&'a Path> {
+    let path = setup
+        .tools
+        .get(name)
+        .with_context(|| format!("Missing prerequisite: {name}"))?;
+    ensure!(path.is_file(), "Missing prerequisite: {}", path.display());
+    Ok(path)
+}
+
+fn write_json(path: &Path, value: &impl serde::Serialize) -> Result<()> {
+    fs::create_dir_all(path.parent().context("The evidence path has no parent")?)?;
+    fs::write(path, serde_json::to_vec_pretty(value)?)?;
+    Ok(())
+}
+
+fn copy_tree(source: &Path, destination: &Path) -> Result<()> {
+    fs::create_dir_all(destination)?;
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        let target = destination.join(entry.file_name());
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            copy_tree(&entry.path(), &target)?;
+        } else if kind.is_file() {
+            let same = target.is_file()
+                && entry.metadata()?.len() == fs::metadata(&target)?.len()
+                && super::super::hash_file(&entry.path())? == super::super::hash_file(&target)?;
+            if !same {
+                fs::copy(entry.path(), target)?;
+            }
+        } else if kind.is_symlink() {
+            #[cfg(unix)]
+            {
+                let link = fs::read_link(entry.path())?;
+                if fs::symlink_metadata(&target).is_ok() {
+                    fs::remove_file(&target)?;
+                }
+                std::os::unix::fs::symlink(link, target)?;
+            }
+            #[cfg(not(unix))]
+            bail!("Native build adapters need a Unix host");
+        }
+    }
+    Ok(())
+}
+
+fn collect_manifests(
+    root: &Path,
+    directory: &Path,
+    files: &mut BTreeMap<PathBuf, String>,
+) -> Result<()> {
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() {
+            if [".git", ".tools", "target", "buck-out", "vendor"]
+                .iter()
+                .any(|n| entry.file_name() == *n)
+                || entry.file_name().to_string_lossy().starts_with("bazel-")
+            {
+                continue;
+            }
+            collect_manifests(root, &entry.path(), files)?;
+        } else if entry.file_type()?.is_file()
+            && (entry.file_name() == "Cargo.toml" || entry.path() == root.join("Cargo.lock"))
+        {
+            files.insert(
+                entry.path().strip_prefix(root)?.to_owned(),
+                blake3::hash(&fs::read(entry.path())?).to_hex().to_string(),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn graph_identity(setup: &Setup, request: &BuildRequest) -> Result<Value> {
+    let mut files = BTreeMap::new();
+    collect_manifests(&request.source, &request.source, &mut files)?;
+    Ok(
+        json!({"schema": 1, "files": files, "pins": blake3::hash(PINS.as_bytes()).to_hex().to_string(),
+        "compiler": setup.identities.get("buck-bazel-rustc"), "toolchain": setup.toolchain,
+        "target": request.target, "profile": request.profile, "features": request.features, "adapter": request.adapter}),
+    )
+}
+
+fn cache_root(setup: &Setup, request: &BuildRequest) -> Result<PathBuf> {
+    let key = blake3::hash(&serde_json::to_vec(&graph_identity(setup, request)?)?)
+        .to_hex()
+        .to_string();
+    Ok(setup
+        .root
+        .join("prefetch")
+        .join(request.adapter.name())
+        .join(key))
+}
+
+fn command(
+    setup: &Setup,
+    request: &BuildRequest,
+    program: &Path,
+    offline: bool,
+) -> Result<Command> {
+    let mut command = if offline {
+        let isolation = tool(setup, "buck-bazel-network-isolation")?;
+        let mut command = Command::new(isolation);
+        if cfg!(target_os = "linux") {
+            command.args(["--user", "--map-root-user", "--net", "--"]);
+        } else if cfg!(target_os = "macos") {
+            command.args([
+                "-p",
+                "(version 1)(allow default)(deny network*)(allow network* (local unix-socket))",
+            ]);
+        } else {
+            bail!("Native build adapters support Linux and Darwin only");
+        }
+        command.arg(program);
+        command
+    } else {
+        Command::new(program)
+    };
+    let home = request.state.join("home");
+    fs::create_dir_all(&home)?;
+    let mut paths = vec![setup.toolchain.join("bin")];
+    if let Some(path) = std::env::var_os("PATH") {
+        paths.extend(std::env::split_paths(&path));
+    }
+    command
+        .env_clear()
+        .env("PATH", std::env::join_paths(paths)?)
+        .env("HOME", home)
+        .env("LANG", "C.UTF-8")
+        .env("USER", "compiler-lab")
+        .env("TMPDIR", request.state.join("tmp"))
+        .env("CARGO_HOME", &setup.cargo_home)
+        .env("CARGO_NET_OFFLINE", if offline { "true" } else { "false" })
+        .env("RUSTC", setup.toolchain.join("bin/rustc"))
+        .env("RUSTDOC", setup.toolchain.join("bin/rustdoc"));
+    if let Some(value) = std::env::var_os("SDKROOT") {
+        command.env("SDKROOT", value);
+    }
+    if let Some(value) = std::env::var_os("DEVELOPER_DIR") {
+        command.env("DEVELOPER_DIR", value);
+    }
+    fs::create_dir_all(request.state.join("tmp"))?;
+    Ok(command)
+}
+
+fn successful(output: &ProcessOutput, phase: &str) -> Result<()> {
+    ensure!(
+        output.status == ProcessStatus::Success,
+        "{phase} failed: {:?}: {}",
+        output.status,
+        output.stderr
+    );
+    Ok(())
+}
+
+fn failed(output: &ProcessOutput, phase: &str, native_report: Value) -> BuildResult {
+    let outcome = match output.status {
+        ProcessStatus::Success => Outcome::Unverified,
+        ProcessStatus::Failure => Outcome::Fail,
+        ProcessStatus::Timeout => Outcome::Timeout,
+        ProcessStatus::StorageLimit => Outcome::StorageLimit,
+    };
+    BuildResult {
+        outcome,
+        products: vec![],
+        tests_passed: false,
+        native_report,
+        reuse: json!({"granularity": "unverified", "phase": phase}),
+        detail: format!("{phase}: {:?}", output.status),
+    }
+}
+
+const COMPILE_CONTROL_MARKER: &str = "compiler-lab controlled compilation failure";
+const TIMEOUT_CONTROL_MARKER: &str = "compiler-lab:timeout-control-entered";
+
+fn timeout_token(request: &BuildRequest) -> String {
+    blake3::hash(request.evidence.as_os_str().as_encoded_bytes())
+        .to_hex()
+        .to_string()
+}
+
+fn timeout_receipt(directory: &Path, token: &str) -> Result<Option<PathBuf>> {
+    for entry in fs::read_dir(directory)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            if let Some(path) = timeout_receipt(&entry.path(), token)? {
+                return Ok(Some(path));
+            }
+        } else if kind.is_file()
+            && entry.file_name() == "compiler-lab-timeout-entered"
+            && entry.metadata()?.len() <= 4096
+        {
+            let contents = fs::read_to_string(entry.path())?;
+            if contents.contains(TIMEOUT_CONTROL_MARKER) && contents.contains(token) {
+                return Ok(Some(entry.path()));
+            }
+        }
+    }
+    Ok(None)
+}
+
+fn arm_timeout_control(request: &BuildRequest, work: &Path) -> Result<()> {
+    if request.control.as_deref() != Some("timeout") {
+        return Ok(());
+    }
+    let script = work.join("consumer/build.rs");
+    let original = fs::read_to_string(&script)?;
+    ensure!(
+        original.matches("fn main() {").count() == 1 && original.contains("std::thread::sleep"),
+        "The timeout control does not contain the declared build-script sleep"
+    );
+    let receipt = format!("{TIMEOUT_CONTROL_MARKER}\n{}\n", timeout_token(request));
+    let receipt_literal = serde_json::to_string(&receipt)?;
+    let instrumented = original.replacen("fn main() {", &format!(
+        "fn main() {{ std::fs::write(std::path::PathBuf::from(std::env::var_os(\"OUT_DIR\").expect(\"native build-script OUT_DIR\")).join(\"compiler-lab-timeout-entered\"), {receipt_literal}).expect(\"write native timeout receipt\");"), 1);
+    fs::write(&script, &instrumented)?;
+    fs::create_dir_all(request.evidence.join("control-inputs"))?;
+    fs::write(
+        request.evidence.join("control-inputs/timeout-build.rs"),
+        &instrumented,
+    )?;
+    write_json(
+        &request
+            .evidence
+            .join("control-inputs/timeout-instrumentation.json"),
+        &json!({
+            "original_blake3": blake3::hash(original.as_bytes()).to_hex().to_string(),
+            "instrumented_blake3": blake3::hash(instrumented.as_bytes()).to_hex().to_string(),
+            "receipt_marker": TIMEOUT_CONTROL_MARKER, "receipt_token": timeout_token(request),
+            "write_location": "native build-script OUT_DIR/ compiler-lab-timeout-entered"
+        }),
+    )
+}
+
+fn control_match(
+    control: &str,
+    phase: &str,
+    status: &ProcessStatus,
+    diagnostics: &str,
+    stale_marker: Option<&str>,
+    timeout_observed: bool,
+) -> (&'static str, &'static str, bool) {
+    match control {
+        "compile-failure" => (
+            "build",
+            "compile-error",
+            phase == "build"
+                && *status == ProcessStatus::Failure
+                && diagnostics.contains(COMPILE_CONTROL_MARKER),
+        ),
+        "invalid-dependency" => (
+            "dependency-validation",
+            "dependency-checksum",
+            matches!(
+                phase,
+                "generation" | "locked-input-check" | "reindeer-buckify"
+            ) && *status == ProcessStatus::Failure
+                && diagnostics.contains("checksum")
+                && diagnostics.contains("itoa"),
+        ),
+        "stale-generation" => (
+            "generation",
+            "stale-input-identity",
+            phase == "build"
+                && *status == ProcessStatus::Failure
+                && stale_marker.is_some_and(|marker| diagnostics.contains(marker)),
+        ),
+        "timeout" => (
+            "build",
+            "build-script-timeout",
+            phase == "build"
+                && *status == ProcessStatus::Timeout
+                && (timeout_observed || diagnostics.contains(TIMEOUT_CONTROL_MARKER)),
+        ),
+        _ => ("unsupported", "unsupported", false),
+    }
+}
+
+fn failed_request(
+    request: &BuildRequest,
+    output: &ProcessOutput,
+    phase: &str,
+    native_report: Value,
+) -> Result<BuildResult> {
+    let mut result = failed(output, phase, native_report);
+    let Some(control) = request.control.as_deref() else {
+        return Ok(result);
+    };
+    fs::create_dir_all(&request.evidence)?;
+    let native_diagnostics = result
+        .native_report
+        .get("report")
+        .filter(|value| !value.is_null())
+        .map(Value::to_string)
+        .unwrap_or_default();
+    let diagnostics = format!(
+        "{}\n{}\n{}",
+        output.stdout, output.stderr, native_diagnostics
+    );
+    let path = request.evidence.join(format!("{phase}-native-failure.txt"));
+    fs::write(&path, &diagnostics)?;
+    let stale_path = request.evidence.join("generated/lab-stale-generation.json");
+    let stale = if control == "stale-generation" && stale_path.is_file() {
+        Some(serde_json::from_slice::<Value>(&fs::read(stale_path)?)?)
+    } else {
+        None
+    };
+    let stale_marker = stale
+        .as_ref()
+        .and_then(|value| value["diagnostic_marker"].as_str());
+    let mut evidence = Vec::new();
+    let mut timeout_observed = false;
+    if control == "timeout" && phase == "build" && output.status == ProcessStatus::Timeout {
+        if let Some(receipt) = timeout_receipt(&request.state, &timeout_token(request))? {
+            let retained = request.evidence.join("native-timeout-receipt.txt");
+            fs::copy(&receipt, &retained)?;
+            write_json(
+                &request.evidence.join("native-timeout-receipt-origin.json"),
+                &json!({
+                    "native_path": receipt, "blake3": super::super::hash_file(&retained)?,
+                    "native_phase": "build-script-execution"
+                }),
+            )?;
+            evidence.push(json!({"path": retained, "excerpt": TIMEOUT_CONTROL_MARKER}));
+            timeout_observed = true;
+        }
+    }
+    let (intended_phase, cause, matched) = control_match(
+        control,
+        phase,
+        &output.status,
+        &diagnostics,
+        stale_marker,
+        timeout_observed,
+    );
+    let marker = match control {
+        "compile-failure" => COMPILE_CONTROL_MARKER,
+        "invalid-dependency" => "checksum",
+        "stale-generation" => stale_marker.unwrap_or(""),
+        "timeout" => TIMEOUT_CONTROL_MARKER,
+        _ => "",
+    };
+    if !marker.is_empty() && diagnostics.contains(marker) {
+        let excerpt = diagnostics
+            .lines()
+            .find(|line| line.contains(marker))
+            .unwrap_or(marker);
+        evidence.push(json!({"path": path, "excerpt": excerpt}));
+    }
+    result.native_report["control_evidence"] = json!({
+        "schema": 1, "control": control, "phase": intended_phase, "cause": cause,
+        "matched": matched,
+        "evidence": evidence
+    });
+    result.native_report["control_native_observation"] = json!({
+        "observed_command_phase": phase, "native_status": output.status
+    });
+    Ok(result)
+}
+
+fn stale_buck_inputs(text: &str, selected_version: &str) -> Result<(String, String, usize)> {
+    let previous = match selected_version {
+        "1.0.15" => "1.0.14",
+        "1.0.14" => "1.0.15",
+        _ => bail!("The stale-generation control does not support itoa {selected_version}"),
+    };
+    let selected = format!("itoa-{selected_version}");
+    let stale = format!("itoa-{previous}-stale-input");
+    let replacements = text.matches(&selected).count();
+    ensure!(
+        replacements > 0 && text.contains(&format!("vendor/{selected}/")),
+        "The generated Buck inputs do not reference the selected itoa {selected_version}"
+    );
+    let changed = text.replace(&selected, &stale);
+    ensure!(
+        changed != text && !changed.contains(&format!("vendor/{selected}/")),
+        "The stale-generation control did not change the selected itoa sources"
+    );
+    Ok((changed, stale, replacements))
+}
+
+fn prepare(
+    session: &mut Session,
+    setup: &Setup,
+    request: &BuildRequest,
+    work: &Path,
+    offline: bool,
+) -> Result<ProcessOutput> {
+    fs::create_dir_all(&request.evidence)?;
+    fs::create_dir_all(work)?;
+    super::corpus::copy_source(&request.source, work, &[session.root.as_path()])?;
+    if request.adapter == Adapter::Buck2 {
+        let prelude = setup
+            .sources
+            .get("buck2-prelude")
+            .context("Missing prerequisite: pinned Buck2 prelude")?;
+        copy_tree(prelude, &work.join("prelude"))?;
+    }
+    if offline && request.adapter == Adapter::Buck2 {
+        let cache = cache_root(setup, request)?;
+        if cache.join("inputs.json").is_file() {
+            copy_tree(&cache.join("project/vendor"), &work.join("vendor"))?;
+            fs::create_dir_all(work.join(".cargo"))?;
+            fs::copy(
+                cache.join("project/.cargo/config.toml"),
+                work.join(".cargo/config.toml"),
+            )?;
+        }
+    }
+    write_json(&request.evidence.join("request.json"), request)?;
+    write_json(&request.evidence.join("setup.json"), setup)?;
+    fs::write(request.evidence.join("pins.json"), PINS)?;
+    let mut metadata = command(setup, request, &setup.toolchain.join("bin/cargo"), offline)?;
+    metadata
+        .current_dir(work)
+        .args([
+            "metadata",
+            "--format-version=1",
+            "--locked",
+            "--filter-platform",
+        ])
+        .arg(&request.target);
+    if offline {
+        metadata.arg("--offline");
+    }
+    if !request.features.is_empty() {
+        metadata.arg("--features").arg(request.features.join(","));
+    }
+    let metadata_file = request.evidence.join("cargo-metadata.json");
+    let output = session.run_to_file(
+        "native-builder-cargo-metadata",
+        &mut metadata,
+        &metadata_file,
+    )?;
+    if output.status != ProcessStatus::Success {
+        return Ok(output);
+    }
+    let mut generator = command(setup, request, tool(setup, "buck-bazel-python")?, offline)?;
+    generator
+        .arg(tool(setup, "buck-bazel-generator")?)
+        .arg("generate")
+        .arg(request.evidence.join("setup.json"))
+        .arg(request.evidence.join("request.json"))
+        .arg(&metadata_file)
+        .arg(work);
+    session.run("native-builder-generate", &mut generator)
+}
+
+fn reindeer(setup: &Setup, request: &BuildRequest, work: &Path, offline: bool) -> Result<Command> {
+    let mut cmd = command(setup, request, tool(setup, "reindeer")?, offline)?;
+    cmd.current_dir(work)
+        .arg("--config")
+        .arg(work.join("reindeer.toml"))
+        .arg("--cargo-options=--locked");
+    if offline {
+        cmd.arg("--cargo-options=--offline");
+    }
+    Ok(cmd)
+}
+
+fn bazel(setup: &Setup, request: &BuildRequest, work: &Path, offline: bool) -> Result<Command> {
+    let mut cmd = command(setup, request, tool(setup, "bazel")?, offline)?;
+    cmd.current_dir(work)
+        .arg("--batch")
+        .arg("--ignore_all_rc_files")
+        .arg(format!(
+            "--output_user_root={}",
+            request.state.join("bazel-user").display()
+        ))
+        .arg(format!(
+            "--output_base={}",
+            request.state.join("bazel-output").display()
+        ))
+        .env(
+            "CARGO_BAZEL_GENERATOR_URL",
+            format!("file://{}", tool(setup, "cargo-bazel")?.display()),
+        )
+        .env(
+            "CARGO_BAZEL_GENERATOR_SHA256",
+            setup
+                .identities
+                .get("cargo-bazel")
+                .context("The cargo-bazel hash is absent")?,
+        )
+        .env("CARGO_BAZEL_ISOLATED", "false")
+        .env("CARGO_BAZEL_REPIN", if offline { "false" } else { "true" });
+    Ok(cmd)
+}
+
+fn bazel_options(cmd: &mut Command, request: &BuildRequest, cache: &Path, offline: bool) {
+    cmd.arg(format!(
+        "--repository_cache={}",
+        cache.join("repository-cache").display()
+    ))
+    .arg(format!(
+        "--vendor_dir={}",
+        request.state.join("bazel-vendor").display()
+    ))
+    .arg("--remote_cache=")
+    .arg("--remote_executor=")
+    .arg("--noremote_accept_cached")
+    .arg("--noremote_upload_local_results")
+    .arg("--experimental_repository_downloader_retries=0")
+    .arg("--jobs=2")
+    .arg("--local_resources=cpu=2")
+    .arg(format!(
+        "--compilation_mode={}",
+        if request.profile == "release" {
+            "opt"
+        } else {
+            "dbg"
+        }
+    ));
+    if offline {
+        cmd.arg("--repository_disable_download").arg(
+            if request.control.as_deref() == Some("stale-generation") {
+                "--lockfile_mode=update"
+            } else {
+                "--lockfile_mode=error"
+            },
+        );
+    }
+}
+
+fn buck(setup: &Setup, request: &BuildRequest, work: &Path, offline: bool) -> Result<Command> {
+    let mut cmd = command(setup, request, tool(setup, "buck2")?, offline)?;
+    cmd.current_dir(work)
+        .arg("--no-buckd")
+        .arg("--isolation-dir=compiler-lab");
+    Ok(cmd)
+}
+
+fn preserve_generated(work: &Path, evidence: &Path) -> Result<()> {
+    let output = evidence.join("generated");
+    fs::create_dir_all(&output)?;
+    for entry in fs::read_dir(work)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if entry.file_type()?.is_file()
+            && (name.to_string_lossy().starts_with("lab-")
+                || [
+                    "BUCK",
+                    ".buckconfig",
+                    ".buckroot",
+                    "reindeer.toml",
+                    "MODULE.bazel",
+                    "MODULE.bazel.lock",
+                    "Cargo.toml",
+                    "Cargo.lock",
+                    "cargo-bazel-lock.json",
+                    "stale-cargo-bazel-lock.json",
+                    "rust-toolchain.BUILD.bazel",
+                    "BUILD.bazel",
+                ]
+                .iter()
+                .any(|n| name == *n))
+        {
+            fs::copy(entry.path(), output.join(name))?;
+        }
+    }
+    for name in ["toolchains", "fixups"] {
+        if work.join(name).is_dir() {
+            copy_tree(&work.join(name), &output.join(name))?;
+        }
+    }
+    for name in ["consumer", "answer"] {
+        for file in ["BUILD.bazel", "Cargo.toml", "Cargo.lock"] {
+            if work.join(name).join(file).is_file() {
+                fs::create_dir_all(output.join(name))?;
+                fs::copy(work.join(name).join(file), output.join(name).join(file))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Result<()> {
+    ensure!(
+        matches!(request.adapter, Adapter::Buck2 | Adapter::Bazel),
+        "The adapter is not Buck2 or Bazel"
+    );
+    ensure!(
+        !request.offline,
+        "Prefetch must explicitly permit network access"
+    );
+    ensure!(
+        request.target == setup.target,
+        "The native builder target differs from setup"
+    );
+    ensure!(
+        matches!(request.profile.as_str(), "dev" | "debug" | "release"),
+        "Unsupported native builder profile"
+    );
+    let cache = cache_root(setup, request)?;
+    let work = cache.join("project");
+    let output = prepare(session, setup, request, &work, false)?;
+    successful(&output, "Native build-file generation")?;
+    match request.adapter {
+        Adapter::Buck2 => {
+            let mut vendor = reindeer(setup, request, &work, false)?;
+            vendor.args(["vendor", "--locked"]);
+            successful(
+                &session.run("buck2-reindeer-vendor", &mut vendor)?,
+                "Reindeer vendor",
+            )?;
+            let mut generate = reindeer(setup, request, &work, false)?;
+            generate.arg("buckify");
+            successful(
+                &session.run("buck2-reindeer-buckify", &mut generate)?,
+                "Reindeer buckify",
+            )?;
+        }
+        Adapter::Bazel => {
+            let mut vendor = bazel(setup, request, &work, false)?;
+            vendor
+                .arg("vendor")
+                .arg(format!("--vendor_dir={}", cache.join("vendor").display()))
+                .arg(format!(
+                    "--repository_cache={}",
+                    cache.join("repository-cache").display()
+                ))
+                .arg("//...");
+            successful(&session.run("bazel-vendor", &mut vendor)?, "Bazel vendor")?;
+            let mut frozen = bazel(setup, request, &work, false)?;
+            frozen
+                .env("CARGO_BAZEL_REPIN", "false")
+                .arg("vendor")
+                .arg(format!("--vendor_dir={}", cache.join("vendor").display()))
+                .arg(format!(
+                    "--repository_cache={}",
+                    cache.join("repository-cache").display()
+                ))
+                .arg("//...");
+            successful(
+                &session.run("bazel-freeze-module-lock", &mut frozen)?,
+                "Bazel module lock",
+            )?;
+            ensure!(
+                work.join("MODULE.bazel.lock").is_file(),
+                "Bazel did not preserve its module lockfile"
+            );
+            ensure!(
+                !fs::read(work.join("cargo-bazel-lock.json"))?.is_empty(),
+                "Crate Universe did not generate its lockfile"
+            );
+        }
+        _ => unreachable!(),
+    }
+    preserve_generated(&work, &request.evidence)?;
+    write_json(&cache.join("inputs.json"), &graph_identity(setup, request)?)?;
+    write_json(
+        &request.evidence.join("prefetch.json"),
+        &json!({"cache": cache, "network": "explicit prefetch", "compiler": setup.toolchain}),
+    )?;
+    Ok(())
+}
+
+pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Result<BuildResult> {
+    ensure!(
+        request.offline,
+        "Native validation must disable network access"
+    );
+    if !matches!(request.adapter, Adapter::Buck2 | Adapter::Bazel) {
+        bail!("The adapter is not Buck2 or Bazel");
+    }
+    if request.target != setup.target
+        || !matches!(request.profile.as_str(), "dev" | "debug" | "release")
+    {
+        return Ok(BuildResult {
+            outcome: Outcome::Unsupported,
+            products: vec![],
+            tests_passed: false,
+            native_report: json!({}),
+            reuse: json!({}),
+            detail: "The native target or profile is unsupported".into(),
+        });
+    }
+    let mut prerequisites = vec![
+        "buck-bazel-python",
+        "buck-bazel-generator",
+        "buck-bazel-network-isolation",
+        request.adapter.name(),
+    ];
+    prerequisites.push(if request.adapter == Adapter::Buck2 {
+        "reindeer"
+    } else {
+        "cargo-bazel"
+    });
+    if request.adapter == Adapter::Buck2
+        && !setup
+            .sources
+            .get("buck2-prelude")
+            .is_some_and(|path| path.is_dir())
+    {
+        return Ok(BuildResult {
+            outcome: Outcome::Unavailable,
+            products: vec![],
+            tests_passed: false,
+            native_report: json!({}),
+            reuse: json!({}),
+            detail: "The pinned Buck2 prelude is absent".into(),
+        });
+    }
+    for name in prerequisites {
+        if let Err(error) = tool(setup, name) {
+            return Ok(BuildResult {
+                outcome: Outcome::Unavailable,
+                products: vec![],
+                tests_passed: false,
+                native_report: json!({}),
+                reuse: json!({}),
+                detail: error.to_string(),
+            });
+        }
+    }
+    if let Some(control) = request.control.as_deref() {
+        ensure!(
+            [
+                "compile-failure",
+                "invalid-dependency",
+                "stale-generation",
+                "timeout"
+            ]
+            .contains(&control),
+            "Unsupported native builder control: {control}"
+        );
+    }
+    fs::create_dir_all(&request.state)?;
+    let mut isolation = command(setup, request, tool(setup, "buck-bazel-python")?, true)?;
+    isolation.args(["-c", "pass"]);
+    let isolation = session.run("native-builder-network-isolation", &mut isolation)?;
+    if isolation.status != ProcessStatus::Success {
+        return Ok(BuildResult {
+            outcome: Outcome::Unavailable,
+            products: vec![],
+            tests_passed: false,
+            native_report: json!({"network_isolation": isolation}),
+            reuse: json!({}),
+            detail: "The host cannot apply the required network policy".into(),
+        });
+    }
+    let work = request.state.join("project");
+    let output = prepare(session, setup, request, &work, true)?;
+    if output.status != ProcessStatus::Success {
+        return failed_request(
+            request,
+            &output,
+            "generation",
+            json!({"phase": "generation"}),
+        );
+    }
+    // Cargo checks the immutable package checksums. It does not compile products.
+    let mut verify = command(setup, request, &setup.toolchain.join("bin/cargo"), true)?;
+    verify
+        .current_dir(&work)
+        .args(["vendor", "--locked", "--offline"])
+        .arg(request.state.join("checksum-inputs"));
+    let output = session.run("native-builder-locked-input-check", &mut verify)?;
+    if output.status != ProcessStatus::Success {
+        return failed_request(
+            request,
+            &output,
+            "locked-input-check",
+            json!({"phase": "cargo vendor checksum verification"}),
+        );
+    }
+    let cache = cache_root(setup, request)?;
+    if !cache.join("inputs.json").is_file() {
+        return Ok(BuildResult {
+            outcome: Outcome::Unavailable,
+            products: vec![],
+            tests_passed: false,
+            native_report: json!({"cache": cache}),
+            reuse: json!({}),
+            detail: "Prefetch is absent for this dependency graph and compiler".into(),
+        });
+    }
+    let expected = graph_identity(setup, request)?;
+    let recorded: Value = serde_json::from_slice(&fs::read(cache.join("inputs.json"))?)?;
+    ensure!(
+        recorded == expected,
+        "The prefetched graph identity does not match the request"
+    );
+    match request.adapter {
+        Adapter::Buck2 => {
+            let mut generate = reindeer(setup, request, &work, true)?;
+            generate.arg("buckify");
+            let output = session.run("buck2-reindeer-buckify", &mut generate)?;
+            if output.status != ProcessStatus::Success {
+                return failed_request(request, &output, "reindeer-buckify", json!({}));
+            }
+        }
+        Adapter::Bazel => {
+            for name in ["MODULE.bazel.lock", "cargo-bazel-lock.json"] {
+                fs::copy(cache.join("project").join(name), work.join(name))?;
+            }
+            copy_tree(&cache.join("vendor"), &request.state.join("bazel-vendor"))?;
+        }
+        _ => unreachable!(),
+    }
+    if request.control.as_deref() == Some("stale-generation") {
+        // Preserve stale generated inputs, then ask the pinned builder to reject them.
+        // The package sources and Cargo lockfile remain unchanged.
+        match request.adapter {
+            Adapter::Buck2 => {
+                let path = work.join("BUCK");
+                let text = fs::read_to_string(&path)?;
+                let lock: toml::Value =
+                    toml::from_str(&fs::read_to_string(request.source.join("Cargo.lock"))?)?;
+                let selected = lock["package"]
+                    .as_array()
+                    .context("The Cargo lockfile has no package list")?
+                    .iter()
+                    .find(|package| package["name"].as_str() == Some("itoa"))
+                    .and_then(|package| package["version"].as_str())
+                    .context("The Cargo lockfile does not select itoa")?;
+                let (changed, marker, replacements) = stale_buck_inputs(&text, selected)?;
+                fs::write(&path, &changed)?;
+                write_json(
+                    &work.join("lab-stale-generation.json"),
+                    &json!({
+                        "schema": 1, "file": path, "selected_version": selected, "diagnostic_marker": marker,
+                        "replacements": replacements, "original_blake3": blake3::hash(text.as_bytes()).to_hex().to_string(),
+                        "stale_blake3": blake3::hash(changed.as_bytes()).to_hex().to_string()
+                    }),
+                )?;
+            }
+            Adapter::Bazel => {
+                let path = work.join("cargo-bazel-lock.json");
+                let mut stale: Value = serde_json::from_slice(&fs::read(&path)?)?;
+                let original = stale["checksum"]
+                    .as_str()
+                    .context("The Crate Universe lockfile checksum is absent")?
+                    .to_owned();
+                let invalid = "0".repeat(64);
+                ensure!(
+                    original != invalid,
+                    "The Crate Universe lockfile already has the stale control checksum"
+                );
+                stale["checksum"] = json!(invalid);
+                write_json(&path, &stale)?;
+                write_json(
+                    &work.join("lab-stale-generation.json"),
+                    &json!({
+                        "schema": 1, "file": path, "field": "checksum", "original": original,
+                        "stale": invalid, "diagnostic_marker": "out of date"
+                    }),
+                )?;
+            }
+            _ => unreachable!(),
+        }
+    }
+    arm_timeout_control(request, &work)?;
+    preserve_generated(&work, &request.evidence)?;
+    write_json(
+        &request.evidence.join("effective-settings.json"),
+        &json!({
+            "compiler": setup.toolchain, "target": request.target, "profile": request.profile, "features": request.features,
+            "network": "disabled by host network isolation", "remote_cache": false, "remote_execution": false,
+            "state": request.state, "prefetch": cache, "fresh": request.fresh,
+            "timeout_control_receipt": request.control.as_deref() == Some("timeout"),
+            "module_lockfile_mode": if request.adapter == Adapter::Bazel && request.control.as_deref() == Some("stale-generation") { "update for native stale-digest evaluation" } else { "error" },
+            "manifest_override": if request.adapter == Adapter::Buck2 { "Dev dependencies become normal dependencies only in the generated manifest. Reindeer needs this test dependency closure" } else { "none" },
+            "daemon": if request.adapter == Adapter::Buck2 { "private in-process Buck daemon" } else { "private Bazel batch process" },
+            "sandbox": if cfg!(target_os="linux") { "user and network namespaces" } else { "Darwin Seatbelt network policy" }
+        }),
+    )?;
+    let targets: Targets = serde_json::from_slice(&fs::read(work.join("lab-targets.json"))?)?;
+    ensure!(
+        !targets.binary.is_empty() && !targets.test.is_empty() && !targets.build.is_empty(),
+        "The generated native target set is empty"
+    );
+    match request.adapter {
+        Adapter::Buck2 => build_buck(session, setup, request, &work, &targets),
+        Adapter::Bazel => build_bazel(session, setup, request, &work, &cache, &targets),
+        _ => unreachable!(),
+    }
+}
+
+fn buck_report(path: &Path, targets: &[String]) -> Result<Value> {
+    let report: Value = serde_json::from_slice(&fs::read(path)?)?;
+    ensure!(
+        report["success"].as_bool() == Some(true),
+        "The Buck build report does not declare success"
+    );
+    ensure!(
+        report["trace_id"].as_str().is_some() && report["project_root"].as_str().is_some(),
+        "Unsupported Buck build report format"
+    );
+    let results = report["results"]
+        .as_object()
+        .context("The Buck report has no results map")?;
+    for target in targets {
+        let label = format!("root{target}");
+        let entry = results
+            .get(&label)
+            .with_context(|| format!("The Buck report omits target {label}"))?;
+        ensure!(
+            entry["success"].as_str() == Some("SUCCESS"),
+            "The Buck target did not succeed: {label}"
+        );
+        let configured = entry["configured"]
+            .as_object()
+            .context("Unsupported Buck configured report")?;
+        ensure!(
+            !configured.is_empty(),
+            "The Buck target has no configuration"
+        );
+        for configuration in configured.values() {
+            ensure!(
+                configuration["success"].as_str() == Some("SUCCESS"),
+                "The Buck configuration did not succeed"
+            );
+        }
+    }
+    Ok(report)
+}
+
+fn buck_test_results(value: &Value, passed: &mut Vec<Value>) -> Result<()> {
+    match value {
+        Value::Object(map) => {
+            if let Some(result) = map.get("test_result").or_else(|| map.get("TestResult")) {
+                match result["status"].as_str() {
+                    Some("PASS") => passed.push(result.clone()),
+                    Some("LISTING_SUCCESS") => {}
+                    Some(other) => bail!("The Buck test result is not PASS: {other}"),
+                    None if result["status"].as_u64() == Some(1) => passed.push(result.clone()),
+                    None if result["status"].as_u64() == Some(9) => {}
+                    None => bail!("Unsupported Buck test result format"),
+                }
+            }
+            for child in map.values() {
+                buck_test_results(child, passed)?;
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                buck_test_results(child, passed)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn build_buck(
+    session: &mut Session,
+    setup: &Setup,
+    request: &BuildRequest,
+    work: &Path,
+    targets: &Targets,
+) -> Result<BuildResult> {
+    let mut reports = Vec::new();
+    let mut products = Vec::new();
+    let mut local_compiler_execution = false;
+    let mut passed = Vec::new();
+    for (phase, labels) in [("build", &targets.build), ("test", &targets.test)] {
+        let report_path = request.evidence.join(format!("{phase}-report.json"));
+        let event_path = request.evidence.join(format!("{phase}-events.pb"));
+        let mut cmd = buck(setup, request, work, true)?;
+        cmd.arg(phase)
+            .args(labels)
+            .arg("--local-only")
+            .arg("--no-remote-cache")
+            .arg("--num-threads=2")
+            .arg("--build-report")
+            .arg(&report_path)
+            .arg("--event-log")
+            .arg(&event_path);
+        if phase == "build" {
+            cmd.arg("--show-full-json-output");
+        }
+        let output = session.run(&format!("buck2-{phase}"), &mut cmd)?;
+        if output.status != ProcessStatus::Success {
+            let native = fs::read(&report_path)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+            return failed_request(
+                request,
+                &output,
+                phase,
+                json!({"report": native, "events": event_path}),
+            );
+        }
+        let report = buck_report(&report_path, labels)?;
+        if phase == "build" {
+            let outputs: BTreeMap<String, String> =
+                serde_json::from_str(&output.stdout).context("Unsupported Buck output map")?;
+            for label in &targets.binary {
+                let path = outputs
+                    .get(&format!("root{label}"))
+                    .context("The Buck output map omits a binary target")?;
+                let path = PathBuf::from(path);
+                ensure!(
+                    path.is_file() && path.starts_with(work.join("buck-out")),
+                    "The Buck product is outside private output state"
+                );
+                products.push(path);
+            }
+        }
+        let action_path = request.evidence.join(format!("{phase}-what-ran.tsv"));
+        let mut actions = buck(setup, request, work, true)?;
+        actions
+            .args([
+                "log",
+                "what-ran",
+                "--format=tabulated",
+                "--skip-cache-hits",
+                "--skip-remote-executions",
+            ])
+            .arg(&event_path);
+        successful(
+            &session.run_to_file("buck2-local-actions", &mut actions, &action_path)?,
+            "Buck local action log",
+        )?;
+        for line in BufReader::new(File::open(&action_path)?).lines() {
+            let line = line?;
+            let fields: Vec<_> = line.splitn(4, '\t').collect();
+            if fields.len() == 4 && fields[2] == "local" && fields[3].contains("rustc") {
+                local_compiler_execution = true;
+            }
+        }
+        if phase == "test" {
+            let events_json = request.evidence.join("test-events.jsonl");
+            let mut show = buck(setup, request, work, true)?;
+            show.args(["log", "show"]).arg(&event_path);
+            successful(
+                &session.run_to_file("buck2-test-events", &mut show, &events_json)?,
+                "Buck test events",
+            )?;
+            for value in
+                serde_json::Deserializer::from_reader(File::open(events_json)?).into_iter::<Value>()
+            {
+                buck_test_results(&value?, &mut passed)?;
+            }
+        }
+        reports.push(report);
+    }
+    ensure!(
+        passed.len() >= targets.test.len(),
+        "The Buck event log does not prove every requested test target"
+    );
+    for label in &targets.test {
+        let name = label
+            .rsplit(':')
+            .next()
+            .context("The Buck test label is invalid")?;
+        ensure!(
+            passed
+                .iter()
+                .any(|result| result.to_string().contains(name)),
+            "The Buck event log omits test {label}"
+        );
+    }
+    let cold = request.fresh || request.revision == "cold";
+    let outcome = if cold && !local_compiler_execution {
+        Outcome::Unverified
+    } else {
+        Outcome::Pass
+    };
+    let metrics: Vec<_> = reports
+        .iter()
+        .filter_map(|report| report.get("build_metrics"))
+        .collect();
+    Ok(BuildResult { outcome, products, tests_passed: true,
+        native_report: json!({"format": "buck2-build-report", "reports": reports, "test_results": passed, "local_compiler_execution": local_compiler_execution}),
+        reuse: json!({"granularity": "Buck action graph and on-disk artifacts", "daemon_memory_reused": false, "local_compiler_execution": local_compiler_execution, "native_metrics": metrics}),
+        detail: "Pinned Buck Rust targets and test events. The common campaign checks all executable products".into() })
+}
+
+fn bep(path: &Path, test_targets: &[String]) -> Result<Value> {
+    let mut finished = false;
+    let mut summaries = BTreeMap::new();
+    let mut count = 0_u64;
+    let mut metrics = Value::Null;
+    for line in BufReader::new(File::open(path)?).lines() {
+        let event: Value = serde_json::from_str(&line?)?;
+        ensure!(
+            event["id"].is_object(),
+            "Unsupported Bazel BEP event format"
+        );
+        if let Some(result) = event.get("finished") {
+            ensure!(
+                result["exitCode"]["code"].as_i64() == Some(0),
+                "The Bazel BEP reports a failed build"
+            );
+            finished = true;
+        }
+        if let Some(native) = event.get("buildMetrics") {
+            metrics = native.clone();
+        }
+        if let Some(summary) = event.get("testSummary") {
+            let label = event["id"]["testSummary"]["label"]
+                .as_str()
+                .context("The Bazel test summary has no target label")?;
+            ensure!(
+                summary["overallStatus"].as_str() == Some("PASSED"),
+                "The Bazel test did not pass: {label}"
+            );
+            let runs = summary["totalRunCount"].as_u64().or_else(|| {
+                summary["totalRunCount"]
+                    .as_str()
+                    .and_then(|s| s.parse().ok())
+            });
+            ensure!(
+                runs.is_some_and(|n| n > 0),
+                "The Bazel test summary has no actual test run"
+            );
+            summaries.insert(label.to_owned(), summary.clone());
+        }
+        count += 1;
+    }
+    ensure!(
+        finished,
+        "The Bazel BEP lacks a successful build-finished event"
+    );
+    for target in test_targets {
+        ensure!(
+            summaries.contains_key(target),
+            "The Bazel BEP omits test target {target}"
+        );
+    }
+    Ok(
+        json!({"format": "bazel-bep-json", "event_count": count, "test_summaries": summaries, "native_metrics": metrics}),
+    )
+}
+
+fn bazel_local_execution(path: &Path) -> Result<bool> {
+    let mut executed = false;
+    for entry in serde_json::Deserializer::from_reader(File::open(path)?).into_iter::<Value>() {
+        let entry = entry?;
+        let entries = match &entry {
+            Value::Array(values) => values.as_slice(),
+            _ => std::slice::from_ref(&entry),
+        };
+        for spawn in entries {
+            let args = spawn["commandArgs"]
+                .as_array()
+                .context("Unsupported Bazel execution log format")?;
+            let compiler = args
+                .iter()
+                .filter_map(Value::as_str)
+                .any(|s| s.ends_with("/rustc") || s == "rustc");
+            let runner = spawn["runner"]
+                .as_str()
+                .context("The Bazel execution log has no runner")?;
+            if compiler
+                && matches!(
+                    runner,
+                    "linux-sandbox"
+                        | "darwin-sandbox"
+                        | "processwrapper-sandbox"
+                        | "local"
+                        | "standalone"
+                )
+                && spawn["cacheHit"].as_bool() != Some(true)
+                && spawn["exitCode"].as_i64().unwrap_or(0) == 0
+            {
+                executed = true;
+            }
+        }
+    }
+    Ok(executed)
+}
+
+fn build_bazel(
+    session: &mut Session,
+    setup: &Setup,
+    request: &BuildRequest,
+    work: &Path,
+    cache: &Path,
+    targets: &Targets,
+) -> Result<BuildResult> {
+    let mut reports = Vec::new();
+    let mut executed = false;
+    for (phase, labels) in [("build", &targets.build), ("test", &targets.test)] {
+        let report_path = request.evidence.join(format!("{phase}.bep.jsonl"));
+        let actions_path = request.evidence.join(format!("{phase}.execution.json"));
+        let mut cmd = bazel(setup, request, work, true)?;
+        cmd.arg(phase);
+        bazel_options(&mut cmd, request, cache, true);
+        cmd.arg(format!("--build_event_json_file={}", report_path.display()))
+            .arg(format!(
+                "--execution_log_json_file={}",
+                actions_path.display()
+            ))
+            .arg("--execution_log_sort=false")
+            .arg("--test_output=all")
+            .arg("--nocache_test_results")
+            .args(labels);
+        if request.control.as_deref() == Some("timeout") {
+            cmd.arg("--sandbox_debug");
+        }
+        let output = session.run(&format!("bazel-{phase}"), &mut cmd)?;
+        if output.status != ProcessStatus::Success {
+            return failed_request(
+                request,
+                &output,
+                phase,
+                json!({"bep": report_path, "execution_log": actions_path}),
+            );
+        }
+        reports.push(bep(
+            &report_path,
+            if phase == "test" { &targets.test } else { &[] },
+        )?);
+        executed |= bazel_local_execution(&actions_path)?;
+    }
+    let mut products = Vec::new();
+    for target in &targets.binary {
+        let mut query = bazel(setup, request, work, true)?;
+        query.arg("cquery");
+        bazel_options(&mut query, request, cache, true);
+        query.arg(target).arg("--output=files");
+        let output = session.run("bazel-product-query", &mut query)?;
+        successful(&output, "Bazel product query")?;
+        for line in output.stdout.lines().filter(|s| !s.is_empty()) {
+            let path = work.join(line).canonicalize()?;
+            ensure!(
+                path.is_file() && path.starts_with(request.state.join("bazel-output")),
+                "The Bazel product is outside private output state"
+            );
+            products.push(path);
+        }
+    }
+    ensure!(
+        !products.is_empty(),
+        "Bazel did not return executable products"
+    );
+    let outcome = if (request.fresh || request.revision == "cold") && !executed {
+        Outcome::Unverified
+    } else {
+        Outcome::Pass
+    };
+    let metrics: Vec<_> = reports
+        .iter()
+        .filter_map(|report| report.get("native_metrics"))
+        .collect();
+    Ok(BuildResult { outcome, products, tests_passed: true,
+        native_report: json!({"reports": reports, "local_compiler_execution": executed}),
+        reuse: json!({"granularity": "Bazel action cache and output artifacts", "server_memory_reused": false, "local_compiler_execution": executed, "native_metrics": metrics}),
+        detail: "Pinned Bazel Rust targets, BEP, and native action logs. The common campaign checks all executable products".into() })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn buck_rejects_unknown_test_status() {
+        let mut passed = vec![];
+        assert!(
+            buck_test_results(&json!({"test_result": {"status": "UNKNOWN"}}), &mut passed).is_err()
+        );
+        assert!(passed.is_empty());
+    }
+
+    #[test]
+    fn buck_listing_is_not_a_test_pass() {
+        let mut passed = vec![];
+        buck_test_results(
+            &json!({"test_result": {"status": "LISTING_SUCCESS"}}),
+            &mut passed,
+        )
+        .unwrap();
+        assert!(passed.is_empty());
+    }
+
+    #[test]
+    fn malformed_bep_cannot_pass() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("bep.jsonl");
+        fs::write(&path, "{\"id\":{}}\n").unwrap();
+        assert!(bep(&path, &[]).is_err());
+        fs::write(&path, "not json\n").unwrap();
+        assert!(bep(&path, &[]).is_err());
+    }
+
+    #[test]
+    fn bazel_cache_hits_do_not_prove_compilation() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("actions.json");
+        write_json(&path, &json!({"commandArgs": ["/pinned/bin/rustc"], "runner": "remote cache hit", "cacheHit": true, "exitCode": 0})).unwrap();
+        assert!(!bazel_local_execution(&path).unwrap());
+    }
+
+    #[test]
+    fn bazel_bep_requires_every_test_target() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("bep.jsonl");
+        fs::write(
+            &path,
+            "{\"id\":{\"buildFinished\":{}},\"finished\":{\"exitCode\":{\"code\":0}}}\n",
+        )
+        .unwrap();
+        assert!(bep(&path, &["//consumer:test".into()]).is_err());
+    }
+
+    #[test]
+    fn failure_classification_preserves_native_timeouts() {
+        let mut output = ProcessOutput {
+            status: ProcessStatus::Timeout,
+            exit_code: None,
+            stdout: String::new(),
+            stderr: String::new(),
+            elapsed_ms: 2000,
+        };
+        assert_eq!(
+            failed(&output, "build", json!({})).outcome,
+            Outcome::Timeout
+        );
+        output.status = ProcessStatus::Failure;
+        output.exit_code = Some(1);
+        assert_eq!(failed(&output, "build", json!({})).outcome, Outcome::Fail);
+    }
+
+    #[test]
+    fn buck_report_cannot_omit_requested_targets() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("report.json");
+        write_json(&path, &json!({"success": true, "trace_id": "native", "project_root": "/private", "results": {}})).unwrap();
+        assert!(buck_report(&path, &["//:product".into()]).is_err());
+    }
+
+    #[test]
+    fn graph_keys_invalidate_lockfiles_features_and_compilers() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source");
+        fs::create_dir(&source).unwrap();
+        fs::write(
+            source.join("Cargo.toml"),
+            "[package]\nname = \"graph\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
+        fs::write(source.join("Cargo.lock"), "first lock").unwrap();
+        let mut setup = Setup {
+            schema: 1,
+            root: temp.path().into(),
+            sources: BTreeMap::new(),
+            tools: BTreeMap::new(),
+            identities: BTreeMap::from([("buck-bazel-rustc".into(), "compiler A".into())]),
+            cargo_home: temp.path().join("cargo"),
+            toolchain: temp.path().join("compiler"),
+            target: "host".into(),
+        };
+        let mut request = BuildRequest {
+            adapter: Adapter::Buck2,
+            source: source.clone(),
+            state: temp.path().join("state"),
+            evidence: temp.path().join("evidence"),
+            project: "corpus".into(),
+            revision: "cold".into(),
+            profile: "release".into(),
+            features: vec![],
+            target: "host".into(),
+            offline: true,
+            fresh: true,
+            control: None,
+        };
+        let first = cache_root(&setup, &request).unwrap();
+        fs::write(source.join("application.rs"), "source edit").unwrap();
+        assert_eq!(first, cache_root(&setup, &request).unwrap());
+        fs::write(source.join("Cargo.lock"), "second lock").unwrap();
+        assert_ne!(first, cache_root(&setup, &request).unwrap());
+        fs::write(source.join("Cargo.lock"), "first lock").unwrap();
+        request.features.push("extra".into());
+        assert_ne!(first, cache_root(&setup, &request).unwrap());
+        request.features.clear();
+        setup
+            .identities
+            .insert("buck-bazel-rustc".into(), "compiler B".into());
+        assert_ne!(first, cache_root(&setup, &request).unwrap());
+    }
+
+    #[test]
+    fn stale_buck_control_changes_the_selected_dependency_sources() {
+        let original =
+            "alias(actual = \":itoa-1.0.15\")\nsrcs = [\"vendor/itoa-1.0.15/src/lib.rs\"]\n";
+        let (changed, marker, count) = stale_buck_inputs(original, "1.0.15").unwrap();
+        assert_eq!(count, 2);
+        assert_eq!(marker, "itoa-1.0.14-stale-input");
+        assert!(changed.contains("vendor/itoa-1.0.14-stale-input/src/lib.rs"));
+        assert!(!changed.contains("itoa-1.0.15"));
+        assert!(stale_buck_inputs(original, "1.0.14").is_err());
+        assert!(stale_buck_inputs("alias(actual = \":itoa-1.0.15\")", "1.0.15").is_err());
+    }
+
+    #[test]
+    fn broad_failures_do_not_match_negative_controls() {
+        for control in [
+            "compile-failure",
+            "invalid-dependency",
+            "stale-generation",
+            "timeout",
+        ] {
+            assert!(
+                !control_match(
+                    control,
+                    "build",
+                    &ProcessStatus::Failure,
+                    "unrelated command failure",
+                    Some("itoa-1.0.14-stale-input"),
+                    false
+                )
+                .2
+            );
+        }
+        assert!(
+            !control_match(
+                "compile-failure",
+                "generation",
+                &ProcessStatus::Failure,
+                COMPILE_CONTROL_MARKER,
+                None,
+                false
+            )
+            .2
+        );
+        assert!(
+            !control_match(
+                "timeout",
+                "generation",
+                &ProcessStatus::Timeout,
+                TIMEOUT_CONTROL_MARKER,
+                None,
+                false
+            )
+            .2
+        );
+        assert!(
+            !control_match(
+                "timeout",
+                "build",
+                &ProcessStatus::Timeout,
+                "build-script compiler command",
+                None,
+                false
+            )
+            .2
+        );
+    }
+
+    #[test]
+    fn native_negative_causes_need_their_intended_phase() {
+        assert!(
+            control_match(
+                "compile-failure",
+                "build",
+                &ProcessStatus::Failure,
+                COMPILE_CONTROL_MARKER,
+                None,
+                false
+            )
+            .2
+        );
+        assert!(
+            control_match(
+                "invalid-dependency",
+                "locked-input-check",
+                &ProcessStatus::Failure,
+                "checksum for itoa changed between lock files",
+                None,
+                false
+            )
+            .2
+        );
+        assert!(
+            control_match(
+                "stale-generation",
+                "build",
+                &ProcessStatus::Failure,
+                "missing vendor/itoa-1.0.14-stale-input/src/lib.rs",
+                Some("itoa-1.0.14-stale-input"),
+                false
+            )
+            .2
+        );
+        assert!(control_match("timeout", "build", &ProcessStatus::Timeout, "", None, true).2);
+    }
+
+    #[test]
+    fn native_timeout_receipts_do_not_reuse_other_invocations() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("compiler-lab-timeout-entered");
+        fs::write(&path, format!("{TIMEOUT_CONTROL_MARKER}\nprevious-token\n")).unwrap();
+        assert!(
+            timeout_receipt(temp.path(), "current-token")
+                .unwrap()
+                .is_none()
+        );
+        fs::write(&path, format!("{TIMEOUT_CONTROL_MARKER}\ncurrent-token\n")).unwrap();
+        assert_eq!(
+            timeout_receipt(temp.path(), "current-token").unwrap(),
+            Some(path)
+        );
+    }
+}

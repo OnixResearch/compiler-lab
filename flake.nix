@@ -86,6 +86,14 @@
             packages = environment.packages ++ validation.packages;
             shellHook = environment.shellHook + validation.setup;
           };
+          build-system = pkgs.mkShell {
+            packages = environment.packages ++ [ pkgs.python3 ];
+            inherit (environment) shellHook;
+          };
+          statement-audit = pkgs.mkShell {
+            packages = environment.packages ++ import ./nix/statement-audit.nix { inherit pkgs; };
+            inherit (environment) shellHook;
+          };
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           gcc = pkgs.mkShell {

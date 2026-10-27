@@ -1,0 +1,47 @@
+name: Isolated statement audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: statement-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pilot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build the lab and check the audit protocol
+        run: |
+          nix develop .#statement-audit --command cargo build --locked
+          nix develop .#statement-audit --command cargo test --locked validation::statement_audit
+      - name: Prepare the isolated pinned auditor
+        timeout-minutes: 25
+        run: |
+          mkdir -p runs/statement-audit-setup
+          nix develop .#statement-audit --command python3 nix/setup-semanteq.py \
+            --root .tools/semanteq --min-free-mib 256 \
+            2>&1 | tee runs/statement-audit-setup/setup.log
+      - name: Execute real logical and integer controls
+        timeout-minutes: 25
+        run: |
+          nix develop .#statement-audit --command python3 nix/statement-audit-smoke.py \
+            --lab ./target/debug/compiler-lab --semanteq-root .tools/semanteq \
+            --out runs/statement-audit-pilot
+      - name: Retain sources and native evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: statement-audit-${{ github.run_attempt }}
+          path: |
+            runs/statement-audit-setup
+            runs/statement-audit-pilot
+            .tools/semanteq/setup.json
+          if-no-files-found: warn
+          retention-days: 14

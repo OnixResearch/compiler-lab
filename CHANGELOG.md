@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add repeatable component and compiler benchmarks with fixed workloads, separate phases, explicit cache states, raw samples, and latency distributions.
+- Add compatible-host baseline comparisons and optional benchmark CI with retained reports. Keep unavailable and failed compiler results separate from successful measurements.
 - Add an optional Terrane lane with immutable source and tool pins, offline runtime builds, and separate frontend, proof, and runtime outcomes.
 - Verify a six-operation arithmetic bridge and local provenance predicates. Admit proofs only with exact function evidence and a named false-claim rejection.
 - Compare real Terrane arithmetic with the lab over boundary and seeded operands. Keep excluded operations and evaluator proof bounds unchanged.

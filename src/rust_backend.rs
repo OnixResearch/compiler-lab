@@ -39,6 +39,15 @@ pub struct RustRun {
     pub execution: Option<ProcessOutput>,
     pub backend_verified: bool,
     pub evidence: String,
+    pub preparation: Option<RustPreparation>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RustPreparation {
+    pub archive: PathBuf,
+    pub build: ProcessOutput,
+    pub ready: bool,
+    pub elapsed_ns: u64,
 }
 
 /// Callers can distinguish absent tools from compiler errors with an anyhow downcast.
@@ -331,6 +340,7 @@ impl RustRunner {
         };
         let mut preparation = None;
         if backend == RustBackend::RaJit && !self.prepared_projects.contains(&workspace) {
+            let start = Instant::now();
             let archive = self.next_archive(&workspace)?;
             let bootstrap = self.build_and_execute(
                 BuildRequest {
@@ -346,15 +356,22 @@ impl RustRunner {
                 || self.wait_for_project(&manifest, &workspace, backend, opt_level, &archive)?;
             save_json(&archive.join("workspace-ready.json"), &ready)?;
             self.prepared_projects.insert(workspace.clone());
-            preparation = Some((archive, ready));
+            preparation = Some(RustPreparation {
+                archive,
+                build: bootstrap.build,
+                ready,
+                elapsed_ns: start.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64,
+            });
         }
         let archive = self.next_archive(&workspace)?;
         let mut run = self.build_and_execute(request, &archive)?;
-        if let Some((preparation, ready)) = preparation {
+        if let Some(preparation) = preparation {
             run.evidence.push_str(&format!(
-                "Preparation archive: {}\nWorkspace ready before comparison: {ready}\n",
-                preparation.display()
+                "Preparation archive: {}\nWorkspace ready before comparison: {}\n",
+                preparation.archive.display(),
+                preparation.ready,
             ));
+            run.preparation = Some(preparation);
             save_json(&archive.join("run.json"), &run)?;
         }
         Ok(run)
@@ -628,6 +645,7 @@ impl RustRunner {
             execution,
             backend_verified,
             evidence,
+            preparation: None,
         };
         save_json(&archive.join("run.json"), &run)?;
         Ok(run)

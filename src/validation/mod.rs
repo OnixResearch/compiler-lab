@@ -1,6 +1,8 @@
 //! Compiler checks with explicit identities and bounded child processes.
 
+pub mod assembly_proof;
 pub mod binary_proof;
+pub mod build_system;
 pub mod cache_protocol;
 pub mod conformance;
 pub mod corpus;
@@ -27,6 +29,7 @@ mod repair_support;
 pub mod revisions;
 pub mod snapshots;
 pub mod source_fuzz;
+pub mod statement_audit;
 pub mod target;
 pub mod terrane;
 pub mod tools;
@@ -85,6 +88,12 @@ pub enum Checks {
     Repair(repair::Options),
     /// Check repair acceptance models and recorded verifier events.
     RepairProtocol(repair_protocol::Options),
+    /// Compare optional Rust build systems with direct Cargo products.
+    BuildSystem(build_system::Options),
+    /// Audit frozen Lean statements with isolated SemantEq checks.
+    StatementAudit(statement_audit::Options),
+    /// Check final AArch64 bytes with a fresh HOL kernel.
+    AssemblyProof(assembly_proof::Options),
     /// Check a pinned static RISC-V binary with the upstream Rocq kernel.
     BinaryProof(binary_proof::Options),
     /// Check process lifecycle models and event traces with native Rust.
@@ -121,6 +130,9 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Repair(options) => repair::run(options),
         Checks::RepairProtocol(options) => repair_protocol::run(options),
         Checks::BinaryProof(options) => binary_proof::run(options),
+        Checks::AssemblyProof(options) => assembly_proof::run(options),
+        Checks::BuildSystem(options) => build_system::run(options),
+        Checks::StatementAudit(options) => statement_audit::run(options),
         Checks::Lifecycle(options) => lifecycle::run(options),
         Checks::Isolation(options) => isolation::run(options),
         Checks::Kani(options) => kani::run(options),

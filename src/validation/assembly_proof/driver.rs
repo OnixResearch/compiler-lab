@@ -1,0 +1,126 @@
+pub const TEMPLATE: &str = r#"
+let lab_initial_axioms = axioms();;
+needs "arm/proofs/base.ml";;
+needs "arm/proofs/consttime.ml";;
+
+let lab_same_axioms () =
+  let before = map concl lab_initial_axioms and after = map concl (axioms()) in
+  length before = length after &&
+  forall (fun t -> exists (aconv t) before) after;;
+
+@@AXIOM_CONTROL@@
+let _ = if not (lab_same_axioms()) then failwith "Unexpected kernel axiom";;
+
+let lab_mc = new_definition `lab_mc:byte list = @@BYTES@@`;;
+let lab_spec = new_definition `lab_spec (x:int64) (y:int64) = @@SPEC@@`;;
+let lab_exec =
+  try ARM_MK_EXEC_RULE lab_mc with Failure detail ->
+    prerr_endline ("LAB_UNSUPPORTED_DECODE:" ^ detail); exit 3;;
+let lab_statement =
+ `!x y stackpointer returnaddress e.
+    aligned 16 stackpointer /\
+    1048576 <= val stackpointer /\
+    aligned 4 returnaddress /\
+    nonoverlapping (returnaddress,4) (word @@ADDRESS@@,@@SIZE@@) /\
+    nonoverlapping (word @@ADDRESS@@,@@SIZE@@)
+      (word_sub stackpointer (word 1048576),1048576)
+    ==> ensures arm
+      (\s. aligned_bytes_loaded s (word @@ADDRESS@@) lab_mc /\
+           read PC s = word @@ADDRESS@@ /\
+           read X30 s = returnaddress /\
+           read SP s = stackpointer /\
+           C_ARGUMENTS [x;y] s /\ read events s = e)
+      (\s. read PC s = returnaddress /\
+           C_RETURN s = lab_spec x y /\
+           ?e2. read events s = APPEND e2 e /\
+                memaccess_inbounds e2
+                  [(word_sub stackpointer (word 1048576),1048576);
+                   (word @@ADDRESS@@,@@SIZE@@)]
+                  [(word_sub stackpointer (word 1048576),1048576)])
+      (MAYCHANGE_REGS_AND_FLAGS_PERMITTED_BY_ABI ,,
+       MAYCHANGE [memory :> bytes
+         (word_sub stackpointer (word 1048576),1048576)])`;;
+
+let lab_component_read name t =
+  is_eq t && is_binary "read" (lhs t) &&
+  let component,_ = dest_binary "read" (lhs t) in
+  is_const component && name_of component = name;;
+
+let lab_pc asl =
+  rhs (concl (snd (find (fun (_,th) -> lab_component_read "PC" (concl th)) asl)));;
+
+let lab_trace asl =
+  let value = rhs (concl (snd
+    (find (fun (_,th) -> lab_component_read "events" (concl th)) asl))) in
+  let rec prefix value =
+    if value = `e:uarch_event list` then []
+    else let a,b = dest_cons value in a::prefix b in
+  mk_list (prefix value,`:uarch_event`);;
+
+let lab_mask_rules = map
+  (fun k -> CONV_RULE NUM_REDUCE_CONV
+    (ISPECL [`y:int64`; mk_small_numeral k] VAL_WORD_AND_MASK_WORD))
+  (0--6);;
+
+let lab_add_bounds ((asl,w) as goal) =
+  let terms = itlist (fun (_,th) acc ->
+      union (find_terms (fun t -> is_binary "MOD" t && is_numeral(rand t))
+        (concl th)) acc) asl [] in
+  let ranges = mapfilter (fun t ->
+    let n = rand t in
+    EQT_ELIM ((REWRITE_CONV[MOD_LT_EQ_LT] THENC NUM_REDUCE_CONV)
+      (mk_binop `(<):num->num->bool` t n))) terms in
+  MAP_EVERY ASSUME_TAC ranges goal;;
+
+let lab_normalize =
+  RULE_ASSUM_TAC(REWRITE_RULE lab_mask_rules) THEN
+  ASM_REWRITE_TAC lab_mask_rules THEN
+  lab_add_bounds THEN TRY(ASM_ARITH_TAC);;
+
+let lab_finish asl =
+  let trace = lab_trace asl in
+  ENSURES_FINAL_STATE_TAC THEN
+  ASM_REWRITE_TAC([lab_spec; LET_DEF; LET_END_DEF;
+    word_jshl; word_jshr; word_jushr; DIMINDEX_64] @ lab_mask_rules) THEN
+  REPEAT CONJ_TAC THEN
+  TRY(EXISTS_TAC trace) THEN
+  ASM_REWRITE_TAC[APPEND] THEN
+  TRY(DISCHARGE_CONCRETE_MEMACCESS_INBOUNDS_TAC) THEN
+  TRY(W(fun (_,w) -> MATCH_ACCEPT_TAC (WORD_RULE w))) THEN
+  TRY(W(fun (_,w) -> MATCH_ACCEPT_TAC (WORD_BITWISE_RULE w))) THEN
+  TRY(W(fun (_,w) -> MATCH_ACCEPT_TAC (WORD_BLAST w))) THEN
+  TRY(ASM_ARITH_TAC);;
+
+let rec lab_run fuel index goal =
+  (lab_normalize THEN lab_step fuel index) goal
+and lab_step fuel index ((asl,w) as goal) =
+  if lab_pc asl = `returnaddress:int64` then lab_finish asl goal
+  else if fuel = 0 then failwith "Incomplete machine execution bound"
+  else
+    match try Some(find_term is_cond (lab_pc asl)) with Failure _ -> None with
+    | Some conditional ->
+        let condition,_ = dest_cond conditional in
+        (ASM_CASES_TAC condition THEN
+         POP_ASSUM(fun th -> RULE_ASSUM_TAC(REWRITE_RULE[th]) THEN ASSUME_TAC th) THEN
+         ASM_REWRITE_TAC[] THEN
+         lab_run fuel index) goal
+    | None ->
+        (ARM_SINGLE_STEP_TAC lab_exec ("s" ^ string_of_int index) THEN
+         lab_run (fuel - 1) (index + 1)) goal;;
+
+let lab_theorem = prove(lab_statement,
+  REPEAT GEN_TAC THEN STRIP_TAC THEN
+  REWRITE_TAC[C_ARGUMENTS; C_RETURN;
+    MAYCHANGE_REGS_AND_FLAGS_PERMITTED_BY_ABI;
+    MODIFIABLE_GPRS; MODIFIABLE_SIMD_REGS; MODIFIABLE_UPPER_SIMD_REGS] THEN
+  REWRITE_TAC(!simulation_precanon_thms) THEN
+  ENSURES_INIT_TAC "s0" THEN
+  lab_run @@FUEL@@ 1);;
+
+let _ =
+  if hyp lab_theorem <> [] then failwith "Unexpected theorem hypothesis"
+  else if not (aconv (concl lab_theorem) lab_statement) then
+    failwith "Changed theorem claim"
+  else if not (lab_same_axioms()) then failwith "Unexpected kernel axiom"
+  else Printf.printf "\nCOMPILER_LAB_KERNEL_ACCEPT:@@IDENTITY@@\n%!";;
+"#;

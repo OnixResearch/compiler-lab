@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "compiler-lab:statement-audit:source:1",
+  "title": "Frozen statement-audit sources and supplied proof input",
+  "oneOf": [{"$ref":"#/$defs/manifest"},{"$ref":"#/$defs/supplied"}],
+  "$defs": {
+    "supplied": {
+      "type":"object","additionalProperties":false,
+      "required":["schema","case","fixture_blake3","proofs"],
+      "properties": {
+        "schema":{"const":1},"case":{"type":"string","minLength":1},
+        "fixture_blake3":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+        "proofs":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"string","minLength":1}}
+      }
+    },
+    "fixture": {
+      "type":"object","additionalProperties":false,
+      "required":["id","expected","reference","candidate"],
+      "properties": {
+        "id":{"type":"string","pattern":"^[a-z0-9-]+$"},
+        "expected":{"enum":["equivalent","non_success"]},
+        "reference":{"type":"string","minLength":1},
+        "candidate":{"type":"string","minLength":1},
+        "proofs":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"string","minLength":1}}
+      }
+    },
+    "manifest": {
+      "type":"object","additionalProperties":false,
+      "required":["schema","profile","lean","semanteq","mathlib","imports","review","cases"],
+      "properties": {
+        "schema":{"const":1},"profile":{"const":"isolated-shadow-v1"},
+        "lean":{"const":"leanprover/lean4:v4.30.0-rc1"},
+        "semanteq":{"const":"f92767000e14d11744580946980cf874324f5d19"},
+        "mathlib":{"const":"0c154d67103f74be3a0f2c509f72ccbf5be9f2a7"},
+        "imports":{"const":["Mathlib.Data.Nat.Basic","Mathlib.Data.Int.Basic"]},
+        "review":{"type":"object","required":["identity","kind","independent_review","provenance"]},
+        "cases":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/fixture"}}
+      }
+    }
+  }
+}

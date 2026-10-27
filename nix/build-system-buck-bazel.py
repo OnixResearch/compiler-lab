@@ -1,0 +1,365 @@
+"""Pinned Buck2 and Bazel setup, plus build-file generation without child processes."""
+
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import urllib.request
+
+PINS_PATH = Path(__file__).resolve().parents[1] / "src/validation/build_system/buck-bazel-pins.json"
+
+
+def download(url, destination, digest):
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_suffix(".download")
+    with urllib.request.urlopen(url) as source, temporary.open("wb") as output:
+        shutil.copyfileobj(source, output)
+    actual = hashlib.sha256(temporary.read_bytes()).hexdigest()
+    if actual != digest:
+        temporary.unlink()
+        raise RuntimeError(f"Pinned SHA256 mismatch for {url}: {actual}")
+    temporary.replace(destination)
+
+
+def setup(args, root):
+    selected = set(args.adapters) & {"buck2", "bazel"}
+    result = {"sources": {}, "tools": {}, "identities": {}}
+    if not selected:
+        return result
+    pins = json.loads(PINS_PATH.read_text())
+    if args.toolchain != pins["rust"]:
+        raise RuntimeError(f"Buck2 and Bazel need Rust {pins['rust']}")
+    root = Path(root).resolve()
+    compiler = Path(args.compiler_root).resolve()
+    rustc = compiler / "bin/rustc"
+    cargo = compiler / "bin/cargo"
+    identity = subprocess.check_output([str(rustc), "-vV"], text=True)
+    if f"release: {pins['rust']}\n" not in identity:
+        raise RuntimeError("The compiler root does not match the pinned Rust release")
+    host = next(line.removeprefix("host: ") for line in identity.splitlines() if line.startswith("host: "))
+    if args.target != host:
+        raise RuntimeError("Buck2 and Bazel currently support native Linux and Darwin targets only")
+    python = shutil.which("python3")
+    if not python:
+        raise RuntimeError("Python 3 is absent")
+    result["tools"]["buck-bazel-python"] = str(Path(python).resolve())
+    result["tools"]["buck-bazel-generator"] = str(Path(__file__).resolve())
+    result["identities"]["buck-bazel-rustc"] = identity
+    result["identities"]["buck-bazel-host"] = host
+    result["identities"]["buck-bazel-pins-sha256"] = hashlib.sha256(PINS_PATH.read_bytes()).hexdigest()
+    if platform.system() == "Linux":
+        isolation = shutil.which("unshare")
+        if not isolation:
+            raise RuntimeError("Offline validation needs util-linux unshare and enabled user namespaces")
+        result["tools"]["buck-bazel-network-isolation"] = str(Path(isolation).resolve())
+        result["identities"]["buck-bazel-network-policy"] = "unshare --user --map-root-user --net"
+    elif platform.system() == "Darwin":
+        isolation = Path("/usr/bin/sandbox-exec")
+        if not isolation.is_file():
+            raise RuntimeError("Offline validation needs /usr/bin/sandbox-exec")
+        result["tools"]["buck-bazel-network-isolation"] = str(isolation)
+        result["identities"]["buck-bazel-network-policy"] = "sandbox-exec deny network except local Unix sockets"
+    else:
+        raise RuntimeError("Buck2 and Bazel support Linux and Darwin only")
+    binary = root / "bin"
+    binary.mkdir(parents=True, exist_ok=True)
+    if "buck2" in selected:
+        zstd = shutil.which("zstd")
+        git = shutil.which("git")
+        if not zstd or not git:
+            raise RuntimeError("Buck2 setup needs zstd and git")
+        pin = pins["buck2"]
+        if host not in pin["assets"]:
+            raise RuntimeError(f"No pinned Buck2 executable for {host}")
+        archive = root / "downloads" / f"buck2-{host}.zst"
+        download(f"https://github.com/facebook/buck2/releases/download/{pin['release']}/buck2-{host}.zst", archive, pin["assets"][host])
+        subprocess.run([zstd, "-d", "-f", str(archive), "-o", str(binary / "buck2")], check=True)
+        (binary / "buck2").chmod(0o755)
+        version = subprocess.check_output([str(binary / "buck2"), "--version"], text=True)
+        if pin["revision"] not in version:
+            raise RuntimeError("The Buck2 executable has an unexpected revision")
+        prelude = root / "sources" / "buck2-prelude"
+        if not prelude.exists():
+            prelude.mkdir(parents=True)
+            subprocess.run([git, "init", str(prelude)], check=True)
+            subprocess.run([git, "-C", str(prelude), "fetch", "--depth=1", "https://github.com/facebook/buck2-prelude", pin["prelude"]], check=True)
+            subprocess.run([git, "-C", str(prelude), "checkout", "--detach", "FETCH_HEAD"], check=True)
+        actual = subprocess.check_output([git, "-C", str(prelude), "rev-parse", "HEAD"], text=True).strip()
+        if actual != pin["prelude"]:
+            raise RuntimeError("The Buck2 prelude revision does not match its pin")
+        reindeer = pins["reindeer"]
+        bootstrap = root / "bootstrap" / "reindeer"
+        bootstrap.mkdir(parents=True, exist_ok=True)
+        environment = dict(os.environ, RUSTC=str(rustc), CARGO_TARGET_DIR=str(bootstrap / "target"), CARGO_HOME=str(bootstrap / "cargo-home"))
+        subprocess.run([str(cargo), "install", "--locked", "--git", reindeer["repository"], "--rev", reindeer["revision"], "--root", str(bootstrap), "reindeer"], env=environment, check=True)
+        result["tools"].update({"buck2": str(binary / "buck2"), "reindeer": str(bootstrap / "bin/reindeer")})
+        result["sources"]["buck2-prelude"] = str(prelude)
+        result["identities"].update({"buck2": version, "buck2-prelude": pin["prelude"], "reindeer": reindeer["revision"], "reindeer-bootstrap-compiler": identity})
+    if "bazel" in selected:
+        pin = pins["bazel"]
+        system = "darwin" if "apple" in host else "linux"
+        architecture = "arm64" if host.startswith("aarch64") else "x86_64"
+        asset = f"{system}-{architecture}"
+        download(f"https://github.com/bazelbuild/bazel/releases/download/{pin['version']}/bazel-{pin['version']}-{asset}", binary / "bazel", pin["assets"][asset])
+        (binary / "bazel").chmod(0o755)
+        rules = pins["rules_rust"]
+        download(f"https://github.com/bazelbuild/rules_rust/releases/download/{rules['version']}/cargo-bazel-{host}", binary / "cargo-bazel", rules["cargo_bazel"][host])
+        (binary / "cargo-bazel").chmod(0o755)
+        result["tools"].update({"bazel": str(binary / "bazel"), "cargo-bazel": str(binary / "cargo-bazel")})
+        result["identities"].update({"bazel": pin["version"], "rules-rust": rules["version"], "cargo-bazel": rules["cargo_bazel"][host]})
+    return result
+
+
+def put(root, name, text):
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+def quoted(value):
+    return json.dumps(value)
+
+
+def generate(setup_path, request_path, metadata_path, work_path):
+    configuration = json.loads(Path(setup_path).read_text())
+    request = json.loads(Path(request_path).read_text())
+    metadata = json.loads(Path(metadata_path).read_text())
+    root = Path(work_path).resolve()
+    pins = json.loads(PINS_PATH.read_text())
+    members = set(metadata["workspace_members"])
+    packages = [p for p in metadata["packages"] if p["id"] in members]
+    original = Path(metadata["workspace_root"])
+    compiler = Path(configuration["toolchain"])
+    target = request["target"]
+    host = configuration["identities"]["buck-bazel-host"]
+    features = {n["id"]: n["features"] for n in metadata["resolve"]["nodes"]}
+    if request["adapter"] == "bazel":
+        generate_bazel(root, original, packages, features, request, compiler, host, pins)
+    elif request["adapter"] == "buck2":
+        generate_buck(root, original, packages, metadata, request, configuration, compiler, pins)
+    else:
+        raise RuntimeError("The build adapter is not Buck2 or Bazel")
+    put(root, "lab-generation.json", json.dumps({"schema": 1, "target": target, "profile": request["profile"], "features": request["features"], "members": sorted(members)}, indent=2))
+
+
+def generate_bazel(root, original, packages, features, request, compiler, host, pins):
+    manifests = []
+    binary_labels = []
+    test_labels = []
+    build_labels = []
+    libraries = {}
+    for p in packages:
+        relative = Path(p["manifest_path"]).parent.relative_to(original).as_posix()
+        relative = "" if relative == "." else relative
+        for t in p["targets"]:
+            if "lib" in t["kind"] or "proc-macro" in t["kind"]:
+                libraries[p["name"]] = f"//{relative}:lib"
+    for p in packages:
+        relative_path = Path(p["manifest_path"]).parent.relative_to(original)
+        relative = relative_path.as_posix()
+        relative = "" if relative == "." else relative
+        manifests.append(f"//{relative}:Cargo.toml")
+        lines = ['load("@rules_rust//rust:defs.bzl", "rust_library", "rust_binary", "rust_test", "rust_proc_macro")', 'load("@rules_rust//cargo:defs.bzl", "cargo_build_script")', 'load("@crates//:defs.bzl", "aliases", "all_crate_deps")', 'package(default_visibility = ["//visibility:public"])', 'exports_files(["Cargo.toml"])']
+        normal_local = [libraries[d["name"]] for d in p["dependencies"] if d.get("path") and d["kind"] is None]
+        dev_local = [libraries[d["name"]] for d in p["dependencies"] if d.get("path") and d["kind"] == "dev"]
+        build_script = next((t for t in p["targets"] if "custom-build" in t["kind"]), None)
+        if build_script:
+            script_root = Path(build_script["src_path"]).relative_to(Path(p["manifest_path"]).parent).as_posix()
+            lines.append(f'cargo_build_script(name = "build_script", srcs = glob(["**/*.rs"]), crate_root = {quoted(script_root)}, edition = {quoted(p["edition"])}, crate_features = {quoted(features[p["id"]])}, deps = all_crate_deps(build = True), proc_macro_deps = all_crate_deps(build_proc_macro = True), build_script_env = {{"CARGO_PKG_NAME": {quoted(p["name"])}, "CARGO_PKG_VERSION": {quoted(p["version"])}}})')
+        for t in p["targets"]:
+            kind = t["kind"]
+            if not any(k in kind for k in ["lib", "bin", "proc-macro", "test"]):
+                continue
+            is_lib = "lib" in kind or "proc-macro" in kind
+            is_test = "test" in kind
+            name = "lib" if is_lib else ("integration_" if is_test else "bin_") + t["name"].replace("-", "_")
+            rule = "rust_proc_macro" if "proc-macro" in kind else "rust_library" if is_lib else "rust_test" if is_test else "rust_binary"
+            crate_root = Path(t["src_path"]).relative_to(Path(p["manifest_path"]).parent).as_posix()
+            deps = normal_local + ([":build_script"] if build_script else [])
+            if not is_lib and p["name"] in libraries:
+                deps.append(":lib")
+            environment = {f"CARGO_PKG_{k.upper()}": str(p.get(k) or "") for k in ["name", "version", "description", "homepage", "repository"]}
+            environment["CARGO_MANIFEST_DIR"] = str(root / relative_path)
+            binary_data = []
+            if is_test:
+                deps += dev_local
+                for binary in p["targets"]:
+                    if "bin" in binary["kind"]:
+                        binary_label = ":bin_" + binary["name"].replace("-", "_")
+                        binary_data.append(binary_label)
+                        environment["CARGO_BIN_EXE_" + binary["name"]] = "./$(rootpath " + binary_label + ")"
+            dev_flags = ", normal_dev = True" if is_test else ""
+            proc_dev_flags = ", proc_macro_dev = True" if is_test else ""
+            common = f'srcs = glob(["src/**/*.rs", "tests/**/*.rs"]), crate_root = {quoted(crate_root)}, crate_name = {quoted(t["name"].replace("-", "_"))}, edition = {quoted(t["edition"])}, crate_features = {quoted(features[p["id"]])}, rustc_env = {quoted(environment)}, compile_data = glob(["**"], exclude = ["bazel-*/**", "vendor/**"]) + {quoted(binary_data)}, data = {quoted(binary_data)}, aliases = aliases(normal = True, proc_macro = True{dev_flags}{proc_dev_flags}), deps = all_crate_deps(normal = True{dev_flags}) + {quoted(deps)}, proc_macro_deps = all_crate_deps(proc_macro = True{proc_dev_flags})'
+            lines.append(f'{rule}(name = {quoted(name)}, {common})')
+            label = f"//{relative}:{name}"
+            build_labels.append(label)
+            if is_test:
+                test_labels.append(label)
+            elif t.get("test", False):
+                test_name = "test_" + name
+                lines.append(f'rust_test(name = {quoted(test_name)}, crate = {quoted(":" + name)}, deps = all_crate_deps(normal_dev = True) + {quoted(dev_local)}, proc_macro_deps = all_crate_deps(proc_macro_dev = True), aliases = aliases(normal_dev = True, proc_macro_dev = True))')
+                test_labels.append(f"//{relative}:{test_name}")
+            if "bin" in kind:
+                binary_labels.append(label)
+        put(root, str(relative_path / "BUILD.bazel"), "\n\n".join(lines) + "\n")
+    put(root, "rust-toolchain.BUILD.bazel", f'''load("@rules_rust//rust:rust_toolchain.bzl", "rust_toolchain")
+load("@rules_rust//rust:rust_stdlib_filegroup.bzl", "rust_stdlib_filegroup")
+package(default_visibility = ["//visibility:public"])
+exports_files(["bin/rustc", "bin/rustdoc", "bin/cargo", "BUILD.bazel"])
+filegroup(name = "compiler_lib", srcs = glob(["lib/*.so", "lib/*.dylib", "lib/rustlib/{host}/codegen-backends/**"]))
+rust_stdlib_filegroup(name = "stdlib", srcs = glob(["lib/rustlib/{request['target']}/lib/**"]))
+rust_toolchain(name = "rust", rustc = "bin/rustc", rust_doc = "bin/rustdoc", cargo = "bin/cargo", rustc_lib = ":compiler_lib", rust_std = ":stdlib", exec_triple = "{host}", target_triple = "{request['target']}", binary_ext = "", staticlib_ext = ".a", dylib_ext = "{'.dylib' if 'apple' in host else '.so'}", stdlib_linkflags = [])
+toolchain(name = "registered", toolchain = ":rust", toolchain_type = "@rules_rust//rust:toolchain_type")
+''')
+    root_build = root / "BUILD.bazel"
+    if not any(Path(p["manifest_path"]).parent == original for p in packages):
+        put(root, "BUILD.bazel", 'exports_files(["Cargo.toml", "Cargo.lock", "cargo-bazel-lock.json", "rust-toolchain.BUILD.bazel"])\n')
+    else:
+        with root_build.open("a") as output:
+            output.write('\nexports_files(["Cargo.lock", "cargo-bazel-lock.json", "rust-toolchain.BUILD.bazel"])\n')
+    if not (root / "cargo-bazel-lock.json").exists():
+        put(root, "cargo-bazel-lock.json", "")
+    put(root, "MODULE.bazel", f'''module(name = "compiler_lab_validation")
+bazel_dep(name = "rules_rust", version = "{pins['rules_rust']['version']}")
+archive_override(module_name = "rules_rust", urls = ["https://github.com/bazelbuild/rules_rust/releases/download/{pins['rules_rust']['version']}/rules_rust-{pins['rules_rust']['version']}.tar.gz"], integrity = "sha256-{base64.b64encode(bytes.fromhex(pins['rules_rust']['archive_sha256'])).decode()}")
+new_local_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:local.bzl", "new_local_repository")
+new_local_repository(name = "lab_rust", path = {quoted(str(compiler))}, build_file = "//:rust-toolchain.BUILD.bazel")
+register_toolchains("@lab_rust//:registered")
+crate = use_extension("@rules_rust//crate_universe:extensions.bzl", "crate")
+crate.from_cargo(name = "crates", cargo_lockfile = "//:Cargo.lock", lockfile = "//:cargo-bazel-lock.json", manifests = {quoted(manifests)}, host_tools = "@lab_rust//:BUILD.bazel", supported_platform_triples = [{quoted(request['target'])}], isolated = False, skip_cargo_lockfile_overwrite = True)
+use_repo(crate, "crates")
+''')
+    put(root, "lab-targets.json", json.dumps({"build": build_labels, "test": test_labels, "binary": binary_labels}, indent=2))
+
+
+def generate_buck(root, original, packages, metadata, request, configuration, compiler, pins):
+    prelude = "prelude"
+    put(root, ".buckroot", "")
+    put(root, ".buckconfig", f'''[cells]
+  root = .
+  prelude = {prelude}
+  toolchains = toolchains
+  none = none
+[cell_aliases]
+  config = prelude
+  ovr_config = prelude
+  fbcode = none
+  fbsource = none
+  fbcode_macros = none
+  buck = none
+[parser]
+  target_platform_detector_spec = target:root//...->prelude//platforms:default
+[build]
+  execution_platforms = prelude//platforms:default
+''')
+    optimization = "3" if request["profile"] == "release" else "0"
+    put(root, "toolchains/BUCK", f'''load("@prelude//toolchains:rust.bzl", "system_rust_toolchain")
+load("@prelude//toolchains:cxx.bzl", "system_cxx_toolchain")
+load("@prelude//toolchains:python.bzl", "system_python_bootstrap_toolchain")
+load("@prelude//toolchains:genrule.bzl", "system_genrule_toolchain")
+load("@prelude//tests:test_toolchain.bzl", "noop_test_toolchain")
+system_rust_toolchain(name = "rust", default_edition = "2024", nightly_features = False, rustc_target_triple = {quoted(request['target'])}, rustc_flags = ["-Copt-level={optimization}", "-Cdebuginfo={'0' if optimization == '3' else '2'}"], visibility = ["PUBLIC"])
+system_cxx_toolchain(name = "cxx", visibility = ["PUBLIC"])
+system_python_bootstrap_toolchain(name = "python_bootstrap", visibility = ["PUBLIC"])
+system_genrule_toolchain(name = "genrule", visibility = ["PUBLIC"])
+noop_test_toolchain(name = "test", visibility = ["PUBLIC"])
+''')
+    local_roots = {}
+    integrations = {}
+    for package in packages:
+        normal = {d["rename"] or d["name"] for d in package["dependencies"] if d["kind"] is None}
+        additions = []
+        for dependency in package["dependencies"]:
+            alias = dependency["rename"] or dependency["name"]
+            if dependency["kind"] != "dev" or alias in normal:
+                continue
+            table = "dependencies" if not dependency["target"] else "target." + quoted(dependency["target"]) + ".dependencies"
+            additions.extend(["[" + table + "." + quoted(alias) + "]", "package = " + quoted(dependency["name"]), "version = " + quoted(dependency["req"]), "default-features = " + str(dependency["uses_default_features"]).lower(), "features = " + quoted(dependency["features"])])
+            if dependency.get("path"):
+                additions.append("path = " + quoted(dependency["path"]))
+        if additions:
+            manifest = Path(package["manifest_path"])
+            with manifest.open("a") as output:
+                output.write("\n" + "\n".join(additions) + "\n")
+        primary = next((t for t in package["targets"] if "lib" in t["kind"]), None)
+        if primary:
+            root_key = Path(primary["src_path"]).relative_to(original).as_posix()
+            environment = {"CARGO_BIN_EXE_" + t["name"]: "$(location :lab_build_" + t["name"].replace("-", "_") + "_bin)" for t in package["targets"] if "bin" in t["kind"]}
+            integrations[root_key] = [{"name": "lab_integration_" + t["name"].replace("-", "_"), "crate": t["name"].replace("-", "_"), "root": Path(t["src_path"]).relative_to(original).as_posix(), "env": environment} for t in package["targets"] if "test" in t["kind"]]
+        for t in package["targets"]:
+            if "lib" in t["kind"] or "bin" in t["kind"]:
+                relative = Path(t["src_path"]).relative_to(original).as_posix()
+                local_roots[relative] = t["name"].replace("-", "_") + ("_bin" if "bin" in t["kind"] else "_lib")
+    for package in metadata["packages"]:
+        local = package["id"] in set(metadata["workspace_members"])
+        content = 'extra_srcs = ["src/**/*", "tests/**/*", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]\n' if local else 'extra_srcs = ["**/*"]\n'
+        if any("custom-build" in t["kind"] for t in package["targets"]):
+            content += "buildscript.run = true\n"
+        selected_features = [f.split("/", 1)[-1] for f in request["features"] if f.split("/", 1)[-1] in package["features"]]
+        if local and selected_features:
+            content += "features = " + quoted(selected_features) + "\n"
+        put(root, f"fixups/{package['name']}/fixups.toml", content)
+    root_manifest = "consumer/Cargo.toml" if request["project"] == "corpus" else "Cargo.toml"
+    if request["project"] == "corpus":
+        shutil.copyfile(root / "Cargo.lock", root / "consumer/Cargo.lock")
+    put(root, "reindeer.toml", f'''manifest_path = {quoted(root_manifest)}
+third_party_dir = "."
+include_top_level = true
+include_workspace_members = true
+cargo_env = true
+precise_srcs = false
+vendor = true
+unresolved_fixup_error = true
+[cargo]
+cargo = {quoted(str(compiler / 'bin/cargo'))}
+rustc = {quoted(str(compiler / 'bin/rustc'))}
+[buck]
+rust_library = "lab_rust_library"
+rust_binary = "lab_rust_binary"
+buckfile_imports = ''' + "'''" + '''load("@prelude//rust:cargo_buildscript.bzl", "buildscript_run")
+load(":lab-rust.bzl", "lab_rust_library", "lab_rust_binary")
+''' + "'''\n")
+    put(root, "lab-rust.bzl", '''load("@prelude//:prelude.bzl", "native")
+load("@prelude//rust:cargo_package.bzl", "cargo", "apply_platform_attrs")
+_LOCAL_ROOTS = ''' + quoted(local_roots) + '''
+_INTEGRATIONS = ''' + quoted(integrations) + '''
+def _tests(name, platform, kwargs):
+    root = kwargs.get("crate_root")
+    if root not in _LOCAL_ROOTS:
+        return
+    test_args = apply_platform_attrs(platform, kwargs)
+    for key in ["proc_macro", "preferred_linkage", "link_style", "doctests", "licenses", "contacts", "within_view", "dlopen_enable", "linkable_alias"]:
+        test_args.pop(key, None)
+    test_args["visibility"] = ["PUBLIC"]
+    native.rust_test(name = "lab_test_" + _LOCAL_ROOTS[root], **test_args)
+    native.alias(name = "lab_build_" + _LOCAL_ROOTS[root], actual = ":" + name, visibility = ["PUBLIC"])
+    for integration in _INTEGRATIONS.get(root, []):
+        integration_args = dict(test_args)
+        integration_args["crate_root"] = integration["root"]
+        integration_args["crate"] = integration["crate"]
+        integration_args["deps"] = integration_args.get("deps", []) + [":" + name]
+        integration_args["env"] = integration_args.get("env", {}) | integration["env"]
+        native.rust_test(name = integration["name"], **integration_args)
+def lab_rust_library(name, platform = {}, **kwargs):
+    cargo.rust_library(name = name, platform = platform, **kwargs)
+    _tests(name, platform, kwargs)
+def lab_rust_binary(name, platform = {}, **kwargs):
+    cargo.rust_binary(name = name, platform = platform, **kwargs)
+    _tests(name, platform, kwargs)
+''')
+    names = list(local_roots.values())
+    integration_names = [t["name"] for tests in integrations.values() for t in tests]
+    put(root, "lab-targets.json", json.dumps({"build": ["//:lab_build_" + n for n in names], "test": ["//:lab_test_" + n for n in names] + ["//:" + n for n in integration_names], "binary": ["//:lab_build_" + n for n in names if n.endswith("_bin")]}, indent=2))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 6 or sys.argv[1] != "generate":
+        raise SystemExit("Use the central setup program, or generate SETUP REQUEST METADATA WORK")
+    generate(*sys.argv[2:])

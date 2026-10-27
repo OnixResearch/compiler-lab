@@ -1,0 +1,16 @@
+{
+  "schema": 2,
+  "changes": [
+    {
+      "file": "SemantEq/Search.lean",
+      "old": "          let pp := toString (← Meta.ppExpr proof)\n          let pp := if pp.length > 2000 then takeChars pp 2000 ++ \" …[truncated]\" else pp\n",
+      "new": "          let pp ← withOptions (fun o => o.setBool `pp.all true) do\n            pure (toString (← Meta.ppExpr proof))\n"
+    },
+    {
+      "file": "SemantEq/ProofAudit/Fixture.lean",
+      "old": "def auditFixture (path : String) (strict : Bool := false) : IO FixtureResult := do\n  let src ← IO.FS.readFile path\n",
+      "new": "def auditFixture (path : String) (strict : Bool := false) (source? : Option String := none) : IO FixtureResult := do\n  let src ← match source? with\n    | some source => pure source\n    | none => IO.FS.readFile path\n"
+    }
+  ],
+  "effect": "Retain complete accepted proof text. Audit the validated source string without a second file read. Do not change search or audit policy."
+}

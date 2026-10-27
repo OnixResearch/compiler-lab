@@ -1,0 +1,193 @@
+name: Optional Rust build systems
+
+on:
+  workflow_dispatch:
+    inputs:
+      adapter:
+        description: Select one adapter or all adapters
+        required: true
+        default: all
+        type: choice
+        options: [all, mantle, crane, crate2nix, naersk, nixpkgs, buck2, bazel]
+      mantle_source_release_tag:
+        description: Private repository release tag with the mantle-sources.tar.gz asset
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+        adapter: ${{ inputs.adapter == 'all' && fromJSON('["mantle","crane","crate2nix","naersk","nixpkgs","buck2","bazel"]') || fromJSON(format('["{0}"]', inputs.adapter)) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        if: inputs.adapter == 'all' || inputs.adapter == matrix.adapter
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@v31
+        if: inputs.adapter == 'all' || inputs.adapter == matrix.adapter
+      - name: Download the private Mantle source bundle
+        if: matrix.adapter == 'mantle'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANTLE_SOURCE_RELEASE_TAG: ${{ inputs.mantle_source_release_tag }}
+          SOURCE_REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          mkdir -p runs/build-system-setup "$RUNNER_TEMP/mantle-source-bundle"
+          if [[ "$SOURCE_REPOSITORY_PRIVATE" != true ]]; then
+            echo "Mantle source transport needs this private repository" | tee runs/build-system-setup/prerequisite.log >&2
+            exit 1
+          fi
+          if [[ -z "$MANTLE_SOURCE_RELEASE_TAG" ]]; then
+            echo "Mantle needs the private source release tag" | tee runs/build-system-setup/prerequisite.log >&2
+            exit 1
+          fi
+          gh release download "$MANTLE_SOURCE_RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" --pattern mantle-sources.tar.gz \
+            --dir "$RUNNER_TEMP/mantle-source-bundle" \
+            2>&1 | tee runs/build-system-setup/mantle-source-download.log
+      - name: Unpack the fixed Mantle source directories
+        if: matrix.adapter == 'mantle'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' 2>&1 | tee runs/build-system-setup/mantle-source-unpack.log
+          import hashlib
+          import json
+          import os
+          from pathlib import Path, PurePosixPath
+          import posixpath
+          import tarfile
+
+          archive = Path(os.environ["RUNNER_TEMP"]) / "mantle-source-bundle/mantle-sources.tar.gz"
+          destination = Path(os.environ["RUNNER_TEMP"]) / "mantle-sources"
+          destination.mkdir()
+          allowed = {"mantle", "onix-artifact", "tigerstyle-rs"}
+          with tarfile.open(archive, "r:gz") as source:
+              members = source.getmembers()
+              roots = set()
+              for member in members:
+                  path = PurePosixPath(member.name)
+                  if path.is_absolute() or "\\" in member.name or ".." in path.parts:
+                      raise RuntimeError("The source archive contains an unsafe path")
+                  if not path.parts or path.parts[0] not in allowed:
+                      raise RuntimeError("The source archive contains an unexpected root")
+                  roots.add(path.parts[0])
+                  if not (member.isdir() or member.isreg() or member.issym() or member.islnk()):
+                      raise RuntimeError("The source archive contains an unsupported entry")
+                  if member.issym() or member.islnk():
+                      target = PurePosixPath(member.linkname)
+                      if target.is_absolute() or "\\" in member.linkname:
+                          raise RuntimeError("The source archive contains an unsafe link")
+                      parent = posixpath.dirname(member.name) if member.issym() else ""
+                      target = PurePosixPath(posixpath.normpath(posixpath.join(parent, member.linkname)))
+                      if not target.parts or target.parts[0] != path.parts[0] or ".." in target.parts:
+                          raise RuntimeError("A source archive link leaves its fixed directory")
+              if roots != allowed:
+                  raise RuntimeError("The source archive lacks a fixed source directory")
+              source.extractall(destination, members=members, filter="data")
+          for name in sorted(allowed):
+              root = destination / name
+              if root.is_symlink() or not root.is_dir() or not (root / ".git").is_dir():
+                  raise RuntimeError("Each source directory needs its complete Git repository")
+          with archive.open("rb") as stream:
+              archive_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+          record = {
+              "archive_sha256": archive_sha256,
+              "directories": sorted(allowed),
+              "source_root": str(destination),
+              "scope": "Source transport only. Setup checks exact revisions and NAR identities.",
+          }
+          Path("runs/build-system-setup/mantle-source-bundle.json").write_text(json.dumps(record, indent=2) + "\n")
+          print(json.dumps(record, indent=2))
+          PY
+      - name: Get the optional pinned builder
+        if: inputs.adapter == 'all' || inputs.adapter == matrix.adapter
+        shell: bash
+        env:
+          MANTLE_SOURCE_ROOT: ${{ runner.temp }}/mantle-sources
+        run: |
+          set -euo pipefail
+          mkdir -p runs/build-system-setup
+          setup_args=(--adapter '${{ matrix.adapter }}')
+          if [[ '${{ matrix.adapter }}' == mantle ]]; then
+            if [[ "$MANTLE_SOURCE_ROOT" != /* ]]; then
+              echo "Mantle needs an absolute pinned source root" | tee runs/build-system-setup/prerequisite.log >&2
+              exit 1
+            fi
+            for source in mantle onix-artifact tigerstyle-rs; do
+              if [[ ! -d "$MANTLE_SOURCE_ROOT/$source" ]]; then
+                echo "Mantle authenticated-source prerequisite is absent: $source" | tee runs/build-system-setup/prerequisite.log >&2
+                exit 1
+              fi
+            done
+            setup_args+=(--mantle-source "$MANTLE_SOURCE_ROOT/mantle"
+              --artifact-source "$MANTLE_SOURCE_ROOT/onix-artifact"
+              --tigerstyle-source "$MANTLE_SOURCE_ROOT/tigerstyle-rs")
+          fi
+          nix develop .#build-system --command python3 nix/setup-build-system.py \
+            "${setup_args[@]}" \
+            2>&1 | tee runs/build-system-setup/setup.log
+      - name: Build the validation command
+        if: inputs.adapter == 'all' || inputs.adapter == matrix.adapter
+        shell: bash
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: |
+          set -euo pipefail
+          mkdir -p runs/build-system-setup
+          nix develop --command cargo build --locked \
+            2>&1 | tee runs/build-system-setup/cli-build.log
+      - name: Prefetch pinned dependency inputs
+        if: inputs.adapter == 'all' || inputs.adapter == matrix.adapter
+        shell: bash
+        run: |
+          set -euo pipefail
+          nix develop --command ./target/debug/compiler-lab validate build-system \
+            --adapter '${{ matrix.adapter }}' --phase prefetch \
+            --timeout-ms 600000 --max-storage-mib 32768 --min-free-mib 1024 \
+            --out runs/build-system-prefetch \
+            2>&1 | tee runs/build-system-setup/prefetch.log
+      - name: Check offline builders and products
+        if: inputs.adapter == 'all' || inputs.adapter == matrix.adapter
+        shell: bash
+        run: |
+          set -euo pipefail
+          nix develop --command ./target/debug/compiler-lab validate build-system \
+            --adapter '${{ matrix.adapter }}' --phase validate --check-lifecycle \
+            --timeout-ms 600000 --max-storage-mib 32768 --min-free-mib 1024 \
+            --out runs/build-system-validation \
+            2>&1 | tee runs/build-system-setup/validation.log
+      - name: Retain setup and validation evidence
+        if: always() && (inputs.adapter == 'all' || inputs.adapter == matrix.adapter)
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-system-${{ matrix.adapter }}-${{ matrix.os }}-${{ github.run_attempt }}
+          path: |
+            runs/build-system-*
+            .tools/build-system/setup.json
+            .tools/build-system/nix/commands.json
+            .tools/build-system/mantle/commands.json
+            .tools/build-system/mantle/versions.json
+            .tools/build-system/mantle/pins.json
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 14
+      - name: Remove the private source transfer files
+        if: always() && matrix.adapter == 'mantle'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf -- "$RUNNER_TEMP/mantle-source-bundle" "$RUNNER_TEMP/mantle-sources"

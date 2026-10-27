@@ -1,0 +1,1425 @@
+//! Repeatable component and compiler measurements with explicit cache boundaries.
+
+use crate::lab;
+use anyhow::{Context, Result, bail, ensure};
+use clap::{Args, ValueEnum};
+use compiler_lab::{
+    case::{Case, generate},
+    engine,
+    process::{ProcessOutput, ProcessStatus},
+    rust_backend::{RustBackend, RustRunner},
+    storage::{StorageBudget, StorageLimits},
+    validation::{CommonOptions, Outcome, Session, Toolchain},
+    wasm,
+};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    hint::black_box,
+    path::{Path, PathBuf},
+    process::Command,
+    time::{Duration, Instant},
+};
+
+const SCHEMA: u32 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "snake_case")]
+enum Group {
+    All,
+    Components,
+    Compilers,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "snake_case")]
+enum Cache {
+    Cold,
+    Warm,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "kebab-case")]
+enum RustCandidate {
+    CgClif,
+    CgGcc,
+    RaJit,
+    Rustd,
+}
+
+impl RustCandidate {
+    fn backend(self) -> RustBackend {
+        match self {
+            Self::CgClif => RustBackend::CgClif,
+            Self::CgGcc => RustBackend::CgGcc,
+            Self::RaJit => RustBackend::RaJit,
+            Self::Rustd => RustBackend::Rustd,
+        }
+    }
+}
+
+#[derive(Args)]
+pub struct Options {
+    #[command(flatten)]
+    common: CommonOptions,
+    #[arg(long, value_enum, default_value = "all")]
+    group: Group,
+    #[arg(long, value_enum, default_value = "all")]
+    lane: lab::Lane,
+    #[arg(long, value_delimiter = ',', default_value = "3,24,96")]
+    sizes: Vec<u32>,
+    #[arg(long, value_delimiter = ',', default_value = "1,17")]
+    seeds: Vec<u64>,
+    #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u32).range(1..=100))]
+    warmup: u32,
+    #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u32).range(2..=10000))]
+    samples: u32,
+    /// Operations per component sample. Compiler samples use one case.
+    #[arg(long, default_value_t = 100, value_parser = clap::value_parser!(u32).range(1..=1000000))]
+    iterations: u32,
+    #[arg(long, value_enum, value_delimiter = ',', default_value = "cold,warm")]
+    cache: Vec<Cache>,
+    #[arg(long, value_enum)]
+    rust_backend: Vec<RustCandidate>,
+    #[command(flatten)]
+    codegen: crate::CodegenOptions,
+    #[arg(long, default_value = "cc")]
+    c_compiler: String,
+    /// Compare this run with a complete report from a compatible host.
+    #[arg(long)]
+    baseline: Option<PathBuf>,
+}
+
+#[derive(Args)]
+pub struct WorkerOptions {
+    #[arg(long)]
+    request: PathBuf,
+    #[arg(long)]
+    out: PathBuf,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum Target {
+    Rust {
+        backend: RustBackend,
+        optimization: u8,
+    },
+    C {
+        optimization: u8,
+    },
+    Clif {
+        optimization: String,
+    },
+    Wasm {
+        strategy: String,
+    },
+}
+
+impl Target {
+    fn name(&self) -> String {
+        match self {
+            Self::Rust {
+                backend,
+                optimization,
+            } => format!("{}-O{optimization}", backend.name()),
+            Self::C { optimization } => format!("c-O{optimization}"),
+            Self::Clif { optimization } => format!("clif-{optimization}"),
+            Self::Wasm { strategy } => format!("wasm-{strategy}"),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkerRequest {
+    schema: u32,
+    root: PathBuf,
+    case: Case,
+    target: Target,
+    toolchain: String,
+    codegen: compiler_lab::codegen::CodegenConfig,
+    c_compiler: String,
+    timeout_ms: u64,
+    limits: StorageLimits,
+    warmup: u32,
+    samples: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sample {
+    index: u32,
+    warmup: bool,
+    operations: u64,
+    setup_ns: u64,
+    compilation_ns: u64,
+    execution_ns: u64,
+    evidence_ns: u64,
+    total_ns: u64,
+    process_wall_ns: Option<u64>,
+    phase_resolution_ns: u64,
+    outcome: Outcome,
+    detail: String,
+    result_blake3: Option<String>,
+}
+
+impl Sample {
+    fn new(index: u32, warmup: bool, operations: u64) -> Self {
+        Self {
+            index,
+            warmup,
+            operations,
+            setup_ns: 0,
+            compilation_ns: 0,
+            execution_ns: 0,
+            evidence_ns: 0,
+            total_ns: 0,
+            process_wall_ns: None,
+            phase_resolution_ns: 1,
+            outcome: Outcome::Unverified,
+            detail: String::new(),
+            result_blake3: None,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkerReport {
+    schema: u32,
+    request_blake3: String,
+    target: String,
+    samples: Vec<Sample>,
+    processes: Vec<ProcessOutput>,
+    detail: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Distribution {
+    minimum_ns: f64,
+    p50_ns: f64,
+    p90_ns: f64,
+    p99_ns: f64,
+    maximum_ns: f64,
+    mean_ns: f64,
+    operations_per_second: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Row {
+    key: String,
+    group: String,
+    backend: String,
+    seed: u64,
+    size: u32,
+    cache: String,
+    cache_boundary: String,
+    unit: String,
+    case_blake3: String,
+    outcome: Outcome,
+    detail: String,
+    samples: Vec<Sample>,
+    distributions: BTreeMap<String, Distribution>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Host {
+    os: String,
+    architecture: String,
+    cpu: String,
+    logical_cpus: usize,
+    os_version: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Report {
+    schema: u32,
+    kind: String,
+    commit: String,
+    dirty: bool,
+    binary_blake3: String,
+    debug_assertions: bool,
+    dependency_lock_blake3: String,
+    host: Host,
+    configuration: serde_json::Value,
+    identities: BTreeMap<String, serde_json::Value>,
+    campaign_setup_ns: u64,
+    rows: Vec<Row>,
+    comparison: Option<Comparison>,
+    outcome: Outcome,
+    detail: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Comparison {
+    baseline: PathBuf,
+    baseline_blake3: String,
+    baseline_commit: String,
+    compatible: bool,
+    reasons: Vec<String>,
+    rows: Vec<Change>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Change {
+    key: String,
+    outcome: String,
+    baseline_p50_ns: Option<f64>,
+    current_p50_ns: Option<f64>,
+    percent_change: Option<f64>,
+}
+
+fn elapsed(start: Instant) -> u64 {
+    start.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
+}
+
+fn digest<T: Serialize>(value: &T) -> Result<String> {
+    Ok(blake3::hash(&serde_json::to_vec(value)?)
+        .to_hex()
+        .to_string())
+}
+
+fn phases(sample: &Sample) -> [(&'static str, u64); 5] {
+    [
+        ("setup", sample.setup_ns),
+        ("compilation", sample.compilation_ns),
+        ("execution", sample.execution_ns),
+        ("evidence", sample.evidence_ns),
+        ("total", sample.total_ns),
+    ]
+}
+
+fn distribution(values: &[(u64, u64)]) -> Distribution {
+    let mut sorted: Vec<f64> = values
+        .iter()
+        .map(|&(ns, operations)| ns as f64 / operations as f64)
+        .collect();
+    sorted.sort_by(f64::total_cmp);
+    let quantile = |percent: usize| {
+        let index = (sorted.len() * percent).div_ceil(100).saturating_sub(1);
+        sorted[index]
+    };
+    let total_ns: f64 = values.iter().map(|&(ns, _)| ns as f64).sum();
+    let operations: f64 = values
+        .iter()
+        .map(|&(_, operations)| operations as f64)
+        .sum();
+    Distribution {
+        minimum_ns: sorted[0],
+        p50_ns: quantile(50),
+        p90_ns: quantile(90),
+        p99_ns: quantile(99),
+        maximum_ns: *sorted.last().expect("sample list is not empty"),
+        mean_ns: sorted.iter().sum::<f64>() / sorted.len() as f64,
+        operations_per_second: (total_ns > 0.0).then_some(operations * 1_000_000_000.0 / total_ns),
+    }
+}
+
+fn summarize(row: &mut Row, expected: u32) {
+    let measured: Vec<_> = row.samples.iter().filter(|sample| !sample.warmup).collect();
+    row.outcome = if measured.len() == expected as usize
+        && row
+            .samples
+            .iter()
+            .all(|sample| sample.outcome == Outcome::Pass)
+    {
+        Outcome::Pass
+    } else {
+        row.samples
+            .iter()
+            .find(|sample| sample.outcome != Outcome::Pass)
+            .map_or(Outcome::Unverified, |sample| sample.outcome)
+    };
+    // A failed workload has no successful substitute latency distribution.
+    if row.outcome != Outcome::Pass {
+        row.detail = row
+            .samples
+            .iter()
+            .find(|sample| sample.outcome != Outcome::Pass)
+            .map_or_else(
+                || "The sample count is incomplete".to_owned(),
+                |sample| sample.detail.clone(),
+            );
+        return;
+    }
+    for (phase, _) in phases(measured[0]) {
+        let values: Vec<_> = measured
+            .iter()
+            .map(|sample| {
+                let value = phases(sample)
+                    .into_iter()
+                    .find(|(name, _)| *name == phase)
+                    .unwrap()
+                    .1;
+                (value, sample.operations)
+            })
+            .collect();
+        row.distributions
+            .insert(phase.to_owned(), distribution(&values));
+    }
+}
+
+fn component_sample(
+    case: &Case,
+    component: &str,
+    iterations: u32,
+    index: u32,
+    warmup: bool,
+) -> Result<Sample> {
+    let operations = u64::from(iterations)
+        * if component == "reference" {
+            case.inputs.len() as u64
+        } else {
+            1
+        };
+    let mut sample = Sample::new(index, warmup, operations);
+    let start = Instant::now();
+    for _ in 0..iterations {
+        match component {
+            "generation" => {
+                black_box(generate(black_box(case.seed), black_box(case.steps.len())));
+            }
+            "reference" => {
+                black_box(black_box(case).expected());
+            }
+            "rust-emission" => {
+                black_box(black_box(case).to_rust());
+            }
+            "clif-emission" => {
+                black_box(black_box(case).to_clif()?);
+            }
+            "c-emission" => {
+                black_box(black_box(case).to_c());
+            }
+            "wasm-emission" => {
+                black_box(wasm::encode(black_box(case))?);
+            }
+            _ => bail!("Unknown benchmark component"),
+        }
+    }
+    sample.execution_ns = elapsed(start);
+    sample.total_ns = sample.execution_ns;
+    sample.outcome = Outcome::Pass;
+    Ok(sample)
+}
+
+fn targets(options: &Options) -> Vec<Target> {
+    let mut result = Vec::new();
+    if options.lane.includes_rust() {
+        let mut backends = vec![RustBackend::Rustc];
+        backends.extend(options.rust_backend.iter().map(|backend| backend.backend()));
+        for backend in backends {
+            for optimization in [0, 2] {
+                if optimization == 2 && matches!(backend, RustBackend::RaJit | RustBackend::Rustd) {
+                    continue;
+                }
+                result.push(Target::Rust {
+                    backend,
+                    optimization,
+                });
+            }
+        }
+    }
+    if options.lane.includes_c() {
+        result.extend([0, 2].map(|optimization| Target::C { optimization }));
+    }
+    if options.lane.includes_clif() {
+        result.extend(
+            ["none", "speed", "speed_and_size"].map(|optimization| Target::Clif {
+                optimization: optimization.to_owned(),
+            }),
+        );
+    }
+    if options.lane.includes_wasm() {
+        result.extend(["cranelift", "winch"].map(|strategy| Target::Wasm {
+            strategy: strategy.to_owned(),
+        }));
+    }
+    result
+}
+
+fn row(
+    case: &Case,
+    size: u32,
+    group: &str,
+    backend: &str,
+    cache: &str,
+    boundary: &str,
+    unit: &str,
+) -> Result<Row> {
+    Ok(Row {
+        key: format!("{group}/{backend}/seed-{}/size-{size}/{cache}", case.seed),
+        group: group.to_owned(),
+        backend: backend.to_owned(),
+        seed: case.seed,
+        size,
+        cache: cache.to_owned(),
+        cache_boundary: boundary.to_owned(),
+        unit: unit.to_owned(),
+        case_blake3: digest(case)?,
+        outcome: Outcome::Unverified,
+        detail: String::new(),
+        samples: vec![],
+        distributions: BTreeMap::new(),
+    })
+}
+
+fn capture_identity(
+    session: &mut Session,
+    label: &str,
+    program: &str,
+    arguments: &[&str],
+) -> Result<serde_json::Value> {
+    let mut command = Command::new(program);
+    command.args(arguments);
+    match session.run(label, &mut command) {
+        Ok(process) => {
+            Ok(serde_json::json!({"outcome": Outcome::from_process(&process), "process": process}))
+        }
+        Err(error) => Ok(
+            serde_json::json!({"outcome": Outcome::from_error(&error), "detail": format!("{error:#}")}),
+        ),
+    }
+}
+
+fn metadata(
+    session: &mut Session,
+    configuration: serde_json::Value,
+    rust: bool,
+    c_compiler: &str,
+) -> Result<Report> {
+    let start = Instant::now();
+    let mut revision = Command::new("git");
+    revision.args(["rev-parse", "HEAD"]);
+    let revision = session.run("benchmark-revision", &mut revision)?;
+    ensure!(
+        revision.status == ProcessStatus::Success,
+        "The source commit is unavailable"
+    );
+    let mut dirty = Command::new("git");
+    dirty.args(["status", "--porcelain", "--untracked-files=normal"]);
+    let dirty = session.run("benchmark-source-state", &mut dirty)?;
+    ensure!(
+        dirty.status == ProcessStatus::Success,
+        "The source state is unavailable"
+    );
+    let mut platform = Command::new("uname");
+    platform.args(["-srv"]);
+    let platform = session.run("benchmark-platform", &mut platform)?;
+    ensure!(
+        platform.status == ProcessStatus::Success,
+        "The host version is unavailable"
+    );
+    let cpu = if cfg!(target_os = "macos") {
+        let mut cpu = Command::new("sysctl");
+        cpu.args(["-n", "machdep.cpu.brand_string"]);
+        let cpu = session.run("benchmark-cpu", &mut cpu)?;
+        ensure!(
+            cpu.status == ProcessStatus::Success,
+            "The CPU identity is unavailable"
+        );
+        cpu.stdout.trim().to_owned()
+    } else {
+        fs::read_to_string("/proc/cpuinfo")?
+            .lines()
+            .find_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                matches!(name.trim(), "model name" | "Hardware" | "Processor")
+                    .then(|| value.trim().to_owned())
+            })
+            .context("The CPU model is unavailable")?
+    };
+    let mut identities = BTreeMap::new();
+    identities.insert("cargo-lock".to_owned(), serde_json::json!({"blake3": blake3::hash(include_bytes!("../Cargo.lock")).to_hex().to_string()}));
+    identities.insert(
+        "cranelift".to_owned(),
+        serde_json::json!({"version": cranelift_codegen::VERSION}),
+    );
+    identities.insert(
+        "wasmtime".to_owned(),
+        serde_json::json!({"version": wasm::WASMTIME_VERSION}),
+    );
+    identities.insert(
+        "c-compiler".to_owned(),
+        capture_identity(session, "benchmark-c-compiler", c_compiler, &["--version"])?,
+    );
+    if rust {
+        let name = configuration["toolchain"]
+            .as_str()
+            .context("The toolchain setting is absent")?;
+        let identity = match Toolchain::resolve(session, name) {
+            Ok(toolchain) => serde_json::json!({"outcome": Outcome::Pass, "toolchain": toolchain}),
+            Err(error) => {
+                serde_json::json!({"outcome": Outcome::from_error(&error), "detail": format!("{error:#}")})
+            }
+        };
+        identities.insert("rust".to_owned(), identity);
+    }
+    Ok(Report {
+        schema: SCHEMA,
+        kind: "compiler-lab-benchmark".to_owned(),
+        commit: revision.stdout.trim().to_owned(),
+        dirty: !dirty.stdout.is_empty(),
+        binary_blake3: compiler_lab::validation::hash_file(&std::env::current_exe()?)?,
+        debug_assertions: cfg!(debug_assertions),
+        dependency_lock_blake3: blake3::hash(include_bytes!("../Cargo.lock"))
+            .to_hex()
+            .to_string(),
+        host: Host {
+            os: std::env::consts::OS.to_owned(),
+            architecture: std::env::consts::ARCH.to_owned(),
+            cpu,
+            logical_cpus: std::thread::available_parallelism()?.get(),
+            os_version: platform.stdout.trim().to_owned(),
+        },
+        configuration,
+        identities,
+        campaign_setup_ns: elapsed(start),
+        rows: vec![],
+        comparison: None,
+        outcome: Outcome::Unverified,
+        detail: String::new(),
+    })
+}
+
+pub fn run(options: Options) -> Result<bool> {
+    ensure!(
+        !options.sizes.is_empty() && options.sizes.iter().all(|size| (3..=256).contains(size)),
+        "Case sizes must be 3 through 256"
+    );
+    ensure!(
+        !options.seeds.is_empty() && !options.cache.is_empty(),
+        "Seeds and cache scenarios must not be empty"
+    );
+    ensure!(
+        options.sizes.iter().copied().collect::<BTreeSet<_>>().len() == options.sizes.len(),
+        "Case sizes must not repeat"
+    );
+    ensure!(
+        options.seeds.iter().copied().collect::<BTreeSet<_>>().len() == options.seeds.len(),
+        "Seeds must not repeat"
+    );
+    ensure!(
+        options
+            .cache
+            .iter()
+            .map(|cache| *cache as u8)
+            .collect::<BTreeSet<_>>()
+            .len()
+            == options.cache.len(),
+        "Cache scenarios must not repeat"
+    );
+    ensure!(
+        options
+            .rust_backend
+            .iter()
+            .map(|backend| *backend as u8)
+            .collect::<BTreeSet<_>>()
+            .len()
+            == options.rust_backend.len(),
+        "Rust backends must not repeat"
+    );
+    ensure!(
+        options.rust_backend.is_empty() || options.lane.includes_rust(),
+        "Rust candidates need the Rust lane"
+    );
+    let codegen = options.codegen.clone().config()?;
+    let configuration = serde_json::json!({
+        "group": options.group, "lane": options.lane, "sizes": options.sizes,
+        "seeds": options.seeds, "warmup": options.warmup, "samples": options.samples,
+        "iterations": options.iterations, "cache": options.cache,
+        "rust_backends": options.rust_backend, "codegen": codegen,
+        "c_compiler": options.c_compiler, "toolchain": options.common.toolchain,
+        "timeout_ms": options.common.timeout_ms,
+        "component_timer": "Instant wall time with black_box inputs and outputs",
+        "compiler_timer": "Worker phase timers and controlled process wall time",
+        "cold_cache": "Fresh worker, compiler setup, and private target directory for every sample. OS and filesystem caches remain unchanged.",
+        "warm_cache": "One worker and prepared compiler state for warm-up and measured samples. Rust retains Cargo targets. C recompiles. Wasm retains its engine. CLIF recompiles.",
+    });
+    let mut session = options.common.session()?;
+    session.write("request.json", &configuration)?;
+    let mut report = metadata(
+        &mut session,
+        configuration,
+        options.lane.includes_rust(),
+        &options.c_compiler,
+    )?;
+    let result = campaign(&options, &codegen, &mut session, &mut report);
+    if let Err(error) = result {
+        report.outcome = Outcome::from_error(&error);
+        report.detail = format!("{error:#}");
+    } else {
+        report.outcome = if report.rows.iter().all(|row| row.outcome == Outcome::Pass) {
+            Outcome::Pass
+        } else {
+            Outcome::Fail
+        };
+    }
+    if let Some(path) = &options.baseline {
+        match compare(&report, path) {
+            Ok(comparison) => {
+                if !comparison.compatible {
+                    report.outcome = Outcome::Unverified;
+                }
+                report.comparison = Some(comparison);
+            }
+            Err(error) => {
+                report.outcome = Outcome::HarnessError;
+                report.detail = format!("Baseline comparison failed: {error:#}");
+            }
+        }
+    }
+    for row in &report.rows {
+        if let Some(total) = row.distributions.get("total") {
+            println!(
+                "{}: p50 {:.0} ns/{}, p99 {:.0} ns/{}",
+                row.key, total.p50_ns, row.unit, total.p99_ns, row.unit
+            );
+        } else {
+            println!("{}: {:?}: {}", row.key, row.outcome, row.detail);
+        }
+    }
+    let passed = report.outcome == Outcome::Pass;
+    session.finish(&report, passed)
+}
+
+fn campaign(
+    options: &Options,
+    codegen: &compiler_lab::codegen::CodegenConfig,
+    session: &mut Session,
+    report: &mut Report,
+) -> Result<()> {
+    let targets = targets(options);
+    for &size in &options.sizes {
+        for &seed in &options.seeds {
+            let case = generate(seed, size as usize);
+            let case_directory = session.root.join(format!("cases/size-{size}-seed-{seed}"));
+            fs::create_dir_all(&case_directory)?;
+            lab::write_json(&case_directory.join("case.json"), &case)?;
+            if options.group != Group::Compilers {
+                for component in [
+                    "generation",
+                    "reference",
+                    "rust-emission",
+                    "clif-emission",
+                    "c-emission",
+                    "wasm-emission",
+                ] {
+                    let mut row = row(
+                        &case,
+                        size,
+                        "component",
+                        component,
+                        "not_applicable",
+                        "Fixed input in one process. Warm-up samples precede measurements.",
+                        if component == "reference" {
+                            "input_pair"
+                        } else {
+                            "case"
+                        },
+                    )?;
+                    for index in 0..options.warmup + options.samples {
+                        session.check_storage()?;
+                        let sample = component_sample(
+                            &case,
+                            component,
+                            options.iterations,
+                            index,
+                            index < options.warmup,
+                        );
+                        match sample {
+                            Ok(sample) => row.samples.push(sample),
+                            Err(error) => {
+                                let mut sample = Sample::new(
+                                    index,
+                                    index < options.warmup,
+                                    u64::from(options.iterations),
+                                );
+                                sample.outcome = Outcome::from_error(&error);
+                                sample.detail = format!("{error:#}");
+                                row.samples.push(sample);
+                                break;
+                            }
+                        }
+                    }
+                    summarize(&mut row, options.samples);
+                    report.rows.push(row);
+                    session.write("report.json", report)?;
+                }
+            }
+            if options.group == Group::Components {
+                continue;
+            }
+            for target in &targets {
+                for &cache in &options.cache {
+                    let boundary = match cache {
+                        Cache::Cold => {
+                            "Fresh worker and private compiler target for each sample. OS caches remain unchanged."
+                        }
+                        Cache::Warm => {
+                            "One worker retains prepared state across warm-up and measured samples. Builder-specific cache effects remain explicit."
+                        }
+                    };
+                    let mut row = row(
+                        &case,
+                        size,
+                        "compiler",
+                        &target.name(),
+                        if cache == Cache::Cold { "cold" } else { "warm" },
+                        boundary,
+                        "case",
+                    )?;
+                    let directory = session
+                        .root
+                        .join(format!("workloads/{:05}", report.rows.len()));
+                    fs::create_dir_all(&directory)?;
+                    let attempts = if cache == Cache::Cold {
+                        options.warmup + options.samples
+                    } else {
+                        1
+                    };
+                    for attempt in 0..attempts {
+                        session.check_storage()?;
+                        let workspace = directory.join(format!("attempt-{attempt:05}"));
+                        fs::create_dir(&workspace)?;
+                        let request = WorkerRequest {
+                            schema: SCHEMA,
+                            root: session.root.clone(),
+                            case: case.clone(),
+                            target: target.clone(),
+                            toolchain: options.common.toolchain.clone(),
+                            codegen: codegen.clone(),
+                            c_compiler: options.c_compiler.clone(),
+                            timeout_ms: options.common.timeout_ms,
+                            limits: StorageLimits {
+                                max_bytes: options
+                                    .common
+                                    .max_storage_mib
+                                    .checked_mul(1024 * 1024)
+                                    .context("The storage bound is too large")?,
+                                min_free_bytes: options
+                                    .common
+                                    .min_free_mib
+                                    .checked_mul(1024 * 1024)
+                                    .context("The free-space bound is too large")?,
+                            },
+                            warmup: if cache == Cache::Cold {
+                                0
+                            } else {
+                                options.warmup
+                            },
+                            samples: if cache == Cache::Cold {
+                                1
+                            } else {
+                                options.samples
+                            },
+                        };
+                        let request_path = workspace.join("request.json");
+                        let output_path = workspace.join("result.json");
+                        lab::write_json(&request_path, &request)?;
+                        let start = Instant::now();
+                        let completion = if matches!(target, Target::Rust { .. } | Target::C { .. })
+                        {
+                            // Nested process groups must not sit below a killable worker.
+                            worker(WorkerOptions {
+                                request: request_path.clone(),
+                                out: output_path.clone(),
+                            })
+                            .map(Completion::Inline)
+                        } else {
+                            let mut command = Command::new(std::env::current_exe()?);
+                            command
+                                .arg("__benchmark-worker")
+                                .arg("--request")
+                                .arg(&request_path)
+                                .arg("--out")
+                                .arg(&output_path);
+                            session
+                                .run(
+                                    &format!("benchmark-{}-{attempt}", target.name()),
+                                    &mut command,
+                                )
+                                .map(Completion::Process)
+                        };
+                        let process_wall_ns = elapsed(start);
+                        let samples = read_worker(
+                            &request,
+                            &request_path,
+                            &output_path,
+                            completion,
+                            process_wall_ns,
+                        );
+                        let mut samples = match samples {
+                            Ok(samples) => samples,
+                            Err(error) => {
+                                let mut sample = Sample::new(
+                                    attempt,
+                                    cache == Cache::Cold && attempt < options.warmup,
+                                    1,
+                                );
+                                sample.outcome = Outcome::from_error(&error);
+                                sample.detail = format!("{error:#}");
+                                sample.process_wall_ns = Some(process_wall_ns);
+                                vec![sample]
+                            }
+                        };
+                        if cache == Cache::Cold {
+                            for sample in &mut samples {
+                                sample.index = attempt;
+                                sample.warmup = attempt < options.warmup;
+                            }
+                        }
+                        let failed = samples.iter().any(|sample| sample.outcome != Outcome::Pass);
+                        row.samples.extend(samples);
+                        if failed {
+                            break;
+                        }
+                    }
+                    summarize(&mut row, options.samples);
+                    report.rows.push(row);
+                    session.write("report.json", report)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+enum Completion {
+    Inline(bool),
+    Process(ProcessOutput),
+}
+
+fn read_worker(
+    request: &WorkerRequest,
+    request_path: &Path,
+    output: &Path,
+    completion: Result<Completion>,
+    process_wall_ns: u64,
+) -> Result<Vec<Sample>> {
+    let completed = match completion? {
+        Completion::Inline(passed) => passed,
+        Completion::Process(process) => {
+            if matches!(
+                process.status,
+                ProcessStatus::Timeout | ProcessStatus::StorageLimit
+            ) {
+                let mut sample = Sample::new(0, false, 1);
+                sample.outcome = Outcome::from_process(&process);
+                sample.detail = "The benchmark worker did not complete".to_owned();
+                sample.process_wall_ns = Some(process_wall_ns);
+                return Ok(vec![sample]);
+            }
+            ensure!(
+                matches!(process.exit_code, Some(0 | 1)),
+                "The benchmark worker failed: {}",
+                process.stderr
+            );
+            process.exit_code == Some(0)
+        }
+    };
+    let bytes = fs::read(output).context("The benchmark worker omitted its report")?;
+    ensure!(
+        bytes.len() <= 32 * 1024 * 1024,
+        "The worker report exceeds 32 MiB"
+    );
+    let mut report: WorkerReport = serde_json::from_slice(&bytes)?;
+    ensure!(
+        report.schema == SCHEMA
+            && report.request_blake3 == compiler_lab::validation::hash_file(request_path)?
+            && report.target == request.target.name(),
+        "The benchmark worker identity differs"
+    );
+    ensure!(
+        report.samples.len() == (request.warmup + request.samples) as usize
+            || report
+                .samples
+                .last()
+                .is_some_and(|sample| sample.outcome != Outcome::Pass),
+        "The benchmark worker result is incomplete"
+    );
+    ensure!(
+        completed
+            == report
+                .samples
+                .iter()
+                .all(|sample| sample.outcome == Outcome::Pass),
+        "The worker process and report disagree"
+    );
+    // Worker wall time belongs to the whole batch, not to each warm sample.
+    if request.warmup + request.samples == 1 {
+        report.samples[0].process_wall_ns = Some(process_wall_ns);
+    }
+    Ok(report.samples)
+}
+
+fn outcome(run: &ProcessOutput) -> Outcome {
+    Outcome::from_process(run)
+}
+
+fn output_values(process: &ProcessOutput, expected: &[u64]) -> Result<()> {
+    ensure!(
+        process.status == ProcessStatus::Success,
+        "The compiled program failed"
+    );
+    let values: Vec<u64> = process
+        .stdout
+        .lines()
+        .map(str::parse)
+        .collect::<std::result::Result<_, _>>()
+        .context("The compiled program returned invalid output")?;
+    ensure!(
+        values == expected,
+        "The compiled program differs from the reference"
+    );
+    Ok(())
+}
+
+pub fn worker(options: WorkerOptions) -> Result<bool> {
+    let bytes = fs::read(&options.request)?;
+    ensure!(
+        bytes.len() <= 1024 * 1024,
+        "The worker request exceeds 1 MiB"
+    );
+    let request: WorkerRequest = serde_json::from_slice(&bytes)?;
+    ensure!(
+        request.schema == SCHEMA
+            && request.samples > 0
+            && request.samples <= 10000
+            && request.warmup <= 100,
+        "The benchmark worker bounds are invalid"
+    );
+    request.case.validate()?;
+    let workspace = options
+        .out
+        .parent()
+        .context("The worker output has no parent")?;
+    let budget = StorageBudget::new(&request.root, request.limits)?;
+    let mut report = WorkerReport {
+        schema: SCHEMA,
+        request_blake3: blake3::hash(&bytes).to_hex().to_string(),
+        target: request.target.name(),
+        samples: vec![],
+        processes: vec![],
+        detail: String::new(),
+    };
+    let setup_start = Instant::now();
+    let expected = request.case.expected();
+    let prepared = prepare_worker(&request, workspace, &budget);
+    let preparation_ns = elapsed(setup_start);
+    match prepared {
+        Ok(mut state) => {
+            for index in 0..request.warmup + request.samples {
+                let mut sample = Sample::new(index, index < request.warmup, 1);
+                let start = Instant::now();
+                let result = worker_sample(
+                    &request,
+                    workspace,
+                    &budget,
+                    &expected,
+                    &mut state,
+                    &mut report,
+                    &mut sample,
+                );
+                sample.total_ns = elapsed(start);
+                if index == 0 {
+                    sample.setup_ns += preparation_ns;
+                    sample.total_ns += preparation_ns;
+                }
+                let accounted = sample
+                    .setup_ns
+                    .saturating_add(sample.compilation_ns)
+                    .saturating_add(sample.execution_ns);
+                sample.evidence_ns = sample.total_ns.saturating_sub(accounted);
+                match result {
+                    Ok(()) => {
+                        if sample.outcome == Outcome::Unverified {
+                            sample.outcome = Outcome::Pass;
+                        }
+                    }
+                    Err(error) => {
+                        sample.outcome =
+                            if matches!(sample.outcome, Outcome::Pass | Outcome::Unverified) {
+                                Outcome::from_error(&error)
+                            } else {
+                                sample.outcome
+                            };
+                        sample.detail = format!("{error:#}");
+                    }
+                }
+                let failed = sample.outcome != Outcome::Pass;
+                report.samples.push(sample);
+                lab::write_json(&options.out, &report)?;
+                if failed {
+                    break;
+                }
+            }
+            if let State::Rust(runner) = &mut state {
+                runner.cleanup_targets()?;
+            }
+        }
+        Err(error) => {
+            let mut sample = Sample::new(0, request.warmup > 0, 1);
+            sample.setup_ns = preparation_ns;
+            sample.total_ns = preparation_ns;
+            sample.outcome = Outcome::from_error(&error);
+            sample.detail = format!("{error:#}");
+            report.samples.push(sample);
+        }
+    }
+    let passed = report.samples.len() == (request.samples + request.warmup) as usize
+        && report
+            .samples
+            .iter()
+            .all(|sample| sample.outcome == Outcome::Pass);
+    lab::write_json(&options.out, &report)?;
+    Ok(passed)
+}
+
+enum State {
+    Rust(RustRunner),
+    C,
+    Clif,
+    Wasm(wasmtime::Engine, Vec<u8>),
+}
+
+fn prepare_worker(
+    request: &WorkerRequest,
+    workspace: &Path,
+    budget: &StorageBudget,
+) -> Result<State> {
+    fs::create_dir(workspace.join("source"))?;
+    let source = workspace.join("source");
+    match &request.target {
+        Target::Rust { optimization, .. } => {
+            fs::create_dir(source.join("src"))?;
+            fs::write(source.join("src/main.rs"), request.case.to_rust())?;
+            fs::write(
+                source.join("Cargo.toml"),
+                format!(
+                    "[package]\nname = \"compiler-lab-benchmark-case\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[workspace]\n\n[profile.dev]\nopt-level = {optimization}\ndebug = 0\nincremental = false\ncodegen-units = 1\noverflow-checks = false\n"
+                ),
+            )?;
+            fs::write(
+                source.join("Cargo.lock"),
+                "version = 4\n\n[[package]]\nname = \"compiler-lab-benchmark-case\"\nversion = \"0.0.0\"\n",
+            )?;
+            let mut runner = RustRunner::new(
+                workspace,
+                &request.toolchain,
+                Duration::from_millis(request.timeout_ms),
+            )?;
+            runner.set_storage_budget(budget.clone());
+            runner.set_codegen_config(request.codegen.clone());
+            Ok(State::Rust(runner))
+        }
+        Target::C { .. } => {
+            fs::write(source.join("case.c"), request.case.to_c())?;
+            Ok(State::C)
+        }
+        Target::Clif { .. } => Ok(State::Clif),
+        Target::Wasm { strategy } => {
+            let mut config = wasmtime::Config::new();
+            config.strategy(match strategy.as_str() {
+                "cranelift" => wasmtime::Strategy::Cranelift,
+                "winch" => wasmtime::Strategy::Winch,
+                _ => bail!("Unsupported Wasmtime strategy"),
+            });
+            let engine = wasmtime::Engine::new(&config)
+                .map_err(|error| anyhow::Error::from_boxed(error.into_boxed_dyn_error()))?;
+            let bytes = wasm::encode(&request.case)?;
+            fs::write(source.join("case.wasm"), &bytes)?;
+            Ok(State::Wasm(engine, bytes))
+        }
+    }
+}
+
+fn worker_sample(
+    request: &WorkerRequest,
+    workspace: &Path,
+    budget: &StorageBudget,
+    expected: &[u64],
+    state: &mut State,
+    report: &mut WorkerReport,
+    sample: &mut Sample,
+) -> Result<()> {
+    budget.check()?;
+    let source = workspace.join("source");
+    match (&request.target, state) {
+        (
+            Target::Rust {
+                backend,
+                optimization,
+            },
+            State::Rust(runner),
+        ) => {
+            let run = runner.run_project(
+                &source.join("Cargo.toml"),
+                "compiler-lab-benchmark-case",
+                *backend,
+                *optimization,
+                &[],
+            )?;
+            sample.phase_resolution_ns = 1_000_000;
+            sample.compilation_ns = run.build.elapsed_ms.saturating_mul(1_000_000);
+            if let Some(preparation) = run.preparation {
+                let compilation_ns = preparation.build.elapsed_ms.saturating_mul(1_000_000);
+                sample.compilation_ns = sample.compilation_ns.saturating_add(compilation_ns);
+                sample.setup_ns = preparation.elapsed_ns.saturating_sub(compilation_ns);
+                report.processes.push(preparation.build);
+            }
+            sample.outcome = outcome(&run.build);
+            report.processes.push(run.build);
+            ensure!(sample.outcome == Outcome::Pass, "The Rust build failed");
+            ensure!(
+                run.backend_verified,
+                "The requested Rust backend has no execution evidence"
+            );
+            let execution = run.execution.context("The Rust execution is absent")?;
+            sample.execution_ns = execution.elapsed_ms.saturating_mul(1_000_000);
+            sample.outcome = outcome(&execution);
+            let checked = output_values(&execution, expected);
+            report.processes.push(execution);
+            checked?;
+        }
+        (Target::C { optimization }, State::C) => {
+            let binary = workspace.join("case-c");
+            let mut command = Command::new(&request.c_compiler);
+            command
+                .arg("-std=c11")
+                .arg(format!("-O{optimization}"))
+                .arg(source.join("case.c"))
+                .arg("-o")
+                .arg(&binary);
+            let start = Instant::now();
+            let process = compiler_lab::process::run_command_with_budget(
+                &mut command,
+                Duration::from_millis(request.timeout_ms),
+                budget,
+            )?;
+            sample.compilation_ns = elapsed(start);
+            sample.outcome = outcome(&process);
+            report.processes.push(process);
+            ensure!(sample.outcome == Outcome::Pass, "The C build failed");
+            let start = Instant::now();
+            let process = compiler_lab::process::run_command_with_budget(
+                &mut Command::new(&binary),
+                Duration::from_millis(request.timeout_ms),
+                budget,
+            )?;
+            sample.execution_ns = elapsed(start);
+            sample.outcome = outcome(&process);
+            let checked = output_values(&process, expected);
+            report.processes.push(process);
+            checked?;
+        }
+        (Target::Clif { optimization }, State::Clif) => {
+            let start = Instant::now();
+            let program = engine::NativeProgram::compile(&request.case, optimization)?;
+            sample.compilation_ns = elapsed(start);
+            let start = Instant::now();
+            let values = program.execute(&request.case.inputs);
+            sample.execution_ns = elapsed(start);
+            ensure!(
+                values == expected,
+                "The native CLIF result differs from the reference"
+            );
+        }
+        (Target::Wasm { .. }, State::Wasm(engine, bytes)) => {
+            let start = Instant::now();
+            let module = wasmtime::Module::from_binary(engine, bytes)
+                .map_err(|error| anyhow::Error::from_boxed(error.into_boxed_dyn_error()))?;
+            sample.compilation_ns = elapsed(start);
+            let start = Instant::now();
+            let mut store = wasmtime::Store::new(engine, ());
+            let instance = wasmtime::Instance::new(&mut store, &module, &[])
+                .map_err(|error| anyhow::Error::from_boxed(error.into_boxed_dyn_error()))?;
+            let function = instance
+                .get_typed_func::<(i64, i64), i64>(&mut store, "generated")
+                .map_err(|error| anyhow::Error::from_boxed(error.into_boxed_dyn_error()))?;
+            sample.setup_ns = elapsed(start);
+            let start = Instant::now();
+            let mut values = Vec::with_capacity(request.case.inputs.len());
+            for &[x, y] in &request.case.inputs {
+                values.push(
+                    function
+                        .call(&mut store, (x as i64, y as i64))
+                        .map_err(|error| anyhow::Error::from_boxed(error.into_boxed_dyn_error()))?
+                        as u64,
+                );
+            }
+            sample.execution_ns = elapsed(start);
+            ensure!(
+                values == expected,
+                "The Wasm result differs from the reference"
+            );
+        }
+        _ => bail!("The worker target and prepared state differ"),
+    }
+    sample.result_blake3 = Some(digest(&expected)?);
+    Ok(())
+}
+
+fn compare(current: &Report, path: &Path) -> Result<Comparison> {
+    let bytes = fs::read(path)?;
+    ensure!(
+        bytes.len() <= 128 * 1024 * 1024,
+        "The baseline exceeds 128 MiB"
+    );
+    let baseline: Report = serde_json::from_slice(&bytes)?;
+    ensure!(
+        baseline.schema == SCHEMA && baseline.kind == "compiler-lab-benchmark",
+        "The baseline schema is unsupported"
+    );
+    let mut reasons = vec![];
+    if baseline.host != current.host {
+        reasons.push("The host, CPU, or OS identity differs".to_owned());
+    }
+    if baseline.debug_assertions != current.debug_assertions {
+        reasons.push("The benchmark executable profile differs".to_owned());
+    }
+    for field in [
+        "iterations",
+        "group",
+        "lane",
+        "warmup",
+        "samples",
+        "toolchain",
+        "codegen",
+        "c_compiler",
+    ] {
+        if baseline.configuration[field] != current.configuration[field] {
+            reasons.push(format!("The {field} setting differs"));
+        }
+    }
+    let previous: BTreeMap<_, _> = baseline
+        .rows
+        .iter()
+        .map(|row| (row.key.as_str(), row))
+        .collect();
+    ensure!(
+        previous.len() == baseline.rows.len(),
+        "The baseline repeats a workload"
+    );
+    let present: BTreeMap<_, _> = current
+        .rows
+        .iter()
+        .map(|row| (row.key.as_str(), row))
+        .collect();
+    let keys: BTreeSet<_> = previous.keys().chain(present.keys()).copied().collect();
+    let compatible = reasons.is_empty();
+    let mut rows = vec![];
+    for key in keys {
+        let before = previous.get(key);
+        let after = present.get(key);
+        let status = match (before, after) {
+            (None, _) => "new_workload",
+            (_, None) => "missing_current_workload",
+            (Some(before), Some(after))
+                if before.case_blake3 != after.case_blake3 || before.unit != after.unit =>
+            {
+                "different_workload"
+            }
+            (Some(before), Some(after))
+                if before.outcome != Outcome::Pass || after.outcome != Outcome::Pass =>
+            {
+                "non_success"
+            }
+            _ if !compatible => "incompatible_run",
+            _ => "compared",
+        };
+        let before_ns = before
+            .and_then(|row| row.distributions.get("total"))
+            .map(|value| value.p50_ns);
+        let after_ns = after
+            .and_then(|row| row.distributions.get("total"))
+            .map(|value| value.p50_ns);
+        let percent_change = if status == "compared" {
+            before_ns.zip(after_ns).and_then(|(before, after)| {
+                (before > 0.0).then_some(100.0 * (after / before - 1.0))
+            })
+        } else {
+            None
+        };
+        rows.push(Change {
+            key: key.to_owned(),
+            outcome: status.to_owned(),
+            baseline_p50_ns: before_ns,
+            current_p50_ns: after_ns,
+            percent_change,
+        });
+    }
+    Ok(Comparison {
+        baseline: path.to_owned(),
+        baseline_blake3: blake3::hash(&bytes).to_hex().to_string(),
+        baseline_commit: baseline.commit,
+        compatible,
+        reasons,
+        rows,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failed_or_incomplete_samples_cannot_receive_distributions() {
+        let case = generate(1, 3);
+        let mut row = row(
+            &case,
+            3,
+            "compiler",
+            "clif-speed",
+            "cold",
+            "private",
+            "case",
+        )
+        .unwrap();
+        let mut first = Sample::new(0, false, 1);
+        first.outcome = Outcome::Pass;
+        first.total_ns = 10;
+        row.samples.push(first);
+        summarize(&mut row, 2);
+        assert_eq!(row.outcome, Outcome::Unverified);
+        assert!(row.distributions.is_empty());
+        let mut failed = Sample::new(1, false, 1);
+        failed.outcome = Outcome::Timeout;
+        row.samples.push(failed);
+        summarize(&mut row, 2);
+        assert_eq!(row.outcome, Outcome::Timeout);
+        assert!(row.distributions.is_empty());
+    }
+
+    #[test]
+    fn warmup_does_not_change_measured_latency_or_throughput() {
+        let case = generate(1, 3);
+        let mut row = row(
+            &case,
+            3,
+            "component",
+            "reference",
+            "not_applicable",
+            "fixed",
+            "input_pair",
+        )
+        .unwrap();
+        for (index, warmup, total) in [(0, true, 10000), (1, false, 20), (2, false, 40)] {
+            let mut sample = Sample::new(index, warmup, 2);
+            sample.outcome = Outcome::Pass;
+            sample.total_ns = total;
+            row.samples.push(sample);
+        }
+        summarize(&mut row, 2);
+        let latency = &row.distributions["total"];
+        assert_eq!(latency.p50_ns, 10.0);
+        assert_eq!(latency.p99_ns, 20.0);
+        assert_eq!(latency.mean_ns, 15.0);
+        assert_eq!(latency.operations_per_second, Some(4_000_000_000.0 / 60.0));
+    }
+}

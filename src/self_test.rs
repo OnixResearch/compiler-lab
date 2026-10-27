@@ -810,6 +810,7 @@ mod tests {
                 }),
                 backend_verified: true,
                 evidence: String::new(),
+                preparation: None,
             },
             &[(9, vec![7])],
         )
@@ -1107,6 +1108,7 @@ mod tests {
                     execution: Some(execution),
                     backend_verified: true,
                     evidence: String::new(),
+                    preparation: None,
                 };
                 let result = observe(request, 0, PathBuf::new(), run, &[(9, vec![7])]);
                 assert_eq!(result.outcome, Outcome::ProbeFailure);
@@ -1207,6 +1209,7 @@ mod tests {
                 execution: Some(execution),
                 backend_verified: verified,
                 evidence: String::new(),
+                preparation: None,
             };
             let result = observe(request, 0, PathBuf::new(), run, &expected);
             assert_eq!(result.outcome, outcome);

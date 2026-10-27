@@ -1,0 +1,55 @@
+name: AArch64 artifact kernel proofs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: assembly-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kernel:
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build the native compiler lane
+        run: nix develop --command cargo build --locked
+      - name: Prepare the pinned ISA model and kernel
+        run: |
+          mkdir -p runs/assembly-setup
+          python3 nix/setup-assembly-proof.py --out .tools/assembly-proof-prepared 2>&1 | tee runs/assembly-setup/setup.log
+      - name: Prove all modes for scalar, branch, and loop fixtures
+        run: |
+          set -euo pipefail
+          for fixture in scalar branch loop; do
+            ./target/debug/compiler-lab validate assembly-proof \
+              --proofs-root .tools/assembly-proof-prepared \
+              --case "src/validation/assembly_proof/${fixture}.json" \
+              --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
+              --out "runs/assembly-${fixture}"
+          done
+      - name: Recheck retained certificates without native compilation
+        run: |
+          set -euo pipefail
+          for fixture in scalar branch loop; do
+            for mode in 0 1 2; do
+              ./target/debug/compiler-lab validate assembly-proof \
+                --proofs-root .tools/assembly-proof-prepared \
+                --recheck "runs/assembly-${fixture}/artifact-${mode}" \
+                --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
+                --out "runs/assembly-recheck-${fixture}-${mode}"
+            done
+          done
+      - name: Retain kernel evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assembly-proof-${{ github.run_attempt }}
+          path: runs/assembly-*
+          if-no-files-found: warn
+          retention-days: 14

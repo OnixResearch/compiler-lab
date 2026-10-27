@@ -20,7 +20,9 @@ pub fn run(case: &Case, mode: &str) -> Result<Vec<u64>> {
     case.validate()?;
     match mode {
         "interpreter" => interpret(case),
-        "none" | "speed" | "speed_and_size" => native(case, mode),
+        "none" | "speed" | "speed_and_size" => {
+            Ok(NativeProgram::compile(case, mode)?.execute(&case.inputs))
+        }
         _ => bail!("unknown Cranelift mode {mode:?}"),
     }
 }
@@ -187,7 +189,7 @@ fn interpret(case: &Case) -> Result<Vec<u64>> {
     Ok(results)
 }
 
-// The module owns executable memory. No code pointer can escape native().
+// This guard frees executable memory after the last call.
 struct ExecutableMemory(Option<JITModule>);
 
 impl Drop for ExecutableMemory {
@@ -199,41 +201,118 @@ impl Drop for ExecutableMemory {
     }
 }
 
-fn native(case: &Case, optimization: &str) -> Result<Vec<u64>> {
-    let mut flags = settings::builder();
-    flags.set("opt_level", optimization)?;
-    flags.set("enable_verifier", "true")?;
-    flags.set("use_colocated_libcalls", "false")?;
-    flags.set("is_pic", "false")?;
-    let isa = cranelift_native::builder()
-        .map_err(|error| anyhow!("unsupported native target: {error}"))?
-        .finish(settings::Flags::new(flags))?;
-    let mut memory = ExecutableMemory(Some(JITModule::new(JITBuilder::with_isa(
-        isa,
-        default_libcall_names(),
-    ))));
-    let module = memory.0.as_mut().expect("module exists until guard drops");
-    let function = build_function(case, module.isa().frontend_config())?;
-    let id = module.declare_function("generated", Linkage::Local, &function.signature)?;
-    let mut context = module.make_context();
-    context.func = function;
-    module
-        .define_function(id, &mut context)
-        .context("native CLIF compilation failed")?;
-    module
-        .finalize_definitions()
-        .context("native executable memory finalization failed")?;
-    let address = module.get_finalized_function(id);
-    // SAFETY: The finalized host-ISA function uses the C ABI with two i64 parameters and one i64 result.
-    // u64 and i64 use the same register representation. The module remains alive during every call.
-    let function: unsafe extern "C" fn(u64, u64) -> u64 = unsafe { std::mem::transmute(address) };
-    let mut results = Vec::with_capacity(case.inputs.len());
-    for &[a, b] in &case.inputs {
-        // SAFETY: Validation bounds all loops. Generated code has no memory access or external calls.
-        // The function signature and executable memory lifetime match the declaration above.
-        results.push(unsafe { function(a, b) });
+/// A native function and the memory that contains its code.
+pub struct NativeProgram {
+    memory: ExecutableMemory,
+    function: unsafe extern "C" fn(u64, u64) -> u64,
+}
+
+/// Exact function bytes after JIT finalization. This record is not a proof.
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NativeArtifact {
+    pub code_address: usize,
+    /// This range includes code, padding, and constant pools.
+    pub bytes: Vec<u8>,
+    pub target: String,
+    pub optimization: String,
+    pub compiler: String,
+    pub flags: String,
+    pub isa_flags: Vec<String>,
+    pub call_convention: String,
+}
+
+impl NativeProgram {
+    /// Compile and finalize native code without an artifact copy.
+    pub fn compile(case: &Case, optimization: &str) -> Result<Self> {
+        Ok(Self::compile_inner(case, optimization, false)?.0)
     }
-    Ok(results)
+
+    /// Compile native code and copy its final bytes.
+    ///
+    /// External relocations are not supported by this capture API.
+    /// The API rejects them instead of omitting external code or data.
+    pub fn compile_with_artifact(
+        case: &Case,
+        optimization: &str,
+    ) -> Result<(Self, NativeArtifact)> {
+        let (program, artifact) = Self::compile_inner(case, optimization, true)?;
+        Ok((program, artifact.context("The native artifact is absent")?))
+    }
+
+    fn compile_inner(
+        case: &Case,
+        optimization: &str,
+        capture: bool,
+    ) -> Result<(Self, Option<NativeArtifact>)> {
+        if !matches!(optimization, "none" | "speed" | "speed_and_size") {
+            bail!("unknown native optimization mode {optimization:?}");
+        }
+        let mut flags = settings::builder();
+        flags.set("opt_level", optimization)?;
+        flags.set("enable_verifier", "true")?;
+        flags.set("use_colocated_libcalls", "false")?;
+        flags.set("is_pic", "false")?;
+        let isa = cranelift_native::builder()
+            .map_err(|error| anyhow!("unsupported native target: {error}"))?
+            .finish(settings::Flags::new(flags))?;
+        let mut memory = ExecutableMemory(Some(JITModule::new(JITBuilder::with_isa(
+            isa,
+            default_libcall_names(),
+        ))));
+        let module = memory.0.as_mut().expect("module exists until guard drops");
+        let function = build_function(case, module.isa().frontend_config())?;
+        let id = module.declare_function("generated", Linkage::Local, &function.signature)?;
+        let mut context = module.make_context();
+        context.func = function;
+        module
+            .define_function(id, &mut context)
+            .context("native CLIF compilation failed")?;
+        let compiled = context.compiled_code().context("Native code is absent")?;
+        if capture && !compiled.buffer.relocs().is_empty() {
+            bail!("Native artifact capture does not support external relocations");
+        }
+        module
+            .finalize_definitions()
+            .context("native executable memory finalization failed")?;
+        let address = module.get_finalized_function(id);
+        let artifact = capture.then(|| NativeArtifact {
+            code_address: address.addr(),
+            // SAFETY: JITModule allocates the complete code buffer. Finalization
+            // resolves fixups before this copy. The module remains alive.
+            bytes: unsafe {
+                std::slice::from_raw_parts(address, compiled.code_buffer().len()).to_vec()
+            },
+            target: module.isa().triple().to_string(),
+            optimization: optimization.to_owned(),
+            compiler: "cranelift-codegen 0.137.0".to_owned(),
+            flags: module.isa().flags().to_string(),
+            isa_flags: module
+                .isa()
+                .isa_flags()
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+            call_convention: context.func.signature.call_conv.to_string(),
+        });
+        // SAFETY: The finalized host function has two i64 inputs and one i64
+        // result with the C ABI. i64 and u64 have the same ABI representation.
+        let function = unsafe { std::mem::transmute(address) };
+        Ok((Self { memory, function }, artifact))
+    }
+
+    /// Execute inputs without compilation or an artifact copy.
+    pub fn execute(&self, inputs: &[[u64; 2]]) -> Vec<u64> {
+        // Retain the executable memory throughout every call.
+        let _memory = &self.memory;
+        let mut results = Vec::with_capacity(inputs.len());
+        for &[a, b] in inputs {
+            // SAFETY: The compiler validates loop limits and the signature.
+            // The owner retains executable memory throughout every call.
+            results.push(unsafe { (self.function)(a, b) });
+        }
+        results
+    }
 }
 
 #[cfg(test)]
@@ -343,5 +422,34 @@ mod tests {
             assert!(run(&case, mode).is_err());
         }
         assert!(run(&generate(0, 3), "invalid").is_err());
+    }
+
+    #[test]
+    fn native_program_reuses_code_for_new_inputs() {
+        let case = generate(7, 12);
+        let inputs = [[0, 0], [u64::MAX, 63], [1 << 63, u64::MAX]];
+        let mut other_inputs = case.clone();
+        other_inputs.inputs = inputs.to_vec();
+        for mode in ["none", "speed", "speed_and_size"] {
+            let program = NativeProgram::compile(&case, mode).unwrap();
+            assert_eq!(program.execute(&case.inputs), case.expected());
+            assert_eq!(program.execute(&inputs), other_inputs.expected());
+            assert!(program.execute(&[]).is_empty());
+            assert_eq!(program.execute(&inputs), other_inputs.expected());
+        }
+    }
+
+    #[test]
+    fn artifact_capture_keeps_native_execution_separate() {
+        let case = generate(1, 3);
+        for mode in ["none", "speed", "speed_and_size"] {
+            let (program, artifact) = NativeProgram::compile_with_artifact(&case, mode).unwrap();
+            assert!(!artifact.bytes.is_empty());
+            assert_ne!(artifact.code_address, 0);
+            assert_eq!(artifact.optimization, mode);
+            assert_eq!(program.execute(&case.inputs), case.expected());
+        }
+        assert!(NativeProgram::compile(&case, "interpreter").is_err());
+        assert!(NativeProgram::compile_with_artifact(&case, "invalid").is_err());
     }
 }

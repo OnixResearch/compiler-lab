@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "rust": "1.99.0",
+  "sources": {
+    "nixpkgs": {
+      "owner": "NixOS",
+      "repo": "nixpkgs",
+      "rev": "f205b5574fd0cb7da5b702a2da51507b7f4fdd1b",
+      "narHash": "sha256-/NAkDSsve+GNM0Bt6tleJdCGfsTlK89nPjkVOzZMo0s=",
+      "license": "MIT"
+    },
+    "rust-overlay": {
+      "owner": "oxalica",
+      "repo": "rust-overlay",
+      "rev": "5424e1e6dda30b0626935d2a03a6526db4858d60",
+      "narHash": "sha256-arni7i+yH5ZnkvAN9UotvhMml5+fZyXcMHpiOvI3WFY=",
+      "license": "MIT"
+    },
+    "crane": {
+      "owner": "ipetkov",
+      "repo": "crane",
+      "rev": "e675a36b7377bebe41d548388a2501cbb16d380d",
+      "license": "MIT OR Apache-2.0"
+    },
+    "crate2nix": {
+      "owner": "nix-community",
+      "repo": "crate2nix",
+      "rev": "1cb60331b14f15dad145dbd4e207c1ec110e5675",
+      "license": "MIT OR Apache-2.0"
+    },
+    "naersk": {
+      "owner": "nix-community",
+      "repo": "naersk",
+      "rev": "5c7912af5141e323ff0bd25c95bd6d3b889b8c53",
+      "license": "MIT"
+    }
+  },
+  "references": [
+    "https://github.com/ipetkov/crane/blob/e675a36b7377bebe41d548388a2501cbb16d380d/lib/default.nix",
+    "https://github.com/nix-community/naersk/blob/5c7912af5141e323ff0bd25c95bd6d3b889b8c53/default.nix",
+    "https://github.com/nix-community/crate2nix/blob/1cb60331b14f15dad145dbd4e207c1ec110e5675/crate2nix/templates/Cargo.nix.tera",
+    "https://github.com/NixOS/nixpkgs/blob/f205b5574fd0cb7da5b702a2da51507b7f4fdd1b/doc/languages-frameworks/rust.section.md"
+  ]
+}

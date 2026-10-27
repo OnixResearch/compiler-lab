@@ -974,6 +974,7 @@ mod tests {
                 execution: Some(output),
                 backend_verified: true,
                 evidence: String::new(),
+                preparation: None,
             });
         }
         assert!(select_failure(&original, &config, &saved).is_some());
