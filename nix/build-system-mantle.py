@@ -67,7 +67,10 @@ def pinned_local_sources(args, state, nix, pins, identities, command):
         return "path:" + str(source), source
     transport = Path(tempfile.mkdtemp(prefix="source-transport-", dir=state))
     shutil.copytree(source, transport, dirs_exist_ok=True)
-    transport_lock = json.loads((transport / "flake.lock").read_text())
+    lock_path = transport / "flake.lock"
+    # Store copies retain read-only modes. Only this transport lockfile changes.
+    lock_path.chmod(lock_path.stat().st_mode | 0o200)
+    transport_lock = json.loads(lock_path.read_text())
     for name, path in selected.items():
         if not path:
             continue
@@ -81,7 +84,7 @@ def pinned_local_sources(args, state, nix, pins, identities, command):
         # Change transport only. Keep the original graph, revision, and NAR identity.
         node["url"] = spec["url"]
         identities["mantle-local-" + name] = observed["narHash"]
-    (transport / "flake.lock").write_text(json.dumps(transport_lock, indent=2) + "\n")
+    lock_path.write_text(json.dumps(transport_lock, indent=2) + "\n")
     return "path:" + str(transport), source
 
 

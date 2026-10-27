@@ -209,11 +209,17 @@ def generate_bazel(root, original, packages, features, request, compiler, host, 
             if "bin" in kind:
                 binary_labels.append(label)
         put(root, str(relative_path / "BUILD.bazel"), "\n\n".join(lines) + "\n")
+    if "//:Cargo.toml" not in manifests:
+        manifests.insert(0, "//:Cargo.toml")
+    compiler_patterns = ["lib/*.dylib" if "apple" in host else "lib/*.so*"]
+    codegen = f"lib/rustlib/{host}/codegen-backends"
+    if any(path.is_file() for path in (compiler / codegen).rglob("*")):
+        compiler_patterns.append(codegen + "/**")
     put(root, "rust-toolchain.BUILD.bazel", f'''load("@rules_rust//rust:rust_toolchain.bzl", "rust_toolchain")
 load("@rules_rust//rust:rust_stdlib_filegroup.bzl", "rust_stdlib_filegroup")
 package(default_visibility = ["//visibility:public"])
 exports_files(["bin/rustc", "bin/rustdoc", "bin/cargo", "BUILD.bazel"])
-filegroup(name = "compiler_lib", srcs = glob(["lib/*.so", "lib/*.dylib", "lib/rustlib/{host}/codegen-backends/**"]))
+filegroup(name = "compiler_lib", srcs = glob({quoted(compiler_patterns)}))
 rust_stdlib_filegroup(name = "stdlib", srcs = glob(["lib/rustlib/{request['target']}/lib/**"]))
 rust_toolchain(name = "rust", rustc = "bin/rustc", rust_doc = "bin/rustdoc", cargo = "bin/cargo", rustc_lib = ":compiler_lib", rust_std = ":stdlib", exec_triple = "{host}", target_triple = "{request['target']}", binary_ext = "", staticlib_ext = ".a", dylib_ext = "{'.dylib' if 'apple' in host else '.so'}", stdlib_linkflags = [])
 toolchain(name = "registered", toolchain = ":rust", toolchain_type = "@rules_rust//rust:toolchain_type")
@@ -297,18 +303,28 @@ noop_test_toolchain(name = "test", visibility = ["PUBLIC"])
             if "lib" in t["kind"] or "bin" in t["kind"]:
                 relative = Path(t["src_path"]).relative_to(original).as_posix()
                 local_roots[relative] = t["name"].replace("-", "_") + ("_bin" if "bin" in t["kind"] else "_lib")
+    root_manifest = "consumer/Cargo.toml" if request["project"] == "corpus" else "Cargo.toml"
+    if request["project"] == "corpus":
+        shutil.copyfile(root / "Cargo.lock", root / "consumer/Cargo.lock")
     for package in metadata["packages"]:
         local = package["id"] in set(metadata["workspace_members"])
-        content = 'extra_srcs = ["src/**/*", "tests/**/*", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]\n' if local else 'extra_srcs = ["**/*"]\n'
+        package_root = Path(package["manifest_path"]).parent
+        patterns = ["src/**/*", "tests/**/*", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]
+        extra_srcs = [pattern for pattern in patterns if any(path.is_file() for path in package_root.glob(pattern))] if local else ["**/*"]
+        content = "extra_srcs = " + quoted(extra_srcs) + "\n"
         if any("custom-build" in t["kind"] for t in package["targets"]):
             content += "buildscript.run = true\n"
         selected_features = [f.split("/", 1)[-1] for f in request["features"] if f.split("/", 1)[-1] in package["features"]]
         if local and selected_features:
             content += "features = " + quoted(selected_features) + "\n"
         put(root, f"fixups/{package['name']}/fixups.toml", content)
-    root_manifest = "consumer/Cargo.toml" if request["project"] == "corpus" else "Cargo.toml"
-    if request["project"] == "corpus":
-        shutil.copyfile(root / "Cargo.lock", root / "consumer/Cargo.lock")
+    platforms = {
+        "x86_64-unknown-linux-gnu": "linux-x86_64",
+        "aarch64-unknown-linux-gnu": "linux-arm64",
+        "x86_64-apple-darwin": "macos-x86_64",
+        "aarch64-apple-darwin": "macos-arm64",
+    }
+    native_platform = platforms[request["target"]]
     put(root, "reindeer.toml", f'''manifest_path = {quoted(root_manifest)}
 third_party_dir = "."
 include_top_level = true
@@ -326,6 +342,8 @@ rust_binary = "lab_rust_binary"
 buckfile_imports = ''' + "'''" + '''load("@prelude//rust:cargo_buildscript.bzl", "buildscript_run")
 load(":lab-rust.bzl", "lab_rust_library", "lab_rust_binary")
 ''' + "'''\n")
+    with (root / "reindeer.toml").open("a") as output:
+        output.write(f"\n[platform.{native_platform}]\ntarget = {quoted(request['target'])}\nfeatures = {quoted(['default', *request['features']])}\n")
     put(root, "lab-rust.bzl", '''load("@prelude//:prelude.bzl", "native")
 load("@prelude//rust:cargo_package.bzl", "cargo", "apply_platform_attrs")
 _LOCAL_ROOTS = ''' + quoted(local_roots) + '''

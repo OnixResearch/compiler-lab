@@ -597,7 +597,7 @@ fn direct_controls(
             ])
             .env(
                 "CARGO_TARGET_DIR",
-                session.root.join("reference-targets/corpus/lock-change"),
+                session.root.join("reference-targets/controls").join(control),
             );
         let timeout = session.timeout;
         if control == "timeout" {
