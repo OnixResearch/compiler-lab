@@ -1,4 +1,4 @@
-//! Optional bounded proofs for the isolated integer helpers.
+//! Optional bounded proofs for integer helpers and the reference evaluator.
 
 mod results;
 
@@ -18,7 +18,23 @@ const PINS: &[u8] = include_bytes!("kani/pins.json");
 const MANIFEST: &[u8] = include_bytes!("kani/harnesses.json");
 const HARNESSES: &[u8] = include_bytes!("kani/harnesses.rs");
 const INTEGER: &[u8] = include_bytes!("../integer.rs");
-const NAMES: [&str; 9] = [
+const EVALUATOR: &[u8] = include_bytes!("../evaluator.rs");
+const REFERENCE: &[u8] = include_bytes!("kani/reference.rs");
+const OPERATION_MODEL: &[u8] = include_bytes!("kani/operation_model.rs");
+const STEP_MODEL: &[u8] = include_bytes!("kani/step_model.rs");
+const PRIMITIVE_PROOFS: [&str; 10] = [
+    "addition_modulo_u64",
+    "subtraction_modulo_u64",
+    "multiplication_low_word",
+    "shift_left_low_word",
+    "logical_shift_right",
+    "arithmetic_shift_right",
+    "rotate_left_concatenation",
+    "xor_bit_truth_table",
+    "and_bit_truth_table",
+    "or_bit_truth_table",
+];
+const NAMES: [&str; 18] = [
     "addition_modulo_u64",
     "subtraction_modulo_u64",
     "multiplication_low_word",
@@ -28,6 +44,15 @@ const NAMES: [&str; 9] = [
     "rotate_left_concatenation",
     "rotation_counterexample_control",
     "insufficient_unwind_control",
+    "xor_bit_truth_table",
+    "and_bit_truth_table",
+    "or_bit_truth_table",
+    "scalar_step",
+    "branch_selection",
+    "bounded_loop",
+    "bounded_program",
+    "signed_branch_counterexample_control",
+    "loop_iteration_counterexample_control",
 ];
 
 #[derive(clap::Args, Debug, Clone)]
@@ -76,7 +101,8 @@ struct Bounds {
     schema: u32,
     integer_bits: u32,
     edition: String,
-    unwind: u32,
+    max_steps: u32,
+    max_loop_limit: u32,
     harnesses: Vec<Harness>,
 }
 
@@ -88,6 +114,7 @@ struct Harness {
     expected: String,
     claim: String,
     input_domain: String,
+    unwind: u32,
 }
 
 #[derive(Serialize)]
@@ -119,6 +146,9 @@ struct HarnessReport {
     expected: String,
     claim: String,
     input_domain: String,
+    unwind: u32,
+    abstraction: Option<&'static str>,
+    dependencies: &'static [&'static str],
     outcome: ResultKind,
     matched_expectation: bool,
     checks: usize,
@@ -148,11 +178,11 @@ pub fn run(options: Options) -> Result<bool> {
     session.write("request.json", &serde_json::json!({"common": options.common, "kani": options.kani, "kani_bundle": options.kani_bundle}))?;
     let bounds: Bounds = serde_json::from_slice(MANIFEST)?;
     let mut report = Report {
-        schema: 1,
+        schema: 2,
         outcome: Outcome::HarnessError,
         lane_success: false,
         detail: String::new(),
-        scope: "Bounded checks for the copied integer helpers only. These results do not prove compiler correctness.",
+        scope: "Bounded checks for copied integer helpers and the reference evaluator. Loop and program proofs use deterministic operation and instruction models. Lane acceptance needs every concrete operation and instruction proof. These results do not prove compiler correctness.",
         bounds,
         sources: vec![],
         identities: BTreeMap::new(),
@@ -198,6 +228,10 @@ fn check(options: &Options, session: &mut Session, report: &mut Report) -> Resul
         ("harnesses.json", MANIFEST),
         ("workspace/harnesses.rs", HARNESSES),
         ("workspace/integer.rs", INTEGER),
+        ("workspace/evaluator.rs", EVALUATOR),
+        ("workspace/reference.rs", REFERENCE),
+        ("workspace/operation_model.rs", OPERATION_MODEL),
+        ("workspace/step_model.rs", STEP_MODEL),
     ] {
         write_bytes(session, path, bytes)?;
         report
@@ -291,14 +325,21 @@ fn check(options: &Options, session: &mut Session, report: &mut Report) -> Resul
             .push(harness_report(harness, parsed, artifacts));
     }
     // The verifier must not change the exact source files that the report identifies.
-    ensure!(
-        fs::read(session.root.join("workspace/harnesses.rs"))? == HARNESSES,
-        "The verifier changed the harness source"
-    );
-    ensure!(
-        fs::read(session.root.join("workspace/integer.rs"))? == INTEGER,
-        "The verifier changed the integer source"
-    );
+    for (path, bytes) in [
+        ("pins.json", PINS),
+        ("harnesses.json", MANIFEST),
+        ("workspace/harnesses.rs", HARNESSES),
+        ("workspace/integer.rs", INTEGER),
+        ("workspace/evaluator.rs", EVALUATOR),
+        ("workspace/reference.rs", REFERENCE),
+        ("workspace/operation_model.rs", OPERATION_MODEL),
+        ("workspace/step_model.rs", STEP_MODEL),
+    ] {
+        ensure!(
+            fs::read(session.root.join(path))? == bytes,
+            "The verifier changed a copied source: {path}"
+        );
+    }
     if report
         .harnesses
         .iter()
@@ -329,10 +370,11 @@ fn check(options: &Options, session: &mut Session, report: &mut Report) -> Resul
 
 fn validate_bounds(bounds: &Bounds) -> Result<()> {
     ensure!(
-        bounds.schema == 1
+        bounds.schema == 2
             && bounds.integer_bits == 64
             && bounds.edition == "2021"
-            && bounds.unwind == 2,
+            && bounds.max_steps == 4
+            && bounds.max_loop_limit == 4,
         "The proof bounds differ"
     );
     ensure!(
@@ -346,7 +388,11 @@ fn validate_bounds(bounds: &Bounds) -> Result<()> {
     );
     for harness in &bounds.harnesses {
         let pair = match harness.name.as_str() {
-            "rotation_counterexample_control" => ("counterexample_control", "counterexample"),
+            "rotation_counterexample_control"
+            | "signed_branch_counterexample_control"
+            | "loop_iteration_counterexample_control" => {
+                ("counterexample_control", "counterexample")
+            }
             "insufficient_unwind_control" => ("unwind_control", "unverified"),
             _ => ("proof", "proved"),
         };
@@ -354,6 +400,11 @@ fn validate_bounds(bounds: &Bounds) -> Result<()> {
             (harness.kind.as_str(), harness.expected.as_str()) == pair,
             "The harness expectation differs"
         );
+        let unwind = match harness.name.as_str() {
+            "bounded_loop" | "bounded_program" | "loop_iteration_counterexample_control" => 6,
+            _ => 2,
+        };
+        ensure!(harness.unwind == unwind, "The harness unwind bound differs");
         ensure!(
             !harness.claim.is_empty() && !harness.input_domain.is_empty(),
             "The claim or input domain is absent"
@@ -540,16 +591,15 @@ fn execute_harness(
     command
         .current_dir(session.root.join("workspace"))
         .arg("harnesses.rs")
+        .args(["--harness", &harness.name, "--exact", "--unwind"])
+        .arg(harness.unwind.to_string())
         .args([
-            "--harness",
-            &harness.name,
-            "--exact",
-            "--unwind",
-            "2",
             "-Z",
             "unstable-options",
             "-Z",
             "concrete-playback",
+            "-Z",
+            "stubbing",
             "--export-json",
         ])
         .arg(&export)
@@ -646,6 +696,21 @@ fn harness_report(harness: &Harness, parsed: Parsed, artifacts: Vec<Artifact>) -
         expected: harness.expected.clone(),
         claim: harness.claim.clone(),
         input_domain: harness.input_domain.clone(),
+        unwind: harness.unwind,
+        abstraction: match harness.name.as_str() {
+            "bounded_loop" => Some(
+                "Any deterministic function of (Op, u64, u64), with at most eight distinct argument tuples.",
+            ),
+            "bounded_program" => Some(
+                "Any deterministic function of (Step, u64, u64), with at most eight distinct argument tuples.",
+            ),
+            _ => None,
+        },
+        dependencies: match harness.name.as_str() {
+            "bounded_loop" => &PRIMITIVE_PROOFS,
+            "bounded_program" => &["scalar_step", "branch_selection", "bounded_loop"],
+            _ => &[],
+        },
         outcome: parsed.outcome,
         matched_expectation: matched,
         checks: parsed.checks,
@@ -898,36 +963,100 @@ mod tests {
     #[test]
     fn lane_success_does_not_relabel_controls_as_proofs() {
         let bounds = bounds();
-        let control = bounds
+        for control in bounds
             .harnesses
             .iter()
-            .find(|h| h.kind == "counterexample_control")
-            .unwrap();
-        let report = harness_report(control, parsed(ResultKind::Counterexample, vec![]), vec![]);
-        assert!(report.matched_expectation);
-        assert_eq!(report.outcome, ResultKind::Counterexample);
-        assert!(
-            !harness_report(control, parsed(ResultKind::Proved, vec![]), vec![])
-                .matched_expectation
-        );
-        let proof = bounds.harnesses.iter().find(|h| h.kind == "proof").unwrap();
-        assert!(
-            !harness_report(proof, parsed(ResultKind::Counterexample, vec![]), vec![])
-                .matched_expectation
-        );
+            .filter(|h| h.kind == "counterexample_control")
+        {
+            let report =
+                harness_report(control, parsed(ResultKind::Counterexample, vec![]), vec![]);
+            assert!(report.matched_expectation);
+            assert_eq!(report.outcome, ResultKind::Counterexample);
+            for outcome in [ResultKind::Proved, ResultKind::Unverified] {
+                assert!(
+                    !harness_report(control, parsed(outcome, vec![]), vec![]).matched_expectation
+                );
+            }
+        }
+        for proof in bounds.harnesses.iter().filter(|h| h.kind == "proof") {
+            assert!(
+                !harness_report(proof, parsed(ResultKind::Counterexample, vec![]), vec![])
+                    .matched_expectation
+            );
+        }
     }
 
     #[test]
-    fn bounds_and_expected_claim_set_are_fixed() {
-        assert!(validate_bounds(&bounds()).is_ok());
-        let mut changed = bounds();
-        changed.unwind = 3;
-        assert!(validate_bounds(&changed).is_err());
+    fn changed_harness_identity_or_expectation_cannot_pass_policy() {
         let mut changed = bounds();
         changed.harnesses[0].name = changed.harnesses[1].name.clone();
         assert!(validate_bounds(&changed).is_err());
+        for index in 0..bounds().harnesses.len() {
+            let mut changed = bounds();
+            if changed.harnesses[index].kind != "proof" {
+                changed.harnesses[index].kind = "proof".into();
+                changed.harnesses[index].expected = "proved".into();
+                assert!(validate_bounds(&changed).is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn structural_and_harness_bounds_reject_changes() {
+        for limit in [0, 3, 5, u32::MAX] {
+            let mut changed = bounds();
+            changed.max_steps = limit;
+            assert!(validate_bounds(&changed).is_err());
+            let mut changed = bounds();
+            changed.max_loop_limit = limit;
+            assert!(validate_bounds(&changed).is_err());
+        }
+        for index in 0..bounds().harnesses.len() {
+            for unwind in [0, 1, 3, 5, 7, u32::MAX] {
+                let mut changed = bounds();
+                changed.harnesses[index].unwind = unwind;
+                assert!(validate_bounds(&changed).is_err());
+            }
+            let mut changed = bounds();
+            changed.harnesses[index].unwind = if changed.harnesses[index].unwind == 2 {
+                6
+            } else {
+                2
+            };
+            assert!(validate_bounds(&changed).is_err());
+        }
+    }
+
+    #[test]
+    fn manifest_requires_schema_two_and_complete_bounds() {
+        let manifest: serde_json::Value = serde_json::from_slice(MANIFEST).unwrap();
+        for field in [
+            "schema",
+            "integer_bits",
+            "edition",
+            "max_steps",
+            "max_loop_limit",
+        ] {
+            let mut changed = manifest.clone();
+            changed.as_object_mut().unwrap().remove(field);
+            assert!(serde_json::from_value::<Bounds>(changed).is_err());
+        }
+        let mut changed = manifest.clone();
+        changed["unwind"] = 2.into();
+        assert!(serde_json::from_value::<Bounds>(changed).is_err());
+        let mut changed = manifest.clone();
+        changed["schema"] = 1.into();
+        assert!(validate_bounds(&serde_json::from_value::<Bounds>(changed).unwrap()).is_err());
+        for index in 0..bounds().harnesses.len() {
+            let mut changed = manifest.clone();
+            changed["harnesses"][index]
+                .as_object_mut()
+                .unwrap()
+                .remove("unwind");
+            assert!(serde_json::from_value::<Bounds>(changed).is_err());
+        }
         let mut changed = bounds();
-        changed.harnesses[0].expected = "counterexample".into();
+        changed.harnesses.pop();
         assert!(validate_bounds(&changed).is_err());
     }
 }

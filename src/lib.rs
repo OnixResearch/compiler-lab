@@ -3,6 +3,7 @@ pub mod codegen;
 pub mod coverage_map;
 pub mod coverage_runtime;
 pub mod engine;
+pub mod evaluator;
 pub mod integer;
 pub mod process;
 pub mod rust_backend;

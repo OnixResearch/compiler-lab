@@ -6,9 +6,10 @@ mod fixture;
 
 use anyhow::{Context, Result, ensure};
 use compiler_lab::{
-    case::{self, Case, Condition, Step},
+    case::{self, Case},
     coverage_map::CoverageMap,
     coverage_runtime::{CollectedCounters, Snapshot},
+    evaluator::{Condition, Step},
     integer::Op,
 };
 use md5::{Digest, Md5};

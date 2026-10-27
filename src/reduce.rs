@@ -1,7 +1,8 @@
 use crate::lab::{self, CaseReport, Observation, Outcome, RunConfig};
 use anyhow::{Context, Result, ensure};
 use compiler_lab::{
-    case::{Case, Condition, Step},
+    case::Case,
+    evaluator::{Condition, Step},
     process::{ProcessOutput, ProcessStatus},
 };
 use serde::Serialize;

@@ -217,6 +217,7 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `source-fuzz` | Compile syntax-aware mutations of an explicit Rust corpus. |
 | `memory` | Check validity with Miri or AddressSanitizer before native comparison. |
 | `kani` | Check bounded symbolic properties of the shared integer helpers. |
+| `terrane` | Check pinned Terrane-local proofs and compare six arithmetic operations with the lab. |
 | `target` | Compile and execute a target through a named runner. |
 | `matrix` | Run selected checks for rustc, cg-clif, and cg-gcc. |
 | `pipeline` | Compare the Charon and Eurydice C pipeline with rustc. |
@@ -653,16 +654,48 @@ They need four valid fixtures and rejection of the invalid-heap control.
 Setup logs and run evidence remain in CI artifacts for fourteen days.
 Miri checks selected executions under its memory model. It does not prove validity for all inputs.
 
-### Bounded symbolic integer proofs
+### Bounded symbolic integer and evaluator proofs
 
 `kani` is a separate optional proof lane.
 It uses Kani 0.68.0, CBMC 6.11.0, and `nightly-2026-08-21` at the pinned Rust commit.
 This toolchain does not replace the project toolchain or the Miri toolchain.
 
-`src/integer.rs` supplies the same helpers to case evaluation and symbolic harnesses.
-Seven harnesses check 64-bit wrapping arithmetic, masked shifts, and rotation for all `u64` inputs.
+`src/integer.rs` supplies the concrete word operations.
+`Case::expected` and the proof harnesses execute the shared functions in `src/evaluator.rs`.
+Import `Condition` and `Step` from `compiler_lab::evaluator`.
+Saved case JSON retains schema 1.
+
+| Proof group | Harnesses | Domain |
+| --- | --- | --- |
+| Wrapping arithmetic, shifts, and rotation | 7 | Unrestricted `u64` operands. |
+| XOR, AND, and OR truth tables | 3 | Unrestricted words and any bit position from zero through 63. |
+| Scalar instruction | 1 | All operations and unrestricted operands and immediates. |
+| Branch selection | 1 | All conditions and operation pairs, with unrestricted operands, pivots, and immediates. |
+| Loop execution | 1 | All operations and loop limits from zero through four, including zero iterations. |
+| Program composition and final result | 1 | Zero through four instructions of any kind, with loop limits from zero through four. |
+
+The production evaluator retains its larger bounds of 256 instructions and 32 loop iterations.
+These proofs do not cover every production-sized program.
 `src/validation/kani/harnesses.json` records each claim and input domain.
-The edition is 2021, and the unwind bound is two.
+Manifest and report schema 2 record the structural bounds and a separate unwind bound for each harness.
+The edition is 2021.
+
+The loop and program checks use compositional proofs to avoid repeated concrete arithmetic expansion.
+The loop proof uses a deterministic operation model.
+The program proof uses a deterministic instruction-transition model.
+Each model assigns an unrestricted `u64` result to each new argument tuple.
+Equal argument tuples retain the same result.
+Each cache has eight entries, and assertions check its capacity.
+
+The loop proof depends on all ten concrete operation proofs.
+The program proof depends on the scalar, branch, and loop proofs.
+Reports disclose these models in `abstraction` and their obligations in `dependencies`.
+Lane acceptance needs every dependency to pass.
+Model-based counterexamples need not reproduce concrete arithmetic.
+The deliberate counterexample controls use concrete execution, not these models.
+
+Loop and program proofs, and the omitted-iteration control, use an unwind bound of six.
+Other harnesses use two, including the deliberate insufficient-unwind control.
 
 ```sh
 nix develop .#validation --command python3 nix/setup-kani.py
@@ -679,9 +712,9 @@ It uses separate Cargo and Rustup state and records identities in `.tools/kani/i
 The lane compares installed release files with the pinned SHA-256 archive before it runs proofs.
 `--kani-bundle` selects an explicit archive when the default download path is not available.
 
-The rotation control must produce a counterexample and concrete playback code.
+The rotation, signed-branch, and omitted-iteration controls must produce counterexamples and concrete playback code.
 The insufficient-unwind control must remain `unverified` because its loop exceeds the bound.
-`lane_success` needs seven proofs and both expected controls.
+`lane_success` needs fourteen proofs and all four expected controls.
 An expected counterexample or incomplete-unwind control does not become a proof.
 
 The output directory retains sources, bounds, tool identities, raw property results, counterexample playback, command evidence, and hashes.
@@ -689,7 +722,63 @@ The output directory retains sources, bounds, tool identities, raw property resu
 Timeouts, storage limits, unsupported constructs, solver errors, and incomplete evidence cannot count as proofs.
 
 Kani, its Rust compiler, CBMC, and the solver remain trusted.
+The functional models and their interpretation remain part of the trusted proof setup.
 These bounded results do not prove compiler correctness or replace Miri and Stateright.
+
+### Pinned Terrane validation
+
+`terrane` is an optional external validation lane.
+It does not change default compiler lanes or import proof authority from Terrane.
+
+The [pins](src/validation/terrane/pins.json) select public Terrane revision `4848e701cc72788bcf8370e5ee6b0d02517f1500` and the exact source archive SHA-256.
+The verifier is Verus `0.2026.10.18.7d82994`.
+Runtime builds use `nightly-2026-10-14`, its exact Rust commit, and pinned native tools.
+
+```sh
+nix develop .#validation --command python3 nix/setup-terrane.py
+cargo build --locked
+./target/debug/compiler-lab validate terrane \
+  --check-lifecycle --timeout-ms 300000 \
+  --max-storage-mib 2048 --min-free-mib 128 \
+  --out runs/validation-terrane
+```
+
+Setup explicitly downloads the immutable source archive, Nix tools, and locked Cargo dependencies.
+It retains Nix tool roots under `.tools/terrane`.
+Validation uses offline Cargo builds and a new target directory for each run.
+Supported verifier hosts are Apple Silicon macOS, Intel macOS, and x86-64 Linux.
+
+| Surface | Accepted scope |
+| --- | --- |
+| Arithmetic | Fresh Verus checks for `fold_expr` and an explicit six-operation semantic bridge. |
+| Provenance | Local predicates over caller-supplied metadata. No proof-truth or downstream-authority claim. |
+| Runtime | Concrete comparisons between Terrane `fold_expr` and `compiler_lab::integer::apply`. No proof claim. |
+
+The bridge covers wrapping ADD, SUB, and MUL, plus bitwise AND, OR, and XOR over unrestricted `u64` operands.
+Shifts, comparisons, division, and rotation stay outside this bridge.
+Runtime inputs include boundary pairs and seeded operands.
+The default uses four cases. `--cases` accepts one through 64.
+
+The arithmetic crate contains seven upstream modules and an appended bridge.
+It retains the upstream legacy mutable-reference postcondition mode.
+The value-based arithmetic bridge does not extend evaluator proof bounds or establish compiler correctness.
+
+The report separates frontend acceptance, fresh proof outcomes, and runtime agreement.
+Proof admission needs unchanged source, complete verifier output, exact named-function evidence, and the named false-claim rejection.
+Arithmetic admission also needs successful runtime comparisons.
+Partial, stale, malformed, timed-out, and resource-limited results cannot establish proof success.
+
+Add `--include-wasm` to check the standalone Wasm source in native postcondition mode.
+The pinned source currently fails that frontend check with mutable-reference postcondition errors.
+The report preserves this failure, leaves its proof unverified, and admits no Wasm claim.
+
+Evidence includes the complete source archive, source inventory, generated inputs, Cargo lock and configuration, tool hashes, commands, diagnostics, and native results.
+Bundles preserve Terrane's MPL-2.0 license and source notices.
+No Terrane source becomes a default crate dependency.
+
+The Nix store, compilers, Cargo dependencies, Verus, bundled vstd, Z3, and host remain trusted.
+Provenance metadata cannot replace fresh verification.
+These checks do not establish complete Wasm semantics, verifier soundness, release eligibility, or downstream authority.
 
 ### Target and runner evidence
 

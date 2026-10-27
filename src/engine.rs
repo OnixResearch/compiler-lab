@@ -1,4 +1,5 @@
-use crate::case::{Case, Condition, MAX_LOOP_LIMIT, Step};
+use crate::case::{Case, MAX_LOOP_LIMIT};
+use crate::evaluator::{Condition, Step};
 use crate::integer::Op;
 use anyhow::{Context, Result, anyhow, bail};
 use cranelift_codegen::data_value::DataValue;

@@ -28,6 +28,7 @@ pub mod revisions;
 pub mod snapshots;
 pub mod source_fuzz;
 pub mod target;
+pub mod terrane;
 pub mod tools;
 
 use crate::codegen::{CodegenSelection, GccConfig};
@@ -92,6 +93,8 @@ pub enum Checks {
     Isolation(isolation::Options),
     /// Check bounded symbolic properties with a pinned Kani verifier.
     Kani(kani::Options),
+    /// Compare pinned Terrane arithmetic and record fresh local proofs.
+    Terrane(terrane::Options),
     /// Check memory validity before native compiler comparisons.
     Memory(memory::Options),
     /// Compile and execute an explicit target through a named runner.
@@ -121,6 +124,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Lifecycle(options) => lifecycle::run(options),
         Checks::Isolation(options) => isolation::run(options),
         Checks::Kani(options) => kani::run(options),
+        Checks::Terrane(options) => terrane::run(options),
         Checks::Memory(options) => memory::run(options),
         Checks::Target(options) => target::run(options),
     }

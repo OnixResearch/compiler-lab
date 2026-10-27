@@ -38,6 +38,7 @@
           environment = import ./nix/dev-environment.nix { inherit pkgs; };
           codegen = import ./nix/codegen.nix { inherit pkgs; };
           validation = import ./nix/validation.nix { inherit pkgs; };
+          terrane = import ./nix/terrane.nix { inherit pkgs; };
           package = pkgs.callPackage ./nix/package.nix { inherit (environment) toolchain; };
         in
         {
@@ -45,6 +46,10 @@
           default = package;
           codegen-toolchain = codegen.toolchain;
           validation-toolchain = validation.toolchain;
+          terrane-rust = terrane.rust;
+        }
+        // pkgs.lib.optionalAttrs (system != "aarch64-linux") {
+          terrane-verus = terrane.verus;
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           gcc-backend = codegen.gccBackend;

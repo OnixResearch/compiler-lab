@@ -1,4 +1,5 @@
-use crate::integer::{Op, apply};
+use crate::evaluator::{Condition, Step, evaluate};
+use crate::integer::Op;
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
@@ -7,35 +8,6 @@ pub const SCHEMA: u32 = 1;
 pub const MAX_STEPS: usize = 256;
 pub const MAX_INPUTS: usize = 128;
 pub const MAX_LOOP_LIMIT: u32 = 32;
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Condition {
-    Equal,
-    UnsignedLess,
-    SignedLess,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub enum Step {
-    Scalar {
-        op: Op,
-        immediate: u64,
-    },
-    Branch {
-        condition: Condition,
-        pivot: u64,
-        then_op: Op,
-        else_op: Op,
-        immediate: u64,
-    },
-    Loop {
-        limit: u32,
-        op: Op,
-        immediate: u64,
-    },
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -77,44 +49,8 @@ impl Case {
         self.validate().expect("model needs a valid case");
         self.inputs
             .iter()
-            .map(|&[a, b]| self.evaluate(a, b))
+            .map(|&[a, b]| evaluate(&self.steps, a, b))
             .collect()
-    }
-
-    fn evaluate(&self, mut x: u64, y: u64) -> u64 {
-        for step in &self.steps {
-            match *step {
-                Step::Scalar { op, immediate } => {
-                    x = apply(op, x, y ^ immediate);
-                }
-                Step::Branch {
-                    condition,
-                    pivot,
-                    then_op,
-                    else_op,
-                    immediate,
-                } => {
-                    let rhs = y ^ pivot;
-                    let take_then = match condition {
-                        Condition::Equal => x == rhs,
-                        Condition::UnsignedLess => x < rhs,
-                        Condition::SignedLess => (x as i64) < (rhs as i64),
-                    };
-                    x = apply(if take_then { then_op } else { else_op }, x, y ^ immediate);
-                }
-                Step::Loop {
-                    limit,
-                    op,
-                    immediate,
-                } => {
-                    let count = y % (u64::from(limit) + 1);
-                    for index in 0..count {
-                        x = apply(op, x, y ^ immediate ^ index);
-                    }
-                }
-            }
-        }
-        x ^ y.rotate_left(17)
     }
 
     /// The caller must supply a valid case.
@@ -544,6 +480,39 @@ mod tests {
             case.expected(),
             vec![7, 501 ^ (32u64 << 17), 5 ^ (33u64 << 17)]
         );
+    }
+
+    #[test]
+    fn mixed_steps_preserve_signed_order_loop_indices_and_final_result() {
+        let case = Case {
+            schema: SCHEMA,
+            seed: 0,
+            inputs: vec![[1 << 63, 3]],
+            steps: vec![
+                Step::Scalar {
+                    op: Op::Xor,
+                    immediate: 8,
+                },
+                Step::Branch {
+                    condition: Condition::SignedLess,
+                    pivot: 8,
+                    then_op: Op::Sub,
+                    else_op: Op::Add,
+                    immediate: 1,
+                },
+                Step::Loop {
+                    limit: 0,
+                    op: Op::Mul,
+                    immediate: u64::MAX,
+                },
+                Step::Loop {
+                    limit: 4,
+                    op: Op::Add,
+                    immediate: 2,
+                },
+            ],
+        };
+        assert_eq!(case.expected(), vec![0x8000_0000_0006_000d]);
     }
 
     #[test]

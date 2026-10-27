@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Add an optional Terrane lane with immutable source and tool pins, offline runtime builds, and separate frontend, proof, and runtime outcomes.
+- Verify a six-operation arithmetic bridge and local provenance predicates. Admit proofs only with exact function evidence and a named false-claim rejection.
+- Compare real Terrane arithmetic with the lab over boundary and seeded operands. Keep excluded operations and evaluator proof bounds unchanged.
+- Preserve source archives, hashes, tool identities, Cargo inputs, native results, and MPL-2.0 notices. Keep standalone Wasm migration failures explicit.
+- Share one pure evaluator between runtime case execution and Kani proofs. Move `Condition` and `Step` to `compiler_lab::evaluator`.
+- Prove scalar operands, branch selection, bounded loops, and composition for programs through four instructions with loop limits through four.
+- Prove XOR, AND, and OR against independent per-bit truth tables for unrestricted word inputs.
+- Add deterministic operation and instruction models for compositional proofs. Record their dependencies and source hashes.
+- Record structural bounds and per-harness unwind bounds in Kani manifest and report schema 2.
+- Add concrete counterexample controls for unsigned comparison in a signed branch and omission of the final loop iteration.
 - Add scheduled Miri checks on Linux and Darwin with a pinned nightly, prepared sysroot, invalid control, and retained setup evidence.
 - Add an optional Kani lane with pinned release archives, verifier identities, and an isolated Rust toolchain.
 - Share pure integer helpers between case evaluation and seven symbolic arithmetic, shift, and rotation proofs.
