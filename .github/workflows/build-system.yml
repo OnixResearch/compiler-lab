@@ -1,6 +1,9 @@
 name: Optional Rust build systems
 
 on:
+  push:
+    branches:
+      - verify/build-system/**
   workflow_dispatch:
     inputs:
       adapter:
@@ -24,22 +27,20 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04]
-        adapter: ${{ inputs.adapter == 'all' && fromJSON('["mantle","crane","crate2nix","naersk","nixpkgs","buck2","bazel"]') || fromJSON(format('["{0}"]', inputs.adapter)) }}
+        adapter: ${{ (!inputs.adapter || inputs.adapter == 'all') && fromJSON('["mantle","crane","crate2nix","naersk","nixpkgs","buck2","bazel"]') || fromJSON(format('["{0}"]', inputs.adapter)) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
-        if: inputs.adapter == 'all' || inputs.adapter == matrix.adapter
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@v31
-        if: inputs.adapter == 'all' || inputs.adapter == matrix.adapter
       - name: Download the private Mantle source bundle
         if: matrix.adapter == 'mantle'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          MANTLE_SOURCE_RELEASE_TAG: ${{ inputs.mantle_source_release_tag }}
+          MANTLE_SOURCE_RELEASE_TAG: ${{ inputs.mantle_source_release_tag || vars.COMPILER_LAB_MANTLE_SOURCE_RELEASE }}
           SOURCE_REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
         run: |
           set -euo pipefail
@@ -112,7 +113,6 @@ jobs:
           print(json.dumps(record, indent=2))
           PY
       - name: Get the optional pinned builder
-        if: inputs.adapter == 'all' || inputs.adapter == matrix.adapter
         shell: bash
         env:
           MANTLE_SOURCE_ROOT: ${{ runner.temp }}/mantle-sources
@@ -139,7 +139,6 @@ jobs:
             "${setup_args[@]}" \
             2>&1 | tee runs/build-system-setup/setup.log
       - name: Build the validation command
-        if: inputs.adapter == 'all' || inputs.adapter == matrix.adapter
         shell: bash
         env:
           CARGO_INCREMENTAL: "0"
@@ -151,7 +150,6 @@ jobs:
           nix develop --command cargo build --locked \
             2>&1 | tee runs/build-system-setup/cli-build.log
       - name: Prefetch pinned dependency inputs
-        if: inputs.adapter == 'all' || inputs.adapter == matrix.adapter
         shell: bash
         run: |
           set -euo pipefail
@@ -161,7 +159,6 @@ jobs:
             --out runs/build-system-prefetch \
             2>&1 | tee runs/build-system-setup/prefetch.log
       - name: Check offline builders and products
-        if: inputs.adapter == 'all' || inputs.adapter == matrix.adapter
         shell: bash
         run: |
           set -euo pipefail
@@ -171,7 +168,7 @@ jobs:
             --out runs/build-system-validation \
             2>&1 | tee runs/build-system-setup/validation.log
       - name: Retain setup and validation evidence
-        if: always() && (inputs.adapter == 'all' || inputs.adapter == matrix.adapter)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-system-${{ matrix.adapter }}-${{ matrix.os }}-${{ github.run_attempt }}
