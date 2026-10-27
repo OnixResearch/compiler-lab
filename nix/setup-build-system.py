@@ -47,6 +47,7 @@ def main():
     parser.add_argument("--octet-source", type=Path)
     parser.add_argument("--cairn-source", type=Path)
     parser.add_argument("--valence-source", type=Path)
+    parser.add_argument("--basalt-source", type=Path)
     args = parser.parse_args()
     args.adapters = list(dict.fromkeys(args.adapter))
     root = args.root.resolve()

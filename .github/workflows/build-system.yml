@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ (inputs.include_darwin || (github.event_name == 'push' && vars.COMPILER_LAB_BUILD_SYSTEM_DARWIN == 'true')) && fromJSON('["ubuntu-24.04","macos-15"]') || fromJSON('["ubuntu-24.04"]') }}
+        os: ${{ (inputs.include_darwin || (github.event_name == 'push' && vars.COMPILER_LAB_BUILD_SYSTEM_DARWIN == 'true')) && fromJSON('["ubuntu-22.04","macos-15"]') || fromJSON('["ubuntu-22.04"]') }}
         adapter: ${{ (!inputs.adapter || inputs.adapter == 'all') && fromJSON('["mantle","crane","crate2nix","naersk","nixpkgs","buck2","bazel"]') || fromJSON(format('["{0}"]', inputs.adapter)) }}
         exclude:
           - os: macos-15
@@ -44,6 +44,35 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Release approved unused Linux SDK space
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p runs/build-system-setup
+          {
+            df -h "$GITHUB_WORKSPACE"
+            sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet
+            df -h "$GITHUB_WORKSPACE"
+          } 2>&1 | tee runs/build-system-setup/approved-sdk-cleanup.log
+      - name: Check required Linux namespaces
+        if: runner.os == 'Linux' && (matrix.adapter == 'mantle' || matrix.adapter == 'buck2' || matrix.adapter == 'bazel')
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p runs/build-system-setup
+          {
+            uname -a
+            /usr/bin/unshare --version
+            COMPILER_LAB_HOST_NETNS="$(readlink /proc/self/ns/net)"
+            export COMPILER_LAB_HOST_NETNS
+            /usr/bin/unshare --user --map-root-user --net sh -s <<'NAMESPACE'
+          id
+          child="$(readlink /proc/self/ns/net)"
+          printf "Host network namespace: %s\nChild network namespace: %s\n" "$COMPILER_LAB_HOST_NETNS" "$child"
+          test "$child" != "$COMPILER_LAB_HOST_NETNS"
+          NAMESPACE
+          } 2>&1 | tee runs/build-system-setup/namespaces.log
       - name: Install the token-free Nix bootstrap
         shell: bash
         run: |
@@ -106,7 +135,7 @@ jobs:
           archive = Path(os.environ["RUNNER_TEMP"]) / "mantle-source-bundle/mantle-sources.tar.gz"
           destination = Path(os.environ["RUNNER_TEMP"]) / "mantle-sources"
           destination.mkdir()
-          allowed = {"mantle", "onix-artifact", "tigerstyle-rs", "octet", "cairn", "valence"}
+          allowed = {"mantle", "onix-artifact", "tigerstyle-rs", "octet", "cairn", "valence", "basalt"}
           with tarfile.open(archive, "r:gz") as source:
               members = source.getmembers()
               roots = set()
@@ -134,8 +163,11 @@ jobs:
               root = destination / name
               if root.is_symlink() or not root.is_dir() or not (root / ".git").is_dir():
                   raise RuntimeError("Each source directory needs its complete Git repository")
+          digest = hashlib.sha256()
           with archive.open("rb") as stream:
-              archive_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(block)
+          archive_sha256 = digest.hexdigest()
           record = {
               "archive_sha256": archive_sha256,
               "directories": sorted(allowed),
@@ -158,7 +190,7 @@ jobs:
               echo "Mantle needs an absolute pinned source root" | tee runs/build-system-setup/prerequisite.log >&2
               exit 1
             fi
-            for source in mantle onix-artifact tigerstyle-rs octet cairn valence; do
+            for source in mantle onix-artifact tigerstyle-rs octet cairn valence basalt; do
               if [[ ! -d "$MANTLE_SOURCE_ROOT/$source" ]]; then
                 echo "Mantle authenticated-source prerequisite is absent: $source" | tee runs/build-system-setup/prerequisite.log >&2
                 exit 1
@@ -169,7 +201,8 @@ jobs:
               --tigerstyle-source "$MANTLE_SOURCE_ROOT/tigerstyle-rs"
               --octet-source "$MANTLE_SOURCE_ROOT/octet"
               --cairn-source "$MANTLE_SOURCE_ROOT/cairn"
-              --valence-source "$MANTLE_SOURCE_ROOT/valence")
+              --valence-source "$MANTLE_SOURCE_ROOT/valence"
+              --basalt-source "$MANTLE_SOURCE_ROOT/basalt")
           fi
           nix develop .#build-system --command python3 nix/setup-build-system.py \
             "${setup_args[@]}" \
@@ -197,6 +230,44 @@ jobs:
             validation::build_system::reports::tests::native_stderr_stream_exceeds_capture_limit_without_data_loss \
             -- --ignored --exact --nocapture \
             2>&1 | tee runs/build-system-setup/native-stderr-regression.log
+      - name: Reclaim owned bootstrap intermediates
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./target/debug/compiler-lab validate build-system --help \
+            > runs/build-system-setup/cli-smoke.log
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import shutil
+          import tempfile
+
+          image = Path("target/debug/compiler-lab")
+          digest = hashlib.sha256()
+          with image.open("rb") as stream:
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(block)
+          expected = digest.hexdigest()
+          with tempfile.TemporaryDirectory(prefix="compiler-lab-bootstrap-", dir=os.environ["RUNNER_TEMP"]) as temporary:
+              saved = Path(temporary) / "compiler-lab"
+              image.replace(saved)
+              try:
+                  shutil.rmtree("target")
+              finally:
+                  image.parent.mkdir(parents=True, exist_ok=True)
+                  saved.replace(image)
+          digest = hashlib.sha256()
+          with image.open("rb") as stream:
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(block)
+          if digest.hexdigest() != expected:
+              raise RuntimeError("The bootstrap executable changed during cache cleanup")
+          record = {"executable": str(image), "sha256": expected, "removed": "Owned Cargo bootstrap intermediates only"}
+          Path("runs/build-system-setup/cli-image.json").write_text(json.dumps(record, indent=2) + "\n")
+          print(json.dumps(record, indent=2))
+          PY
       - name: Prefetch pinned dependency inputs
         shell: bash
         run: |
@@ -282,7 +353,9 @@ jobs:
             .tools/build-system/mantle/commands.json \
             .tools/build-system/mantle/versions.json \
             .tools/build-system/mantle/pins.json \
-            .tools/build-system/mantle/source-transport-lock.json; do
+            .tools/build-system/mantle/source-transport-lock.json \
+            .tools/build-system/mantle/git-transport.conf \
+            .tools/build-system/mantle/git-transport.json; do
             if [[ -e "$path" ]]; then
               paths+=("$path")
             fi

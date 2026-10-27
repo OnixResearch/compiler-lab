@@ -5,6 +5,7 @@
 - Add optional build-system validation for Mantle, Crane, crate2nix, naersk, Nixpkgs, Buck2, and Bazel.
 - Compare independent Cargo references, fresh and retained products, compiler-lab self-probes, and bounded failure controls.
 - Separate dependency acquisition from offline validation. Preserve native reports, generated inputs, source identities, product evidence, and private CI report assets.
+- Bind private Mantle Cargo inputs to exact revisions and NAR hashes through setup-local transport. Preserve canonical Cargo lockfiles.
 - Add optional finalized AArch64 CLIF artifact proofs with pinned HOL Light and s2n ISA tools.
 - Bind universal result, termination, ABI, and event-memory claims to exact executable bytes and an independent mathematical case specification.
 - Admit proofs only after fresh kernel checks and retained rejection controls. Keep unsupported instructions, incomplete bounds, and resource failures separate from proof acceptance.

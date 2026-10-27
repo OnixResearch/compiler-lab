@@ -5,7 +5,7 @@ Mantle uses AGPL-3.0-or-later. The pinned upstream flake selects bootstrap tools
 Realization needs x86_64 Linux, bubblewrap, and user namespaces.
 Setup can use several GiB. No tool acquisition occurs at module import.
 Use the central setup flags --mantle-source, --artifact-source,
---tigerstyle-source, --octet-source, --cairn-source, and --valence-source for pinned Git repositories.
+--tigerstyle-source, --octet-source, --cairn-source, --valence-source, and --basalt-source for pinned Git repositories.
 Source transport changes keep the upstream graph, revisions, and NAR hashes.
 """
 
@@ -24,7 +24,7 @@ import tempfile
 PINS = Path(__file__).resolve().parents[1] / "src/validation/build_system/mantle-pins.json"
 
 
-def pinned_local_sources(args, state, nix, pins, identities, command):
+def pinned_local_sources(args, state, nix, pins, identities, command, environment):
     source_roots = {
         "mantle": getattr(args, "mantle_source", None),
         "onix-artifact": getattr(args, "artifact_source", None),
@@ -32,10 +32,12 @@ def pinned_local_sources(args, state, nix, pins, identities, command):
         "octet": getattr(args, "octet_source", None),
         "cairn": getattr(args, "cairn_source", None),
         "valence": getattr(args, "valence_source", None),
+        "basalt": getattr(args, "basalt_source", None),
     }
     selected = {name: source_roots[pin["source_root"]] for name, pin in pins["local_source_pins"].items()}
+    selected_cargo = {name: source_roots[pin["source_root"]] for name, pin in pins["cargo_source_pins"].items()}
     mantle = getattr(args, "mantle_source", None)
-    if not mantle and not any(selected.values()):
+    if not any(source_roots.values()):
         return "github:OnixResearch/mantle/" + pins["revision"], None
 
     def fetch(spec):
@@ -68,7 +70,7 @@ def pinned_local_sources(args, state, nix, pins, identities, command):
         root = fetch({"type": "github", "owner": "OnixResearch", "repo": "mantle", "rev": pins["revision"]})
     identities["mantle-source-nar"] = root["narHash"]
     source = Path(root["outPath"])
-    if not any(selected.values()):
+    if not any(selected.values()) and not any(selected_cargo.values()):
         return "path:" + str(source), source
     transport = Path(tempfile.mkdtemp(prefix="source-transport-", dir=state))
     shutil.copytree(source, transport, dirs_exist_ok=True)
@@ -76,6 +78,7 @@ def pinned_local_sources(args, state, nix, pins, identities, command):
     # Store copies retain read-only modes. Only this transport lockfile changes.
     lock_path.chmod(lock_path.stat().st_mode | 0o200)
     transport_lock = json.loads(lock_path.read_text())
+    git_transports = {}
     for name, path in selected.items():
         if not path:
             continue
@@ -86,6 +89,14 @@ def pinned_local_sources(args, state, nix, pins, identities, command):
         spec, observed = repository(path, expected["revision"], expected["narHash"])
         if observed["narHash"] != expected["narHash"]:
             raise RuntimeError("A local Mantle input has a different NAR hash: " + name)
+        if node["type"] == "github":
+            remote = "github.com/" + node["owner"] + "/" + node["repo"]
+            urls = ["ssh://git@" + remote + ".git", "https://" + remote + ".git", "https://" + remote]
+        else:
+            urls = [node["url"]]
+            if node["url"].startswith("ssh://github.com/"):
+                urls.append(node["url"].replace("ssh://github.com/", "ssh://git@github.com/", 1))
+        git_transports.update((url, spec["url"]) for url in urls)
         # Change transport only. Keep the original graph, revision, and NAR identity.
         node["url"] = spec["url"]
         node.pop("ref", None)
@@ -96,6 +107,33 @@ def pinned_local_sources(args, state, nix, pins, identities, command):
         identities["mantle-local-" + name] = observed["narHash"]
     lock_path.write_text(json.dumps(transport_lock, indent=2) + "\n")
     shutil.copyfile(lock_path, state / "source-transport-lock.json")
+    cargo_lock = (source / "Cargo.lock").read_text()
+    for name, path in selected_cargo.items():
+        if not path:
+            continue
+        expected = pins["cargo_source_pins"][name]
+        revision = expected["revision"]
+        cargo_source = "git+" + expected["repository"] + "?rev=" + revision + "#" + revision
+        if 'source = "' + cargo_source + '"' not in cargo_lock:
+            raise RuntimeError("The Mantle Cargo lock differs from the committed pin: " + name)
+        spec, observed = repository(path, revision, expected["narHash"])
+        if observed["narHash"] != expected["narHash"]:
+            raise RuntimeError("A local Mantle Cargo source has a different NAR hash: " + name)
+        git_transports[expected["repository"]] = spec["url"]
+        identities["mantle-cargo-" + name] = observed["narHash"]
+    # Nix runs Git for Cargo Git acquisition. Scope URL transport to this setup.
+    # Keep canonical Cargo.lock bytes and all original source identities.
+    config = state / "git-transport.conf"
+    config.write_text("".join(
+        "[url " + json.dumps(destination) + "]\n\tinsteadOf = " + json.dumps(origin) + "\n"
+        for origin, destination in sorted(git_transports.items())
+    ))
+    (state / "git-transport.json").write_text(json.dumps({
+        "scope": "Credential-free setup transport only. Cargo.lock and source identities stay unchanged.",
+        "urls": git_transports,
+    }, indent=2) + "\n")
+    environment["GIT_CONFIG_NOSYSTEM"] = "1"
+    environment["GIT_CONFIG_GLOBAL"] = str(config)
     return "path:" + str(transport), source
 
 
@@ -139,7 +177,7 @@ def setup(args, root):
                                                 completed.stdout, completed.stderr)
         return completed.stdout
 
-    ref, canonical_source = pinned_local_sources(args, state, nix, pins, identities, command)
+    ref, canonical_source = pinned_local_sources(args, state, nix, pins, identities, command, environment)
     expr = """let
       upstream = builtins.getFlake %s;
       pkgs = import (builtins.getFlake %s).outPath {};
