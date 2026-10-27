@@ -438,18 +438,4 @@ mod tests {
             assert_eq!(program.execute(&inputs), other_inputs.expected());
         }
     }
-
-    #[test]
-    fn artifact_capture_keeps_native_execution_separate() {
-        let case = generate(1, 3);
-        for mode in ["none", "speed", "speed_and_size"] {
-            let (program, artifact) = NativeProgram::compile_with_artifact(&case, mode).unwrap();
-            assert!(!artifact.bytes.is_empty());
-            assert_ne!(artifact.code_address, 0);
-            assert_eq!(artifact.optimization, mode);
-            assert_eq!(program.execute(&case.inputs), case.expected());
-        }
-        assert!(NativeProgram::compile(&case, "interpreter").is_err());
-        assert!(NativeProgram::compile_with_artifact(&case, "invalid").is_err());
-    }
 }

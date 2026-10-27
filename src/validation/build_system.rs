@@ -68,7 +68,7 @@ pub fn run(mut options: Options) -> Result<bool> {
             adapters.push(AdapterReport {
                 adapter: Adapter::Mantle,
                 stages: Vec::new(),
-                outcome: Outcome::Unsupported,
+                outcome: Outcome::Unavailable,
                 detail: "The pinned Mantle interchange needs x86_64 Linux, bubblewrap, and enabled user namespaces".into(),
             });
         }
@@ -190,7 +190,10 @@ fn campaign(
             };
             let inputs = revisions
                 .iter()
-                .filter(|revision| revision.control.is_none())
+                .filter(|revision| {
+                    revision.control.is_none()
+                        || matches!(revision.control, Some("compile-failure" | "timeout"))
+                })
                 .map(|revision| ("corpus", revision.name, &snapshots[revision.name]))
                 .chain(std::iter::once(("compiler-lab", "self-probe", &lab)));
             for (project, revision, path) in inputs {
@@ -597,7 +600,10 @@ fn direct_controls(
             ])
             .env(
                 "CARGO_TARGET_DIR",
-                session.root.join("reference-targets/controls").join(control),
+                session
+                    .root
+                    .join("reference-targets/controls")
+                    .join(control),
             );
         let timeout = session.timeout;
         if control == "timeout" {

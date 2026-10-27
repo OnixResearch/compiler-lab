@@ -4,8 +4,8 @@
 Mantle uses AGPL-3.0-or-later. The pinned upstream flake selects bootstrap tools.
 Realization needs x86_64 Linux, bubblewrap, and user namespaces.
 Setup can use several GiB. No tool acquisition occurs at module import.
-Use the central setup flags --mantle-source, --artifact-source, and
---tigerstyle-source for local Git repositories at the same pinned identities.
+Use the central setup flags --mantle-source, --artifact-source,
+--tigerstyle-source, --octet-source, --cairn-source, and --valence-source for pinned Git repositories.
 Source transport changes keep the upstream graph, revisions, and NAR hashes.
 """
 
@@ -25,10 +25,15 @@ PINS = Path(__file__).resolve().parents[1] / "src/validation/build_system/mantle
 
 
 def pinned_local_sources(args, state, nix, pins, identities, command):
-    selected = {
-        "artifactAuthSource": getattr(args, "artifact_source", None),
-        "tigerstyle": getattr(args, "tigerstyle_source", None),
+    source_roots = {
+        "mantle": getattr(args, "mantle_source", None),
+        "onix-artifact": getattr(args, "artifact_source", None),
+        "tigerstyle-rs": getattr(args, "tigerstyle_source", None),
+        "octet": getattr(args, "octet_source", None),
+        "cairn": getattr(args, "cairn_source", None),
+        "valence": getattr(args, "valence_source", None),
     }
+    selected = {name: source_roots[pin["source_root"]] for name, pin in pins["local_source_pins"].items()}
     mantle = getattr(args, "mantle_source", None)
     if not mantle and not any(selected.values()):
         return "github:OnixResearch/mantle/" + pins["revision"], None
@@ -83,8 +88,14 @@ def pinned_local_sources(args, state, nix, pins, identities, command):
             raise RuntimeError("A local Mantle input has a different NAR hash: " + name)
         # Change transport only. Keep the original graph, revision, and NAR identity.
         node["url"] = spec["url"]
+        node.pop("ref", None)
+        if node["type"] == "github":
+            node["type"] = "git"
+            del node["owner"]
+            del node["repo"]
         identities["mantle-local-" + name] = observed["narHash"]
     lock_path.write_text(json.dumps(transport_lock, indent=2) + "\n")
+    shutil.copyfile(lock_path, state / "source-transport-lock.json")
     return "path:" + str(transport), source
 
 
@@ -103,6 +114,7 @@ def setup(args, root):
     root = Path(root).resolve()
     state = root / "mantle"
     state.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(PINS, state / "pins.json")
     nix = shutil.which("nix")
     if not nix:
         raise RuntimeError("Mantle setup needs Nix")
@@ -185,7 +197,6 @@ def setup(args, root):
     identities["mantle-compiler-under-test"] = str(compiler)
     identities["mantle-bootstrap-policy"] = "upstream locked flake, package checks disabled during tool setup"
     (state / "versions.json").write_text(json.dumps(identities, indent=2) + "\n")
-    shutil.copyfile(PINS, state / "pins.json")
     return {"sources": {"mantle": str(source)}, "tools": tools, "identities": identities}
 
 

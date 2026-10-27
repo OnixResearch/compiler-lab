@@ -69,26 +69,28 @@ def setup(args, root):
       compiler = pkgs.rust-bin.stable.%s.minimal.override {
         targets = [ %s ];
       };
-    in { toolchain = compiler; nix = pkgs.nix; %s }
+    in { toolchain = compiler; nix = pkgs.nix; shell = pkgs.bash; %s }
     ''' % (q(sources["nixpkgs"]), q(sources["rust-overlay"]), q(pins["rust"]), q(args.target),
            ('crate2nix = pkgs.callPackage (builtins.toPath ' + q(sources["crate2nix"]) + ') { cargo = compiler; };')
            if "crate2nix" in selected else "")
     path = state / "setup.nix"
     path.write_text(expression)
     tools = {}
-    for attr in ["toolchain", "nix"] + (["crate2nix"] if "crate2nix" in selected else []):
+    for attr in ["toolchain", "nix", "shell"] + (["crate2nix"] if "crate2nix" in selected else []):
         data = json.loads(command([bootstrap, "--extra-experimental-features", "nix-command flakes",
                                    "build", "--json", "--out-link", state / attr, "--file", path, attr]))
         if not isinstance(data, list) or len(data) != 1:
             raise RuntimeError("Nix setup returned an unsupported build report")
         output = Path(data[0]["outputs"]["out"])
-        tools["nix-toolchain" if attr == "toolchain" else attr] = str(
-            output if attr == "toolchain" else output / "bin" / attr)
+        name = "nix-toolchain" if attr == "toolchain" else "nix-shell" if attr == "shell" else attr
+        executable = "bash" if attr == "shell" else attr
+        tools[name] = str(output if attr == "toolchain" else output / "bin" / executable)
         if attr == "toolchain":
             identities["rustc"] = command([output / "bin/rustc", "-vV"])
             identities["cargo"] = command([output / "bin/cargo", "-Vv"])
     compiler_root = Path(tools["nix-toolchain"])
     identities["nix"] = command([tools["nix"], "--version"]).strip()
+    identities["nix-shell"] = command([tools["nix-shell"], "--version"]).splitlines()[0]
     identities["nix-store-dir"] = command([tools["nix"], "--extra-experimental-features",
                                            "nix-command", "eval", "--raw", "--expr", "builtins.storeDir"]).strip()
     if identities["nix-store-dir"] != "/nix/store":

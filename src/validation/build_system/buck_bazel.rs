@@ -4,7 +4,7 @@ use crate::process::{ProcessOutput, ProcessStatus};
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -402,6 +402,60 @@ fn stale_buck_inputs(text: &str, selected_version: &str) -> Result<(String, Stri
     Ok((changed, stale, replacements))
 }
 
+// Cargo metadata includes optional dependencies outside the active native graph.
+// Keep the original metadata and tree as evidence, then select exact metadata IDs.
+fn native_package_ids(metadata: &Value, tree: &str) -> Result<Vec<String>> {
+    let packages = metadata["packages"]
+        .as_array()
+        .context("Cargo metadata contains no package array")?;
+    let mut identities = BTreeMap::new();
+    for package in packages {
+        let name = package["name"]
+            .as_str()
+            .context("Cargo metadata package name is absent")?;
+        let version = package["version"]
+            .as_str()
+            .context("Cargo metadata package version is absent")?;
+        let id = package["id"]
+            .as_str()
+            .context("Cargo metadata package ID is absent")?;
+        identities
+            .entry((name, version))
+            .and_modify(|identity| *identity = None)
+            .or_insert(Some(id));
+    }
+    let mut selected = BTreeSet::new();
+    for line in tree.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        if matches!(line, "[build-dependencies]" | "[dev-dependencies]") {
+            continue;
+        }
+        let mut fields = line.split_whitespace();
+        let name = fields.next().context("Cargo tree package name is absent")?;
+        let version = fields
+            .next()
+            .and_then(|value| value.strip_prefix('v'))
+            .with_context(|| format!("Invalid Cargo tree package row: {line}"))?;
+        let identity = identities
+            .get(&(name, version))
+            .with_context(|| format!("Cargo tree package is absent from metadata: {line}"))?;
+        selected.insert(
+            (*identity)
+                .with_context(|| format!("Cargo tree package identity is ambiguous: {line}"))?,
+        );
+    }
+    ensure!(!selected.is_empty(), "The native Cargo tree is empty");
+    for member in metadata["workspace_members"]
+        .as_array()
+        .context("Cargo metadata workspace members are absent")?
+    {
+        ensure!(
+            selected.contains(member.as_str().context("Invalid Cargo workspace member")?),
+            "The native Cargo tree omits workspace member {member}"
+        );
+    }
+    Ok(selected.into_iter().map(str::to_owned).collect())
+}
+
 fn prepare(
     session: &mut Session,
     setup: &Setup,
@@ -457,6 +511,41 @@ fn prepare(
     )?;
     if output.status != ProcessStatus::Success {
         return Ok(output);
+    }
+    if request.adapter == Adapter::Buck2 {
+        let mut tree = command(setup, request, &setup.toolchain.join("bin/cargo"), offline)?;
+        tree.current_dir(work).args([
+            "tree",
+            "--locked",
+            "--workspace",
+            "--target",
+            &request.target,
+            "--edges",
+            "normal,build,dev",
+            "--prefix",
+            "none",
+            "--format",
+            "{p}",
+            "--color",
+            "never",
+        ]);
+        if offline {
+            tree.arg("--offline");
+        }
+        if !request.features.is_empty() {
+            tree.arg("--features").arg(request.features.join(","));
+        }
+        let tree_file = request.evidence.join("cargo-native-tree.txt");
+        let output = session.run_to_file("native-builder-cargo-tree", &mut tree, &tree_file)?;
+        if output.status != ProcessStatus::Success {
+            return Ok(output);
+        }
+        let metadata: Value = serde_json::from_slice(&fs::read(&metadata_file)?)?;
+        let packages = native_package_ids(&metadata, &fs::read_to_string(tree_file)?)?;
+        write_json(
+            &request.evidence.join("cargo-native-packages.json"),
+            &packages,
+        )?;
     }
     let mut generator = command(setup, request, tool(setup, "buck-bazel-python")?, offline)?;
     generator
@@ -1268,6 +1357,39 @@ fn build_bazel(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_graph_excludes_dormant_metadata_packages() {
+        let metadata = json!({
+            "packages": [
+                {"id": "path+file:///app#app@0.1.0", "name": "app", "version": "0.1.0"},
+                {"id": "registry+index#used@1.0.0", "name": "used", "version": "1.0.0"},
+                {"id": "registry+index#used@2.0.0", "name": "used", "version": "2.0.0"},
+                {"id": "registry+index#dormant@1.0.0", "name": "dormant", "version": "1.0.0"}
+            ],
+            "workspace_members": ["path+file:///app#app@0.1.0"]
+        });
+        let selected = native_package_ids(
+            &metadata,
+            "app v0.1.0 (/app)\nused v1.0.0\n[build-dependencies]\nused v2.0.0\nused v1.0.0 (*)\n",
+        )
+        .unwrap();
+        assert_eq!(selected.len(), 3);
+        assert!(selected.contains(&"registry+index#used@1.0.0".into()));
+        assert!(selected.contains(&"registry+index#used@2.0.0".into()));
+        assert!(!selected.contains(&"registry+index#dormant@1.0.0".into()));
+        for tree in ["", "app", "unknown v1.0.0", "used v1.0.0"] {
+            assert!(native_package_ids(&metadata, tree).is_err());
+        }
+        let ambiguous = json!({
+            "packages": [
+                {"id": "registry+index#used@1.0.0", "name": "used", "version": "1.0.0"},
+                {"id": "git+source#used@1.0.0", "name": "used", "version": "1.0.0"}
+            ],
+            "workspace_members": []
+        });
+        assert!(native_package_ids(&ambiguous, "used v1.0.0").is_err());
+    }
 
     #[test]
     fn buck_rejects_unknown_test_status() {

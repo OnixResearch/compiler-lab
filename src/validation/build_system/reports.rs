@@ -41,6 +41,34 @@ pub fn error_outcome(error: &anyhow::Error) -> super::super::Outcome {
         .unwrap_or_else(|| super::super::Outcome::from_error(error))
 }
 
+/// Stream native stderr under the session budget without the pipe capture limit.
+pub fn run_with_stderr_file(
+    session: &mut Session,
+    label: &str,
+    shell: &Path,
+    command: &Command,
+    stderr: &Path,
+) -> Result<crate::process::ProcessOutput> {
+    let mut swapped = Command::new(shell);
+    swapped
+        .args(["-c", "exec \"$@\" 3>&1 1>&2 2>&3 3>&-", "native-stderr"])
+        .arg(command.get_program())
+        .args(command.get_args());
+    if let Some(directory) = command.get_current_dir() {
+        swapped.current_dir(directory);
+    }
+    for (name, value) in command.get_envs() {
+        if let Some(value) = value {
+            swapped.env(name, value);
+        } else {
+            swapped.env_remove(name);
+        }
+    }
+    let mut output = session.run_to_file(label, &mut swapped, stderr)?;
+    output.stdout = std::mem::take(&mut output.stderr);
+    Ok(output)
+}
+
 fn product_matches(output: &crate::process::ProcessOutput, expected: &str) -> bool {
     process_passed(output) && output.stdout == expected && output.stderr.is_empty()
 }
@@ -226,6 +254,68 @@ pub fn cargo_product(stdout: &str, package: &str) -> Result<std::path::PathBuf> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(unix)]
+    #[ignore = "Needs the completed optional build-system setup with its declared Nix shell"]
+    fn native_stderr_stream_exceeds_capture_limit_without_data_loss() -> Result<()> {
+        let setup: super::super::model::Setup = serde_json::from_slice(
+            &std::fs::read(".tools/build-system/setup.json")
+                .context("Read the completed optional build-system setup")?,
+        )?;
+        ensure!(setup.schema == 1, "Unsupported build-system setup schema");
+        let shell = setup
+            .tools
+            .get("nix-shell")
+            .context("The completed setup lacks the declared Nix shell")?;
+        let temporary = tempfile::tempdir()?;
+        let mut session = super::super::super::CommonOptions {
+            out: temporary.path().join("evidence"),
+            toolchain: "1.99.0".into(),
+            timeout_ms: 30000,
+            max_storage_mib: 32,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()?;
+        let path = session.root.join("native-events.jsonl");
+        let mut command = Command::new(shell);
+        command
+            .args([
+                "-c",
+                r#"test "$NATIVE_STREAM_TEST" = preserved || exit 8
+test "$PWD" = "$1" || exit 9
+i=0
+while [ "$i" -lt 20000 ]; do
+  printf '@nix {"action":"result","fields":["native build output"],"id":1,"type":101}\n' >&2
+  i=$((i+1))
+done
+printf '@nix {"action":"stop","id":1}\n' >&2
+printf '[{"drvPath":"/nix/store/native.drv","outputs":{"out":"/nix/store/native"}}]\n'
+exit 7"#,
+                "native-stream-test",
+            ])
+            .arg(&session.root)
+            .current_dir(&session.root)
+            .env("NATIVE_STREAM_TEST", "preserved");
+        let output = run_with_stderr_file(&mut session, "native-stream", shell, &command, &path)?;
+        assert_eq!(output.status, crate::process::ProcessStatus::Failure);
+        assert_eq!(output.exit_code, Some(7));
+        assert_eq!(
+            serde_json::from_str::<Value>(&output.stdout)?[0]["drvPath"],
+            "/nix/store/native.drv"
+        );
+        assert!(output.stderr.is_empty());
+        let native = std::fs::read_to_string(path)?;
+        assert!(native.len() > 1024 * 1024);
+        assert_eq!(native.lines().count(), 20001);
+        for line in native.lines() {
+            let event: Value = serde_json::from_str(line.strip_prefix("@nix ").unwrap())?;
+            assert!(event["action"].is_string());
+        }
+        assert!(native.ends_with("@nix {\"action\":\"stop\",\"id\":1}\n"));
+        Ok(())
+    }
 
     #[test]
     fn product_timeout_and_storage_outcomes_survive_admission() {

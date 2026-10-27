@@ -60,6 +60,10 @@ fn diagnostic_matches(control: &str, diagnostic: &str) -> bool {
         "stale-generation" => {
             lower.contains("stale")
                 || lower.contains("out of date")
+                || lower.contains("cargo.lock is not the same in ")
+                || (lower.contains("itoa")
+                    && lower.contains("failed to select a version for the requirement")
+                    && lower.contains("candidate versions found which didn't match"))
                 || (lower.contains("lock")
                     && [
                         "mismatch",
@@ -198,6 +202,33 @@ mod tests {
         assert!(admit(&request, &result).is_err());
         result.native_report = json!({"process":{"status":"failure"}});
         assert!(admit(&request, &result).is_err());
+    }
+
+    #[test]
+    fn stale_vendor_diagnostics_need_a_native_identity_conflict() {
+        let temp = tempfile::tempdir().unwrap();
+        let (mut request, mut result) = fixture(temp.path());
+        request.control = Some("stale-generation".into());
+        request.revision = "stale-generation".into();
+        for diagnostic in [
+            "Cargo.lock is not the same in /nix/store/vendor",
+            r#"@nix {"action":"msg","msg":"failed to select a version for the requirement `itoa = \"=1.0.15\"` (locked to 1.0.15)\ncandidate versions found which didn't match: 1.0.14"}"#,
+        ] {
+            std::fs::write(temp.path().join("native.log"), diagnostic).unwrap();
+            result.native_report = json!({"control_evidence":{
+                "schema":1,"control":"stale-generation","phase":"realization",
+                "cause":"stale-input-identity","matched":true,
+                "evidence":[{"path":"native.log","excerpt":diagnostic}]
+            }});
+            assert!(admit(&request, &result).is_ok());
+        }
+        for diagnostic in [
+            "failed to select a version for the requirement itoa",
+            "no matching package named itoa found",
+            "failed to select a version for the requirement another-crate. candidate versions found which didn't match",
+        ] {
+            assert!(!diagnostic_matches("stale-generation", diagnostic));
+        }
     }
 
     #[test]

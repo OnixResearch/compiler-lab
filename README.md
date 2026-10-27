@@ -287,6 +287,7 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `conformance` | Execute fixed semantic fixtures or a pinned upstream test suite. |
 | `regression` | Export or repeat a saved failure with its exact predicate. |
 | `corpus` | Compare check, build, and test outcomes for pinned projects. |
+| `build-system` | Compare optional build systems with direct Cargo products and explicit expected results. |
 | `debugger` | Inspect breakpoints, local values, and stack frames through LLDB. |
 | `source-fuzz` | Compile syntax-aware mutations of an explicit Rust corpus. |
 | `memory` | Check validity with Miri or AddressSanitizer before native comparison. |
@@ -301,6 +302,8 @@ The output directory must not exist. Exit code `0` means that every requested ch
 | `provenance` | Record per-function VIR and LLBC fingerprints. Attribute drift to one front end. |
 | `oracle-matrix` | Ask runtime, Verus, and Lean about each generated mutant. |
 | `repair` | Run external proof repair and recheck each candidate. |
+| `assembly-proof` | Check finalized AArch64 CLIF bytes through a pinned ISA model and a fresh HOL kernel. |
+| `statement-audit` | Audit frozen formal statements with isolated SemantEq without a change to repair acceptance. |
 | `lifecycle` | Check finite process lifecycle models and observed traces with native Rust. |
 | `isolation` | Check installed filesystem and network restrictions with native Rust probes. |
 | `repair-protocol` | Check repair acceptance models and recorded verifier events with native Rust. |
@@ -678,6 +681,94 @@ On macOS, bootstrap sets `DYLD_LIBRARY_PATH` to the stage0 compiler libraries. T
 
 A reference failure can make a candidate outcome unverified. The command does not count an unavailable tool as a pass.
 
+### Optional Rust build systems
+
+`build-system` compares build products, not compiler backends.
+Each adapter uses the same source snapshot, compiler, target, profile, features, and lockfile.
+The existing `rustPlatform.buildRustPackage` package remains the Nixpkgs baseline.
+The default development shell and compiler lanes do not change.
+
+| Adapter | Native integration | Recorded reuse boundary |
+| --- | --- | --- |
+| `mantle` | Pinned Nickel inputs and the Mantle interchange contract | Separate evaluation, planning, realization, and retained-state results |
+| `crane` | `buildDepsOnly`, `buildPackage`, and `cargoArtifacts` | Dependency artifacts after application edits and dependency changes |
+| `crate2nix` | Preserved `Cargo.nix` and `buildRustCrate` | Per-crate derivations and regenerated dependency graphs |
+| `naersk` | `buildPackage` with explicit Cargo and rustc overrides | Dependency and application stages |
+| `nixpkgs` | Existing `buildRustPackage` with `cargoLock` and `cargoHash` | Vendored dependencies and complete package builds |
+| `buck2` | Pinned Buck2, prelude, toolchain, and private daemon state | Native library, binary, and test targets |
+| `bazel` | Pinned Bazel, `rules_rust`, toolchain, and private output state | Native build and test targets with Build Event Protocol records |
+
+Select one adapter or a comma-separated adapter list.
+Use a new output directory for each command.
+Setup gets tools.
+Prefetch gets dependencies but does not establish a validation pass.
+
+```sh
+nix develop .#build-system --command python3 nix/setup-build-system.py \
+  --adapter crane --adapter crate2nix --adapter naersk --adapter nixpkgs
+nix develop --command cargo build --locked
+nix develop --command ./target/debug/compiler-lab validate build-system \
+  --adapter crane,crate2nix,naersk,nixpkgs --phase prefetch \
+  --timeout-ms 600000 --max-storage-mib 32768 --min-free-mib 1024 \
+  --out runs/build-system-prefetch
+nix develop --command ./target/debug/compiler-lab validate build-system \
+  --adapter crane,crate2nix,naersk,nixpkgs --phase validate --check-lifecycle \
+  --timeout-ms 600000 --max-storage-mib 32768 --min-free-mib 1024 \
+  --out runs/build-system-validation
+```
+
+`--setup` selects a different setup receipt.
+`--source` selects the compiler-lab snapshot.
+`--profile dev` selects the development profile instead of `release`.
+`--min-free-gib` adds a caller-selected setup storage guard.
+The validation limits apply independently through the existing `Session`.
+
+Validation forbids downloads and remote substitution.
+It checks cold builds, warm reuse, source edits, dependency edits, lockfile changes, features, and build-script output.
+Retained-state products must match fresh-state products and direct Cargo results.
+Compiler-lab products must execute the existing self-probe.
+Controlled compilation failure, stale generated inputs, invalid dependencies, and timeout remain separate from unexpected failures.
+
+Mantle realization needs x86-64 Linux, bubblewrap, and enabled user namespaces.
+Its setup needs exact revisions for Mantle, onix-artifact, tigerstyle-rs, Octet, Cairn, and Valence.
+Supply them with `--mantle-source`, `--artifact-source`, `--tigerstyle-source`, `--octet-source`, `--cairn-source`, and `--valence-source`.
+Setup checks their source identities.
+Do not place credentials in source bundles or build environments.
+Unsupported requested stages and absent tools produce non-success results.
+
+Reports retain source identities, lockfiles, generated build files, effective settings, tool versions, commands, product hashes, and native observations.
+The lab checks executable output, exit status, and test outcomes separately from native build reports.
+Malformed or unsupported report formats cannot establish success.
+Owned cancellation must stop the requested work without termination of unrelated builders.
+The command does not clear shared stores or change user configuration.
+
+The opt-in [build matrix](.github/workflows/build-system.yml) retains successful and failed evidence.
+Private release assets can carry reports when Actions artifact storage is unavailable.
+Private source transport needs a private repository and the exact source release tag.
+The workflow restricts token exposure to source-download and evidence-upload steps.
+Source archives and reports remain subject to their upstream licenses.
+
+The opt-in matrix runs all seven adapters on Linux.
+Set `include_darwin` for manual runs, or `COMPILER_LAB_BUILD_SYSTEM_DARWIN=true` for verification-branch pushes.
+Darwin excludes Mantle realization.
+Mantle requests on unsupported hosts return `unavailable` with a non-success exit status.
+Normal hosted stages have 30-minute deadlines.
+Controlled timeout cases retain their short deadlines.
+
+| Source | License record |
+| --- | --- |
+| Mantle | `AGPL-3.0-or-later`, in [the pinned Mantle manifest](src/validation/build_system/mantle-pins.json) |
+| Crane and crate2nix | `MIT OR Apache-2.0`, in [the pinned Nix manifests](src/validation/build_system/nix-pins.json) |
+| naersk, Nixpkgs, and rust-overlay | `MIT`, in the pinned Nix manifests |
+| Buck2 | [Apache-2.0](https://github.com/facebook/buck2/blob/9a1876786f32806f6b65fc51f4c1c3077efc38a5/LICENSE-APACHE) |
+| Reindeer | [MIT](https://github.com/facebookincubator/reindeer/blob/f5f72fb48cdad0a3814d26fca0930144e658cf0b/LICENSE) |
+| Bazel | [Apache-2.0 and additional notices](https://github.com/bazelbuild/bazel/blob/9.3.1/LICENSE) |
+| `rules_rust` | [Apache-2.0](https://github.com/bazelbuild/rules_rust/blob/0.75.0/LICENSE.txt) |
+
+Tool bootstrap compilers remain separate from the compiler under test.
+The selected compiler, upstream build tools, Nix store, sandbox configuration, host, and product checker remain trusted.
+A matching product or cache receipt does not prove compiler correctness, global reproducibility, complete sandbox protection, or release readiness.
+
 ### Debugger inspection
 
 `debugger` compiles a fixed program with debug information. It launches LLDB through the Python SB API. The check requires two resolved breakpoints, the expected source locations, three stack frames, and exact local values.
@@ -799,6 +890,93 @@ Kani, its Rust compiler, CBMC, and the solver remain trusted.
 The functional models and their interpretation remain part of the trusted proof setup.
 These bounded results do not prove compiler correctness or replace Miri and Stateright.
 
+### Finalized AArch64 artifact proofs
+
+`assembly-proof` checks native AArch64 CLIF artifacts through a pinned HOL Light kernel and the s2n-bignum ISA model.
+It does not change the comparison lanes or the pinned RISC-V control.
+Each result applies to one captured function and one mathematical case specification.
+A successful native execution or tool setup cannot establish this result.
+
+The capture occurs after JIT finalization.
+It includes the complete function buffer, padding, constant pools, captured address, compiler flags, ISA features, and calling convention.
+External relocations receive rejection.
+Normal native execution does not copy executable bytes.
+
+The mathematical specification states wrapping arithmetic, masked shifts, signed comparison, branches, bounded loops, and the final rotation/XOR.
+It does not depend on a second compiled reference executable.
+The machine theorem quantifies over all pairs of `u64` inputs and every initial model state under the retained call preconditions.
+The Kani four-instruction and four-iteration bounds do not apply.
+
+| Claim element | Required condition |
+| --- | --- |
+| Code | Exact finalized bytes at the captured address |
+| Inputs | Arguments in X0 and X1 |
+| Stack | A 16-byte-aligned SP and a one-MiB modular stack range separate from code |
+| Return | Aligned X30 return address separate from code and stack |
+| Result | X0 equals the independent case specification for every valid input |
+| Execution | The model's total eventual-execution relation closes every reachable path |
+| ABI | Preserved registers and SP remain unchanged |
+| Memory | Reads stay within code or stack. Writes stay within stack. The event condition covers transient accesses. |
+
+Setup authenticates the upstream source archives and complete checker closure.
+Use a new setup directory.
+The command needs Nix with flakes and Python 3.
+Initial acquisition needs network access.
+
+```sh
+nix develop .#build-system --command python3 nix/setup-assembly-proof.py \
+  --out .tools/assembly-proof-checker
+nix develop --command cargo build --locked
+./target/debug/compiler-lab validate assembly-proof \
+  --proofs-root .tools/assembly-proof-checker \
+  --case src/validation/assembly_proof/scalar.json \
+  --check-lifecycle --timeout-ms 600000 \
+  --max-storage-mib 2048 --min-free-mib 128 \
+  --out runs/assembly-proof-scalar
+```
+
+The default requests `none`, `speed`, and `speed_and_size` as separate results.
+`--optimization speed` selects one mode.
+The `branch.json` and `loop.json` fixtures select the corresponding control-flow examples.
+`--seed` and `--size` select normal generated cases when `--case` is absent.
+`--max-steps` limits proof search, not the theorem's input domain.
+An incomplete machine execution bound remains unverified.
+
+Each accepted artifact needs two fresh kernel executions and all rejection controls.
+Controls cover stale bytes, stale specifications, changed claims, unexpected axioms, wrong results, unsupported instructions, incomplete bounds, and changed or absent evidence files.
+A retained canonical certificate can receive a fresh independent kernel check without another compiler execution:
+
+```sh
+./target/debug/compiler-lab validate assembly-proof \
+  --proofs-root .tools/assembly-proof-checker \
+  --recheck runs/assembly-proof-scalar/artifact-0 \
+  --check-lifecycle --timeout-ms 600000 \
+  --max-storage-mib 2048 --min-free-mib 128 \
+  --out runs/assembly-proof-recheck
+```
+
+The evidence directory retains the case, exact bytes, mathematical specification, canonical proof script, assumptions, bounds, identities, raw output, and control results.
+The offline validator compares retained files with their canonical forms before kernel execution.
+A copied success marker, caller-supplied launcher, or binary hash cannot authorize admission.
+Missing tools, truncated output, resource limits, unsupported behavior, and incomplete evidence produce explicit non-proof outcomes.
+
+The [infrastructure assessment](src/validation/assembly_proof/assessment.json) records the Islaris, Sail, and HOL alternatives and their limits.
+HOL Light uses revision `d30e8239887b2348a063f82232a864de1cc2df15`.
+The s2n model uses revision `330672965f9ee29eaa27df14c484806d7b8ef0bc`.
+The pinned model lacks UDIV and SDIV semantics.
+Artifacts with reachable unsupported instructions cannot receive proof acceptance.
+The source archives retain upstream licenses and notices.
+
+The [main HOL Light license](https://github.com/jrh13/hol-light/blob/d30e8239887b2348a063f82232a864de1cc2df15/LICENSE) uses two-clause BSD terms.
+Some HOL files use separate terms.
+The [s2n license](https://github.com/awslabs/s2n-bignum/blob/330672965f9ee29eaa27df14c484806d7b8ef0bc/LICENSE) offers `Apache-2.0 OR ISC OR MIT-0`.
+
+The mathematical specification, HOL kernel and libraries, OCaml runtime, s2n decoder, ISA model, proof generator, Nix closure, and host remain trusted.
+The kernel axiom check rejects axioms outside its initial set.
+No SMT summary can establish acceptance.
+The model describes sequential little-endian AArch64 execution, not system exceptions, memory translation, speculation, hardware, or an operating system.
+The result does not establish universal compiler correctness.
+
 ### Pinned Terrane validation
 
 `terrane` is an optional external validation lane.
@@ -853,6 +1031,73 @@ No Terrane source becomes a default crate dependency.
 The Nix store, compilers, Cargo dependencies, Verus, bundled vstd, Z3, and host remain trusted.
 Provenance metadata cannot replace fresh verification.
 These checks do not establish complete Wasm semantics, verifier soundness, release eligibility, or downstream authority.
+
+### Isolated statement audits
+
+`statement-audit` checks formal statement pairs against frozen references.
+It uses isolated SemantEq revision `f92767000e14d11744580946980cf874324f5d19`, Lean `4.30.0-rc1`, and pinned Mathlib.
+It does not change the global Lean toolchain or the existing repair acceptance policy.
+The Lean 4.33 corpus profile reports `unsupported`.
+
+```sh
+nix develop .#statement-audit --command cargo build --locked
+nix develop .#statement-audit --command python3 nix/setup-semanteq.py \
+  --root .tools/semanteq --min-free-mib 256
+nix develop .#statement-audit --command python3 nix/statement-audit-smoke.py \
+  --lab ./target/debug/compiler-lab --semanteq-root .tools/semanteq \
+  --out runs/statement-audit-pilot
+```
+
+For selected positive fixtures, use the command directly:
+
+```sh
+./target/debug/compiler-lab validate statement-audit \
+  --semanteq-root .tools/semanteq \
+  --case alpha-renaming --case logical-rearrangement \
+  --case definitional-unfolding \
+  --timeout-ms 120000 --max-storage-mib 512 --min-free-mib 128 \
+  --check-lifecycle --out runs/statement-audit-positive
+```
+
+The versioned [fixture manifest](tests/fixtures/statement-audit/manifest.json) fixes the reference, candidate, and goal roles.
+The [corpus map](tests/fixtures/statement-audit/corpus.json) binds the source, contract, harness, module, and every generated obligation.
+Missing, duplicate, or extra obligations receive rejection.
+[Reference reviews](tests/fixtures/statement-audit/reviews.json) record the automated reviewer, source hashes, scope, and limits.
+They do not constitute human approval or a proof of source intent.
+Translator-generated references remain regression baselines.
+
+Acceptance needs both successful equivalence directions under the fixed strict profile.
+The driver supports restricted search and externally supplied pure proof expressions through `--proofs`.
+Logical rearrangement uses explicit proof terms because the fixed search does not satisfy its reference-use check.
+Unapproved declarations, assumptions, imports, instances, helpers, and executable commands receive refusal.
+The allowed transitive axioms are `propext`, `Classical.choice`, and `Quot.sound`.
+Only the controlled assumed statement can use the placeholder axiom.
+
+Reports keep `proof_status` separate from `statement_audit`.
+Refusal, inconclusive, unsupported, unavailable, timeout, storage limit, and harness error remain non-success results.
+A zero process exit cannot replace successful structured audits.
+A control campaign can report `controls_passed: true` while its selected negative cases make `passed` false.
+The pilot driver checks these expected negative outcomes without converting them into equivalence proofs.
+
+The real pilot receipt is `runs/issues-statement-pilot-verified-complete/pilot.json`.
+
+| Pilot check | Observed result |
+| --- | --- |
+| Positive fixtures | Four passed. |
+| External proof audits | Both directions passed. |
+| Negative fixtures | Twelve inconclusive outcomes and eight refusals. |
+| Protocol controls | Source replacement, stale identity, zero-exit failed audits, and deadline cancellation met expectations. |
+| Lean 4.33 corpus | Unsupported. No cross-version proof identity receives acceptance. |
+
+Evidence retains exact sources, elaborated identities, obligation maps, proof expressions, module closures, tool hashes, axioms, configuration, and raw verdicts.
+Relevant input or loaded-artifact changes invalidate the result.
+`Session` bounds compilation and search together and preserves process-group termination and cleanup evidence.
+The [pilot guide](tests/fixtures/statement-audit/guide.json) supplies proof-input schemas, review steps, continuation commands, licenses, and measured receipts.
+
+The Lean kernel, pinned auditor, Mathlib, isolated build, and trusted formal references remain part of the trust boundary.
+Equivalence evidence does not establish natural-language intent, source execution, machine-code correctness, termination, ABI preservation, or memory safety.
+SemantEq, Lean, and Mathlib retain their upstream Apache-2.0 notices.
+
 
 ### Target and runner evidence
 

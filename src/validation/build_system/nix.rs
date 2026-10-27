@@ -1,4 +1,6 @@
 //! Pinned Nix build libraries with explicit acquisition and native evidence.
+//! Native event files bypass bounded pipe capture. Naersk retains verbose build-script text
+//! separately from Cargo artifact JSON. crate2nix test runners receive Git as a test input.
 
 use super::super::{Outcome, Session};
 use super::model::{Adapter, BuildRequest, BuildResult, Setup};
@@ -7,6 +9,7 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -575,10 +578,13 @@ fn build_inner(
             "--file",
         ])
         .arg(&stale);
-        let output = session.run("nix-stale-recipe-rejection", &mut cmd)?;
-        fs::write(
-            request.evidence.join("native-stale-events.jsonl"),
-            &output.stderr,
+        let events = request.evidence.join("native-stale-events.jsonl");
+        let output = super::reports::run_with_stderr_file(
+            session,
+            "nix-stale-recipe-rejection",
+            tool(setup, "nix-shell")?,
+            &cmd,
+            &events,
         )?;
         let phase = if matches!(request.adapter, Adapter::Crate2nix) {
             "evaluation"
@@ -600,7 +606,7 @@ fn build_inner(
             products: vec![],
             tests_passed: false,
             native_report: json!({"schema":1,"previous":previous,"process":output,"stale_recipe":stale,
-                "control_evidence":control}),
+                "events":events,"control_evidence":control}),
             reuse: json!({}),
             detail: "Native Nix checked the retained recipe against the changed lockfile".into(),
         });
@@ -662,25 +668,25 @@ fn build_inner(
     .arg("--file")
     .arg(&expr)
     .arg("products");
-    let output = session.run("nix-build", &mut cmd)?;
-    fs::write(
-        request.evidence.join("native-build-events.jsonl"),
-        &output.stderr,
+    let events = request.evidence.join("native-build-events.jsonl");
+    let output = super::reports::run_with_stderr_file(
+        session,
+        "nix-build",
+        tool(setup, "nix-shell")?,
+        &cmd,
+        &events,
     )?;
     let mut executed = Vec::new();
     let mut logs = Vec::new();
     let mut native_events = Vec::new();
     let mut event_errors = Vec::new();
-    for line in output
-        .stderr
-        .lines()
-        .filter_map(|line| line.strip_prefix("@nix "))
-    {
-        match serde_json::from_str::<Value>(line) {
-            Ok(event) if event["action"].is_string() => native_events.push(event),
-            Ok(_) => {
-                event_errors.push(json!({"line":line,"error":"Native Nix event lacks action"}))
-            }
+    for line in BufReader::new(fs::File::open(&events)?).lines() {
+        let line = line?;
+        let Some(line) = line.strip_prefix("@nix ") else {
+            continue;
+        };
+        match native_event(line) {
+            Ok(event) => native_events.push(event),
             Err(error) => event_errors.push(json!({"line":line,"error":error.to_string()})),
         }
     }
@@ -716,7 +722,7 @@ fn build_inner(
             products: vec![],
             tests_passed: false,
             native_report: json!({"schema":1,"process":output,"derivations":graph,"logs":logs,
-                "compiler_executed":executed,"control_evidence":control}),
+                "events":events,"compiler_executed":executed,"control_evidence":control}),
             reuse: json!({"before":before}),
             detail: "Native Nix realization did not succeed".into(),
         });
@@ -777,7 +783,7 @@ fn build_inner(
         },
         products,
         tests_passed: verified,
-        native_report: json!({"schema":1,"build":native,"logs":logs,
+        native_report: json!({"schema":1,"build":native,"logs":logs,"events":events,
             "compiler_executed":executed,"derivations":request.evidence.join("derivations.json"),
             "policy":{"store":"daemon","owned_gc_roots":request.evidence.join("result"),"sandbox":true,
                 "substituters":[],"builders":[],"offline":true}}),
@@ -790,6 +796,12 @@ fn build_inner(
         }
         .into(),
     })
+}
+
+fn native_event(line: &str) -> Result<Value> {
+    let event: Value = serde_json::from_str(line)?;
+    ensure!(event["action"].is_string(), "Native Nix event lacks action");
+    Ok(event)
 }
 
 fn compiler_completed(text: &str) -> bool {
@@ -854,6 +866,14 @@ let
     release = c.release;
     singleStep = false;
     overrideMain = _: { postPatch = patchCompilerLab; };
+    # Cargo -vv emits build-script text beside JSON. Retain both streams in the native log.
+    preBuild = ''set -o pipefail'';
+    cargoBuild = _: ''cargo $cargo_options build $cargo_build_options | tee "$cargo_build_output_json" >&2'';
+    postBuild = ''
+      mv "$cargo_build_output_json" "$cargo_build_output_json.raw"
+      jq -Rc 'if test("^\\[[^]]+ [^]]+\\] ") then empty else fromjson end' \
+        "$cargo_build_output_json.raw" > "$cargo_build_output_json"
+    '';
     cargoBuildOptions = old: old ++ [ flags ];
     cargoTestOptions = old: old ++ [ flags ];
   });
@@ -892,7 +912,7 @@ let
   crateProducts = if c.project == "corpus" then [
     (generated.workspaceMembers.corpus-consumer.build.override { runTests = true; })
     (generated.workspaceMembers.corpus-answer.build.override { runTests = true; features = [ "default" ]; })
-  ] else [ (generated.rootCrate.build.override { runTests = true; }) ];
+  ] else [ (generated.rootCrate.build.override { runTests = true; testInputs = [ pkgs.git ]; }) ];
 in assert pkgs.stdenv.hostPlatform.rust.rustcTarget == c.target;
 assert toString original == c.compiler;
 rec {
@@ -931,6 +951,17 @@ rec {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_event_capture_keeps_strict_json_validation() {
+        assert!(
+            native_event(r#"{"action":"result","fields":["compiler output"],"id":1,"type":101}"#)
+                .is_ok()
+        );
+        assert!(native_event(r#"{"action":"result","fields":["truncated"#).is_err());
+        assert!(native_event(r#"{"fields":[],"id":1}"#).is_err());
+        assert!(native_event("not JSON").is_err());
+    }
 
     #[test]
     fn rejects_unknown_native_formats() {

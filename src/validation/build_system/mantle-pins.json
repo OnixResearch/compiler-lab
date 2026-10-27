@@ -18,18 +18,110 @@
   "source_bytes": 658934620,
   "source_files": 11972,
   "local_source_pins": {
+    "artifact": {
+      "source_root": "onix-artifact",
+      "revision": "e41340bec587b6d049b5cc518ec7db925dde84be",
+      "narHash": "sha256-2cM912L2YXVnVX9LquwhAPKyjPP/z/oFQRe7Qq9bHHE="
+    },
     "artifactAuthSource": {
+      "source_root": "onix-artifact",
       "revision": "5f3962d7471d1547e044f57daeda72f56621fd52",
       "narHash": "sha256-Xr7ocFkPN15XYb6NA4bv3I9Q42NvoSYtXWfsrj7I3WY="
     },
+    "cairn": {
+      "source_root": "cairn",
+      "revision": "007ba5193dd8fec9067a1c0e0f8ef487807af872",
+      "narHash": "sha256-Kgx8JgsC/+26ETbL3lRaxXAYfzv2cmtG/i9OywPOz0c="
+    },
+    "cairn_2": {
+      "source_root": "cairn",
+      "revision": "a22ea2bff65f16abec4f0f7ba2d7ddc14dc35871",
+      "narHash": "sha256-KrCOV4I/R7ET3Se9uN9lLv1XmfnGWYBMTMMEgs5Ey64="
+    },
+    "cairn_3": {
+      "source_root": "cairn",
+      "revision": "3c470b9478072fed00234000d5abee07c20eda1c",
+      "narHash": "sha256-tnsP7kS55Druw+k+/ZD+4hd5f0JsLgW8komD6LSCWJ4="
+    },
+    "cairn_4": {
+      "source_root": "cairn",
+      "revision": "3c470b9478072fed00234000d5abee07c20eda1c",
+      "narHash": "sha256-tnsP7kS55Druw+k+/ZD+4hd5f0JsLgW8komD6LSCWJ4="
+    },
+    "cairn_5": {
+      "source_root": "cairn",
+      "revision": "fb1a7403a7897f7fa161e0b3c5d86b4cf19e52f8",
+      "narHash": "sha256-peDt26MipCBaq6sAu90DsjfJywZu8KTF4WEv1nzR7sI="
+    },
+    "cairn_6": {
+      "source_root": "cairn",
+      "revision": "3c470b9478072fed00234000d5abee07c20eda1c",
+      "narHash": "sha256-tnsP7kS55Druw+k+/ZD+4hd5f0JsLgW8komD6LSCWJ4="
+    },
+    "mantle-build-contract": {
+      "source_root": "mantle",
+      "revision": "0bbab77e23ab95caa4e4184b9945cfaa5c8040e2",
+      "narHash": "sha256-wbxOOf78rb1fN/gxifOF0Me/XwndgNVsStaz9IZyOck="
+    },
+    "octet": {
+      "source_root": "octet",
+      "revision": "2f8213a88781d9d38bb81319d06a50805d48ccd3",
+      "narHash": "sha256-OvqB00mDIsGDOcuK5jvPJUModVz9WbIBuM/l06TABHc="
+    },
+    "octet_2": {
+      "source_root": "octet",
+      "revision": "86ee46b3b9257b145d2dbeb6ce9d9897607db99c",
+      "narHash": "sha256-+flXjhF9qVrXzPngauVj40t/nEF6927/qzgjRzfvzRw="
+    },
+    "slotcar": {
+      "source_root": "octet",
+      "revision": "2f8213a88781d9d38bb81319d06a50805d48ccd3",
+      "narHash": "sha256-OvqB00mDIsGDOcuK5jvPJUModVz9WbIBuM/l06TABHc="
+    },
+    "slotcar_2": {
+      "source_root": "octet",
+      "revision": "b18a547801dfebaa5ee3e748e3ebefed1a66cb17",
+      "narHash": "sha256-8F7g650MFMXm5zyOBadWg0pOHxXccDgwbOVUZYLwwkQ="
+    },
+    "slotcar_3": {
+      "source_root": "octet",
+      "revision": "b18a547801dfebaa5ee3e748e3ebefed1a66cb17",
+      "narHash": "sha256-8F7g650MFMXm5zyOBadWg0pOHxXccDgwbOVUZYLwwkQ="
+    },
+    "slotcar_4": {
+      "source_root": "octet",
+      "revision": "2f8213a88781d9d38bb81319d06a50805d48ccd3",
+      "narHash": "sha256-OvqB00mDIsGDOcuK5jvPJUModVz9WbIBuM/l06TABHc="
+    },
+    "slotcar_5": {
+      "source_root": "octet",
+      "revision": "b18a547801dfebaa5ee3e748e3ebefed1a66cb17",
+      "narHash": "sha256-8F7g650MFMXm5zyOBadWg0pOHxXccDgwbOVUZYLwwkQ="
+    },
     "tigerstyle": {
+      "source_root": "tigerstyle-rs",
       "revision": "bbf5fbb60679668ca8c42593fd617db2d0f89b43",
       "narHash": "sha256-Dvt2C0WZBrZf4RWEXCDX17UAsFmJ1EzlL9GffWi7aG0="
+    },
+    "valence": {
+      "source_root": "valence",
+      "revision": "1f4f6fe903a34c22d2cda53cd534ce58bbf84147",
+      "narHash": "sha256-uZi+t9vXECcGahD9l8Hsfq3ssNVLqhU5+D+9ZGG67uc="
     }
   },
   "source_prerequisites": [
     "git+ssh://git@github.com/brittonr/tigerstyle-rs.git?rev=bbf5fbb60679668ca8c42593fd617db2d0f89b43",
     "git+ssh://git@github.com/OnixResearch/onix-artifact.git?rev=5f3962d7471d1547e044f57daeda72f56621fd52",
+    "git+ssh://git@github.com/OnixResearch/onix-artifact.git?rev=e41340bec587b6d049b5cc518ec7db925dde84be",
+    "git+ssh://git@github.com/OnixResearch/mantle.git?rev=0bbab77e23ab95caa4e4184b9945cfaa5c8040e2",
+    "git+https://github.com/OnixResearch/cairn.git?rev=007ba5193dd8fec9067a1c0e0f8ef487807af872",
+    "git+https://github.com/OnixResearch/cairn.git?rev=a22ea2bff65f16abec4f0f7ba2d7ddc14dc35871",
+    "git+https://github.com/OnixResearch/cairn.git?rev=3c470b9478072fed00234000d5abee07c20eda1c",
+    "git+https://github.com/OnixResearch/cairn.git?rev=fb1a7403a7897f7fa161e0b3c5d86b4cf19e52f8",
+    "git+https://github.com/OnixResearch/slotcar.git?rev=b18a547801dfebaa5ee3e748e3ebefed1a66cb17",
+    "git+https://github.com/OnixResearch/valence.git?rev=1f4f6fe903a34c22d2cda53cd534ce58bbf84147",
+    "git+https://github.com/OnixResearch/octet.git?rev=2f8213a88781d9d38bb81319d06a50805d48ccd3",
+    "git+https://github.com/OnixResearch/octet.git?rev=86ee46b3b9257b145d2dbeb6ce9d9897607db99c",
     "git+https://git.onix.computer/z3tAR4For7qw8ZirkJzoDw1VNDDLM.git?rev=951c27f59003cea9bfdb40ed4d89653d50fada1f",
     "git+https://seed.radicle.garden/zqhtZvsteJhxCJE96dMAZSZ9y1PX.git?rev=cc9e0fb611e75bb2d7f662435d1918653c93ce07",
     "git+https://seed.radicle.garden/z4Tky6zvC8w4Y6c4YBzNxVbq5n752.git?rev=606489b5f40298181214bb76bc3457b607f225d9"

@@ -126,6 +126,30 @@ def quoted(value):
     return json.dumps(value)
 
 
+def bazel_target_sources(package, target):
+    """Use real Rust files below the declared target root, including custom paths."""
+    package_root = Path(package["manifest_path"]).parent
+    crate_root = Path(target["src_path"])
+    if not crate_root.is_file():
+        raise RuntimeError(f"Declared Rust source is absent: {crate_root}")
+    sources = [crate_root.relative_to(package_root).as_posix()]
+    for directory, children, files in os.walk(crate_root.parent):
+        directory = Path(directory)
+        children[:] = [
+            name for name in children
+            if not (
+                directory == package_root
+                and (name in {".git", ".tools", "target", "buck-out", "vendor"} or name.startswith("bazel-"))
+            )
+            and not (directory / name / "Cargo.toml").is_file()
+        ]
+        sources.extend(
+            (directory / name).relative_to(package_root).as_posix()
+            for name in files if name.endswith(".rs")
+        )
+    return sorted(set(sources))
+
+
 def generate(setup_path, request_path, metadata_path, work_path):
     configuration = json.loads(Path(setup_path).read_text())
     request = json.loads(Path(request_path).read_text())
@@ -142,7 +166,8 @@ def generate(setup_path, request_path, metadata_path, work_path):
     if request["adapter"] == "bazel":
         generate_bazel(root, original, packages, features, request, compiler, host, pins)
     elif request["adapter"] == "buck2":
-        generate_buck(root, original, packages, metadata, request, configuration, compiler, pins)
+        native_packages = json.loads(Path(metadata_path).with_name("cargo-native-packages.json").read_text())
+        generate_buck(root, original, packages, metadata, request, configuration, compiler, pins, native_packages)
     else:
         raise RuntimeError("The build adapter is not Buck2 or Bazel")
     put(root, "lab-generation.json", json.dumps({"schema": 1, "target": target, "profile": request["profile"], "features": request["features"], "members": sorted(members)}, indent=2))
@@ -171,7 +196,7 @@ def generate_bazel(root, original, packages, features, request, compiler, host, 
         build_script = next((t for t in p["targets"] if "custom-build" in t["kind"]), None)
         if build_script:
             script_root = Path(build_script["src_path"]).relative_to(Path(p["manifest_path"]).parent).as_posix()
-            lines.append(f'cargo_build_script(name = "build_script", srcs = glob(["**/*.rs"]), crate_root = {quoted(script_root)}, edition = {quoted(p["edition"])}, crate_features = {quoted(features[p["id"]])}, deps = all_crate_deps(build = True), proc_macro_deps = all_crate_deps(build_proc_macro = True), build_script_env = {{"CARGO_PKG_NAME": {quoted(p["name"])}, "CARGO_PKG_VERSION": {quoted(p["version"])}}})')
+            lines.append(f'cargo_build_script(name = "build_script", srcs = {quoted(bazel_target_sources(p, build_script))}, crate_root = {quoted(script_root)}, edition = {quoted(p["edition"])}, crate_features = {quoted(features[p["id"]])}, deps = all_crate_deps(build = True), proc_macro_deps = all_crate_deps(build_proc_macro = True), build_script_env = {{"CARGO_PKG_NAME": {quoted(p["name"])}, "CARGO_PKG_VERSION": {quoted(p["version"])}}})')
         for t in p["targets"]:
             kind = t["kind"]
             if not any(k in kind for k in ["lib", "bin", "proc-macro", "test"]):
@@ -196,7 +221,7 @@ def generate_bazel(root, original, packages, features, request, compiler, host, 
                         environment["CARGO_BIN_EXE_" + binary["name"]] = "./$(rootpath " + binary_label + ")"
             dev_flags = ", normal_dev = True" if is_test else ""
             proc_dev_flags = ", proc_macro_dev = True" if is_test else ""
-            common = f'srcs = glob(["src/**/*.rs", "tests/**/*.rs"]), crate_root = {quoted(crate_root)}, crate_name = {quoted(t["name"].replace("-", "_"))}, edition = {quoted(t["edition"])}, crate_features = {quoted(features[p["id"]])}, rustc_env = {quoted(environment)}, compile_data = glob(["**"], exclude = ["bazel-*/**", "vendor/**"]) + {quoted(binary_data)}, data = {quoted(binary_data)}, aliases = aliases(normal = True, proc_macro = True{dev_flags}{proc_dev_flags}), deps = all_crate_deps(normal = True{dev_flags}) + {quoted(deps)}, proc_macro_deps = all_crate_deps(proc_macro = True{proc_dev_flags})'
+            common = f'srcs = {quoted(bazel_target_sources(p, t))}, crate_root = {quoted(crate_root)}, crate_name = {quoted(t["name"].replace("-", "_"))}, edition = {quoted(t["edition"])}, crate_features = {quoted(features[p["id"]])}, rustc_env = {quoted(environment)}, compile_data = glob(["**"], exclude = ["bazel-*/**", "vendor/**"]) + {quoted(binary_data)}, data = {quoted(binary_data)}, aliases = aliases(normal = True, proc_macro = True{dev_flags}{proc_dev_flags}), deps = all_crate_deps(normal = True{dev_flags}) + {quoted(deps)}, proc_macro_deps = all_crate_deps(proc_macro = True{proc_dev_flags})'
             lines.append(f'{rule}(name = {quoted(name)}, {common})')
             label = f"//{relative}:{name}"
             build_labels.append(label)
@@ -245,7 +270,7 @@ use_repo(crate, "crates")
     put(root, "lab-targets.json", json.dumps({"build": build_labels, "test": test_labels, "binary": binary_labels}, indent=2))
 
 
-def generate_buck(root, original, packages, metadata, request, configuration, compiler, pins):
+def generate_buck(root, original, packages, metadata, request, configuration, compiler, pins, native_packages):
     prelude = "prelude"
     put(root, ".buckroot", "")
     put(root, ".buckconfig", f'''[cells]
@@ -306,7 +331,13 @@ noop_test_toolchain(name = "test", visibility = ["PUBLIC"])
     root_manifest = "consumer/Cargo.toml" if request["project"] == "corpus" else "Cargo.toml"
     if request["project"] == "corpus":
         shutil.copyfile(root / "Cargo.lock", root / "consumer/Cargo.lock")
+    # Cargo metadata includes dormant optional packages. Only native graph inputs need fixups.
+    active = set(native_packages)
+    for path in root.glob("fixups/*/fixups.toml"):
+        path.unlink()
     for package in metadata["packages"]:
+        if package["id"] not in active:
+            continue
         local = package["id"] in set(metadata["workspace_members"])
         package_root = Path(package["manifest_path"]).parent
         patterns = ["src/**/*", "tests/**/*", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml"]

@@ -1,7 +1,9 @@
 {
   "schema": 1,
-  "status": "authenticated_kernel_path_not_exercised",
-  "proof_accepted": false,
+  "status": "scalar_native_admission_all_modes_branch_and_loop_admission_incomplete",
+  "proof_accepted": true,
+  "scope_complete": false,
+  "acceptance_domain": "Proof acceptance here refers only to the saved scalar artifacts listed below. It does not establish the complete issue scope.",
   "issue": "https://github.com/brittonr/compiler-lab/issues/1",
   "native_api": {
     "owner": "src/engine.rs",
@@ -17,7 +19,7 @@
     "requirements": ["Python 3", "Nix with flakes", "make", "C toolchain", "network access for initial acquisition"],
     "nixpkgs": "f205b5574fd0cb7da5b702a2da51507b7f4fdd1b",
     "observed_native_tools": ["OCaml 5.4.1", "camlp5 8.05.01", "findlib 1.9.8", "zarith 1.14"],
-    "observed_setup_result": "The earlier native HOL syntax extension and OCaml toplevel build succeeded. The authenticated schema-2 checker derivation has not run during these edits.",
+    "observed_setup_result": "The authenticated schema-2 checker derivation and recursive store-closure verification completed for the native campaigns. The scalar campaigns reached successful kernel admission.",
     "hol_revision": "d30e8239887b2348a063f82232a864de1cc2df15",
     "hol_archive_sha256_sri": "sha256-WIUEOM9AtgZi14kRtE4ez0BsDgDv1xpxP7zpAgUx/6Q=",
     "model_revision": "330672965f9ee29eaa27df14c484806d7b8ef0bc",
@@ -73,27 +75,122 @@
       "available_facilities": ["Kernel-checked instruction decode rules", "ARM_MK_EXEC_RULE", "ARM_SIM_TAC", "mk_safety_spec", "PROVE_SAFETY_SPEC_TAC", "EventLoad", "EventStore", "EventJump", "memaccess_inbounds"],
       "source_coverage_gap": "The pinned instruction and decode sources have no UDIV or SDIV semantics. Cranelift 0.137 lowers i64 urem with UDIV and MSUB.",
       "source_coverage_evidence": "cranelift-codegen 0.137.0 src/isa/aarch64/lower.isle lines 1244-1248. src/engine.rs emits urem for loop counts.",
-      "source_coverage_limit": "This is source inspection. No generated-byte decoder check ran.",
-      "memory_boundary": "The model has flat memory. A final frame condition does not exclude transient writes or invalid reads. A separate event theorem is necessary.",
-      "trap_boundary": "The model excludes system-level exceptions. Stack misalignment can produce an undefined end state. Valid-call assumptions and event safety need explicit theorems.",
+      "source_coverage_limit": "The generated loop artifact in mode none rejected decode(word 2597193762), encoding 0x9ace0822. The pinned model has no UDIV semantics. Optimized loop artifacts obtained kernel theorems but lack complete campaign admission.",
+      "memory_boundary": "The model has flat memory. Saved scalar theorems include transient memory-event bounds in addition to the final ABI and memory frame.",
+      "trap_boundary": "The model excludes system-level exceptions. Saved scalar theorems quantify over every model state under the retained valid-call preconditions. Hardware and operating-system fault behavior remain outside the claim.",
       "independent_recheck": "A fresh kernel can replay a retained proof script without compiler execution. A theorem print cannot establish this result.",
-      "remaining_obligation": "Exercise the canonical kernel path and every rejection control. Resolve unsupported established-model instructions without a handwritten ISA substitute."
+      "remaining_obligation": "Close the remaining branch proof goals. Complete loop admission and standalone retained-evidence rechecks after storage recovery. Keep unsupported division unverified."
     }
   ],
-  "claim_not_established": [
-    "For every pair of u64 inputs and every valid initial state, execution terminates without traps.",
+  "claims_established_for_saved_scalar_artifacts": [
+    "Within the pinned model, every pair of u64 inputs and every valid initial state leads to termination without model traps.",
     "The return value equals the independent mathematical case specification.",
-    "The function preserves the ABI and all declared memory conditions."
+    "The function preserves the ABI and the declared memory-event bounds."
   ],
-  "controls_not_exercised": [
-    "stale artifact bytes",
-    "stale case specification",
-    "wrong result",
-    "changed claim",
-    "unexpected axiom",
-    "unsupported reachable instruction",
-    "incomplete machine execution bound",
-    "offline certificate recheck"
+  "scalar_surface": "The admitted fixture contains one Add step with immediate 0 and the final rotation/XOR. Separate successful artifact proofs for the other source operations remain unexercised.",
+  "scalar_native_evidence": [
+    {
+      "optimization": "speed",
+      "report": "runs/issues-assembly-scalar-arithmetic/report.json",
+      "artifact": "runs/issues-assembly-scalar-arithmetic/artifact-0",
+      "identity": "3c82a578ab532e324344e5af1310ca9dd5282a5773ce2f44b1c0f9e62a424cc9",
+      "outcome": "pass",
+      "kernel_runs": 2,
+      "rejected_controls": 12
+    },
+    {
+      "optimization": "none",
+      "report": "runs/issues-assembly-scalar-other-modes/report.json",
+      "artifact": "runs/issues-assembly-scalar-other-modes/artifact-0",
+      "identity": "696ddbfa380a1160e2f84fd21053a6b6a6baf1727eda512bff99312f82e4b609",
+      "outcome": "pass",
+      "kernel_runs": 2,
+      "rejected_controls": 12
+    },
+    {
+      "optimization": "speed_and_size",
+      "report": "runs/issues-assembly-scalar-other-modes/report.json",
+      "artifact": "runs/issues-assembly-scalar-other-modes/artifact-1",
+      "identity": "30c382f81a4c260ed5b2649a3656ebff714a672dd44eacb90fbed11722692757",
+      "outcome": "pass",
+      "kernel_runs": 2,
+      "rejected_controls": 12
+    }
   ],
+  "controls_exercised_for_saved_scalar_artifacts": [
+    "stale-bytes",
+    "stale-specification",
+    "changed-claim",
+    "changed-statement",
+    "changed-retained-artifact",
+    "changed-retained-specification",
+    "missing-retained-artifact",
+    "missing-retained-specification",
+    "wrong-result",
+    "unexpected-axiom",
+    "incomplete-bound",
+    "unsupported-instruction"
+  ],
+  "branch_native_evidence": {
+    "report": "runs/issues-assembly-branch-arithmetic/report.json",
+    "optimization_modes": ["none", "speed", "speed_and_size"],
+    "outcome": "fail",
+    "completed_controls": 0,
+    "kernel_error": "Exception: Failure \"TAC_PROOF: Unsolved goals\".",
+    "diagnostic_report": "runs/issues-assembly-branch-diagnostic/report.json",
+    "diagnostic_stdout": "runs/issues-assembly-branch-diagnostic/artifact-0/initial/kernel.stdout",
+    "positive_guard": "val (word_sub x y) = 0",
+    "negative_guard": "~(val (word_sub x y) = 0)",
+    "remaining_goal": "The machine path selects Add or Sub under the subtraction-zero guard. The specification still contains if x = y, so the final XOR equality does not simplify.",
+    "source_correction": "Rewrite final-state assumptions with upstream VAL_WORD_SUB_EQ_0 and VAL_EQ. This derives x = y or its negation before case simplification.",
+    "correction_verification": "The correction has not yet been built or exercised. Temporary diagnostics were removed after the exact goals were retained."
+  },
+  "loop_native_evidence": {
+    "root": "runs/issues-assembly-loop-arithmetic",
+    "campaign_complete": false,
+    "final_report_exists": false,
+    "shell_deadline_seconds": 2000,
+    "none": {
+      "outcome": "unverified",
+      "decoder_error": "LAB_UNSUPPORTED_DECODE:PURE_DECODE_CONV: decode (word 2597193762)"
+    },
+    "speed": {
+      "artifact": "runs/issues-assembly-loop-arithmetic/artifact-1",
+      "identity": "10fef0ba0cdb1376a36d64e3ebb27bfb444b8ea48442a36d2cec63f1b605e346",
+      "kernel_acceptance_markers": 2,
+      "completed_rejection_controls": 12,
+      "admitted_campaign_result": false
+    },
+    "speed_and_size": {
+      "artifact": "runs/issues-assembly-loop-arithmetic/artifact-2",
+      "identity": "0702ee65b3d6d486968554960b43707dfbf714920abe800af9f687cb1e4e9836",
+      "kernel_acceptance_markers": 2,
+      "completed_rejection_controls": 10,
+      "unfinished_controls": ["incomplete-bound", "unsupported-instruction"],
+      "admitted_campaign_result": false
+    },
+    "qualification": "Kernel theorem evidence is not a complete campaign admission. The shell deadline interrupted the final controls and report publication."
+  },
+  "standalone_recheck_evidence": {
+    "scalar": {
+      "roots": [
+        "runs/issues-assembly-scalar-recheck-speed",
+        "runs/issues-assembly-scalar-recheck-none",
+        "runs/issues-assembly-scalar-recheck-speed-and-size"
+      ],
+      "outcome": "storage_failure",
+      "error": "No space left on device (os error 28)",
+      "final_reports_complete": false
+    },
+    "loop": {
+      "reports": [
+        "runs/issues-assembly-loop-recheck-1/report.json",
+        "runs/issues-assembly-loop-recheck-2/report.json"
+      ],
+      "outcome": "storage_limit",
+      "proof_accepted": false
+    },
+    "qualification": "Each scalar admission includes an internal fresh-kernel recheck. The separate retained-evidence CLI rechecks did not complete under the exhausted host storage."
+  },
   "acceptance_boundary": "The assembly-proof command needs a canonical complete theorem, a fresh kernel recheck, and every rejection control. Native execution, setup success, source hashes, and this assessment cannot produce proof acceptance."
 }

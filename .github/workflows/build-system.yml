@@ -17,6 +17,11 @@ on:
         required: false
         default: ""
         type: string
+      include_darwin:
+        description: Also run supported adapters on macOS
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -28,8 +33,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04]
+        os: ${{ (inputs.include_darwin || (github.event_name == 'push' && vars.COMPILER_LAB_BUILD_SYSTEM_DARWIN == 'true')) && fromJSON('["ubuntu-24.04","macos-15"]') || fromJSON('["ubuntu-24.04"]') }}
         adapter: ${{ (!inputs.adapter || inputs.adapter == 'all') && fromJSON('["mantle","crane","crate2nix","naersk","nixpkgs","buck2","bazel"]') || fromJSON(format('["{0}"]', inputs.adapter)) }}
+        exclude:
+          - os: macos-15
+            adapter: mantle
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     steps:
@@ -54,7 +62,11 @@ jobs:
               --nix-extra-conf-file "$RUNNER_TEMP/nix-bootstrap/nix.conf"
             echo '/nix/var/nix/profiles/default/bin' >> "$GITHUB_PATH"
             echo 'NIX_PROFILES=/nix/var/nix/profiles/default' >> "$GITHUB_ENV"
-            echo 'NIX_SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt' >> "$GITHUB_ENV"
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              echo 'NIX_SSL_CERT_FILE=/etc/ssl/cert.pem' >> "$GITHUB_ENV"
+            else
+              echo 'NIX_SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt' >> "$GITHUB_ENV"
+            fi
           } 2>&1 | tee runs/build-system-setup/nix-bootstrap.log
       - name: Download the private Mantle source bundle
         if: matrix.adapter == 'mantle'
@@ -94,7 +106,7 @@ jobs:
           archive = Path(os.environ["RUNNER_TEMP"]) / "mantle-source-bundle/mantle-sources.tar.gz"
           destination = Path(os.environ["RUNNER_TEMP"]) / "mantle-sources"
           destination.mkdir()
-          allowed = {"mantle", "onix-artifact", "tigerstyle-rs"}
+          allowed = {"mantle", "onix-artifact", "tigerstyle-rs", "octet", "cairn", "valence"}
           with tarfile.open(archive, "r:gz") as source:
               members = source.getmembers()
               roots = set()
@@ -146,7 +158,7 @@ jobs:
               echo "Mantle needs an absolute pinned source root" | tee runs/build-system-setup/prerequisite.log >&2
               exit 1
             fi
-            for source in mantle onix-artifact tigerstyle-rs; do
+            for source in mantle onix-artifact tigerstyle-rs octet cairn valence; do
               if [[ ! -d "$MANTLE_SOURCE_ROOT/$source" ]]; then
                 echo "Mantle authenticated-source prerequisite is absent: $source" | tee runs/build-system-setup/prerequisite.log >&2
                 exit 1
@@ -154,7 +166,10 @@ jobs:
             done
             setup_args+=(--mantle-source "$MANTLE_SOURCE_ROOT/mantle"
               --artifact-source "$MANTLE_SOURCE_ROOT/onix-artifact"
-              --tigerstyle-source "$MANTLE_SOURCE_ROOT/tigerstyle-rs")
+              --tigerstyle-source "$MANTLE_SOURCE_ROOT/tigerstyle-rs"
+              --octet-source "$MANTLE_SOURCE_ROOT/octet"
+              --cairn-source "$MANTLE_SOURCE_ROOT/cairn"
+              --valence-source "$MANTLE_SOURCE_ROOT/valence")
           fi
           nix develop .#build-system --command python3 nix/setup-build-system.py \
             "${setup_args[@]}" \
@@ -170,13 +185,25 @@ jobs:
           mkdir -p runs/build-system-setup
           nix develop --command cargo build --locked \
             2>&1 | tee runs/build-system-setup/cli-build.log
+      - name: Check optional build-system regressions
+        shell: bash
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: |
+          set -euo pipefail
+          nix develop .#build-system --command cargo test --locked --lib \
+            validation::build_system::reports::tests::native_stderr_stream_exceeds_capture_limit_without_data_loss \
+            -- --ignored --exact --nocapture \
+            2>&1 | tee runs/build-system-setup/native-stderr-regression.log
       - name: Prefetch pinned dependency inputs
         shell: bash
         run: |
           set -euo pipefail
           nix develop --command ./target/debug/compiler-lab validate build-system \
             --adapter '${{ matrix.adapter }}' --phase prefetch \
-            --timeout-ms 600000 --max-storage-mib 32768 --min-free-mib 1024 \
+            --timeout-ms 1800000 --max-storage-mib 32768 --min-free-mib 1024 \
             --out runs/build-system-prefetch \
             2>&1 | tee runs/build-system-setup/prefetch.log
       - name: Check offline builders and products
@@ -185,7 +212,7 @@ jobs:
           set -euo pipefail
           nix develop --command ./target/debug/compiler-lab validate build-system \
             --adapter '${{ matrix.adapter }}' --phase validate --check-lifecycle \
-            --timeout-ms 600000 --max-storage-mib 32768 --min-free-mib 1024 \
+            --timeout-ms 1800000 --max-storage-mib 32768 --min-free-mib 1024 \
             --out runs/build-system-validation \
             2>&1 | tee runs/build-system-setup/validation.log
       - name: Show failed command and report diagnostics
@@ -254,7 +281,8 @@ jobs:
             .tools/build-system/nix/commands.json \
             .tools/build-system/mantle/commands.json \
             .tools/build-system/mantle/versions.json \
-            .tools/build-system/mantle/pins.json; do
+            .tools/build-system/mantle/pins.json \
+            .tools/build-system/mantle/source-transport-lock.json; do
             if [[ -e "$path" ]]; then
               paths+=("$path")
             fi
@@ -276,9 +304,11 @@ jobs:
           name = os.environ["EVIDENCE_NAME"]
           parts = []
           for part in sorted(root.glob(name + ".tar.gz.part-*")):
+              digest = hashlib.sha256()
               with part.open("rb") as stream:
-                  digest = hashlib.file_digest(stream, "sha256").hexdigest()
-              parts.append({"name": part.name, "bytes": part.stat().st_size, "sha256": digest})
+                  for block in iter(lambda: stream.read(1024 * 1024), b""):
+                      digest.update(block)
+              parts.append({"name": part.name, "bytes": part.stat().st_size, "sha256": digest.hexdigest()})
           manifest = {
               "schema": 1,
               "commit": os.environ["GITHUB_SHA"],

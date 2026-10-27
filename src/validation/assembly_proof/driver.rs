@@ -16,17 +16,17 @@ let lab_spec = new_definition `lab_spec (x:int64) (y:int64) = @@SPEC@@`;;
 let lab_exec =
   try ARM_MK_EXEC_RULE lab_mc with Failure detail ->
     prerr_endline ("LAB_UNSUPPORTED_DECODE:" ^ detail); exit 3;;
-let lab_statement =
- `!x y stackpointer returnaddress e.
+let lab_generic_statement =
+ `!pc x y stackpointer returnaddress e.
     aligned 16 stackpointer /\
     1048576 <= val stackpointer /\
     aligned 4 returnaddress /\
-    nonoverlapping (returnaddress,4) (word @@ADDRESS@@,@@SIZE@@) /\
-    nonoverlapping (word @@ADDRESS@@,@@SIZE@@)
+    nonoverlapping (returnaddress,4) (word pc,@@SIZE@@) /\
+    nonoverlapping (word pc,@@SIZE@@)
       (word_sub stackpointer (word 1048576),1048576)
     ==> ensures arm
-      (\s. aligned_bytes_loaded s (word @@ADDRESS@@) lab_mc /\
-           read PC s = word @@ADDRESS@@ /\
+      (\s. aligned_bytes_loaded s (word pc) lab_mc /\
+           read PC s = word pc /\
            read X30 s = returnaddress /\
            read SP s = stackpointer /\
            C_ARGUMENTS [x;y] s /\ read events s = e)
@@ -35,11 +35,15 @@ let lab_statement =
            ?e2. read events s = APPEND e2 e /\
                 memaccess_inbounds e2
                   [(word_sub stackpointer (word 1048576),1048576);
-                   (word @@ADDRESS@@,@@SIZE@@)]
+                   (word pc,@@SIZE@@)]
                   [(word_sub stackpointer (word 1048576),1048576)])
       (MAYCHANGE_REGS_AND_FLAGS_PERMITTED_BY_ABI ,,
        MAYCHANGE [memory :> bytes
          (word_sub stackpointer (word 1048576),1048576)])`;;
+
+let lab_statement =
+  let pc,statement = dest_forall lab_generic_statement in
+  vsubst [`@@ADDRESS@@:num`,pc] statement;;
 
 let lab_component_read name t =
   is_eq t && is_binary "read" (lhs t) &&
@@ -77,18 +81,26 @@ let lab_normalize =
   ASM_REWRITE_TAC lab_mask_rules THEN
   lab_add_bounds THEN TRY(ASM_ARITH_TAC);;
 
+let lab_word_rules =
+  [ARITH; WORD_XOR_0; WORD_AND_0; WORD_OR_0; WORD_ADD_0; WORD_SUB_0;
+   REWRITE_RULE[DIMINDEX_64] (ISPEC `y:int64` WORD_SUBWORD_JOIN_SELF);
+   REWRITE_RULE[DIMINDEX_64] (ISPEC `y:int64` WORD_ROL_ROR_GEN)];;
+
 let lab_finish asl =
   let trace = lab_trace asl in
+  RULE_ASSUM_TAC(REWRITE_RULE[VAL_WORD_SUB_EQ_0; VAL_EQ]) THEN
   ENSURES_FINAL_STATE_TAC THEN
-  ASM_REWRITE_TAC([lab_spec; LET_DEF; LET_END_DEF;
-    word_jshl; word_jshr; word_jushr; DIMINDEX_64] @ lab_mask_rules) THEN
+  ASM_SIMP_TAC([lab_spec; LET_DEF; LET_END_DEF;
+    word_jshl; word_jshr; word_jushr; DIMINDEX_64] @
+    lab_mask_rules @ lab_word_rules) THEN
+  CONV_TAC NUM_REDUCE_CONV THEN
+  ASM_SIMP_TAC lab_word_rules THEN
   REPEAT CONJ_TAC THEN
   TRY(EXISTS_TAC trace) THEN
   ASM_REWRITE_TAC[APPEND] THEN
   TRY(DISCHARGE_CONCRETE_MEMACCESS_INBOUNDS_TAC) THEN
-  TRY(W(fun (_,w) -> MATCH_ACCEPT_TAC (WORD_RULE w))) THEN
   TRY(W(fun (_,w) -> MATCH_ACCEPT_TAC (WORD_BITWISE_RULE w))) THEN
-  TRY(W(fun (_,w) -> MATCH_ACCEPT_TAC (WORD_BLAST w))) THEN
+  TRY(WORD_ARITH_TAC) THEN
   TRY(ASM_ARITH_TAC);;
 
 let rec lab_run fuel index goal =
@@ -108,7 +120,7 @@ and lab_step fuel index ((asl,w) as goal) =
         (ARM_SINGLE_STEP_TAC lab_exec ("s" ^ string_of_int index) THEN
          lab_run (fuel - 1) (index + 1)) goal;;
 
-let lab_theorem = prove(lab_statement,
+let lab_generic_theorem = prove(lab_generic_statement,
   REPEAT GEN_TAC THEN STRIP_TAC THEN
   REWRITE_TAC[C_ARGUMENTS; C_RETURN;
     MAYCHANGE_REGS_AND_FLAGS_PERMITTED_BY_ABI;
@@ -116,6 +128,8 @@ let lab_theorem = prove(lab_statement,
   REWRITE_TAC(!simulation_precanon_thms) THEN
   ENSURES_INIT_TAC "s0" THEN
   lab_run @@FUEL@@ 1);;
+
+let lab_theorem = SPEC `@@ADDRESS@@:num` lab_generic_theorem;;
 
 let _ =
   if hyp lab_theorem <> [] then failwith "Unexpected theorem hypothesis"

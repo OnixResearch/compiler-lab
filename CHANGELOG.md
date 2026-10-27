@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Add optional build-system validation for Mantle, Crane, crate2nix, naersk, Nixpkgs, Buck2, and Bazel.
+- Compare independent Cargo references, fresh and retained products, compiler-lab self-probes, and bounded failure controls.
+- Separate dependency acquisition from offline validation. Preserve native reports, generated inputs, source identities, product evidence, and private CI report assets.
+- Add optional finalized AArch64 CLIF artifact proofs with pinned HOL Light and s2n ISA tools.
+- Bind universal result, termination, ABI, and event-memory claims to exact executable bytes and an independent mathematical case specification.
+- Admit proofs only after fresh kernel checks and retained rejection controls. Keep unsupported instructions, incomplete bounds, and resource failures separate from proof acceptance.
+- Add an optional shadow statement-audit lane with isolated pinned SemantEq, Lean, and Mathlib.
+- Bind frozen formal references, generated obligation maps, both proof directions, module identities, axiom audits, and strict configuration.
+- Preserve existing repair acceptance. Keep incompatible toolchains and incomplete equivalence results explicit.
+- Exercise real logical, integer, protocol, source-replacement, and cancellation controls. Record measured pilot results and automated reference-review limits.
 - Add repeatable component and compiler benchmarks with fixed workloads, separate phases, explicit cache states, raw samples, and latency distributions.
 - Add compatible-host baseline comparisons and optional benchmark CI with retained reports. Keep unavailable and failed compiler results separate from successful measurements.
 - Add an optional Terrane lane with immutable source and tool pins, offline runtime builds, and separate frontend, proof, and runtime outcomes.

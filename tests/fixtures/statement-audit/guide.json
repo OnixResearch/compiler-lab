@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "status": "Implementation only. No build, test or smoke command ran during these edits.",
+  "status": "The real isolated pilot passed on 2026-10-27. The Lean 4.33 corpus lane remains unsupported.",
   "setup": [
     "nix develop .#statement-audit --command cargo build --locked",
     "nix develop .#statement-audit --command cargo test --locked validation::statement_audit",
@@ -72,6 +72,29 @@
     "exverus": "Caller-supplied corpus source. This repository stores source paths and hashes rather than upstream source files."
   },
   "resources": "The 256-MiB setup reserve is a configurable safety margin, not a measured installation requirement. Actual narrow-cache storage remains unmeasured.",
-  "measured_pilot_results": null,
+  "measured_pilot_results": {
+    "receipt": "runs/issues-statement-pilot-verified-complete/pilot.json",
+    "receipt_sha256": "5b971891d17f93a45ff3fdd46b794ee1006aee9d836452bbc332a0f7f1a39f8f",
+    "command": "nix develop .#statement-audit --command python3 nix/statement-audit-smoke.py --lab target/debug/compiler-lab --semanteq-root .tools/semanteq --out runs/issues-statement-pilot-verified-complete",
+    "passed": true,
+    "command_wall_seconds": 1736.80,
+    "positive_controls": 4,
+    "total_controls": 24,
+    "negative_outcomes": {"inconclusive": 12, "refusal": 8},
+    "external_proof_directions": 2,
+    "source_replacement": "refusal",
+    "deadline": "timeout with termination_requested and cleanup_finished events",
+    "stale_identity": "harness_error with Stale supplied proof identity",
+    "ambient_ablation": "The strict profile stayed active with no disabled audits.",
+    "zero_exit_failed_audit": "Both dead-reference directions returned FAIL. The Lean process returned zero.",
+    "cross_version": "Lean 4.33 remains unsupported. No cross-version proof identity counts as preserved.",
+    "logical_rearrangement": "Explicit proof terms passed both strict audits. This result is not automatic proof discovery.",
+    "shadow_policy": "proof_status stayed not_evaluated. Repair acceptance did not change.",
+    "retained_failure_reports": [
+      "runs/issues-statement-pilot-verified/positive/report.json",
+      "runs/issues-statement-pilot-verified-path/positive/report.json",
+      "runs/issues-statement-pilot-verified-native/controls/report.json"
+    ]
+  },
   "measurement_rule": "Use only real pilot.json and native command receipts for measured results. Do not replace absent receipts with expected controls."
 }

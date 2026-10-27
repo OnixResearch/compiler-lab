@@ -299,7 +299,13 @@ fn check(
         .controls
         .extend(evidence::controls(session, directory, bundle)?);
     let mut wrong: Bundle = serde_json::from_slice(&serde_json::to_vec(bundle)?)?;
-    wrong.artifact.bytes = vec![0, 0, 128, 210, 192, 3, 95, 214];
+    // Choose a constant that differs at inputs (0, 0).
+    let constant = if crate::evaluator::evaluate(&bundle.case.steps, 0, 0) == 0 {
+        32
+    } else {
+        0
+    };
+    wrong.artifact.bytes = vec![constant, 0, 128, 210, 192, 3, 95, 214];
     let (outcome, detail) = kernel(
         session,
         tools,
