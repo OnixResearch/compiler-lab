@@ -746,6 +746,7 @@ It preserves the `clang++` invocation name because the driver name can select C+
 Native commands use the fixed PATH in the setup receipt.
 Bazel uses the declared Bash and utility runtime for its actions and tests.
 Neither adapter uses the host PATH as a fallback.
+Workspace test runtimes for Buck2, Bazel, and Mantle include Git from the pinned Nixpkgs revision.
 
 Run the optional runtime regressions after native setup.
 These checks verify tool execution, not complete adapter acceptance.
@@ -790,6 +791,9 @@ Supply them with `--mantle-source`, `--artifact-source`, `--tigerstyle-source`, 
 Setup checks their source identities.
 Setup-local Git configuration changes transport paths.
 It preserves canonical Cargo lockfiles and exact source identities.
+
+Mantle archives preserve every vendor file, including nested directories named `target`.
+The archive writer excludes only source-root `.git` and `target` directories.
 
 The pinned Mantle producer emits plan and build fields that its upstream report contracts do not describe.
 The lab uses the declared `compiler-lab-mantle-report-contracts-v1` profile for these reports.
@@ -1031,6 +1035,19 @@ The signed and unsigned comparison fixtures reside in `src/validation/assembly_p
 The pinned loop artifact in `none` mode uses UDIV, which the pinned decoder does not support.
 The [artifact workflow](.github/workflows/assembly-proof.yml) expects a separate `unverified` result for that case.
 That result does not count as an artifact proof.
+
+Native checks cover ten scalar fixtures, three branch fixtures, and one limit-one loop fixture:
+
+| Mode | Proved artifacts | Unverified artifacts |
+| --- | ---: | ---: |
+| `none` | 13 | 1 |
+| `speed` | 14 | 0 |
+| `speed_and_size` | 14 | 0 |
+| Total | 41 | 1 |
+
+The evidence contains 82 successful primary kernel runs and 492 rejected controls.
+These results use source `a2b04674` and its recorded CLI digest.
+Current-CLI smoke results remain separate from that matrix.
 
 Each accepted artifact needs two fresh kernel executions and all rejection controls.
 Controls cover stale bytes, stale specifications, changed claims, unexpected axioms, wrong results, unsupported instructions, incomplete bounds, and changed or absent evidence files.

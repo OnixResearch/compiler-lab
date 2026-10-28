@@ -623,7 +623,9 @@ def archive(source, vendor, destination):
     entries = []
     for prefix, root in [("source", Path(source)), ("vendor", Path(vendor))]:
         for directory, dirs, names in os.walk(root, followlinks=False):
-            dirs[:] = sorted(d for d in dirs if d not in {".git", "target"})
+            dirs.sort()
+            if prefix == "source" and Path(directory) == root:
+                dirs[:] = [name for name in dirs if name not in {".git", "target"}]
             for name in sorted(dirs + names):
                 path = Path(directory) / name
                 if path.is_symlink() or not (path.is_file() or path.is_dir()):

@@ -15,16 +15,19 @@
 - Declare pinned Clang, LLD, LLVM, and binary utilities for Buck2. Preserve C++ driver invocation names.
 - Use a fixed declared Bash and utility runtime for Bazel actions and tests. Reject absent runtime inputs.
 - Preserve native build-script link directives in Buck2. Apply the declared PATH to Bazel target and exec actions.
+- Declare pinned Git for native workspace tests. Reuse private short socket paths and embedded corpus fixtures under native test runners.
 - Run Mantle validation in an owned mapped-user namespace. Retain strict storage accounting and explicit finite storage limits.
 - Create Mantle's run-local output stores before native planning. Preserve retained products.
 - Add a separate Mantle report-contract profile with complete typed records, preserved strict predicates, and pinned generation inputs.
 - Check positive fixtures and focused Nickel rejection controls. Bind runtime report admission to source hashes, raw tool paths, and executable digests.
 - Keep owned corpus snapshots writable without changes to original inputs or executable bits. Verify dependency edits from read-only fixtures.
+- Preserve complete vendor directories in Mantle archives. Exclude generated state only at the source root.
 - Add optional finalized AArch64 CLIF artifact proofs with pinned HOL Light and s2n ISA tools.
 - Bind universal result, termination, ABI, and event-memory claims to exact executable bytes and an independent mathematical case specification.
 - Admit proofs only after fresh kernel checks and retained rejection controls. Keep unsupported instructions, incomplete bounds, and resource failures separate from proof acceptance.
 - Declare Bash and patch HOL build-script interpreters. Recheck retained AArch64 certificates on Linux without a sandbox bind.
 - Normalize multiplication proof expressions with pinned upstream arithmetic and word rules. Preserve original capsules before current-certificate rechecks.
+- Record complete artifact-mode results and exact native kernel identities. Preserve unsupported loop decoding as an explicit non-proof.
 - Add an optional shadow statement-audit lane with isolated pinned SemantEq, Lean, and Mathlib.
 - Bind frozen formal references, generated obligation maps, both proof directions, module identities, axiom audits, and strict configuration.
 - Preserve existing repair acceptance. Keep incompatible toolchains and incomplete equivalence results explicit.
