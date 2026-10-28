@@ -22,6 +22,7 @@
 - Check positive fixtures and focused Nickel rejection controls. Bind runtime report admission to source hashes, raw tool paths, and executable digests.
 - Keep owned corpus snapshots writable without changes to original inputs or executable bits. Verify dependency edits from read-only fixtures.
 - Preserve complete vendor directories in Mantle archives. Exclude generated state only at the source root.
+- Record successful native Linux campaigns for all seven build adapters. Keep remaining Darwin runs explicitly unverified.
 - Add optional finalized AArch64 CLIF artifact proofs with pinned HOL Light and s2n ISA tools.
 - Bind universal result, termination, ABI, and event-memory claims to exact executable bytes and an independent mathematical case specification.
 - Admit proofs only after fresh kernel checks and retained rejection controls. Keep unsupported instructions, incomplete bounds, and resource failures separate from proof acceptance.

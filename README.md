@@ -851,6 +851,31 @@ Tool bootstrap compilers remain separate from the compiler under test.
 The selected compiler, upstream build tools, Nix store, sandbox configuration, host, and product checker remain trusted.
 A matching product or cache receipt does not prove compiler correctness, global reproducibility, complete sandbox protection, or release readiness.
 
+#### Native Linux verification
+
+The final Linux campaigns used `aspen1`, source `9c90af3`, and Rust `1.99.0`.
+
+| Adapter | Passing validation stages | Checked products |
+| --- | ---: | ---: |
+| Mantle | 23 | 15 |
+| Crane | 23 | 15 |
+| crate2nix | 23 | 15 |
+| naersk | 23 | 15 |
+| Nixpkgs | 23 | 30 |
+| Buck2 | 23 | 15 |
+| Bazel | 23 | 15 |
+
+Every adapter passed all eight intended-cause controls, native tests, and both fresh and retained workspace self-probes.
+Nixpkgs exercised both dependency-input variants.
+All 2,188 finite lifecycle checks passed.
+Integrity checks matched all 14 raw remote reports to their retained SHA-256 identities.
+
+Evidence indexes reside in `runs/issues-aspen-native/9c90af3/`.
+Raw reports remain under `/var/tmp/compiler-lab-native.PSluFg/runs-9c90af3/` on `aspen1`.
+
+The remaining Darwin runs are unverified under the approved verification scope.
+No GitHub Actions run supplied these final results.
+
 ### Debugger inspection
 
 `debugger` compiles a fixed program with debug information. It launches LLDB through the Python SB API. The check requires two resolved breakpoints, the expected source locations, three stack frames, and exact local values.
