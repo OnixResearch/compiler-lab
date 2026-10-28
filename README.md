@@ -671,6 +671,10 @@ On macOS, bootstrap sets `DYLD_LIBRARY_PATH` to the stage0 compiler libraries. T
 
 `corpus` compares `cargo check`, `cargo build`, and `cargo test` outcomes for a pinned project. The built-in workspace has two crates and a controlled dependency edit. `--manifest` selects a schema 1 project manifest with BLAKE3 tree identities.
 
+The lab adds owner write permission to its copied source files.
+It preserves executable bits and leaves the original inputs unchanged.
+This supports dependency edits from read-only snapshots.
+
 `--allow-git` permits HTTPS Git acquisition at exact commit identities. Without that option, the command accepts snapshots only. The command reports each stage separately:
 
 | Stage | Meaning |
@@ -737,6 +741,27 @@ nix develop .#build-system --command cargo test --locked --lib \
   -- --ignored --exact
 ```
 
+Buck2 setup gets Clang, LLD, LLVM utilities, and binary utilities from the pinned Nixpkgs revision.
+It preserves the `clang++` invocation name because the driver name can select C++ behavior.
+Native commands use the fixed PATH in the setup receipt.
+Bazel uses the declared Bash and utility runtime for its actions and tests.
+Neither adapter uses the host PATH as a fallback.
+
+Run the optional runtime regressions after native setup.
+These checks verify tool execution, not complete adapter acceptance.
+
+```sh
+nix develop .#build-system --command python3 nix/setup-build-system.py \
+  --adapter buck2 --adapter bazel --root .tools/build-system-native
+export COMPILER_LAB_NATIVE_SETUP="$PWD/.tools/build-system-native/setup.json"
+nix develop .#build-system --command cargo test --locked --lib \
+  validation::build_system::buck_bazel::tests::declared_cpp_driver_links_and_executes_standard_library_program \
+  -- --ignored --exact
+nix develop .#build-system --command cargo test --locked --lib \
+  validation::build_system::buck_bazel::tests::declared_test_runtime_executes_bash_and_test_runner_utilities \
+  -- --ignored --exact
+```
+
 Validation forbids downloads and remote substitution.
 It checks cold builds, warm reuse, source edits, dependency edits, lockfile changes, features, and build-script output.
 Retained-state products must match fresh-state products and direct Cargo results.
@@ -744,6 +769,9 @@ Compiler-lab products must execute the existing self-probe.
 Controlled compilation failure, stale generated inputs, invalid dependencies, and timeout remain separate from unexpected failures.
 
 Mantle realization needs x86-64 Linux, bubblewrap, and enabled user namespaces.
+Mantle creates its run-local output and native state directories before planning.
+It preserves retained outputs for warm reuse.
+
 Its setup needs exact revisions for Mantle, onix-artifact, tigerstyle-rs, Octet, Cairn, Valence, and Basalt.
 Supply them with `--mantle-source`, `--artifact-source`, `--tigerstyle-source`, `--octet-source`, `--cairn-source`, `--valence-source`, and `--basalt-source`.
 Setup checks their source identities.

@@ -2,6 +2,25 @@
   "schema": 1,
   "repository": "https://github.com/OnixResearch/mantle",
   "revision": "db98fd8bcf2d96614b8fe7f49ec131408b43018d",
+  "source_nar_hash": "sha256-I1DYQE9kI1yVbI86sEYFglU/+lDRZEzOFrXtLnjY3hs=",
+  "report_contract_profile": {
+    "id": "compiler-lab-mantle-report-contracts-v1",
+    "patch": "nix/mantle-report-contracts.patch",
+    "patch_sha256": "e3a4c8720193892db7883a4545a5425bb093e45b9d52b791167ba68a2f43ec66",
+    "compact_negative_fixtures": "schemas/machine-contracts/fixtures/report-contract-profile.negatives.json",
+    "compact_negative_fixtures_sha256": "bd811709e4561c3fc6906c4443bd62cbb1edaf0607b7a6a46086bf132a7a47ce",
+    "reports": ["doctor-report", "build-plan-report", "build-json-report"],
+    "controlled_reports": ["build-plan-report", "build-json-report"],
+    "upstream_generator_entry": "scripts/check-machine-schema-contracts.rs",
+    "generator_entry": "scripts/generate-report-contract-profile.rs",
+    "generator_modules": "scripts/machine_schema_contracts",
+    "generator_command": ["cargo", "+nightly-2026-10-19", "-Zscript", "scripts/generate-report-contract-profile.rs"],
+    "generator_entry_sha256": "472aecd7ea67b3edb73d6c4f946967dd2354771bf1a5d1a506f2e20aef17e1d7",
+    "positive_fixtures": {
+      "build-plan-report": ["schemas/machine-contracts/fixtures/build-plan-report.valid.json"],
+      "build-json-report": ["schemas/machine-contracts/fixtures/build-json-report.valid.json"]
+    }
+  },
   "version": "0.1.0",
   "license": "AGPL-3.0-or-later",
   "native_report": "crunch-build-report-v1",

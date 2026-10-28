@@ -260,6 +260,19 @@ jobs:
             validation::build_system::buck_bazel::tests::declared_test_runtime_executes_bash_and_test_runner_utilities \
             -- --ignored --exact --nocapture \
             2>&1 | tee runs/build-system-setup/native-test-runtime-regression.log
+      - name: Check the declared C compiler and linker
+        if: matrix.adapter == 'bazel'
+        shell: bash
+        env:
+          CARGO_INCREMENTAL: "0"
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: |
+          set -euo pipefail
+          nix develop .#build-system --command cargo test --locked --lib \
+            validation::build_system::buck_bazel::tests::declared_c_driver_links_with_its_fixed_runtime_path \
+            -- --ignored --exact --nocapture \
+            2>&1 | tee runs/build-system-setup/native-c-linker-regression.log
       - name: Reclaim owned bootstrap intermediates
         shell: bash
         run: |
@@ -386,6 +399,9 @@ jobs:
             .tools/build-system/mantle/commands.json \
             .tools/build-system/mantle/versions.json \
             .tools/build-system/mantle/pins.json \
+            .tools/build-system/mantle/report-contract-profile.json \
+            .tools/build-system/mantle/report-contract-source.nix \
+            .tools/build-system/mantle/contract-controls \
             .tools/build-system/mantle/source-transport-lock.json \
             .tools/build-system/mantle/git-transport.conf \
             .tools/build-system/mantle/git-transport.json; do

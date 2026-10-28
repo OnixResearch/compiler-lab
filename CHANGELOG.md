@@ -12,6 +12,10 @@
 - Upload private CI evidence in bounded parts. Remove only temporary upload parts after successful transfer.
 - Check Buck2 revision, executable-hash, and object-build-ID forms against separate pinned and native identities.
 - Run the Python identity regression in the declared optional setup phase. Keep default package test inputs unchanged.
+- Declare pinned Clang, LLD, LLVM, and binary utilities for Buck2. Preserve C++ driver invocation names.
+- Use a fixed declared Bash and utility runtime for Bazel actions and tests. Reject absent runtime inputs.
+- Create Mantle's run-local output stores before native planning. Preserve retained products.
+- Keep owned corpus snapshots writable without changes to original inputs or executable bits. Verify dependency edits from read-only fixtures.
 - Add optional finalized AArch64 CLIF artifact proofs with pinned HOL Light and s2n ISA tools.
 - Bind universal result, termination, ABI, and event-memory claims to exact executable bytes and an independent mathematical case specification.
 - Admit proofs only after fresh kernel checks and retained rejection controls. Keep unsupported instructions, incomplete bounds, and resource failures separate from proof acceptance.

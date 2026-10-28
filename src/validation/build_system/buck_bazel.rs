@@ -579,6 +579,21 @@ fn prepare(
     session.run("native-builder-generate", &mut generator)
 }
 
+fn bind_buck_libraries(
+    session: &mut Session,
+    setup: &Setup,
+    request: &BuildRequest,
+    work: &Path,
+    offline: bool,
+) -> Result<ProcessOutput> {
+    let mut command = command(setup, request, tool(setup, "buck-bazel-python")?, offline)?;
+    command
+        .arg(tool(setup, "buck-bazel-generator")?)
+        .arg("bind-buck")
+        .arg(work);
+    session.run("buck2-bind-library-targets", &mut command)
+}
+
 fn reindeer(setup: &Setup, request: &BuildRequest, work: &Path, offline: bool) -> Result<Command> {
     let mut cmd = command(setup, request, tool(setup, "reindeer")?, offline)?;
     cmd.current_dir(work)
@@ -758,6 +773,10 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
                 &session.run("buck2-reindeer-buckify", &mut generate)?,
                 "Reindeer buckify",
             )?;
+            successful(
+                &bind_buck_libraries(session, setup, request, &work, false)?,
+                "Reindeer binary/library target binding",
+            )?;
         }
         Adapter::Bazel => {
             let mut vendor = bazel(setup, request, &work, false)?;
@@ -833,6 +852,7 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
         "buck-bazel-cc",
         request.adapter.name(),
     ];
+    prerequisites.push("buck-bazel-cc-linker");
     prerequisites.push(if request.adapter == Adapter::Buck2 {
         "reindeer"
     } else {
@@ -955,6 +975,10 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             if output.status != ProcessStatus::Success {
                 return failed_request(request, &output, "reindeer-buckify", json!({}));
             }
+            let output = bind_buck_libraries(session, setup, request, &work, true)?;
+            if output.status != ProcessStatus::Success {
+                return failed_request(request, &output, "generation", json!({}));
+            }
         }
         Adapter::Bazel => {
             for name in ["MODULE.bazel.lock", "cargo-bazel-lock.json"] {
@@ -1033,6 +1057,11 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             "cxx_toolchain": setup.identities.get("buck-bazel-cxx-toolchain"),
             "test_runtime": setup.identities.get("buck-bazel-test-runtime"),
             "test_shell": setup.tools.get("buck-bazel-shell"),
+            "c_linker": setup.tools.get("buck-bazel-cc-linker"),
+            "buck_test_execution": if request.adapter == Adapter::Buck2 {
+                json!({"toolchain": "toolchains//:remote_test_execution", "profiles": {},
+                       "default_profile": null, "default_run_as_bundle": false})
+            } else { Value::Null },
             "test_environment": {"PATH": native_runtime_path(setup)?, "USER": "compiler-lab"}
         }),
     )?;
@@ -1520,6 +1549,31 @@ cat "$1/data/value"
             String::from_utf8_lossy(&output.stderr)
         );
         assert_eq!(output.stdout, b"native-runtime-ready\n");
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "Needs completed optional native setup with the pinned C compiler and linker"]
+    fn declared_c_driver_links_with_its_fixed_runtime_path() -> Result<()> {
+        let setup = optional_native_setup()?;
+        let temp = tempfile::tempdir()?;
+        let request = native_test_request(temp.path(), Adapter::Bazel, &setup.target);
+        let source = temp.path().join("linker.c");
+        let product = temp.path().join("linker");
+        fs::write(
+            &source,
+            "#include <stdio.h>\nint main(void) { puts(\"native-c-linker-ready\"); }\n",
+        )?;
+        let mut compiler = command(&setup, &request, tool(&setup, "buck-bazel-cc")?, false)?;
+        let output = compiler.arg(source).arg("-o").arg(&product).output()?;
+        ensure!(
+            output.status.success(),
+            "Declared C link failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let output = Command::new(product).output()?;
+        ensure!(output.status.success(), "Declared C product failed");
+        assert_eq!(output.stdout, b"native-c-linker-ready\n");
         Ok(())
     }
 

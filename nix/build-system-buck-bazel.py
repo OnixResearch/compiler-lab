@@ -1,5 +1,6 @@
 """Pinned Buck2 and Bazel setup, plus build-file generation without child processes."""
 
+import ast
 import base64
 import hashlib
 import json
@@ -186,6 +187,7 @@ def setup(args, root):
         "buck-bazel-runtime-env": runtime / "bin/env",
         "buck-bazel-shell": Path(declared["nix-shell"]),
         "buck-bazel-cc": Path(declared["native-cc"]) / "bin/cc",
+        "buck-bazel-cc-linker": Path(declared["native-cc-bintools"]) / "bin/ld",
     }
     runtime_commands = ["bash", "env", "mkdir", "dirname", "ln", "date", "sleep", "cat",
                         "sort", "stat", "rm", "whoami", "sed", "grep", "find", "file", "zip", "ps"]
@@ -218,6 +220,7 @@ def setup(args, root):
         "root": str(runtime), "shell": declared["nix-shell"],
         "commands": runtime_commands, "source": "declared pinned Nixpkgs packages",
     }, sort_keys=True)
+    result["identities"]["buck-bazel-cc-linker"] = str(native_tools["buck-bazel-cc-linker"])
     if "buck2" in selected:
         cxx = {name: str(path) for name, path in native_tools.items()
                if name not in {"buck-bazel-runtime-env", "buck-bazel-shell", "buck-bazel-cc"}}
@@ -481,6 +484,71 @@ use_repo(crate, "crates")
     put(root, "lab-targets.json", json.dumps({"build": build_labels, "test": test_labels, "binary": binary_labels}, indent=2))
 
 
+def bind_buck_libraries(work):
+    """Bind binary self-dependencies to library targets actually emitted by Reindeer."""
+    root = Path(work)
+    path = root / "BUCK"
+    data = path.read_bytes()
+    put(root, "lab-reindeer-original.BUCK", data.decode())
+    tree = ast.parse(data.decode(), filename=str(path))
+    bindings = json.loads((root / "lab-library-bindings.json").read_text())
+    library_roots = {binding["library_root"] for binding in bindings}
+    binary_roots = {binding["binary_root"] for binding in bindings}
+    libraries = {}
+    binaries = {}
+    for statement in tree.body:
+        if not isinstance(statement, ast.Expr) or not isinstance(statement.value, ast.Call):
+            continue
+        call = statement.value
+        if not isinstance(call.func, ast.Name) or call.func.id not in {"lab_rust_library", "lab_rust_binary"}:
+            continue
+        keywords = {item.arg: item.value for item in call.keywords}
+        if "crate_root" not in keywords:
+            continue
+        crate_root = ast.literal_eval(keywords["crate_root"])
+        is_library = call.func.id == "lab_rust_library"
+        if crate_root not in (library_roots if is_library else binary_roots):
+            continue
+        target = ast.literal_eval(keywords["name"])
+        rules = libraries if is_library else binaries
+        if crate_root in rules:
+            raise RuntimeError(f"Reindeer emitted ambiguous targets for {crate_root}")
+        rules[crate_root] = (target, keywords)
+    offsets = [0]
+    for line in data.splitlines(keepends=True):
+        offsets.append(offsets[-1] + len(line))
+    replacements = []
+    receipts = []
+    for binding in bindings:
+        binary = binaries.get(binding["binary_root"])
+        library = libraries.get(binding["library_root"])
+        if binary is None or library is None:
+            raise RuntimeError(f"Reindeer omitted a declared binary/library binding: {binding}")
+        name, keywords = binary
+        suffix = "-" + binding["binary_name"]
+        if not name.endswith(suffix) or "deps" not in keywords:
+            raise RuntimeError(f"Unsupported Reindeer binary dependency form: {name}")
+        original = ":" + name[:-len(suffix)]
+        actual = ":" + library[0]
+        labels = [node for node in ast.walk(keywords["deps"])
+                  if isinstance(node, ast.Constant) and isinstance(node.value, str)]
+        matches = [node for node in labels if node.value == original]
+        if not matches and not any(node.value == actual for node in labels):
+            raise RuntimeError(f"Reindeer binary {name} omits its own library dependency")
+        if original != actual:
+            for node in matches:
+                start = offsets[node.lineno - 1] + node.col_offset
+                end = offsets[node.end_lineno - 1] + node.end_col_offset
+                replacements.append((start, end, quoted(actual).encode()))
+        receipts.append({**binding, "binary_target": name, "library_target": library[0],
+                         "original_dependency": original, "bound_dependency": actual,
+                         "replacements": len(matches) if original != actual else 0})
+    for start, end, replacement in sorted(replacements, reverse=True):
+        data = data[:start] + replacement + data[end:]
+    path.write_bytes(data)
+    put(root, "lab-library-bindings-result.json", json.dumps({"schema": 1, "bindings": receipts}, indent=2))
+
+
 def generate_buck(root, original, packages, metadata, request, configuration, compiler, pins, native_packages):
     prelude = "prelude"
     put(root, ".buckroot", "")
@@ -507,14 +575,17 @@ load("@prelude//toolchains:cxx.bzl", "system_cxx_toolchain")
 load("@prelude//toolchains:python.bzl", "system_python_bootstrap_toolchain")
 load("@prelude//toolchains:genrule.bzl", "system_genrule_toolchain")
 load("@prelude//tests:test_toolchain.bzl", "noop_test_toolchain")
+load("@prelude//toolchains:remote_test_execution.bzl", "remote_test_execution_toolchain")
 system_rust_toolchain(name = "rust", default_edition = "2024", nightly_features = False, rustc_target_triple = {quoted(request['target'])}, rustc_flags = ["-Copt-level={optimization}", "-Cdebuginfo={'0' if optimization == '3' else '2'}"], visibility = ["PUBLIC"])
 system_cxx_toolchain(name = "cxx", compiler = {quoted(configuration['tools']['buck-bazel-c-compiler'])}, cxx_compiler = {quoted(configuration['tools']['buck-bazel-cxx'])}, linker = {quoted(configuration['tools']['buck-bazel-linker'])}, archiver = {quoted(configuration['tools']['buck-bazel-archiver'])}, compiler_type = "clang", visibility = ["PUBLIC"])
 system_python_bootstrap_toolchain(name = "python_bootstrap", visibility = ["PUBLIC"])
 system_genrule_toolchain(name = "genrule", visibility = ["PUBLIC"])
 noop_test_toolchain(name = "test", visibility = ["PUBLIC"])
+remote_test_execution_toolchain(name = "remote_test_execution", profiles = {{}}, default_profile = None, default_run_as_bundle = False, visibility = ["PUBLIC"])
 ''')
     local_roots = {}
     integrations = {}
+    library_bindings = []
     for package in packages:
         normal = {d["rename"] or d["name"] for d in package["dependencies"] if d["kind"] is None}
         additions = []
@@ -533,12 +604,18 @@ noop_test_toolchain(name = "test", visibility = ["PUBLIC"])
         primary = next((t for t in package["targets"] if "lib" in t["kind"]), None)
         if primary:
             root_key = Path(primary["src_path"]).relative_to(original).as_posix()
+            library_bindings.extend({
+                "library_root": root_key,
+                "binary_root": Path(target["src_path"]).relative_to(original).as_posix(),
+                "binary_name": target["name"],
+            } for target in package["targets"] if "bin" in target["kind"])
             environment = {"CARGO_BIN_EXE_" + t["name"]: "$(location :lab_build_" + t["name"].replace("-", "_") + "_bin)" for t in package["targets"] if "bin" in t["kind"]}
             integrations[root_key] = [{"name": "lab_integration_" + t["name"].replace("-", "_"), "crate": t["name"].replace("-", "_"), "root": Path(t["src_path"]).relative_to(original).as_posix(), "env": environment} for t in package["targets"] if "test" in t["kind"]]
         for t in package["targets"]:
             if "lib" in t["kind"] or "bin" in t["kind"]:
                 relative = Path(t["src_path"]).relative_to(original).as_posix()
                 local_roots[relative] = t["name"].replace("-", "_") + ("_bin" if "bin" in t["kind"] else "_lib")
+    put(root, "lab-library-bindings.json", json.dumps(library_bindings, indent=2))
     root_manifest = "consumer/Cargo.toml" if request["project"] == "corpus" else "Cargo.toml"
     if request["project"] == "corpus":
         shutil.copyfile(root / "Cargo.lock", root / "consumer/Cargo.lock")
@@ -620,6 +697,9 @@ def lab_rust_binary(name, platform = {}, **kwargs):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 6 or sys.argv[1] != "generate":
-        raise SystemExit("Use the central setup program, or generate SETUP REQUEST METADATA WORK")
-    generate(*sys.argv[2:])
+    if len(sys.argv) == 3 and sys.argv[1] == "bind-buck":
+        bind_buck_libraries(sys.argv[2])
+    elif len(sys.argv) == 6 and sys.argv[1] == "generate":
+        generate(*sys.argv[2:])
+    else:
+        raise SystemExit("Use central setup, generate SETUP REQUEST METADATA WORK, or bind-buck WORK")

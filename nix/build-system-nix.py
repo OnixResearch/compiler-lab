@@ -73,6 +73,7 @@ def setup(args, root):
               pathsToLink = [ "/bin" ];
             }''',
             "native-cc": "pkgs.stdenv.cc",
+            "native-cc-bintools": "pkgs.stdenv.cc.bintools",
         })
     if buck:
         optional.update({

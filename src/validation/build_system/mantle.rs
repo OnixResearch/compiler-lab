@@ -4,8 +4,9 @@ use crate::process::{ProcessOutput, ProcessStatus};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -46,6 +47,20 @@ fn lock_hash(source: &Path) -> Result<String> {
         "{:x}",
         Sha256::digest(fs::read(source.join("Cargo.lock"))?)
     ))
+}
+
+fn executable_hash(path: &Path) -> Result<String> {
+    let mut file = fs::File::open(path)?;
+    let mut digest = Sha256::new();
+    let mut buffer = [0_u8; 64 * 1024];
+    loop {
+        let count = file.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        digest.update(&buffer[..count]);
+    }
+    Ok(format!("{:x}", digest.finalize()))
 }
 
 fn graph_hash(source: &Path) -> Result<String> {
@@ -232,9 +247,41 @@ fn admit_report(
     source: &Path,
     report: &Path,
     schema: &str,
+    profile: &Value,
 ) -> Result<()> {
+    fs::write(
+        request
+            .evidence
+            .join(format!("{schema}-admission-profile.json")),
+        serde_json::to_vec_pretty(&json!({
+            "profile": profile,
+            "report": report,
+            "report_sha256": format!("{:x}", Sha256::digest(fs::read(report)?)),
+        }))?,
+    )?;
+    let mut schema_command = python(setup)?;
+    schema_command
+        .arg("schema-admit")
+        .arg(source)
+        .arg(schema)
+        .arg(report)
+        .arg(tool(setup, "mantle-contract-profile")?);
+    let schema_checked = session.run(&format!("mantle-schema-{schema}"), &mut schema_command)?;
+    let schema_evidence = request
+        .evidence
+        .join(format!("{schema}-schema-admission.json"));
+    fs::write(&schema_evidence, &schema_checked.stdout)?;
+    ensure!(
+        schema_checked.status == ProcessStatus::Success,
+        "The corrected Mantle {schema} JSON Schema rejected the native report: {}",
+        schema_checked.stderr
+    );
     let expression = request.evidence.join(format!("{schema}-admission.ncl"));
-    let contract = source.join(format!("schemas/machine-contracts/{schema}.contract.ncl"));
+    let contract_relative = format!("schemas/machine-contracts/{schema}.contract.ncl");
+    let contract = source.join(&contract_relative);
+    let contract_hash = profile["corrected"]["sha256"]
+        .get(contract_relative.as_str())
+        .context("The corrected Mantle contract hash is absent")?;
     fs::write(
         &expression,
         format!(
@@ -248,9 +295,18 @@ fn admit_report(
         .args(["export", "--format", "json"])
         .arg(&expression);
     let checked = session.run(&format!("mantle-contract-{schema}"), &mut command)?;
+    fs::write(
+        request
+            .evidence
+            .join(format!("{schema}-contract-admission.json")),
+        serde_json::to_vec_pretty(&json!({
+            "schema_admission": schema_evidence, "nickel": checked,
+            "contract": contract, "contract_sha256": contract_hash,
+        }))?,
+    )?;
     ensure!(
         checked.status == ProcessStatus::Success,
-        "The pinned Mantle {schema} contract rejected the native report: {}",
+        "The corrected Mantle {schema} contract rejected the native report: {}",
         checked.stderr
     );
     Ok(())
@@ -395,6 +451,7 @@ fn write_recipe(
         "mantle-coreutils",
         "mantle-tar",
         "mantle-linker",
+        "mantle-ld",
     ] {
         roots.insert(store_root(tool(setup, name)?)?);
     }
@@ -515,6 +572,10 @@ cp /build/target/{target}/{profile_dir}/{binary} "$out"
             .parent()
             .context("Missing linker parent")?
             .to_owned(),
+        tool(setup, "mantle-ld")?
+            .parent()
+            .context("Missing declared ld parent")?
+            .to_owned(),
         tool(setup, "mantle-shell")?
             .parent()
             .context("Missing shell parent")?
@@ -527,6 +588,14 @@ cp /build/target/{target}/{profile_dir}/{binary} "$out"
         "RUSTFLAGS": format!("-C linker={}", tool(setup, "mantle-linker")?.display()),
         "CC": tool(setup, "mantle-linker")?, "SOURCE_DATE_EPOCH": "1", "TZ": "UTC",
     });
+    fs::write(
+        request.evidence.join("effective-builder-settings.json"),
+        serde_json::to_vec_pretty(&json!({
+            "environment": env,
+            "ld": tool(setup, "mantle-ld")?,
+            "declared_store_roots": roots,
+        }))?,
+    )?;
     let env_text = env
         .as_object()
         .context("Invalid Mantle environment")?
@@ -668,6 +737,16 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             ));
         }
     };
+    let contract_source = match setup.sources.get("mantle-contract-profile") {
+        Some(path) if path.is_absolute() && path.is_dir() && path != source => path,
+        _ => {
+            return Ok(result(
+                Outcome::Unavailable,
+                "Mantle needs its explicit corrected report contract source",
+                Value::Null,
+            ));
+        }
+    };
     for name in [
         "mantle",
         "mantle-python",
@@ -680,6 +759,8 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
         "mantle-coreutils",
         "mantle-tar",
         "mantle-linker",
+        "mantle-ld",
+        "mantle-contract-profile",
         "mantle-nix",
         "mantle-nix-store",
     ] {
@@ -695,10 +776,92 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             Value::Null,
         ));
     }
+    let profile_path = tool(setup, "mantle-contract-profile")?;
+    let profile_bytes = fs::read(profile_path)?;
+    let profile_hash = format!("{:x}", Sha256::digest(&profile_bytes));
+    ensure!(
+        setup
+            .identities
+            .get("mantle-report-contract-profile-sha256")
+            == Some(&profile_hash),
+        "The Mantle corrected report profile identity differs from setup"
+    );
+    let declared_profile: Value = serde_json::from_slice(&profile_bytes)?;
+    let pins: Value = serde_json::from_str(PINS)?;
+    ensure!(
+        declared_profile["id"] == pins["report_contract_profile"]["id"]
+            && declared_profile["profile_path"].as_str() == profile_path.to_str(),
+        "The Mantle report profile declaration differs"
+    );
+    let mut runtime_paths: BTreeMap<&str, &Path> = setup
+        .tools
+        .iter()
+        .filter(|(name, _)| {
+            (name.as_str() == "mantle" || name.starts_with("mantle-"))
+                && name.as_str() != "mantle-contract-profile"
+        })
+        .map(|(name, path)| (name.as_str(), path.as_path()))
+        .collect();
+    let compiler_paths =
+        ["rustc", "cargo", "rustdoc"].map(|name| setup.toolchain.join("bin").join(name));
+    for (name, path) in ["compiler-rustc", "compiler-cargo", "compiler-rustdoc"]
+        .into_iter()
+        .zip(&compiler_paths)
+    {
+        runtime_paths.insert(name, path);
+    }
+    let recorded_tools = declared_profile["runtime_tools"]
+        .as_object()
+        .context("The Mantle report profile lacks runtime tool identities")?;
+    ensure!(
+        recorded_tools.len() == runtime_paths.len(),
+        "The Mantle runtime tool set differs"
+    );
+    for (name, path) in &runtime_paths {
+        let identity = recorded_tools
+            .get(*name)
+            .with_context(|| format!("The Mantle profile lacks runtime tool {name}"))?;
+        ensure!(
+            path.to_str() == identity["path"].as_str(),
+            "The Mantle raw runtime invocation path differs: {name}"
+        );
+        if let Some(expected) = identity["sha256"].as_str() {
+            ensure!(
+                path.is_file() && executable_hash(path)? == expected,
+                "The Mantle runtime executable digest differs: {name}"
+            );
+        } else {
+            ensure!(
+                path.is_dir() && identity["nar_hash"].is_string(),
+                "The Mantle runtime directory identity is absent: {name}"
+            );
+        }
+    }
+    let mut profile_check = python(setup)?;
+    profile_check
+        .arg("check-profile")
+        .arg(source)
+        .arg(contract_source)
+        .arg(profile_path)
+        .arg(serde_json::to_string(&runtime_paths)?)
+        .arg(&request.evidence);
+    let profile_checked =
+        session.run("mantle-contract-profile-prerequisite", &mut profile_check)?;
+    if profile_checked.status != ProcessStatus::Success {
+        return Ok(result(
+            Outcome::Unavailable,
+            format!(
+                "Mantle corrected contract profile prerequisite failed: {}",
+                profile_checked.stderr
+            ),
+            json!({"phase": "contract-profile-prerequisite", "process": profile_checked}),
+        ));
+    }
+    let contract_profile = declared_profile;
     fs::write(
         request.evidence.join("effective-settings.json"),
         serde_json::to_vec_pretty(&json!({
-            "pins": serde_json::from_str::<Value>(PINS)?, "compiler": setup.toolchain,
+            "pins": pins, "compiler": setup.toolchain,
             "target": request.target, "profile": request.profile, "features": request.features, "default_features": true,
             "source": request.source, "vendor_store": setup.root.join("mantle/vendor"),
             "state": request.state.join("native"), "output_store": request.state.join("outputs"),
@@ -706,6 +869,12 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             "network": "outer bubblewrap network namespace plus inner native sandbox",
             "substitution": false, "hermeticity": "practical with an explicit complete local tool closure",
             "workspace_reuse": "whole derivation only", "tool_identities": setup.identities,
+            "recipe_source": source, "report_contract_source": contract_source,
+            "report_contract_profile": contract_profile,
+            "builder_tools": {
+                "cc": tool(setup, "mantle-linker")?,
+                "ld": tool(setup, "mantle-ld")?,
+            },
         }))?,
     )?;
     let mut prerequisites = base(setup, request)?;
@@ -719,20 +888,27 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
                 "Mantle prerequisite check failed. stdout: {} stderr: {}",
                 prerequisites.stdout, prerequisites.stderr
             ),
-            json!({"phase": "prerequisites", "process": prerequisites}),
+            json!({"phase": "prerequisites", "process": prerequisites, "report_contract_profile": contract_profile}),
         ));
     }
     admit_report(
         session,
         setup,
         request,
-        source,
+        contract_source,
         &request.evidence.join("doctor.json"),
         "doctor-report",
+        &contract_profile,
     )?;
     let vendor = match vendor_path(setup, request) {
         Ok(path) => path,
-        Err(error) => return Ok(result(Outcome::Unavailable, error.to_string(), Value::Null)),
+        Err(error) => {
+            return Ok(result(
+                Outcome::Unavailable,
+                error.to_string(),
+                json!({"report_contract_profile": contract_profile}),
+            ));
+        }
     };
     let (recipe, source_hash) = write_recipe(session, setup, request, &vendor)?;
     let imports = source.join("lib");
@@ -751,6 +927,7 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             false,
             &[(evaluation_stderr, evaluated.stderr)],
         );
+        failed.native_report["report_contract_profile"] = contract_profile;
         return Ok(failed);
     }
     let mut plan = base(setup, request)?;
@@ -761,15 +938,18 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
     let planned = session.run("mantle-planning", &mut plan)?;
     fs::write(request.evidence.join("plan.json"), &planned.stdout)?;
     if planned.status != ProcessStatus::Success {
-        return Ok(process_result(&planned, "planning"));
+        let mut failed = process_result(&planned, "planning");
+        failed.native_report["report_contract_profile"] = contract_profile;
+        return Ok(failed);
     }
     admit_report(
         session,
         setup,
         request,
-        source,
+        contract_source,
         &request.evidence.join("plan.json"),
         "build-plan-report",
+        &contract_profile,
     )?;
     let interchange = request.evidence.join("interchange");
     let mut realize = base(setup, request)?;
@@ -790,20 +970,23 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
         let mut stopped = process_result(&realized, "realization");
         stopped.native_report["control_evidence"] =
             control_evidence(request, "realization", stopped.outcome, false, &[]);
+        stopped.native_report["report_contract_profile"] = contract_profile;
         return Ok(stopped);
     }
     admit_report(
         session,
         setup,
         request,
-        source,
+        contract_source,
         &report,
         "build-json-report",
+        &contract_profile,
     )?;
     let mut admit = python(setup)?;
     admit
         .arg("admit")
-        .arg(source)
+        .arg(contract_source)
+        .arg(profile_path)
         .arg(&report)
         .arg(&interchange)
         .arg(&recipe)
@@ -864,6 +1047,7 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             realized.stderr,
             json!({
                 "report": native, "interchange": admitted["interchange"], "control_evidence": control,
+                "report_contract_profile": contract_profile,
             }),
         ));
     }
@@ -886,7 +1070,7 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
         Outcome::Pass
     };
     Ok(BuildResult { outcome, products, tests_passed: admitted["tests_passed"] == true,
-        native_report: json!({"report": native, "interchange": admitted["interchange"], "compiler_execution": execution, "source_sha256": source_hash}),
+        native_report: json!({"report": native, "interchange": admitted["interchange"], "compiler_execution": execution, "source_sha256": source_hash, "report_contract_profile": contract_profile}),
         reuse: admitted["reuse"].clone(),
         detail: "Mantle owns evaluation, planning, sandbox realization, and whole-workspace cache admission. The common campaign must check product semantics.".into() })
 }

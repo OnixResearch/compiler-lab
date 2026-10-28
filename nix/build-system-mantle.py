@@ -7,6 +7,16 @@ Setup can use several GiB. No tool acquisition occurs at module import.
 Use the central setup flags --mantle-source, --artifact-source,
 --tigerstyle-source, --octet-source, --cairn-source, --valence-source, and --basalt-source for pinned Git repositories.
 Source transport changes keep the upstream graph, revisions, and NAR hashes.
+Report admission uses compiler-lab-mantle-report-contracts-v1 only.
+Setup verifies the original revision and NAR before a separate Nix derivation
+applies the report patch. Tools and recipes retain the original source.
+Setup executes every declared positive and rejection fixture through Nickel.
+Raw controls and source identities remain in the Mantle setup state.
+The declared bintools supplies ld through the fixed recipe PATH.
+Rust checks every declared executable path and digest before it starts this
+driver. check-profile then checks the supplied runtime paths independently.
+Upstream fixture rejections do not establish a named invariant. Focused
+corrected-profile controls have a separate evidence group.
 """
 
 import hashlib
@@ -37,22 +47,22 @@ def pinned_local_sources(args, state, nix, pins, identities, command, environmen
     selected = {name: source_roots[pin["source_root"]] for name, pin in pins["local_source_pins"].items()}
     selected_cargo = {name: source_roots[pin["source_root"]] for name, pin in pins["cargo_source_pins"].items()}
     mantle = getattr(args, "mantle_source", None)
-    if not any(source_roots.values()):
-        return "github:OnixResearch/mantle/" + pins["revision"], None
 
     def fetch(spec):
         expression = "let source = builtins.fetchTree { " + " ".join(
             key + " = " + json.dumps(value) + ";" for key, value in spec.items()
-        ) + " }; in { path = source.outPath; narHash = source.narHash; }"
+        ) + " }; in { path = source.outPath; narHash = source.narHash; rev = source.rev; }"
         data = json.loads(command([
             nix, "--extra-experimental-features", "nix-command flakes",
             "eval", "--impure", "--json", "--expr", expression,
         ]))
-        if not isinstance(data, dict) or set(data) != {"path", "narHash"}:
+        if not isinstance(data, dict) or set(data) != {"path", "narHash", "rev"}:
             raise RuntimeError("Nix returned an unsupported source identity report")
-        if not all(isinstance(data[key], str) for key in ["path", "narHash"]):
+        if not all(isinstance(data[key], str) for key in ["path", "narHash", "rev"]):
             raise RuntimeError("Nix returned malformed source identities")
-        return {"outPath": data["path"], "narHash": data["narHash"]}
+        if data["rev"] != spec["rev"]:
+            raise RuntimeError("Nix returned a different pinned source revision")
+        return {"outPath": data["path"], "narHash": data["narHash"], "rev": data["rev"]}
 
     def repository(path, revision, nar_hash=None):
         path = Path(path).resolve()
@@ -65,10 +75,14 @@ def pinned_local_sources(args, state, nix, pins, identities, command, environmen
         return spec, fetch(spec)
 
     if mantle:
-        _, root = repository(mantle, pins["revision"])
+        _, root = repository(mantle, pins["revision"], pins["source_nar_hash"])
     else:
-        root = fetch({"type": "github", "owner": "OnixResearch", "repo": "mantle", "rev": pins["revision"]})
+        root = fetch({"type": "github", "owner": "OnixResearch", "repo": "mantle",
+                      "rev": pins["revision"], "narHash": pins["source_nar_hash"]})
+    if root["rev"] != pins["revision"] or root["narHash"] != pins["source_nar_hash"]:
+        raise RuntimeError("The canonical Mantle source differs from its pinned revision or NAR identity")
     identities["mantle-source-nar"] = root["narHash"]
+    identities["mantle-source-revision"] = root["rev"]
     source = Path(root["outPath"])
     if not any(selected.values()) and not any(selected_cargo.values()):
         return "path:" + str(source), source
@@ -137,6 +151,88 @@ def pinned_local_sources(args, state, nix, pins, identities, command, environmen
     return "path:" + str(transport), source
 
 
+def source_hashes(source, pins, allow_missing=False):
+    source = Path(source)
+    profile = pins["report_contract_profile"]
+    paths = {"schemas/machine-contracts/prelude.ncl", "schemas/machine-contracts/inventory.ncl",
+             "schemas/machine-contracts/route-plan-report.schema.json",
+             profile["upstream_generator_entry"], profile["generator_entry"]}
+    paths.update(path.relative_to(source).as_posix()
+                 for path in (source / profile["generator_modules"]).rglob("*.rs"))
+    if not any(path.startswith(profile["generator_modules"] + "/") for path in paths):
+        raise ValueError("The Mantle contract generator modules are absent")
+    for report in profile["reports"]:
+        paths.update("schemas/machine-contracts/" + report + suffix
+                     for suffix in [".schema.json", ".contract.ncl"])
+    for report in profile["controlled_reports"]:
+        paths.add("schemas/machine-contracts/fixtures/" + report + ".negatives.json")
+        paths.update(profile["positive_fixtures"][report])
+    hashes = {path: None if allow_missing and not (source / path).exists() else sha256_file(source / path)
+              for path in sorted(paths)}
+    recipe = profile["compact_negative_fixtures"]
+    hashes[recipe] = sha256_file(source / recipe) if (source / recipe).is_file() else None
+    return hashes
+
+
+def nar_hash(nix, source, command):
+    return command([nix, "--extra-experimental-features", "nix-command flakes",
+                    "hash", "path", "--sri", "--type", "sha256", source]).strip()
+
+
+def derive_contract_source(state, nix, pins, source, command):
+    profile = pins["report_contract_profile"]
+    patch = PINS.parents[3] / profile["patch"]
+    patch_digest = sha256_file(patch)
+    if patch_digest != profile["patch_sha256"]:
+        raise ValueError("The Mantle report patch differs from the declared profile")
+    if nar_hash(nix, source, command) != pins["source_nar_hash"]:
+        raise ValueError("The canonical Mantle NAR differs before contract derivation")
+    expression = """let
+      pkgs = import (builtins.getFlake %s).outPath {};
+      canonical = builtins.storePath %s;
+      patchFile = builtins.path { path = builtins.toPath %s; name = "mantle-report-contracts.patch"; };
+    in pkgs.runCommand %s { nativeBuildInputs = [ pkgs.patch ]; } ''
+      mkdir "$out"
+      cp -a ${canonical}/. "$out/"
+      chmod -R u+w "$out"
+      cd "$out"
+      patch --batch --fuzz=0 -p1 < ${patchFile}
+    ''""" % (json.dumps("github:NixOS/nixpkgs/" + pins["nixpkgs_revision"]),
+              json.dumps(str(source)), json.dumps(str(patch.resolve())), json.dumps(profile["id"]))
+    expression_path = state / "report-contract-source.nix"
+    expression_path.write_text(expression + "\n")
+    derived = Path(command([
+        nix, "--extra-experimental-features", "nix-command flakes",
+        "build", "--impure", "--no-write-lock-file", "--print-out-paths",
+        "--out-link", state / "contract-source", "--file", expression_path,
+    ]).strip()).resolve()
+    original_hashes = source_hashes(source, pins, allow_missing=True)
+    corrected_hashes = source_hashes(derived, pins)
+    if corrected_hashes[profile["compact_negative_fixtures"]] != profile["compact_negative_fixtures_sha256"]:
+        raise ValueError("The corrected Mantle rejection fixture identity differs")
+    if corrected_hashes[profile["generator_entry"]] != profile["generator_entry_sha256"]:
+        raise ValueError("The corrected Mantle contract generator identity differs")
+    generator_paths = [path for path in corrected_hashes
+                       if path in [profile["generator_entry"], profile["upstream_generator_entry"]]
+                       or path.startswith(profile["generator_modules"] + "/")]
+    record = {
+        "schema": 1, "id": profile["id"],
+        "original": {"source": str(source), "revision": pins["revision"],
+                     "nar_hash": pins["source_nar_hash"], "sha256": original_hashes},
+        "corrected": {"source": str(derived), "nar_hash": nar_hash(nix, derived, command),
+                      "sha256": corrected_hashes},
+        "patch": {"path": str(patch.resolve()), "sha256": patch_digest},
+        "generator": {"entry": profile["generator_entry"],
+                      "upstream_entry": profile["upstream_generator_entry"],
+                      "command": profile["generator_command"],
+                      "original_sha256": {path: original_hashes.get(path) for path in generator_paths},
+                      "corrected_sha256": {path: corrected_hashes[path] for path in generator_paths}},
+        "derivation": {"expression": str(expression_path), "sha256": sha256_file(expression_path)},
+        "original_rejections": "Original report rejection evidence remains unchanged. This profile does not admit original contracts.",
+    }
+    return derived, record
+
+
 def setup(args, root):
     pins = json.loads(PINS.read_text())
     identities = {
@@ -178,6 +274,8 @@ def setup(args, root):
         return completed.stdout
 
     ref, canonical_source = pinned_local_sources(args, state, nix, pins, identities, command, environment)
+    corrected_source, contract_profile = derive_contract_source(
+        state, nix, pins, canonical_source, command)
     expr = """let
       upstream = builtins.getFlake %s;
       pkgs = import (builtins.getFlake %s).outPath {};
@@ -190,6 +288,7 @@ def setup(args, root):
       { name = "shell"; path = pkgs.bash; }
       { name = "busybox"; path = pkgs.pkgsStatic.busybox; }
       { name = "coreutils"; path = pkgs.coreutils; }
+      { name = "bintools"; path = pkgs.stdenv.cc.bintools; }
       { name = "tar"; path = pkgs.gnutar; }
       { name = "linker"; path = pkgs.stdenv.cc; }
       { name = "bwrap"; path = pkgs.bubblewrap; }
@@ -208,9 +307,13 @@ def setup(args, root):
         raise RuntimeError("Mantle setup failed for " + ref + ". See " + str(state / "commands.json")
                            + ". Check access to pinned sources: " + sources) from error
     tools_root = Path(output.strip()).resolve()
-    source = (tools_root / "source").resolve()
-    if canonical_source is not None:
-        source = canonical_source
+    source = canonical_source
+    contract_profile["tools_source"] = {
+        "flake_reference": ref, "flake_source": str((tools_root / "source").resolve()),
+        "recipe_source": str(source), "revision": pins["revision"],
+        "nar_hash": pins["source_nar_hash"],
+        "flake_source_nar_hash": nar_hash(nix, (tools_root / "source").resolve(), command),
+    }
     tools = {
         "mantle": str((tools_root / "mantle/bin/mantle").resolve()),
         "mantle-nickel": str((tools_root / "nickel/bin/nickel").resolve()),
@@ -221,6 +324,7 @@ def setup(args, root):
         "mantle-coreutils": str((tools_root / "coreutils").resolve()),
         "mantle-tar": str((tools_root / "tar/bin/tar").resolve()),
         "mantle-linker": str(tools_root.joinpath("linker").resolve() / "bin/cc"),
+        "mantle-ld": str(tools_root.joinpath("bintools").resolve() / "bin/ld"),
         "mantle-bwrap": str((tools_root / "bwrap/bin/bwrap").resolve()),
         "mantle-fusermount3": str((tools_root / "fuse/bin/fusermount3").resolve()),
         "mantle-nix": str((tools_root / "nix/bin/nix").resolve()),
@@ -230,19 +334,45 @@ def setup(args, root):
     for name in ["mantle", "mantle-nickel", "mantle-bwrap"]:
         versions[name] = command([tools[name], "--version"]).strip()
     identities.update(versions)
-    identities["mantle-source-nar"] = command([
-        nix, "--extra-experimental-features", "nix-command flakes",
-        "hash", "path", "--sri", "--type", "sha256", source,
-    ]).strip()
+    runtime_paths = dict(tools)
+    runtime_paths.update({
+        "compiler-" + name: str(compiler / "bin" / name)
+        for name in ["rustc", "cargo", "rustdoc"]
+    })
+    contract_profile["runtime_tools"] = {
+        name: {"path": path, **({"nar_hash": nar_hash(nix, path, command)}
+                                if Path(path).is_dir() else {"sha256": sha256_file(path)})}
+        for name, path in sorted(runtime_paths.items())
+    }
+    contract_profile["runtime_tools"]["mantle-nickel"].update(
+        revision=pins["nickel_revision"], version=versions["mantle-nickel"])
+    contract_profile["runtime_tools"]["mantle"].update(
+        revision=pins["revision"], version=versions["mantle"])
+    profile_path = state / "report-contract-profile.json"
+    contract_profile["profile_path"] = str(profile_path)
+    profile_path.write_text(json.dumps(contract_profile, indent=2) + "\n")
+    controls = json.loads(command([
+        tools["mantle-python"], tools["mantle-driver"], "contract-controls",
+        corrected_source, tools["mantle-nickel"], state / "contract-controls",
+    ]))
+    contract_profile["controls"] = controls
+    profile_path.write_text(json.dumps(contract_profile, indent=2) + "\n")
+    tools["mantle-contract-profile"] = str(profile_path)
+    identities["mantle-report-contract-profile"] = contract_profile["id"]
+    identities["mantle-report-contract-profile-sha256"] = sha256_file(profile_path)
+    identities["mantle-report-contract-provenance"] = json.dumps(contract_profile, sort_keys=True)
+    identities["mantle-contract-source-nar"] = contract_profile["corrected"]["nar_hash"]
+    identities["mantle-contract-patch-sha256"] = contract_profile["patch"]["sha256"]
     identities["mantle-compiler-under-test"] = str(compiler)
     identities["mantle-bootstrap-policy"] = "upstream locked flake, package checks disabled during tool setup"
     (state / "versions.json").write_text(json.dumps(identities, indent=2) + "\n")
-    return {"sources": {"mantle": str(source)}, "tools": tools, "identities": identities}
+    return {"sources": {"mantle": str(source), "mantle-contract-profile": str(corrected_source)},
+            "tools": tools, "identities": identities}
 
 
-def load(path):
+def load(path, max_bytes=8 * 1024 * 1024):
     path = Path(path)
-    if path.stat().st_size > 8 * 1024 * 1024:
+    if max_bytes is not None and path.stat().st_size > max_bytes:
         raise ValueError("Mantle JSON exceeds 8 MiB")
     def unique(pairs):
         result = {}
@@ -260,6 +390,230 @@ def sha256_file(path):
         for block in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def nickel_expression(contract, report):
+    paths = [str(Path(path).resolve()) for path in [contract, report]]
+    if any("%{" in path for path in paths):
+        raise ValueError("A Mantle contract path contains Nickel interpolation")
+    return "let Report = import %s in (import %s) | Report\n" % tuple(
+        json.dumps(path) for path in paths)
+
+
+def contract_controls(source, nickel, destination):
+    import jsonschema
+    source, destination = Path(source).resolve(), Path(destination).resolve()
+    destination.mkdir(parents=True, exist_ok=True)
+    pins = load(PINS)
+    profile = pins["report_contract_profile"]
+    records = []
+    manifest = destination / "commands.json"
+
+    def execute(report, case_id, artifact, positive, origin, suite, expected_path=None):
+        directory = destination / suite / str(len(records))
+        directory.mkdir(parents=True, exist_ok=True)
+        artifact_path = directory / "report.json"
+        artifact_path.write_text(json.dumps(artifact, ensure_ascii=False) + "\n")
+        expression = directory / "admission.ncl"
+        contract = source / ("schemas/machine-contracts/" + report + ".contract.ncl")
+        expression.write_text(nickel_expression(contract, artifact_path))
+        argv = [str(nickel), "export", "--format", "json", str(expression)]
+        record = {"report": report, "id": case_id, "positive": positive, "origin": origin,
+                  "suite": suite, "fixture_declared_path": expected_path, "argv": argv,
+                  "expected_path": expected_path if suite == "corrected-profile-control" else None,
+                  "claim": ("focused corrected-profile rejection" if suite == "corrected-profile-control"
+                            else "positive admission" if positive
+                            else "upstream fixture rejection only; no named-invariant claim"),
+                  "artifact": str(artifact_path), "artifact_sha256": sha256_file(artifact_path),
+                  "expression": str(expression), "expression_sha256": sha256_file(expression)}
+        records.append(record)
+        record.update(status=None, stdout="", stderr="", matched=False)
+        try:
+            completed = subprocess.run(argv, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            record.update(status=completed.returncode, stdout=completed.stdout, stderr=completed.stderr)
+            if positive:
+                matched = completed.returncode == 0 and json.loads(completed.stdout) == artifact
+            else:
+                # Import, syntax, process, and tool failures do not establish contract rejection.
+                matched = (completed.returncode == 1
+                           and completed.stderr.startswith("error: contract broken by a value"))
+            record["matched"] = matched
+        except OSError as error:
+            record["prerequisite_error"] = str(error)
+            raise ValueError("The Mantle Nickel control prerequisite failed") from error
+        finally:
+            manifest.write_text(json.dumps(records, indent=2) + "\n")
+        if not matched:
+            raise ValueError("Mantle Nickel control failed: " + report + "/" + case_id)
+
+    for report in profile["controlled_reports"]:
+        schema = load(source / ("schemas/machine-contracts/" + report + ".schema.json"))
+        jsonschema.Draft202012Validator.check_schema(schema)
+        validator = jsonschema.Draft202012Validator(schema)
+        positives = profile["positive_fixtures"][report]
+        if not positives:
+            raise ValueError("Mantle contract controls lack a positive fixture")
+        for path in positives:
+            artifact = load(source / path)
+            validator.validate(artifact)
+            execute(report, path, artifact, True, path, "corrected-profile-positive")
+        path = "schemas/machine-contracts/fixtures/" + report + ".negatives.json"
+        negatives = load(source / path)["cases"]
+        ids = [case["id"] for case in negatives]
+        if not ids or len(ids) != len(set(ids)):
+            raise ValueError("Mantle rejection controls are absent or repeated")
+        for case in negatives:
+            execute(report, case["id"], case["artifact"], False, path,
+                    "upstream-fixture-rejection", case["expected_path"])
+    import copy
+    recipe_path = profile["compact_negative_fixtures"]
+    recipes = load(source / recipe_path)["cases"]
+    for case in recipes:
+        report = case["report"]
+        if report not in profile["controlled_reports"]:
+            raise ValueError("A Mantle compact fixture names an unsupported report")
+        artifact = load(source / profile["positive_fixtures"][report][0])
+        if case["op"] == "set":
+            value = copy.deepcopy(case["value"])
+        elif case["op"] == "repeat":
+            value = [copy.deepcopy(case["value"]) for _ in range(case["count"])]
+        else:
+            raise ValueError("A Mantle compact fixture has an unsupported operation")
+        if case["path"] == "":
+            artifact = value
+        else:
+            segments = case["path"].split("/")[1:]
+            if not case["path"].startswith("/"):
+                raise ValueError("A Mantle compact fixture lacks a JSON pointer")
+            segments = [segment.replace("~1", "/").replace("~0", "~") for segment in segments]
+            parent = artifact
+            for segment in segments[:-1]:
+                parent = parent[int(segment)] if isinstance(parent, list) else parent[segment]
+            key = int(segments[-1]) if isinstance(parent, list) else segments[-1]
+            parent[key] = value
+        execute(report, case["id"], artifact, False, recipe_path,
+                "corrected-profile-control", case["expected_path"])
+    return {"id": profile["id"], "success": True, "manifest": str(manifest),
+            "manifest_sha256": sha256_file(manifest),
+            "positive_count": sum(record["positive"] for record in records),
+            "upstream_fixture_rejection_count": sum(
+                record["suite"] == "upstream-fixture-rejection" for record in records),
+            "focused_rejection_count": sum(
+                record["suite"] == "corrected-profile-control" for record in records)}
+
+
+def check_profile(original, corrected, profile_path, runtime_paths_json, evidence):
+    pins = load(PINS)
+    expected = pins["report_contract_profile"]
+    profile = load(profile_path)
+    if (profile["id"] != expected["id"] or profile["schema"] != 1
+            or profile["original"]["revision"] != pins["revision"]
+            or profile["original"]["nar_hash"] != pins["source_nar_hash"]
+            or profile["patch"]["sha256"] != expected["patch_sha256"]):
+        raise ValueError("Mantle report admission needs its explicit corrected profile")
+    if (Path(original).resolve() != Path(profile["original"]["source"])
+            or Path(corrected).resolve() != Path(profile["corrected"]["source"])
+            or Path(original).resolve() == Path(corrected).resolve()):
+        raise ValueError("Mantle recipe and corrected contract source identities differ")
+    if sha256_file(profile["patch"]["path"]) != expected["patch_sha256"]:
+        raise ValueError("The Mantle report patch identity differs")
+    runtime_paths = json.loads(runtime_paths_json)
+    recorded_tools = profile["runtime_tools"]
+    if (recorded_tools["mantle-nickel"]["revision"] != pins["nickel_revision"]
+            or recorded_tools["mantle"]["revision"] != pins["revision"]):
+        raise ValueError("The Mantle runtime tool revision declaration differs")
+    if set(runtime_paths) != set(recorded_tools) or profile_path != profile["profile_path"]:
+        raise ValueError("The Mantle runtime tool declaration differs")
+    for name, identity in recorded_tools.items():
+        path = runtime_paths[name]
+        if path != identity["path"]:
+            raise ValueError("The Mantle raw runtime invocation path differs: " + name)
+        if "sha256" in identity and sha256_file(path) != identity["sha256"]:
+            raise ValueError("The Mantle runtime executable digest differs: " + name)
+    if (runtime_paths["mantle-driver"] != __file__
+            or runtime_paths["mantle-python"] != sys.executable):
+        raise ValueError("The executing Mantle admission driver or interpreter differs")
+    nix = runtime_paths["mantle-nix"]
+    for kind, source in [("original", original), ("corrected", corrected)]:
+        if source_hashes(source, pins, allow_missing=kind == "original") != profile[kind]["sha256"]:
+            raise ValueError("The Mantle " + kind + " contract artifact identities differ")
+    evidence = Path(evidence)
+    records = []
+
+    def command(argv):
+        argv = [str(value) for value in argv]
+        completed = subprocess.run(argv, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        records.append({"argv": argv, "status": completed.returncode,
+                        "stdout": completed.stdout, "stderr": completed.stderr})
+        (evidence / "contract-profile-identity-commands.json").write_text(json.dumps(records, indent=2) + "\n")
+        if completed.returncode:
+            raise ValueError("Mantle contract source identity prerequisite failed")
+        return completed.stdout
+    for name, identity in recorded_tools.items():
+        if "nar_hash" in identity and nar_hash(nix, runtime_paths[name], command) != identity["nar_hash"]:
+            raise ValueError("The Mantle runtime directory identity differs: " + name)
+
+    for kind, source in [("original", original), ("corrected", corrected)]:
+        if nar_hash(nix, source, command) != profile[kind]["nar_hash"]:
+            raise ValueError("The Mantle " + kind + " source NAR identity differs")
+    controls = profile["controls"]
+    manifest = Path(controls["manifest"])
+    if (controls["id"] != expected["id"] or controls["success"] is not True
+            or controls["positive_count"] < len(expected["controlled_reports"])
+            or controls["focused_rejection_count"] < len(expected["controlled_reports"])
+            or sha256_file(manifest) != controls["manifest_sha256"]):
+        raise ValueError("Mantle lacks successful corrected Nickel contract controls")
+    expected_cases = set()
+    for report in expected["controlled_reports"]:
+        expected_cases.update((report, path, "corrected-profile-positive")
+                              for path in expected["positive_fixtures"][report])
+        path = Path(corrected) / ("schemas/machine-contracts/fixtures/" + report + ".negatives.json")
+        expected_cases.update((report, case["id"], "upstream-fixture-rejection")
+                              for case in load(path)["cases"])
+    expected_cases.update((case["report"], case["id"], "corrected-profile-control")
+                          for case in load(Path(corrected) / expected["compact_negative_fixtures"])["cases"])
+    control_records = load(manifest, max_bytes=None)
+    observed_cases = {(record["report"], record["id"], record["suite"]) for record in control_records}
+    if observed_cases != expected_cases or len(control_records) != len(expected_cases):
+        raise ValueError("The Mantle Nickel controls do not cover every declared fixture")
+    for record in control_records:
+        if record["positive"] != (record["suite"] == "corrected-profile-positive"):
+            raise ValueError("A Mantle control has a different evidence classification")
+        matched = (record["status"] == 0 if record["positive"] else
+                   record["status"] == 1
+                   and record["stderr"].startswith("error: contract broken by a value"))
+        if not matched or record["matched"] is not True:
+            raise ValueError("A Mantle Nickel control lacks its expected admission result")
+        for name in ["artifact", "expression"]:
+            if sha256_file(record[name]) != record[name + "_sha256"]:
+                raise ValueError("A retained Mantle Nickel control input identity differs")
+    shutil.copytree(manifest.parent, evidence / "contract-controls", dirs_exist_ok=True)
+    (evidence / "report-contract-profile.json").write_text(json.dumps(profile, indent=2) + "\n")
+    return profile
+
+
+def schema_admit(source, schema_name, report_path, profile_path):
+    import jsonschema
+    profile = load(profile_path)
+    pins = load(PINS)
+    if (profile["id"] != pins["report_contract_profile"]["id"]
+            or profile["original"]["revision"] != pins["revision"]
+            or profile["original"]["nar_hash"] != pins["source_nar_hash"]
+            or profile["patch"]["sha256"] != pins["report_contract_profile"]["patch_sha256"]
+            or profile["controls"]["success"] is not True
+            or Path(source).resolve() == Path(profile["original"]["source"])
+            or Path(source).resolve() != Path(profile["corrected"]["source"])
+            or schema_name not in pins["report_contract_profile"]["reports"]):
+        raise ValueError("Mantle JSON Schema admission lacks its corrected profile")
+    relative = "schemas/machine-contracts/" + schema_name + ".schema.json"
+    schema_path = Path(source) / relative
+    if sha256_file(schema_path) != profile["corrected"]["sha256"][relative]:
+        raise ValueError("The corrected Mantle JSON Schema identity differs")
+    schema = load(schema_path)
+    jsonschema.Draft202012Validator.check_schema(schema)
+    jsonschema.Draft202012Validator(schema).validate(load(report_path))
+    return {"profile": profile, "report_sha256": sha256_file(report_path), "schema": relative,
+            "schema_sha256": sha256_file(schema_path)}
 
 
 def archive(source, vendor, destination):
@@ -460,11 +814,9 @@ def admit_interchange(directory, root, report, success):
     return {"request": request, "observation": observed}
 
 
-def admit(source, report_path, interchange, expected_file, state, store, success):
-    import jsonschema
+def admit(source, profile_path, report_path, interchange, expected_file, state, store, success):
+    schema_admit(source, "build-json-report", report_path, profile_path)
     report = load(report_path)
-    schema = load(Path(source) / "schemas/machine-contracts/build-json-report.schema.json")
-    jsonschema.Draft202012Validator(schema).validate(report)
     if report["file"] != expected_file or report["state_dir"] != state or report["output_dir"] != store or report["store_dir"] != "/nix/store":
         raise ValueError("Mantle report names another request")
     outcomes = report["outcomes"]
@@ -526,10 +878,13 @@ def admit(source, report_path, interchange, expected_file, state, store, success
                       "interchange": binding}))
 
 
-def contract_tests(source):
-    import jsonschema
+def contract_tests(source, profile_path, nickel, destination):
     import unittest
     source = Path(source)
+    profile = load(profile_path)
+    if (profile["id"] != load(PINS)["report_contract_profile"]["id"]
+            or source.resolve() != Path(profile["corrected"]["source"])):
+        raise ValueError("Mantle contract tests need the explicit corrected source profile")
 
     class ContractTests(unittest.TestCase):
         def test_upstream_request_identity(self):
@@ -540,17 +895,8 @@ def contract_tests(source):
             self.assertNotEqual(request_identity(request), request["identity"])
 
         def test_native_report_compatibility(self):
-            schema = load(source / "schemas/machine-contracts/build-json-report.schema.json")
-            report = load(source / "schemas/machine-contracts/fixtures/build-json-report.valid.json")
-            validator = jsonschema.Draft202012Validator(schema)
-            validator.validate(report)
-            for changed in [
-                dict(report, schema="crunch-build-report-v2"),
-                dict(report, unrecognized=True),
-                {key: value for key, value in report.items() if key != "counts"},
-            ]:
-                with self.assertRaises(jsonschema.ValidationError):
-                    validator.validate(changed)
+            controls = contract_controls(source, nickel, destination)
+            self.assertTrue(controls["success"])
 
         def test_duplicate_json_fields(self):
             with tempfile.TemporaryDirectory() as directory:
@@ -577,7 +923,13 @@ if __name__ == "__main__":
         archive(*sys.argv[2:])
     elif sys.argv[1] == "admit":
         admit(*sys.argv[2:-1], success=sys.argv[-1] == "success")
+    elif sys.argv[1] == "contract-controls":
+        print(json.dumps(contract_controls(*sys.argv[2:])))
+    elif sys.argv[1] == "check-profile":
+        print(json.dumps(check_profile(*sys.argv[2:])))
+    elif sys.argv[1] == "schema-admit":
+        print(json.dumps(schema_admit(*sys.argv[2:])))
     elif sys.argv[1] == "contract-tests":
-        contract_tests(sys.argv[2])
+        contract_tests(*sys.argv[2:])
     else:
         raise SystemExit("Use the central build-system setup command")

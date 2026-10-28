@@ -849,7 +849,15 @@ fn copy_snapshot(session: &Session, source: &Path, destination: &Path) -> Result
             output.write_all(&buffer[..count])?;
             session.check_storage()?;
         }
-        fs::set_permissions(&target, input.metadata()?.permissions())?;
+        let mut permissions = input.metadata()?.permissions();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            permissions.set_mode(permissions.mode() | 0o200);
+        }
+        #[cfg(not(unix))]
+        permissions.set_readonly(false);
+        fs::set_permissions(&target, permissions)?;
     }
     Ok(())
 }
@@ -1149,18 +1157,73 @@ mod tests {
         assert_eq!(original.blake3, project.source.identity());
         assert_eq!(original.cargo_lock_blake3, project.cargo_lock_blake3);
         let directory = tempfile::tempdir().unwrap();
+        let session = CommonOptions {
+            out: directory.path().join("session"),
+            toolchain: "unused".into(),
+            timeout_ms: 1000,
+            max_storage_mib: 16,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()
+        .unwrap();
+        let edit = project.dependency_edit.as_ref().unwrap();
+        let source = session.root.join("source");
         for relative in source_files(&root).unwrap() {
-            let path = directory.path().join(&relative);
+            let path = source.join(&relative);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::copy(root.join(relative), path).unwrap();
         }
-        apply_edit(directory.path(), project.dependency_edit.as_ref().unwrap()).unwrap();
-        let edited = inspect_snapshot(directory.path(), project, "dependency-edit").unwrap();
-        assert_ne!(original.blake3, edited.blake3);
-        assert_eq!(original.cargo_lock_blake3, edited.cargo_lock_blake3);
-        assert_eq!(original.files.len(), edited.files.len());
+        #[cfg(unix)]
+        for relative in source_files(&source).unwrap() {
+            use std::os::unix::fs::PermissionsExt;
+            let path = source.join(&relative);
+            let mut permissions = fs::metadata(&path).unwrap().permissions();
+            let mode = permissions.mode() & !0o222;
+            permissions.set_mode(if relative == edit.path {
+                mode | 0o111
+            } else {
+                mode
+            });
+            fs::set_permissions(path, permissions).unwrap();
+        }
+        let frozen = inspect_snapshot(&source, project, "frozen").unwrap();
+        let target = session.root.join("edited");
+        copy_snapshot(&session, &source, &target).unwrap();
+        let copied = inspect_snapshot(&target, project, "copy").unwrap();
+        assert_eq!(frozen.blake3, copied.blake3);
+        apply_edit(&target, edit).unwrap();
+        let edited = inspect_snapshot(&target, project, "dependency-edit").unwrap();
+        assert_ne!(frozen.blake3, edited.blake3);
+        assert_eq!(frozen.cargo_lock_blake3, edited.cargo_lock_blake3);
+        assert_eq!(frozen.files.len(), edited.files.len());
+        assert!(
+            frozen
+                .files
+                .iter()
+                .zip(&edited.files)
+                .all(|(before, after)| before.executable == after.executable)
+        );
         assert_eq!(
-            original
+            frozen.blake3,
+            inspect_snapshot(&source, project, "after-edit")
+                .unwrap()
+                .blake3
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(
+                fs::metadata(source.join(&edit.path))
+                    .unwrap()
+                    .permissions()
+                    .mode()
+                    & 0o222,
+                0
+            );
+        }
+        assert_eq!(
+            frozen
                 .files
                 .iter()
                 .zip(&edited.files)

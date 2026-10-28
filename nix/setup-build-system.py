@@ -109,7 +109,7 @@ def main():
             "buck-bazel-runtime-env", "buck-bazel-shell", "buck-bazel-cc",
             "buck-bazel-python", "rustup", "buck-bazel-c-compiler", "buck-bazel-cxx",
             "buck-bazel-linker", "buck-bazel-archiver", "buck-bazel-cxx-utilities",
-            "buck-bazel-llvm-link", "buck-bazel-lld",
+            "buck-bazel-llvm-link", "buck-bazel-lld", "buck-bazel-cc-linker",
         ]:
             if name in record["tools"]:
                 directory = str(Path(record["tools"][name]).parent)
