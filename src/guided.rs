@@ -184,7 +184,9 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             manifest: &manifest,
             metric: "executed cranelift-codegen source region entries",
             settings: &settings,
-            compiler: cranelift_codegen::VERSION,
+            compiler: compiler_lab::coverage_map::source_package_version(
+                cranelift_codegen::VERSION,
+            ),
             host_os: std::env::consts::OS,
             host_arch: std::env::consts::ARCH,
         },

@@ -317,10 +317,14 @@ impl InstrumentedCompiler {
             );
             let inputs = InputIdentity::capture(&manifest, &out, &directory, budget, false)?;
             preparation.input_scan_ns = elapsed_ns(scan_start);
+            let marker = format!(
+                "/cranelift-codegen-{}/",
+                compiler_lab::coverage_map::source_package_version(cranelift_codegen::VERSION)
+            );
             let lookup_start = Instant::now();
             let cache = BuildCache::open(&directory, &inputs.key, cache_settings)?;
             let mut report = cache.report();
-            let cached = cache.lookup(&out, budget, &mut report)?;
+            let cached = cache.lookup(&out, budget, &mut report, &marker)?;
             preparation.lookup_ns = elapsed_ns(lookup_start);
             if let Some(cached) = cached {
                 preparation.install_ns = cached.install_ns;
@@ -401,7 +405,6 @@ impl InstrumentedCompiler {
             budget.check()?;
             preparation.install_ns = elapsed_ns(install_start);
             let mapping_start = Instant::now();
-            let marker = format!("/cranelift-codegen-{}/", cranelift_codegen::VERSION);
             let mapping = CoverageMap::from_binary(&binary, &marker)?;
             ensure!(
                 mapping.binary_hash() == file_hash(&binary)?,
@@ -624,9 +627,13 @@ mod tests {
         )
         .unwrap();
         let mut report = cache.report();
+        let marker = format!(
+            "/cranelift-codegen-{}/",
+            compiler_lab::coverage_map::source_package_version(cranelift_codegen::VERSION)
+        );
         assert!(
             cache
-                .lookup(&corrupt_map_out, &corrupt_map_budget, &mut report)
+                .lookup(&corrupt_map_out, &corrupt_map_budget, &mut report, &marker)
                 .unwrap()
                 .is_none()
         );

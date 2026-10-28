@@ -1200,8 +1200,9 @@ impl BuildCache {
         out: &Path,
         budget: &StorageBudget,
         report: &mut CacheReport,
+        filter: &str,
     ) -> Result<Option<CachedBuild>> {
-        self.lookup_observed(out, budget, report, &NoProbe)
+        self.lookup_observed(out, budget, report, &NoProbe, filter)
     }
 
     pub(crate) fn lookup_observed<P: CacheProbe>(
@@ -1210,6 +1211,7 @@ impl BuildCache {
         budget: &StorageBudget,
         report: &mut CacheReport,
         probe: &P,
+        filter: &str,
     ) -> Result<Option<CachedBuild>> {
         let _global = Lock::acquire_observed(
             &self.root.join("global.lock"),
@@ -1235,6 +1237,21 @@ impl BuildCache {
                 return Ok(None);
             }
         };
+        // The filter is part of the reused artifact identity. A mapping from a
+        // different filter cannot answer this source set.
+        if mapping.filename_filter() != filter {
+            report.status = "corrupt".to_owned();
+            report.corruption = Some(format!(
+                "Cache mapping filter {} does not match {filter}",
+                mapping.filename_filter()
+            ));
+            if owned_entry(&directory) {
+                remove_owned_tree(&self.root, &directory)?;
+            } else {
+                report.publication = "unowned_entry_skipped".to_owned();
+            }
+            return Ok(None);
+        }
         probe.observe(CacheEvent::CopyValidated, &directory)?;
         let install_start = Instant::now();
         let binary = out.join(format!(
@@ -1479,13 +1496,15 @@ impl BuildCache {
 }
 
 // These synthetic inputs test the real cache protocol, not compiler output.
+const FIXTURE_FILTER: &str = "native-cache-fixture";
+
 fn protocol_fixture(out: &Path) -> Result<(PathBuf, PathBuf)> {
     fs::create_dir_all(out)?;
     let binary = out.join(BINARY);
     fs::write(&binary, b"#!/bin/sh\nexit 0\n")?;
     fs::set_permissions(&binary, fs::Permissions::from_mode(0o700))?;
     let binary_hash = file_hash(&binary)?;
-    let include = "native-cache-fixture";
+    let include = FIXTURE_FILTER;
     #[derive(Serialize)]
     struct Function {
         name: u64,
@@ -1574,7 +1593,7 @@ pub(crate) fn run_protocol_actor(
             if matches!(request.role, NativeActorRole::Recover) {
                 ensure!(
                     cache
-                        .lookup_observed(directory, &budget, &mut report, &gate)?
+                        .lookup_observed(directory, &budget, &mut report, &gate, FIXTURE_FILTER)?
                         .is_none(),
                     "Recovery observed an unpublished entry"
                 );
@@ -1593,7 +1612,7 @@ pub(crate) fn run_protocol_actor(
         }
         NativeActorRole::Copy => {
             let copied = cache
-                .lookup_observed(directory, &budget, &mut report, &gate)?
+                .lookup_observed(directory, &budget, &mut report, &gate, FIXTURE_FILTER)?
                 .context("The native reader did not obtain the sealed entry")?;
             copied.mapping.verify_binary(&copied.binary)?;
             let binary_hash = file_hash(&copied.binary)?;
@@ -1606,7 +1625,7 @@ pub(crate) fn run_protocol_actor(
         NativeActorRole::Evict => {
             ensure!(
                 cache
-                    .lookup_observed(directory, &budget, &mut report, &gate)?
+                    .lookup_observed(directory, &budget, &mut report, &gate, FIXTURE_FILTER)?
                     .is_none(),
                 "The eviction actor obtained an unexpected entry"
             );
@@ -1748,7 +1767,12 @@ mod tests {
         )
         .unwrap();
         let mut report = cache.report();
-        assert!(cache.lookup(&out, &budget, &mut report).unwrap().is_none());
+        assert!(
+            cache
+                .lookup(&out, &budget, &mut report, FIXTURE_FILTER)
+                .unwrap()
+                .is_none()
+        );
         assert_eq!(report.status, "corrupt");
         assert!(!entry.exists());
         assert!(!out.join(BINARY).exists());
@@ -1756,7 +1780,7 @@ mod tests {
         let mut linked_report = cache.report();
         assert!(
             cache
-                .lookup(&out, &budget, &mut linked_report)
+                .lookup(&out, &budget, &mut linked_report, FIXTURE_FILTER)
                 .unwrap()
                 .is_none()
         );
@@ -1873,7 +1897,7 @@ mod tests {
         )
         .unwrap();
         let copied = cache
-            .lookup(&out, &budget, &mut cache.report())
+            .lookup(&out, &budget, &mut cache.report(), FIXTURE_FILTER)
             .unwrap()
             .unwrap();
         copied.mapping.verify_binary(&copied.binary).unwrap();
@@ -1881,6 +1905,41 @@ mod tests {
             file_hash(&copied.binary).unwrap(),
             copied.mapping.binary_hash()
         );
+    }
+
+    #[test]
+    fn a_mapping_filter_mismatch_removes_the_entry_without_an_install() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path().join("cache");
+        fs::create_dir(&root).unwrap();
+        let source = temporary.path().join("fixture");
+        let (binary, mapping) = protocol_fixture(&source).unwrap();
+        let cache =
+            BuildCache::open(&root, &"a".repeat(64), &settings(&root, 1024 * 1024)).unwrap();
+        cache
+            .publish(&source, &binary, &mapping, &mut cache.report())
+            .unwrap();
+        let out = temporary.path().join("copy");
+        fs::create_dir(&out).unwrap();
+        let budget = StorageBudget::new(
+            &out,
+            StorageLimits {
+                max_bytes: 1024 * 1024,
+                min_free_bytes: 0,
+            },
+        )
+        .unwrap();
+        let mut report = cache.report();
+        assert!(
+            cache
+                .lookup(&out, &budget, &mut report, "/cranelift-codegen-0.137.0/")
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(report.status, "corrupt");
+        assert!(report.corruption.unwrap().contains("does not match"));
+        assert!(!root.join("entries").join("a".repeat(64)).exists());
+        assert!(!out.join(BINARY).exists());
     }
 
     #[test]
@@ -1914,14 +1973,24 @@ mod tests {
         .unwrap();
         assert!(
             cache
-                .lookup_observed(&out, &budget, &mut cache.report(), &FailAfterBinary)
+                .lookup_observed(
+                    &out,
+                    &budget,
+                    &mut cache.report(),
+                    &FailAfterBinary,
+                    FIXTURE_FILTER
+                )
                 .is_err()
         );
         assert!(fs::read_dir(&out).unwrap().next().is_none());
         assert!(root.join("entries").join("a".repeat(64)).is_dir());
         let retained = out.join(BINARY);
         fs::write(&retained, b"retained executable").unwrap();
-        assert!(cache.lookup(&out, &budget, &mut cache.report()).is_err());
+        assert!(
+            cache
+                .lookup(&out, &budget, &mut cache.report(), FIXTURE_FILTER)
+                .is_err()
+        );
         assert_eq!(fs::read(&retained).unwrap(), b"retained executable");
     }
 }

@@ -269,7 +269,10 @@ fn compare(
 }
 
 fn worker_parity(tools: &Tools, binary: &Path, root: &Path) -> Result<()> {
-    let include = format!("/cranelift-codegen-{}/", cranelift_codegen::VERSION);
+    let include = format!(
+        "/cranelift-codegen-{}/",
+        compiler_lab::coverage_map::source_package_version(cranelift_codegen::VERSION)
+    );
     for seed in [1, 17, 64, u64::MAX] {
         let evidence = root.join(format!("workers-{seed}"));
         fs::create_dir(&evidence)?;

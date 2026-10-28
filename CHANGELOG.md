@@ -54,6 +54,8 @@
 - Add optional lifecycle trace checks to captured compiler commands without trace allocation on normal calls.
 - Bind runtime traces to process results, checker sources, and executable identities. Preserve original process errors and explicit incomplete traces.
 - Add bounded concurrent build-cache checks for publication, protected copies, eviction, interruption, and recovery.
+- Keep a dependency checkout's Git revision out of the guided source filter. Reject cache reuse for a preserved mapping with a different filter.
+- Record a bounded coverage-guided Linux campaign on aspen1 with fixed seeds, explicit storage limits, and retained evidence.
 - Connect checked model schedules to real cache operations through synchronized native actors.
 - Separate model replay from native reproduction and retain invalid-model controls with exact artifact identities.
 - Remove partial cache copies through anchored file deletion. Preserve existing run artifacts and sealed cache entries.

@@ -1975,6 +1975,8 @@ Failed cases remain under `failures/` and never enter the retained corpus. Suppo
 
 The metric counts executed, non-gap source region entries by filename, line, and column. It does not count branch edges or ISLE rules. Guided selection currently covers native Cranelift compilation of the existing bounded integer case language.
 
+The recorded compiler identity and the source filter use the cranelift-codegen package version. A dependency checkout that is a Git repository adds its revision to `VERSION`. LLVM names source files after the package directory, so the command removes such a revision before it filters files. Cache reuse also rejects a preserved mapping that has a different filter.
+
 ### Fast source coverage
 
 The controller decodes coverage mappings once per binary. It stores a checksum-protected cache under `instrumentation/`, with the binary BLAKE3 hash and profile version in its filename. Dense region IDs and bitsets control case selection.
@@ -2030,6 +2032,22 @@ Cold and warm runs used the same key and executable hash. The larger run retaine
 | Source-entry evaluation | 2.0 s |
 
 JSON did not dominate the measured run, so the protocol remains unchanged. Replay includes these costs and child process overhead. Input scans, cache checks, reporting, and other command work also contribute to total time.
+
+A bounded Linux campaign ran on `aspen1` with 32 vCPU from source `6a84af5`. It used seed `1`, 24-step cases, a 10 s process timeout, 128 reduction evaluations, 4096 MiB run storage, and 1024 MiB minimum free space.
+
+| Result | Value |
+| --- | ---: |
+| Completed cases | 128 of 128 |
+| Passing cases | 128 |
+| Failed cases and coverage failures | 0 |
+| Retained corpus cases | 3 |
+| Baseline source entries | 11,390 |
+| Covered source entries | 11,583 |
+| Campaign wall time | 64.9 s |
+| Cold instrumentation build | 33.8 s |
+| Recorded storage use | 122.9 MB |
+
+The command published the instrumented build to the shared cache. Evidence remains in `runs/aspen-guided-6a84af5/` and under `/var/tmp/compiler-lab-guided-6a84af5/source/runs/guided-6a84af5/` on `aspen1`.
 
 
 ### Measured feedback cost

@@ -179,7 +179,28 @@ impl HitSet {
     }
 }
 
+/// Return the package version part of a cranelift-codegen version string.
+///
+/// cranelift-codegen appends the Git revision of its dependency checkout to
+/// `VERSION`. LLVM source paths use the package directory name. That name has
+/// the package version only, so a Git revision in the filter finds no sources.
+pub fn source_package_version(version: &str) -> &str {
+    match version.rsplit_once('-') {
+        Some((package, revision))
+            if revision.len() == 9 && revision.bytes().all(|byte| byte.is_ascii_hexdigit()) =>
+        {
+            package
+        }
+        _ => version,
+    }
+}
+
 impl CoverageMap {
+    /// Return the filename filter that this mapping used.
+    pub fn filename_filter(&self) -> &str {
+        &self.include
+    }
+
     pub fn from_binary(binary: &Path, include: &str) -> Result<Self> {
         ensure!(!include.is_empty(), "Coverage filename filter is empty");
         let bytes = fs::read(binary)
@@ -1496,6 +1517,14 @@ fn plan_entries_with(
 mod tests {
     use super::*;
     use crate::coverage_runtime::FunctionCounters;
+
+    #[test]
+    fn a_git_revision_does_not_enter_the_source_filter() {
+        assert_eq!(source_package_version("0.137.0"), "0.137.0");
+        assert_eq!(source_package_version("0.137.0-6a84af5a0"), "0.137.0");
+        assert_eq!(source_package_version("0.138.0-alpha"), "0.138.0-alpha");
+        assert_eq!(source_package_version("0.138.0-012345678"), "0.138.0");
+    }
 
     fn region(start: Location, end: Location, kind: Kind, node: usize) -> PlanRegion {
         PlanRegion {
