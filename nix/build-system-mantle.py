@@ -193,6 +193,7 @@ def setup(args, root):
       { name = "tar"; path = pkgs.gnutar; }
       { name = "linker"; path = pkgs.stdenv.cc; }
       { name = "bwrap"; path = pkgs.bubblewrap; }
+      { name = "fuse"; path = pkgs.fuse3; }
       { name = "nix"; path = pkgs.nix; }
     ]""" % (json.dumps(ref), json.dumps("github:NixOS/nixpkgs/" + pins["nixpkgs_revision"]),
               json.dumps("github:tweag/nickel/" + pins["nickel_revision"]))
@@ -221,6 +222,7 @@ def setup(args, root):
         "mantle-tar": str((tools_root / "tar/bin/tar").resolve()),
         "mantle-linker": str(tools_root.joinpath("linker").resolve() / "bin/cc"),
         "mantle-bwrap": str((tools_root / "bwrap/bin/bwrap").resolve()),
+        "mantle-fusermount3": str((tools_root / "fuse/bin/fusermount3").resolve()),
         "mantle-nix": str((tools_root / "nix/bin/nix").resolve()),
         "mantle-nix-store": str(tools_root.joinpath("nix").resolve() / "bin/nix-store"),
     }

@@ -114,6 +114,20 @@ fn cache_root(setup: &Setup, request: &BuildRequest) -> Result<PathBuf> {
         .join(key))
 }
 
+fn linux_offline_command(setup: &Setup, program: &Path) -> Result<Command> {
+    let mut command = Command::new(tool(setup, "buck-bazel-network-isolation")?);
+    command
+        .args(["--user", "--map-root-user", "--net", "--"])
+        .arg(tool(setup, "buck-bazel-python")?)
+        .args([
+            "-c",
+            "import os, subprocess, sys\nsubprocess.run([sys.argv[1], 'link', 'set', 'dev', 'lo', 'up'], check=True)\nos.execv(sys.argv[2], sys.argv[2:])",
+        ])
+        .arg(tool(setup, "buck-bazel-ip")?)
+        .arg(program);
+    Ok(command)
+}
+
 fn command(
     setup: &Setup,
     request: &BuildRequest,
@@ -121,20 +135,19 @@ fn command(
     offline: bool,
 ) -> Result<Command> {
     let mut command = if offline {
-        let isolation = tool(setup, "buck-bazel-network-isolation")?;
-        let mut command = Command::new(isolation);
         if cfg!(target_os = "linux") {
-            command.args(["--user", "--map-root-user", "--net", "--"]);
+            linux_offline_command(setup, program)?
         } else if cfg!(target_os = "macos") {
+            let mut command = Command::new(tool(setup, "buck-bazel-network-isolation")?);
             command.args([
                 "-p",
                 "(version 1)(allow default)(deny network*)(allow network* (local unix-socket))",
             ]);
+            command.arg(program);
+            command
         } else {
             bail!("Native build adapters support Linux and Darwin only");
         }
-        command.arg(program);
-        command
     } else {
         Command::new(program)
     };
@@ -800,6 +813,9 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
     } else {
         "cargo-bazel"
     });
+    if cfg!(target_os = "linux") {
+        prerequisites.push("buck-bazel-ip");
+    }
     if request.adapter == Adapter::Buck2
         && !setup
             .sources
@@ -1371,6 +1387,115 @@ fn build_bazel(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "Needs the optional build-system Python inputs"]
+    fn buck2_identity_checks_native_hashes_build_ids_and_release_binding() {
+        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("nix/build-system-buck-bazel.py");
+        let output = Command::new("python3")
+            .args(["-c", r#"
+import copy
+import importlib.util
+from pathlib import Path
+import struct
+import sys
+import tempfile
+
+spec = importlib.util.spec_from_file_location("buck_bazel", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+def rejected(function, *args):
+    try:
+        function(*args)
+    except RuntimeError:
+        return
+    raise AssertionError("Invalid identity was accepted")
+
+revision = "1" * 40
+digest = "2" * 64
+native_id = bytes(range(16))
+build_id = native_id.hex()
+verify = module.buck2_runtime_identity
+assert verify(f"buck2 {revision}\n", revision, digest) == ("source-revision", revision)
+assert verify(f"buck2 {digest} <exe-hash>\n", revision, digest) == ("exe-hash", digest)
+assert verify(f"buck2 {build_id} <build-id>\n", revision, digest, build_id) == ("build-id", build_id)
+for version in [
+    f"buck2 {'3' * 40}\n",
+    f"buck2 {'3' * 64} <exe-hash>\n",
+    f"buck2 {'3' * 32} <build-id>\n",
+    f"buck2 {digest} <unknown>\n",
+    f"other {revision}\n",
+    f"buck2 {revision}\nextra",
+]:
+    rejected(verify, version, revision, digest, build_id)
+rejected(verify, f"buck2 {build_id} <build-id>\n", revision, digest)
+
+pin = {"release": "2026-10-15", "revision": revision}
+metadata = {
+    "tag_name": pin["release"],
+    "target_commitish": revision,
+    "assets": [{"name": "buck2-host.zst", "digest": "sha256:" + digest}],
+}
+module.buck2_release_binding(metadata, pin, "buck2-host.zst", digest)
+for key, value in [("tag_name", "wrong"), ("target_commitish", "3" * 40)]:
+    changed = copy.deepcopy(metadata)
+    changed[key] = value
+    rejected(module.buck2_release_binding, changed, pin, "buck2-host.zst", digest)
+for key, value in [("name", "wrong"), ("digest", "sha256:" + "3" * 64)]:
+    changed = copy.deepcopy(metadata)
+    changed["assets"][0][key] = value
+    rejected(module.buck2_release_binding, changed, pin, "buck2-host.zst", digest)
+
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / "object"
+    for endian in ["<", ">"]:
+        for wide in [False, True]:
+            header_size = 64 if wide else 52
+            entry_size = 56 if wide else 32
+            header = bytearray(header_size)
+            header[:6] = b"\x7fELF" + bytes([2 if wide else 1, 1 if endian == "<" else 2])
+            struct.pack_into(endian + ("Q" if wide else "I"), header, 32 if wide else 28, header_size)
+            struct.pack_into(endian + "HHHH", header, 54 if wide else 42, entry_size, 1, 0, 0)
+            note = struct.pack(endian + "III", 4, len(native_id), 3) + b"GNU\0" + native_id
+            entry = bytearray(entry_size)
+            struct.pack_into(endian + "I", entry, 0, 4)
+            struct.pack_into(endian + ("Q" if wide else "I"), entry, 8 if wide else 4, header_size + entry_size)
+            struct.pack_into(endian + ("Q" if wide else "I"), entry, 32 if wide else 16, len(note))
+            image = header + entry + note
+            path.write_bytes(image)
+            assert module.native_build_id(path) == build_id
+            path.write_bytes(image[:-1])
+            rejected(module.native_build_id, path)
+    for magic, endian, header_size in [
+        (b"\xce\xfa\xed\xfe", "<", 28),
+        (b"\xcf\xfa\xed\xfe", "<", 32),
+        (b"\xfe\xed\xfa\xce", ">", 28),
+        (b"\xfe\xed\xfa\xcf", ">", 32),
+    ]:
+        header = bytearray(header_size)
+        header[:4] = magic
+        struct.pack_into(endian + "II", header, 16, 1, 24)
+        image = header + struct.pack(endian + "II", 0x1B, 24) + native_id
+        path.write_bytes(image)
+        assert module.native_build_id(path) == build_id
+        path.write_bytes(image[:-1])
+        rejected(module.native_build_id, path)
+        struct.pack_into(endian + "II", header, 16, 1, 1024 * 1024 + 1)
+        path.write_bytes(header)
+        rejected(module.native_build_id, path)
+    path.write_bytes(b"unknown")
+    rejected(module.native_build_id, path)
+"#])
+            .arg(script)
+            .output()
+            .expect("Build-system regression coverage needs Python 3");
+        assert!(
+            output.status.success(),
+            "Buck2 identity regression failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
 
     #[test]
     fn native_graph_excludes_dormant_metadata_packages() {

@@ -230,6 +230,10 @@ jobs:
             validation::build_system::reports::tests::native_stderr_stream_exceeds_capture_limit_without_data_loss \
             -- --ignored --exact --nocapture \
             2>&1 | tee runs/build-system-setup/native-stderr-regression.log
+          nix develop .#build-system --command cargo test --locked --lib \
+            validation::build_system::buck_bazel::tests::buck2_identity_checks_native_hashes_build_ids_and_release_binding \
+            -- --ignored --exact --nocapture \
+            2>&1 | tee runs/build-system-setup/buck2-identity-regression.log
       - name: Reclaim owned bootstrap intermediates
         shell: bash
         run: |
@@ -349,6 +353,9 @@ jobs:
           paths=()
           for path in runs/build-system-* \
             .tools/build-system/setup.json \
+            .tools/build-system/downloads/buck2-release.json \
+            .tools/build-system/downloads/buck2-version.stdout \
+            .tools/build-system/downloads/buck2-version.stderr \
             .tools/build-system/nix/commands.json \
             .tools/build-system/mantle/commands.json \
             .tools/build-system/mantle/versions.json \

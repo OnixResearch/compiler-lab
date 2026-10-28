@@ -13,6 +13,7 @@
 - Add optional finalized AArch64 CLIF artifact proofs with pinned HOL Light and s2n ISA tools.
 - Bind universal result, termination, ABI, and event-memory claims to exact executable bytes and an independent mathematical case specification.
 - Admit proofs only after fresh kernel checks and retained rejection controls. Keep unsupported instructions, incomplete bounds, and resource failures separate from proof acceptance.
+- Declare Bash and patch HOL build-script interpreters. Recheck retained AArch64 certificates on Linux without a sandbox bind.
 - Add an optional shadow statement-audit lane with isolated pinned SemantEq, Lean, and Mathlib.
 - Bind frozen formal references, generated obligation maps, both proof directions, module identities, axiom audits, and strict configuration.
 - Preserve existing repair acceptance. Keep incompatible toolchains and incomplete equivalence results explicit.

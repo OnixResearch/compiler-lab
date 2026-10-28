@@ -88,7 +88,8 @@ let lab_rotation_rule =
   GENL [w;k] (SYM (MP th premise));;
 
 let lab_word_rules =
-  [ARITH; MOD_MOD_REFL; WORD_XOR_0; WORD_AND_0; WORD_OR_0; WORD_ADD_0;
+  [ARITH; ADD_CLAUSES; WORD_MUL; WORD_VAL; MOD_MOD_REFL;
+   WORD_XOR_0; WORD_AND_0; WORD_OR_0; WORD_ADD_0;
    WORD_SUB_0; WORD_SUB_LZERO; lab_rotation_rule; word_jrol;
    REWRITE_RULE[DIMINDEX_64] (ISPEC `y:int64` WORD_SUBWORD_JOIN_SELF);
    REWRITE_RULE[DIMINDEX_64] (ISPEC `y:int64` WORD_ROL_ROR_GEN)];;

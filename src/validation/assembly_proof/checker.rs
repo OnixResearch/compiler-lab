@@ -15,7 +15,7 @@ in pkgs.stdenv.mkDerivation {
   dontUnpack = true;
   strictDeps = true;
   dontStrip = true;
-  nativeBuildInputs = [ pkgs.ocaml pkgs.ocamlPackages.findlib pkgs.ocamlPackages.camlp5 ];
+  nativeBuildInputs = [ pkgs.bash pkgs.ocaml pkgs.ocamlPackages.findlib pkgs.ocamlPackages.camlp5 ];
   buildInputs = [
     pkgs.ocamlPackages.findlib
     pkgs.ocamlPackages.camlp5
@@ -29,6 +29,7 @@ in pkgs.stdenv.mkDerivation {
     mkdir -p "$out/hol" "$out/model" "$out/bin" "$out/empty-home"
     tar -xzf ${hol} --strip-components=1 -C "$out/hol"
     tar -xzf ${model} --strip-components=1 -C "$out/model"
+    patchShebangs --build "$out/hol"
     make -C "$out/hol" HOLLIGHT_USE_MODULE=0
     cat > "$out/bin/kernel" <<EOF
 #!${pkgs.runtimeShell}

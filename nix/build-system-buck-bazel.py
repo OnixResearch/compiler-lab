@@ -6,8 +6,10 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
+import struct
 import sys
 import urllib.request
 
@@ -25,6 +27,131 @@ def download(url, destination, digest):
         temporary.unlink()
         raise RuntimeError(f"Pinned SHA256 mismatch for {url}: {actual}")
     temporary.replace(destination)
+
+
+def native_build_id(path):
+    """Read bounded ELF notes or a thin Mach-O LC_UUID, without loading the binary."""
+    with Path(path).open("rb") as stream:
+        length = os.fstat(stream.fileno()).st_size
+
+        def read_at(offset, size):
+            if offset < 0 or size < 0 or size > 1024 * 1024 or offset + size > length:
+                raise RuntimeError("Native object range is invalid or exceeds 1 MiB")
+            stream.seek(offset)
+            data = stream.read(size)
+            if len(data) != size:
+                raise RuntimeError("Native object is truncated")
+            return data
+
+        magic = read_at(0, 4)
+        if magic == b"\x7fELF":
+            ident = read_at(0, 16)
+            if ident[4] not in (1, 2) or ident[5] not in (1, 2):
+                raise RuntimeError("Unsupported ELF class or byte order")
+            wide = ident[4] == 2
+            endian = "<" if ident[5] == 1 else ">"
+            header = read_at(0, 64 if wide else 52)
+
+            def number(data, offset, kind):
+                return struct.unpack_from(endian + kind, data, offset)[0]
+
+            phoff = number(header, 32 if wide else 28, "Q" if wide else "I")
+            shoff = number(header, 40 if wide else 32, "Q" if wide else "I")
+            phsize, phnum, shsize, shnum = struct.unpack_from(endian + "HHHH", header, 54 if wide else 42)
+            notes = set()
+            for offset, size, count, minimum, section in [
+                (phoff, phsize, phnum, 56 if wide else 32, False),
+                (shoff, shsize, shnum, 64 if wide else 40, True),
+            ]:
+                if not count:
+                    continue
+                if size < minimum:
+                    raise RuntimeError("Native object table entry is truncated")
+                table = read_at(offset, size * count)
+                for index in range(count):
+                    entry = table[index * size:(index + 1) * size]
+                    if number(entry, 4 if section else 0, "I") != (7 if section else 4):
+                        continue
+                    start = number(entry, (24 if wide else 16) if section else (8 if wide else 4), "Q" if wide else "I")
+                    size_offset = (32 if wide else 20) if section else (32 if wide else 16)
+                    notes.add((start, number(entry, size_offset, "Q" if wide else "I")))
+            if sum(size for _, size in notes) > 1024 * 1024:
+                raise RuntimeError("Native object notes exceed 1 MiB")
+            identities = set()
+            for offset, size in notes:
+                data = read_at(offset, size)
+                cursor = 0
+                while cursor < len(data):
+                    if len(data) - cursor < 12:
+                        if any(data[cursor:]):
+                            raise RuntimeError("Native object note is truncated")
+                        break
+                    namesize, descsize, kind = struct.unpack_from(endian + "III", data, cursor)
+                    name_start = cursor + 12
+                    desc_start = name_start + ((namesize + 3) & ~3)
+                    end = desc_start + ((descsize + 3) & ~3)
+                    if end > len(data):
+                        raise RuntimeError("Native object note exceeds its bounds")
+                    if kind == 3 and data[name_start:name_start + namesize] == b"GNU\0":
+                        if not 0 < descsize <= 256:
+                            raise RuntimeError("Native object build ID has an invalid length")
+                        identities.add(data[desc_start:desc_start + descsize].hex())
+                    cursor = end
+            if len(identities) != 1:
+                raise RuntimeError("Native object needs one unambiguous GNU build ID")
+            return identities.pop()
+        formats = {
+            b"\xce\xfa\xed\xfe": ("<", 28),
+            b"\xcf\xfa\xed\xfe": ("<", 32),
+            b"\xfe\xed\xfa\xce": (">", 28),
+            b"\xfe\xed\xfa\xcf": (">", 32),
+        }
+        if magic not in formats:
+            raise RuntimeError("Native build ID needs ELF or thin Mach-O")
+        endian, header_size = formats[magic]
+        header = read_at(0, header_size)
+        count, size = struct.unpack_from(endian + "II", header, 16)
+        commands = read_at(header_size, size)
+        if count > size // 8:
+            raise RuntimeError("Native object load-command count exceeds its bounds")
+        cursor = 0
+        identities = []
+        for _ in range(count):
+            if cursor + 8 > len(commands):
+                raise RuntimeError("Native object load command is truncated")
+            kind, command_size = struct.unpack_from(endian + "II", commands, cursor)
+            if command_size < 8 or cursor + command_size > len(commands):
+                raise RuntimeError("Native object load command exceeds its bounds")
+            if kind == 0x1B:
+                if command_size != 24:
+                    raise RuntimeError("Native object UUID command has an invalid length")
+                identities.append(commands[cursor + 8:cursor + 24].hex())
+            cursor += command_size
+        if cursor != len(commands) or len(identities) != 1:
+            raise RuntimeError("Native object needs exactly one Mach-O UUID")
+        return identities[0]
+
+
+def buck2_runtime_identity(version, revision, executable_blake3, build_id=None):
+    text = version.removesuffix("\n")
+    if text == f"buck2 {revision}":
+        return "source-revision", revision
+    match = re.fullmatch(r"buck2 ([0-9a-f]+) <(exe-hash|build-id)>", text)
+    if not match:
+        raise RuntimeError("The Buck2 executable has an unsupported version form")
+    value, kind = match.groups()
+    expected = executable_blake3 if kind == "exe-hash" else build_id
+    if expected is None or value != expected:
+        raise RuntimeError(f"The Buck2 {kind} does not match the native executable")
+    return kind, value
+
+
+def buck2_release_binding(metadata, pin, asset_name, asset_digest):
+    if metadata.get("tag_name") != pin["release"] or metadata.get("target_commitish") != pin["revision"]:
+        raise RuntimeError("The Buck2 release metadata does not match the pinned source identity")
+    assets = [asset for asset in metadata.get("assets", []) if asset.get("name") == asset_name]
+    if len(assets) != 1 or assets[0].get("digest") != f"sha256:{asset_digest}":
+        raise RuntimeError("The Buck2 release asset metadata does not match its pinned SHA256")
 
 
 def setup(args, root):
@@ -57,8 +184,12 @@ def setup(args, root):
         isolation = shutil.which("unshare")
         if not isolation:
             raise RuntimeError("Offline validation needs util-linux unshare and enabled user namespaces")
+        ip = shutil.which("ip")
+        if not ip:
+            raise RuntimeError("Offline validation needs iproute2 for namespace-local loopback")
+        result["tools"]["buck-bazel-ip"] = str(Path(ip).resolve())
         result["tools"]["buck-bazel-network-isolation"] = str(Path(isolation).resolve())
-        result["identities"]["buck-bazel-network-policy"] = "unshare --user --map-root-user --net"
+        result["identities"]["buck-bazel-network-policy"] = "unshare --user --map-root-user --net, loopback only"
     elif platform.system() == "Darwin":
         isolation = Path("/usr/bin/sandbox-exec")
         if not isolation.is_file():
@@ -72,22 +203,53 @@ def setup(args, root):
     if "buck2" in selected:
         zstd = shutil.which("zstd")
         git = shutil.which("git")
-        if not zstd or not git:
-            raise RuntimeError("Buck2 setup needs zstd and git")
+        b3sum = shutil.which("b3sum")
+        if not zstd or not git or not b3sum:
+            raise RuntimeError("Buck2 setup needs zstd, git, and b3sum")
         pin = pins["buck2"]
         # The builder's static Linux runtime does not change the compiler target.
         asset_host = host.replace("-unknown-linux-gnu", "-unknown-linux-musl")
         if asset_host not in pin["assets"]:
             raise RuntimeError(f"No pinned Buck2 executable for {host}")
-        archive = root / "downloads" / f"buck2-{asset_host}.zst"
-        download(f"https://github.com/facebook/buck2/releases/download/{pin['release']}/buck2-{asset_host}.zst", archive, pin["assets"][asset_host])
-        subprocess.run([zstd, "-d", "-f", str(archive), "-o", str(binary / "buck2")], check=True)
-        (binary / "buck2").chmod(0o755)
-        version = subprocess.check_output([str(binary / "buck2"), "--version"], text=True)
-        if pin["revision"] not in version:
-            raise RuntimeError("The Buck2 executable has an unexpected revision")
-        result["identities"]["buck2-asset"] = asset_host
-        result["identities"]["buck2-asset-sha256"] = pin["assets"][asset_host]
+        asset_name = f"buck2-{asset_host}.zst"
+        archive = root / "downloads" / asset_name
+        metadata_url = f"https://api.github.com/repos/facebook/buck2/releases/tags/{pin['release']}"
+        metadata_path = root / "downloads" / "buck2-release.json"
+        metadata_path.parent.mkdir(parents=True, exist_ok=True)
+        with urllib.request.urlopen(metadata_url) as response:
+            metadata_bytes = response.read(1024 * 1024 + 1)
+        if len(metadata_bytes) > 1024 * 1024:
+            raise RuntimeError("Buck2 release metadata exceeds 1 MiB")
+        metadata_path.write_bytes(metadata_bytes)
+        buck2_release_binding(json.loads(metadata_bytes), pin, asset_name, pin["assets"][asset_host])
+        download(f"https://github.com/facebook/buck2/releases/download/{pin['release']}/{asset_name}", archive, pin["assets"][asset_host])
+        executable = binary / "buck2"
+        subprocess.run([zstd, "-d", "-f", str(archive), "-o", str(executable)], check=True)
+        executable.chmod(0o755)
+        completed = subprocess.run([str(executable), "--version"], text=True, capture_output=True)
+        (root / "downloads" / "buck2-version.stdout").write_text(completed.stdout)
+        (root / "downloads" / "buck2-version.stderr").write_text(completed.stderr)
+        completed.check_returncode()
+        version = completed.stdout
+        digest = subprocess.check_output([b3sum, "--no-names", str(executable)], text=True).strip()
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise RuntimeError("b3sum returned an unsupported executable digest")
+        build_id = native_build_id(executable) if version.rstrip("\n").endswith(" <build-id>") else None
+        kind, runtime_value = buck2_runtime_identity(version, pin["revision"], digest, build_id)
+        result["tools"]["buck2-b3sum"] = str(Path(b3sum).resolve())
+        result["identities"].update({
+            "buck2-asset": asset_host,
+            "buck2-asset-name": asset_name,
+            "buck2-asset-sha256": pin["assets"][asset_host],
+            "buck2-source-revision": pin["revision"],
+            "buck2-source-binding": "upstream release metadata; not independently proven by the executable digest",
+            "buck2-release-metadata-url": metadata_url,
+            "buck2-release-metadata-path": str(metadata_path),
+            "buck2-release-metadata-sha256": hashlib.sha256(metadata_bytes).hexdigest(),
+            "buck2-runtime-kind": kind,
+            "buck2-runtime-value": runtime_value,
+            "buck2-executable-blake3": digest,
+        })
         prelude = root / "sources" / "buck2-prelude"
         if not prelude.exists():
             prelude.mkdir(parents=True)

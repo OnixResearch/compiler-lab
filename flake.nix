@@ -87,12 +87,16 @@
             shellHook = environment.shellHook + validation.setup;
           };
           build-system = pkgs.mkShell {
-            packages = environment.packages ++ [
-              pkgs.python3
-              pkgs.pkg-config
-              pkgs.openssl
-              pkgs.curl
-            ];
+            packages =
+              environment.packages
+              ++ [
+                pkgs.python3
+                pkgs.pkg-config
+                pkgs.openssl
+                pkgs.curl
+                pkgs.b3sum
+              ]
+              ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.iproute2 ];
             inherit (environment) shellHook;
           };
           statement-audit = pkgs.mkShell {

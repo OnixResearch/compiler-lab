@@ -910,6 +910,9 @@ It includes the complete function buffer, padding, constant pools, captured addr
 External relocations receive rejection.
 Normal native execution does not copy executable bytes.
 
+Capture needs a native AArch64 host.
+A Linux checker can recheck retained AArch64 certificates without compiler execution.
+
 The mathematical specification states wrapping arithmetic, masked shifts, signed comparison, branches, bounded loops, and the final rotation/XOR.
 It does not depend on a second compiled reference executable.
 The machine theorem quantifies over all pairs of `u64` inputs and every initial model state under the retained call preconditions.
@@ -930,6 +933,9 @@ Setup authenticates the upstream source archives and complete checker closure.
 Use a new setup directory.
 The command needs Nix with flakes and Python 3.
 Initial acquisition needs network access.
+
+The pinned build declares Bash and patches build-time script interpreters.
+Linux setup does not need a `/bin/bash` sandbox bind.
 
 ```sh
 nix develop .#build-system --command python3 nix/setup-assembly-proof.py \

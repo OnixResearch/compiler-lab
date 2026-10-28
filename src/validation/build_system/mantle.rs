@@ -195,6 +195,9 @@ fn isolated(setup: &Setup, request: &BuildRequest, program: &Path) -> Result<Com
                 tool(setup, "mantle-bwrap")?
                     .parent()
                     .context("Mantle bwrap has no parent")?,
+                tool(setup, "mantle-fusermount3")?
+                    .parent()
+                    .context("Mantle FUSE helper has no parent")?,
                 tool(setup, "mantle-nickel")?
                     .parent()
                     .context("Mantle Nickel has no parent")?,
@@ -664,6 +667,7 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
         "mantle-driver",
         "mantle-nickel",
         "mantle-bwrap",
+        "mantle-fusermount3",
         "mantle-busybox",
         "mantle-shell",
         "mantle-coreutils",
@@ -705,8 +709,8 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
         return Ok(result(
             Outcome::Unavailable,
             format!(
-                "Mantle needs Linux bubblewrap and enabled user namespaces: {}",
-                prerequisites.stderr
+                "Mantle prerequisite check failed. stdout: {} stderr: {}",
+                prerequisites.stdout, prerequisites.stderr
             ),
             json!({"phase": "prerequisites", "process": prerequisites}),
         ));
