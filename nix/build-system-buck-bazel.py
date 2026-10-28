@@ -190,7 +190,7 @@ def setup(args, root):
         "buck-bazel-cc-linker": Path(declared["native-cc-bintools"]) / "bin/ld",
     }
     runtime_commands = ["bash", "env", "mkdir", "dirname", "ln", "date", "sleep", "cat",
-                        "sort", "stat", "rm", "whoami", "sed", "grep", "find", "file", "zip", "ps"]
+                        "sort", "stat", "rm", "whoami", "sed", "grep", "find", "file", "zip", "ps", "git"]
     for name in runtime_commands:
         executable = runtime / "bin" / name
         if not executable.is_file() or not os.access(executable, os.X_OK):

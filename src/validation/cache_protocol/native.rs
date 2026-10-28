@@ -219,6 +219,18 @@ fn key(second: bool) -> String {
 
 struct SocketDirectory(PathBuf);
 
+impl SocketDirectory {
+    fn new() -> Result<Self> {
+        let sequence = SOCKET_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let directory = Self(PathBuf::from(format!(
+            "/tmp/cl-cache-{}-{sequence}",
+            std::process::id()
+        )));
+        fs::DirBuilder::new().mode(0o700).create(&directory.0)?;
+        Ok(directory)
+    }
+}
+
 impl Drop for SocketDirectory {
     fn drop(&mut self) {
         let _ = fs::remove_file(self.0.join("barrier.sock"));
@@ -251,14 +263,7 @@ impl Actor {
     fn spawn(directory: &Path, root: &Path, name: &str, role: Role) -> Result<Self> {
         let directory = directory.join(name);
         fs::create_dir(&directory)?;
-        let sequence = SOCKET_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let socket_directory = SocketDirectory(PathBuf::from(format!(
-            "/tmp/cl-cache-{}-{sequence}",
-            std::process::id()
-        )));
-        fs::DirBuilder::new()
-            .mode(0o700)
-            .create(&socket_directory.0)?;
+        let socket_directory = SocketDirectory::new()?;
         let socket = socket_directory.0.join("barrier.sock");
         let listener = UnixListener::bind(&socket)?;
         let mut command = Command::new(std::env::current_exe()?);
@@ -717,8 +722,8 @@ mod tests {
     #[test]
     fn actor_exit_before_connection_retains_the_actual_failure() {
         let directory = tempfile::tempdir().unwrap();
-        let sockets = tempfile::tempdir().unwrap();
-        let listener = UnixListener::bind(sockets.path().join("barrier.sock")).unwrap();
+        let sockets = SocketDirectory::new().unwrap();
+        let listener = UnixListener::bind(sockets.0.join("barrier.sock")).unwrap();
         listener.set_nonblocking(true).unwrap();
         let mut command = Command::new(std::env::current_exe().unwrap());
         command.arg("--invalid-native-actor-option");
@@ -747,7 +752,7 @@ mod tests {
             status: None,
             directory: directory.path().to_owned(),
             command: command_identity,
-            _socket_directory: SocketDirectory(sockets.path().to_owned()),
+            _socket_directory: sockets,
         };
         assert!(actor.connect(&listener).is_err());
         let status = actor

@@ -69,7 +69,7 @@ def setup(args, root):
             "native-runtime": '''pkgs.buildEnv {
               name = "compiler-lab-native-test-runtime";
               paths = [ pkgs.bash pkgs.coreutils pkgs.gnused pkgs.gnugrep
-                        pkgs.findutils pkgs.file pkgs.zip pkgs.unixtools.ps ];
+                        pkgs.findutils pkgs.file pkgs.zip pkgs.unixtools.ps pkgs.git ];
               pathsToLink = [ "/bin" ];
             }''',
             "native-cc": "pkgs.stdenv.cc",

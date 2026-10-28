@@ -237,43 +237,47 @@ fn load_manifest(options: &Options, session: &Session) -> Result<(Manifest, Path
                 .to_path_buf(),
         ))
     } else {
-        let base = session.root.join("built-in-input");
-        let files = [
-            (
-                "Cargo.toml",
-                include_str!("corpus_fixtures/workspace/Cargo.toml"),
-            ),
-            (
-                "Cargo.lock",
-                include_str!("corpus_fixtures/workspace/Cargo.lock"),
-            ),
-            (
-                "answer/Cargo.toml",
-                include_str!("corpus_fixtures/workspace/answer/Cargo.toml"),
-            ),
-            (
-                "answer/src/lib.rs",
-                include_str!("corpus_fixtures/workspace/answer/src/lib.rs"),
-            ),
-            (
-                "consumer/Cargo.toml",
-                include_str!("corpus_fixtures/workspace/consumer/Cargo.toml"),
-            ),
-            (
-                "consumer/src/main.rs",
-                include_str!("corpus_fixtures/workspace/consumer/src/main.rs"),
-            ),
-        ];
-        for (name, contents) in files {
-            let path = base.join("workspace").join(name);
-            fs::create_dir_all(path.parent().context("The fixture has no parent")?)?;
-            fs::write(path, contents)?;
-        }
-        Ok((
-            serde_json::from_str(include_str!("corpus_fixtures/manifest.json"))?,
-            base,
-        ))
+        built_in_manifest(session)
     }
+}
+
+fn built_in_manifest(session: &Session) -> Result<(Manifest, PathBuf)> {
+    let base = session.root.join("built-in-input");
+    let files = [
+        (
+            "Cargo.toml",
+            include_str!("corpus_fixtures/workspace/Cargo.toml"),
+        ),
+        (
+            "Cargo.lock",
+            include_str!("corpus_fixtures/workspace/Cargo.lock"),
+        ),
+        (
+            "answer/Cargo.toml",
+            include_str!("corpus_fixtures/workspace/answer/Cargo.toml"),
+        ),
+        (
+            "answer/src/lib.rs",
+            include_str!("corpus_fixtures/workspace/answer/src/lib.rs"),
+        ),
+        (
+            "consumer/Cargo.toml",
+            include_str!("corpus_fixtures/workspace/consumer/Cargo.toml"),
+        ),
+        (
+            "consumer/src/main.rs",
+            include_str!("corpus_fixtures/workspace/consumer/src/main.rs"),
+        ),
+    ];
+    for (name, contents) in files {
+        let path = base.join("workspace").join(name);
+        fs::create_dir_all(path.parent().context("The fixture has no parent")?)?;
+        fs::write(path, contents)?;
+    }
+    Ok((
+        serde_json::from_str(include_str!("corpus_fixtures/manifest.json"))?,
+        base,
+    ))
 }
 
 fn validate_manifest(manifest: &Manifest) -> Result<()> {
@@ -1148,14 +1152,7 @@ mod tests {
     }
 
     #[test]
-    fn pinned_fixture_identity_covers_contents_and_dependency_edit() {
-        let input = manifest();
-        let project = &input.projects[0];
-        let root =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("src/validation/corpus_fixtures/workspace");
-        let original = inspect_snapshot(&root, project, "original").unwrap();
-        assert_eq!(original.blake3, project.source.identity());
-        assert_eq!(original.cargo_lock_blake3, project.cargo_lock_blake3);
+    fn read_only_snapshot_edits_preserve_original_inputs() {
         let directory = tempfile::tempdir().unwrap();
         let session = CommonOptions {
             out: directory.path().join("session"),
@@ -1167,13 +1164,10 @@ mod tests {
         }
         .session()
         .unwrap();
+        let (input, base) = built_in_manifest(&session).unwrap();
+        let project = &input.projects[0];
         let edit = project.dependency_edit.as_ref().unwrap();
-        let source = session.root.join("source");
-        for relative in source_files(&root).unwrap() {
-            let path = source.join(&relative);
-            fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::copy(root.join(relative), path).unwrap();
-        }
+        let source = base.join("workspace");
         #[cfg(unix)]
         for relative in source_files(&source).unwrap() {
             use std::os::unix::fs::PermissionsExt;

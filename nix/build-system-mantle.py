@@ -288,6 +288,7 @@ def setup(args, root):
       { name = "shell"; path = pkgs.bash; }
       { name = "busybox"; path = pkgs.pkgsStatic.busybox; }
       { name = "coreutils"; path = pkgs.coreutils; }
+      { name = "git"; path = pkgs.git; }
       { name = "bintools"; path = pkgs.stdenv.cc.bintools; }
       { name = "tar"; path = pkgs.gnutar; }
       { name = "linker"; path = pkgs.stdenv.cc; }
@@ -322,6 +323,7 @@ def setup(args, root):
         "mantle-shell": str((tools_root / "shell/bin/bash").resolve()),
         "mantle-busybox": str((tools_root / "busybox/bin/busybox").resolve()),
         "mantle-coreutils": str((tools_root / "coreutils").resolve()),
+        "mantle-git": str(tools_root.joinpath("git").resolve() / "bin/git"),
         "mantle-tar": str((tools_root / "tar/bin/tar").resolve()),
         "mantle-linker": str(tools_root.joinpath("linker").resolve() / "bin/cc"),
         "mantle-ld": str(tools_root.joinpath("bintools").resolve() / "bin/ld"),

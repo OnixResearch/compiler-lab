@@ -449,6 +449,7 @@ fn write_recipe(
         "mantle-shell",
         "mantle-busybox",
         "mantle-coreutils",
+        "mantle-git",
         "mantle-tar",
         "mantle-linker",
         "mantle-ld",
@@ -568,6 +569,10 @@ cp /build/target/{target}/{profile_dir}/{binary} "$out"
     let path = std::env::join_paths([
         setup.toolchain.join("bin"),
         tool(setup, "mantle-coreutils")?.join("bin"),
+        tool(setup, "mantle-git")?
+            .parent()
+            .context("Missing declared Git parent")?
+            .to_owned(),
         tool(setup, "mantle-linker")?
             .parent()
             .context("Missing linker parent")?
@@ -757,6 +762,7 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
         "mantle-busybox",
         "mantle-shell",
         "mantle-coreutils",
+        "mantle-git",
         "mantle-tar",
         "mantle-linker",
         "mantle-ld",
