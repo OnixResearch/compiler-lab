@@ -608,6 +608,20 @@ let source = mantle.fetchurl {{
     Ok((path, source_hash.to_owned()))
 }
 
+fn initialize_owned_state(request: &BuildRequest) -> Result<()> {
+    for directory in [
+        &request.evidence,
+        &request.state,
+        &request.state.join("home"),
+        &request.state.join("tmp"),
+        &request.state.join("outputs"),
+        &request.state.join("native"),
+    ] {
+        fs::create_dir_all(directory)?;
+    }
+    Ok(())
+}
+
 pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Result<BuildResult> {
     ensure!(
         request.adapter == Adapter::Mantle,
@@ -643,14 +657,7 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
         request.offline,
         "Mantle correctness builds need offline mode"
     );
-    for directory in [
-        &request.evidence,
-        &request.state,
-        &request.state.join("home"),
-        &request.state.join("tmp"),
-    ] {
-        fs::create_dir_all(directory)?;
-    }
+    initialize_owned_state(request)?;
     let source = match setup.sources.get("mantle") {
         Some(path) if path.join("lib/lib.ncl").is_file() => path,
         _ => {
@@ -887,6 +894,26 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn owned_output_store_exists_before_native_planning_and_survives_reuse() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut request = control_request("compile-failure");
+        request.state = temp.path().join("state");
+        request.evidence = temp.path().join("evidence");
+        assert!(!request.state.exists());
+        initialize_owned_state(&request).unwrap();
+        assert!(request.state.join("outputs").is_dir());
+        assert!(request.state.join("native").is_dir());
+        let retained = request.state.join("outputs/retained-product");
+        fs::write(&retained, "retained").unwrap();
+        initialize_owned_state(&request).unwrap();
+        assert_eq!(fs::read_to_string(retained).unwrap(), "retained");
+        let blocked = request.state.join("blocked");
+        fs::write(&blocked, "not a directory").unwrap();
+        request.state = blocked;
+        assert!(initialize_owned_state(&request).is_err());
+    }
 
     #[test]
     fn compiler_inputs_must_use_declared_store_roots() {

@@ -723,6 +723,20 @@ nix develop --command ./target/debug/compiler-lab validate build-system \
 `--min-free-gib` adds a caller-selected setup storage guard.
 The validation limits apply independently through the existing `Session`.
 
+Buck2 keeps release provenance separate from runtime executable identity.
+It checks source-revision, executable BLAKE3, and native object build-ID forms against their corresponding identities.
+The release archive SHA-256 pin remains mandatory.
+An executable digest alone does not prove the upstream source-to-binary relation.
+
+The optional identity regression needs the full checkout and the declared build-system shell.
+It does not add Python inputs to default package tests.
+
+```sh
+nix develop .#build-system --command cargo test --locked --lib \
+  validation::build_system::buck_bazel::tests::buck2_identity_checks_native_hashes_build_ids_and_release_binding \
+  -- --ignored --exact
+```
+
 Validation forbids downloads and remote substitution.
 It checks cold builds, warm reuse, source edits, dependency edits, lockfile changes, features, and build-script output.
 Retained-state products must match fresh-state products and direct Cargo results.
@@ -979,6 +993,11 @@ The evidence directory retains the case, exact bytes, mathematical specification
 The offline validator compares retained files with their canonical forms before kernel execution.
 A copied success marker, caller-supplied launcher, or binary hash cannot authorize admission.
 Missing tools, truncated output, resource limits, unsupported behavior, and incomplete evidence produce explicit non-proof outcomes.
+
+The canonical certificate includes the current proof procedure.
+A procedure change needs new certificate copies and proof identities.
+Preserve the original evidence and reports.
+Only fresh current-checker acceptance counts as a new proof.
 
 The [infrastructure assessment](src/validation/assembly_proof/assessment.json) records the Islaris, Sail, and HOL alternatives and their limits.
 HOL Light uses revision `d30e8239887b2348a063f82232a864de1cc2df15`.

@@ -128,6 +128,15 @@ fn linux_offline_command(setup: &Setup, program: &Path) -> Result<Command> {
     Ok(command)
 }
 
+fn native_runtime_path(setup: &Setup) -> Result<&str> {
+    let path = setup
+        .identities
+        .get("buck-bazel-path")
+        .context("Missing declared native tool PATH")?;
+    ensure!(!path.is_empty(), "The declared native tool PATH is empty");
+    Ok(path)
+}
+
 fn command(
     setup: &Setup,
     request: &BuildRequest,
@@ -153,13 +162,10 @@ fn command(
     };
     let home = request.state.join("home");
     fs::create_dir_all(&home)?;
-    let mut paths = vec![setup.toolchain.join("bin")];
-    if let Some(path) = std::env::var_os("PATH") {
-        paths.extend(std::env::split_paths(&path));
-    }
+    let path = native_runtime_path(setup)?;
     command
         .env_clear()
-        .env("PATH", std::env::join_paths(paths)?)
+        .env("PATH", path)
         .env("HOME", home)
         .env("LANG", "C.UTF-8")
         .env("USER", "compiler-lab")
@@ -588,6 +594,7 @@ fn reindeer(setup: &Setup, request: &BuildRequest, work: &Path, offline: bool) -
 fn bazel(setup: &Setup, request: &BuildRequest, work: &Path, offline: bool) -> Result<Command> {
     let mut cmd = command(setup, request, tool(setup, "bazel")?, offline)?;
     cmd.current_dir(work)
+        .env("BAZEL_SH", tool(setup, "buck-bazel-shell")?)
         .arg("--batch")
         .arg("--ignore_all_rc_files")
         .arg(format!(
@@ -614,7 +621,21 @@ fn bazel(setup: &Setup, request: &BuildRequest, work: &Path, offline: bool) -> R
     Ok(cmd)
 }
 
-fn bazel_options(cmd: &mut Command, request: &BuildRequest, cache: &Path, offline: bool) {
+fn bazel_options(
+    cmd: &mut Command,
+    setup: &Setup,
+    request: &BuildRequest,
+    cache: &Path,
+    offline: bool,
+) -> Result<()> {
+    let path = native_runtime_path(setup)?;
+    cmd.arg(format!("--action_env=PATH={path}"))
+        .arg(format!("--test_env=PATH={path}"))
+        .arg("--test_env=USER=compiler-lab")
+        .arg(format!(
+            "--shell_executable={}",
+            tool(setup, "buck-bazel-shell")?.display()
+        ));
     cmd.arg(format!(
         "--repository_cache={}",
         cache.join("repository-cache").display()
@@ -647,6 +668,7 @@ fn bazel_options(cmd: &mut Command, request: &BuildRequest, cache: &Path, offlin
             },
         );
     }
+    Ok(())
 }
 
 fn buck(setup: &Setup, request: &BuildRequest, work: &Path, offline: bool) -> Result<Command> {
@@ -806,6 +828,9 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
         "buck-bazel-python",
         "buck-bazel-generator",
         "buck-bazel-network-isolation",
+        "buck-bazel-runtime-env",
+        "buck-bazel-shell",
+        "buck-bazel-cc",
         request.adapter.name(),
     ];
     prerequisites.push(if request.adapter == Adapter::Buck2 {
@@ -815,6 +840,17 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
     });
     if cfg!(target_os = "linux") {
         prerequisites.push("buck-bazel-ip");
+    }
+    if request.adapter == Adapter::Buck2 {
+        prerequisites.extend([
+            "buck-bazel-c-compiler",
+            "buck-bazel-cxx",
+            "buck-bazel-linker",
+            "buck-bazel-archiver",
+            "buck-bazel-cxx-utilities",
+            "buck-bazel-llvm-link",
+            "buck-bazel-lld",
+        ]);
     }
     if request.adapter == Adapter::Buck2
         && !setup
@@ -992,7 +1028,12 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             "module_lockfile_mode": if request.adapter == Adapter::Bazel && request.control.as_deref() == Some("stale-generation") { "update for native stale-digest evaluation" } else { "error" },
             "manifest_override": if request.adapter == Adapter::Buck2 { "Dev dependencies become normal dependencies only in the generated manifest. Reindeer needs this test dependency closure" } else { "none" },
             "daemon": if request.adapter == Adapter::Buck2 { "private in-process Buck daemon" } else { "private Bazel batch process" },
-            "sandbox": if cfg!(target_os="linux") { "user and network namespaces" } else { "Darwin Seatbelt network policy" }
+            "sandbox": if cfg!(target_os="linux") { "user and network namespaces" } else { "Darwin Seatbelt network policy" },
+            "native_tool_path": native_runtime_path(setup)?,
+            "cxx_toolchain": setup.identities.get("buck-bazel-cxx-toolchain"),
+            "test_runtime": setup.identities.get("buck-bazel-test-runtime"),
+            "test_shell": setup.tools.get("buck-bazel-shell"),
+            "test_environment": {"PATH": native_runtime_path(setup)?, "USER": "compiler-lab"}
         }),
     )?;
     let targets: Targets = serde_json::from_slice(&fs::read(work.join("lab-targets.json"))?)?;
@@ -1320,7 +1361,7 @@ fn build_bazel(
         let actions_path = request.evidence.join(format!("{phase}.execution.json"));
         let mut cmd = bazel(setup, request, work, true)?;
         cmd.arg(phase);
-        bazel_options(&mut cmd, request, cache, true);
+        bazel_options(&mut cmd, setup, request, cache, true)?;
         cmd.arg(format!("--build_event_json_file={}", report_path.display()))
             .arg(format!(
                 "--execution_log_json_file={}",
@@ -1352,7 +1393,7 @@ fn build_bazel(
     for target in &targets.binary {
         let mut query = bazel(setup, request, work, true)?;
         query.arg("cquery");
-        bazel_options(&mut query, request, cache, true);
+        bazel_options(&mut query, setup, request, cache, true)?;
         query.arg(target).arg("--output=files");
         let output = session.run("bazel-product-query", &mut query)?;
         successful(&output, "Bazel product query")?;
@@ -1387,6 +1428,100 @@ fn build_bazel(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn optional_native_setup() -> Result<Setup> {
+        let path = std::env::var_os("COMPILER_LAB_NATIVE_SETUP")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(".tools/build-system/setup.json"));
+        Ok(serde_json::from_slice(&fs::read(path)?)?)
+    }
+
+    fn native_test_request(root: &Path, adapter: Adapter, target: &str) -> BuildRequest {
+        BuildRequest {
+            adapter,
+            source: root.into(),
+            state: root.join("state"),
+            evidence: root.join("evidence"),
+            project: "native-runtime-regression".into(),
+            revision: "cold".into(),
+            profile: "release".into(),
+            features: vec![],
+            target: target.into(),
+            offline: false,
+            fresh: true,
+            control: None,
+        }
+    }
+
+    #[test]
+    #[ignore = "Needs completed optional Buck2 setup with its pinned C++ tools"]
+    fn declared_cpp_driver_links_and_executes_standard_library_program() -> Result<()> {
+        let setup = optional_native_setup()?;
+        let temp = tempfile::tempdir()?;
+        let request = native_test_request(temp.path(), Adapter::Buck2, &setup.target);
+        let source = temp.path().join("driver.cc");
+        let product = temp.path().join("driver");
+        fs::write(
+            &source,
+            "#include <iostream>\nint main() { std::cout << \"native-cxx-ready\\n\"; }\n",
+        )?;
+        let mut compiler = command(&setup, &request, tool(&setup, "buck-bazel-cxx")?, false)?;
+        compiler.arg(&source).arg("-o").arg(&product);
+        if cfg!(target_os = "linux") {
+            compiler.arg("-fuse-ld=lld");
+        }
+        let output = compiler.output()?;
+        ensure!(
+            output.status.success(),
+            "Declared C++ compile/link failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let output = Command::new(product).output()?;
+        ensure!(output.status.success(), "Declared C++ product failed");
+        assert_eq!(output.stdout, b"native-cxx-ready\n");
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "Needs completed optional Buck2 or Bazel setup with its pinned test runtime"]
+    fn declared_test_runtime_executes_bash_and_test_runner_utilities() -> Result<()> {
+        let setup = optional_native_setup()?;
+        let temp = tempfile::tempdir()?;
+        let request = native_test_request(temp.path(), Adapter::Bazel, &setup.target);
+        let mut runtime = command(
+            &setup,
+            &request,
+            tool(&setup, "buck-bazel-runtime-env")?,
+            false,
+        )?;
+        runtime
+            .args([
+                "bash",
+                "-c",
+                r#"
+set -euo pipefail
+mkdir -p "$1/data"
+printf 'native-runtime-ready\n' > "$1/data/value"
+sed -E 's/native-runtime/runtime/' "$1/data/value" | grep -qx 'runtime-ready'
+find "$1/data" -type f | sort | grep -q '/value$'
+test "$(stat -c %s "$1/data/value")" -gt 0
+file -b --mime-type "$1/data/value" | grep -q '^text/'
+zip -q "$1/output.zip" "$1/data/value"
+ps -p $$ >/dev/null
+cat "$1/data/value"
+"#,
+                "runtime-regression",
+            ])
+            .arg(temp.path());
+        let output = runtime.output()?;
+        ensure!(
+            output.status.success(),
+            "Declared test runtime failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(output.stdout, b"native-runtime-ready\n");
+        Ok(())
+    }
 
     #[test]
     #[ignore = "Needs the optional build-system Python inputs"]

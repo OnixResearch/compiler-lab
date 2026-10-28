@@ -180,6 +180,51 @@ def setup(args, root):
     result["identities"]["buck-bazel-rustc"] = identity
     result["identities"]["buck-bazel-host"] = host
     result["identities"]["buck-bazel-pins-sha256"] = hashlib.sha256(PINS_PATH.read_bytes()).hexdigest()
+    declared = args.declared_tools
+    runtime = Path(declared["native-runtime"])
+    native_tools = {
+        "buck-bazel-runtime-env": runtime / "bin/env",
+        "buck-bazel-shell": Path(declared["nix-shell"]),
+        "buck-bazel-cc": Path(declared["native-cc"]) / "bin/cc",
+    }
+    runtime_commands = ["bash", "env", "mkdir", "dirname", "ln", "date", "sleep", "cat",
+                        "sort", "stat", "rm", "whoami", "sed", "grep", "find", "file", "zip", "ps"]
+    for name in runtime_commands:
+        executable = runtime / "bin" / name
+        if not executable.is_file() or not os.access(executable, os.X_OK):
+            raise RuntimeError(f"The pinned Bazel test runtime lacks {name}: {executable}")
+    if "buck2" in selected:
+        clang = Path(declared["native-clang"]) / "bin"
+        bintools = Path(declared["native-bintools"]) / "bin"
+        native_tools.update({
+            "buck-bazel-c-compiler": clang / "clang",
+            "buck-bazel-cxx": clang / "clang++",
+            "buck-bazel-linker": clang / "clang++",
+            "buck-bazel-archiver": bintools / "ar",
+            "buck-bazel-cxx-utilities": bintools / "nm",
+            "buck-bazel-llvm-link": Path(declared["native-llvm"]) / "bin/llvm-link",
+            "buck-bazel-lld": Path(declared["native-lld"]) / "bin/ld.lld",
+        })
+        for name in ["nm", "objcopy", "objdump", "ranlib", "strip"]:
+            executable = bintools / name
+            if not executable.is_file() or not os.access(executable, os.X_OK):
+                raise RuntimeError(f"The pinned Buck2 binary utilities lack {name}: {executable}")
+    for name, executable in native_tools.items():
+        if not executable.is_absolute() or not executable.is_file() or not os.access(executable, os.X_OK):
+            raise RuntimeError(f"The pinned native tool is absent: {name}: {executable}")
+        # Keep invocation names such as clang++: resolving a symlink can change driver mode.
+        result["tools"][name] = str(executable)
+    result["identities"]["buck-bazel-test-runtime"] = json.dumps({
+        "root": str(runtime), "shell": declared["nix-shell"],
+        "commands": runtime_commands, "source": "declared pinned Nixpkgs packages",
+    }, sort_keys=True)
+    if "buck2" in selected:
+        cxx = {name: str(path) for name, path in native_tools.items()
+               if name not in {"buck-bazel-runtime-env", "buck-bazel-shell", "buck-bazel-cc"}}
+        cxx["compiler-type"] = "clang"
+        cxx["linker-version"] = subprocess.check_output([str(native_tools["buck-bazel-lld"]), "--version"], text=True)
+        cxx["compiler-version"] = subprocess.check_output([str(native_tools["buck-bazel-cxx"]), "--version"], text=True)
+        result["identities"]["buck-bazel-cxx-toolchain"] = json.dumps(cxx, sort_keys=True)
     if platform.system() == "Linux":
         isolation = shutil.which("unshare")
         if not isolation:
@@ -463,7 +508,7 @@ load("@prelude//toolchains:python.bzl", "system_python_bootstrap_toolchain")
 load("@prelude//toolchains:genrule.bzl", "system_genrule_toolchain")
 load("@prelude//tests:test_toolchain.bzl", "noop_test_toolchain")
 system_rust_toolchain(name = "rust", default_edition = "2024", nightly_features = False, rustc_target_triple = {quoted(request['target'])}, rustc_flags = ["-Copt-level={optimization}", "-Cdebuginfo={'0' if optimization == '3' else '2'}"], visibility = ["PUBLIC"])
-system_cxx_toolchain(name = "cxx", visibility = ["PUBLIC"])
+system_cxx_toolchain(name = "cxx", compiler = {quoted(configuration['tools']['buck-bazel-c-compiler'])}, cxx_compiler = {quoted(configuration['tools']['buck-bazel-cxx'])}, linker = {quoted(configuration['tools']['buck-bazel-linker'])}, archiver = {quoted(configuration['tools']['buck-bazel-archiver'])}, compiler_type = "clang", visibility = ["PUBLIC"])
 system_python_bootstrap_toolchain(name = "python_bootstrap", visibility = ["PUBLIC"])
 system_genrule_toolchain(name = "genrule", visibility = ["PUBLIC"])
 noop_test_toolchain(name = "test", visibility = ["PUBLIC"])

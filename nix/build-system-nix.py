@@ -61,6 +61,27 @@ def setup(args, root):
         sources[name] = path
         identities[name] = json.dumps({"rev": pin["rev"], "narHash": data["hash"]}, sort_keys=True)
     q = json.dumps
+    native = bool(set(args.adapters) & {"buck2", "bazel"})
+    buck = "buck2" in args.adapters
+    optional = {}
+    if native:
+        optional.update({
+            "native-runtime": '''pkgs.buildEnv {
+              name = "compiler-lab-native-test-runtime";
+              paths = [ pkgs.bash pkgs.coreutils pkgs.gnused pkgs.gnugrep
+                        pkgs.findutils pkgs.file pkgs.zip pkgs.unixtools.ps ];
+              pathsToLink = [ "/bin" ];
+            }''',
+            "native-cc": "pkgs.stdenv.cc",
+        })
+    if buck:
+        optional.update({
+            "native-clang": "pkgs.llvmPackages.clang",
+            "native-lld": "pkgs.llvmPackages.lld",
+            "native-llvm": "pkgs.llvmPackages.llvm",
+            "native-bintools": "pkgs.llvmPackages.bintools",
+        })
+    optional_expression = "\n".join(f"{name} = {value};" for name, value in optional.items())
     expression = '''let
       pkgs = import (builtins.toPath %s) {
         overlays = [ (import (builtins.toPath %s)) ];
@@ -69,22 +90,25 @@ def setup(args, root):
       compiler = pkgs.rust-bin.stable.%s.minimal.override {
         targets = [ %s ];
       };
-    in { toolchain = compiler; nix = pkgs.nix; shell = pkgs.bash; %s }
+    in { toolchain = compiler; nix = pkgs.nix; shell = pkgs.bash; %s %s }
     ''' % (q(sources["nixpkgs"]), q(sources["rust-overlay"]), q(pins["rust"]), q(args.target),
            ('crate2nix = pkgs.callPackage (builtins.toPath ' + q(sources["crate2nix"]) + ') { cargo = compiler; };')
-           if "crate2nix" in selected else "")
+           if "crate2nix" in selected else "", optional_expression)
     path = state / "setup.nix"
     path.write_text(expression)
     tools = {}
-    for attr in ["toolchain", "nix", "shell"] + (["crate2nix"] if "crate2nix" in selected else []):
+    for attr in ["toolchain", "nix", "shell"] + (["crate2nix"] if "crate2nix" in selected else []) + list(optional):
         data = json.loads(command([bootstrap, "--extra-experimental-features", "nix-command flakes",
                                    "build", "--json", "--out-link", state / attr, "--file", path, attr]))
         if not isinstance(data, list) or len(data) != 1:
             raise RuntimeError("Nix setup returned an unsupported build report")
         output = Path(data[0]["outputs"]["out"])
-        name = "nix-toolchain" if attr == "toolchain" else "nix-shell" if attr == "shell" else attr
-        executable = "bash" if attr == "shell" else attr
-        tools[name] = str(output if attr == "toolchain" else output / "bin" / executable)
+        if attr in optional:
+            tools[attr] = str(output)
+        else:
+            name = "nix-toolchain" if attr == "toolchain" else "nix-shell" if attr == "shell" else attr
+            executable = "bash" if attr == "shell" else attr
+            tools[name] = str(output if attr == "toolchain" else output / "bin" / executable)
         if attr == "toolchain":
             identities["rustc"] = command([output / "bin/rustc", "-vV"])
             identities["cargo"] = command([output / "bin/cargo", "-Vv"])

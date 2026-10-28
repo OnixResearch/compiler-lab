@@ -77,6 +77,7 @@ def main():
     merge(record, load_fragment("build-system-nix.py").setup(args, root))
     compiler = Path(record["toolchain"])
     args.compiler_root = compiler
+    args.declared_tools = dict(record["tools"])
     rustc = compiler / "bin/rustc"
     version = subprocess.run([str(rustc), "-vV"], check=True, text=True, capture_output=True).stdout
     target = next((line.removeprefix("host: ") for line in version.splitlines() if line.startswith("host: ")), None)
@@ -102,6 +103,19 @@ def main():
     subprocess.run([rustup, "toolchain", "link", "compiler-lab-build", str(compiler)], env=environment, check=True)
     record["tools"]["rustup"] = str(Path(rustup).resolve())
     record["identities"]["rustup-version"] = subprocess.run([rustup, "--version"], text=True, capture_output=True, check=True).stdout
+    if any(adapter in args.adapters for adapter in ["buck2", "bazel"]):
+        paths = [str(compiler / "bin")]
+        for name in [
+            "buck-bazel-runtime-env", "buck-bazel-shell", "buck-bazel-cc",
+            "buck-bazel-python", "rustup", "buck-bazel-c-compiler", "buck-bazel-cxx",
+            "buck-bazel-linker", "buck-bazel-archiver", "buck-bazel-cxx-utilities",
+            "buck-bazel-llvm-link", "buck-bazel-lld",
+        ]:
+            if name in record["tools"]:
+                directory = str(Path(record["tools"][name]).parent)
+                if directory not in paths:
+                    paths.append(directory)
+        record["identities"]["buck-bazel-path"] = os.pathsep.join(paths)
     record["identities"]["bootstrap-boundary"] = "Tool setup uses upstream bootstrap compilers. Validation uses only the declared compiler root."
     destination = root / "setup.json"
     destination.write_text(json.dumps(record, indent=2) + "\n")
