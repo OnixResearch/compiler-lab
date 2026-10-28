@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "seed": 1,
+  "inputs": [[0, 0]],
+  "steps": [{"kind": "branch", "condition": "signed_less", "pivot": 0, "then_op": "add", "else_op": "sub", "immediate": 1}]
+}

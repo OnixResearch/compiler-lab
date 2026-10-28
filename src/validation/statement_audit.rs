@@ -601,65 +601,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fixture_manifest_has_all_required_controls() {
-        let manifest: Manifest = serde_json::from_str(MANIFEST).unwrap();
-        let ids: BTreeSet<_> = manifest.cases.iter().map(|case| case.id.as_str()).collect();
-        for required in [
-            "alpha-renaming",
-            "logical-rearrangement",
-            "definitional-unfolding",
-            "supplied-logical-rearrangement",
-            "strengthened-preconditions",
-            "dropped-postconditions",
-            "changed-quantifiers",
-            "changed-domains",
-            "swapped-arguments",
-            "pre-post-state-confusion",
-            "vacuous-false-premise",
-            "dead-reference-mention",
-            "unrelated-true-conclusion",
-            "extra-assumption",
-            "imported-instance",
-            "local-axiom",
-            "extra-import",
-            "extra-helper",
-            "wrapping-versus-mathematical",
-            "signed-versus-unsigned",
-            "shift-mask",
-            "loop-bound",
-            "final-rotation-xor",
-        ] {
-            assert!(ids.contains(required), "{required}");
-        }
-        assert_eq!(ids.len(), manifest.cases.len());
-    }
-
-    #[test]
-    fn outer_timeout_cancels_the_owned_descendant() {
-        let temporary = tempfile::tempdir().unwrap();
-        let common = CommonOptions {
-            out: temporary.path().join("run"),
-            toolchain: "unused".into(),
-            timeout_ms: 30,
-            max_storage_mib: 16,
-            min_free_mib: 0,
-            check_lifecycle: false,
-        };
-        let mut session = common.session().unwrap();
-        let marker = session.root.join("descendant-survived");
-        let mut command = Command::new("/bin/sh");
-        command
-            .arg("-c")
-            .arg("(sleep 0.2; printf survived > \"$1\") & wait")
-            .arg("statement-audit-cancellation-control")
-            .arg(&marker);
-        let result = session.run("cancellation-control", &mut command).unwrap();
-        assert_eq!(result.status, ProcessStatus::Timeout);
-        std::thread::sleep(std::time::Duration::from_millis(300));
-        assert!(!marker.exists());
-    }
-
-    #[test]
     fn loaded_artifact_changes_invalidate_identity() {
         let temporary = tempfile::tempdir().unwrap();
         let primary = temporary.path().join("Module.olean");

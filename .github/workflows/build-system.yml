@@ -364,38 +364,67 @@ jobs:
             echo "No setup or validation evidence exists" >&2
             exit 1
           fi
-          # Keep each asset below the release API's 2-GiB limit without a second archive copy.
-          tar -czf - -- "${paths[@]}" |
-            split -b 1024m - "$bundle_dir/$EVIDENCE_NAME.tar.gz.part-"
-          python3 - <<'PY'
+          # Upload each bounded part before producing the next one.
+          python3 - "${paths[@]}" <<'PY'
           import hashlib
           import json
           import os
           from pathlib import Path
+          import subprocess
+          import sys
 
           root = Path(os.environ["RUNNER_TEMP"]) / "compiler-lab-evidence"
           name = os.environ["EVIDENCE_NAME"]
+          release = os.environ["EVIDENCE_RELEASE_TAG"]
+          repository = os.environ["GITHUB_REPOSITORY"]
           parts = []
-          for part in sorted(root.glob(name + ".tar.gz.part-*")):
-              digest = hashlib.sha256()
-              with part.open("rb") as stream:
-                  for block in iter(lambda: stream.read(1024 * 1024), b""):
-                      digest.update(block)
-              parts.append({"name": part.name, "bytes": part.stat().st_size, "sha256": digest.hexdigest()})
+          part_limit = 128 * 1024 * 1024
+          archive = subprocess.Popen(["tar", "-czf", "-", "--", *sys.argv[1:]],
+                                     stdout=subprocess.PIPE)
+          try:
+              while True:
+                  block = archive.stdout.read(1024 * 1024)
+                  if not block:
+                      break
+                  part = root / (name + f".tar.gz.part-{len(parts):05d}")
+                  digest = hashlib.sha256()
+                  size = 0
+                  with part.open("wb") as stream:
+                      while block:
+                          stream.write(block)
+                          digest.update(block)
+                          size += len(block)
+                          if size == part_limit:
+                              break
+                          block = archive.stdout.read(min(1024 * 1024, part_limit - size))
+                  subprocess.run(["gh", "release", "upload", release, str(part),
+                                  "--repo", repository], check=True)
+                  parts.append({"name": part.name, "bytes": size, "sha256": digest.hexdigest()})
+                  part.unlink()
+              archive_status = archive.wait()
+          finally:
+              archive.stdout.close()
+              if archive.poll() is None:
+                  archive.terminate()
+                  archive.wait()
           manifest = {
               "schema": 1,
               "commit": os.environ["GITHUB_SHA"],
               "run_id": os.environ["GITHUB_RUN_ID"],
               "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
               "parts": parts,
+              "archive_exit_status": archive_status,
               "format": "Concatenate parts in listed order to recover the gzip-compressed tar archive.",
               "private_source_transfer": "Excluded. Downloaded archive and extracted repositories are under RUNNER_TEMP.",
           }
-          (root / (name + ".json")).write_text(json.dumps(manifest, indent=2) + "\n")
-          print(json.dumps(manifest, indent=2))
+          manifest_path = root / (name + ".json")
+          manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+          print(json.dumps(manifest, indent=2), flush=True)
+          subprocess.run(["gh", "release", "upload", release, str(manifest_path),
+                          "--repo", repository], check=True)
+          if archive_status:
+              raise SystemExit("Evidence archive failed with exit status " + str(archive_status))
           PY
-          gh release upload "$EVIDENCE_RELEASE_TAG" "$bundle_dir/$EVIDENCE_NAME"* \
-            --repo "$GITHUB_REPOSITORY"
       - name: Remove the private source transfer files
         if: always() && matrix.adapter == 'mantle'
         shell: bash

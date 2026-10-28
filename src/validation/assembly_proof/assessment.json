@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "status": "scalar_native_admission_all_modes_branch_and_loop_admission_incomplete",
+  "status": "corrected_semantic_subset_and_standalone_rotation_recheck_admitted_full_matrix_incomplete",
   "proof_accepted": true,
   "scope_complete": false,
-  "acceptance_domain": "Proof acceptance here refers only to the saved scalar artifacts listed below. It does not establish the complete issue scope.",
+  "acceptance_domain": "Proof acceptance refers only to the listed saved artifacts and the successful standalone rotation-none recheck. The complete operation/condition/mode matrix remains incomplete. Loop-none division remains outside the pinned ISA model.",
   "issue": "https://github.com/brittonr/compiler-lab/issues/1",
   "native_api": {
     "owner": "src/engine.rs",
@@ -79,15 +79,15 @@
       "memory_boundary": "The model has flat memory. Saved scalar theorems include transient memory-event bounds in addition to the final ABI and memory frame.",
       "trap_boundary": "The model excludes system-level exceptions. Saved scalar theorems quantify over every model state under the retained valid-call preconditions. Hardware and operating-system fault behavior remain outside the claim.",
       "independent_recheck": "A fresh kernel can replay a retained proof script without compiler execution. A theorem print cannot establish this result.",
-      "remaining_obligation": "Close the remaining branch proof goals. Complete loop admission and standalone retained-evidence rechecks after storage recovery. Keep unsupported division unverified."
+      "remaining_obligation": "Complete the operation/condition/mode matrix and standalone retained-evidence rechecks after storage recovery. Keep unsupported division unverified."
     }
   ],
-  "claims_established_for_saved_scalar_artifacts": [
+  "claims_established_for_admitted_artifacts": [
     "Within the pinned model, every pair of u64 inputs and every valid initial state leads to termination without model traps.",
     "The return value equals the independent mathematical case specification.",
     "The function preserves the ABI and the declared memory-event bounds."
   ],
-  "scalar_surface": "The admitted fixture contains one Add step with immediate 0 and the final rotation/XOR. Separate successful artifact proofs for the other source operations remain unexercised.",
+  "scalar_surface": "Saved admissions cover Add in all modes and individual rotation, left-shift, unsigned-right-shift, and arithmetic-right-shift cases in none mode. Each case also includes the final rotation/XOR. Individual Sub, Mul, Xor, And, and Or fixtures remain unexercised.",
   "scalar_native_evidence": [
     {
       "optimization": "speed",
@@ -132,18 +132,37 @@
     "unsupported-instruction"
   ],
   "branch_native_evidence": {
-    "report": "runs/issues-assembly-branch-arithmetic/report.json",
-    "optimization_modes": ["none", "speed", "speed_and_size"],
-    "outcome": "fail",
-    "completed_controls": 0,
-    "kernel_error": "Exception: Failure \"TAC_PROOF: Unsolved goals\".",
+    "prior_report": "runs/issues-assembly-branch-arithmetic/report.json",
+    "prior_optimization_modes": ["none", "speed", "speed_and_size"],
+    "prior_outcome": "fail",
+    "prior_completed_controls": 0,
+    "prior_kernel_error": "Exception: Failure \"TAC_PROOF: Unsolved goals\".",
     "diagnostic_report": "runs/issues-assembly-branch-diagnostic/report.json",
     "diagnostic_stdout": "runs/issues-assembly-branch-diagnostic/artifact-0/initial/kernel.stdout",
     "positive_guard": "val (word_sub x y) = 0",
     "negative_guard": "~(val (word_sub x y) = 0)",
-    "remaining_goal": "The machine path selects Add or Sub under the subtraction-zero guard. The specification still contains if x = y, so the final XOR equality does not simplify.",
+    "resolved_goal": "The machine path selects Add or Sub under the subtraction-zero guard. The specification still tested if x = y, so the final XOR equality did not simplify.",
     "source_correction": "Rewrite final-state assumptions with upstream VAL_WORD_SUB_EQ_0 and VAL_EQ. This derives x = y or its negation before case simplification.",
-    "correction_verification": "The correction has not yet been built or exercised. Temporary diagnostics were removed after the exact goals were retained."
+    "correction_verification": "The corrected equality branch in speed mode completed two kernel runs and all 12 rejection controls.",
+    "accepted_equal_speed": {
+      "report": "runs/issues-assembly-branch-equality/report.json",
+      "artifact": "runs/issues-assembly-branch-equality/artifact-0",
+      "identity": "74c49203e83ae4910944e17a59b3dff6320f56e0d8df30db24500149d19a3803",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    },
+    "accepted_unsigned_speed": {
+      "report": "runs/issues-assembly-unsigned-probe/report.json",
+      "artifact": "runs/issues-assembly-unsigned-probe/artifact-0",
+      "identity": "a49adcfeeb7e75f2d36503e70c8fbf0a1a0717104f5355937744537bc780e3f9",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    },
+    "remaining_conditions": [],
+    "signed_speed_receipt": "runs/issues-assembly-signed-corrected/report.json",
+    "remaining_modes_for_each_condition": ["none", "speed_and_size"]
   },
   "loop_native_evidence": {
     "root": "runs/issues-assembly-loop-arithmetic",
@@ -169,9 +188,127 @@
       "unfinished_controls": ["incomplete-bound", "unsupported-instruction"],
       "admitted_campaign_result": false
     },
-    "qualification": "Kernel theorem evidence is not a complete campaign admission. The shell deadline interrupted the final controls and report publication."
+    "qualification": "Kernel theorem evidence is not a complete campaign admission. The shell deadline interrupted the final controls and report publication.",
+    "frozen_driver_runs": {
+      "none": {
+        "report": "runs/issues-assembly-final-loop-none/report.json",
+        "outcome": "unverified",
+        "proof_accepted": false,
+        "detail": "The established decoder did not provide an execution rule."
+      },
+      "speed": {
+        "report": "runs/issues-assembly-final-loop-speed/report.json",
+        "outcome": "storage_limit",
+        "initial_theorem_accepted": true,
+        "campaign_admitted": false,
+        "kernel_runs": 2,
+        "completed_controls": 0,
+        "available_bytes": 129613824,
+        "minimum_free_bytes": 134217728
+      }
+    }
   },
+  "semantic_probes": [
+    {
+      "operation": "rotate_left",
+      "report": "runs/issues-assembly-rotate-probe/report.json",
+      "optimization_modes": ["none", "speed", "speed_and_size"],
+      "outcome": "fail",
+      "remaining_goal": "word_jror x (word_sub (word 0) (word_and y (word 63))) must match the specification rotation by val y MOD 64.",
+      "source_correction": "Derive an unconditional 64-bit rotation rewrite from upstream WORD_JROL_JROR with a kernel-checked numeric divisibility premise. Normalize WORD_SUB_LZERO and word_jrol."
+    },
+    {
+      "operation": "shl",
+      "report": "runs/issues-assembly-shl-probe/report.json",
+      "optimization_modes": ["none"],
+      "outcome": "fail",
+      "remaining_goal": "word_shl x (val y MOD 64 MOD 64) = word_shl x (val y MOD 64)",
+      "source_correction": "Apply upstream MOD_MOD_REFL."
+    },
+    {
+      "operation": "shr",
+      "report": "runs/issues-assembly-shr-probe/report.json",
+      "optimization_modes": ["none"],
+      "outcome": "fail",
+      "remaining_goal": "word_ushr x (val y MOD 64 MOD 64) = word_ushr x (val y MOD 64)",
+      "source_correction": "Apply upstream MOD_MOD_REFL."
+    },
+    {
+      "operation": "signed_shr",
+      "report": "runs/issues-assembly-signed-shr-probe/report.json",
+      "optimization_modes": ["none"],
+      "outcome": "fail",
+      "remaining_goal": "word_ishr x (val y MOD 64 MOD 64) = word_ishr x (val y MOD 64)",
+      "source_correction": "Apply upstream MOD_MOD_REFL."
+    },
+    {
+      "condition": "signed_less",
+      "report": "runs/issues-assembly-signed-probe/report.json",
+      "optimization_modes": ["speed"],
+      "outcome": "fail",
+      "remaining_goal": "The model sign/overflow condition for word_sub must imply the specification comparison ival x < ival y or its negation.",
+      "source_correction": "Prove the 64-bit signed comparison equivalence with kernel-checked WORD_ARITH_TAC and rewrite final-state assumptions."
+    }
+  ],
+  "semantic_correction_verification": "All five corrected probes completed two kernel runs and all 12 rejection controls. The proof driver is frozen. No claim, compiler input, or proof-search bound changed.",
+  "corrected_semantic_evidence": [
+    {
+      "operation": "rotate_left",
+      "optimization": "none",
+      "report": "runs/issues-assembly-rotate-corrected/report.json",
+      "identity": "3a73eb8d47be1a850237816782a666670c214ff4ece0d3a6f61b0de1ee25a255",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    },
+    {
+      "condition": "signed_less",
+      "optimization": "speed",
+      "report": "runs/issues-assembly-signed-corrected/report.json",
+      "identity": "c5625c6c490fef262ef066b38f6aaae9276a7b0545f86116417fe2c5b1c06ac3",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    },
+    {
+      "operation": "shl",
+      "optimization": "none",
+      "report": "runs/issues-assembly-shl-corrected/report.json",
+      "identity": "68407b7df1e97e9b8ab4d29e279fde0633c745fa107f2c5c2910cc53f6196948",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    },
+    {
+      "operation": "shr",
+      "optimization": "none",
+      "report": "runs/issues-assembly-shr-corrected/report.json",
+      "identity": "b2d0c962cf6ae77425100066aa62804515fd31c977536986918092f5c20e89e3",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    },
+    {
+      "operation": "signed_shr",
+      "optimization": "none",
+      "report": "runs/issues-assembly-signed-shr-corrected/report.json",
+      "identity": "599f6bddcd89bcf9fe3ee2f9cebe627e1a8cfde3af2d1700a7e76e16e2678d7f",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "outcome": "pass"
+    }
+  ],
   "standalone_recheck_evidence": {
+    "rotation_none": {
+      "source": "runs/issues-assembly-rotate-corrected/artifact-0",
+      "report": "runs/issues-assembly-final-rotate-none-recheck/report.json",
+      "artifact": "runs/issues-assembly-final-rotate-none-recheck/recheck",
+      "identity": "3a73eb8d47be1a850237816782a666670c214ff4ece0d3a6f61b0de1ee25a255",
+      "outcome": "pass",
+      "kernel_runs": 2,
+      "rejected_controls": 12,
+      "compiler_execution": false
+    },
     "scalar": {
       "roots": [
         "runs/issues-assembly-scalar-recheck-speed",
@@ -190,7 +327,7 @@
       "outcome": "storage_limit",
       "proof_accepted": false
     },
-    "qualification": "Each scalar admission includes an internal fresh-kernel recheck. The separate retained-evidence CLI rechecks did not complete under the exhausted host storage."
+    "qualification": "Each admitted artifact includes an internal fresh-kernel recheck. A separate rotation-none CLI recheck also completed with the frozen driver and all controls, without compiler execution. Earlier scalar and loop CLI rechecks did not complete under exhausted host storage."
   },
   "acceptance_boundary": "The assembly-proof command needs a canonical complete theorem, a fresh kernel recheck, and every rejection control. Native execution, setup success, source hashes, and this assessment cannot produce proof acceptance."
 }

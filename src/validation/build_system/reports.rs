@@ -238,10 +238,9 @@ pub fn cargo_product(stdout: &str, package: &str) -> Result<std::path::PathBuf> 
                 .as_array()
                 .is_some_and(|kinds| kinds.iter().any(|kind| kind == "bin"))
             && value["profile"]["test"] == false
+            && let Some(path) = value["executable"].as_str()
         {
-            if let Some(path) = value["executable"].as_str() {
-                products.push(path.into());
-            }
+            products.push(path.into());
         }
     }
     ensure!(

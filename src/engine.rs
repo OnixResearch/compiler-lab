@@ -297,7 +297,9 @@ impl NativeProgram {
         });
         // SAFETY: The finalized host function has two i64 inputs and one i64
         // result with the C ABI. i64 and u64 have the same ABI representation.
-        let function = unsafe { std::mem::transmute(address) };
+        let function = unsafe {
+            std::mem::transmute::<*const u8, unsafe extern "C" fn(u64, u64) -> u64>(address)
+        };
         Ok((Self { memory, function }, artifact))
     }
 

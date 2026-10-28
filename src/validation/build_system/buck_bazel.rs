@@ -333,20 +333,22 @@ fn failed_request(
         .and_then(|value| value["diagnostic_marker"].as_str());
     let mut evidence = Vec::new();
     let mut timeout_observed = false;
-    if control == "timeout" && phase == "build" && output.status == ProcessStatus::Timeout {
-        if let Some(receipt) = timeout_receipt(&request.state, &timeout_token(request))? {
-            let retained = request.evidence.join("native-timeout-receipt.txt");
-            fs::copy(&receipt, &retained)?;
-            write_json(
-                &request.evidence.join("native-timeout-receipt-origin.json"),
-                &json!({
-                    "native_path": receipt, "blake3": super::super::hash_file(&retained)?,
-                    "native_phase": "build-script-execution"
-                }),
-            )?;
-            evidence.push(json!({"path": retained, "excerpt": TIMEOUT_CONTROL_MARKER}));
-            timeout_observed = true;
-        }
+    if control == "timeout"
+        && phase == "build"
+        && output.status == ProcessStatus::Timeout
+        && let Some(receipt) = timeout_receipt(&request.state, &timeout_token(request))?
+    {
+        let retained = request.evidence.join("native-timeout-receipt.txt");
+        fs::copy(&receipt, &retained)?;
+        write_json(
+            &request.evidence.join("native-timeout-receipt-origin.json"),
+            &json!({
+                "native_path": receipt, "blake3": super::super::hash_file(&retained)?,
+                "native_phase": "build-script-execution"
+            }),
+        )?;
+        evidence.push(json!({"path": retained, "excerpt": TIMEOUT_CONTROL_MARKER}));
+        timeout_observed = true;
     }
     let (intended_phase, cause, matched) = control_match(
         control,
@@ -1192,8 +1194,20 @@ fn bep(path: &Path, test_targets: &[String]) -> Result<Value> {
             "Unsupported Bazel BEP event format"
         );
         if let Some(result) = event.get("finished") {
+            // Protobuf JSON omits the numeric zero in Bazel SUCCESS exit codes.
+            let exit = &result["exitCode"];
+            let success = match exit.get("code") {
+                Some(code) => code.as_i64() == Some(0),
+                None => exit["name"].as_str() == Some("SUCCESS"),
+            };
             ensure!(
-                result["exitCode"]["code"].as_i64() == Some(0),
+                success
+                    && exit
+                        .get("name")
+                        .is_none_or(|name| name.as_str() == Some("SUCCESS"))
+                    && result
+                        .get("overallSuccess")
+                        .is_none_or(|value| value.as_bool() == Some(true)),
                 "The Bazel BEP reports a failed build"
             );
             finished = true;
@@ -1419,6 +1433,54 @@ mod tests {
         assert!(bep(&path, &[]).is_err());
         fs::write(&path, "not json\n").unwrap();
         assert!(bep(&path, &[]).is_err());
+    }
+
+    #[test]
+    fn bazel_bep_accepts_protobuf_default_success_code() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("bep.jsonl");
+        for exit in [
+            json!({"name": "SUCCESS"}),
+            json!({"name": "SUCCESS", "code": 0}),
+            json!({"code": 0}),
+        ] {
+            fs::write(
+                &path,
+                serde_json::to_vec(&json!({
+                    "id": {"buildFinished": {}},
+                    "finished": {"overallSuccess": true, "exitCode": exit}
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+            assert!(bep(&path, &[]).is_ok());
+            assert!(bep(&path, &["//consumer:test".into()]).is_err());
+        }
+    }
+
+    #[test]
+    fn bazel_bep_rejects_failed_and_malformed_exit_codes() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("bep.jsonl");
+        for finished in [
+            json!({}),
+            json!({"exitCode": {}}),
+            json!({"exitCode": {"name": "BUILD_FAILURE"}}),
+            json!({"exitCode": {"name": "BUILD_FAILURE", "code": 1}}),
+            json!({"exitCode": {"name": "BUILD_FAILURE", "code": 0}}),
+            json!({"exitCode": {"name": "SUCCESS", "code": 1}}),
+            json!({"exitCode": {"name": "SUCCESS", "code": "0"}}),
+            json!({"exitCode": {"name": "SUCCESS", "code": null}}),
+            json!({"overallSuccess": false, "exitCode": {"name": "SUCCESS"}}),
+        ] {
+            fs::write(
+                &path,
+                serde_json::to_vec(&json!({"id": {"buildFinished": {}}, "finished": finished}))
+                    .unwrap(),
+            )
+            .unwrap();
+            assert!(bep(&path, &[]).is_err(), "{finished}");
+        }
     }
 
     #[test]

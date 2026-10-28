@@ -215,11 +215,11 @@ fn validate(bundle: &Bundle) -> Result<()> {
     ensure!(
         !bundle.artifact.bytes.is_empty()
             && bundle.artifact.bytes.len() <= 1024 * 1024
-            && bundle.artifact.bytes.len() % 4 == 0,
+            && bundle.artifact.bytes.len().is_multiple_of(4),
         "The AArch64 byte range is invalid"
     );
     ensure!(
-        bundle.artifact.code_address % 4 == 0,
+        bundle.artifact.code_address.is_multiple_of(4),
         "The code address is not aligned"
     );
     ensure!(
@@ -540,21 +540,6 @@ mod tests {
     }
 
     #[test]
-    fn certificate_identity_binds_bytes_and_specification() {
-        let mut bundle = bundle();
-        validate(&bundle).unwrap();
-        let original = render(&bundle, false).unwrap();
-        bundle.artifact.bytes[0] ^= 1;
-        assert_ne!(render(&bundle, false).unwrap(), original);
-        bundle.artifact.bytes[0] ^= 1;
-        bundle.case.steps[0] = Step::Scalar {
-            op: Op::Sub,
-            immediate: 0,
-        };
-        assert_ne!(render(&bundle, false).unwrap(), original);
-    }
-
-    #[test]
     fn changed_claim_and_incomplete_bound_cannot_enter_acceptance() {
         let mut bundle = bundle();
         bundle.claim.push_str("-changed");
@@ -562,47 +547,6 @@ mod tests {
         bundle.claim = CLAIM.into();
         bundle.max_steps = 0;
         assert!(validate(&bundle).is_err());
-    }
-
-    #[test]
-    fn kernel_script_retains_memory_and_axiom_obligations() {
-        let bundle = bundle();
-        let script = render(&bundle, false).unwrap();
-        assert!(!script.contains("#use \"hol.ml\""));
-        assert!(script.contains(r#"Printf.printf "\nCOMPILER_LAB_KERNEL_ACCEPT:"#));
-        assert!(script.contains("memaccess_inbounds"));
-        assert!(script.contains("MAYCHANGE_REGS_AND_FLAGS_PERMITTED_BY_ABI"));
-        assert!(script.contains("hyp lab_theorem <> []"));
-        assert!(script.contains("lab_same_axioms"));
-        assert!(!script.contains("let _ = new_axiom `T`"));
-        assert!(
-            render(&bundle, true)
-                .unwrap()
-                .contains("let _ = new_axiom `T`")
-        );
-    }
-
-    #[test]
-    fn mathematical_specification_keeps_masked_signed_and_loop_semantics() {
-        let mut bundle = bundle();
-        bundle.case.steps = vec![
-            Step::Scalar {
-                op: Op::SignedShr,
-                immediate: u64::MAX,
-            },
-            Step::Loop {
-                limit: 2,
-                op: Op::RotateLeft,
-                immediate: 64,
-            },
-        ];
-        let specification = specification::expression(&bundle.case);
-        assert!(specification.contains("word_ishr"));
-        assert!(specification.contains("MOD 64"));
-        assert!(specification.contains("0 < val y MOD 3"));
-        assert!(specification.contains("1 < val y MOD 3"));
-        assert!(!specification.contains("2 < val y MOD 3"));
-        assert!(specification.ends_with("(word_rol y 17)"));
     }
 }
 

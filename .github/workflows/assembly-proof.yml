@@ -11,9 +11,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  kernel:
+  semantic:
+    name: Universal artifact proof (${{ matrix.id }})
     runs-on: macos-15
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - { id: op-add, case: scalar.json }
+          - { id: op-sub, case: operations/sub.json }
+          - { id: op-mul, case: operations/mul.json }
+          - { id: op-xor, case: operations/xor.json }
+          - { id: op-and, case: operations/and.json }
+          - { id: op-or, case: operations/or.json }
+          - { id: op-shl, case: operations/shl.json }
+          - { id: op-shr, case: operations/shr.json }
+          - { id: op-signed-shr, case: operations/signed_shr.json }
+          - { id: op-rotate-left, case: operations/rotate_left.json }
+          - { id: branch-equal, case: branch.json }
+          - { id: branch-unsigned-less, case: conditions/unsigned_less.json }
+          - { id: branch-signed-less, case: conditions/signed_less.json }
+    env:
+      ASSEMBLY_CASE: ${{ matrix.case }}
     steps:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v31
@@ -21,35 +42,129 @@ jobs:
         run: nix develop --command cargo build --locked
       - name: Prepare the pinned ISA model and kernel
         run: |
+          set -euo pipefail
           mkdir -p runs/assembly-setup
           python3 nix/setup-assembly-proof.py --out .tools/assembly-proof-prepared 2>&1 | tee runs/assembly-setup/setup.log
-      - name: Prove all modes for scalar, branch, and loop fixtures
+      - name: Prove this semantic fixture in all three modes
+        run: |
+          ./target/debug/compiler-lab validate assembly-proof \
+            --proofs-root .tools/assembly-proof-prepared \
+            --case "src/validation/assembly_proof/${ASSEMBLY_CASE}" \
+            --check-lifecycle --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
+            --out runs/assembly-semantic
+      - name: Recheck every retained certificate without native compilation
         run: |
           set -euo pipefail
-          for fixture in scalar branch loop; do
+          for mode in 0 1 2; do
             ./target/debug/compiler-lab validate assembly-proof \
               --proofs-root .tools/assembly-proof-prepared \
-              --case "src/validation/assembly_proof/${fixture}.json" \
-              --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
-              --out "runs/assembly-${fixture}"
+              --recheck "runs/assembly-semantic/artifact-${mode}" \
+              --check-lifecycle --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
+              --out "runs/assembly-recheck-${mode}"
           done
-      - name: Recheck retained certificates without native compilation
-        run: |
-          set -euo pipefail
-          for fixture in scalar branch loop; do
-            for mode in 0 1 2; do
-              ./target/debug/compiler-lab validate assembly-proof \
-                --proofs-root .tools/assembly-proof-prepared \
-                --recheck "runs/assembly-${fixture}/artifact-${mode}" \
-                --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
-                --out "runs/assembly-recheck-${fixture}-${mode}"
-            done
-          done
-      - name: Retain kernel evidence
+      - name: Retain semantic kernel evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: assembly-proof-${{ github.run_attempt }}
+          name: assembly-${{ matrix.id }}-${{ github.run_attempt }}
+          path: runs/assembly-*
+          if-no-files-found: warn
+          retention-days: 14
+
+  optimized-loop:
+    name: Universal loop proof (${{ matrix.optimization }})
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        optimization: [speed, speed_and_size]
+    env:
+      ASSEMBLY_OPTIMIZATION: ${{ matrix.optimization }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build the native compiler lane
+        run: nix develop --command cargo build --locked
+      - name: Prepare the pinned ISA model and kernel
+        run: |
+          set -euo pipefail
+          mkdir -p runs/assembly-setup
+          python3 nix/setup-assembly-proof.py --out .tools/assembly-proof-prepared 2>&1 | tee runs/assembly-setup/setup.log
+      - name: Prove the optimized loop with every acceptance control
+        run: |
+          ./target/debug/compiler-lab validate assembly-proof \
+            --proofs-root .tools/assembly-proof-prepared \
+            --case src/validation/assembly_proof/loop.json \
+            --optimization "$ASSEMBLY_OPTIMIZATION" \
+            --check-lifecycle --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
+            --out runs/assembly-loop
+      - name: Recheck the retained loop certificate without native compilation
+        run: |
+          ./target/debug/compiler-lab validate assembly-proof \
+            --proofs-root .tools/assembly-proof-prepared \
+            --recheck runs/assembly-loop/artifact-0 \
+            --check-lifecycle --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
+            --out runs/assembly-loop-recheck
+      - name: Retain loop kernel evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assembly-loop-${{ matrix.optimization }}-${{ github.run_attempt }}
+          path: runs/assembly-*
+          if-no-files-found: warn
+          retention-days: 14
+
+  unsupported-loop-none:
+    name: UDIV non-proof classification (not an artifact proof)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build the native compiler lane
+        run: nix develop --command cargo build --locked
+      - name: Prepare the pinned ISA model and kernel
+        run: |
+          set -euo pipefail
+          mkdir -p runs/assembly-setup
+          python3 nix/setup-assembly-proof.py --out .tools/assembly-proof-prepared 2>&1 | tee runs/assembly-setup/setup.log
+      - name: Demand an explicit unsupported-instruction non-proof outcome
+        run: |
+          set -euo pipefail
+          status=0
+          ./target/debug/compiler-lab validate assembly-proof \
+            --proofs-root .tools/assembly-proof-prepared \
+            --case src/validation/assembly_proof/loop.json --optimization none \
+            --check-lifecycle --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
+            --out runs/assembly-loop-none || status=$?
+          test "$status" -eq 1
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("runs/assembly-loop-none")
+          report = json.loads((root / "report.json").read_text())
+          assert report["passed"] is False and report["outcome"] == "unverified"
+          assert len(report["results"]) == 1
+          result = report["results"][0]
+          assert result["optimization"] == "none" and result["outcome"] == "unverified"
+          assert result["kernel_runs"] == 1 and result["controls"] == []
+          assert result["detail"] == "The established decoder did not provide an execution rule."
+          records = [p for p in (root / "commands").glob("*/process.json")
+                     if p.parent.name.endswith("-artifact-0_initial")]
+          assert len(records) == 1
+          process = json.loads(records[0].read_text())
+          assert process["status"] == "failure" and process["exit_code"] == 3
+          assert "LAB_UNSUPPORTED_DECODE:PURE_DECODE_CONV: decode" in process["stderr"]
+          assert "COMPILER_LAB_KERNEL_ACCEPT:" not in (root / "artifact-0/initial/kernel.stdout").read_text()
+          print("Unsupported reachable instruction remains unverified. No artifact proof was accepted.")
+          PY
+      - name: Retain non-proof evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assembly-loop-none-unverified-${{ github.run_attempt }}
           path: runs/assembly-*
           if-no-files-found: warn
           retention-days: 14

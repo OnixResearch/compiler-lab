@@ -1,6 +1,7 @@
 //! Pinned Nix build libraries with explicit acquisition and native evidence.
 //! Native event files bypass bounded pipe capture. Naersk retains verbose build-script text
 //! separately from Cargo artifact JSON. crate2nix test runners receive Git as a test input.
+//! crate2nix fixture paths use the immutable source across separate test derivations.
 
 use super::super::{Outcome, Session};
 use super::model::{Adapter, BuildRequest, BuildResult, Setup};
@@ -906,6 +907,9 @@ let
       ((p.buildRustCrate.override { rustc = toolchain; cargo = toolchain; }) (args // {
         LAB_CAMPAIGN = c.salt;
         postPatch = lib.optionalString (args.crateName == "compiler-lab") patchCompilerLab;
+        postConfigure = (args.postConfigure or "") + lib.optionalString (args.crateName == "compiler-lab") ''
+          export CARGO_MANIFEST_DIR=${lib.escapeShellArg (toString src)}
+        '';
       }));
     defaultCrateOverrides = pkgs.defaultCrateOverrides;
   };

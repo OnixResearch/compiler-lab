@@ -6,6 +6,10 @@
 - Compare independent Cargo references, fresh and retained products, compiler-lab self-probes, and bounded failure controls.
 - Separate dependency acquisition from offline validation. Preserve native reports, generated inputs, source identities, product evidence, and private CI report assets.
 - Bind private Mantle Cargo inputs to exact revisions and NAR hashes through setup-local transport. Preserve canonical Cargo lockfiles.
+- Remove host-speed assumptions from process integration checks. Retain process status, diagnostics, and descendant checks.
+- Keep crate2nix fixture paths stable across separate test derivations. Check path rejection without an installed sandbox.
+- Accept valid Bazel BEP success records that omit numeric zero. Preserve failure and malformed-record rejection.
+- Upload private CI evidence in bounded parts. Remove only temporary upload parts after successful transfer.
 - Add optional finalized AArch64 CLIF artifact proofs with pinned HOL Light and s2n ISA tools.
 - Bind universal result, termination, ABI, and event-memory claims to exact executable bytes and an independent mathematical case specification.
 - Admit proofs only after fresh kernel checks and retained rejection controls. Keep unsupported instructions, incomplete bounds, and resource failures separate from proof acceptance.

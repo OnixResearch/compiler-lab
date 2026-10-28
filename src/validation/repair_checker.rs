@@ -669,7 +669,7 @@ fn collect_artifacts(
     Ok(())
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -687,8 +687,9 @@ mod tests {
             path: tool.canonicalize().unwrap(),
             blake3: hash_file(&tool).unwrap(),
         }];
-        let sandbox = Sandbox::locate().unwrap();
-        let command = Command::new("/bin/true");
+        let executable = std::env::current_exe().unwrap();
+        let command = Command::new(&executable);
+        let sandbox = Sandbox { executable };
         assert!(
             sandbox
                 .generator(&command, &external, &run, &cache, &artifacts)

@@ -1010,7 +1010,8 @@ pub fn worker(options: WorkerOptions) -> Result<bool> {
     };
     let setup_start = Instant::now();
     let expected = request.case.expected();
-    let prepared = prepare_worker(&request, workspace, &budget);
+    let mut rust_runner = None;
+    let prepared = prepare_worker(&request, workspace, &budget, &mut rust_runner);
     let preparation_ns = elapsed(setup_start);
     match prepared {
         Ok(mut state) => {
@@ -1081,18 +1082,19 @@ pub fn worker(options: WorkerOptions) -> Result<bool> {
     Ok(passed)
 }
 
-enum State {
-    Rust(RustRunner),
+enum State<'a> {
+    Rust(&'a mut RustRunner),
     C,
     Clif,
     Wasm(wasmtime::Engine, Vec<u8>),
 }
 
-fn prepare_worker(
+fn prepare_worker<'a>(
     request: &WorkerRequest,
     workspace: &Path,
     budget: &StorageBudget,
-) -> Result<State> {
+    rust_runner: &'a mut Option<RustRunner>,
+) -> Result<State<'a>> {
     fs::create_dir(workspace.join("source"))?;
     let source = workspace.join("source");
     match &request.target {
@@ -1116,7 +1118,7 @@ fn prepare_worker(
             )?;
             runner.set_storage_budget(budget.clone());
             runner.set_codegen_config(request.codegen.clone());
-            Ok(State::Rust(runner))
+            Ok(State::Rust(rust_runner.insert(runner)))
         }
         Target::C { .. } => {
             fs::write(source.join("case.c"), request.case.to_c())?;
@@ -1144,7 +1146,7 @@ fn worker_sample(
     workspace: &Path,
     budget: &StorageBudget,
     expected: &[u64],
-    state: &mut State,
+    state: &mut State<'_>,
     report: &mut WorkerReport,
     sample: &mut Sample,
 ) -> Result<()> {

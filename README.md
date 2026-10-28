@@ -730,11 +730,15 @@ Compiler-lab products must execute the existing self-probe.
 Controlled compilation failure, stale generated inputs, invalid dependencies, and timeout remain separate from unexpected failures.
 
 Mantle realization needs x86-64 Linux, bubblewrap, and enabled user namespaces.
-Its setup needs exact revisions for Mantle, onix-artifact, tigerstyle-rs, Octet, Cairn, and Valence.
-Supply them with `--mantle-source`, `--artifact-source`, `--tigerstyle-source`, `--octet-source`, `--cairn-source`, and `--valence-source`.
+Its setup needs exact revisions for Mantle, onix-artifact, tigerstyle-rs, Octet, Cairn, Valence, and Basalt.
+Supply them with `--mantle-source`, `--artifact-source`, `--tigerstyle-source`, `--octet-source`, `--cairn-source`, `--valence-source`, and `--basalt-source`.
 Setup checks their source identities.
+Setup-local Git configuration changes transport paths.
+It preserves canonical Cargo lockfiles and exact source identities.
+
 Do not place credentials in source bundles or build environments.
 Unsupported requested stages and absent tools produce non-success results.
+Private Cargo sources need complete Git object histories, not only valid pinned source trees.
 
 Reports retain source identities, lockfiles, generated build files, effective settings, tool versions, commands, product hashes, and native observations.
 The lab checks executable output, exit status, and test outcomes separately from native build reports.
@@ -747,6 +751,10 @@ Private release assets can carry reports when Actions artifact storage is unavai
 Private source transport needs a private repository and the exact source release tag.
 The workflow restricts token exposure to source-download and evidence-upload steps.
 Source archives and reports remain subject to their upstream licenses.
+
+Linux jobs use Ubuntu 22.04.
+The workflow checks user mapping and separate network namespaces before isolation-dependent adapters.
+Approved cleanup removes only Android and .NET SDK directories from temporary Linux runners.
 
 The opt-in matrix runs all seven adapters on Linux.
 Set `include_darwin` for manual runs, or `COMPILER_LAB_BUILD_SYSTEM_DARWIN=true` for verification-branch pushes.
@@ -941,6 +949,12 @@ The `branch.json` and `loop.json` fixtures select the corresponding control-flow
 `--seed` and `--size` select normal generated cases when `--case` is absent.
 `--max-steps` limits proof search, not the theorem's input domain.
 An incomplete machine execution bound remains unverified.
+
+The other scalar fixtures reside in `src/validation/assembly_proof/operations/`.
+The signed and unsigned comparison fixtures reside in `src/validation/assembly_proof/conditions/`.
+The pinned loop artifact in `none` mode uses UDIV, which the pinned decoder does not support.
+The [artifact workflow](.github/workflows/assembly-proof.yml) expects a separate `unverified` result for that case.
+That result does not count as an artifact proof.
 
 Each accepted artifact needs two fresh kernel executions and all rejection controls.
 Controls cover stale bytes, stale specifications, changed claims, unexpected axioms, wrong results, unsupported instructions, incomplete bounds, and changed or absent evidence files.

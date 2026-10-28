@@ -75,15 +75,19 @@ def setup(args, root):
         if not zstd or not git:
             raise RuntimeError("Buck2 setup needs zstd and git")
         pin = pins["buck2"]
-        if host not in pin["assets"]:
+        # The builder's static Linux runtime does not change the compiler target.
+        asset_host = host.replace("-unknown-linux-gnu", "-unknown-linux-musl")
+        if asset_host not in pin["assets"]:
             raise RuntimeError(f"No pinned Buck2 executable for {host}")
-        archive = root / "downloads" / f"buck2-{host}.zst"
-        download(f"https://github.com/facebook/buck2/releases/download/{pin['release']}/buck2-{host}.zst", archive, pin["assets"][host])
+        archive = root / "downloads" / f"buck2-{asset_host}.zst"
+        download(f"https://github.com/facebook/buck2/releases/download/{pin['release']}/buck2-{asset_host}.zst", archive, pin["assets"][asset_host])
         subprocess.run([zstd, "-d", "-f", str(archive), "-o", str(binary / "buck2")], check=True)
         (binary / "buck2").chmod(0o755)
         version = subprocess.check_output([str(binary / "buck2"), "--version"], text=True)
         if pin["revision"] not in version:
             raise RuntimeError("The Buck2 executable has an unexpected revision")
+        result["identities"]["buck2-asset"] = asset_host
+        result["identities"]["buck2-asset-sha256"] = pin["assets"][asset_host]
         prelude = root / "sources" / "buck2-prelude"
         if not prelude.exists():
             prelude.mkdir(parents=True)

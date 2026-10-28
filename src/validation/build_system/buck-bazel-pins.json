@@ -7,8 +7,8 @@
     "assets": {
       "aarch64-apple-darwin": "62e20927aae73b5350f767d10c96d344ac96d361b8d05925f59a0fcd3c7b5cdf",
       "x86_64-apple-darwin": "f5e2ffa36be231a4a0cf22200453428eae2b2f89d36d3fc8b8c6f15ff034a52f",
-      "aarch64-unknown-linux-gnu": "0d6b4420f5ccedcc46c9cca09183448c523c75efb37b0f8e627a63c344b3d80c",
-      "x86_64-unknown-linux-gnu": "f0f21a31ed2e2428b6a0b4722a82372861051002d4c0cc95db7906e33119e3a3"
+      "aarch64-unknown-linux-musl": "ffcbf57818ce465781742bfce14e42cc0ab3e738a56e655bf28aa7050afaa34d",
+      "x86_64-unknown-linux-musl": "dc39a4702492333b46dcfa17129481b41f4820bb415e4efd437f70ef33ba451d"
     },
     "prelude": "89ca42710fc1fe398633c2bd625078098c6d6e5b"
   },

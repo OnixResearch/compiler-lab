@@ -81,14 +81,33 @@ let lab_normalize =
   ASM_REWRITE_TAC lab_mask_rules THEN
   lab_add_bounds THEN TRY(ASM_ARITH_TAC);;
 
+let lab_rotation_rule =
+  let w = `w:int64` and k = `k:int64` in
+  let th = REWRITE_RULE[DIMINDEX_64] (ISPECL [w;k] WORD_JROL_JROR) in
+  let premise = EQT_ELIM (NUM_DIVIDES_CONV (lhand(concl th))) in
+  GENL [w;k] (SYM (MP th premise));;
+
 let lab_word_rules =
-  [ARITH; WORD_XOR_0; WORD_AND_0; WORD_OR_0; WORD_ADD_0; WORD_SUB_0;
+  [ARITH; MOD_MOD_REFL; WORD_XOR_0; WORD_AND_0; WORD_OR_0; WORD_ADD_0;
+   WORD_SUB_0; WORD_SUB_LZERO; lab_rotation_rule; word_jrol;
    REWRITE_RULE[DIMINDEX_64] (ISPEC `y:int64` WORD_SUBWORD_JOIN_SELF);
    REWRITE_RULE[DIMINDEX_64] (ISPEC `y:int64` WORD_ROL_ROR_GEN)];;
 
+let lab_retain_goal stage goal =
+  Printf.printf "\nCOMPILER_LAB_REMAINING_GOAL:%s\n%!" stage;
+  PRINT_GOAL_TAC goal;;
+
+let lab_signed_comparison = prove
+ (`!x y:int64.
+      (ival (word_sub x y) < &0 <=>
+       ~(ival x - ival y = ival (word_sub x y))) <=>
+      ~(ival x < ival y)`,
+  REPEAT GEN_TAC THEN TRY(WORD_ARITH_TAC) THEN
+  lab_retain_goal "signed-comparison-equivalence");;
+
 let lab_finish asl =
   let trace = lab_trace asl in
-  RULE_ASSUM_TAC(REWRITE_RULE[VAL_WORD_SUB_EQ_0; VAL_EQ]) THEN
+  RULE_ASSUM_TAC(REWRITE_RULE[VAL_WORD_SUB_EQ_0; VAL_EQ; lab_signed_comparison]) THEN
   ENSURES_FINAL_STATE_TAC THEN
   ASM_SIMP_TAC([lab_spec; LET_DEF; LET_END_DEF;
     word_jshl; word_jshr; word_jushr; DIMINDEX_64] @
@@ -99,6 +118,7 @@ let lab_finish asl =
   TRY(EXISTS_TAC trace) THEN
   ASM_REWRITE_TAC[APPEND] THEN
   TRY(DISCHARGE_CONCRETE_MEMACCESS_INBOUNDS_TAC) THEN
+  lab_retain_goal "before-word-arithmetic" THEN
   TRY(W(fun (_,w) -> MATCH_ACCEPT_TAC (WORD_BITWISE_RULE w))) THEN
   TRY(WORD_ARITH_TAC) THEN
   TRY(ASM_ARITH_TAC);;
@@ -127,7 +147,8 @@ let lab_generic_theorem = prove(lab_generic_statement,
     MODIFIABLE_GPRS; MODIFIABLE_SIMD_REGS; MODIFIABLE_UPPER_SIMD_REGS] THEN
   REWRITE_TAC(!simulation_precanon_thms) THEN
   ENSURES_INIT_TAC "s0" THEN
-  lab_run @@FUEL@@ 1);;
+  lab_run @@FUEL@@ 1 THEN
+  lab_retain_goal "unclosed-theorem");;
 
 let lab_theorem = SPEC `@@ADDRESS@@:num` lab_generic_theorem;;
 
