@@ -645,6 +645,9 @@ fn bazel_options(
 ) -> Result<()> {
     let path = native_runtime_path(setup)?;
     cmd.arg(format!("--action_env=PATH={path}"))
+        // Bazel 9 maps host_action_env to action_env at the exec transition.
+        // The rules_rust process wrapper is an exec-config tool.
+        .arg(format!("--host_action_env=PATH={path}"))
         .arg(format!("--test_env=PATH={path}"))
         .arg("--test_env=USER=compiler-lab")
         .arg(format!(
@@ -1061,6 +1064,16 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             "buck_test_execution": if request.adapter == Adapter::Buck2 {
                 json!({"toolchain": "toolchains//:remote_test_execution", "profiles": {},
                        "default_profile": null, "default_run_as_bundle": false})
+            } else { Value::Null },
+            "bazel_execution": if request.adapter == Adapter::Bazel {
+                json!({
+                    "target_action_environment": {"PATH": native_runtime_path(setup)?},
+                    "exec_action_environment": {"PATH": native_runtime_path(setup)?},
+                    "exec_environment_api": "--host_action_env",
+                    "c_driver": setup.tools.get("buck-bazel-cc"),
+                    "c_linker": setup.tools.get("buck-bazel-cc-linker"),
+                    "shell": setup.tools.get("buck-bazel-shell")
+                })
             } else { Value::Null },
             "test_environment": {"PATH": native_runtime_path(setup)?, "USER": "compiler-lab"}
         }),
@@ -1574,6 +1587,103 @@ cat "$1/data/value"
         let output = Command::new(product).output()?;
         ensure!(output.status.success(), "Declared C product failed");
         assert_eq!(output.stdout, b"native-c-linker-ready\n");
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "Needs completed optional Bazel setup and COMPILER_LAB_BAZEL_PREFETCH_CACHE"]
+    fn bazel_exec_process_wrapper_links_and_executes_offline() -> Result<()> {
+        let setup = optional_native_setup()?;
+        let cache = PathBuf::from(
+            std::env::var_os("COMPILER_LAB_BAZEL_PREFETCH_CACHE")
+                .context("The Bazel prefetch cache path is absent")?,
+        );
+        let temp = tempfile::tempdir()?;
+        let mut request = native_test_request(temp.path(), Adapter::Bazel, &setup.target);
+        request.offline = true;
+        let work = request.state.join("project");
+        copy_tree(&cache.join("project"), &work)?;
+        copy_tree(&cache.join("vendor"), &request.state.join("bazel-vendor"))?;
+        let package = work.join("lab-bootstrap-regression");
+        fs::create_dir_all(&package)?;
+        let shell = tool(&setup, "buck-bazel-shell")?.display().to_string();
+        let action = format!(
+            "$(location @rules_rust//util/process_wrapper:process_wrapper) -- {shell} -c 'printf \"native-exec-linker-ready\\n\"' > $@"
+        );
+        fs::write(
+            package.join("BUILD.bazel"),
+            format!(
+                "genrule(name = \"ready\", outs = [\"ready.txt\"], tools = [\"@rules_rust//util/process_wrapper:process_wrapper\"], cmd = {})\n",
+                serde_json::to_string(&action)?
+            ),
+        )?;
+        let log = temp.path().join("bootstrap.execution.json");
+        let mut build = bazel(&setup, &request, &work, true)?;
+        build.arg("build");
+        bazel_options(&mut build, &setup, &request, &cache, true)?;
+        let output = build
+            .arg(format!("--execution_log_json_file={}", log.display()))
+            .arg("--execution_log_sort=false")
+            .arg("//lab-bootstrap-regression:ready")
+            .output()?;
+        ensure!(
+            output.status.success(),
+            "Bazel exec bootstrap failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(
+            fs::read(work.join("bazel-bin/lab-bootstrap-regression/ready.txt"))?,
+            b"native-exec-linker-ready\n"
+        );
+        let mut bootstrap_executed = false;
+        for entry in serde_json::Deserializer::from_reader(File::open(log)?).into_iter::<Value>() {
+            let entry = entry?;
+            let entries = match &entry {
+                Value::Array(values) => values.as_slice(),
+                _ => std::slice::from_ref(&entry),
+            };
+            for spawn in entries {
+                let label = spawn["targetLabel"].as_str().unwrap_or("");
+                if !label.ends_with("//util/process_wrapper:process_wrapper")
+                    || spawn["mnemonic"] != "Rustc"
+                {
+                    continue;
+                }
+                let environment = spawn["environmentVariables"]
+                    .as_array()
+                    .context("The bootstrap action environment is absent")?;
+                let path = environment.iter().find(|entry| entry["name"] == "PATH");
+                assert_eq!(
+                    path.and_then(|entry| entry["value"].as_str()),
+                    Some(native_runtime_path(&setup)?)
+                );
+                assert_eq!(spawn["cacheHit"], false);
+                assert_eq!(spawn["exitCode"], 0);
+                assert!(matches!(
+                    spawn["runner"].as_str(),
+                    Some(
+                        "linux-sandbox"
+                            | "darwin-sandbox"
+                            | "processwrapper-sandbox"
+                            | "local"
+                            | "standalone"
+                    )
+                ));
+                assert!(
+                    spawn["listedOutputs"]
+                        .as_array()
+                        .context("The bootstrap output list is absent")?
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .any(|path| path.split('/').any(|part| part.ends_with("-exec")))
+                );
+                bootstrap_executed = true;
+            }
+        }
+        ensure!(
+            bootstrap_executed,
+            "Bazel did not execute the native bootstrap"
+        );
         Ok(())
     }
 

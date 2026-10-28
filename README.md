@@ -772,11 +772,39 @@ Mantle realization needs x86-64 Linux, bubblewrap, and enabled user namespaces.
 Mantle creates its run-local output and native state directories before planning.
 It preserves retained outputs for warm reuse.
 
+Run Mantle validation as namespace root with `unshare --user --map-root-user`.
+This gives storage accounting access to kernel-created mode-000 overlay work directories without changes to host credentials or file permissions.
+The existing inner process and network isolation remain active.
+Retained tool archives and workspace builds need a larger finite storage budget than the small corpus alone.
+
+```sh
+nix develop .#build-system --command unshare --user --map-root-user -- \
+  ./target/debug/compiler-lab validate build-system \
+  --adapter mantle --phase validate --check-lifecycle \
+  --timeout-ms 1800000 --max-storage-mib 131072 --min-free-mib 1024 \
+  --out runs/build-system-mantle-validation
+```
+
 Its setup needs exact revisions for Mantle, onix-artifact, tigerstyle-rs, Octet, Cairn, Valence, and Basalt.
 Supply them with `--mantle-source`, `--artifact-source`, `--tigerstyle-source`, `--octet-source`, `--cairn-source`, `--valence-source`, and `--basalt-source`.
 Setup checks their source identities.
 Setup-local Git configuration changes transport paths.
 It preserves canonical Cargo lockfiles and exact source identities.
+
+The pinned Mantle producer emits plan and build fields that its upstream report contracts do not describe.
+The lab uses the declared `compiler-lab-mantle-report-contracts-v1` profile for these reports.
+Setup applies [`nix/mantle-report-contracts.patch`](nix/mantle-report-contracts.patch) to a separate Nix source derivation.
+Mantle executables and build recipes still use the original pinned source.
+
+Both JSON Schema and Nickel admission use the corrected contract source.
+Setup executes positive fixtures, original fixture rejections, and focused negative controls through pinned Nickel.
+Controls cover complete nested records, numeric domains, UTF-8 bounds, semantic predicates, invariants, and unknown fields.
+The profile records original and corrected sources, contracts, generators, and patch hashes separately.
+
+Before Python report admission starts, Rust checks profile hashes, raw tool paths, and executable digests.
+Runtime checks also verify source and runtime-directory NAR hashes.
+An old or altered setup receipt cannot authorize reports.
+Upstream rejection evidence remains separate from corrected-profile acceptance.
 
 Do not place credentials in source bundles or build environments.
 Unsupported requested stages and absent tools produce non-success results.

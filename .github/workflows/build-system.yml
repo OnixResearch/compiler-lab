@@ -324,9 +324,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          nix develop --command ./target/debug/compiler-lab validate build-system \
+          launcher=()
+          max_storage_mib=32768
+          if [[ '${{ matrix.adapter }}' == mantle ]]; then
+            launcher=(/usr/bin/unshare --user --map-root-user --)
+            max_storage_mib=131072
+          fi
+          nix develop --command "${launcher[@]}" ./target/debug/compiler-lab validate build-system \
             --adapter '${{ matrix.adapter }}' --phase validate --check-lifecycle \
-            --timeout-ms 1800000 --max-storage-mib 32768 --min-free-mib 1024 \
+            --timeout-ms 1800000 --max-storage-mib "$max_storage_mib" --min-free-mib 1024 \
             --out runs/build-system-validation \
             2>&1 | tee runs/build-system-setup/validation.log
       - name: Show failed command and report diagnostics

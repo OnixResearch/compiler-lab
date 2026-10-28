@@ -632,7 +632,8 @@ remote_test_execution_toolchain(name = "remote_test_execution", profiles = {{}},
         extra_srcs = [pattern for pattern in patterns if any(path.is_file() for path in package_root.glob(pattern))] if local else ["**/*"]
         content = "extra_srcs = " + quoted(extra_srcs) + "\n"
         if any("custom-build" in t["kind"] for t in package["targets"]):
-            content += "buildscript.run = true\n"
+            # Reindeer and the prelude discard native link directives unless both options are explicit.
+            content += "buildscript.run = { rustc_link_lib = true, rustc_link_search = true }\n"
         selected_features = [f.split("/", 1)[-1] for f in request["features"] if f.split("/", 1)[-1] in package["features"]]
         if local and selected_features:
             content += "features = " + quoted(selected_features) + "\n"
