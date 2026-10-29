@@ -99,6 +99,7 @@ For another C compiler, verify its integer rules before you classify a disagreem
 | [`src/reduce.rs`](../src/reduce.rs), [`src/self_test.rs`](../src/self_test.rs) | Failure reduction and compiler-lab self-comparison |
 | [`src/benchmark.rs`](../src/benchmark.rs) | Repeatable component and compiler measurements |
 | [`src/validation/`](../src/validation/) | Compiler checks, protocol models, and external proof adapters |
+| [`src/validation/relibc.rs`](../src/validation/relibc.rs), [`nix/relibc.nix`](../nix/relibc.nix) | Pinned Linux sysroot and concrete C-library checks. |
 | [`nix/`](../nix/), [`.github/workflows/`](../.github/workflows/) | Pinned setup, packages, and CI workflows |
 
 ## Execution boundaries

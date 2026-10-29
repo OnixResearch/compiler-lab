@@ -106,7 +106,7 @@ See [comparison workflows](docs/workflows.md) for references, backend setup, res
 | [`guided`](docs/coverage.md#run-a-guided-campaign) | Select cases from live compiler coverage feedback |
 | [`self-test`](docs/workflows.md#test-compiler-lab-itself) | Compile compiler-lab through selected adapters and compare semantic probes |
 | [`benchmark`](docs/benchmarking.md) | Measure component and compiler workloads |
-| [`validate`](docs/validation.md#command-selection) | Execute compiler, protocol, build-system, or proof checks |
+| [`validate`](docs/validation.md#command-selection) | Execute compiler, C-library, protocol, build-system, or proof checks |
 
 Use the [CLI reference](docs/cli-reference.md) for defaults, accepted ranges, output paths, and option constraints.
 

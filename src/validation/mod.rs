@@ -19,6 +19,7 @@ pub mod oracle_matrix;
 pub mod pipeline;
 pub mod provenance;
 pub mod regression;
+pub mod relibc;
 pub mod repair;
 mod repair_audit;
 mod repair_checker;
@@ -106,6 +107,8 @@ pub enum Checks {
     Terrane(terrane::Options),
     /// Check memory validity before native compiler comparisons.
     Memory(memory::Options),
+    /// Compare host libc and static relibc with bounded C checks.
+    Relibc(relibc::Options),
     /// Compile and execute an explicit target through a named runner.
     Target(target::Options),
 }
@@ -138,6 +141,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Kani(options) => kani::run(options),
         Checks::Terrane(options) => terrane::run(options),
         Checks::Memory(options) => memory::run(options),
+        Checks::Relibc(options) => relibc::run(options),
         Checks::Target(options) => target::run(options),
     }
 }

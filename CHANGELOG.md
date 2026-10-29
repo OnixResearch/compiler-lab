@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add optional native Linux relibc validation with host-libc references, generated integer cases, concrete C-library probes, and exact rejection controls.
+- Add a pinned static relibc sysroot with allocator and Rust identities, source hashes, generated headers, startup objects, and license notices.
+- Pin Cargo source acquisition for relibc and Rust library dependencies. Build the static sysroot offline with the upstream lockfile.
+- Retain sysroot identity checks, header dependencies, static ELF admission, link maps, binary hashes, process limits, and lifecycle evidence.
+
 - Add Swift and Kotlin/JVM compiler lanes with exact 64-bit integer semantics, optimization comparisons, replay bundles, and benchmark measurements.
 - Preserve generated Swift and Kotlin sources and compiler selections in reports and bundles.
 - Supply Swift, Kotlin, and a JDK through the pinned development shells. Add native integer, branch, and loop boundary regressions.

@@ -24,6 +24,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `source-fuzz` | Compile-only source mutations |
 | `memory` | Miri or AddressSanitizer before native comparison |
 | `target` | Compile-only, native, Wasmtime, emulator, or SSH evidence |
+| [`relibc`](#relibc) | Host-libc and static relibc comparisons with concrete C checks. |
 | `matrix` | Selected checks across rustc, cg-clif, and cg-gcc |
 | `snapshots` | Function-level MIR, LLBC, and VIR snapshots |
 | `tools` | Tool identities without translation |
@@ -241,6 +242,57 @@ The invalid control must fail.
 Scheduled Linux and Darwin jobs need four valid fixtures and rejection of the invalid-heap control.
 CI retains setup logs and evidence for fourteen days.
 Miri checks selected executions under its memory model, not validity for all inputs.
+
+### relibc
+
+Use `validate relibc` for concrete C-library comparisons on native Linux.
+[relibc](https://github.com/redox-os/relibc) implements C and POSIX interfaces in Rust.
+This optional validation command does not add a compiler lane or change `--lane all`.
+Native targets are x86-64 Linux and AArch64 Linux.
+Other hosts report `unsupported` before tool or sysroot access.
+
+Build the pinned static sysroot on a matching Linux host:
+
+```sh
+nix build .#relibc --out-link .tools/relibc/sysroot
+nix develop --command cargo build --locked
+nix develop --command ./target/debug/compiler-lab validate relibc \
+  --sysroot .tools/relibc/sysroot --cases 4 --seed 1 --size 24 \
+  --timeout-ms 120000 --max-storage-mib 1024 --min-free-mib 1024 \
+  --out runs/relibc
+```
+
+The package uses the source, allocator, and Rust identities in [`pins.json`](../src/validation/relibc/pins.json).
+It selects upstream Rust-libm mode.
+Cargo source acquisition has a fixed hash for relibc and Rust library dependencies.
+The library build uses offline Cargo sources and preserves the upstream lockfile.
+The default development shell does not install or build relibc.
+Setup needs free disk space for Rust, source acquisition, and native build products.
+
+`--sysroot` selects the explicit library installation.
+`--c-compiler` defaults to `cc` and selects the compiler for both library paths.
+The Rust toolchain option does not replace the pinned relibc build toolchain.
+Case count, size, and seed defaults and bounds match `run`.
+
+At O0 and O2, host-libc and relibc programs must match explicit integer results.
+Each generated case uses the same boundary and seeded inputs as the C lane.
+The libc probe checks allocation, memory moves, strings, integer conversion, sorting, formatted output, and file operations.
+The named false-expectation control must exit `86` with its exact diagnostic.
+A compiler error, timeout, missing tool, or unrelated program failure cannot satisfy that control.
+
+Candidate builds use `-nostdinc`, `-nostdlib`, and `-static` with explicit headers, startup objects, and `libc.a`.
+Admission checks reject host headers, other C libraries, dynamic dependencies, and the wrong ELF architecture.
+Reports retain source, expected output, compiler commands, process results, header dependencies, link maps, and binary hashes.
+The sysroot manifest and all declared artifacts receive hash checks before and after execution.
+
+The identity record describes declared build inputs and exact artifacts, not independent build attestation.
+Static ELF, header, and link-map checks apply only to relibc candidates.
+These checks do not establish universal libc correctness, complete POSIX coverage, or Redox behavior.
+The generated C programs retain the [C implementation assumptions](architecture.md#c-compiler-assumptions).
+
+For an installed CLI check on a configured Linux worker, use `checks.aarch64-linux.relibc` or `checks.x86_64-linux.relibc`.
+The check includes lifecycle traces and the named rejection control.
+An exported check alone does not establish successful execution.
 
 ## Finite protocols
 

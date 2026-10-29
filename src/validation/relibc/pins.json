@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "source_repository": "https://github.com/redox-os/relibc",
+  "source_revision": "650cbecb06e6123aec83296e41e5f97b93906fdf",
+  "source_url": "https://codeload.github.com/redox-os/relibc/tar.gz/650cbecb06e6123aec83296e41e5f97b93906fdf",
+  "source_sha256": "9f9e25a17d25cd1455d8e192fee1d75eae20d0bbec495ff8849ba6e636cfbdf7",
+  "allocator_repository": "https://gitlab.redox-os.org/redox-os/dlmalloc-rs",
+  "allocator_revision": "40c10f6182cb1d2a78b29f85492936dfbeded02e",
+  "allocator_url": "https://gitlab.redox-os.org/redox-os/dlmalloc-rs/-/archive/40c10f6182cb1d2a78b29f85492936dfbeded02e/dlmalloc-rs-40c10f6182cb1d2a78b29f85492936dfbeded02e.tar.gz",
+  "allocator_sha256": "8e200879b7e49cb828a0147c692f7b2b24e715f2082127f6da0c57b2e22cfa1b",
+  "runtime_channel": "nightly-2026-05-24"
+}

@@ -94,6 +94,16 @@ nix run . -- validate isolation --out runs/installed-isolation --min-free-mib 64
 Use a new output directory for each command.
 See [validation checks](validation.md#tools-and-shells) for optional backend and debugger outputs.
 
+The optional relibc checks need a native Linux host or configured Linux builder:
+
+```sh
+nix build .#checks.aarch64-linux.relibc --out-link runs/relibc-installed-check
+```
+
+Use `x86_64-linux` for the other supported native target.
+The check builds the pinned static sysroot and exercises the installed CLI with lifecycle traces.
+Read the [relibc contract](validation.md#relibc) for its source identities, controls, and evidence limits.
+
 ## Understand CI coverage
 
 | Workflow | Scope |

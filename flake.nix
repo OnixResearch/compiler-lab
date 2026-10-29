@@ -40,6 +40,7 @@
           codegen = import ./nix/codegen.nix { inherit pkgs; };
           validation = import ./nix/validation.nix { inherit pkgs; };
           terrane = import ./nix/terrane.nix { inherit pkgs; };
+          relibc = import ./nix/relibc.nix { inherit pkgs; };
           package = pkgs.callPackage ./nix/package.nix { inherit (environment) toolchain; };
         in
         {
@@ -56,6 +57,7 @@
           gcc-backend = codegen.gccBackend;
           gcc-library = codegen.gccLibrary;
           gcc-sysroot = codegen.gccSysroot;
+          relibc = relibc.sysroot;
         }
       );
 
@@ -232,11 +234,30 @@
                 cargo fmt --manifest-path ${package.src}/Cargo.toml --all -- --check
                 nixfmt --check ${./flake.nix} ${./devenv.nix} \
                   ${./nix/dev-environment.nix} ${./nix/package.nix} ${./nix/codegen.nix} \
-                  ${./nix/coverage.nix} ${./nix/validation.nix}
+                  ${./nix/coverage.nix} ${./nix/validation.nix} ${./nix/relibc.nix}
                 touch "$out"
               '';
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          relibc =
+            pkgs.runCommand "compiler-lab-relibc-smoke"
+              {
+                nativeBuildInputs = [
+                  package
+                  pkgs.stdenv.cc
+                ];
+              }
+              ''
+                if ! compiler-lab validate relibc \
+                  --sysroot ${self.packages.${system}.relibc} \
+                  --cases 2 --size 24 --timeout-ms 120000 \
+                  --max-storage-mib 512 --min-free-mib 0 \
+                  --check-lifecycle --out "$out"
+                then
+                  cat "$out/report.json"
+                  exit 1
+                fi
+              '';
           debugger =
             pkgs.runCommand "compiler-lab-debugger-smoke"
               {

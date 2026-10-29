@@ -28,7 +28,7 @@ Start with a reader path, then use the topic references for exact prerequisites 
 | [Compiler workflows](workflows.md) | Lanes, optional backends, replay, reduction, self-tests, storage, and version comparisons |
 | [Compiler coverage](coverage.md) | Fixed reports, guided campaigns, live mappings, build caches, costs, and LLVM parity |
 | [Reproducible benchmarks](benchmarking.md) | Workloads, cache states, raw samples, report interpretation, and baseline comparisons |
-| [Compiler validation](validation.md) | Revisions, MIR, conformance, corpus, source mutation, memory, protocols, targets, snapshots, and tool identities |
+| [Compiler validation](validation.md) | Revisions, MIR, conformance, corpus, C libraries, source mutation, memory, protocols, targets, snapshots, and tool identities |
 | [Optional build systems](build-systems.md) | Mantle, Crane, crate2nix, naersk, Nixpkgs, Buck2, and Bazel |
 | [Formal verification](formal-verification.md) | Kani, AArch64 artifact proofs, Terrane, statement audits, and static RISC-V proofs |
 | [External proof workflows](proof-workflows.md) | Verus, Vermilion, translation, provenance, mutant matrices, proof repair, and the fixed corpus |

@@ -67,7 +67,7 @@ Run these commands from the repository root with Nix flakes support.
 Uncached builds need network access and enough temporary and store capacity.
 CLI storage options do not limit Nix builds.
 Git-based flakes exclude untracked files.
-Include new license files in source control before package checks.
+Include new source and license files in source control before package checks.
 Inspect missing inputs before the build:
 
 ```sh
