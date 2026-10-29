@@ -1,5 +1,6 @@
 {
-  description = "Differential compiler tests for Rust, CLIF, and WebAssembly";
+  # <!-- ste-disable-next-line semicolon -->
+  description = "Cross-language compiler tests.";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/f205b5574fd0cb7da5b702a2da51507b7f4fdd1b";
@@ -62,7 +63,8 @@
         default = {
           type = "app";
           program = "${self.packages.${system}.default}/bin/compiler-lab";
-          meta.description = "Differential compiler tests for Rust, CLIF, and WebAssembly";
+          # <!-- ste-disable-next-line semicolon -->
+          meta.description = "Cross-language compiler tests.";
         };
       });
 

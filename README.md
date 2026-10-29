@@ -1,6 +1,6 @@
 # compiler-lab
 
-Differential compiler tests for Rust, Cranelift IR, C, and WebAssembly.
+Differential compiler tests for Rust, Cranelift IR, C, WebAssembly, Swift, and Kotlin.
 
 compiler-lab is a Rust CLI for compiler engineers and researchers who need repeatable tests across execution backends.
 It turns a seed and case size into compiler comparisons, replay bundles, coverage feedback, and structured reports.
@@ -34,6 +34,8 @@ cargo build --locked
 Without Nix, install rustup and a native C compiler, then execute `cargo build --locked`.
 The repository selects Rust **1.99.0** through [`rust-toolchain.toml`](rust-toolchain.toml).
 Native execution and process control need **Linux or macOS**.
+Swift and Kotlin lanes also need `swiftc`, `kotlinc`, and a compatible `java` executable.
+The pinned development shell supplies these tools.
 See [setup](docs/getting-started.md) for devenv, package builds, offline dependencies, and platform limits.
 
 ### 2. Compare all compiler lanes
@@ -43,10 +45,10 @@ mkdir -p runs
 RUN_DIR="$(mktemp -d "$PWD/runs/quickstart.XXXXXX")"
 ./target/debug/compiler-lab run \
   --lane all --cases 4 --seed 1 --size 24 \
-  --timeout-ms 30000 --out "$RUN_DIR/comparison"
+  --timeout-ms 120000 --out "$RUN_DIR/comparison"
 ```
 
-This command compares Rust, direct CLIF, C, and Wasm execution paths.
+This command compares Rust, direct CLIF, C, Wasm, Swift, and Kotlin/JVM execution paths.
 Each generated case contains 116 input pairs, including integer and shift boundaries.
 The C lane uses `cc` unless you select another compiler with `--c-compiler`.
 For a smaller first comparison without external candidate compilers, use `--lane clif`.
@@ -84,10 +86,12 @@ It is an environment-failure test, not evidence of a compiler defect.
 | `rust` | rustc O0 and O2, with optional ra-jit, rustd, cg-clif, or cg-gcc candidates |
 | `c` | Equivalent C source at O0 and O2 |
 | `wasm` | The same Core Wasm module through Wasmtime Cranelift and Winch |
+| `swift` | The same Swift source at `-Onone` and `-O`. |
+| `kotlin` | Kotlin/JVM bytecode with `-Xno-optimize` and default optimization, both under `java -Xint`. |
 
 `clif` is the default.
 `both` selects Rust and CLIF.
-`all` selects all four lanes.
+`all` selects all six lanes.
 See [comparison workflows](docs/workflows.md) for references, backend setup, result classes, and timeouts.
 
 ## Commands
@@ -137,7 +141,7 @@ devenv tasks run lab:smoke
 ```
 
 `lab:check` runs native protocols, format checks, Clippy, and Rust tests.
-`lab:smoke` executes a four-case comparison across all lanes.
+`lab:smoke` executes a four-case comparison across all six lanes.
 See [development checks](docs/development.md) for individual commands, Nix package checks, CI scope, and optional dependencies.
 
 ## Contribute and deliver

@@ -15,6 +15,9 @@ in
     pkgs.git
     pkgs.nixfmt
     pkgs.stdenv.cc
+    pkgs.swift
+    pkgs.kotlin
+    pkgs.jdk
   ];
 
   shellHook = ''

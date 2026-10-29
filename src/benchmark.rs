@@ -8,6 +8,7 @@ use compiler_lab::{
     engine,
     process::{ProcessOutput, ProcessStatus},
     rust_backend::{RustBackend, RustRunner},
+    source_backend::Language,
     storage::{StorageBudget, StorageLimits},
     validation::{CommonOptions, Outcome, Session, Toolchain},
     wasm,
@@ -86,6 +87,12 @@ pub struct Options {
     codegen: crate::CodegenOptions,
     #[arg(long, default_value = "cc")]
     c_compiler: String,
+    #[arg(long, default_value = "swiftc")]
+    swift_compiler: String,
+    #[arg(long, default_value = "kotlinc")]
+    kotlin_compiler: String,
+    #[arg(long, default_value = "java")]
+    java: String,
     /// Compare this run with a complete report from a compatible host.
     #[arg(long)]
     baseline: Option<PathBuf>,
@@ -109,6 +116,10 @@ enum Target {
     C {
         optimization: u8,
     },
+    Source {
+        language: Language,
+        optimized: bool,
+    },
     Clif {
         optimization: String,
     },
@@ -125,6 +136,10 @@ impl Target {
                 optimization,
             } => format!("{}-O{optimization}", backend.name()),
             Self::C { optimization } => format!("c-O{optimization}"),
+            Self::Source {
+                language,
+                optimized,
+            } => language.backend(*optimized).to_owned(),
             Self::Clif { optimization } => format!("clif-{optimization}"),
             Self::Wasm { strategy } => format!("wasm-{strategy}"),
         }
@@ -141,6 +156,9 @@ struct WorkerRequest {
     toolchain: String,
     codegen: compiler_lab::codegen::CodegenConfig,
     c_compiler: String,
+    swift_compiler: String,
+    kotlin_compiler: String,
+    java: String,
     timeout_ms: u64,
     limits: StorageLimits,
     warmup: u32,
@@ -396,6 +414,12 @@ fn component_sample(
             "c-emission" => {
                 black_box(black_box(case).to_c());
             }
+            "swift-emission" => {
+                black_box(Language::Swift.source(black_box(case)));
+            }
+            "kotlin-emission" => {
+                black_box(Language::Kotlin.source(black_box(case)));
+            }
             "wasm-emission" => {
                 black_box(wasm::encode(black_box(case))?);
             }
@@ -427,6 +451,17 @@ fn targets(options: &Options) -> Vec<Target> {
     }
     if options.lane.includes_c() {
         result.extend([0, 2].map(|optimization| Target::C { optimization }));
+    }
+    for (language, selected) in [
+        (Language::Swift, options.lane.includes_swift()),
+        (Language::Kotlin, options.lane.includes_kotlin()),
+    ] {
+        if selected {
+            result.extend([false, true].map(|optimized| Target::Source {
+                language,
+                optimized,
+            }));
+        }
     }
     if options.lane.includes_clif() {
         result.extend(
@@ -490,8 +525,7 @@ fn capture_identity(
 fn metadata(
     session: &mut Session,
     configuration: serde_json::Value,
-    rust: bool,
-    c_compiler: &str,
+    options: &Options,
 ) -> Result<Report> {
     let start = Instant::now();
     let mut revision = Command::new("git");
@@ -546,9 +580,41 @@ fn metadata(
     );
     identities.insert(
         "c-compiler".to_owned(),
-        capture_identity(session, "benchmark-c-compiler", c_compiler, &["--version"])?,
+        capture_identity(
+            session,
+            "benchmark-c-compiler",
+            &options.c_compiler,
+            &["--version"],
+        )?,
     );
-    if rust {
+    for (selected, name, program, flags) in [
+        (
+            options.lane.includes_swift(),
+            "swift-compiler",
+            &options.swift_compiler,
+            &["--version"][..],
+        ),
+        (
+            options.lane.includes_kotlin(),
+            "kotlin-compiler",
+            &options.kotlin_compiler,
+            &["-version"][..],
+        ),
+        (
+            options.lane.includes_kotlin(),
+            "java",
+            &options.java,
+            &["-version"][..],
+        ),
+    ] {
+        if selected {
+            identities.insert(
+                name.to_owned(),
+                capture_identity(session, &format!("benchmark-{name}"), program, flags)?,
+            );
+        }
+    }
+    if options.lane.includes_rust() {
         let name = configuration["toolchain"]
             .as_str()
             .context("The toolchain setting is absent")?;
@@ -635,20 +701,17 @@ pub fn run(options: Options) -> Result<bool> {
         "iterations": options.iterations, "cache": options.cache,
         "rust_backends": options.rust_backend, "codegen": codegen,
         "c_compiler": options.c_compiler, "toolchain": options.common.toolchain,
+        "swift_compiler": options.swift_compiler,
+        "kotlin_compiler": options.kotlin_compiler, "java": options.java,
         "timeout_ms": options.common.timeout_ms,
         "component_timer": "Instant wall time with black_box inputs and outputs",
         "compiler_timer": "Worker phase timers and controlled process wall time",
         "cold_cache": "Fresh worker, compiler setup, and private target directory for every sample. OS and filesystem caches remain unchanged.",
-        "warm_cache": "One worker and prepared compiler state for warm-up and measured samples. Rust retains Cargo targets. C recompiles. Wasm retains its engine. CLIF recompiles.",
+        "warm_cache": "One worker retains prepared state. Rust retains Cargo targets. C, Swift, and Kotlin recompile. Kotlin uses a fresh interpreter-only JVM. Wasm retains its engine. CLIF recompiles.",
     });
     let mut session = options.common.session()?;
     session.write("request.json", &configuration)?;
-    let mut report = metadata(
-        &mut session,
-        configuration,
-        options.lane.includes_rust(),
-        &options.c_compiler,
-    )?;
+    let mut report = metadata(&mut session, configuration, &options)?;
     let result = campaign(&options, &codegen, &mut session, &mut report);
     if let Err(error) = result {
         report.outcome = Outcome::from_error(&error);
@@ -708,6 +771,8 @@ fn campaign(
                     "rust-emission",
                     "clif-emission",
                     "c-emission",
+                    "swift-emission",
+                    "kotlin-emission",
                     "wasm-emission",
                 ] {
                     let mut row = row(
@@ -795,6 +860,9 @@ fn campaign(
                             toolchain: options.common.toolchain.clone(),
                             codegen: codegen.clone(),
                             c_compiler: options.c_compiler.clone(),
+                            swift_compiler: options.swift_compiler.clone(),
+                            kotlin_compiler: options.kotlin_compiler.clone(),
+                            java: options.java.clone(),
                             timeout_ms: options.common.timeout_ms,
                             limits: StorageLimits {
                                 max_bytes: options
@@ -1085,6 +1153,7 @@ pub fn worker(options: WorkerOptions) -> Result<bool> {
 enum State<'a> {
     Rust(&'a mut RustRunner),
     C,
+    Source,
     Clif,
     Wasm(wasmtime::Engine, Vec<u8>),
 }
@@ -1123,6 +1192,13 @@ fn prepare_worker<'a>(
         Target::C { .. } => {
             fs::write(source.join("case.c"), request.case.to_c())?;
             Ok(State::C)
+        }
+        Target::Source { language, .. } => {
+            fs::write(
+                source.join(language.source_name()),
+                language.source(&request.case),
+            )?;
+            Ok(State::Source)
         }
         Target::Clif { .. } => Ok(State::Clif),
         Target::Wasm { strategy } => {
@@ -1220,6 +1296,44 @@ fn worker_sample(
             report.processes.push(process);
             checked?;
         }
+        (
+            Target::Source {
+                language,
+                optimized,
+            },
+            State::Source,
+        ) => {
+            let artifact = workspace.join(language.artifact_name());
+            let compiler = match language {
+                Language::Swift => &request.swift_compiler,
+                Language::Kotlin => &request.kotlin_compiler,
+            };
+            let mut command = language.compile_command(
+                compiler,
+                *optimized,
+                &source.join(language.source_name()),
+                &artifact,
+            );
+            let timeout = Duration::from_millis(request.timeout_ms);
+            let start = Instant::now();
+            let process =
+                compiler_lab::process::run_command_with_budget(&mut command, timeout, budget)?;
+            sample.compilation_ns = elapsed(start);
+            sample.outcome = outcome(&process);
+            report.processes.push(process);
+            ensure!(sample.outcome == Outcome::Pass, "The source build failed");
+            let start = Instant::now();
+            let process = compiler_lab::process::run_command_with_budget(
+                &mut language.execution_command(&request.java, &artifact),
+                timeout,
+                budget,
+            )?;
+            sample.execution_ns = elapsed(start);
+            sample.outcome = outcome(&process);
+            let checked = output_values(&process, expected);
+            report.processes.push(process);
+            checked?;
+        }
         (Target::Clif { optimization }, State::Clif) => {
             let start = Instant::now();
             let program = engine::NativeProgram::compile(&request.case, optimization)?;
@@ -1294,6 +1408,9 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
         "toolchain",
         "codegen",
         "c_compiler",
+        "swift_compiler",
+        "kotlin_compiler",
+        "java",
     ] {
         if baseline.configuration[field] != current.configuration[field] {
             reasons.push(format!("The {field} setting differs"));

@@ -24,7 +24,7 @@ use std::{fs, path::PathBuf, process::ExitCode};
 #[derive(Parser)]
 #[command(
     version,
-    about = "Differential compiler tests for Rust, CLIF, and WebAssembly"
+    about = "Differential compiler tests for Rust, CLIF, C, Wasm, Swift, and Kotlin"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -42,7 +42,7 @@ enum Commands {
     Benchmark(benchmark::Options),
     #[command(name = "__benchmark-worker", hide = true)]
     BenchmarkWorker(benchmark::WorkerOptions),
-    /// Generate a reproducible Rust, CLIF, and Wasm case bundle.
+    /// Generate a reproducible case bundle for every language.
     Generate {
         #[arg(long, default_value_t = 1)]
         seed: u64,
@@ -209,6 +209,15 @@ struct RunOptions {
     /// Select the C compiler for the C lane.
     #[arg(long, default_value = "cc")]
     c_compiler: String,
+    /// Select the Swift compiler for the Swift lane.
+    #[arg(long, default_value = "swiftc")]
+    swift_compiler: String,
+    /// Select the Kotlin/JVM compiler for the Kotlin lane.
+    #[arg(long, default_value = "kotlinc")]
+    kotlin_compiler: String,
+    /// Select the Java runtime for Kotlin/JVM execution.
+    #[arg(long, default_value = "java")]
+    java: String,
     #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
     timeout_ms: u64,
 }
@@ -374,6 +383,9 @@ fn execute(cli: Cli) -> Result<bool> {
                 codegen: options.codegen.config()?,
                 toolchain: options.toolchain,
                 c_compiler: options.c_compiler,
+                swift_compiler: options.swift_compiler,
+                kotlin_compiler: options.kotlin_compiler,
+                java: options.java,
                 timeout_ms: options.timeout_ms,
             };
             let out = out.unwrap_or_else(|| lab::default_output("run"));

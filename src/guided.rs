@@ -141,6 +141,9 @@ fn copy_bundle(source: &Path, destination: &Path) -> Result<()> {
         "config.json",
         "case.rs",
         "case.clif",
+        "case.c",
+        "case.swift",
+        "Case.kt",
         "case.wasm",
         "report.json",
     ] {

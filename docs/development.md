@@ -28,7 +28,7 @@ devenv tasks run lab:smoke
 | Command | Scope |
 | --- | --- |
 | `devenv tasks run lab:check` | Native protocols, Rust and Nix format checks, Clippy, and Rust tests |
-| `devenv tasks run lab:smoke` | Four generated cases across Rust, CLIF, C, and Wasm |
+| `devenv tasks run lab:smoke` | Four generated cases across Rust, CLIF, C, Wasm, Swift, and Kotlin. |
 | `devenv tasks run lab:protocols` | Lifecycle, repair protocol, cache protocol, and real revision checks with lifecycle traces |
 | `devenv test` | Rust tests, native protocols, and an all-lane smoke run |
 
@@ -57,6 +57,15 @@ nix fmt flake.nix devenv.nix nix/*.nix
 Resource-dependent and external-tool tests can remain ignored by default.
 Consult the relevant [validation](validation.md), [build-system](build-systems.md), or [proof](formal-verification.md) guide before explicit optional checks.
 An ignored check is not successful verification.
+
+For native Swift and Kotlin integer, branch, and loop boundary checks:
+
+```sh
+cargo test --locked --test source_languages -- --ignored
+```
+
+These tests need `swiftc`, `kotlinc`, and `java` on `PATH`.
+The pinned development shells supply these executables.
 
 ## Check installed commands
 

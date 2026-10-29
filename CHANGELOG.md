@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add Swift and Kotlin/JVM compiler lanes with exact 64-bit integer semantics, optimization comparisons, replay bundles, and benchmark measurements.
+- Preserve generated Swift and Kotlin sources and compiler selections in reports and bundles.
+- Supply Swift, Kotlin, and a JDK through the pinned development shells. Add native integer, branch, and loop boundary regressions.
+
 - Add repeatable success and unavailable-compiler walkthroughs with unique output directories, expected exit codes, preserved failure bundles, and replay examples.
 - Add task-based topic guides for setup, architecture, CI, workflows, coverage, benchmarks, validation, and proof tools.
 - Document report fields, outcome semantics, failure diagnosis, replay inputs, and safe evidence distribution.

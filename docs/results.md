@@ -113,7 +113,9 @@ Do not round values before replay, comparison, or hashing.
 | `case.clif` | Cranelift function source |
 | `case.c` | Equivalent C source |
 | `case.wasm` | Core WebAssembly module |
-| `config.json` | Lane, toolchain, candidates, backend paths, and timeout |
+| `case.swift` | Complete Swift executable source. |
+| `Case.kt` | Complete Kotlin/JVM executable source. |
+| `config.json` | Lane, toolchain, compiler and Java paths, candidates, backend paths, and timeout. |
 | `report.json` | Execution observations, when execution occurs |
 
 `generate` creates inputs and configuration without execution.

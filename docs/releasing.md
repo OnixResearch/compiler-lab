@@ -43,7 +43,7 @@ devenv tasks run lab:smoke
 ```
 
 The first command checks native protocols, format, Clippy, and Rust tests.
-The second executes a four-case comparison across Rust, CLIF, C, and Wasm.
+The second executes a four-case comparison across all six compiler lanes.
 See [development checks](development.md#run-project-checks) for individual commands and installed package checks.
 
 Execute the changed CLI paths and inspect their reports.
@@ -93,7 +93,7 @@ mkdir -p runs
 DELIVERY_DIR="$(mktemp -d "$PWD/runs/delivery.XXXXXX")"
 nix develop --command "$PACKAGE/bin/compiler-lab" run \
   --lane all --cases 4 --seed 1 --size 24 \
-  --timeout-ms 30000 --out "$DELIVERY_DIR/comparison"
+  --timeout-ms 120000 --out "$DELIVERY_DIR/comparison"
 ```
 
 The CLI creates `comparison/` inside the existing parent.
@@ -101,7 +101,7 @@ Keep the parent path and the printed executable hash in your delivery records.
 Confirm the campaign's completed count, pass count, failure count, lane, and compiler observations.
 Use [results and evidence](results.md) for interpretation.
 
-The pinned shell supplies the Rust toolchain and C compiler for this smoke run.
+The pinned shell supplies Rust, C, Swift, Kotlin, and Java for this smoke run.
 The executable alone does not install those external compiler prerequisites.
 Use a matching native host or configured native builder for each target that you claim to support.
 

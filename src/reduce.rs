@@ -570,7 +570,14 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     fs::write(original.join("case.json"), case_bytes)?;
     fs::write(original.join("config.json"), config_bytes)?;
     fs::write(original.join("report.json"), report_bytes)?;
-    for name in ["case.rs", "case.clif"] {
+    for name in [
+        "case.rs",
+        "case.clif",
+        "case.c",
+        "case.wasm",
+        "case.swift",
+        "Case.kt",
+    ] {
         let source = bundle.join(name);
         if source.is_file() {
             fs::copy(source, original.join(name))?;

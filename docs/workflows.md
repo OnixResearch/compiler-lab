@@ -10,6 +10,7 @@ Every explicit output directory must be new.
 
 - [Compare compiler results](#compare-compiler-results).
 - [Select optional Rust backends](#select-optional-rust-backends).
+- [Swift and Kotlin](#swift-and-kotlin).
 - [Generate and replay a case](#generate-and-replay-a-case).
 - [Read results and evidence](results.md).
 - [Reduce a failed case](#reduce-a-failed-case).
@@ -27,7 +28,7 @@ Every explicit output directory must be new.
 
 The default lane is `clif`.
 The `both` lane selects Rust and CLIF.
-Use `all` to add C and Wasm.
+Use `all` to add C, Wasm, Swift, and Kotlin.
 
 | Lane | Reference | Candidates |
 | --- | --- | --- |
@@ -36,7 +37,9 @@ Use `all` to add C and Wasm.
 | `both` | Rust and CLIF references | Rust and CLIF candidates |
 | `c` | C at O0, checked against the integer model | The same source at O2 |
 | `wasm` | Integer model | Wasmtime Cranelift and Winch |
-| `all` | All lane references | Rust, CLIF, C, and Wasm candidates |
+| `swift` | Swift at `-Onone`, checked against the integer model | The same source at `-O`. |
+| `kotlin` | Kotlin/JVM with `-Xno-optimize`, checked against the integer model | Default Kotlin/JVM bytecode optimization. |
+| `all` | All lane references | Rust, CLIF, C, Wasm, Swift, and Kotlin candidates. |
 
 Generated cases use 116 input pairs.
 Inputs cover zero, integer limits, shift boundaries, bit patterns, and seeded random values.
@@ -61,6 +64,30 @@ Signed C operations also need the [documented implementation behavior](architect
 The Wasm lane compiles the same generated Core Wasm module with two explicit Wasmtime strategies.
 Separate workers enforce the selected process timeout.
 Bundles retain the module, strategy, version, and module hash.
+
+## Swift and Kotlin
+
+```sh
+./target/debug/compiler-lab run \
+  --lane swift --cases 4 --timeout-ms 120000 --out runs/swift
+./target/debug/compiler-lab run \
+  --lane kotlin --cases 4 --timeout-ms 120000 --out runs/kotlin
+```
+
+The Swift lane uses `swiftc` and emits native executables.
+It uses explicit wrap arithmetic, bit-preserving signed conversions, and masked shifts.
+The Kotlin lane uses primitive `Long` bit patterns and JDK unsigned operations.
+It emits an executable JAR with the Kotlin runtime.
+
+Both Kotlin modes execute through `java -Xint -jar`.
+This disables JVM JIT compilation and isolates Kotlin bytecode optimization.
+Kotlin/Native and Kotlin/JS are outside this lane.
+
+The pinned development shells supply Swift, Kotlin, and a JDK.
+Without Nix, install compatible tools on `PATH`.
+Use `--swift-compiler`, `--kotlin-compiler`, and `--java` to select executable paths.
+These options also apply to `benchmark` and persist in replay configuration.
+A missing executable produces `unavailable`, not a skipped comparison.
 
 ## Select optional Rust backends
 
@@ -143,7 +170,7 @@ CASE_DIR="$(mktemp -d "$PWD/runs/case.XXXXXX")"
 `generate` creates a CLIF-lane bundle without execution.
 `replay` executes the saved configuration and records current compiler identities in a separate directory.
 It leaves the original bundle unchanged.
-Failure bundles retain the lane, toolchain, Rust candidates, GCC paths, and timeout.
+Failure bundles retain the lane, toolchain, compiler paths, Rust candidates, GCC paths, and timeout.
 
 See [replay bundle contents](results.md#replay-bundles) for the saved files and configuration.
 Read [results and evidence](results.md) for report fields, outcomes, exit codes, and failure diagnosis.
@@ -176,6 +203,10 @@ A complete search establishes a local minimum for the listed transformations, no
 Supported targets include verified mismatches and numeric exit failures.
 Compiler failures need a verified panic diagnostic.
 The reducer rejects reference defects, environment failures, unavailable tools, unverified compilers, timeouts, invalid output, and signal exits.
+
+C, Swift, and Kotlin observations lack the compiler-verification record that the reducer needs.
+Their failures are not reduction targets.
+
 A successful reduction preserves the defect.
 It does not repair the compiler.
 

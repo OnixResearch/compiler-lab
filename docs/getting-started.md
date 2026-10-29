@@ -25,6 +25,8 @@ Use a new output directory for each command.
 | Linux or macOS | Native execution and Unix process-group control |
 | Rust 1.99.0 | Build the CLI and compile Rust reference programs |
 | A C compiler and linker | Link native code and execute the C comparison lane |
+| Swift | Compile with `swiftc`. |
+| Kotlin/JVM and Java | Compile with `kotlinc`. Execute with `java`. |
 | Network access during setup | Get pinned toolchains and Cargo dependencies |
 | Free disk space | Store build products, reports, and optional toolchains |
 
@@ -45,7 +47,7 @@ nix develop
 cargo build --locked
 ```
 
-The default shell supplies Rust, Cargo, a C compiler, Git, `cargo-llvm-cov`, and `nixfmt`.
+The default shell supplies Rust, Cargo, C, Swift, Kotlin, a JDK, Git, `cargo-llvm-cov`, and `nixfmt`.
 It uses the shared configuration in [`nix/dev-environment.nix`](../nix/dev-environment.nix).
 
 For a package build instead of an editable development build:
@@ -96,6 +98,8 @@ cargo build --locked
 
 Rustup reads the toolchain file from the repository.
 Keep that file and `Cargo.lock` with the source.
+For Swift and Kotlin comparisons, also install `swiftc`, `kotlinc`, and a compatible JDK.
+Use `--swift-compiler`, `--kotlin-compiler`, and `--java` to select executable paths.
 
 For the next offline build, first get the dependencies:
 
@@ -108,14 +112,14 @@ Offline mode does not install missing compiler components or external validation
 
 ## Run a first comparison
 
-After the development build, create a unique parent directory and execute all four lanes:
+After the development build, create a unique parent directory and execute all six lanes.
 
 ```sh
 mkdir -p runs
 RUN_DIR="$(mktemp -d "$PWD/runs/first-comparison.XXXXXX")"
 ./target/debug/compiler-lab run \
   --lane all --cases 4 --seed 1 --size 24 \
-  --timeout-ms 30000 --out "$RUN_DIR/comparison"
+  --timeout-ms 120000 --out "$RUN_DIR/comparison"
 ```
 
 Success returns exit code `0` and writes `$RUN_DIR/comparison/campaign.json`.
@@ -124,8 +128,8 @@ The report records each reference and candidate result.
 A default generated case contains 116 input pairs.
 A four-case campaign therefore checks 464 input pairs in each selected execution mode.
 
-The `all` lane needs the selected Rust toolchain and a C compiler named `cc`.
-Use `--c-compiler` for another C compiler.
+The `all` lane needs Rust, C, Swift, Kotlin/JVM, and Java.
+Compiler options select alternate executable paths.
 Use `--lane clif` for a comparison that needs no external candidate compiler after the CLI build.
 
 The CLI creates the child output directory.
@@ -146,7 +150,7 @@ Create a separate bundle in the same parent directory:
   "$RUN_DIR/case-42" --out "$RUN_DIR/replay-42"
 ```
 
-Generation preserves Rust, CLIF, C, Wasm, input data, and configuration without execution.
+Generation preserves Rust, CLIF, C, Wasm, Swift, Kotlin, input data, and configuration without execution.
 Generated bundles select the CLIF lane.
 Replay executes that configuration and writes new observations without changes to the original bundle.
 A successful replay prints `Replay seed 42: pass`.

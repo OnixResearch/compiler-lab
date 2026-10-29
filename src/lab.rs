@@ -6,6 +6,7 @@ use compiler_lab::{
     coverage_runtime::{self, CounterTimings, Snapshot},
     process::{ProcessOutput, ProcessStatus, run_command},
     rust_backend::{RustBackend, RustRun, RustRunner, UnavailableTool},
+    source_backend::Language,
     wasm,
 };
 use serde::{Deserialize, Serialize, ser::SerializeStruct};
@@ -24,6 +25,8 @@ pub enum Lane {
     Clif,
     Rust,
     C,
+    Swift,
+    Kotlin,
     Both,
     Wasm,
     All,
@@ -45,6 +48,14 @@ impl Lane {
     pub(crate) fn includes_c(self) -> bool {
         matches!(self, Self::C | Self::All)
     }
+
+    pub(crate) fn includes_swift(self) -> bool {
+        matches!(self, Self::Swift | Self::All)
+    }
+
+    pub(crate) fn includes_kotlin(self) -> bool {
+        matches!(self, Self::Kotlin | Self::All)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -58,12 +69,30 @@ pub struct RunConfig {
     pub codegen: CodegenConfig,
     #[serde(default = "default_c_compiler")]
     pub c_compiler: String,
+    #[serde(default = "default_swift_compiler")]
+    pub swift_compiler: String,
+    #[serde(default = "default_kotlin_compiler")]
+    pub kotlin_compiler: String,
+    #[serde(default = "default_java")]
+    pub java: String,
     pub toolchain: String,
     pub timeout_ms: u64,
 }
 
 fn default_c_compiler() -> String {
     "cc".to_owned()
+}
+
+fn default_swift_compiler() -> String {
+    "swiftc".to_owned()
+}
+
+fn default_kotlin_compiler() -> String {
+    "kotlinc".to_owned()
+}
+
+fn default_java() -> String {
+    "java".to_owned()
 }
 
 impl Default for RunConfig {
@@ -74,6 +103,9 @@ impl Default for RunConfig {
             codegen_backends: Vec::new(),
             codegen: CodegenConfig::default(),
             c_compiler: default_c_compiler(),
+            swift_compiler: default_swift_compiler(),
+            kotlin_compiler: default_kotlin_compiler(),
+            java: default_java(),
             toolchain: "1.99.0".to_owned(),
             timeout_ms: 10_000,
         }
@@ -91,6 +123,16 @@ impl RunConfig {
             !self.c_compiler.is_empty() && !self.c_compiler.contains(['\n', '\r']),
             "The C compiler name is invalid"
         );
+        for (name, program) in [
+            ("Swift compiler", &self.swift_compiler),
+            ("Kotlin compiler", &self.kotlin_compiler),
+            ("Java runtime", &self.java),
+        ] {
+            ensure!(
+                !program.is_empty() && !program.contains(['\n', '\r']),
+                "The {name} name is invalid"
+            );
+        }
         ensure!(
             self.lane.includes_rust()
                 || (self.daemons.is_empty() && self.codegen_backends.is_empty()),
@@ -218,6 +260,12 @@ pub fn save_bundle(
     fs::write(directory.join("case.clif"), case.to_clif()?)?;
     fs::write(directory.join("case.c"), case.to_c())?;
     fs::write(directory.join("case.wasm"), wasm::encode(case)?)?;
+    for language in [Language::Swift, Language::Kotlin] {
+        fs::write(
+            directory.join(language.source_name()),
+            language.source(case),
+        )?;
+    }
     if let Some(report) = report {
         write_json(&directory.join("report.json"), report)?;
     }
@@ -677,6 +725,76 @@ fn c_observation(
     })
 }
 
+fn source_observation(
+    source_directory: &Path,
+    input_count: usize,
+    config: &RunConfig,
+    language: Language,
+    optimized: bool,
+) -> Result<Observation> {
+    let backend = language.backend(optimized);
+    let source = source_directory.join(language.source_name());
+    let directory = source_directory.join(backend);
+    fs::create_dir_all(&directory)?;
+    let artifact = directory.join(language.artifact_name());
+    let compiler = match language {
+        Language::Swift => &config.swift_compiler,
+        Language::Kotlin => &config.kotlin_compiler,
+    };
+    let mut compile = language.compile_command(compiler, optimized, &source, &artifact);
+    compile.current_dir(&directory);
+    let note = format!("Compiler command: {compile:?}");
+    let timeout = Duration::from_millis(config.timeout_ms);
+    let compiled = match run_command(&mut compile, timeout) {
+        Ok(process) => process,
+        Err(error) => return Ok(error_observation(backend, error)),
+    };
+    let outcome = process_outcome(&compiled, true);
+    if outcome != Outcome::Pass {
+        return Ok(Observation {
+            backend: backend.to_owned(),
+            phase: "compile".to_owned(),
+            outcome,
+            values: None,
+            note,
+            process: Some(compiled),
+            rust_run: None,
+        });
+    }
+    let mut execution = language.execution_command(&config.java, &artifact);
+    execution.current_dir(&directory);
+    let run = match run_command(&mut execution, timeout) {
+        Ok(process) => process,
+        Err(error) => return Ok(error_observation(backend, error)),
+    };
+    let mut outcome = process_outcome(&run, false);
+    let values = if outcome == Outcome::Pass {
+        match run
+            .stdout
+            .split_whitespace()
+            .map(str::parse::<u64>)
+            .collect::<std::result::Result<Vec<_>, _>>()
+        {
+            Ok(values) if values.len() == input_count => Some(values),
+            _ => {
+                outcome = Outcome::InvalidOutput;
+                None
+            }
+        }
+    } else {
+        None
+    };
+    Ok(Observation {
+        backend: backend.to_owned(),
+        phase: "execute".to_owned(),
+        outcome,
+        values,
+        note,
+        process: Some(run),
+        rust_run: None,
+    })
+}
+
 pub(crate) fn evaluate(
     case: &Case,
     config: &RunConfig,
@@ -711,6 +829,37 @@ pub(crate) fn evaluate(
         if let Some(reference_values) = reference_values {
             let mut candidate = c_observation(work, case, &config.c_compiler, 2, timeout)?;
             compare(&mut candidate, &reference_values, false);
+            observations.push(candidate);
+        }
+    }
+    for (language, selected) in [
+        (Language::Swift, config.lane.includes_swift()),
+        (Language::Kotlin, config.lane.includes_kotlin()),
+    ] {
+        if !selected {
+            continue;
+        }
+        let directory = work
+            .join(language.name())
+            .join(format!("{:016x}", case.seed));
+        fs::create_dir_all(&directory)?;
+        fs::write(
+            directory.join(language.source_name()),
+            language.source(case),
+        )?;
+        let mut reference =
+            source_observation(&directory, case.inputs.len(), config, language, false)?;
+        compare(&mut reference, &expected, true);
+        let candidate = if let Some(reference_values) = reference.values.as_deref() {
+            let mut candidate =
+                source_observation(&directory, case.inputs.len(), config, language, true)?;
+            compare(&mut candidate, reference_values, false);
+            Some(candidate)
+        } else {
+            None
+        };
+        observations.push(reference);
+        if let Some(candidate) = candidate {
             observations.push(candidate);
         }
     }

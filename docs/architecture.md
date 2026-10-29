@@ -23,7 +23,7 @@ They do not convert concrete compiler comparisons into universal correctness pro
 flowchart TD
     Seed[Seed and size] --> Case[Validated case and input pairs]
     Case --> Model[Shared integer evaluator]
-    Case --> Emit[Rust, CLIF, C, and Wasm emission]
+    Case --> Emit[Rust, CLIF, C, Wasm, Swift, and Kotlin emission]
     Emit --> Workers[Compiler and execution workers]
     Model --> Compare[Reference and candidate comparison]
     Workers --> Compare
@@ -61,6 +61,11 @@ The CLIF builder uses block parameters at branch merges and loop boundaries.
 It verifies generated IR before compilation or interpretation.
 The Rust emitter uses explicit wrapping arithmetic and masked shifts.
 The Wasm emitter creates Core Wasm modules from the same case.
+
+The Swift emitter uses `UInt64`, explicit wrap arithmetic, and bit-preserving signed conversions.
+The Kotlin emitter uses primitive `Long` bit patterns and explicit JDK unsigned operations.
+Kotlin comparisons use interpreter-only JVM execution in both compiler modes.
+
 Agreement across these paths supplies evidence for the selected inputs, not every possible program.
 
 ### C compiler assumptions
@@ -86,6 +91,8 @@ For another C compiler, verify its integer rules before you classify a disagreem
 | [`src/engine.rs`](../src/engine.rs), [`src/wasm.rs`](../src/wasm.rs) | CLIF interpretation, native compilation, and Wasm execution |
 | [`src/lab.rs`](../src/lab.rs) | Campaigns, observations, bundles, and replay |
 | [`src/rust_backend.rs`](../src/rust_backend.rs), [`src/codegen.rs`](../src/codegen.rs) | Rust compiler, daemon, and codegen integration |
+| [`src/swift.rs`](../src/swift.rs), [`src/kotlin.rs`](../src/kotlin.rs) | Swift and Kotlin/JVM source emission. |
+| [`src/source_backend.rs`](../src/source_backend.rs) | Shared external compiler and execution commands for Swift and Kotlin. |
 | [`src/process.rs`](../src/process.rs), [`src/storage.rs`](../src/storage.rs) | Process deadlines, output capture, and storage guards |
 | [`src/coverage.rs`](../src/coverage.rs), [`src/guided.rs`](../src/guided.rs) | Fixed coverage and guided selection |
 | [`src/coverage_cache.rs`](../src/coverage_cache.rs), [`src/coverage_map.rs`](../src/coverage_map.rs), [`src/coverage_runtime.rs`](../src/coverage_runtime.rs) | Instrumented build reuse, mappings, and live counters |
@@ -135,7 +142,7 @@ Documentation examples describe new outputs, not evidence supplied with a fresh 
 
 | Evidence | What it does not establish |
 | --- | --- |
-| Matching generated results | Correctness for arbitrary Rust, CLIF, C, or Wasm programs |
+| Matching generated results | Correctness for arbitrary Rust, CLIF, C, Wasm, Swift, or Kotlin programs. |
 | Host-native execution | Correctness on another ISA or every hardware implementation |
 | Daemon markers | Independent compilation of every linked dependency |
 | Finite protocol models | OS correctness, arbitrary schedules, or unrestricted failure recovery |

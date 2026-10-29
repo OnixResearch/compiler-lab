@@ -53,15 +53,17 @@ Compiler samples execute one case.
 | --- | --- |
 | Generation | Deterministic case generation and input construction |
 | Reference | Shared evaluator execution over every input pair |
-| Emission | Separate Rust, CLIF, C, and Core Wasm emission |
+| Emission | Separate Rust, CLIF, C, Core Wasm, Swift, and Kotlin emission. |
 | Rust | Cargo compilation and execution at O0 and O2 |
 | CLIF | Native compilation and execution at `none`, `speed`, and `speed_and_size` |
 | C | Compilation and execution at O0 and O2 |
 | Wasm | Separate Wasmtime Cranelift and Winch compilation and execution |
+| Swift | Native compilation and execution at `-Onone` and `-O`. |
+| Kotlin | JVM compilation with and without `-Xno-optimize`, then interpreter-only execution. |
 
 Use `--group components` or `--group compilers` to select one workload family.
-Use `--lane rust`, `clif`, `c`, or `wasm` to select compiler lanes.
-`--lane all` selects all four.
+Use `--lane rust`, `clif`, `c`, `wasm`, `swift`, or `kotlin` to select compiler lanes.
+`--lane all` selects all six.
 
 Components use `Instant` wall time and `black_box` inputs and outputs.
 Reference throughput counts input pairs.
@@ -73,6 +75,9 @@ The GCC candidate also needs its backend, sysroot, and library options.
 See [backend setup](workflows.md#select-optional-rust-backends).
 Daemon candidates use optimization level zero.
 Unavailable requested tools cause failure, not an automatic rustc replacement.
+
+Swift and Kotlin use `--swift-compiler`, `--kotlin-compiler`, and `--java` for executable selection.
+Both Kotlin modes use `java -Xint`, so these measurements exclude JVM JIT compilation.
 
 ## Interpret cache states
 
@@ -87,8 +92,9 @@ These names do not describe physical disk caches.
 The command does not clear OS caches, shared Cargo state, or Nix stores.
 
 Warm Rust samples retain Cargo products and do not rewrite unchanged source.
-C and CLIF samples compile again.
+C, Swift, Kotlin, and CLIF samples compile again.
 Wasm samples retain the engine but compile a new module.
+Each Kotlin execution starts a new interpreter-only JVM, including warm samples.
 Reports keep each backend and optimization level separate.
 
 ## Read reports

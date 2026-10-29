@@ -55,9 +55,12 @@ Other commands can use the same option names with different defaults.
 | `--cases` | `32` | `1` through `100000` generated cases |
 | `--seed` | `1` | Unsigned 64-bit decimal integer, `0` through `18446744073709551615` |
 | `--size` | `24` | `3` through `256` generated instructions |
-| `--lane` | `clif` | `clif`, `rust`, `c`, `both`, `wasm`, or `all` |
+| `--lane` | `clif` | `clif`, `rust`, `c`, `swift`, `kotlin`, `both`, `wasm`, or `all`. |
 | `--toolchain` | `1.99.0` | Rust toolchain for the Rust lane |
 | `--c-compiler` | `cc` | C compiler program name or path |
+| `--swift-compiler` | `swiftc` | Swift compiler program name or path. |
+| `--kotlin-compiler` | `kotlinc` | Kotlin/JVM compiler program name or path. |
+| `--java` | `java` | Java executable for interpreter-only Kotlin/JVM execution. |
 
 `generate`, `coverage`, `guided`, and `self-test` also accept `--seed` and `--size`.
 `coverage` and `guided` use the same case-count default and range as `run`.
@@ -65,6 +68,7 @@ Other commands can use the same option names with different defaults.
 
 `benchmark` uses workload lists instead of `--cases`.
 Its default lane is `all`.
+It also accepts the C, Swift, Kotlin, and Java executable options from this table.
 See [benchmark workloads](benchmarking.md) for sizes, seeds, cache states, and sample controls.
 
 See [compiler lanes](workflows.md#compare-compiler-results) for reference executions, candidates, and C implementation assumptions.
@@ -128,6 +132,7 @@ Read the [source-mutation contract](validation.md#source-mutations) before you i
 
 `replay` and `reduce` use the saved `case.json` and `config.json`.
 They do not accept `--lane`, `--seed`, `--size`, or `--timeout-ms` overrides.
+Saved Swift, Kotlin, and Java executable selections also remain in effect.
 A bundle can still need external tools and original workspace evidence.
 See [replay bundles](results.md#replay-bundles) for input files and portability limits.
 
