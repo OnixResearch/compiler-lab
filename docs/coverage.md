@@ -1,0 +1,181 @@
+# Compiler coverage and guided campaigns
+
+[Documentation index](index.md) · [Comparison workflows](workflows.md)
+
+Compiler-lab measures compiler source coverage, not coverage of generated programs.
+The fixed `coverage` command exports LLVM reports.
+The `guided` command retains successful cases that reach new Cranelift source region entries.
+Run commands from the repository root after the [development build](getting-started.md).
+
+## Contents
+
+- [Prepare coverage tools](#prepare-coverage-tools)
+- [Export a fixed campaign](#export-a-fixed-campaign)
+- [Run a guided campaign](#run-a-guided-campaign)
+- [Interpret live feedback](#interpret-live-feedback)
+- [Reuse instrumented builds](#reuse-instrumented-builds)
+- [Read campaign costs](#read-campaign-costs)
+- [Check exact LLVM parity](#check-exact-llvm-parity)
+
+## Prepare coverage tools
+
+The Nix development shells supply `cargo-llvm-cov`.
+The selected Rust toolchain includes `llvm-tools-preview`.
+Outside Nix, install the coverage tool locally and add its executable directory to `PATH`:
+
+```sh
+cargo install cargo-llvm-cov --version 0.9.1 --locked --root .tools
+export PATH="$PWD/.tools/bin:$PATH"
+cargo fetch --locked
+cargo build --locked
+```
+
+Coverage builds use `--locked --offline` and need cached dependencies.
+Setup needs network access if those dependencies are absent.
+Each output directory must be new.
+
+## Export a fixed campaign
+
+```sh
+./target/debug/compiler-lab coverage \
+  --manifest-path Cargo.toml --cases 32 --seed 1 \
+  --out runs/compiler-coverage
+```
+
+The command uses `cargo llvm-cov run --dep-coverage cranelift-codegen`.
+Worker processes execute the instrumented Cranelift compiler.
+The run retains raw LLVM coverage JSON, a compact summary, command evidence, and the campaign report.
+It removes its private `.build` directory after execution.
+Storage use and cleanup results remain in `storage.json`.
+
+The metric describes LLVM-instrumented Rust source regions.
+It does not measure ISLE rule coverage.
+The fixed campaign does not select future cases from feedback.
+
+## Run a guided campaign
+
+```sh
+./target/debug/compiler-lab guided \
+  --manifest-path Cargo.toml --cases 32 --seed 1 --size 24 \
+  --max-reduction-evaluations 128 --out runs/guided
+```
+
+The controller uses one instrumented binary and preserves it with the run.
+Isolated workers return numeric LLVM counters through process pipes.
+The controller combines counts before it evaluates source regions.
+
+The first successful case establishes the baseline.
+A later case enters `corpus/` only if it passes and reaches new compiler source region entries.
+Higher hit counts do not count as new coverage.
+Failed cases never enter the corpus.
+
+One trial in each group of four uses a fresh generated case.
+When retained cases exist, other trials change them.
+Mutations affect integer operations, constants, branches, loops, inputs, and step order.
+The campaign remains within the bounded integer case language.
+It does not accept arbitrary Rust or CLIF source.
+
+| Artifact | Purpose |
+| --- | --- |
+| `guided.json` | Schema 4 trial records, parentage, gains, acceptance results, costs, and storage state |
+| `corpus/` | Successful replay bundles that add source entries |
+| `failures/` | Failed cases and supported automatic reductions under `reduced/` |
+| `region-entries.json` | Union of accepted source entries |
+| `instrumentation/` | Preserved binary, mapping data, build identity, and preparation evidence |
+| `timing.json` | Complete campaign cost fields |
+
+Successful trials discard temporary feedback after useful replay bundles remain in `corpus/`.
+Supported failures trigger automatic [reduction](workflows.md#reduce-a-failed-case).
+The campaign still returns failure after a successful reduction.
+See [storage controls](workflows.md#control-run-storage) before large campaigns.
+
+## Interpret live feedback
+
+The metric counts executed, non-gap source region entries by filename, line, and column.
+It does not count branch edges or ISLE rules.
+Guided selection covers native Cranelift compilation of the existing integer case language.
+
+The controller decodes coverage mappings once per binary.
+A checksum-protected cache under `instrumentation/` binds mappings to the binary BLAKE3 hash and profile version.
+Dense region IDs and bitsets control case selection.
+Workers return counter values, not hit bits.
+The evaluator preserves subtraction expressions, macro expansions, skipped regions, gap regions, and generic instantiation counts.
+
+The controller sets `LLVM_PROFILE_FILE=/dev/null` before execution.
+Workers also disable the LLVM exit-time writer.
+The case path creates no raw profiles and executes neither `llvm-profdata merge` nor `llvm-cov export`.
+Use `coverage` for full LLVM reports and independent comparisons.
+
+The mapping reader supports version 6 and profile ABI 11 in little-endian, 64-bit Mach-O and ELF images.
+These formats match the pinned Rust 1.99.0 and LLVM 23.1.1 build.
+Other versions, MC/DC mappings, profile variants, uniform counters, offload counters, and continuous-profile mode receive rejection.
+The live reader does not replace every `llvm-cov` feature.
+
+Source filters use package-relative filenames.
+Compiler identities preserve the cranelift-codegen package version.
+The filter removes an optional dependency Git revision from that version because LLVM paths use the package directory.
+Cache reuse rejects a mapping with a different filter.
+LLVM parity checks use the same coordinate convention and compare complete entry sets.
+
+Retained cases include `feedback.bin`, which binds the bitset to the mapping cache.
+Coverage coordinates can change across compiler versions.
+Do not compare entry counts across versions as a correctness or performance score.
+
+## Reuse instrumented builds
+
+The default shared cache is `.devenv/state/coverage-cache`.
+Each run receives independent executable and mapping copies.
+Cache eviction therefore cannot remove retained run evidence.
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `--build-cache PATH` | `.devenv/state/coverage-cache` | Select the shared cache directory |
+| `--max-cache-mib N` | 512 MiB | Limit logical cache bytes |
+
+The cache uses the run's minimum free-space limit.
+Its size limit remains separate from the run limit.
+Filesystem locks protect concurrent builds and atomic publication.
+The [cache protocol checks](validation.md) describe finite-model and native evidence boundaries.
+
+The BLAKE3 key covers package contents, dependency sources, manifests, lockfiles, Cargo configuration, toolchains, targets, tools, and compiler environment settings.
+The build removes the temporary `NIX_BUILD_TOP` value.
+Run artifacts, target directories, tool state, and cache directories do not enter package content scans.
+
+Cold builds use `cargo-llvm-cov`.
+The controller checks inputs again before publication and rejects a build if inputs change.
+Reuse needs valid executable and mapping checksums.
+A corrupt entry causes a real rebuild, not a substitute result.
+
+`instrumentation/build-inputs.json` retains provenance and environment value hashes.
+`instrumentation/build-cache.json` records `hit`, `miss`, or `corrupt`, publication state, and executable identity.
+Application hashes use BLAKE3.
+LLVM name references retain MD5 because LLVM defines that format.
+
+## Read campaign costs
+
+`timing.json` separates generation, replay, feedback decode, region evaluation, feedback writes, report writes, and complete command time.
+`instrumentation/preparation.json` separates input scans, cache lookup, compilation, mapping, and installation.
+`guided.json` also retains per-trial intervals.
+
+Counter measurements separate engine execution, capture, JSON encode, JSON decode, and numeric merge.
+Capture includes profile layout and writer setup.
+Encode intervals exclude timing fields.
+Replay includes process overhead and counter intervals.
+Do not add those intervals to replay as separate costs.
+
+A single campaign duration is not a statistical benchmark.
+Use the [benchmark command](benchmarking.md) for fixed workloads, repeated samples, explicit cache states, and compatible baseline comparisons.
+
+## Check exact LLVM parity
+
+The parity checks compare live counter entries against LLVM exports from snapshots and raw profiles.
+They cover four isolated-worker cases and six branch, macro, generic, and loop fixture inputs.
+
+```sh
+nix build .#checks.aarch64-darwin.coverage-parity --no-link --print-out-paths
+nix build .#checks.aarch64-linux.coverage-parity --no-link --print-out-paths
+```
+
+Select the output for your host, or configure a matching native worker.
+Successful outputs preserve instrumented images, profiles, snapshots, entry sets, commands, and comparison reports.
+These checks establish parity for their fixtures and pinned formats, not all LLVM profile variants.

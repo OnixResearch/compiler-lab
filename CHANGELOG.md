@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Add repeatable success and unavailable-compiler walkthroughs with unique output directories, expected exit codes, preserved failure bundles, and replay examples.
+- Add task-based topic guides for setup, architecture, CI, workflows, coverage, benchmarks, validation, and proof tools.
+- Document report fields, outcome semantics, failure diagnosis, replay inputs, and safe evidence distribution.
+- Add a public CLI reference for option defaults, accepted ranges, output paths, nested commands, and replay constraints.
+- Document exact unsigned 64-bit JSON values and JavaScript number precision limits.
+- Add contribution and handoff guides with package checks, source and binary records, license requirements, and explicit verification limits.
+- Correct source-fuzz common-option placement and select the pinned nightly for the Wasm target example.
+- Remove local-only run links and historical result tables from the current reference.
+- Document C11 signed-conversion and right-shift assumptions without a universal C portability claim.
+- Add MIT and Apache-2.0 license texts with the approved compiler-lab contributors attribution.
+- Preserve canonical legal wording with named, file-local STE exceptions.
+- Include both license files in Nix source inputs and installed package notices.
+
 - Add optional build-system validation for Mantle, Crane, crate2nix, naersk, Nixpkgs, Buck2, and Bazel.
 - Compare independent Cargo references, fresh and retained products, compiler-lab self-probes, and bounded failure controls.
 - Separate dependency acquisition from offline validation. Preserve native reports, generated inputs, source identities, product evidence, and private CI report assets.

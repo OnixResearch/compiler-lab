@@ -1,0 +1,428 @@
+# External proof workflows
+
+[Documentation index](index.md) · [Formal verification](formal-verification.md) · [Validation protocols](validation.md)
+
+Topics: [Ecosystem](#ecosystem), [Translation](#translation), [Provenance](#provenance), [Mutants](#mutant-matrix), [Repair](#repair), [Corpus](#fixed-corpus), [Harbor](#harbor).
+
+All commands start at the repository root.
+Use new output directories and replace example paths with real paths.
+Build first with `cargo build --locked`.
+See [validation](validation.md) for compiler protocols, lifecycle controls, and general validation.
+
+## Ecosystem
+
+`ecosystem` drives external runners and encodes no proofs.
+`verdicts` runs Vermilion `scripts/run_differential.py` for Verus and Lean comparisons and records runner identity and exit code.
+The Lean lane needs Lean `4.33.0`, Lake, and built Vermilion.
+Its pinned Mathlib cache uses about 8 GiB.
+
+This setup targets Apple Silicon macOS.
+Select the corresponding elan archive on other hosts.
+The clone does not pin Vermilion, so retain tool identities.
+This global Lean setup differs from isolated [statement audits](formal-verification.md#statement-audits).
+
+```sh
+mkdir -p "$HOME/.elan/bin"
+curl -fL -o elan.tar.gz \
+  https://github.com/leanprover/elan/releases/latest/download/elan-aarch64-apple-darwin.tar.gz
+tar -xzf elan.tar.gz -C "$HOME/.elan/bin"
+"$HOME/.elan/bin/elan-init" -y
+"$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.0
+"$HOME/.elan/bin/elan" default leanprover/lean4:v4.33.0
+git clone https://github.com/ilyasergey/vermilion.git
+(cd vermilion && PATH="$HOME/.elan/bin:$HOME/.cargo/bin:$PATH" ./scripts/build.sh)
+export PATH="$HOME/.elan/bin:$HOME/.cargo/bin:$PATH"
+```
+
+The commands inherit `PATH`.
+Use new checkout and archive paths.
+
+```sh
+./target/debug/compiler-lab validate ecosystem \
+  --out runs/ecosystem-verdicts --timeout-ms 3600000 \
+  verdicts --vermilion-root vermilion --python /usr/bin/python3
+./target/debug/compiler-lab validate ecosystem \
+  --out runs/ecosystem-specs \
+  specs --spec-check path/to/verus-spec-check
+./target/debug/compiler-lab validate ecosystem \
+  --out runs/verus-corpus \
+  corpus --corpus verified-src/ --verus bin/verus
+```
+
+`specs` runs `cargo test` in a project with property, fuzz, model-check, and mutation harnesses.
+`corpus` runs `verus --no-verify --crate-type=lib` for each Rust source.
+It records accepted and rejected sources in `corpus.json` and skips `target`, `.git`, and `generated`.
+A rejected source fails the command.
+Frontend acceptance is not verification.
+Missing checkouts, scripts, manifests, or binaries produce `unavailable` with exit 1.
+
+See [versioned snapshots](validation.md#snapshots) for MIR, LLBC, and VIR capture, diffs, and churn.
+
+## Translation
+
+`pipeline` reuses Charon and Eurydice and contains no Rust-to-C translator.
+It generates probes, translates them, compiles C at O0 and O2, and compares results with rustc.
+Provide compatible tools and a glue header.
+
+```sh
+./target/debug/compiler-lab validate pipeline \
+  --charon bin/charon --eurydice bin/eurydice \
+  --glue-header include/eurydice_glue.h --cases 1 --out runs/pipeline
+```
+
+`pipeline.json` records observations.
+Evidence includes Charon, Eurydice, rustc, and generated C hashes.
+Missing binaries produce `unavailable` with exit 1, without substitute tools.
+Probes use wrapping arithmetic, branches, and bounded loops and cannot panic.
+Eurydice makes no guarantee for programs that panic.
+Concrete agreement is not a translation-correctness proof.
+
+## Provenance
+
+`provenance` links function fingerprints across Verus VIR and Charon LLBC and encodes no proofs.
+Provide a corpus and both frontend binaries.
+
+```sh
+./target/debug/compiler-lab validate provenance \
+  --out runs/provenance \
+  records --corpus corpus/ --verus bin/verus --charon bin/charon
+./target/debug/compiler-lab validate provenance \
+  --out runs/provenance-attrib \
+  attrib --corpus corpus/ --after-corpus corpus-next/ \
+  --before-verus bin/verus-old --after-verus bin/verus-new \
+  --before-charon bin/charon-old --after-charon bin/charon-new
+```
+
+`records` writes `provenance.json`.
+Attribution writes `before.json`, `after.json`, `attribution.json`, and `attribution.md`.
+
+| Label | Meaning |
+| --- | --- |
+| `proof-front-end` | Only VIR changed |
+| `executable-front-end` | Only LLBC changed |
+| `both-front-ends` | Both fingerprints changed |
+| `source-and-front-end` | Source and at least one fingerprint changed |
+| `source` | Only source changed |
+| `added`, `removed` | Function exists in one cell only |
+| `producer-nondeterminism` | Identical source produced a changed fingerprint |
+
+Reports name the first changed token, such as `297: ReadPlace -> Binary`.
+Known producer metadata does not enter fingerprints:
+
+```text
+:async_ret  :hidden  :extra_dependencies  :ret
+:outer_ret  :inner_ret  :ens_has_return
+:unwind_spec  :atomic_update
+:exec_assume_termination  :impls_cannot_extend_spec  :is_drop
+```
+
+New fields need explicit list entries.
+For `verus!` syntax, Charon can report an LLBC error while VIR remains comparable.
+A source with no accepted frontend fails the command.
+Mutation coverage needs one `verus-spec-check` project per cell with the same function leaf names as the corpus.
+
+```sh
+./target/debug/compiler-lab validate provenance \
+  --out runs/provenance-mutation \
+  attrib --corpus corpus/ --after-corpus corpus-next/ \
+  --before-verus bin/verus --after-verus bin/verus \
+  --before-charon bin/charon --after-charon bin/charon \
+  --before-spec-project project-before/ --after-spec-project project-after/ \
+  --mutation-target-dir runs/provenance-mutation-target
+```
+
+Use a new mutation target directory.
+The harness prints killed and total mutants per function.
+`guarded-drift` means no mutant survived, and `blind-spot` means at least one survived.
+Cross-verifier verdicts remain `unavailable` because Vermilion measures its own corpus without per-function mapping.
+Use `validate ecosystem verdicts` for whole-corpus results.
+Fingerprint attribution proves neither semantic equivalence nor proof truth.
+
+## Mutant matrix
+
+`oracle-matrix` checks body mutants through runtime properties, pinned Verus SMT, and Vermilion Lean.
+It writes no mutator, SMT encoding, or Lean encoder.
+Provide a spec project, built Vermilion, Lean 4.33, Lake, and Verus binaries.
+Place `~/.elan/bin` and `~/.cargo/bin` on `PATH`.
+Use `--rust-toolchain` if the checkout needs another Rust version.
+
+```sh
+./target/debug/compiler-lab validate oracle-matrix \
+  --out runs/oracle-matrix \
+  --min-free-mib 128 --max-storage-mib 4096 --timeout-ms 180000 \
+  --spec-project project/ --vermilion-root vermilion \
+  --cross-verus path/to/old/rust_verify --limit 512
+```
+
+The project runs `cargo test --lib --no-run` with `VERUS_SPEC_CHECK_PRINT_EXPANSION=1`.
+The command parses the expansion, copies the project, removes `#[vcheck` lines, and adds runtime probes.
+Each probe calls `__vcheck_mutant_run_<index>_<function>`.
+
+| Verdict | Meaning |
+| --- | --- |
+| `pass` | Prover accepted the mutant |
+| `fail` | Prover rejected the mutant |
+| `unknown` | Lean automation did not close the goal |
+| `unsupported` | Vermilion refused the construct |
+| `translation` | Translation stopped before Lean |
+| `error` | Command or tool failed |
+
+`unknown` is not false.
+Vermilion leaves failed automation goals as `sorry`, and the command reads that message.
+`pass` and `fail` need closed obligations.
+`both-accept` identifies a surviving mutant accepted by both provers.
+A runtime kill accepted by both provers receives `proof-blind-spot`.
+The cross-version column and summary record differences between two Verus binaries.
+
+`matrix.json` and `matrix.md` contain results.
+`runtime-evidence.json` retains inputs, clause witnesses, property failures, and upstream counterexamples.
+Records bind contracts, sources, dependencies, executables, and tools.
+Missing evidence remains explicit.
+
+```sh
+./target/debug/compiler-lab validate oracle-matrix \
+  --out runs/oracle-replay --timeout-ms 180000 \
+  --replay runs/oracle-matrix/runtime-evidence.json --witness witness-identity
+```
+
+Replace `witness-identity` with a retained identity and preserve the runtime project and executable.
+Replay repeats the deterministic proptest ChaCha prefix and checks the exact input, attempt, property event, and outcome.
+Property reach means clause evaluation.
+Implication engagement remains unmeasured.
+A surviving mutant does not establish the property.
+
+## Repair
+
+### Inputs and setup
+
+`repair` drives ExVerus counterexample-guided repair as a separate program.
+It generates no proofs itself and checks new candidates with pinned Verus and Vermilion Lean.
+Supply a caller-owned `--originals` manifest with relative paths:
+
+```json
+{"schema":1,"tasks":{"task-name":{"source":"original.rs","harness":"acceptance.rs","postcondition_style":"native"}}}
+```
+
+`harness` is optional.
+`postcondition_style` defaults to `native` in original tasks and corpus cases.
+Use `legacy` for old mutable-reference postconditions.
+The checker binds this setting to contract identity and adds compatibility attributes only to checked source.
+Frozen inputs remain unchanged.
+
+Proof-only repair is the default.
+Before ExVerus starts, the checker freezes contracts, specification definitions, original assertions, and caller harnesses.
+Lynette compares executable code.
+`--allow-implementation-repair` allows executable changes only with a frozen harness.
+Contracts, specification definitions, and original assertions must remain unchanged.
+
+Assertion checks preserve scope and previous statements and use the original harness.
+Context comparison excludes loop proof clauses but preserves loop guards, bindings, and executable statement prefixes.
+
+Follow the ExVerus README for full setup.
+Use Python 3.12 because `tiktoken` fails on Python 3.14.
+The older Verus release below needs Rust 1.88.0 and a separate Lynette build.
+This example targets Apple Silicon macOS and uses new checkout and extraction directories.
+
+```sh
+git clone --depth 1 --recurse-submodules --shallow-submodules \
+  https://github.com/claudeyj/exverus.git
+(cd exverus && "$HOME/.local/bin/uv" sync --python 3.12)
+curl -fL -o verus.zip \
+  https://github.com/verus-lang/verus/releases/download/release/0.2025.07.12.0b6f3cb/verus-0.2025.07.12.0b6f3cb-arm64-macos.zip
+unzip -q verus.zip -d verus-2025
+rustup toolchain install 1.88.0-aarch64-apple-darwin --profile minimal
+cargo build --manifest-path exverus/verus-proof-synthesis/utils/lynette/source/Cargo.toml
+export PATH="$PWD/verus-2025/verus-arm64-macos:$HOME/.local/bin:$PATH"
+export VERUS_PATH="$PWD/verus-2025/verus-arm64-macos/verus"
+export VERUS_ROOT="$PWD/verus-2025/verus-arm64-macos"
+export LYNETTE_PATH="$PWD/exverus/verus-proof-synthesis/utils/lynette/source/target/debug/lynette"
+export OPENAI_API_KEY=...
+(cd exverus && source ./setup.sh && uv run vinv check --strict)
+```
+
+ExVerus finds `verus` through `shutil.which`, so `VERUS_PATH` alone is not enough.
+Set `VERUS_ROOT` to that release to avoid incompatible `vstd` selection.
+The lab inherits the environment.
+Place uv, rustup, and Lake on `PATH`, or supply `--uv` for uv.
+API keys and omp Codex OAuth credentials are not interchangeable.
+A historical local subscription adapter is not a supported API-key replacement here.
+
+The clone does not pin ExVerus.
+Retain tool identities or use the fixed corpus revision below.
+The CLI defaults `--rust-toolchain` to `1.96.0` for runtime libraries.
+Select the version that matches Verus, with `1.88.0` for the older setup above.
+
+```sh
+./target/debug/compiler-lab validate repair \
+  --out runs/repair --timeout-ms 3600000 \
+  run --exverus-root exverus \
+  --rust-verify verus-2025/verus-arm64-macos/rust_verify \
+  --rust-toolchain 1.88.0 --vermilion-root vermilion \
+  --originals original-tasks.json --model gpt-4o --source CLEANED_VB --debug
+```
+
+### Acceptance and sandbox
+
+Both `run` and `recheck` need all six gates:
+
+| Gate | Evidence |
+| --- | --- |
+| Frozen obligations | Original contracts, specification definitions, assertions, and harnesses remain intact |
+| Executable policy | Lynette accepts proof-only edits, or implementation repair uses a frozen harness |
+| External result | ExVerus reports `verification_pass` |
+| Native Verus | Pinned `rust_verify` accepts with `--no-cheating` |
+| Lean proof | Vermilion closes every obligation |
+| Assumption audit | Lean compiles modules and accepts only `propext`, `Classical.choice`, and `Quot.sound` |
+
+Unresolved goals produce `unknown`, not counterexamples, and receive no acceptance.
+Reports separate contract rejection, unsupported constructs, checker errors, and accepted proofs.
+Only status files written after `run` starts count because ExVerus can cache old results.
+Use `--verus-z3` if no sibling Z3 exists.
+
+The checker copies source, scripts, and local build products into a private workspace.
+An OS sandbox blocks network access and writes outside the candidate case.
+Shared dependencies remain read-only.
+ExVerus can write only results, uv cache, and its isolated temporary directory.
+The launcher uses `uv run --no-sync` to preserve its environment as read-only.
+
+`checker.json` binds artifacts, tool versions, environment, proof support, and assumption policy.
+Candidate claims bind original source, preserved obligations, checked source, harness, and checker hashes.
+Normalized VIR fingerprints remain separate, and cases retain acceptance traces.
+The OS, dynamic loader, native tools, and reused semantics remain trusted.
+Source-level acceptance proves neither native binaries nor compiler correctness.
+
+### Native proof provenance
+
+After native audit success, `claim.lean_audit.proof_provenance` records a candidate-relative path and BLAKE3 digest of exact `proof-provenance.json` bytes.
+Native Lean extracts declaration references from checked types and available proof bodies.
+The graph separates type edges, body edges, module ownership, and each root's axiom closure.
+It retains Rust spans, assertion IDs, theorem names, and obligation statement hashes.
+
+Identities bind the case, checker, checked source, manifest, extractor, and compiled modules.
+Snapshots and available companion files remain under case-local `proof-modules/`.
+Trusted library modules reuse checker hashes, and case identities separate reused declaration names.
+Read-only snapshots preserve earlier proofs after shared cache changes.
+
+Status is `complete`, `partial`, or `unavailable`.
+Missing references, unavailable expected bodies, or unresolved modules prevent `complete` status.
+Provenance failure does not change acceptance, and unproved cases receive no graph.
+Edges record `Expr.const` references, not premise necessity or every structural kernel dependency.
+Local premise binders are not global axioms.
+This feature adds no Verus proof certificates.
+
+### Recorded support and limits
+
+Shared sequence lemmas cover positivity, prefixes, final elements, and complete prefixes.
+Signed-integer lemmas cover range widening and casts.
+They reuse Vermilion and Lean libraries.
+A recorded private Vermilion patch first normalizes range predicates and conditionals but preserves folded spec functions and machine clips.
+The existing rewrite strategy follows only after failure.
+Statements, hashes, and proof budgets remain unchanged.
+
+Bounded `seq_updates` attempts reuse sequence-update equations and exclude quantified element-range hypotheses.
+Failure restores the original context.
+Bounded `seq_reflection` derives reflected indices from three regions and reduces remainders only after interval checks.
+Bounded `seq_push` separates old prefixes and final elements through index equations.
+Its division identity needs a nonnegative numerator below the modulus and a positive divisor.
+
+The ladder removes exact duplicate propositions before the hypothesis-count check.
+The node cap still measures the full original context.
+Hypothesis caps and budgets remain unchanged.
+Conditional prefix equalities use grind patterns, not global simp rewrites, which can block recursive spec equations.
+Native audits reject `sorryAx` and all axioms outside policy.
+
+A recorded adapter patch compiles before identity capture.
+Leading unconditional loop-head reference resolutions work only if the reference remains unchanged.
+A private Verus copy exposes the existing assignment-analysis API for loop-local mutation checks.
+The adapter rejects target aliases, reference rebinds, returned-reference prophecies, unsupported destinations, and unknown effects.
+It accepts disjoint reference copies and mutable calls.
+The loop-exit resolution rule remains unchanged.
+
+The adapter builds offline in the sandbox with the checkout's toolchain and cached Cargo dependencies.
+Integer bounds support literal widths 8, 16, 32, 64, and 128 through existing literals without new axioms.
+Symbolic and other widths receive refusal.
+Word bounds use the fixed 64-bit model, and explicit 32-bit word bounds receive rejection.
+Default symbolic architecture means the 64-bit specialization, not both architectures.
+Checker evidence records this scope and patch.
+
+### Recheck
+
+Skip external generation for an existing run:
+
+```sh
+./target/debug/compiler-lab validate repair \
+  --out runs/repair-recheck --timeout-ms 180000 \
+  recheck --results-dir path/to/exverus/results/pipeline_debug/gpt-4o/CLEANED_VB \
+  --rust-verify path/to/rust_verify --vermilion-root vermilion \
+  --originals original-tasks.json --lynette path/to/lynette
+```
+
+Supply matching `--rust-toolchain` and `--verus-z3` options when necessary.
+Missing ExVerus, uv, Verus, Vermilion, rustup, or Lake produces `unavailable` with exit 1.
+The report names the missing item.
+Rechecks use the same gates, not copied success markers.
+
+## Fixed corpus
+
+`repair corpus` checks a fixed manifest through the same gate without candidate generation or model calls.
+The [manifest](../tests/fixtures/repair-corpus/manifest.json) selects two saved generated candidates, nine published references, and eight synthetic controls.
+Domains include arithmetic, Booleans, sequences, loops, early returns, and mutable references.
+Each source, candidate, and external status record has a pinned BLAKE3 identity.
+
+ExVerus uses revision `4e513a1c49e8ba0731a4e23b3b9fe4e20662cd8c`.
+That revision lacks the two local pipeline outputs.
+Preserve their Rust files and status records at the manifest paths.
+External source files remain untracked because redistribution terms are unclear.
+A fresh checkout alone cannot supply these artifacts.
+
+```sh
+./target/debug/compiler-lab validate repair \
+  --out runs/repair-corpus --timeout-ms 3600000 \
+  --min-free-mib 64 --max-storage-mib 2048 \
+  corpus --manifest tests/fixtures/repair-corpus/manifest.json \
+  --exverus-root path/to/exverus --rust-verify path/to/rust_verify \
+  --vermilion-root vermilion --lynette path/to/lynette
+```
+
+The command rejects missing or changed artifacts before checker execution.
+It freezes inputs and obligations and uses one isolated checker for the full set.
+`corpus.json` records frozen inputs.
+`report.json` separates saved candidates, references, controls, and verdict classes.
+
+Saved candidates need real ExVerus success records, while references and controls claim no ExVerus success.
+Only saved `sum_negatives` records a counterexample-repair phase.
+Saved Diffy records initial-generation success.
+Baseline success needs matching control outcomes and no checker error.
+It does not mean every candidate has a proof.
+
+Unresolved proofs remain `unknown`, and unsupported cases remain unaccepted.
+The manifest declares `proved` for both saved candidates and nine references.
+That declaration is an expected result, not current-checker evidence.
+Frozen source bytes, contracts, and executable bodies must remain unchanged.
+
+| Reference | Property and support |
+| --- | --- |
+| Array copy | Length and element preservation after vector construction and repeated `push` |
+| Concatenation | Two-source indexing, branch-dependent values, and `usize::MAX` |
+| Append | Prefix preservation, final element, and an 8-bit modulo counter through shared `last_push` facts |
+| Split | Two subrange equalities after separate loops and tuple return, with `Vermilion.Seq.subrange_push` |
+| Conditional average | Three Boolean branches, unsigned division, and mutable-vector prefix preservation through shared push-prefix support |
+| All elements equal | Quantified Boolean result, early false return, and final true result |
+
+Array copy and all-elements-equal need no verifier or proof-library changes.
+References use the frozen-contract gate without source, contract, or theorem-statement changes.
+Two controls prove legacy updated-value semantics and stable snapshots across disjoint mutable updates.
+Five false claims must remain `unknown` and unaccepted.
+Contract weakening must receive rejection before proof checks.
+
+## Harbor
+
+[Harbor](https://docs.harborframework.com/tasks/verifier) supplies agent trials and numerical rewards, not proof semantics.
+It is not a fixed-corpus dependency.
+A live-agent comparison can use Harbor as an external controller with a separate verifier environment.
+That verifier must call the existing acceptance gate.
+Rewards cannot replace acceptance or expand its trust boundary.
+
+## Source
+
+[Formal verification article](https://www.anthropic.com/research/formal-verification) describes fixed claims, external generation, independent checks, and proof-library reuse.

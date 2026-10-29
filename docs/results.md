@@ -1,0 +1,233 @@
+# Results and evidence
+
+[Documentation index](index.md) · [Compiler workflows](workflows.md) · [Report a defect](../CONTRIBUTING.md#report-a-defect)
+
+Start with the command's report, not only its terminal summary.
+Identify the reference, candidate, requested configuration, and recorded outcome before you attribute a failure to a compiler.
+Keep the complete output directory when a result needs reproduction.
+
+## Contents
+
+- [Campaign reports](#campaign-reports).
+- [Case reports](#case-reports).
+- [Integer precision](#integer-precision).
+- [Replay bundles](#replay-bundles).
+- [Outcomes](#outcomes).
+- [Exit codes](#exit-codes).
+- [Triage a failure](#triage-a-failure).
+- [Validation and proof reports](#validation-and-proof-reports).
+- [Share evidence](#share-evidence).
+
+## Campaign reports
+
+`run` writes `campaign.json` after each completed case.
+A report can describe partial progress if the command stops before completion.
+Compare requested and completed counts before you treat the campaign as complete.
+
+| Field | Interpretation |
+| --- | --- |
+| `schema` | Campaign report format version |
+| `lab_version` | compiler-lab package version |
+| `cranelift_version`, `wasmtime_version` | Embedded compiler and runtime versions |
+| `host_os`, `host_arch` | Host operating system and architecture |
+| `config` | Lane, compiler selections, toolchain, paths, and process timeout |
+| `seed`, `size` | Initial seed and generated instruction count |
+| `requested_cases`, `completed_cases` | Requested workload and recorded progress |
+| `passed_cases`, `failed_cases` | Completed case classifications |
+| `failure_groups` | Bundle names grouped by backend, outcome, phase, and exit code |
+| `results` | Ordered per-case reports |
+
+The campaign advances the seed for each case with unsigned wrap semantics.
+A passing case needs a nonempty observation list in which every observation has outcome `pass`.
+Failure groups are diagnostic categories, not unique-bug counts.
+A single case can contribute more than one failed observation.
+
+For the four-case quick start, this projection describes a successful complete campaign:
+
+```json
+{
+  "requested_cases": 4,
+  "completed_cases": 4,
+  "passed_cases": 4,
+  "failed_cases": 0
+}
+```
+
+The full report contains configuration and case evidence beyond these fields.
+The following optional inspection command needs Python 3.
+Use `RUN_DIR` from the [quick start](../README.md#quick-start) or [setup tutorial](getting-started.md#run-a-first-comparison):
+
+```sh
+python3 - "$RUN_DIR/comparison/campaign.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    report = json.load(stream)
+keys = ("requested_cases", "completed_cases", "passed_cases", "failed_cases")
+print(json.dumps({key: report[key] for key in keys}, indent=2))
+PY
+```
+
+A normal passing campaign records case results without a separate replay bundle for every case.
+Use `generate` to preserve a specific input bundle, or `guided` to retain a coverage corpus.
+Failed campaign cases receive bundles under `failures/`.
+
+## Case reports
+
+Each campaign result and each executed bundle's `report.json` contains a case report.
+Its main fields are `schema`, `seed`, `expected`, and `observations`.
+`expected` contains the shared integer model's result vector.
+
+Each observation records `backend`, `phase`, `outcome`, `values`, and `note`.
+Optional `process` and `rust_run` records supply execution and compiler evidence.
+A missing value vector can reflect a build, execution, availability, or evidence failure.
+Do not treat a missing vector as numeric agreement.
+
+When values exist, compare `values[index]` with `expected[index]`.
+The corresponding input is `case.json`'s `inputs[index]` in the saved bundle.
+Preserve input order because it binds numeric results to input pairs.
+The expected vector is not another candidate compiler.
+
+Read the note and phase with the outcome.
+Inspect process status, exit code, stdout, stderr, elapsed time, and compiler records when present.
+An ordinary Cargo success does not establish daemon execution.
+A matching reference must also satisfy its integer-model check.
+
+## Integer precision
+
+Seeds, input words, expected results, and observed values use unsigned 64-bit integers.
+JSON stores those values as numbers, not decimal strings.
+JavaScript `Number` cannot represent all integers above `9007199254740991` exactly.
+
+Use an integer-preserving parser for bundles and reports.
+The Python standard `json` decoder preserves these integers.
+Do not round values before replay, comparison, or hashing.
+
+## Replay bundles
+
+| File | Content |
+| --- | --- |
+| `case.json` | Saved schema, seed, instructions, and input pairs |
+| `case.rs` | Complete Rust executable source |
+| `case.clif` | Cranelift function source |
+| `case.c` | Equivalent C source |
+| `case.wasm` | Core WebAssembly module |
+| `config.json` | Lane, toolchain, candidates, backend paths, and timeout |
+| `report.json` | Execution observations, when execution occurs |
+
+`generate` creates inputs and configuration without execution.
+Its bundles select the CLIF lane and contain no execution report.
+Failure bundles preserve the configuration that produced the observation.
+
+`replay` reads saved inputs and configuration, then executes the currently available tools.
+It records current observations and identities in a new output directory.
+It does not restore a historical compiler installation or change the original bundle.
+Preserve exact compiler and tool artifacts separately when reproduction needs historical versions.
+
+Rust command archives and workspace snapshots can reside outside the small failure bundle, under the complete campaign output.
+Keep the complete output directory when those records matter.
+A bundle alone does not guarantee that external daemon, GCC, proof, or private-source prerequisites remain available.
+
+## Outcomes
+
+These labels describe differential case observations.
+Validation and proof families use more specific labels under their own report contracts.
+
+| Outcome | Meaning |
+| --- | --- |
+| `pass` | The execution satisfies its reference checks |
+| `mismatch` | Candidate values differ from the reference |
+| `oracle_disagreement` | A reference disagrees with the integer model |
+| `compiler_failure` | Compilation fails |
+| `execution_failure` | The compiled program fails during execution |
+| `timeout` | A process exceeds its deadline |
+| `storage_limit` | A storage guard stops execution |
+| `unavailable` | A requested tool or component is absent |
+| `unverified` | Evidence does not establish the requested backend execution |
+| `invalid_output` | Output does not satisfy the numeric result format |
+| `harness_error` | The lab cannot complete the comparison |
+
+These observations are not confirmed upstream compiler defects.
+A failed reference prevents a reliable candidate comparison.
+Unavailable tools, absent backend markers, and resource stops must remain distinct from semantic disagreement.
+See [lane references](workflows.md#compare-compiler-results) and [trust limits](architecture.md#claims-and-limits).
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | The command's acceptance conditions pass |
+| `1` | The command completes with a non-success result |
+| `2` | Invalid arguments, invalid input, configuration failure, or another command error |
+
+A successful reduction returns `0` because it preserves the selected failure.
+It does not repair the compiler.
+A valid snapshot diff can return `0` even when functions differ.
+Expected negative controls can contribute to command success without positive proof acceptance.
+
+Do not infer the reason for code `1` or `2` from the number alone.
+Read the report when available and retain stderr when command setup fails before a report exists.
+
+The [unavailable-compiler walkthrough](getting-started.md#exercise-a-failure-control) supplies a repeatable environment-failure example.
+Its campaign and replay return `1`, while the shell checks confirm that expected outcome.
+
+## Triage a failure
+
+1. Confirm the requested lane, toolchain, backend, seed, size, and timeout.
+2. Compare requested and completed case counts.
+3. Check reference validity before candidate results.
+4. Read the failed observation's phase, note, process result, and compiler evidence.
+5. Preserve the original output and reproduce the bundle in a new directory.
+6. Reduce only a failure that the [reducer supports](workflows.md#reduce-a-failed-case).
+
+| Observation | Next action |
+| --- | --- |
+| `mismatch` with valid references | Replay with the recorded configuration and matching compiler identities. Preserve the differing input and values. |
+| `oracle_disagreement` | Inspect the reference and integer-model difference before any candidate attribution. |
+| Compiler or execution failure | Read diagnostics and exit status. Distinguish a compiler panic from an ordinary rejection or environment failure. |
+| `timeout` | Preserve the deadline and command evidence. Assess cold-build cost before a separate run with a different deadline. |
+| `storage_limit` | Inspect limits, usage, free space, and cleanup records. Do not classify the stop as a compiler defect. |
+| `unavailable` | Install the requested tool or correct its path. Do not substitute another compiler. |
+| `unverified` | Inspect backend-specific markers and daemon readiness. Matching numbers alone cannot establish backend execution. |
+| Invalid output or harness error | Inspect captured output and the command error before a semantic comparison. |
+
+If the original failure no longer reproduces, retain both reports and their tool identities.
+Do not alter the original evidence to force reproduction.
+Use the [contribution guide](../CONTRIBUTING.md#report-a-defect) for a defect report.
+
+## Validation and proof reports
+
+| Command family | Main evidence |
+| --- | --- |
+| `coverage` | LLVM JSON, summary, campaign results, command evidence, and `storage.json` |
+| `guided` | `guided.json`, retained corpus, failures, region entries, instrumentation, and timing records |
+| `self-test` | `config.json`, `report.json`, source snapshot, compiled probes, and compiler archives |
+| `benchmark` | `report.json`, raw samples, workload outcomes, identities, and optional baseline comparison |
+| `validate` | `request.json`, `report.json`, tool identities, command archives, and check-specific artifacts |
+
+Use [coverage](coverage.md), [benchmarks](benchmarking.md), and [self-tests](workflows.md#test-compiler-lab-itself) for their complete report contracts.
+Validation reports separate finite-model checks, observed executions, imported traces, controls, and family-specific acceptance.
+An imported trace establishes checked conformance, not observed execution provenance.
+
+Proof admission needs the exact checker gates, artifact identities, assumptions, and expected rejection controls.
+A zero process exit, cached success marker, fingerprint, or matching output cannot replace those gates.
+`unknown`, `unsupported`, `unavailable`, incomplete evidence, and resource stops do not establish a proof.
+See [compiler validation](validation.md), [formal verification](formal-verification.md), and [proof workflows](proof-workflows.md).
+
+## Share evidence
+
+Preserve the original source, configuration, reports, command archives, identities, and relevant external inputs.
+Record the exact reproduction command and host.
+Review source files, absolute paths, stdout, stderr, and external tool logs for private data.
+Environment digests in identity records do not make every other artifact safe to publish.
+
+Do not distribute credentials, provider keys, private corpora, or third-party sources without permission.
+For public reports, prepare a separate reviewed copy and identify every redaction.
+A changed artifact no longer has the original content identity.
+Do not describe a redacted copy as unchanged proof evidence.
+Keep the original evidence under appropriate access control.
+
+`runs/` is ignored local state, not a permanent project archive.
+CI artifacts also expire according to workflow retention settings.
+Use the [handoff guide](releasing.md) for long-term evidence and distribution requirements.

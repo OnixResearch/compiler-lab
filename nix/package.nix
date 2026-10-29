@@ -20,6 +20,8 @@ rustPlatform.buildRustPackage {
     fileset = lib.fileset.unions [
       ../Cargo.toml
       ../Cargo.lock
+      ../LICENSE-MIT
+      ../LICENSE-APACHE
       ../rust-toolchain.toml
       ../src
       ../tests
@@ -32,6 +34,12 @@ rustPlatform.buildRustPackage {
   postPatch = ''
     substituteInPlace src/process.rs \
       --replace-fail 'Command::new("/bin/sh")' 'Command::new("${runtimeShell}")'
+  '';
+
+  postInstall = ''
+    install -d "$out/share/licenses/${manifest.package.name}"
+    install -m 644 LICENSE-MIT LICENSE-APACHE "$out/share/licenses/${manifest.package.name}/"
+    # <!-- ste-disable-next-line semicolon -->
   '';
 
   meta = {

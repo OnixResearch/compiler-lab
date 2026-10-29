@@ -1,0 +1,222 @@
+# Setup and first run
+
+[Documentation index](index.md) · [Project overview](../README.md)
+
+This guide builds compiler-lab, compares its compiler lanes, and checks successful and failed runs.
+Run all commands from the repository root in the same shell.
+Use a new output directory for each command.
+
+## Contents
+
+- [Requirements](#requirements)
+- [Build with Nix](#build-with-nix)
+- [Build with devenv](#build-with-devenv)
+- [Build without Nix](#build-without-nix)
+- [Run a first comparison](#run-a-first-comparison)
+- [Generate and replay one case](#generate-and-replay-one-case).
+- [Exercise a failure control](#exercise-a-failure-control).
+- [Select an optional environment](#select-an-optional-environment)
+- [Resolve setup failures](#resolve-setup-failures)
+
+## Requirements
+
+| Requirement | Purpose |
+| --- | --- |
+| Linux or macOS | Native execution and Unix process-group control |
+| Rust 1.99.0 | Build the CLI and compile Rust reference programs |
+| A C compiler and linker | Link native code and execute the C comparison lane |
+| Network access during setup | Get pinned toolchains and Cargo dependencies |
+| Free disk space | Store build products, reports, and optional toolchains |
+
+[`rust-toolchain.toml`](../rust-toolchain.toml) selects Rust 1.99.0 with `rustfmt`, `clippy`, `rust-src`, and `llvm-tools-preview`.
+[`Cargo.lock`](../Cargo.lock) fixes Rust dependency versions.
+Nix and devenv offer pinned development environments, but the core CLI needs neither tool.
+
+The flake declares AArch64 and x86-64 outputs for Linux and Darwin.
+An exported output does not establish support for every optional tool on that platform.
+Windows lacks the Unix process-group implementation that the CLI needs.
+
+## Build with Nix
+
+Use Nix with flakes support:
+
+```sh
+nix develop
+cargo build --locked
+```
+
+The default shell supplies Rust, Cargo, a C compiler, Git, `cargo-llvm-cov`, and `nixfmt`.
+It uses the shared configuration in [`nix/dev-environment.nix`](../nix/dev-environment.nix).
+
+For a package build instead of an editable development build:
+
+```sh
+nix build
+./result/bin/compiler-lab --help
+```
+
+You can also execute the package directly:
+
+```sh
+nix run . -- run --lane clif --cases 4
+```
+
+Package builds vendor dependencies from the lockfile and execute the package tests.
+The package source excludes local tools, caches, and run artifacts.
+
+## Build with devenv
+
+Use devenv 2.4.0 with the pinned inputs:
+
+```sh
+devenv shell
+cargo build --locked
+```
+
+Both Nix shell paths store Cargo and Rustup state under `.devenv/state`.
+They leave `~/.cargo` and `~/.rustup` unchanged.
+The shells clear compiler wrappers and the host `LIBRARY_PATH`.
+They add `.tools/bin` to `PATH`, but do not download optional daemon binaries.
+
+For automatic shell entry, inspect [`.envrc`](../.envrc), then authorize it:
+
+```sh
+direnv allow
+```
+
+## Build without Nix
+
+Install [rustup](https://rustup.rs/) and a C compiler with a native linker.
+Then build the selected toolchain and locked dependencies:
+
+```sh
+export PATH="$HOME/.cargo/bin:$PATH"
+cargo build --locked
+```
+
+Rustup reads the toolchain file from the repository.
+Keep that file and `Cargo.lock` with the source.
+
+For the next offline build, first get the dependencies:
+
+```sh
+cargo fetch --locked
+cargo build --locked --offline
+```
+
+Offline mode does not install missing compiler components or external validation tools.
+
+## Run a first comparison
+
+After the development build, create a unique parent directory and execute all four lanes:
+
+```sh
+mkdir -p runs
+RUN_DIR="$(mktemp -d "$PWD/runs/first-comparison.XXXXXX")"
+./target/debug/compiler-lab run \
+  --lane all --cases 4 --seed 1 --size 24 \
+  --timeout-ms 30000 --out "$RUN_DIR/comparison"
+```
+
+Success returns exit code `0` and writes `$RUN_DIR/comparison/campaign.json`.
+The terminal summary ends with `Cases: 4 pass, 0 fail`.
+The report records each reference and candidate result.
+A default generated case contains 116 input pairs.
+A four-case campaign therefore checks 464 input pairs in each selected execution mode.
+
+The `all` lane needs the selected Rust toolchain and a C compiler named `cc`.
+Use `--c-compiler` for another C compiler.
+Use `--lane clif` for a comparison that needs no external candidate compiler after the CLI build.
+
+The CLI creates the child output directory.
+The parent directory from `mktemp` can already exist.
+Repeat the complete example to create a new parent without changes to previous evidence.
+Run the next commands in the same shell so `RUN_DIR` remains available.
+
+Read [results and evidence](results.md) for report fields, outcome classes, and failure diagnosis.
+
+## Generate and replay one case
+
+Create a separate bundle in the same parent directory:
+
+```sh
+./target/debug/compiler-lab generate \
+  --seed 42 --size 24 --out "$RUN_DIR/case-42"
+./target/debug/compiler-lab replay \
+  "$RUN_DIR/case-42" --out "$RUN_DIR/replay-42"
+```
+
+Generation preserves Rust, CLIF, C, Wasm, input data, and configuration without execution.
+Generated bundles select the CLIF lane.
+Replay executes that configuration and writes new observations without changes to the original bundle.
+A successful replay prints `Replay seed 42: pass`.
+
+Continue with [backend selection, reduction, self-tests, and storage controls](workflows.md).
+
+## Exercise a failure control
+
+Use an intentionally absent C compiler to check failure retention without a real compiler defect.
+The unique parent directory makes this control repeatable.
+The CLI must return `1` and preserve a failure bundle:
+
+```sh
+mkdir -p runs
+CONTROL_DIR="$(mktemp -d "$PWD/runs/unavailable-control.XXXXXX")"
+control_status=0
+./target/debug/compiler-lab run \
+  --lane c --c-compiler "$CONTROL_DIR/missing-cc" \
+  --cases 1 --seed 1 --size 3 \
+  --out "$CONTROL_DIR/campaign" || control_status=$?
+printf 'Control exit code: %s\n' "$control_status"
+test "$control_status" -eq 1
+```
+
+The case summary includes `Cases: 0 pass, 1 fail`.
+`campaign/campaign.json` records an `unavailable` observation for `c-o0`.
+The lab does not execute the O2 candidate without a valid O0 reference.
+The shell check accepts only the expected exit code.
+
+Replay the preserved bundle with the same unavailable compiler configuration:
+
+```sh
+replay_status=0
+./target/debug/compiler-lab replay \
+  "$CONTROL_DIR/campaign/failures/case-000000-seed-1" \
+  --out "$CONTROL_DIR/replay" || replay_status=$?
+printf 'Replay exit code: %s\n' "$replay_status"
+test "$replay_status" -eq 1
+```
+
+Replay must also return `1` and record `unavailable` in `replay/report.json`.
+Both reports remain available under `CONTROL_DIR`.
+This result checks environment-failure handling, not compiler correctness.
+An unavailable tool is not a supported reduction target.
+Read [results and evidence](results.md#triage-a-failure) before a defect report.
+
+## Select an optional environment
+
+| Shell | Additional purpose |
+| --- | --- |
+| `nix develop .#codegen` | Pinned nightly and Cranelift preview backend |
+| `nix develop .#gcc` | GCC Rust backend, matching sysroot, and patched libgccjit on Linux |
+| `nix develop .#validation` | Nightly compiler checks and memory tools |
+| `nix develop .#build-system` | Setup dependencies for optional build-system adapters |
+| `nix develop .#statement-audit` | Isolated statement-audit setup dependencies |
+
+These shells do not replace each lane's setup procedure.
+See [compiler validation](validation.md), [build systems](build-systems.md), and [formal verification](formal-verification.md) for exact prerequisites.
+
+## Resolve setup failures
+
+| Symptom | Action |
+| --- | --- |
+| Output directory already exists | Select a new path. The CLI preserves existing evidence. |
+| Offline build cannot find a dependency | Execute `cargo fetch --locked` with network access, then repeat the build. |
+| Compiler result is `unavailable` | Install the requested tool and verify its selected path and toolchain. |
+| Daemon result is `unverified` | Inspect backend markers and command archives. An ordinary Cargo build does not prove daemon execution. |
+| A cold compiler build exceeds its deadline | Increase `--timeout-ms` within the command's accepted range. |
+| A storage limit stops the command | Inspect the report and [storage limits](workflows.md#control-run-storage). Preserve the original evidence. |
+| An optional check is `unsupported` | Inspect its platform and proof limits. Do not treat the result as a pass. |
+
+For compiler defect reports, preserve the complete bundle and its recorded tool identities.
+See the [development guide](development.md#report-a-defect).

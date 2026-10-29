@@ -1,0 +1,575 @@
+# Compiler validation
+
+[Documentation index](index.md)
+
+Topics: [Selection](#command-selection) · [Reports](#reports) · [Compiler checks](#compiler-checks) · [Protocols](#finite-protocols) · [Targets](#targets) · [Snapshots](#snapshots) · [Tools](#tools-and-shells)
+
+## Command selection
+
+Run examples from the repository root.
+Build the CLI first with `cargo build --locked` in the project shell.
+Each output directory must be new.
+Paths under `runs/` identify new outputs, not supplied evidence.
+
+| Command after `validate` | Evidence |
+| --- | --- |
+| `revisions` | Ordered source edits with clean and retained compiler state |
+| `cache-protocol` | Finite cache models, recorded revisions, and native schedules |
+| `mir` | MIR emission, validation, and optional execution comparisons |
+| `conformance` | Semantic fixtures or a pinned upstream suite |
+| `regression` | Exact saved failure predicates |
+| `corpus` | Pinned project check, build, and test outcomes |
+| `build-system` | Optional builders versus Cargo. See [build systems](build-systems.md). |
+| `debugger` | LLDB breakpoints, values, and frames |
+| `source-fuzz` | Compile-only source mutations |
+| `memory` | Miri or AddressSanitizer before native comparison |
+| `target` | Compile-only, native, Wasmtime, emulator, or SSH evidence |
+| `matrix` | Selected checks across rustc, cg-clif, and cg-gcc |
+| `snapshots` | Function-level MIR, LLBC, and VIR snapshots |
+| `tools` | Tool identities without translation |
+| `lifecycle` | Finite process models and observed traces |
+| `isolation` | Installed filesystem and network probes |
+| `repair-protocol` | Finite acceptance models and verifier event traces |
+| `kani`, `terrane` | See [formal verification](formal-verification.md). |
+| `assembly-proof`, `binary-proof`, `statement-audit` | See [formal verification](formal-verification.md). |
+| `ecosystem`, `pipeline`, `provenance`, `oracle-matrix`, `repair` | See [proof workflows](proof-workflows.md). |
+
+## Reports
+
+Commands retain `request.json`, `report.json`, compiler identities, toolchain identities, storage records, and command archives.
+Read the report and each stage before you interpret a process exit.
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | The command's acceptance conditions pass |
+| `1` | A check failed, remained unverified, or lacked a tool |
+| `2` | Invalid arguments or a command error |
+
+A missing optional tool produces `unavailable`.
+The command does not substitute another tool.
+An `unverified` result does not establish a compiler defect.
+Inspect archived stdout, stderr, identities, timeout records, and storage records.
+Keep control failures separate from candidate defects.
+Preserve complete outputs for replay.
+
+Common defaults select Rust `1.99.0`, a 30,000 ms process timeout, 2,048 MiB maximum storage, and 1,024 MiB minimum free space.
+`--timeout-ms` accepts 1 through 3,600,000.
+Use `--max-storage-mib` and `--min-free-mib` for storage limits.
+These limits do not create an OS sandbox.
+
+## Compiler checks
+
+### Ordered revisions
+
+`revisions` compiles complete source snapshots.
+It compares non-incremental builds with clean and retained rustc incremental state.
+`--sequence` accepts schema 1 JSON with expected output and exit code.
+Revision reports use schema 2.
+Sequence inputs and cache traces use schema 1.
+
+```sh
+./target/debug/compiler-lab validate revisions \
+  --internal-toolchain nightly-2026-10-19 --out runs/validation-revisions
+```
+
+`--internal-toolchain` runs upstream query assertions with an exact dated nightly.
+`--daemon ra-jit` and `--daemon rustd` select private persistent servers.
+Both protocols need Rust `1.99.0`.
+Keep daemon paths short because Unix socket paths use fixed limits.
+Reports retain cache state, executable hashes, readiness, and cache protocol traces.
+
+`--alternate-toolchain` repeats the sequence with another compiler and the same retained target.
+`--restart-daemons` restarts selected daemons halfway through their sequences and preserves private caches.
+`--backend` selects code generation.
+Persistent daemons need rustc because each daemon selects its own code generation.
+
+### MIR and backend matrix
+
+Enter `nix develop .#validation` before these pinned-nightly commands.
+
+```sh
+./target/debug/compiler-lab validate mir \
+  --toolchain nightly-2026-10-19 --compare-executables --out runs/validation-mir
+
+./target/debug/compiler-lab validate matrix \
+  --backend rustc --backend cg-clif --toolchain nightly-2026-10-19 \
+  --out runs/validation-matrix
+```
+
+`mir` emits MIR, runs `-Zvalidate-mir`, and repeats validation with `-Zmir-opt-level=4` for each fixture.
+`--dump-mir` retains pass output for one rustc filter.
+`--backend` affects executable comparisons only.
+MIR emission and validation always use the rustc frontend.
+`--compare-executables` executes optimized and unoptimized binaries.
+
+`--debug-toolchain` repeats checks with a linked debug-assertion compiler.
+It also needs a build record through `--debug-provenance`.
+
+`matrix` retains independent check reports and a shared summary in backend-specific directories.
+The default backend is rustc.
+`--check` selects `revisions`, `mir`, `conformance`, or `corpus`.
+The default selects all four.
+`--fixture` selects conformance fixtures, with three fixtures by default.
+
+Duplicate backend or check selections cause rejection.
+cg-gcc needs `--gcc-backend`, `--gcc-sysroot`, and `--gcc-library`.
+
+### Semantic conformance
+
+Fixtures cover aggregates, enums, generics, trait objects, closures, function pointers, moves, constants, cross-crate generics, and unwinding.
+The check compares stdout and exit status at optimization levels 0 and 2.
+
+```sh
+./target/debug/compiler-lab validate conformance \
+  --fixture aggregates --fixture cross-crate-generics --out runs/validation-conformance
+```
+
+`--mode daemon` uses a persistent server.
+`--mode compiletest` uses the upstream bootstrap harness and upstream expectations.
+Prepare a clean Rust checkout with the exact commit and necessary submodules:
+
+```sh
+./target/debug/compiler-lab validate conformance \
+  --mode compiletest --rust-checkout .tools/rust-validation \
+  --rust-revision 6a58677913ae3e443146503de3933abef0b2eda3 \
+  --suite-filter tests/ui/consts/tuple-struct-constructors.rs \
+  --toolchain nightly-2026-10-19 --max-storage-mib 16384 \
+  --timeout-ms 1800000 --out runs/validation-compiletest
+```
+
+`--llvm-config` and `--llvm-filecheck` select external LLVM tools.
+Bootstrap can download its pinned CI LLVM archive.
+On macOS, bootstrap sets `DYLD_LIBRARY_PATH` to stage0 compiler libraries.
+The C compiler must match stage0 LLVM.
+The validation shell places the host compiler first for this reason.
+
+### Regression and corpus
+
+`regression` accepts lab, reduction, or source-fuzz bundles.
+It repeats recorded compiler arguments and the exact failure predicate.
+Use a failure bundle from your own campaign:
+
+```sh
+./target/debug/compiler-lab validate regression \
+  --bundle runs/validation-source-fuzz/failures/trial-000000 \
+  --out runs/validation-regression
+```
+
+`--control` identifies intentional faults or diagnostic-panic controls.
+Standalone `--source` needs `--failure-kind` and an exact `--diagnostic` marker.
+The command writes `failure.json` only after reproduction of the selected predicate.
+`--latest-nightly` checks the installed nightly without an update.
+`--bisect`, `--bisect-start`, and `--bisect-end` bound an external compiler search.
+External output does not confirm a compiler defect.
+
+```sh
+./target/debug/compiler-lab validate corpus --out runs/validation-corpus
+```
+
+`corpus` compares `cargo check`, `cargo build`, and `cargo test` for pinned projects.
+The built-in workspace has two crates and a controlled dependency edit.
+`--manifest` selects schema 1 project data with BLAKE3 tree identities.
+`--allow-git` allows HTTPS acquisition at exact commits.
+Without it, the command accepts snapshots only.
+
+The lab adds owner write permission to copied sources and preserves executable bits.
+Original inputs stay unchanged.
+Each stage reports separately.
+`check` tests types, `build` builds binaries and tests, and `test` executes tests.
+A reference failure can leave a candidate outcome unverified.
+Unavailable tools never count as passes.
+
+### Debugger
+
+```sh
+./target/debug/compiler-lab validate debugger \
+  --debugger /usr/bin/lldb --out runs/validation-debugger
+```
+
+LLDB needs the Python SB API and permission to debug child processes.
+The fixture needs two resolved breakpoints, expected source locations, three stack frames, and exact local values.
+Reports record breakpoint identifiers, hit counts, frames, local types, and values.
+Denied permission produces `unavailable` with LLDB output.
+
+### Source mutations
+
+```sh
+./target/debug/compiler-lab validate source-fuzz \
+  --out runs/validation-source-fuzz campaign --trials 100 --seed 1
+```
+
+The campaign compiles syntax-aware mutations.
+Programs never execute and imported source never enters the native JIT.
+`--manifest` selects a schema 1 corpus.
+Dependencies must be prebuilt rlibs.
+The harness does not run Cargo or build scripts.
+
+`--max-source-bytes` defaults to 262,144.
+`--trials` defaults to 100 and `--seed` defaults to 1.
+Internal-feature seeds need `--include-internal`.
+Each failure has an explicit contract, such as an ICE marker or assertion.
+`--reduce-steps` bounds same-ICE reduction attempts and defaults to zero.
+
+`source-fuzz replay --bundle` compiles an exact trial artifact under its original contract.
+Place common options, including `--out`, before `campaign` or `replay`.
+Replay rejects changed source, failure kinds, or markers.
+It needs the same compiler, arguments, environment, and dependency content.
+Compile limits do not create an OS sandbox.
+
+### Memory validity
+
+```sh
+nix develop .#validation --command \
+  env MIRI_SYSROOT="$PWD/.tools/miri-sysroot" \
+  cargo +nightly-2026-10-19 miri setup
+
+nix develop .#validation --command ./target/debug/compiler-lab validate memory \
+  --detector miri --detector-toolchain nightly-2026-10-19 \
+  --miri-sysroot "$PWD/.tools/miri-sysroot" --check-lifecycle \
+  --timeout-ms 180000 --max-storage-mib 2048 --min-free-mib 256 \
+  --out runs/validation-memory
+```
+
+`memory` checks validity before native compiler comparison.
+Miri defaults to `nightly-2026-10-19`.
+`--detector address` selects AddressSanitizer.
+`--miri-sysroot` uses a prepared sysroot without changes.
+`--case-manifest` imports sources with explicit validity contracts.
+
+Reports separate detector rejection, control failure, reference invalidity, and candidate defect.
+The invalid control must fail.
+Scheduled Linux and Darwin jobs need four valid fixtures and rejection of the invalid-heap control.
+CI retains setup logs and evidence for fourteen days.
+Miri checks selected executions under its memory model, not validity for all inputs.
+
+## Finite protocols
+
+### Checked process traces
+
+```sh
+./target/debug/compiler-lab validate revisions \
+  --check-lifecycle --out runs/checked-revisions --min-free-mib 128
+```
+
+`--check-lifecycle` checks captured `Session` events, including identity probes and compiler executions.
+It does not exhaustively explore each subprocess.
+Calls without this option use the static allocation-free `NoTrace` path.
+Archives gain `lifecycle-trace.json` and `lifecycle-check.json`.
+BLAKE3 hashes bind trace, command, process result, and compiled checker identity.
+
+`lifecycle/checker.json` retains source snapshots and executable identity.
+Runtime traces use schema 1 with at most 256 events.
+Invalid terminal traces cause harness errors.
+Spawn and OS errors retain their classification and an explicit incomplete trace.
+A valid trace cannot convert failure, timeout, or storage stop into success.
+These records establish observed finite-trace conformance only.
+
+### Lifecycle
+
+```sh
+./target/debug/compiler-lab validate lifecycle --out runs/lifecycle --min-free-mib 64
+
+./target/debug/compiler-lab validate lifecycle \
+  --trace runs/lifecycle/cases/normal-exit/trace.json \
+  --out runs/lifecycle-import --min-free-mib 64
+```
+
+The lane uses pinned Stateright and native Rust, without Java or another external model checker.
+It checks stdout capture and redirection, with and without storage budgets.
+Native scenarios record actual EOF, status collection, stop, cleanup, and return events.
+
+| Property | Rule |
+| --- | --- |
+| `TypeOK` | State fields stay within finite domains |
+| `AtMostOneSignal` | At most one process-group termination request |
+| `ReapedBeforeResult` | Child exit status precedes result selection |
+| `StoragePrecedence` | Storage failure overrides success, failure, or timeout |
+| `ResultMeaningful` | Result agrees with stop cause and exit status |
+| `EventuallyReturns` | Every finite path returns under stated progress and OS assumptions |
+
+The [model](../src/validation/lifecycle/model.rs) increases a strict finite rank on every transition.
+Weak fairness excludes an infinite pause before an enabled event.
+This is not general temporal-logic or TLA+ support.
+Schema 3 separates model checks, observed executions, imported traces, deliberate controls, and model replay.
+Reports bind configurations, results, traces, counterexamples, snapshots, native identity, and the compiled lockfile Stateright version with BLAKE3.
+
+Imported schema 1 traces allow 64 KiB and 256 events.
+Unknown fields, unsupported schemas, incomplete traces, and trailing events cause rejection.
+Controls test repeated termination, absent status collection, incorrect result precedence, and incomplete OS-error traces.
+`model_replay` checks saved actions and states against the original model and configuration.
+It does not execute the native program.
+Imported traces establish conformance, not observed provenance.
+
+The model abstracts time, output bytes, and process identifiers.
+Detached descendants and guaranteed signal delivery stay outside scope.
+Rust, Stateright, hash fingerprints, the host, and observations stay trusted.
+Hash collisions remain a checker assumption.
+The lane does not prove OS, Rust, signal-delivery, or compiler correctness.
+Verus and Lean acceptance stay unchanged.
+
+### Cache publication
+
+This example needs both named Rust toolchains and both [daemon installations](workflows.md#compiler-daemons).
+
+```sh
+./target/debug/compiler-lab validate revisions \
+  --toolchain 1.99.0 --alternate-toolchain 1.99.1 \
+  --daemon rustd --daemon ra-jit --restart-daemons --out runs/cp --min-free-mib 64
+
+./target/debug/compiler-lab validate cache-protocol \
+  --trace runs/cp/cache-protocol/targets/reused-incremental/probe/trace.json \
+  --out runs/cache-protocol --min-free-mib 64
+```
+
+Stateright checks publication and reuse eligibility.
+Compilers and daemons retain cache operations.
+Each decision model has two request slots.
+Executable and library protocols receive separate checks.
+A deliberate stale-reuse failure must reproduce through model replay.
+
+| Property | Rule |
+| --- | --- |
+| `SuccessfulResultMatchesInputs` | Success has the requested input key |
+| `SuccessRequiresBuildOrValidReuse` | Success needs verified build or valid reuse |
+| `SuccessRequiresArtifactIdentity` | Captured output matches artifact identity |
+| `SuccessRequiresCurrentEpoch` | Result belongs to the current request and epoch |
+| `SuccessRequiresRuntimeComparison` | Executable output and exit status match expectations |
+| `FailedBuildCannotPublish` | Failed or unverified builds cannot publish |
+| `EventuallyReports` | Every finite acyclic path reaches a final report |
+
+Keys bind declared sources, transitive dependency sources, manifests, compiler records, and configuration.
+Direct rustc keys also bind dependency artifacts.
+Configuration includes ambient environment values, but reports retain digests instead of secret values.
+These records do not describe every rustc file access.
+
+Fresh builds delete previous outputs.
+Failed builds cannot promote old snapshots.
+Invalid successful publications fail the revision campaign.
+Traces record compiler invocations, not internal cache hits.
+Cache file counts do not prove reuse.
+
+Daemon epochs bind socket device, inode, and change timestamps in `daemon-epochs/`.
+A restart during a request prevents success.
+Later requests can use valid persistent artifacts under a new epoch.
+Inputs allow 4 MiB, 4,096 events, and 255 requests.
+Unknown fields, stale identities, incomplete requests, and events after final results cause rejection.
+Reports retain commands, immutable outputs, compiled model sources, and replayable counterexamples.
+
+#### Concurrent build cache
+
+```sh
+./target/debug/compiler-lab validate cache-protocol \
+  --actors 3 --keys 2 --check-lifecycle --timeout-ms 120000 \
+  --out runs/cache-actors --min-free-mib 128
+```
+
+A separate model covers the real [BuildCache](../src/coverage_cache.rs).
+`--actors` and `--keys` accept two or three and default to two.
+It covers per-key and global locks, temporary installations, sealing, atomic publication, protected copies, eviction, interruption, and recovery.
+Readers cannot use partial entries.
+Binary and mapping identities must agree.
+
+Eviction cannot interrupt protected copies.
+Interruption cannot publish unsealed entries.
+Each actor executes one bounded operation with at most one publication interruption.
+Progress assumes fair enabled transitions and eventual OS lock release.
+It does not cover arbitrary repeated crashes or OS failures.
+
+Schema 2 retains bounds, model results, replay, native schedules, snapshots, and hashes.
+The invalid model publishes before sealing.
+Its saved counterexample must fail the same named property during replay.
+This control does not establish a real cache defect.
+
+| Native case | Observation |
+| --- | --- |
+| `publication-visibility` | Reader blocks until sealing and publication |
+| `protected-copy-eviction` | Eviction blocks until both copies complete. The run copy stays unchanged. |
+| `interrupted-publication-recovery` | SIGKILL leaves an unsealed installation. Recovery removes it before later publication. |
+
+Native cases use real operations with synthetic executable and mapping inputs.
+Socket barriers control order without timing-dependent sleeps.
+Synchronized nonblocking lock attempts record real kernel refusals.
+Normal calls retain blocking acquisition without probe allocation.
+Failed copies remove only files that they create.
+Existing artifacts and sealed entries stay unchanged.
+
+Cases use two active logical actors even with larger model bounds.
+Setup and recovery can start more processes.
+Reports separate `model_replay` from `native_reproduction` and retain checked schedules, events, results, and file snapshots.
+Publication and recovery cases link the invalid control and record prevention of its bad observation.
+Errors, timeouts, storage stops, and incomplete schedules cannot pass.
+
+Native evidence covers selected safe prefixes, not all native schedules or liveness.
+The model assumes advisory locks, atomic same-filesystem rename, enough storage, and no external cache writer.
+It does not prove power-loss durability, compiler outputs, upstream cache internals, or OS correctness.
+Imported traces, compiler markers, Rust, Stateright fingerprints, the host, and file capture stay trusted.
+Proof acceptance stays unchanged.
+
+### Installed isolation controls
+
+```sh
+nix run . -- validate isolation --out runs/isolation --min-free-mib 64
+```
+
+macOS prevents nested sandbox creation during Nix builds.
+Installed controls test kernel restrictions outside that sandbox.
+The package retains other unit tests and `doCheck = true`.
+Checker and generator policies stay unchanged.
+
+Controls check frozen-file and trusted-tool write rejection, case output, generator results, and private temporary files.
+Network controls use the same child and local TCP listener before, during, and after restriction.
+Denial needs probe JSON and an OS permission error.
+Launch failure does not count as denial.
+Reports retain bytes, permissions, OS errors, commands, snapshots, and executable hashes.
+
+### Repair acceptance protocol
+
+```sh
+./target/debug/compiler-lab validate repair-protocol \
+  --out runs/repair-protocol --min-free-mib 64
+```
+
+This finite Stateright lane checks acceptance models and concrete event traces.
+It produces no new proofs.
+
+| Property | Acceptance rule |
+| --- | --- |
+| `AcceptedRequiresFrozenClaims` | Original source, contract, and harness bindings |
+| `AcceptedRequiresExecutablePolicy` | Executable preservation or selected frozen-harness policy |
+| `AcceptedRequiresCandidateIdentity` | Candidate, source, and checker identities agree throughout verification |
+| `AcceptedRequiresBothVerifiers` | Pinned Verus and Lean pass |
+| `AcceptedRequiresAssumptionAudit` | Native Lean assumption audit passes |
+| `EventuallyDecides` | Every finite acyclic path accepts or rejects |
+
+Each checked repair row links an `acceptance_trace`.
+Repair checks the trace before it returns the row.
+The trace records frozen claims, executable policy, source binding, verdicts, audit, final identities, and decision.
+Later matching identities cannot clear earlier mismatches.
+Unknown or unsupported results, timeouts, storage limits, and checker errors cannot produce acceptance.
+
+`--trace path/to/acceptance-trace.json` imports schema 1 traces with at most 64 KiB and 128 events.
+Unknown fields, duplicate stages, absent acceptance stages, and events after a decision cause rejection.
+Controls include unsafe early acceptance and deliberate trace changes.
+Reports retain counterexamples, commands, snapshots, and hashes.
+
+Imported events stay caller-supplied observations.
+Conformance does not prove a candidate, verifier, or compiler correct.
+Contract checks, hashes, verdicts, assumption audits, Rust, Stateright fingerprints, and the host stay trusted.
+The final checker identity audit stays active.
+See [proof workflows](proof-workflows.md) for repair execution.
+
+## Targets
+
+| Mode | Evidence and needs |
+| --- | --- |
+| `compile-only` | Artifact and compiler output only |
+| `native` | Direct host execution |
+| `wasmtime` | Explicit Cranelift and Winch execution |
+| `emulator` | External `--runner` and runner arguments |
+| `ssh` | Dedicated `--endpoint` with `--isolated-endpoint` |
+
+```sh
+nix develop .#validation --command ./target/debug/compiler-lab validate target \
+  --toolchain nightly-2026-10-19 \
+  --target wasm32-unknown-unknown --mode wasmtime --out runs/validation-wasm
+```
+
+Prepare the target sysroot and runner first.
+`--sysroot` and `--linker` select explicit artifacts.
+Each `--runner-arg` supplies one argument.
+Emulator mode needs exactly one argument equal to `{binary}`.
+SSH mode rejects shared endpoints.
+
+`--ssh`, `--scp`, `--ssh-arg`, and `--scp-arg` select transport tools and arguments.
+Do not supply a remote command through `--ssh-arg`.
+Reports bind sysroot, linker, runner, target, architecture, operating system, and artifact hashes.
+Compilation alone does not prove target execution.
+Emulator and runtime evidence do not establish native hardware behavior.
+
+## Snapshots
+
+```sh
+./target/debug/compiler-lab validate snapshots \
+  --toolchain nightly-2026-10-19 --out runs/snapshot-mir \
+  capture --source src/validation/mir_fixtures/drop_order.rs
+
+./target/debug/compiler-lab validate snapshots --out runs/snapshot-charon \
+  capture --producer charon --charon bin/charon \
+  --source src/validation/mir_fixtures/drop_order.rs
+```
+
+Prepare the selected binaries before use.
+MIR uses `-Zunpretty=mir`.
+Charon reads pinned LLBC JSON and accepts only Charon `0.1.x` encodes.
+Snapshots retain schema, source BLAKE3, and producer identity.
+Charon records `charon_version`.
+
+MIR replaces absolute source paths with `<source>`.
+Charon retains local crate functions and masks numeric item IDs and source locations.
+These values can change after unrelated function additions.
+
+Verus capture uses `--no-verify` and reads one VIR stage:
+
+```sh
+./target/debug/compiler-lab validate snapshots --out runs/snapshot-verus \
+  capture --producer verus --verus bin/verus --vir-stage vir --source probe.rs
+```
+
+Supply your own Verus `probe.rs`.
+Stages are `vir`, `simple`, `poly`, and `sst`.
+An absent stage returns `unverified`.
+`--vstd` retains the standard library.
+Otherwise, capture adds `--no-vstd`.
+
+Verus masks source spans and rustc local IDs.
+Capture does not establish proof acceptance.
+See [proof workflows](proof-workflows.md) for Verus setup and proof operations.
+
+`snapshots diff --before path --after path` compares retained snapshots by function.
+`churn --corpus path --before-charon path --after-charon path` captures one corpus through two Charon binaries.
+`churn-verus` uses `--before-verus`, `--after-verus`, and one `--vir-stage` instead.
+Place `--out` before the action.
+Supply your own corpus and pinned tools.
+Both churn modes report every unstable function and retain the first difference.
+
+Unknown fields and unsupported schema versions fail the command.
+`diff` reports added, removed, and changed functions, with each changed function's first different line.
+A valid diff exits `0` even when snapshots differ.
+IR differences are evidence, not failure or proof.
+
+## Tools and shells
+
+```sh
+./target/debug/compiler-lab validate tools --charon bin/charon --out runs/tools
+```
+
+The command probes all reused tools, not only the explicit Charon path.
+It probes Charon, Eurydice, Scylla, Verus, Lean, Lake, and Z3 binaries, plus the Vermilion checkout directory.
+Use corresponding lowercase options to select paths.
+Binary options otherwise search PATH.
+Reports retain resolved paths, BLAKE3 hashes, versions, and exact missing-tool errors.
+
+Missing tools produce `unavailable` and exit 1.
+A failed version probe preserves binary availability and records its error.
+
+The [validation shell](../nix/validation.nix) pins `nightly-2026-10-19` with rust-src, Miri, cg-clif preview, and `wasm32-unknown-unknown`.
+It also supplies Python and cargo-bisect-rustc.
+Use `nix develop .#validation --command` before commands that need these tools.
+Optional LLDB, daemon, checkout, proof, emulator, and remote tools need separate setup.
+See [development](development.md) and [formal verification](formal-verification.md) for these prerequisites.
+
+```sh
+nix build .#validation-toolchain
+nix build .#checks.aarch64-darwin.validation --no-link --print-out-paths
+nix build .#checks.aarch64-linux.validation --no-link --print-out-paths
+nix build .#checks.aarch64-linux.debugger --no-link --print-out-paths
+nix build .#checks.aarch64-linux.validation-gcc --no-link --print-out-paths
+```
+
+Select checks for your native platform or a configured builder.
+Validation runs revisions, MIR, two conformance fixtures, the built-in corpus, and Wasmtime.
+Linux debugger checks use the native Linux sandbox.
+Linux validation-gcc runs every matrix check through cg-gcc.
+
+The flake exposes `checks.<system>.lifecycle`, `checks.<system>.cache-protocol`, and `checks.<system>.repair-protocol` for installed CLI checks.
+Run installed isolation controls outside the Nix build sandbox.
