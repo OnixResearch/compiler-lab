@@ -25,6 +25,11 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - name: Build the pinned release executable
         run: nix develop --command cargo build --release --locked
+      - name: Check the native comparison
+        run: |
+          nix develop --command ./target/release/compiler-lab run \
+            --lane native --cases 2 --size 24 --timeout-ms 120000 \
+            --out runs/native
       - name: Measure fixed workloads
         run: |
           nix develop --command ./target/release/compiler-lab benchmark \
@@ -37,6 +42,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: benchmarks-${{ matrix.os }}-${{ github.run_attempt }}
-          path: runs/benchmarks
+          path: |
+            runs/benchmarks
+            runs/native
           if-no-files-found: warn
           retention-days: 30

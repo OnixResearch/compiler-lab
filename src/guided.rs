@@ -35,6 +35,7 @@ struct Config<'a> {
     schema: u32,
     manifest: &'a Path,
     metric: &'static str,
+    source_filters: [String; 2],
     settings: &'a Settings,
     compiler: &'static str,
     host_os: &'static str,
@@ -142,6 +143,26 @@ fn copy_bundle(source: &Path, destination: &Path) -> Result<()> {
         "case.rs",
         "case.clif",
         "case.c",
+        "case.cpp",
+        "case.zig",
+        "case.go",
+        "Case.java",
+        "case.ml",
+        "case.hs",
+        "case.js",
+        "case.bend",
+        "case.bend.c",
+        "case.v",
+        "case.vo",
+        "CaseRocq.ml",
+        "CaseRocq.mli",
+        "Extract.v",
+        "DriverRocq.ml",
+        "case.fst",
+        "case.fst.checked",
+        "Case.ml",
+        "DriverFstar.ml",
+        "tools.json",
         "case.swift",
         "Case.kt",
         "case.wasm",
@@ -183,9 +204,12 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
     lab::write_json(
         &out.join("config.json"),
         &Config {
-            schema: 4,
+            schema: 5,
             manifest: &manifest,
-            metric: "executed cranelift-codegen source region entries",
+            metric: "executed cranelift-codegen and frontend switch source region entries",
+            source_filters: compiler_lab::coverage_map::compiler_source_filters(
+                cranelift_codegen::VERSION,
+            ),
             settings: &settings,
             compiler: compiler_lab::coverage_map::source_package_version(
                 cranelift_codegen::VERSION,
@@ -205,7 +229,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
     let mut coverage = HitSet::default();
     let mut compiler = None;
     let mut report = Report {
-        schema: 4,
+        schema: 5,
         requested_cases: settings.cases,
         storage_limits: settings.storage_limits,
         results: Vec::with_capacity(settings.cases as usize),

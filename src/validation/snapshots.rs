@@ -412,7 +412,7 @@ pub(crate) fn charon_snapshot(
     label: &str,
     crate_name: Option<&str>,
 ) -> Result<Snapshot> {
-    let (_, root) = write_charon_llbc(session, binary, version, bytes, work, label)?;
+    let (_, root) = write_charon_llbc(session, binary, version, bytes, work, label, &[])?;
     let functions = charon_functions(&root, crate_name)?;
     ensure!(!functions.is_empty(), "Charon produced no local functions");
     Ok(Snapshot {
@@ -435,6 +435,7 @@ pub(crate) fn charon_snapshot(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn write_charon_llbc(
     session: &mut Session,
     binary: &Path,
@@ -442,6 +443,7 @@ pub(crate) fn write_charon_llbc(
     bytes: &[u8],
     work: &Path,
     label: &str,
+    extra_arguments: &[&str],
 ) -> Result<(PathBuf, Value)> {
     fs::create_dir_all(work)?;
     let source_path = work.join("source.rs");
@@ -454,7 +456,9 @@ pub(crate) fn write_charon_llbc(
     command
         .args(["rustc", "--dest-file"])
         .arg(&output_path)
-        .args(["--mir", "built", "--no-dedup-serialized-ast", "--"])
+        .args(["--mir", "built", "--no-dedup-serialized-ast"])
+        .args(extra_arguments)
+        .arg("--")
         .arg(&source_path);
     let output = session.run(label, &mut command)?;
     ensure!(
@@ -474,7 +478,7 @@ pub(crate) fn write_charon_llbc(
         encoded_version
     );
     ensure!(
-        encoded_version == version,
+        encoded_version == version.split_whitespace().next().unwrap_or_default(),
         "The Charon binary {} produced version {}",
         binary.display(),
         encoded_version

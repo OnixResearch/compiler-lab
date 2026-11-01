@@ -13,6 +13,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+mod observer;
+pub use observer::Control as ObserverControl;
+
 #[derive(clap::Args, Debug, Clone)]
 pub struct Options {
     #[command(flatten)]
@@ -36,6 +39,12 @@ pub struct Options {
     /// Restart each selected daemon halfway through its source sequence.
     #[arg(long, requires = "daemon")]
     pub restart_daemons: bool,
+    /// Compare controlled query work with the observer disabled and enabled.
+    #[arg(long, value_enum, conflicts_with = "observer_replay")]
+    pub observer_control: Option<ObserverControl>,
+    /// Replay retained observer inputs with the same compiler and engine identities.
+    #[arg(long, conflicts_with = "observer_control")]
+    pub observer_replay: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -99,19 +108,29 @@ pub fn run(options: Options) -> Result<bool> {
         "toolchain": options.common.toolchain, "internal_toolchain": options.internal_toolchain,
         "alternate_toolchain": options.alternate_toolchain, "restart_daemons": options.restart_daemons,
         "backend": options.compiler.backend,
+        "observer_control": options.observer_control, "observer_replay": options.observer_replay,
         "timeout_ms": options.common.timeout_ms, "max_storage_mib": options.common.max_storage_mib,
         "min_free_mib": options.common.min_free_mib,
     }))?;
     let mut observations = Vec::new();
     let mut recordings = Recordings::default();
     let mut compilers = Vec::new();
+    let mut observer = observer::Report::new(
+        options.observer_control.is_some() || options.observer_replay.is_some(),
+    );
     let result = campaign(
         &mut session,
         &options,
         &mut observations,
         &mut recordings,
         &mut compilers,
+        &mut observer,
     );
+    if let Err(error) = &result
+        && (options.observer_control.is_some() || options.observer_replay.is_some())
+    {
+        observer.interrupted(error);
+    }
     let traces = recordings.save();
     let (mut passed, mut error, mut outcome) = match result {
         Ok(passed) => (
@@ -148,6 +167,7 @@ pub fn run(options: Options) -> Result<bool> {
     session.finish(&serde_json::json!({
         "schema": 2, "kind": "revisions", "passed": passed, "outcome": outcome,
         "error": error, "observations": observations, "cache_protocol": cache_protocol,
+        "observer": observer,
         "compilers": compilers, "history": "sequence.json", "reference": "non-incremental observations",
         "flags": base_flags(), "compiler_execution": "Direct rustc executes for every crate at every revision",
         "cache_reuse": "Internal cache hits remain unmeasured. Cache file counts show only cache state.",
@@ -167,6 +187,7 @@ fn campaign(
     observations: &mut Vec<Observation>,
     recordings: &mut Recordings,
     compiler_records: &mut Vec<Artifact>,
+    observer: &mut observer::Report,
 ) -> Result<bool> {
     let sequence = if let Some(path) = &options.sequence {
         let metadata = fs::symlink_metadata(path)?;
@@ -311,6 +332,11 @@ fn campaign(
     }
     if let Some(name) = &options.internal_toolchain {
         passed &= internal_assertions(session, name)?;
+    }
+    if options.observer_control.is_some() || options.observer_replay.is_some() {
+        let (compiler, identity) = &selected_compilers[0];
+        observer::run(session, options, compiler, identity, recordings, observer)?;
+        passed &= observer.passed();
     }
     Ok(passed)
 }

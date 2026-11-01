@@ -1320,6 +1320,8 @@ mod tests {
     #[test]
     fn a_passing_lab_bundle_has_no_exportable_failure() {
         let case = Case {
+            buffers: None,
+            contract: None,
             schema: 1,
             seed: 7,
             inputs: vec![[1, 2]],
@@ -1338,6 +1340,8 @@ mod tests {
     #[test]
     fn a_mismatch_needs_a_successful_model_reference() {
         let case = Case {
+            buffers: None,
+            contract: None,
             schema: 1,
             seed: 7,
             inputs: vec![[1, 2]],

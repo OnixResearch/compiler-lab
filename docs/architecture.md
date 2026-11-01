@@ -23,7 +23,7 @@ They do not convert concrete compiler comparisons into universal correctness pro
 flowchart TD
     Seed[Seed and size] --> Case[Validated case and input pairs]
     Case --> Model[Shared integer evaluator]
-    Case --> Emit[Rust, CLIF, C, Wasm, Swift, and Kotlin emission]
+    Case --> Emit[Independent language and Core Wasm emission]
     Emit --> Workers[Compiler and execution workers]
     Model --> Compare[Reference and candidate comparison]
     Workers --> Compare
@@ -37,7 +37,7 @@ flowchart TD
 ## Case language
 
 A case contains a schema version, seed, input pairs, and ordered instructions.
-Each instruction updates an accumulator.
+Instructions update an accumulator or an optional fixed-length buffer.
 The final result also consumes the second input through rotation and XOR.
 
 | Element | Semantics or boundary |
@@ -46,9 +46,10 @@ The final result also consumes the second input through rotation and XOR.
 | Arithmetic | Explicit wrapping addition, subtraction, and multiplication |
 | Bit operations | XOR, AND, OR, masked shifts, arithmetic right shift, and rotation |
 | Branches | Equality, unsigned comparison, or signed comparison |
+| Switches | Exact accumulator match, at most 32 distinct labels, and one default action. |
 | Loops | Input-dependent iteration count, with a limit no greater than 32 |
 | Generator size | 3 through 256 instructions |
-| Generated inputs | 116 boundary and seeded input pairs |
+| Generated inputs | 116 scalar pairs, or at most 128 pairs with switch label boundaries. |
 | Saved case schema | Schema 1, zero through 256 instructions, and 1 through 128 input pairs |
 
 The generator bounds differ from saved-case bounds because reduction can remove instructions and inputs.
@@ -57,29 +58,82 @@ The generator bounds differ from saved-case bounds because reduction can remove 
 [`integer.rs`](../src/integer.rs) defines shared integer operations.
 Kani uses these pure functions under its own [proof bounds](formal-verification.md#kani).
 
+`Step::Switch` stores `(label, operation, immediate)` arms and one `(operation, immediate)` default.
+The selected action computes `operation(x, y XOR immediate)`.
+The selector is the complete accumulator word, without an added mask or offset.
+Duplicate labels receive rejection. An empty arm list selects the default.
+
+The fixed [shape corpus](../src/switch.rs) follows Xoranth's [Switch lowering in GCC](https://xoranth.net/gcc-switch/) examples.
+It includes dense runs, offset runs, strides, outliers, contiguous blocks, repeated targets, and 64-bit label boundaries.
+Generated switch cases place label and adjacent-value inputs before normal scalar inputs.
+Every fourth seed selects a switch as its first instruction. Seed 48 selects the compact shape.
+
+CLIF uses `cranelift_frontend::Switch`. Rust and C use native match and switch constructs.
+Wasm uses `br_table` for spans of at most 256 values, with an unsigned 64-bit range check before index conversion.
+Wider spans use exact 64-bit comparisons. This prevents truncated indices from selecting a wrong arm.
+
+Saved cases can include `buffers.input` and `buffers.output_len`.
+Each buffer contains at most sixteen words.
+A `Load` step assigns an indexed input word to the accumulator.
+A `Store` step copies the accumulator to an indexed output word.
+Each call clears all output words before execution.
+
+The expected vector contains the return word, then every output word, for each scalar input pair.
+`Case::output_stride` identifies the words for one call.
+Comparisons report both the scalar input index and the output word index.
+
+Buffer indices must lie within their declared regions.
+Input memory stays read-only, and output memory remains separate.
+Calls, heap allocation, and aliasing buffers remain outside the case language.
+Scalar generation retains its existing instruction and input bounds.
+
 The CLIF builder uses block parameters at branch merges and loop boundaries.
 It verifies generated IR before compilation or interpretation.
 The Rust emitter uses explicit wrapping arithmetic and masked shifts.
 The Wasm emitter creates Core Wasm modules from the same case.
+The Wasm lane also executes those bytes with the independent spacewasm decoder, validator, and interpreter.
+Its bounded interpreter result remains separate from compiler and proof evidence.
 
 The Swift emitter uses `UInt64`, explicit wrap arithmetic, and bit-preserving signed conversions.
 The Kotlin emitter uses primitive `Long` bit patterns and explicit JDK unsigned operations.
 Kotlin comparisons use interpreter-only JVM execution in both compiler modes.
 
+Bend words use two `U32` limbs, including the decimal output path.
+Its source checks and generated C remain separate from native output comparisons.
+The C compiler is part of Bend's native execution path, not an independent Bend backend.
+
+Rocq uses explicit integer normalization modulo $2^{64}$.
+It extracts checked definitions to OCaml and compares native results with the shared evaluator.
+The proof checker, extraction command, native compiler, and execution retain separate evidence.
+
+F* uses fixed-width word operations with explicit modular arithmetic and checked shift bounds.
+Its total step functions and recursive loop measures pass the selected F* checker.
+Native comparisons execute the extracted OCaml through the F* runtime library.
+
+Lean uses `UInt64`, explicit signed helpers, masked shifts, and structurally bounded loops.
+Its lane separates ordinary kernel reduction, interpreter execution, and native O0/O2 compilation.
+Official replay and Nanoda must both accept the kernel declarations and reject the invalid control.
+Concrete kernel agreement does not verify the Lean compiler.
+
 Agreement across these paths supplies evidence for the selected inputs, not every possible program.
 
 ### C compiler assumptions
 
-The C lane compiles generated source with `-std=c11`.
-The source needs exact-width `uint64_t` and `int64_t` types.
-Signed comparisons and arithmetic right shifts cast words to `int64_t`.
-C11 leaves out-of-range signed conversions and right shifts of negative signed values implementation-defined.
+The C and C++ lanes compile the same emitter through C11 and C++20 drivers.
+The source needs exact-width `uint64_t` support.
+Arithmetic uses unsigned wrapping operations and `UINT64_C` constants.
+Every variable shift count lies between zero and 63.
 
-The selected implementation must preserve the low 64 bits during conversion to `int64_t`.
-It must extend the sign bit during a negative signed right shift.
-These are compiler and target requirements, not a C portability proof.
-[GCC documents these integer choices](https://gcc.gnu.org/onlinedocs/gcc/Integers-implementation.html).
-For another C compiler, verify its integer rules before you classify a disagreement as a compiler defect.
+Signed comparison flips each sign bit before unsigned comparison.
+Arithmetic right shift uses a logical shift and explicit unsigned sign fill.
+Zero shifts return the original word before any width-sized expression.
+The source uses no negative signed shift or out-of-range unsigned-to-signed conversion.
+
+Zig, Go, Java, OCaml, Haskell, Swift, Kotlin, and JavaScript each retain their own explicit 64-bit emission rules.
+JavaScript uses BigInt normalization after every unsigned operation.
+Java compares interpreter-only and default JVM execution of identical javac bytecode.
+It does not claim a javac O0/O2 optimization comparison.
+
 
 ## Source map
 
@@ -91,8 +145,9 @@ For another C compiler, verify its integer rules before you classify a disagreem
 | [`src/engine.rs`](../src/engine.rs), [`src/wasm.rs`](../src/wasm.rs) | CLIF interpretation, native compilation, and Wasm execution |
 | [`src/lab.rs`](../src/lab.rs) | Campaigns, observations, bundles, and replay |
 | [`src/rust_backend.rs`](../src/rust_backend.rs), [`src/codegen.rs`](../src/codegen.rs) | Rust compiler, daemon, and codegen integration |
-| [`src/swift.rs`](../src/swift.rs), [`src/kotlin.rs`](../src/kotlin.rs) | Swift and Kotlin/JVM source emission. |
-| [`src/source_backend.rs`](../src/source_backend.rs) | Shared external compiler and execution commands for Swift and Kotlin. |
+| [`src/source_backend.rs`](../src/source_backend.rs) | Shared external commands, strict output parsing, and C-family compiler selections. |
+| Language emitter modules under [`src/`](../src/) | Bend, Rocq, F*, Zig, Go, Java, OCaml, Haskell, JavaScript, Swift, and Kotlin source. |
+| [`src/lab/extraction.rs`](../src/lab/extraction.rs) | Frontend checks, extraction artifacts, and native comparisons. |
 | [`src/process.rs`](../src/process.rs), [`src/storage.rs`](../src/storage.rs) | Process deadlines, output capture, and storage guards |
 | [`src/coverage.rs`](../src/coverage.rs), [`src/guided.rs`](../src/guided.rs) | Fixed coverage and guided selection |
 | [`src/coverage_cache.rs`](../src/coverage_cache.rs), [`src/coverage_map.rs`](../src/coverage_map.rs), [`src/coverage_runtime.rs`](../src/coverage_runtime.rs) | Instrumented build reuse, mappings, and live counters |
@@ -143,7 +198,7 @@ Documentation examples describe new outputs, not evidence supplied with a fresh 
 
 | Evidence | What it does not establish |
 | --- | --- |
-| Matching generated results | Correctness for arbitrary Rust, CLIF, C, Wasm, Swift, or Kotlin programs. |
+| Matching generated results | Correctness for arbitrary programs in any selected language. |
 | Host-native execution | Correctness on another ISA or every hardware implementation |
 | Daemon markers | Independent compilation of every linked dependency |
 | Finite protocol models | OS correctness, arbitrary schedules, or unrestricted failure recovery |
@@ -153,7 +208,7 @@ Documentation examples describe new outputs, not evidence supplied with a fresh 
 | Matching build products | Global reproducibility or complete sandbox protection |
 | Source coverage gain | A new compiler defect or a proof of semantic completeness |
 
-The generated-case language contains scalar integer operations, branches, and bounded loops.
+The case language contains scalar integer operations, branches, bounded loops, and optional fixed-length buffers.
 Generated campaigns do not accept arbitrary source programs.
 Separate validation commands accept explicit source corpora under their documented contracts.
 The project does not reproduce the complete CLIR research framework.
@@ -163,6 +218,7 @@ The project does not reproduce the complete CLIR research framework.
 - [CLIR paper](https://arxiv.org/html/2606.26977): SSA structure, live dependencies, and differential compiler tests.
 - [Cranelift](https://cranelift.dev/): IR construction, interpretation, and native compilation.
 - [Wasmtime](https://docs.wasmtime.dev/): Cranelift and Winch strategies for Core Wasm.
+- [spacewasm](https://github.com/nasa/spacewasm/tree/778a37dd52c37af1a12179f9f7c4aa296c2e60c6): Independent Core Wasm interpretation at a fixed source revision.
 - [ra-jit](https://github.com/indexable-inc/ra-jit) and [rustd](https://github.com/DioxusLabs/rustd): compiler daemon integrations.
 - [rustc_codegen_cranelift](https://github.com/rust-lang/rustc_codegen_cranelift) and [rustc_codegen_gcc](https://github.com/rust-lang/rustc_codegen_gcc): alternate Rust codegen backends.
 - [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and [llvm-cov](https://llvm.org/docs/CommandGuide/llvm-cov.html): instrumentation and coverage formats.

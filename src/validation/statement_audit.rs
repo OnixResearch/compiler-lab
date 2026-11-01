@@ -119,6 +119,7 @@ enum AuditOutcome {
     Timeout,
     StorageLimit,
     HarnessError,
+    CheckerDisagreement,
 }
 
 #[derive(Serialize)]
@@ -411,6 +412,77 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
                         } else {
                             AuditOutcome::Inconclusive
                         };
+                        if result.statement_audit == AuditOutcome::RestrictedEquivalence {
+                            let mut rechecks = Vec::new();
+                            for direction in &native.directions {
+                                let (antecedent, goal) = if direction.direction == "ref_to_cand" {
+                                    (&case.reference, &case.candidate)
+                                } else {
+                                    (&case.candidate, &case.reference)
+                                };
+                                let closed = directory.join(&direction.direction);
+                                fs::create_dir_all(&closed)?;
+                                let source = format!(
+                                    "{header}\ntheorem closure (antecedent : {antecedent}) : {goal} := {}\n",
+                                    direction.proof
+                                );
+                                fs::write(closed.join("Closure.lean"), source)?;
+                                let mut command = Command::new(&setup.lean);
+                                command
+                                    .current_dir(&closed)
+                                    .args(["-o", "Closure.olean", "Closure.lean"])
+                                    .env("LEAN_PATH", &setup.lean_path);
+                                let mut command = sandbox.wrap(
+                                    &command,
+                                    &[closed.clone(), temporary.clone()],
+                                    false,
+                                    false,
+                                )?;
+                                let compiled = session
+                                    .run("statement-audit-closed-implication", &mut command)?;
+                                let recheck = if super::process_passed(&compiled) {
+                                    let paths = std::env::join_paths(
+                                        std::iter::once(closed.clone())
+                                            .chain(std::env::split_paths(&setup.lean_path)),
+                                    )?;
+                                    super::lean_recheck::check(
+                                        session,
+                                        &setup.source,
+                                        paths.to_str().context("The closure path is not UTF-8")?,
+                                        "Closure",
+                                        &["closure".into()],
+                                        &format!(
+                                            "cases/{}/{}/kernel-recheck",
+                                            case.id, direction.direction
+                                        ),
+                                    )?
+                                } else {
+                                    json!({"outcome":match compiled.status {ProcessStatus::Timeout=>"timeout",ProcessStatus::StorageLimit=>"storage-limit",_=>"proof-failure"},"process":compiled})
+                                };
+                                if recheck["outcome"] != "accepted"
+                                    && result.statement_audit != AuditOutcome::CheckerDisagreement
+                                {
+                                    result.statement_audit = match recheck["outcome"].as_str() {
+                                        Some("checker-disagreement") => {
+                                            AuditOutcome::CheckerDisagreement
+                                        }
+                                        Some("timeout") => AuditOutcome::Timeout,
+                                        Some("storage-limit") => AuditOutcome::StorageLimit,
+                                        Some("unavailable") => AuditOutcome::Unavailable,
+                                        _ => AuditOutcome::Refusal,
+                                    };
+                                    result.reason = Some(format!(
+                                        "Independent Lean replay reports {}",
+                                        recheck["outcome"]
+                                    ));
+                                }
+                                rechecks.push(recheck);
+                            }
+                            session.write(
+                                &format!("cases/{}/kernel-rechecks.json", case.id),
+                                &rechecks,
+                            )?;
+                        }
                         if native.directions.len() != 2 {
                             result.reason = Some("Both audited implication directions are necessary. No proof does not establish inequivalence.".into());
                         }

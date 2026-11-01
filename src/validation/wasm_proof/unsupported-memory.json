@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "seed": 1,
+  "inputs": [[0, 0]],
+  "buffers": {"input": [1], "output_len": 1},
+  "steps": [{"kind": "load", "index": 0}, {"kind": "store", "index": 0}]
+}

@@ -11,6 +11,9 @@ Every explicit output directory must be new.
 - [Compare compiler results](#compare-compiler-results).
 - [Select optional Rust backends](#select-optional-rust-backends).
 - [Swift and Kotlin](#swift-and-kotlin).
+- [Lean kernel and compiler comparison](#lean-kernel-and-compiler-comparison).
+- [Dataset export and native candidates](#dataset-export-and-native-candidates).
+- [Check scalar domain contracts](#check-scalar-domain-contracts).
 - [Generate and replay a case](#generate-and-replay-a-case).
 - [Read results and evidence](results.md).
 - [Reduce a failed case](#reduce-a-failed-case).
@@ -28,18 +31,33 @@ Every explicit output directory must be new.
 
 The default lane is `clif`.
 The `both` lane selects Rust and CLIF.
-Use `all` to add C, Wasm, Swift, and Kotlin.
+Use `native` for Rust, C, C++, and Zig. Use `all` for every compiler and runtime lane.
 
+
+<!-- ste-disable paragraph-length sentence-length -->
 | Lane | Reference | Candidates |
 | --- | --- | --- |
 | `clif` | Cranelift interpreter, checked against the integer model | Native Cranelift at `none`, `speed`, and `speed_and_size` |
 | `rust` | rustc O0, checked against the integer model | rustc O2 and selected daemon or codegen backends |
 | `both` | Rust and CLIF references | Rust and CLIF candidates |
 | `c` | C at O0, checked against the integer model | The same source at O2 |
-| `wasm` | Integer model | Wasmtime Cranelift and Winch |
-| `swift` | Swift at `-Onone`, checked against the integer model | The same source at `-O`. |
-| `kotlin` | Kotlin/JVM with `-Xno-optimize`, checked against the integer model | Default Kotlin/JVM bytecode optimization. |
-| `all` | All lane references | Rust, CLIF, C, Wasm, Swift, and Kotlin candidates. |
+| `cpp` | C++20 at O0, checked against the integer model | The same source at O2 |
+| `zig` | Zig Debug, checked against the integer model | Zig ReleaseSafe |
+| `go` | Go with `-gcflags=all=-N -l` | Default Go compilation |
+| `java` | javac bytecode under `java -Xint` | The same bytecode under the default JVM |
+| `ocaml` | Native classic rules with disabled inlining | Native `-O3` |
+| `haskell` | GHC O0 | GHC O2 |
+| `javascript` | Integer model | Node.js BigInt runtime execution |
+| `bend` | Model | Generated C at O0 and O2 |
+| `rocq` | Model | Extracted OCaml with classic rules and `-O3` |
+| `fstar` | Model | Extracted OCaml with classic rules and `-O3` |
+| `native` | Rust, C, C++, and Zig baselines | Each language's optimized mode |
+| `wasm` | Integer model | Wasmtime Cranelift, Winch, and the spacewasm interpreter |
+| `swift` | Swift at `-Onone`, checked against the integer model | The same source at `-O` |
+| `kotlin` | Kotlin/JVM with `-Xno-optimize` | Default Kotlin/JVM bytecode optimization |
+| `all` | All references | All lanes |
+<!-- ste-enable paragraph-length sentence-length -->
+
 
 Generated cases use 116 input pairs.
 Inputs cover zero, integer limits, shift boundaries, bit patterns, and seeded random values.
@@ -55,15 +73,120 @@ A cold compiler build can need a longer deadline.
 The C lane uses `cc` by default.
 Select another compiler with `--c-compiler`.
 Both C optimization levels use the same source.
-The source uses unsigned arithmetic, masked shifts, and an explicit rotate helper.
+
+The shared C-family source uses unsigned wrapping arithmetic, masked shifts, and explicit rotation, signed-order, and arithmetic-shift helpers.
 A missing compiler produces `unavailable`.
 Compile and execution failures remain campaign observations.
+Before each compiler invocation, the runner invalidates its owned output file.
+A zero-exit build without an eligible artifact reports `compiler_failure` at phase `artifact`.
+The runner does not execute an older output, even for the same optimization mode.
 
-Signed C operations also need the [documented implementation behavior](architecture.md#c-compiler-assumptions).
+Use `--compiler-matrix` with `c`, `cpp`, `native`, or `all` to add independent C-family driver requests.
+C requests add Clang, GCC, TinyCC, and `zig cc`.
+C++ requests add Clang++, G++, and `zig c++`.
+Each compiler retains separate paths, versions, flags, source hashes, baseline checks, and candidate results.
+Driver names can be aliases. Read the captured version before you claim distinct compiler families.
 
-The Wasm lane compiles the same generated Core Wasm module with two explicit Wasmtime strategies.
+Missing or unsupported drivers remain non-success observations and do not hide other compiler results.
+The [C-family contract](architecture.md#c-compiler-assumptions) states the exact integer rules.
+
+Use `--lane bend` for Bend 2.0.39.
+[`nix/bend.nix`](../nix/bend.nix) pins its release.
+Each model word uses two `U32` limbs.
+Carry, borrow, multiplication, shifts, signed comparison, loop counts, and decimal output preserve all 64 bits.
+
+Recursion uses decreasing `Nat` fuel. No generated definition uses `@unsafe`.
+
+```sh
+./target/debug/compiler-lab run --lane bend --cases 4 --seed 17 --size 24 \
+  --timeout-ms 120000 --out runs/bend-comparison
+```
+
+`--bend-compiler` selects the frontend. `--c-compiler` selects the compiler for its generated C.
+Reports separate type checking, C extraction, native O0 execution, and native O2 execution.
+Bundles retain `case.bend` and the current `case.bend.c` when extraction succeeds.
+
+Frontend acceptance does not replace runtime comparison or prove the generated C or native bytes.
+Bend's JavaScript target is not selected.
+The [pinned Bend guide](https://github.com/bendlang/bend/blob/9e8d7b7958ebb3bb72464dfb6b6b5f06949fbcad/guide/GUIDE.md) defines its source and target interfaces.
+
+Rocq represents each word as an integer modulo $2^{64}$.
+Its checked definitions preserve signed comparisons, masked shifts, branches, and bounded loops.
+The lane checks `case.v`, extracts `CaseRocq.ml`, and compares native OCaml output with the model.
+
+```sh
+./target/debug/compiler-lab run --lane rocq --cases 4 --seed 17 --size 24 \
+  --timeout-ms 120000 --out runs/rocq-comparison
+```
+
+`--rocq-compiler`, `--ocaml-compiler`, and `--ocamlfind` select the tools.
+The supported shell supplies Rocq, Stdlib, OCaml, and Zarith.
+Reports separate source checks, extraction, and native execution.
+Bundles retain the source, extraction command, generated OCaml, and native driver.
+Rocq acceptance does not prove that the extracted or compiled program is correct.
+
+F* uses `FStar.UInt64` with modular arithmetic and checked shift counts.
+Each generated step has a total function type. Recursive loop functions have explicit termination measures.
+The lane verifies `case.fst`, extracts `Case.ml`, and executes it through the F* OCaml runtime.
+
+```sh
+./target/debug/compiler-lab run --lane fstar --cases 4 --seed 17 --size 24 \
+  --timeout-ms 120000 --out runs/fstar-comparison
+```
+
+`--fstar-compiler`, `--ocaml-compiler`, and `--ocamlfind` select the tools.
+The F* environment helper supplies its runtime packages. It does not replace the selected OCaml compiler.
+Reports separate verification, extraction, and native execution.
+Bundles retain `case.fst`, its checked artifact, extracted OCaml, and the native driver.
+F* verification does not replace runtime comparison or prove the native bytes.
+
+
+
+The Wasm lane executes the same Core Wasm bytes with Wasmtime Cranelift, Winch, and the independent spacewasm interpreter.
 Separate workers enforce the selected process timeout.
-Bundles retain the module, strategy, version, and module hash.
+Bundles retain the module, engine source identity, execution category, and module hash.
+
+Spacewasm uses revision `778a37dd52c37af1a12179f9f7c4aa296c2e60c6`.
+Observations use phase `interpret` and category `interpreter_execution`.
+They make no compiler or proof claim.
+Only a completed execution with one `i64` result can pass.
+Fuel exhaustion, traps, pauses, invalid bytes, and validation errors remain failures.
+The worker does not increase fuel or select another engine after failure.
+
+The default Cargo features include spacewasm.
+A build with `--no-default-features` reports that strategy as `unavailable`.
+The adapter uses the existing Rust allocator and serial access to the interpreter allocator interface.
+Compiler benchmarks still select only Cranelift and Winch.
+
+## Lean kernel and compiler comparison
+
+The optional `lean` lane uses Lean 4.33 without changes to the statement-audit or repair toolchains.
+Select `--lean-compiler`, `--lake`, `--leanc`, and `--c-compiler` for explicit executable paths.
+The source uses `UInt64`, masked shifts, explicit signed helpers, and structurally bounded loops.
+
+```sh
+./target/debug/compiler-lab run --lane lean \
+  --cases 1 --seed 45 --size 3 --timeout-ms 600000 \
+  --out runs/lean-comparison
+```
+
+The lane separates `lean-kernel`, `lean-interp`, `lean-native-O0`, and `lean-native-O2`.
+Kernel checks use ordinary proof reduction, not `native_decide`.
+Official replay and Nanoda must accept the declarations and reject the invalid Arena control.
+
+Each execution compares with both the kernel values and the independent model.
+Mismatch evidence names the stage, scalar input index, output word index, and both values.
+An output-only buffer error cannot hide behind a correct return word.
+
+Bundles retain Lean source, generated C, executable identities, commands, and independent kernel evidence.
+The native C command includes Lean's recorded library prefix.
+Concrete kernel agreement does not prove the Lean compiler correct.
+
+Set `COMPILER_LAB_LEAN_LASM` to request the optional Lasm identity check.
+A missing executable produces `unavailable`.
+The published Lean 4.35/WASI preview1 path remains unsupported by this lane's Wasmtime host.
+The report does not claim Wasm execution for that selection.
+
 
 ## Swift and Kotlin
 
@@ -89,9 +212,65 @@ Use `--swift-compiler`, `--kotlin-compiler`, and `--java` to select executable p
 These options also apply to `benchmark` and persist in replay configuration.
 A missing executable produces `unavailable`, not a skipped comparison.
 
+## Other language tools
+
+The pinned shell supplies Zig 0.14, Go, a JDK, OCaml, GHC, and Node.js.
+Use the [CLI tool options](cli-reference.md#campaign-options) to select caller-owned installations.
+Every compiled baseline must match the integer model before optimized comparison.
+Java uses the same javac bytecode under interpreter-only and default JVM execution.
+These are runtime modes, not javac optimization levels.
+JavaScript executes once under Node.js and reports no native O0/O2 claim.
+
+The source-language boundary suite covers every operation, all masked shift counts, branch signedness, zero loops, maximum loops, and seeded compositions.
+Run it with `cargo test --locked --test source_languages -- --ignored` in the pinned shell.
+
+
+## Check scalar domain contracts
+
+The [determinism extension](../extensions/determinism/consume.py) compiles explicit domain sources outside the generic case model.
+It compares Rust, C, and Go with an independent arbitrary-precision Python reference.
+The `signed-scale` contract defines signed scale adjustment with modulo-64 shift counts.
+The `mix64` contract defines salted integer key mixing with unsigned wrap arithmetic.
+The manifest and ordered corpus bind widths, signedness, overflow, shifts, inputs, source identities, and expected results.
+
+```sh
+python3 extensions/determinism/consume.py run --out runs/domain-contracts
+python3 extensions/determinism/consume.py inspect runs/domain-contracts
+```
+
+Use `--rustc`, `--cc`, and `--go` to select compiler paths.
+The supported targets are Linux and macOS on x86-64 and ARM64.
+The consumer checks compiler target identities before execution.
+Rust and Go define the signed conversions and arithmetic shifts.
+C needs eight-bit bytes and exact `uint64_t`. Its unsigned helper supplies sign bits without implementation-defined signed shifts.
+
+The shift fault and its isolated repetition return exit code `1`.
+The report identifies each differing contract, input index, argument pair, expected value, and observed value.
+
+```sh
+python3 extensions/determinism/consume.py run \
+  --fault-shift --out runs/domain-shift-fault
+python3 runs/domain-shift-fault/consume.py repeat \
+  runs/domain-shift-fault --out runs/domain-shift-repeat
+```
+
+Retain the complete output directory. It includes source snapshots, inputs, tool identities, commands, process output, artifacts, and exact integer results.
+Repetition checks content identities and uses fresh compilation directories.
+It does not restore compiler installations.
+Reference failures, missing tools, malformed output, partial execution, and resource stops cannot establish agreement.
+
+The optional `generated --lab <executable>` command consumes a separate CLIF campaign through the supported external evidence reader.
+Its result does not contribute to domain agreement.
+The standard `run` command does not accept imported domain source.
+Selected-input agreement is not a proof. The deliberate fault is not an upstream compiler reproduction.
+
+Run only trusted domain sources.
+The extension limits processes and storage, but does not provide a security sandbox.
+
 ## Select optional Rust backends
 
-Optional candidates need `--lane rust`, `both`, or `all`.
+Optional candidates need `--lane rust`, `both`, `native`, or `all`.
+
 The lab does not replace a missing requested backend with another compiler.
 
 ### Compiler daemons
@@ -204,8 +383,9 @@ Supported targets include verified mismatches and numeric exit failures.
 Compiler failures need a verified panic diagnostic.
 The reducer rejects reference defects, environment failures, unavailable tools, unverified compilers, timeouts, invalid output, and signal exits.
 
-C, Swift, and Kotlin observations lack the compiler-verification record that the reducer needs.
+C-family and external language observations lack the compiler-verification record that the reducer needs.
 Their failures are not reduction targets.
+
 
 A successful reduction preserves the defect.
 It does not repair the compiler.
@@ -311,3 +491,49 @@ Source coordinates can change between compiler releases.
 Source-entry counts are therefore not directly comparable across versions.
 Retained integer cases establish evidence for those cases on the host ISA, not all programs or daemon updates.
 Use [benchmark baseline comparisons](benchmarking.md#compare-a-baseline) for performance measurements.
+
+## Dataset export and native candidates
+
+`dataset` writes canonical case programs, teacher artifacts, checker-only inputs, and deterministic structural splits.
+Semantic identities include the ordered operations and exact constants.
+Cases with the same structure stay in one split.
+Compilation prompts exclude seeds, sample input/output vectors, and teacher assembly.
+
+```sh
+./target/debug/compiler-lab dataset \
+  --case src/validation/assembly_proof/scalar.json \
+  --case src/validation/assembly_proof/branch.json \
+  --out runs/compiler-dataset
+./target/debug/compiler-lab native-candidate \
+  --case src/native_candidate/fixtures/scalar.json \
+  --assembly src/native_candidate/fixtures/scalar.s \
+  --isolation darwin --out runs/native-scalar
+```
+
+The model supplies the complete assembly function.
+The assembler encodes it without a compiler repair step.
+Admission checks symbol bounds, relocations, exact code placement, native results, and ABI preservation.
+
+Darwin uses the retained sandbox policy.
+The Apple-container adapter uses its declared image and an isolated work directory.
+Unavailable isolation prevents execution.
+Ordinary process and storage limits alone do not authorize candidate execution.
+
+```sh
+./target/debug/compiler-lab native-candidate \
+  --replay runs/native-scalar --out runs/native-scalar-replay
+```
+
+Replay checks retained source and artifact identities without another model call.
+Add `--proofs-root` for fresh exact-artifact admission.
+A proof-enabled result needs two fresh kernels and every rejection control.
+Unsupported instructions and incomplete proofs remain non-proof outcomes.
+
+Reports retain the first attempt, generation metadata, raw process evidence, compilation latency, exact bytes, and native observations.
+Buffered prompts state lengths and pointer roles, not checker-only buffer values.
+Observe the return word and all output words after every call.
+
+The separate learned-model consumer keeps weights, trainers, sampler policy, and experiment results outside this repository.
+An inference result does not establish trainer support.
+Released, adapted, reasoning-mode, and diffusion-canvas conditions need separate evidence.
+

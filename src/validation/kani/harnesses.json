@@ -1,9 +1,11 @@
 {
-  "schema": 2,
+  "schema": 3,
   "integer_bits": 64,
   "edition": "2021",
   "max_steps": 4,
   "max_loop_limit": 4,
+  "max_switch_arms": 32,
+  "max_buffer_words": 16,
   "harnesses": [
     {
       "name": "addition_modulo_u64",
@@ -118,6 +120,14 @@
       "input_domain": "Inputs, pivots, and immediates cover all u64 values. Conditions cover all three variants. Operations cover all ten variants."
     },
     {
+      "name": "switch_selection",
+      "unwind": 34,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "The runtime switch selects the first exact label or the default. The selected operation uses x and y XOR its immediate.",
+      "input_domain": "Inputs, labels, and immediates cover all u64 values. Zero through thirty-two arms cover all ten operations. Duplicate labels are also permitted."
+    },
+    {
       "name": "bounded_loop",
       "unwind": 6,
       "kind": "proof",
@@ -127,11 +137,19 @@
     },
     {
       "name": "bounded_program",
-      "unwind": 6,
+      "unwind": 34,
       "kind": "proof",
       "expected": "proved",
       "claim": "The runtime program preserves any deterministic instruction model relative to the independent unrolled specification, including the final rotation and exclusive OR.",
-      "input_domain": "Programs contain zero through four instructions of any kind. Loop limits range from zero through four. All scalar fields cover their full domains."
+      "input_domain": "Programs contain zero through four scalar, branch, loop, or switch instructions. Loop limits remain four. Switches contain up to thirty-two unrestricted arms."
+    },
+    {
+      "name": "bounded_buffer_program",
+      "unwind": 34,
+      "kind": "proof",
+      "expected": "proved",
+      "claim": "Return values and all output words match the independent unrolled reference. Output slice words start at zero. Memory outside the output slice stays unchanged.",
+      "input_domain": "Programs contain up to four valid scalar, branch, loop, switch, load, or store instructions. Buffers contain up to sixteen unrestricted words. Other bounds remain unchanged."
     },
     {
       "name": "signed_branch_counterexample_control",

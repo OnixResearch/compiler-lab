@@ -24,7 +24,7 @@ use std::{fs, path::PathBuf, process::ExitCode};
 #[derive(Parser)]
 #[command(
     version,
-    about = "Differential compiler tests for Rust, CLIF, C, Wasm, Swift, and Kotlin"
+    about = "Differential checks for scalar compiler and runtime implementations"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -40,6 +40,10 @@ enum Commands {
     },
     /// Measure component and compiler latency with repeatable workloads.
     Benchmark(benchmark::Options),
+    /// Export canonical cases and exact teacher artifacts.
+    Dataset(compiler_lab::dataset::Options),
+    /// Evaluate retained external native assembly in isolation.
+    NativeCandidate(compiler_lab::native_candidate::Options),
     #[command(name = "__benchmark-worker", hide = true)]
     BenchmarkWorker(benchmark::WorkerOptions),
     /// Generate a reproducible case bundle for every language.
@@ -209,15 +213,60 @@ struct RunOptions {
     /// Select the C compiler for the C lane.
     #[arg(long, default_value = "cc")]
     c_compiler: String,
+    /// Select the C++ compiler for the C++ lane.
+    #[arg(long, default_value = "c++")]
+    cpp_compiler: String,
+    /// Add Clang, GCC, TinyCC, and Zig C-family drivers.
+    #[arg(long)]
+    compiler_matrix: bool,
+    /// Select the Zig compiler for the Zig lane.
+    #[arg(long, default_value = "zig")]
+    zig_compiler: String,
+    /// Select the Go compiler for the Go lane.
+    #[arg(long, default_value = "go")]
+    go_compiler: String,
+    /// Select the Java compiler for the Java lane.
+    #[arg(long, default_value = "javac")]
+    javac: String,
+    /// Select the OCaml compiler for the OCaml lane.
+    #[arg(long, default_value = "ocamlopt")]
+    ocaml_compiler: String,
+    /// Select the Haskell compiler for the Haskell lane.
+    #[arg(long, default_value = "ghc")]
+    haskell_compiler: String,
     /// Select the Swift compiler for the Swift lane.
     #[arg(long, default_value = "swiftc")]
     swift_compiler: String,
     /// Select the Kotlin/JVM compiler for the Kotlin lane.
     #[arg(long, default_value = "kotlinc")]
     kotlin_compiler: String,
-    /// Select the Java runtime for Kotlin/JVM execution.
+    /// Select the Java runtime for JVM execution.
     #[arg(long, default_value = "java")]
     java: String,
+    /// Select the Node.js runtime for the JavaScript lane.
+    #[arg(long, default_value = "node")]
+    node: String,
+    /// Select the Bend frontend for the generated-C lane.
+    #[arg(long, default_value = "bend")]
+    bend_compiler: String,
+    /// Select the Rocq frontend for OCaml extraction.
+    #[arg(long, default_value = "coqc")]
+    rocq_compiler: String,
+    /// Select the F* frontend for OCaml extraction.
+    #[arg(long, default_value = "fstar.exe")]
+    fstar_compiler: String,
+    /// Select the OCaml package tool for extraction lanes.
+    #[arg(long, default_value = "ocamlfind")]
+    ocamlfind: String,
+    /// Select the Lean compiler for kernel and interpreter checks.
+    #[arg(long, default_value = "lean")]
+    lean_compiler: String,
+    /// Select the Lake build tool for the Lean lane.
+    #[arg(long, default_value = "lake")]
+    lake: String,
+    /// Select the Lean C driver for native compilation.
+    #[arg(long, default_value = "leanc")]
+    leanc: String,
     #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
     timeout_ms: u64,
 }
@@ -339,6 +388,8 @@ fn execute(cli: Cli) -> Result<bool> {
     match cli.command {
         Commands::Validate { check } => compiler_lab::validation::execute(*check),
         Commands::Benchmark(options) => benchmark::run(options),
+        Commands::Dataset(options) => compiler_lab::dataset::run(options),
+        Commands::NativeCandidate(options) => compiler_lab::native_candidate::run(options),
         Commands::BenchmarkWorker(options) => benchmark::worker(options),
         Commands::LifecycleCheck { options } => {
             compiler_lab::validation::lifecycle::run_worker(options)
@@ -373,19 +424,35 @@ fn execute(cli: Cli) -> Result<bool> {
         Commands::Run { options, out } => {
             ensure!(
                 options.lane.includes_rust() || options.rust_backend.is_empty(),
-                "--rust-backend needs --lane rust, both, or all"
+                "--rust-backend needs a Rust lane"
             );
             let (daemons, codegen_backends) = selected_backends(options.rust_backend);
             let config = lab::RunConfig {
+                schema: 1,
                 lane: options.lane,
                 daemons,
                 codegen_backends,
                 codegen: options.codegen.config()?,
                 toolchain: options.toolchain,
                 c_compiler: options.c_compiler,
+                cpp_compiler: options.cpp_compiler,
+                compiler_matrix: options.compiler_matrix,
+                zig_compiler: options.zig_compiler,
+                go_compiler: options.go_compiler,
+                javac: options.javac,
+                ocaml_compiler: options.ocaml_compiler,
+                haskell_compiler: options.haskell_compiler,
                 swift_compiler: options.swift_compiler,
                 kotlin_compiler: options.kotlin_compiler,
                 java: options.java,
+                node: options.node,
+                bend_compiler: options.bend_compiler,
+                rocq_compiler: options.rocq_compiler,
+                fstar_compiler: options.fstar_compiler,
+                ocamlfind: options.ocamlfind,
+                lean_compiler: options.lean_compiler,
+                lake: options.lake,
+                leanc: options.leanc,
                 timeout_ms: options.timeout_ms,
             };
             let out = out.unwrap_or_else(|| lab::default_output("run"));
@@ -550,9 +617,12 @@ fn execute(cli: Cli) -> Result<bool> {
             let bytes = fs::read(&module)
                 .with_context(|| format!("Read the Wasm module {}", module.display()))?;
             let values = wasm::run_encoded(&case, &bytes, &strategy)?;
+            let (engine, version, execution_kind) = wasm::engine_identity(&strategy)?;
             let report = lab::WasmWorkerReport {
                 schema: 1,
-                wasmtime_version: wasm::WASMTIME_VERSION.to_owned(),
+                engine: engine.to_owned(),
+                engine_version: version.to_owned(),
+                execution_kind: execution_kind.to_owned(),
                 strategy,
                 module_blake3: blake3::hash(&bytes).to_hex().to_string(),
                 host_os: std::env::consts::OS.to_owned(),

@@ -62,3 +62,35 @@ pub fn apply(op: Op, x: u64, rhs: u64) -> u64 {
         result
     }
 }
+
+struct Pair {
+    first: Entry,
+    calls: u8,
+}
+
+static mut PAIR: Pair = Pair {
+    first: EMPTY,
+    calls: 0,
+};
+
+/// Prove exact operation arguments for one runtime call and one reference call.
+pub fn apply_pair(op: Op, x: u64, rhs: u64) -> u64 {
+    let pair = &raw mut PAIR;
+    unsafe {
+        let calls = (*pair).calls;
+        assert!(calls < 2, "operation pair exceeds two calls");
+        (*pair).calls = calls + 1;
+        if calls == 0 {
+            let result = kani::any();
+            (*pair).first = Entry { op, x, rhs, result };
+            result
+        } else {
+            let first = (*pair).first;
+            assert!(
+                first.op == op && first.x == x && first.rhs == rhs,
+                "switch operation arguments match"
+            );
+            first.result
+        }
+    }
+}

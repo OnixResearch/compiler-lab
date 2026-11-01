@@ -27,6 +27,7 @@ Use a new output directory for each command.
 | A C compiler and linker | Link native code and execute the C comparison lane |
 | Swift | Compile with `swiftc`. |
 | Kotlin/JVM and Java | Compile with `kotlinc`. Execute with `java`. |
+| Other language tools | Use C++, Zig 0.14, Go, javac, OCaml, GHC, or Node.js for the selected lane. |
 | Network access during setup | Get pinned toolchains and Cargo dependencies |
 | Free disk space | Store build products, reports, and optional toolchains |
 
@@ -47,8 +48,9 @@ nix develop
 cargo build --locked
 ```
 
-The default shell supplies Rust, Cargo, C, Swift, Kotlin, a JDK, Git, `cargo-llvm-cov`, and `nixfmt`.
+The default shell supplies the language compilers, Bend, Rocq, F*, Git, `cargo-llvm-cov`, and `nixfmt`.
 It uses the shared configuration in [`nix/dev-environment.nix`](../nix/dev-environment.nix).
+The Linux shell also supplies Swift's dispatch library through `LD_LIBRARY_PATH`.
 
 For a package build instead of an editable development build:
 
@@ -98,8 +100,10 @@ cargo build --locked
 
 Rustup reads the toolchain file from the repository.
 Keep that file and `Cargo.lock` with the source.
-For Swift and Kotlin comparisons, also install `swiftc`, `kotlinc`, and a compatible JDK.
-Use `--swift-compiler`, `--kotlin-compiler`, and `--java` to select executable paths.
+Install each selected language compiler or runtime for comparisons without Nix.
+The [tool option table](cli-reference.md#campaign-options) lists executable names and selectors.
+The pinned shell supplies the supported language tools.
+
 
 For the next offline build, first get the dependencies:
 

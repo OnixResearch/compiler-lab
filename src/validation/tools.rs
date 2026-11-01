@@ -17,6 +17,9 @@ pub struct Options {
     /// Eurydice binary. The command searches PATH when this option is absent.
     #[arg(long)]
     pub eurydice: Option<PathBuf>,
+    /// Aeneas binary. The command searches PATH when this option is absent.
+    #[arg(long)]
+    pub aeneas: Option<PathBuf>,
     /// Scylla binary. The command searches PATH when this option is absent.
     #[arg(long)]
     pub scylla: Option<PathBuf>,
@@ -64,6 +67,7 @@ pub fn run(options: Options) -> Result<bool> {
             "timeout_ms": options.common.timeout_ms,
             "charon": options.charon,
             "eurydice": options.eurydice,
+            "aeneas": options.aeneas,
             "scylla": options.scylla,
             "verus": options.verus,
             "vermilion": options.vermilion,
@@ -76,6 +80,7 @@ pub fn run(options: Options) -> Result<bool> {
     for (name, explicit) in [
         ("charon", options.charon),
         ("eurydice", options.eurydice),
+        ("aeneas", options.aeneas),
         ("scylla", options.scylla),
         ("verus", options.verus),
         ("vermilion", options.vermilion.clone()),
@@ -122,7 +127,11 @@ pub(crate) fn locate(explicit: Option<&Path>, name: &str) -> Result<PathBuf> {
 
 pub(crate) fn version(session: &mut Session, name: &str, binary: &Path) -> Result<String> {
     let mut command = Command::new(binary);
-    command.arg("--version");
+    command.arg(if name == "aeneas" {
+        "-version"
+    } else {
+        "--version"
+    });
     let mut output = session.run(&format!("{name}-version"), &mut command)?;
     if !super::process_passed(&output) {
         let mut fallback = Command::new(binary);

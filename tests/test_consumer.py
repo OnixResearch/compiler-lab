@@ -1,0 +1,137 @@
+"""Check external evidence acceptance boundaries."""
+
+from copy import deepcopy
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+
+SPEC = importlib.util.spec_from_file_location(
+    "consume", Path(__file__).resolve().parents[1] / "examples/consume.py"
+)
+consume = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(consume)
+
+
+def case_report():
+    return {
+        "schema": 1, "seed": (1 << 64) - 1,
+        "expected": [(1 << 53) + 1, (1 << 64) - 1],
+        "observations": [{
+            "backend": "clif-interpreter", "phase": "compile_and_execute",
+            "outcome": "pass", "values": [(1 << 53) + 1, (1 << 64) - 1],
+            "process": {"status": "success", "exit_code": 0}, "rust_run": None,
+        }],
+    }
+
+
+def campaign():
+    return {
+        "schema": 1,
+        "config": {"schema": 1, "lane": "clif", "toolchain": "1.99.0", "timeout_ms": 10000},
+        "requested_cases": 1, "completed_cases": 1, "passed_cases": 1, "failed_cases": 0,
+        "results": [case_report()],
+    }
+
+
+class EvidenceContractTests(unittest.TestCase):
+    def test_partial_campaigns_do_not_pass(self):
+        report = campaign()
+        report["requested_cases"] = 2
+        self.assertEqual(consume.campaign(report), "incomplete")
+        report["completed_cases"] = 2
+        with self.assertRaises(consume.EvidenceError):
+            consume.campaign(report)
+
+    def test_unsupported_versions_and_unversioned_configurations_are_rejected(self):
+        for family, reader, report in [
+            ("case", consume.case_report, case_report()),
+            ("campaign", consume.campaign, campaign()),
+            ("benchmark", consume.benchmark, {"schema": 1}),
+        ]:
+            report["schema"] = 2
+            with self.subTest(family=family), self.assertRaises(consume.EvidenceError):
+                reader(report)
+        for version in [None, True, 2]:
+            config = campaign()["config"]
+            config["schema"] = version
+            with self.assertRaises(consume.EvidenceError):
+                consume.configuration(config)
+
+    def test_missing_process_or_value_evidence_cannot_pass(self):
+        for key in ["process", "values"]:
+            report = case_report()
+            report["observations"][0].pop(key)
+            with self.subTest(key=key), self.assertRaises(consume.EvidenceError):
+                consume.case_report(report)
+
+    def test_frontend_success_cannot_replace_runtime_output(self):
+        report = case_report()
+        frontend = {
+            "backend": "bend-typecheck", "phase": "verify", "outcome": "pass",
+            "values": None, "process": {"status": "success", "exit_code": 0},
+        }
+        report["observations"].append(frontend)
+        self.assertEqual(consume.case_report(report), "pass")
+        report["observations"] = [frontend]
+        with self.assertRaises(consume.EvidenceError):
+            consume.case_report(report)
+        frontend["backend"] = "clif-interpreter"
+        with self.assertRaises(consume.EvidenceError):
+            consume.case_report(report)
+
+    def test_json_words_remain_exact_above_the_javascript_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+            original = case_report()
+            path.write_text(json.dumps(original), encoding="utf-8")
+            decoded = consume.load(path)
+            self.assertEqual(decoded["expected"], [(1 << 53) + 1, (1 << 64) - 1])
+            self.assertEqual(consume.case_report(decoded), "pass")
+            decoded["observations"][0]["values"][0] = 1 << 53
+            with self.assertRaises(consume.EvidenceError):
+                consume.case_report(decoded)
+
+    def test_passing_benchmarks_require_complete_raw_samples(self):
+        report = {
+            "schema": 1, "kind": "compiler-lab-benchmark", "outcome": "pass",
+            "configuration": {"samples": 2},
+            "rows": [{"unit": "case", "case_blake3": "identity", "outcome": "pass",
+                      "samples": [{"warmup": False, "outcome": "pass"}]}],
+        }
+        with self.assertRaises(consume.EvidenceError):
+            consume.benchmark(report)
+        report["rows"][0]["samples"].append({"warmup": False, "outcome": "pass"})
+        self.assertEqual(consume.benchmark(report), "pass")
+        report["rows"][0]["samples"][1]["outcome"] = "unavailable"
+        with self.assertRaises(consume.EvidenceError):
+            consume.benchmark(report)
+
+    def test_absent_companion_sources_prevent_bundle_acceptance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "case.json").write_text(json.dumps({
+                "schema": 1, "seed": 1, "inputs": [[0, (1 << 64) - 1]], "steps": [],
+            }), encoding="utf-8")
+            (root / "config.json").write_text(json.dumps(campaign()["config"]), encoding="utf-8")
+            with self.assertRaises(consume.EvidenceError):
+                consume.bundle(root)
+
+    def test_unknown_families_cannot_convert_a_zero_exit_into_a_proof(self):
+        with self.assertRaises(consume.EvidenceError):
+            consume.inspect("proof", "report.json")
+
+    def test_non_success_outcomes_remain_distinct_from_pass(self):
+        for outcome in ["unavailable", "oracle_disagreement", "unverified", "timeout", "unknown_future_outcome"]:
+            report = deepcopy(campaign())
+            report["results"][0]["observations"][0]["outcome"] = outcome
+            report["results"][0]["observations"][0]["values"] = None
+            report["passed_cases"] = 0
+            report["failed_cases"] = 1
+            self.assertEqual(consume.campaign(report), "non_success")
+
+
+if __name__ == "__main__":
+    unittest.main()

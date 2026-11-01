@@ -26,7 +26,7 @@ use std::{
 };
 
 const OWNER: &str = "compiler-lab instrumented build cache 1\n";
-const RECIPE: &str = "compiler-lab cargo-llvm-cov run --locked --offline --json --skip-functions --dep-coverage cranelift-codegen --bin compiler-lab --target HOST -- --version; dev-debug=0; nix-build-top=unset; cache=1; mapping=03";
+const RECIPE: &str = "compiler-lab cargo-llvm-cov run --locked --offline --json --skip-functions --dep-coverage cranelift-codegen,cranelift-frontend --bin compiler-lab --target HOST -- --version; dev-debug=0; nix-build-top=unset; cache=1; mapping=04; sources=codegen-all,frontend-switch";
 const BINARY: &str = "compiler-lab-instrumented";
 const MAPPING: &str = "coverage-map.bin";
 static INSTALL_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -1200,9 +1200,9 @@ impl BuildCache {
         out: &Path,
         budget: &StorageBudget,
         report: &mut CacheReport,
-        filter: &str,
+        filters: &[&str],
     ) -> Result<Option<CachedBuild>> {
-        self.lookup_observed(out, budget, report, &NoProbe, filter)
+        self.lookup_observed(out, budget, report, &NoProbe, filters)
     }
 
     pub(crate) fn lookup_observed<P: CacheProbe>(
@@ -1211,7 +1211,7 @@ impl BuildCache {
         budget: &StorageBudget,
         report: &mut CacheReport,
         probe: &P,
-        filter: &str,
+        filters: &[&str],
     ) -> Result<Option<CachedBuild>> {
         let _global = Lock::acquire_observed(
             &self.root.join("global.lock"),
@@ -1237,13 +1237,12 @@ impl BuildCache {
                 return Ok(None);
             }
         };
-        // The filter is part of the reused artifact identity. A mapping from a
-        // different filter cannot answer this source set.
-        if mapping.filename_filter() != filter {
+        // The source set is part of the reused artifact identity.
+        if mapping.filename_filters() != filters {
             report.status = "corrupt".to_owned();
             report.corruption = Some(format!(
-                "Cache mapping filter {} does not match {filter}",
-                mapping.filename_filter()
+                "Cache mapping filters {:?} do not match {filters:?}",
+                mapping.filename_filters()
             ));
             if owned_entry(&directory) {
                 remove_owned_tree(&self.root, &directory)?;
@@ -1496,7 +1495,7 @@ impl BuildCache {
 }
 
 // These synthetic inputs test the real cache protocol, not compiler output.
-const FIXTURE_FILTER: &str = "native-cache-fixture";
+const FIXTURE_FILTER: &[&str] = &["native-cache-fixture"];
 
 fn protocol_fixture(out: &Path) -> Result<(PathBuf, PathBuf)> {
     fs::create_dir_all(out)?;
@@ -1504,7 +1503,7 @@ fn protocol_fixture(out: &Path) -> Result<(PathBuf, PathBuf)> {
     fs::write(&binary, b"#!/bin/sh\nexit 0\n")?;
     fs::set_permissions(&binary, fs::Permissions::from_mode(0o700))?;
     let binary_hash = file_hash(&binary)?;
-    let include = FIXTURE_FILTER;
+    let includes = FIXTURE_FILTER;
     #[derive(Serialize)]
     struct Function {
         name: u64,
@@ -1532,7 +1531,7 @@ fn protocol_fixture(out: &Path) -> Result<(PathBuf, PathBuf)> {
     let empty = serde_json::json!([]);
     let payload = serde_json::to_vec(&(
         &binary_hash,
-        include,
+        includes,
         11u64,
         &functions,
         &nodes,
@@ -1541,10 +1540,10 @@ fn protocol_fixture(out: &Path) -> Result<(PathBuf, PathBuf)> {
         &empty,
     ))?;
     let mut hash = blake3::Hasher::new();
-    hash.update(b"CLCMAP03");
+    hash.update(b"CLCMAP04");
     hash.update(&payload);
     let mapping: CoverageMap = serde_json::from_value(serde_json::json!({
-        "binary_hash": binary_hash, "include": include, "profile_version": 11,
+        "binary_hash": binary_hash, "includes": includes, "profile_version": 11,
         "functions": functions, "nodes": nodes, "files": files, "entries": entries, "dynamic_files": [],
         "identity": *hash.finalize().as_bytes(),
     }))?;
@@ -1932,12 +1931,12 @@ mod tests {
         let mut report = cache.report();
         assert!(
             cache
-                .lookup(&out, &budget, &mut report, "/cranelift-codegen-0.137.0/")
+                .lookup(&out, &budget, &mut report, &["/cranelift-codegen-0.137.0/"])
                 .unwrap()
                 .is_none()
         );
         assert_eq!(report.status, "corrupt");
-        assert!(report.corruption.unwrap().contains("does not match"));
+        assert!(report.corruption.unwrap().contains("do not match"));
         assert!(!root.join("entries").join("a".repeat(64)).exists());
         assert!(!out.join(BINARY).exists());
     }

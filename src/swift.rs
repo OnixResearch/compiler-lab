@@ -9,8 +9,19 @@ pub fn source(case: &Case) -> String {
     let mut source = String::from(
         "func rotl64(_ value: UInt64, _ shift: UInt64) -> UInt64 {\n    let amount = shift & 63\n    return (value << amount) | (value >> ((64 &- amount) & 63))\n}\n\n@inline(never)\nfunc generated(_ input: UInt64, _ y: UInt64) -> UInt64 {\n    var x = input\n",
     );
+    if let Some(buffers) = &case.buffers {
+        source = source.replace(
+            "_ input: UInt64, _ y: UInt64)",
+            "_ input: UInt64, _ y: UInt64, _ bufferInput: [UInt64], _ output: inout [UInt64])",
+        );
+        for index in 0..buffers.output_len {
+            writeln!(source, "    output[{index}] = 0").unwrap();
+        }
+    }
     for step in &case.steps {
         match *step {
+            Step::Load { index } => writeln!(source, "    x = bufferInput[{index}]").unwrap(),
+            Step::Store { index } => writeln!(source, "    output[{index}] = x").unwrap(),
             Step::Scalar { op, immediate } => {
                 writeln!(
                     source,
@@ -40,6 +51,26 @@ pub fn source(case: &Case) -> String {
                 writeln!(source, "        x = {}", swift_op(else_op, "x", &rhs)).unwrap();
                 source.push_str("    }\n");
             }
+            Step::Switch { ref cases, default } => {
+                source.push_str("    switch x {\n");
+                for &(label, op, immediate) in cases {
+                    writeln!(source, "    case {label}:").unwrap();
+                    writeln!(
+                        source,
+                        "        x = {}",
+                        swift_op(op, "x", &format!("y ^ UInt64({immediate})"))
+                    )
+                    .unwrap();
+                }
+                source.push_str("    default:\n");
+                writeln!(
+                    source,
+                    "        x = {}",
+                    swift_op(default.0, "x", &format!("y ^ UInt64({})", default.1))
+                )
+                .unwrap();
+                source.push_str("    }\n");
+            }
             Step::Loop {
                 limit,
                 op,
@@ -65,7 +96,23 @@ pub fn source(case: &Case) -> String {
     for [a, b] in &case.inputs {
         writeln!(source, "    (UInt64({a}), UInt64({b})),").unwrap();
     }
-    source.push_str("]\nfor (a, b) in inputs {\n    print(generated(a, b))\n}\n");
+    source.push_str("]\n");
+    if let Some(buffers) = &case.buffers {
+        source.push_str("let bufferInput: [UInt64] = [");
+        for word in &buffers.input {
+            write!(source, "UInt64({word}),").unwrap();
+        }
+        source.push_str("]\n");
+        writeln!(
+            source,
+            "var output = [UInt64](repeating: 0, count: {})",
+            buffers.output_len
+        )
+        .unwrap();
+        source.push_str("for (a, b) in inputs {\n    print(generated(a, b, bufferInput, &output))\n    for word in output { print(word) }\n}\n");
+    } else {
+        source.push_str("for (a, b) in inputs {\n    print(generated(a, b))\n}\n");
+    }
     source
 }
 

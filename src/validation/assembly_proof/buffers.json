@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "seed": 41,
+  "inputs": [[0, 0], [1, 7], [18446744073709551615, 18446744073709551615]],
+  "buffers": {"input": [7], "output_len": 1},
+  "steps": [{"kind": "load", "index": 0}, {"kind": "store", "index": 0}]
+}

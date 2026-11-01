@@ -1,0 +1,34 @@
+name: Frozen specification audit
+description: Audit an immutable PR obligation map on a token-free isolated worker
+inputs:
+  repository:
+    description: Local candidate Git object repository
+    required: true
+  head:
+    description: Complete immutable head commit from the trusted event
+    required: true
+  policy:
+    description: Frozen policy file outside the candidate repository
+    required: true
+  evidence:
+    description: New evidence directory outside the candidate repository
+    required: true
+  worker-boundary:
+    description: Operator assertion for a token-free ephemeral worker
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Audit the frozen obligation map
+      shell: bash
+      env:
+        AUDIT_REPOSITORY: ${{ inputs.repository }}
+        AUDIT_HEAD: ${{ inputs.head }}
+        AUDIT_POLICY: ${{ inputs.policy }}
+        AUDIT_EVIDENCE: ${{ inputs.evidence }}
+        AUDIT_WORKER_BOUNDARY: ${{ inputs.worker-boundary }}
+      run: |
+        env -i PATH=/usr/bin:/bin python3 "$GITHUB_ACTION_PATH/audit.py" audit \
+          --repo "$AUDIT_REPOSITORY" --head "$AUDIT_HEAD" \
+          --policy "$AUDIT_POLICY" --out "$AUDIT_EVIDENCE" \
+          --worker-boundary "$AUDIT_WORKER_BOUNDARY"

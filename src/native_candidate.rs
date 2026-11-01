@@ -1,0 +1,572 @@
+//! External assembly evaluation. No teacher compiler can replace a candidate.
+mod inspect;
+mod isolation;
+mod runner;
+
+use crate::case::Case;
+use crate::dataset::{digest, file_digest, read_case, semantic_identity, specification};
+use crate::engine::NativeArtifact;
+use crate::process::{ProcessOutput, ProcessStatus};
+use crate::validation::{CommonOptions, Session, find_tool};
+use anyhow::{Context, Result, ensure};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Instant;
+
+const PROFILE: &str = "scalar-u64-aarch64-v1";
+const BUFFER_PROFILE: &str = "bounded-buffers-u64-aarch64-v1";
+
+fn case_profile(case: &Case) -> &'static str {
+    if case.buffers.is_some() {
+        BUFFER_PROFILE
+    } else {
+        PROFILE
+    }
+}
+
+#[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Isolation {
+    Darwin,
+    AppleContainer,
+    Unavailable,
+}
+
+#[derive(clap::Args, Debug, Clone, Serialize)]
+pub struct Options {
+    #[command(flatten)]
+    pub common: CommonOptions,
+    #[arg(long, required_unless_present = "replay", conflicts_with = "replay")]
+    pub case: Option<PathBuf>,
+    #[arg(long, required_unless_present = "replay", conflicts_with = "replay")]
+    pub assembly: Option<PathBuf>,
+    #[arg(long)]
+    pub replay: Option<PathBuf>,
+    #[arg(long, value_enum, default_value = "darwin")]
+    pub isolation: Isolation,
+    #[arg(long, default_value = "probe:x")]
+    pub image: String,
+    #[arg(long, default_value = "clang")]
+    pub assembler: PathBuf,
+    #[arg(long, default_value = "llvm-objdump")]
+    pub objdump: PathBuf,
+    #[arg(long)]
+    pub proofs_root: Option<PathBuf>,
+    #[arg(long, default_value_t = 4096, value_parser = clap::value_parser!(u64).range(1..=1000000))]
+    pub max_steps: u64,
+    /// External generation metadata. No correctness claim is trusted.
+    #[arg(long)]
+    pub metadata: Option<PathBuf>,
+    /// External generation wall time. This value is not measured by this program.
+    #[arg(long, default_value_t = 0)]
+    pub generation_ms: u64,
+}
+
+#[derive(Debug)]
+struct Stop {
+    outcome: &'static str,
+    detail: String,
+}
+impl std::fmt::Display for Stop {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.detail)
+    }
+}
+impl std::error::Error for Stop {}
+fn stop(outcome: &'static str, detail: impl Into<String>) -> anyhow::Error {
+    Stop {
+        outcome,
+        detail: detail.into(),
+    }
+    .into()
+}
+
+fn proof_complete(proof: &Value) -> bool {
+    proof["outcome"] == "pass"
+        && proof["kernel_runs"].as_u64().is_some_and(|runs| runs >= 2)
+        && proof["identity"]
+            .as_str()
+            .is_some_and(|identity| !identity.is_empty())
+        && proof["controls"].as_array().is_some_and(|controls| {
+            !controls.is_empty() && controls.iter().all(|control| control["rejected"] == true)
+        })
+}
+
+fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
+    use std::io::Read;
+    let file = fs::File::open(path)?;
+    let mut bytes = Vec::new();
+    file.take(limit + 1).read_to_end(&mut bytes)?;
+    ensure!(
+        bytes.len() as u64 <= limit,
+        "The input exceeds its size limit"
+    );
+    Ok(bytes)
+}
+
+fn classify(output: &ProcessOutput, failure: &'static str) -> Result<()> {
+    match output.status {
+        ProcessStatus::Success => {
+            if output
+                .stdout
+                .contains("[compiler-lab: output limit reached]")
+                || output
+                    .stderr
+                    .contains("[compiler-lab: output limit reached]")
+            {
+                return Err(stop(
+                    "resource_stop",
+                    "The command exceeded the output limit",
+                ));
+            }
+            Ok(())
+        }
+        ProcessStatus::Timeout => Err(stop("timeout", "The owned process exceeded its deadline")),
+        ProcessStatus::StorageLimit => Err(stop(
+            "resource_stop",
+            "The storage budget stopped the owned process",
+        )),
+        ProcessStatus::Failure => Err(stop(
+            failure,
+            format!("Command exit {:?}: {}", output.exit_code, output.stderr),
+        )),
+    }
+}
+
+fn isolated(
+    session: &mut Session,
+    options: &Options,
+    stage: &str,
+    program: &Path,
+    arguments: &[String],
+    writable: bool,
+) -> Result<ProcessOutput> {
+    let (mut command, owned) = isolation::command(
+        session,
+        options.isolation,
+        &options.image,
+        stage,
+        program,
+        arguments,
+        writable,
+    )
+    .map_err(|error| stop("isolation_unavailable", format!("{error:#}")))?;
+    let result = session.run(stage, &mut command);
+    let cleanup = isolation::cleanup(session, owned);
+    let output = result.map_err(|error| stop("isolation_unavailable", format!("{error:#}")))?;
+    cleanup?;
+    Ok(output)
+}
+
+pub fn run(options: Options) -> Result<bool> {
+    let started = Instant::now();
+    let mut session = options.common.session()?;
+    session.write("candidate-options.json", &options)?;
+    session.write("acceptance-profile.json", &json!({"schema": 1, "profiles": [PROFILE, BUFFER_PROFILE],
+        "attempt_budget": 1, "selection": "first attempt", "reference": "independent case evaluator",
+        "buffer_call": "X2 contains read-only input words. X3 contains distinct output words. Reset outputs before every call. Observe return then all output words.",
+        "require_abi": true, "require_exact_outputs": true, "require_proof": options.proofs_root.is_some(),
+        "security_boundary": options.isolation, "max_steps": options.max_steps}))?;
+    let mut report = json!({"schema": 1, "kind": "native_candidate", "profile": PROFILE,
+        "attempt_budget": 1, "attempt": 1, "selection": "first attempt, no replacement",
+        "outcome": "unverified", "reference": "unavailable", "agreement": false,
+        "proof": {"outcome": "unproved", "detail": "No fresh proof result exists"},
+        "replay": options.replay, "generation_metadata_trusted": false,
+        "timings_ms": {"generation_supplied": options.generation_ms, "assembly": 0,
+            "isolation_setup": 0, "execution": 0, "proof": 0, "evidence_overhead": 0},
+        "acceptance": "Valid independent reference, exact output agreement, ABI checks, and fresh proof when requested",
+        "assumptions": "Sequential little-endian AArch64. X0 and X1 contain scalar arguments. Buffered calls also use X2 for input words and X3 for output words. Result in X0. Complete single text section. No relocations.",
+        "native_checks": "SP, X19-X29, low 64 bits of D8-D15, FPCR, and Darwin X18",
+        "security": "Execution needs an explicit operating-system security boundary. Process limits alone cannot authorize execution."});
+    let work = evaluate(&mut session, &options, &mut report);
+    if let Err(error) = work {
+        report["outcome"] = json!(
+            error
+                .downcast_ref::<Stop>()
+                .map_or("unverified", |stop| stop.outcome)
+        );
+        report["detail"] = json!(format!("{error:#}"));
+    }
+    let elapsed = started.elapsed().as_secs_f64() * 1000.0;
+    report["timings_ms"]["evaluation_total"] = json!(elapsed);
+    let measured: f64 = ["assembly", "isolation_setup", "execution", "proof"]
+        .iter()
+        .filter_map(|key| report["timings_ms"][key].as_f64())
+        .sum();
+    report["timings_ms"]["evidence_overhead"] = json!((elapsed - measured).max(0.0));
+    let proof_passed = proof_complete(&report["proof"]) && report["outcome"] == "pass";
+    report["accepted_artifacts"] = json!(u32::from(proof_passed));
+    report["accepted_artifacts_per_hour"] = json!(if proof_passed {
+        3_600_000.0 / (elapsed + options.generation_ms as f64).max(1.0)
+    } else {
+        0.0
+    });
+    let passed = report["outcome"] == "pass";
+    session.finish(&report, passed)
+}
+
+fn evaluate(session: &mut Session, options: &Options, report: &mut Value) -> Result<()> {
+    let (case_path, assembly_path) = if let Some(root) = &options.replay {
+        (root.join("case.json"), root.join("candidate.s"))
+    } else {
+        (
+            options.case.clone().context("The case path is absent")?,
+            options
+                .assembly
+                .clone()
+                .context("The assembly path is absent")?,
+        )
+    };
+    let assembly = read_limited(&assembly_path, 1024 * 1024)?;
+    fs::write(session.root.join("candidate.s"), &assembly)?;
+    let case_bytes = read_limited(&case_path, 1024 * 1024)?;
+    fs::write(session.root.join("case-original.json"), &case_bytes)?;
+    let case =
+        read_case(&case_path).map_err(|error| stop("reference_failure", format!("{error:#}")))?;
+    report["reference"] = json!("valid");
+    report["profile"] = json!(case_profile(&case));
+    report["output_stride"] = json!(case.output_stride());
+    report["buffer_lengths"] = json!(
+        case.buffers
+            .as_ref()
+            .map(|buffers| json!({"input": buffers.input.len(), "output": buffers.output_len}))
+    );
+    session.write("case.json", &case)?;
+    session.write("specification.json", &specification(&case))?;
+    session.write("checker.json", &json!({"inputs": case.inputs, "buffers": case.buffers,
+        "expected": case.expected(), "observation_order": "return word then output words for each scalar input"}))?;
+    let semantic_id = semantic_identity(&case)?;
+    let retained = json!({"schema": 1, "profile": case_profile(&case), "assembly_sha256": digest(&assembly),
+        "semantic_identity": semantic_id, "case_sha256": digest(&serde_json::to_vec(&case)?)});
+    if let Some(root) = &options.replay {
+        let previous: Value =
+            serde_json::from_slice(&read_limited(&root.join("retained.json"), 1024 * 1024)?)?;
+        for key in [
+            "schema",
+            "profile",
+            "assembly_sha256",
+            "semantic_identity",
+            "case_sha256",
+        ] {
+            if previous[key] != retained[key] {
+                return Err(stop(
+                    "replay_identity_mismatch",
+                    format!("Retained identity differs: {key}"),
+                ));
+            }
+        }
+        if previous.get("bytes_sha256").is_some() && !root.join("final.bin").is_file() {
+            return Err(stop(
+                "replay_identity_mismatch",
+                "The retained final byte file is absent",
+            ));
+        }
+        if root.join("final.bin").exists() {
+            let bytes = read_limited(&root.join("final.bin"), 1024 * 1024)?;
+            if previous["bytes_sha256"] != digest(&bytes) {
+                return Err(stop(
+                    "replay_identity_mismatch",
+                    "Retained final bytes differ",
+                ));
+            }
+        }
+        report["previous_identity"] = previous;
+    }
+    session.write("retained.json", &retained)?;
+    let metadata = if let Some(path) = &options.metadata {
+        Some(read_limited(path, 1024 * 1024)?)
+    } else if let Some(root) = &options.replay {
+        if root.join("generation-metadata.json").exists() {
+            Some(read_limited(
+                &root.join("generation-metadata.json"),
+                1024 * 1024,
+            )?)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    if let Some(bytes) = metadata {
+        fs::write(session.root.join("generation-metadata.json"), bytes)?;
+    }
+    report["semantic_identity"] = json!(semantic_id);
+    report["assembly_sha256"] = json!(digest(&assembly));
+    if options.isolation == Isolation::Unavailable {
+        return Err(stop(
+            "isolation_unavailable",
+            "No security boundary was selected",
+        ));
+    }
+    let setup = Instant::now();
+    let compiler = if options.isolation == Isolation::AppleContainer {
+        options.assembler.clone()
+    } else {
+        find_tool(
+            options
+                .assembler
+                .to_str()
+                .context("The compiler path is not UTF-8")?,
+        )
+        .map_err(|error| stop("toolchain_unavailable", format!("{error:#}")))?
+    };
+    let version = isolated(
+        session,
+        options,
+        "compiler-identity",
+        &compiler,
+        &["--version".into()],
+        true,
+    )?;
+    classify(&version, "isolation_unavailable")?;
+    report["tools"] = json!({"assembler": compiler, "version": version.stdout,
+        "executable_sha256": file_digest(&compiler).ok(),
+        "compiler_lab_executable_sha256": file_digest(&std::env::current_exe()?)?});
+    if options.isolation == Isolation::AppleContainer {
+        let mut inspect = Command::new(find_tool("container")?);
+        inspect.args(["image", "inspect", &options.image]);
+        let identity = session.run("container-image-identity", &mut inspect)?;
+        classify(&identity, "isolation_unavailable")?;
+        session.write("container-image-identity.json", &identity)?;
+    }
+    report["timings_ms"]["isolation_setup"] = json!(setup.elapsed().as_secs_f64() * 1000.0);
+    let assembly_start = Instant::now();
+    let target = if options.isolation == Isolation::Darwin {
+        "aarch64-apple-darwin"
+    } else {
+        "aarch64-unknown-linux-gnu"
+    };
+    let input = isolation::work_path(options.isolation, &session.root, "candidate.s");
+    let object = isolation::work_path(options.isolation, &session.root, "candidate.o");
+    let arguments = vec![
+        "-target".into(),
+        target.into(),
+        "-c".into(),
+        "-x".into(),
+        "assembler".into(),
+        input,
+        "-o".into(),
+        object,
+    ];
+    let output = isolated(session, options, "assembly", &compiler, &arguments, true)?;
+    report["timings_ms"]["assembly"] = json!(assembly_start.elapsed().as_secs_f64() * 1000.0);
+    classify(&output, "malformed_assembly")?;
+    let object_bytes = read_limited(&session.root.join("candidate.o"), 4 * 1024 * 1024)?;
+    let (bytes, inspection) =
+        inspect::inspect(&object_bytes, options.isolation == Isolation::Darwin)
+            .map_err(|error| stop("unsupported_artifact", format!("{error:#}")))?;
+    session.write("object-inspection.json", &inspection)?;
+    if inspection["relocation_count"] != 0 {
+        return Err(stop(
+            "unsupported_relocation",
+            "The object contains relocations",
+        ));
+    }
+    if inspection["admitted"] != true {
+        return Err(stop(
+            "unsupported_artifact",
+            "The object violates the single-section entry policy",
+        ));
+    }
+    ensure!(
+        !bytes.is_empty() && bytes.len() <= 1024 * 1024 && bytes.len().is_multiple_of(4),
+        "The final code size is invalid"
+    );
+    fs::write(session.root.join("final.bin"), &bytes)?;
+    let mut retained = retained;
+    retained["bytes_sha256"] = json!(digest(&bytes));
+    session.write("retained.json", &retained)?;
+    if let Some(root) = &options.replay
+        && root.join("final.bin").exists()
+        && bytes != read_limited(&root.join("final.bin"), 1024 * 1024)?
+    {
+        return Err(stop(
+            "replay_identity_mismatch",
+            "Current assembly bytes differ from retained bytes",
+        ));
+    }
+    let objdump = find_tool(
+        options
+            .objdump
+            .to_str()
+            .context("The inspection tool path is not UTF-8")?,
+    )?;
+    let mut identity_command = Command::new(&objdump);
+    identity_command.arg("--version");
+    let objdump_version = session.run("inspection-tool-identity", &mut identity_command)?;
+    classify(&objdump_version, "inspection_unavailable")?;
+    report["tools"]["inspection"] = json!({"path": objdump, "sha256": file_digest(&objdump)?,
+        "version": objdump_version.stdout});
+    let mut disassembly = Command::new(&objdump);
+    disassembly
+        .args(["--disassemble", "--reloc", "--section-headers", "--syms"])
+        .arg(session.root.join("candidate.o"));
+    let inspection_output = session.run("assembly-inspection", &mut disassembly)?;
+    classify(&inspection_output, "inspection_unavailable")?;
+    fs::write(
+        session.root.join("assembly-inspection.txt"),
+        &inspection_output.stdout,
+    )?;
+    report["artifact_size"] = json!(bytes.len());
+    report["bytes_sha256"] = json!(digest(&bytes));
+    let (source, abi) = runner::sources(&case, &bytes);
+    let artifact = NativeArtifact {
+        code_address: runner::ADDRESS,
+        bytes,
+        target: target.into(),
+        optimization: "external".into(),
+        compiler: format!("External assembly encoded by {}", version.stdout.trim()),
+        flags: serde_json::to_string(&arguments)?,
+        isa_flags: vec![
+            "sequential-little-endian-aarch64".into(),
+            "no-relocations".into(),
+        ],
+        call_convention: if options.isolation == Isolation::Darwin {
+            "apple_aarch64".into()
+        } else {
+            "system_v".into()
+        },
+    };
+    session.write("native-artifact.json", &artifact)?;
+    fs::write(session.root.join("runner.c"), source)?;
+    fs::write(session.root.join("abi.S"), abi)?;
+    let compile_args = vec![
+        "-O2".into(),
+        "-fno-omit-frame-pointer".into(),
+        isolation::work_path(options.isolation, &session.root, "runner.c"),
+        isolation::work_path(options.isolation, &session.root, "abi.S"),
+        "-o".into(),
+        isolation::work_path(options.isolation, &session.root, "runner"),
+    ];
+    let setup_start = Instant::now();
+    let compiled = isolated(
+        session,
+        options,
+        "runner-build",
+        &compiler,
+        &compile_args,
+        true,
+    )?;
+    classify(&compiled, "toolchain_unavailable")?;
+    let old_setup = report["timings_ms"]["isolation_setup"]
+        .as_f64()
+        .unwrap_or(0.0);
+    report["timings_ms"]["isolation_setup"] =
+        json!(old_setup + setup_start.elapsed().as_secs_f64() * 1000.0);
+    let runner_path = PathBuf::from(isolation::work_path(
+        options.isolation,
+        &session.root,
+        "runner",
+    ));
+    let output = isolated(session, options, "execution", &runner_path, &[], false)?;
+    report["timings_ms"]["execution"] = json!(output.elapsed_ms);
+    report["execution"] = serde_json::to_value(&output)?;
+    report["execution_cost"] = json!({"wall_ms": output.elapsed_ms, "inputs": case.inputs.len(),
+        "wall_ms_per_input": output.elapsed_ms as f64 / case.inputs.len() as f64,
+        "boundary": "Owned isolated runner process. Includes launch, memory setup, ABI checks, and output."});
+    if output.exit_code == Some(86) {
+        return Err(stop(
+            "abi_failure",
+            "The candidate changed a required ABI state component",
+        ));
+    }
+    classify(&output, "crash")?;
+    compare(&case, &output.stdout, report)?;
+    report["agreement"] = json!(true);
+    if let Some(root) = &options.proofs_root {
+        let proof_start = Instant::now();
+        let proof = crate::validation::assembly_proof::check_external(
+            session,
+            root,
+            &case,
+            artifact,
+            options.max_steps,
+            "external-proof",
+            None,
+        );
+        report["timings_ms"]["proof"] = json!(proof_start.elapsed().as_secs_f64() * 1000.0);
+        report["proof"] = proof?;
+        if !proof_complete(&report["proof"]) {
+            return Err(stop(
+                "unproved",
+                "Fresh exact-artifact proof did not pass every admission condition",
+            ));
+        }
+    }
+    report["outcome"] = json!("pass");
+    Ok(())
+}
+
+fn compare(case: &Case, stdout: &str, report: &mut Value) -> Result<()> {
+    let mut lines = stdout.lines();
+    if lines.next() != Some(format!("ADDRESS {}", runner::ADDRESS).as_str()) {
+        return Err(stop(
+            "malformed_output",
+            "The runner did not confirm the exact artifact address",
+        ));
+    }
+    let expected = case.expected();
+    let stride = case.output_stride();
+    let output_len = stride - 1;
+    let mut comparisons = Vec::new();
+    let mut observed = Vec::with_capacity(case.output_word_count());
+    for (index, (&input, expected)) in case
+        .inputs
+        .iter()
+        .zip(expected.chunks_exact(stride))
+        .enumerate()
+    {
+        let line = lines
+            .next()
+            .ok_or_else(|| stop("malformed_output", "The runner omitted an input result"))?;
+        let values: Vec<_> = line
+            .split_whitespace()
+            .map(str::parse::<u64>)
+            .collect::<std::result::Result<_, _>>()
+            .map_err(|_| {
+                stop(
+                    "malformed_output",
+                    "The runner emitted a non-integer result",
+                )
+            })?;
+        if values.len() != 3 + output_len || values[0] != index as u64 {
+            return Err(stop("malformed_output", "The runner result shape differs"));
+        }
+        observed.push(values[1]);
+        observed.extend_from_slice(&values[3..]);
+        let equal = values[1] == expected[0] && values[3..] == expected[1..];
+        comparisons.push(
+            json!({"input": input, "expected": expected[0], "actual": values[1],
+            "expected_output": &expected[1..], "actual_output": &values[3..],
+            "abi_status": values[2], "equal": equal}),
+        );
+        report["comparisons"] = json!(comparisons);
+        report["observations"] = json!(observed);
+        if values[2] != 0 {
+            return Err(stop(
+                "abi_failure",
+                "The candidate changed a required ABI state component",
+            ));
+        }
+        if !equal {
+            return Err(stop(
+                "mismatch",
+                format!(
+                    "Input {input:?}: expected return/output {expected:?}, actual return {} and output {:?}",
+                    values[1],
+                    &values[3..]
+                ),
+            ));
+        }
+    }
+    if lines.next().is_some() {
+        return Err(stop("malformed_output", "The runner emitted extra output"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

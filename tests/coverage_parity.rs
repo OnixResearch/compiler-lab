@@ -128,7 +128,7 @@ impl Tools {
     }
 }
 
-fn llvm_entries(export: &Value, include: &str) -> Result<Entries> {
+fn llvm_entries(export: &Value, includes: &[&str]) -> Result<Entries> {
     ensure!(
         export["type"] == "llvm.coverage.json.export",
         "Invalid LLVM export"
@@ -137,14 +137,23 @@ fn llvm_entries(export: &Value, include: &str) -> Result<Entries> {
     for record in export["data"].as_array().context("No LLVM data")? {
         for file in record["files"].as_array().context("No LLVM files")? {
             let name = file["filename"].as_str().context("No LLVM filename")?;
-            if !name.contains(include) {
+            let Some(include) = includes
+                .iter()
+                .copied()
+                .find(|include| name.contains(*include))
+            else {
                 continue;
-            }
+            };
             // The mapping contract uses package-relative source coordinates.
-            let name = if include.starts_with('/') && include.ends_with('/') && include.len() > 2 {
-                name.split_once(include)
-                    .context("LLVM source path has no package root")?
-                    .1
+            let name = if include.starts_with('/') && include.len() > 2 {
+                let index = name
+                    .find(include)
+                    .context("LLVM source path has no filter")?;
+                if include.ends_with('/') {
+                    &name[index + include.len()..]
+                } else {
+                    &name[index + 1..]
+                }
             } else {
                 name
             };
@@ -169,7 +178,7 @@ fn llvm_entries(export: &Value, include: &str) -> Result<Entries> {
     }
     ensure!(
         !entries.is_empty(),
-        "LLVM has no executed source entries for {include}"
+        "LLVM has no executed source entries for {includes:?}"
     );
     Ok(entries)
 }
@@ -184,9 +193,9 @@ fn compare(
     binary: &Path,
     snapshot: &Snapshot,
     raw_profiles: &[PathBuf],
-    include: &str,
+    includes: &[&str],
     evidence: &Path,
-) -> Result<()> {
+) -> Result<Entries> {
     write_json(&evidence.join("snapshot.json"), snapshot)?;
     let mut identity = blake3::Hasher::new();
     identity.update_reader(File::open(binary)?)?;
@@ -235,8 +244,8 @@ fn compare(
     let profile = evidence.join("snapshot.profdata");
     tools.merge(&[text_path], &profile, evidence, "snapshot-merge")?;
     let export = tools.export(binary, &profile, evidence, "snapshot-export")?;
-    let expected = llvm_entries(&export, include)?;
-    let mapping = CoverageMap::from_binary(binary, include)?;
+    let expected = llvm_entries(&export, includes)?;
+    let mapping = CoverageMap::from_binary(binary, includes)?;
     ensure!(
         mapping.binary_hash() == binary_blake3,
         "Binary BLAKE3 identity differs"
@@ -247,7 +256,7 @@ fn compare(
     let actual = mapping.entries(&hits)?;
     write_json(&evidence.join("llvm-entries.json"), &expected)?;
     write_json(&evidence.join("live-entries.json"), &actual)?;
-    let raw_entries = llvm_entries(&reference, include)?;
+    let raw_entries = llvm_entries(&reference, includes)?;
     write_json(&evidence.join("raw-entries.json"), &raw_entries)?;
     let equal = actual == expected && actual == raw_entries;
     write_json(
@@ -265,20 +274,25 @@ fn compare(
         "LLVM source-entry sets differ. Evidence: {}",
         evidence.display()
     );
-    Ok(())
+    Ok(actual)
 }
 
 fn worker_parity(tools: &Tools, binary: &Path, root: &Path) -> Result<()> {
-    let include = format!(
-        "/cranelift-codegen-{}/",
-        compiler_lab::coverage_map::source_package_version(cranelift_codegen::VERSION)
-    );
+    let filters = compiler_lab::coverage_map::compiler_source_filters(cranelift_codegen::VERSION);
+    let includes: Vec<_> = filters.iter().map(String::as_str).collect();
     for seed in [1, 17, 64, u64::MAX] {
         let evidence = root.join(format!("workers-{seed}"));
         fs::create_dir(&evidence)?;
         let bundle = evidence.join("bundle");
         fs::create_dir(&bundle)?;
         let mut case: Case = case::generate(seed, 24);
+        case.steps.insert(
+            0,
+            Step::Switch {
+                cases: (0..8).map(|label| (label, Op::Add, label + 1)).collect(),
+                default: (Op::Xor, 17),
+            },
+        );
         case.steps.push(Step::Branch {
             condition: Condition::UnsignedLess,
             pivot: 7,
@@ -291,12 +305,13 @@ fn worker_parity(tools: &Tools, binary: &Path, root: &Path) -> Result<()> {
             op: Op::Add,
             immediate: 9,
         });
+        case.inputs.truncate(case::MAX_INPUTS - 3);
         case.inputs.extend([[0, 0], [1, 3], [u64::MAX, 8]]);
         case.validate()?;
         write_json(&bundle.join("case.json"), &case)?;
         write_json(
             &bundle.join("config.json"),
-            &json!({"lane": "clif", "daemons": [], "toolchain": "1.99.0", "timeout_ms": 60000}),
+            &json!({"schema": 1, "lane": "clif", "daemons": [], "toolchain": "1.99.0", "timeout_ms": 60000}),
         )?;
         let profiles = evidence.join("raw");
         fs::create_dir(&profiles)?;
@@ -331,13 +346,36 @@ fn worker_parity(tools: &Tools, binary: &Path, root: &Path) -> Result<()> {
         )?;
         let counters: CollectedCounters = serde_json::from_slice(&output)?;
         write_json(&evidence.join("collected-counters.json"), &counters)?;
-        compare(
+        let entries = compare(
             tools,
             binary,
             &counters.snapshot,
             &raw_profiles,
-            &include,
+            &includes,
             &evidence,
+        )?;
+        // These source ranges identify the pinned Cranelift 0.137.0 table emitters.
+        ensure!(
+            entries.iter().any(|(file, locations)| {
+                file.ends_with("/src/switch.rs")
+                    && locations.iter().any(|(line, _)| (201..=259).contains(line))
+            }),
+            "The frontend jump-table region has no executed entries"
+        );
+        ensure!(
+            entries.iter().any(|(file, locations)| {
+                (file == "src/isa/aarch64/inst/emit.rs"
+                    && locations
+                        .iter()
+                        .any(|(line, _)| (3240..=3331).contains(line)))
+                    || (file == "src/isa/x64/inst/emit.rs"
+                        && locations.iter().any(|(line, _)| (689..=753).contains(line)))
+            }),
+            "The native jump-table region has no executed entries"
+        );
+        write_json(
+            &evidence.join("switch-coverage.json"),
+            &json!({"frontend_jump_table": true, "native_jump_table": true}),
         )?;
     }
     Ok(())
@@ -367,7 +405,7 @@ fn fixture_parity(tools: &Tools, root: &Path) -> Result<()> {
             &binary,
             &snapshot,
             &[raw],
-            "/tests/fixtures/coverage.rs",
+            &["/tests/fixtures/coverage.rs"],
             &evidence,
         )?;
     }

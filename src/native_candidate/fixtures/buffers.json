@@ -1,0 +1,1 @@
+{"schema":1,"seed":29,"inputs":[[0,0],[1,2],[18446744073709551615,18446744073709551615],[17,3]],"buffers":{"input":[18446744073709551615,42],"output_len":3},"steps":[{"kind":"load","index":0},{"kind":"scalar","op":"add","immediate":0},{"kind":"store","index":0},{"kind":"load","index":1},{"kind":"scalar","op":"xor","immediate":0},{"kind":"store","index":2}]}

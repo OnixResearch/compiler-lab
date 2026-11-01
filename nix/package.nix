@@ -27,7 +27,13 @@ rustPlatform.buildRustPackage {
       ../tests
     ];
   };
-  cargoLock.lockFile = ../Cargo.lock;
+  cargoLock = {
+    # <!-- ste-disable-next-line semicolon -->
+    lockFile = ../Cargo.lock;
+    # <!-- ste-disable-next-line semicolon -->
+    outputHashes."spacewasm-0.0.0" = "sha256-BSa7C0BKCuoDDKnMm4W247YEYGV0oh1rTyZkRcVS8BI=";
+    # <!-- ste-disable-next-line semicolon -->
+  };
   nativeBuildInputs = [ git ];
   doCheck = true;
 

@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Read supported CLI evidence without internal Rust imports."""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+
+
+class EvidenceError(ValueError):
+    """The selected report does not satisfy its evidence contract."""
+
+
+def require(condition, message):
+    if not condition:
+        raise EvidenceError(message)
+
+
+def load(path):
+    try:
+        with Path(path).open(encoding="utf-8") as stream:
+            value = json.load(stream)
+    except (OSError, ValueError) as error:
+        raise EvidenceError(f"Cannot read evidence at {path}: {error}") from error
+    require(isinstance(value, dict), "The evidence root must be an object")
+    return value
+
+
+def schema(value, family):
+    require(isinstance(value, dict), f"The {family} evidence must be an object")
+    require(type(value.get("schema")) is int and value["schema"] == 1,
+            f"Unsupported {family} schema: {value.get('schema')!r}")
+
+
+def word(value):
+    return type(value) is int and 0 <= value < 1 << 64
+
+
+def configuration(value):
+    schema(value, "replay configuration")
+    require(isinstance(value.get("lane"), str), "The replay lane is absent")
+    require(isinstance(value.get("toolchain"), str), "The Rust toolchain is absent")
+    require(type(value.get("timeout_ms")) is int and 1 <= value["timeout_ms"] <= 3_600_000,
+            "The process deadline is invalid")
+
+
+def process_passed(process):
+    return (isinstance(process, dict) and process.get("status") == "success"
+            and process.get("exit_code") == 0)
+
+
+def case_report(value):
+    schema(value, "case report")
+    require(word(value.get("seed")), "The case seed is invalid")
+    expected = value.get("expected")
+    require(isinstance(expected, list) and 1 <= len(expected) <= 128 * 17
+            and all(word(item) for item in expected), "The expected vector is invalid")
+    observations = value.get("observations")
+    require(isinstance(observations, list) and observations, "Case observations are absent")
+    passed = True
+    execution_seen = False
+    frontend_stages = {
+        "bend-typecheck": "verify", "bend-extract-c": "extract",
+        "rocq-check": "verify", "rocq-extract-ocaml": "extract",
+        "fstar-check": "verify", "fstar-extract-ocaml": "extract",
+    }
+    for observation in observations:
+        require(isinstance(observation, dict), "An observation is invalid")
+        require(isinstance(observation.get("backend"), str)
+                and isinstance(observation.get("phase"), str), "The observation identity is absent")
+        require(isinstance(observation.get("outcome"), str), "The observation outcome is absent")
+        values = observation.get("values")
+        require(values is None or (isinstance(values, list) and all(word(item) for item in values)),
+                "The observed vector is invalid")
+        if observation["outcome"] != "pass":
+            passed = False
+            continue
+        frontend_phase = frontend_stages.get(observation["backend"])
+        if frontend_phase is not None:
+            require(observation["phase"] == frontend_phase and values is None,
+                    "Frontend evidence conflicts with its stage")
+        else:
+            require(values == expected, "A pass observation lacks matching values")
+            execution_seen = True
+        rust = observation.get("rust_run")
+        if rust is not None:
+            require(isinstance(rust, dict) and rust.get("backend_verified") is True
+                    and process_passed(rust.get("build"))
+                    and process_passed(rust.get("execution")), "Rust process evidence is incomplete")
+        else:
+            require(process_passed(observation.get("process")), "Process evidence is incomplete")
+        compilation = observation.get("compile_process")
+        require(compilation is None or process_passed(compilation), "Compilation evidence conflicts with pass")
+    require(not passed or execution_seen, "A pass case lacks runtime output evidence")
+    return "pass" if passed else "non_success"
+
+
+def campaign(value):
+    schema(value, "campaign")
+    configuration(value.get("config", {}))
+    names = ("requested_cases", "completed_cases", "passed_cases", "failed_cases")
+    require(all(type(value.get(name)) is int and value[name] >= 0 for name in names),
+            "Campaign counts are absent or invalid")
+    requested, completed, passed, failed = (value[name] for name in names)
+    results = value.get("results")
+    require(requested > 0 and completed <= requested, "Campaign progress is invalid")
+    require(isinstance(results, list) and len(results) == completed, "Case evidence is incomplete")
+    verdicts = [case_report(result) for result in results]
+    require(passed == verdicts.count("pass") and failed == verdicts.count("non_success")
+            and passed + failed == completed, "Campaign totals conflict with case evidence")
+    if completed != requested:
+        return "incomplete"
+    return "pass" if failed == 0 else "non_success"
+
+
+def benchmark(value):
+    schema(value, "benchmark")
+    require(value.get("kind") == "compiler-lab-benchmark", "The benchmark family identity differs")
+    config = value.get("configuration", {})
+    require(isinstance(config, dict), "The benchmark configuration is absent")
+    samples = config.get("samples")
+    require(type(samples) is int and samples >= 2, "The benchmark sample count is invalid")
+    rows = value.get("rows")
+    require(isinstance(rows, list) and rows, "Benchmark rows are absent")
+    passed = value.get("outcome") == "pass"
+    for row in rows:
+        require(isinstance(row, dict) and isinstance(row.get("unit"), str)
+                and isinstance(row.get("case_blake3"), str), "The workload identity is absent")
+        raw = row.get("samples")
+        require(isinstance(raw, list), "Raw benchmark samples are absent")
+        require(all(isinstance(sample, dict) and type(sample.get("warmup")) is bool for sample in raw),
+                "A raw sample has no warm-up identity")
+        measured = [sample for sample in raw if not sample["warmup"]]
+        row_passed = (row.get("outcome") == "pass" and len(measured) == samples
+                      and all(sample.get("outcome") == "pass" for sample in raw))
+        if row.get("outcome") == "pass":
+            require(row_passed, "A passing workload has incomplete raw samples")
+        passed = passed and row_passed
+    return "pass" if passed else "non_success"
+
+
+SOURCES = {
+    "clif": ["case.clif"], "rust": ["case.rs"], "c": ["case.c"],
+    "cpp": ["case.cpp"], "zig": ["case.zig"], "go": ["case.go"],
+    "java": ["Case.java"], "swift": ["case.swift"], "kotlin": ["Case.kt"],
+    "ocaml": ["case.ml"], "haskell": ["case.hs"], "javascript": ["case.js"],
+    "bend": ["case.bend"],
+    "rocq": ["case.v", "Extract.v", "DriverRocq.ml"],
+    "fstar": ["case.fst", "DriverFstar.ml"],
+    "lean": ["case.lean"],
+    "wasm": ["case.wasm"], "both": ["case.rs", "case.clif"],
+    "native": ["case.rs", "case.c", "case.cpp", "case.zig"],
+}
+SOURCES["all"] = sorted({name for names in SOURCES.values() for name in names})
+
+
+def bundle(root):
+    root = Path(root)
+    case = load(root / "case.json")
+    config = load(root / "config.json")
+    schema(case, "saved case")
+    configuration(config)
+    require(word(case.get("seed")), "The saved seed is invalid")
+    inputs = case.get("inputs")
+    require(isinstance(inputs, list) and 1 <= len(inputs) <= 128
+            and all(isinstance(pair, list) and len(pair) == 2 and all(word(item) for item in pair)
+                    for pair in inputs), "The saved input pairs are invalid")
+    require(isinstance(case.get("steps"), list), "The saved instructions are absent")
+    buffers = case.get("buffers")
+    stride = 1
+    if buffers is not None:
+        require(isinstance(buffers, dict), "The buffer arguments are invalid")
+        words = buffers.get("input")
+        output_len = buffers.get("output_len")
+        require(isinstance(words, list) and len(words) <= 16 and all(word(item) for item in words),
+                "The input buffer is invalid")
+        require(type(output_len) is int and 0 <= output_len <= 16, "The output buffer length is invalid")
+        stride += output_len
+    require(config["lane"] in SOURCES, "The selected bundle lane is unsupported")
+    for name in SOURCES[config["lane"]]:
+        require((root / name).is_file() and (root / name).stat().st_size > 0,
+                f"Companion evidence is absent or empty: {name}")
+    if (root / "report.json").exists():
+        report = load(root / "report.json")
+        require(report.get("seed") == case["seed"]
+                and len(report.get("expected", [])) == len(inputs) * stride, "Bundle inputs and report differ")
+        return case_report(report)
+    return "generated"
+
+
+def inspect(family, path):
+    if family == "bundle":
+        return bundle(path)
+    readers = {"campaign": campaign, "case": case_report, "benchmark": benchmark}
+    require(family in readers, "The report family is unsupported")
+    return readers[family](load(path))
+
+
+def smoke(lab, out):
+    lab = Path(lab).resolve(strict=True)
+    out = Path(out).resolve()
+    out.mkdir(parents=True, exist_ok=False)
+
+    def invoke(name, arguments, expected_exit):
+        command = [str(lab), *arguments, "--out", str(out / name)]
+        result = subprocess.run(command, text=True, capture_output=True, timeout=300, check=False)
+        (out / f"{name}.command.json").write_text(json.dumps({
+            "command": command, "exit_code": result.returncode,
+            "stdout": result.stdout, "stderr": result.stderr,
+        }, indent=2) + "\n", encoding="utf-8")
+        require(result.returncode == expected_exit,
+                f"Unexpected exit for {name}: {result.returncode}: {result.stderr}")
+
+    invoke("clif", ["run", "--lane", "clif", "--cases", "2", "--size", "3",
+                    "--seed", "18446744073709551615"], 0)
+    require(inspect("campaign", out / "clif/campaign.json") == "pass", "The CLIF campaign did not pass")
+    invoke("unavailable", ["run", "--lane", "c", "--cases", "1", "--size", "3",
+                           "--c-compiler", str(out / "absent-compiler")], 1)
+    unavailable = load(out / "unavailable/campaign.json")
+    require(campaign(unavailable) == "non_success", "The unavailable control passed")
+    require(all(item["outcome"] == "unavailable"
+                for result in unavailable["results"] for item in result["observations"]),
+            "The unavailable control has a different failure")
+    invoke("generated", ["generate", "--seed", "18446744073709551615", "--size", "3"], 0)
+    require(bundle(out / "generated") == "generated", "The generated bundle is incomplete")
+    invoke("replay", ["replay", str(out / "generated")], 0)
+    require(bundle(out / "replay") == "pass", "Replay did not pass")
+    invoke("benchmark", ["benchmark", "--group", "compilers", "--lane", "clif",
+                         "--sizes", "3", "--seeds", "1", "--warmup", "1", "--samples", "2",
+                         "--iterations", "1", "--cache", "warm", "--min-free-mib", "128"], 0)
+    require(inspect("benchmark", out / "benchmark/report.json") == "pass", "The benchmark did not pass")
+    print(json.dumps({"outcome": "pass", "evidence": str(out)}, indent=2))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    reader = commands.add_parser("inspect")
+    reader.add_argument("family", choices=["campaign", "case", "benchmark", "bundle"])
+    reader.add_argument("path", type=Path)
+    runner = commands.add_parser("smoke")
+    runner.add_argument("--lab", type=Path, required=True)
+    runner.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    try:
+        if args.action == "smoke":
+            smoke(args.lab, args.out)
+            return 0
+        outcome = inspect(args.family, args.path)
+        print(json.dumps({"family": args.family, "outcome": outcome}))
+        return 0 if outcome in ("pass", "generated") else 1
+    except (EvidenceError, OSError, subprocess.TimeoutExpired) as error:
+        parser.exit(2, f"Evidence error: {error}\n")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

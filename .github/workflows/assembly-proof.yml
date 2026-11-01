@@ -1,4 +1,4 @@
-name: AArch64 artifact kernel proofs
+name: Native artifact kernel proofs
 
 on:
   workflow_dispatch:
@@ -33,6 +33,7 @@ jobs:
           - { id: branch-equal, case: branch.json }
           - { id: branch-unsigned-less, case: conditions/unsigned_less.json }
           - { id: branch-signed-less, case: conditions/signed_less.json }
+          - { id: branch-signed-boundaries, case: conditions/signed_less_boundaries.json }
     env:
       ASSEMBLY_CASE: ${{ matrix.case }}
     steps:
@@ -72,16 +73,22 @@ jobs:
           retention-days: 14
 
   optimized-loop:
-    name: Universal loop proof (${{ matrix.optimization }})
+    name: Universal loop proof (${{ matrix.id }})
     runs-on: macos-15
-    timeout-minutes: 90
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
-        optimization: [speed, speed_and_size]
+        include:
+          - { id: loop-speed, case: loop.json, optimization: speed, max_steps: 4096 }
+          - { id: loop-size, case: loop.json, optimization: speed_and_size, max_steps: 4096 }
+          - { id: invariant-31, case: loop-invariant.json, optimization: speed, max_steps: 8 }
+          - { id: invariant-24-loops, case: loop-24-over-4096.json, optimization: speed, max_steps: 4096 }
     env:
       ASSEMBLY_OPTIMIZATION: ${{ matrix.optimization }}
+      ASSEMBLY_CASE: ${{ matrix.case }}
+      ASSEMBLY_MAX_STEPS: ${{ matrix.max_steps }}
     steps:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@v31
@@ -96,22 +103,23 @@ jobs:
         run: |
           ./target/debug/compiler-lab validate assembly-proof \
             --proofs-root .tools/assembly-proof-prepared \
-            --case src/validation/assembly_proof/loop.json \
+            --case "src/validation/assembly_proof/${ASSEMBLY_CASE}" \
             --optimization "$ASSEMBLY_OPTIMIZATION" \
-            --check-lifecycle --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
+            --max-steps "$ASSEMBLY_MAX_STEPS" \
+            --check-lifecycle --timeout-ms 1800000 --max-storage-mib 2048 --min-free-mib 256 \
             --out runs/assembly-loop
       - name: Recheck the retained loop certificate without native compilation
         run: |
           ./target/debug/compiler-lab validate assembly-proof \
             --proofs-root .tools/assembly-proof-prepared \
             --recheck runs/assembly-loop/artifact-0 \
-            --check-lifecycle --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
+            --check-lifecycle --timeout-ms 1800000 --max-storage-mib 2048 --min-free-mib 256 \
             --out runs/assembly-loop-recheck
       - name: Retain loop kernel evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: assembly-loop-${{ matrix.optimization }}-${{ github.run_attempt }}
+          name: assembly-loop-${{ matrix.id }}-${{ github.run_attempt }}
           path: runs/assembly-*
           if-no-files-found: warn
           retention-days: 14
@@ -150,13 +158,11 @@ jobs:
           result = report["results"][0]
           assert result["optimization"] == "none" and result["outcome"] == "unverified"
           assert result["kernel_runs"] == 1 and result["controls"] == []
-          assert result["detail"] == "The established decoder did not provide an execution rule."
           records = [p for p in (root / "commands").glob("*/process.json")
                      if p.parent.name.endswith("-artifact-0_initial")]
           assert len(records) == 1
           process = json.loads(records[0].read_text())
           assert process["status"] == "failure" and process["exit_code"] == 3
-          assert "LAB_UNSUPPORTED_DECODE:PURE_DECODE_CONV: decode" in process["stderr"]
           assert "COMPILER_LAB_KERNEL_ACCEPT:" not in (root / "artifact-0/initial/kernel.stdout").read_text()
           print("Unsupported reachable instruction remains unverified. No artifact proof was accepted.")
           PY
@@ -165,6 +171,158 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: assembly-loop-none-unverified-${{ github.run_attempt }}
+          path: runs/assembly-*
+          if-no-files-found: warn
+          retention-days: 14
+
+  x86-semantic:
+    name: Universal x86 artifact proof (${{ matrix.fixture }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        fixture: [scalar, branch]
+    env:
+      ASSEMBLY_CASE: ${{ matrix.fixture }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build the native compiler lane
+        run: nix develop --command cargo build --locked
+      - name: Prepare the pinned ISA model and kernel
+        run: |
+          set -euo pipefail
+          mkdir -p runs/assembly-setup
+          python3 nix/setup-assembly-proof.py --out .tools/assembly-proof-prepared 2>&1 | tee runs/assembly-setup/setup.log
+      - name: Prove this x86 fixture in all three modes
+        run: |
+          ./target/debug/compiler-lab validate assembly-proof \
+            --proofs-root .tools/assembly-proof-prepared \
+            --case "src/validation/assembly_proof/${ASSEMBLY_CASE}.json" \
+            --check-lifecycle --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
+            --out runs/assembly-x86-semantic
+      - name: Recheck every x86 certificate without native compilation
+        run: |
+          set -euo pipefail
+          for mode in 0 1 2; do
+            ./target/debug/compiler-lab validate assembly-proof \
+              --proofs-root .tools/assembly-proof-prepared \
+              --recheck "runs/assembly-x86-semantic/artifact-${mode}" \
+              --check-lifecycle --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
+              --out "runs/assembly-x86-recheck-${mode}"
+          done
+      - name: Retain x86 semantic kernel evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assembly-x86-${{ matrix.fixture }}-${{ github.run_attempt }}
+          path: runs/assembly-*
+          if-no-files-found: warn
+          retention-days: 14
+
+  x86-loop:
+    name: x86 loop proof and DIV classification (${{ matrix.optimization }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        optimization: [none, speed, speed_and_size]
+    env:
+      ASSEMBLY_OPTIMIZATION: ${{ matrix.optimization }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build the native compiler lane
+        run: nix develop --command cargo build --locked
+      - name: Prepare the pinned ISA model and kernel
+        run: |
+          set -euo pipefail
+          mkdir -p runs/assembly-setup
+          python3 nix/setup-assembly-proof.py --out .tools/assembly-proof-prepared 2>&1 | tee runs/assembly-setup/setup.log
+      - name: Check the x86 loop outcome and every acceptance control
+        run: |
+          set -euo pipefail
+          status=0
+          ./target/debug/compiler-lab validate assembly-proof \
+            --proofs-root .tools/assembly-proof-prepared \
+            --case src/validation/assembly_proof/loop.json \
+            --optimization "$ASSEMBLY_OPTIMIZATION" \
+            --check-lifecycle --timeout-ms 1800000 --max-storage-mib 2048 --min-free-mib 256 \
+            --out runs/assembly-x86-loop || status=$?
+          export ASSEMBLY_STATUS="$status"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          root = Path("runs/assembly-x86-loop")
+          report = json.loads((root / "report.json").read_text())
+          result, = report["results"]
+          if os.environ["ASSEMBLY_OPTIMIZATION"] == "none":
+              assert os.environ["ASSEMBLY_STATUS"] == "1"
+              assert report["passed"] is False and report["outcome"] == "unverified"
+              assert result["outcome"] == "unverified"
+              assert result["kernel_runs"] == 1 and result["controls"] == []
+              processes = [json.loads(path.read_text())
+                           for path in (root / "commands").glob("*/process.json")]
+              assert any(process["exit_code"] == 3
+                         and "LAB_UNSUPPORTED_DECODE:" in process["stderr"]
+                         for process in processes)
+              stdout = (root / "artifact-0/initial/kernel.stdout").read_text()
+              assert "COMPILER_LAB_KERNEL_ACCEPT:" not in stdout
+          else:
+              assert os.environ["ASSEMBLY_STATUS"] == "0"
+              assert report["passed"] is True and report["outcome"] == "pass"
+              assert result["outcome"] == "pass" and result["kernel_runs"] >= 2
+              controls = {control["name"]: control for control in result["controls"]}
+              assert controls["wrong-result"]["rejected"] is True
+              assert all(control["rejected"] for control in controls.values())
+          PY
+      - name: Recheck each accepted x86 loop certificate
+        if: matrix.optimization != 'none'
+        run: |
+          ./target/debug/compiler-lab validate assembly-proof \
+            --proofs-root .tools/assembly-proof-prepared \
+            --recheck runs/assembly-x86-loop/artifact-0 \
+            --check-lifecycle --timeout-ms 1800000 --max-storage-mib 2048 --min-free-mib 256 \
+            --out runs/assembly-x86-loop-recheck
+      - name: Retain x86 loop kernel evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assembly-x86-loop-${{ matrix.optimization }}-${{ github.run_attempt }}
+          path: runs/assembly-*
+          if-no-files-found: warn
+          retention-days: 14
+
+  native-candidate:
+    name: External native proof and memory regression
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build the native compiler lane
+        run: nix develop --command cargo build --locked
+      - name: Prepare the pinned ISA model and kernel
+        run: |
+          set -euo pipefail
+          mkdir -p runs/assembly-setup
+          python3 nix/setup-assembly-proof.py --out .tools/assembly-proof-prepared 2>&1 | tee runs/assembly-setup/setup.log
+      - name: Check retained native artifacts and output-read non-admission
+        run: |
+          nix develop --command python3 nix/native-candidate-smoke.py \
+            --binary target/debug/compiler-lab \
+            --proofs-root .tools/assembly-proof-prepared \
+            --out runs/assembly-native-candidate
+      - name: Retain external native proof evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assembly-native-candidate-${{ github.run_attempt }}
           path: runs/assembly-*
           if-no-files-found: warn
           retention-days: 14

@@ -1,0 +1,5 @@
+{
+  "precondition": "\\x y:int64. T",
+  "predicate": "\\x y r:int64. bit 0 r <=> ~(bit 0 (word_xor x y) <=> bit 0 (word_rol y 17))",
+  "proof": [{"tactic": "rewrite", "rules": ["BIT_WORD_XOR_ALT", "BIT_WORD_0"]}]
+}

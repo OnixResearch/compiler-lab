@@ -1,0 +1,193 @@
+{
+  "schema": 1,
+  "issue": 42,
+  "hol_revision": "d30e8239887b2348a063f82232a864de1cc2df15",
+  "model_revision": "330672965f9ee29eaa27df14c484806d7b8ef0bc",
+  "native_capture": {
+    "derivation": "/nix/store/kpd5fnbanpxk9pjxcm8wnwvb1sb6kkd7-compiler-lab-x86-native-capture.drv",
+    "output": "/nix/store/i92cp9cgf2mj6fg87in25rkfff0q93sl-compiler-lab-x86-native-capture",
+    "source": "/nix/store/zzhwpr6icnlrpsi7r3bhamxn9raw2w8k-native",
+    "host": "Linux localhost 6.12.112 #1-NixOS SMP Sat Oct  3 10:36:00 UTC 2026 x86_64 GNU/Linux",
+    "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: x86_64-unknown-linux-gnu\nrelease: 1.99.0\nLLVM version: 23.1.1\n",
+    "source_sha256": "4fea14d8bcca69c1a7c14be8546121e56510cbbd8f11565c9527af6d234f2801  src/case.rs\n958086fdbcdde4fec706855f0b1e8e38bea28aa2af5d4ee0a0b98a4caa96f376  src/engine.rs\n4db5a1c31be71e205ef5d002415fe040f00847a9e84e506c7c7b04bd8ffabea1  src/evaluator.rs\n5991afca8f3e7d8d473ff2131be58a6a058173c0085743ca1327406ae6b4e3ef  src/integer.rs\n5e11889a93f3b41db82a18e25492c83b9ade31fc36391373c853f31b7ca406d9  src/main.rs\n5fd4c9ad2fdabea379098b558fd983b92d7e56449304cb12e51496615c2c13e4  src/render.rs\n",
+    "case_source_scope": "The harness retains Case through expected(). It omits unrelated source emitters.",
+    "compiler_source_scope": "The harness uses the exact engine.rs, evaluator.rs, and integer.rs snapshot from its source input.",
+    "bmi2": "The builder sets has_bmi2=false. Cranelift records has_bmi2=0.",
+    "abi": "system_v"
+  },
+  "decode_research": {
+    "decoder": "Installed LLVM llvm-objdump. This result is not HOL acceptance.",
+    "cross_target_probe": "The pre-existing host Cranelift library returned SupportDisabled before capture.",
+    "artifacts": [
+      {
+        "fixture": "branch",
+        "mode": "none",
+        "bytes": 54,
+        "instructions": "\n<stdin>:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <_binary__stdin__start>:\n       0: 55                           \tpushq\t%rbp\n       1: 48 89 e5                     \tmovq\t%rsp, %rbp\n       4: 49 89 f2                     \tmovq\t%rsi, %r10\n       7: 49 83 f2 00                  \txorq\t$0x0, %r10\n       b: 49 89 f1                     \tmovq\t%rsi, %r9\n       e: 49 83 f1 01                  \txorq\t$0x1, %r9\n      12: 49 3b fa                     \tcmpq\t%r10, %rdi\n      15: 0f 84 0b 00 00 00            \tje\t0x26 <_binary__stdin__start+0x26>\n      1b: 49 2b f9                     \tsubq\t%r9, %rdi\n      1e: 48 89 f8                     \tmovq\t%rdi, %rax\n      21: e9 04 00 00 00               \tjmp\t0x2a <_binary__stdin__start+0x2a>\n      26: 4a 8d 04 0f                  \tleaq\t(%rdi,%r9), %rax\n      2a: 48 c1 c6 11                  \trolq\t$0x11, %rsi\n      2e: 48 33 c6                     \txorq\t%rsi, %rax\n      31: 48 89 ec                     \tmovq\t%rbp, %rsp\n      34: 5d                           \tpopq\t%rbp\n      35: c3                           \tretq\n",
+        "artifact_sha256": "197e5f90de799c394929f51bfbb63a67b9e3fe41817bfa88f37be60065761a67",
+        "bmi2": true
+      },
+      {
+        "fixture": "branch",
+        "mode": "speed",
+        "bytes": 53,
+        "instructions": "\n<stdin>:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <_binary__stdin__start>:\n       0: 55                           \tpushq\t%rbp\n       1: 48 89 e5                     \tmovq\t%rsp, %rbp\n       4: 48 3b fe                     \tcmpq\t%rsi, %rdi\n       7: 0f 84 12 00 00 00            \tje\t0x1f <_binary__stdin__start+0x1f>\n       d: 49 89 f3                     \tmovq\t%rsi, %r11\n      10: 49 83 f3 01                  \txorq\t$0x1, %r11\n      14: 49 2b fb                     \tsubq\t%r11, %rdi\n      17: 48 89 f8                     \tmovq\t%rdi, %rax\n      1a: e9 0a 00 00 00               \tjmp\t0x29 <_binary__stdin__start+0x29>\n      1f: 48 89 f0                     \tmovq\t%rsi, %rax\n      22: 48 83 f0 01                  \txorq\t$0x1, %rax\n      26: 48 03 c7                     \taddq\t%rdi, %rax\n      29: 48 c1 c6 11                  \trolq\t$0x11, %rsi\n      2d: 48 33 c6                     \txorq\t%rsi, %rax\n      30: 48 89 ec                     \tmovq\t%rbp, %rsp\n      33: 5d                           \tpopq\t%rbp\n      34: c3                           \tretq\n",
+        "artifact_sha256": "4a2ba3f60408371d531106850d7114f31ca26ce41f1bd3dddd232c39d2604ea7",
+        "bmi2": true
+      },
+      {
+        "fixture": "branch",
+        "mode": "speed_and_size",
+        "bytes": 53,
+        "instructions": "\n<stdin>:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <_binary__stdin__start>:\n       0: 55                           \tpushq\t%rbp\n       1: 48 89 e5                     \tmovq\t%rsp, %rbp\n       4: 48 3b fe                     \tcmpq\t%rsi, %rdi\n       7: 0f 84 12 00 00 00            \tje\t0x1f <_binary__stdin__start+0x1f>\n       d: 49 89 f3                     \tmovq\t%rsi, %r11\n      10: 49 83 f3 01                  \txorq\t$0x1, %r11\n      14: 49 2b fb                     \tsubq\t%r11, %rdi\n      17: 48 89 f8                     \tmovq\t%rdi, %rax\n      1a: e9 0a 00 00 00               \tjmp\t0x29 <_binary__stdin__start+0x29>\n      1f: 48 89 f0                     \tmovq\t%rsi, %rax\n      22: 48 83 f0 01                  \txorq\t$0x1, %rax\n      26: 48 03 c7                     \taddq\t%rdi, %rax\n      29: 48 c1 c6 11                  \trolq\t$0x11, %rsi\n      2d: 48 33 c6                     \txorq\t%rsi, %rax\n      30: 48 89 ec                     \tmovq\t%rbp, %rsp\n      33: 5d                           \tpopq\t%rbp\n      34: c3                           \tretq\n",
+        "artifact_sha256": "4a2ba3f60408371d531106850d7114f31ca26ce41f1bd3dddd232c39d2604ea7",
+        "bmi2": true
+      },
+      {
+        "fixture": "loop",
+        "mode": "none",
+        "bytes": 73,
+        "instructions": "\n<stdin>:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <_binary__stdin__start>:\n       0: 55                           \tpushq\t%rbp\n       1: 48 89 e5                     \tmovq\t%rsp, %rbp\n       4: b9 02 00 00 00               \tmovl\t$0x2, %ecx\n       9: 48 33 d2                     \txorq\t%rdx, %rdx\n       c: 48 89 f0                     \tmovq\t%rsi, %rax\n       f: 48 f7 f1                     \tdivq\t%rcx\n      12: 4d 33 c0                     \txorq\t%r8, %r8\n      15: 48 89 f0                     \tmovq\t%rsi, %rax\n      18: 48 83 f0 00                  \txorq\t$0x0, %rax\n      1c: 4c 3b c2                     \tcmpq\t%rdx, %r8\n      1f: 0f 82 0f 00 00 00            \tjb\t0x34 <_binary__stdin__start+0x34>\n      25: 48 89 f8                     \tmovq\t%rdi, %rax\n      28: 48 c1 c6 11                  \trolq\t$0x11, %rsi\n      2c: 48 33 c6                     \txorq\t%rsi, %rax\n      2f: 48 89 ec                     \tmovq\t%rbp, %rsp\n      32: 5d                           \tpopq\t%rbp\n      33: c3                           \tretq\n      34: 48 89 c1                     \tmovq\t%rax, %rcx\n      37: 49 33 c8                     \txorq\t%r8, %rcx\n      3a: 48 03 f9                     \taddq\t%rcx, %rdi\n      3d: 49 81 c0 01 00 00 00         \taddq\t$0x1, %r8\n      44: e9 d3 ff ff ff               \tjmp\t0x1c <_binary__stdin__start+0x1c>\n",
+        "artifact_sha256": "8b606cee390cad99287d26ca4234dad4b5590ffbf1af16bf2f0ac74a6dd293d6",
+        "bmi2": true
+      },
+      {
+        "fixture": "loop",
+        "mode": "speed",
+        "bytes": 59,
+        "instructions": "\n<stdin>:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <_binary__stdin__start>:\n       0: 55                           \tpushq\t%rbp\n       1: 48 89 e5                     \tmovq\t%rsp, %rbp\n       4: 4d 33 c0                     \txorq\t%r8, %r8\n       7: 48 89 f0                     \tmovq\t%rsi, %rax\n       a: 48 83 e0 01                  \tandq\t$0x1, %rax\n       e: 4c 3b c0                     \tcmpq\t%rax, %r8\n      11: 0f 82 0f 00 00 00            \tjb\t0x26 <_binary__stdin__start+0x26>\n      17: 48 89 f8                     \tmovq\t%rdi, %rax\n      1a: 48 c1 c6 11                  \trolq\t$0x11, %rsi\n      1e: 48 33 c6                     \txorq\t%rsi, %rax\n      21: 48 89 ec                     \tmovq\t%rbp, %rsp\n      24: 5d                           \tpopq\t%rbp\n      25: c3                           \tretq\n      26: 48 89 f0                     \tmovq\t%rsi, %rax\n      29: 49 33 c0                     \txorq\t%r8, %rax\n      2c: 48 03 f8                     \taddq\t%rax, %rdi\n      2f: 49 81 c0 01 00 00 00         \taddq\t$0x1, %r8\n      36: e9 cc ff ff ff               \tjmp\t0x7 <_binary__stdin__start+0x7>\n",
+        "artifact_sha256": "6672417b653352080a41bdf3e8a71ba760a122fd864b84fdd76029bd331b3d14",
+        "bmi2": true
+      },
+      {
+        "fixture": "loop",
+        "mode": "speed_and_size",
+        "bytes": 59,
+        "instructions": "\n<stdin>:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <_binary__stdin__start>:\n       0: 55                           \tpushq\t%rbp\n       1: 48 89 e5                     \tmovq\t%rsp, %rbp\n       4: 4d 33 c0                     \txorq\t%r8, %r8\n       7: 48 89 f0                     \tmovq\t%rsi, %rax\n       a: 48 83 e0 01                  \tandq\t$0x1, %rax\n       e: 4c 3b c0                     \tcmpq\t%rax, %r8\n      11: 0f 82 0f 00 00 00            \tjb\t0x26 <_binary__stdin__start+0x26>\n      17: 48 89 f8                     \tmovq\t%rdi, %rax\n      1a: 48 c1 c6 11                  \trolq\t$0x11, %rsi\n      1e: 48 33 c6                     \txorq\t%rsi, %rax\n      21: 48 89 ec                     \tmovq\t%rbp, %rsp\n      24: 5d                           \tpopq\t%rbp\n      25: c3                           \tretq\n      26: 48 89 f0                     \tmovq\t%rsi, %rax\n      29: 49 33 c0                     \txorq\t%r8, %rax\n      2c: 48 03 f8                     \taddq\t%rax, %rdi\n      2f: 49 81 c0 01 00 00 00         \taddq\t$0x1, %r8\n      36: e9 cc ff ff ff               \tjmp\t0x7 <_binary__stdin__start+0x7>\n",
+        "artifact_sha256": "6672417b653352080a41bdf3e8a71ba760a122fd864b84fdd76029bd331b3d14",
+        "bmi2": true
+      },
+      {
+        "fixture": "scalar",
+        "mode": "none",
+        "bytes": 27,
+        "instructions": "\n<stdin>:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <_binary__stdin__start>:\n       0: 55                           \tpushq\t%rbp\n       1: 48 89 e5                     \tmovq\t%rsp, %rbp\n       4: 49 89 f0                     \tmovq\t%rsi, %r8\n       7: 49 83 f0 00                  \txorq\t$0x0, %r8\n       b: 4a 8d 04 07                  \tleaq\t(%rdi,%r8), %rax\n       f: 48 c1 c6 11                  \trolq\t$0x11, %rsi\n      13: 48 33 c6                     \txorq\t%rsi, %rax\n      16: 48 89 ec                     \tmovq\t%rbp, %rsp\n      19: 5d                           \tpopq\t%rbp\n      1a: c3                           \tretq\n",
+        "artifact_sha256": "53d75eb1824bc9e1f696ecf8be0a17900e009e819e05c807b63017fcd45acddf",
+        "bmi2": true
+      },
+      {
+        "fixture": "scalar",
+        "mode": "speed",
+        "bytes": 20,
+        "instructions": "\n<stdin>:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <_binary__stdin__start>:\n       0: 55                           \tpushq\t%rbp\n       1: 48 89 e5                     \tmovq\t%rsp, %rbp\n       4: 48 8d 04 37                  \tleaq\t(%rdi,%rsi), %rax\n       8: 48 c1 c6 11                  \trolq\t$0x11, %rsi\n       c: 48 33 c6                     \txorq\t%rsi, %rax\n       f: 48 89 ec                     \tmovq\t%rbp, %rsp\n      12: 5d                           \tpopq\t%rbp\n      13: c3                           \tretq\n",
+        "artifact_sha256": "5d32b4b271e66f6e38cb03bac0c37e5422ed0cbd9399290d648cbeb5ee7a9d08",
+        "bmi2": true
+      },
+      {
+        "fixture": "scalar",
+        "mode": "speed_and_size",
+        "bytes": 20,
+        "instructions": "\n<stdin>:\tfile format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000000000 <_binary__stdin__start>:\n       0: 55                           \tpushq\t%rbp\n       1: 48 89 e5                     \tmovq\t%rsp, %rbp\n       4: 48 8d 04 37                  \tleaq\t(%rdi,%rsi), %rax\n       8: 48 c1 c6 11                  \trolq\t$0x11, %rsi\n       c: 48 33 c6                     \txorq\t%rsi, %rax\n       f: 48 89 ec                     \tmovq\t%rbp, %rsp\n      12: 5d                           \tpopq\t%rbp\n      13: c3                           \tretq\n",
+        "artifact_sha256": "5d32b4b271e66f6e38cb03bac0c37e5422ed0cbd9399290d648cbeb5ee7a9d08",
+        "bmi2": true
+      }
+    ]
+  },
+  "kernel_research": {
+    "kernel_host": "aarch64-darwin",
+    "kernel": "/nix/store/qvdpplmrbfs465i62yv6ci9f1vlxl7n5-compiler-lab-aarch64-kernel-d30e8239-33067296-2/bin/kernel",
+    "lane_admission": false,
+    "reason": "The isolated runs do not execute the generic admission controls or use admission identities.",
+    "retained_evidence": ".tools/x86-issue42/kernel",
+    "fresh_processes": [
+      "batch-v4-run",
+      "batch-v5-run"
+    ],
+    "scalar_branch_theorems": {
+      "fixtures": [
+        "scalar",
+        "branch"
+      ],
+      "modes": [
+        "none",
+        "speed",
+        "speed_and_size"
+      ],
+      "accepted_in_each_fresh_process": true,
+      "claim": "The theorem states lab_eval, the stack return slot, RSP plus 8, the SysV frame, and event bounds."
+    },
+    "optimized_loop_theorems": {
+      "speed": "The isolated batch-v4 process accepts the theorem.",
+      "speed_and_size": "The isolated batch-v5 process accepts the theorem.",
+      "fresh_acceptance_runs_per_loop": 1
+    },
+    "loop_none": {
+      "outcome": "unverified",
+      "instruction": "DIV RCX",
+      "bytes": [
+        72,
+        247,
+        241
+      ],
+      "process": "batch-v5-run",
+      "exit_code": 3,
+      "stderr_marker": "LAB_UNSUPPORTED_DECODE:eval_opt got NONE",
+      "kernel_accept_marker": false
+    },
+    "earlier_failed_attempts": [
+      "scalar-none.stdout",
+      "scalar-none-diagnostic",
+      "scalar-none-normalized-run",
+      "scalar-none-abi-run",
+      "scalar-none-abi-retry",
+      "scalar-none-offset-run",
+      "batch-v1-run",
+      "batch-v2-run",
+      "batch-v3-run"
+    ]
+  },
+  "upstream_patterns": {
+    "subroutine": "x86/proofs/word_max.ml:61-73",
+    "abi": "x86/proofs/x86.ml:3861-3906",
+    "windows_rejected": "x86/proofs/x86.ml:3908-3971",
+    "events": "x86/proofs/x86.ml:1442-1449,2737-2756,3847-3851",
+    "stack_safety": "x86/proofs/bignum_mod_n25519.ml:833-863",
+    "register_preservation": "x86/proofs/x86.ml:5532-5536",
+    "stack_offset": "common/misc.ml:1228-1232"
+  },
+  "historical_integrated_evidence": {
+    "current_source_acceptance": false,
+    "admissions": [
+      {
+        "path": "runs/x86-issue42-admission-scalar-none-current",
+        "passed": true,
+        "identity": "afb1128e76a8704f4ed2411389bbe2de7b83083b3ad34690483276578b688622",
+        "kernel_runs": 2,
+        "controls": 28,
+        "all_controls_rejected": true
+      },
+      {
+        "path": "runs/x86-issue42-admission-scalar-speed-current",
+        "passed": true,
+        "identity": "c9021217829a327628a5c91768023cf2c5f0e1cb856a11611bbdf0af40f141e2",
+        "kernel_runs": 2,
+        "controls": 28,
+        "all_controls_rejected": true
+      },
+      {
+        "path": "runs/x86-issue42-admission-scalar-speed_and_size-current",
+        "passed": true,
+        "identity": "f82013c199a9a214267d6a849a14524fc24d3167461a23bf224ca94a764d407c",
+        "kernel_runs": 2,
+        "controls": 28,
+        "all_controls_rejected": true
+      }
+    ],
+    "replay": "The later CLI rejects these certificates because canonical proof sources differ. The original evidence remains unchanged.",
+    "branch_failure": "runs/x86-issue42-admission-branch-none-current",
+    "branch_failure_reason": "The earlier common specification proof leaves a conditional pair projection.",
+    "unsupported_div": "runs/x86-issue42-integrated-loop-none-div",
+    "unsupported_div_outcome": "unverified",
+    "unsupported_div_reason": "The established decoder did not provide an execution rule."
+  }
+}

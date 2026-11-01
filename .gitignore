@@ -8,3 +8,5 @@
 /result
 /result-*
 /devenv.local.nix
+__pycache__/
+*.py[cod]

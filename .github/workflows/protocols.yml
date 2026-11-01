@@ -47,6 +47,17 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - name: Check default protocols and compiler traces
         run: nix develop --command bash nix/protocols.sh
+      - name: Check native languages
+        run: |
+          nix develop --command ./target/debug/compiler-lab run \
+            --lane native --cases 2 --timeout-ms 120000 --out runs/protocols-native
+      - name: Check language integer boundaries
+        run: nix develop --command cargo test --locked --test source_languages -- --ignored
+      - name: Check the external evidence consumer
+        run: |
+          nix develop --command python3 -m unittest discover -s tests -p test_consumer.py
+          nix develop --command python3 examples/consume.py smoke \
+            --lab ./target/debug/compiler-lab --out runs/protocols-consumer
       - name: Check larger actor bound
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |

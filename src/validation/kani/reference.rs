@@ -43,6 +43,29 @@ fn loop_updates(op: Op, mut x: u64, y: u64, immediate: u64, count: u64) -> u64 {
     x
 }
 
+fn switch_arm(cases: &[(u64, Op, u64)], default: (Op, u64), x: u64) -> (Op, u64) {
+    assert!(cases.len() <= 32, "reference switch exceeds thirty-two arms");
+    macro_rules! select {
+        ($($index:literal),*) => {
+            $(
+                if cases.len() > $index {
+                    let (label, op, immediate) = cases[$index];
+                    if label == x {
+                        return (op, immediate);
+                    }
+                }
+            )*
+        };
+    }
+    select!(
+        0, 1, 2, 3, 4, 5, 6, 7,
+        8, 9, 10, 11, 12, 13, 14, 15,
+        16, 17, 18, 19, 20, 21, 22, 23,
+        24, 25, 26, 27, 28, 29, 30, 31
+    );
+    default
+}
+
 /// Specify one instruction with a loop limit of at most four.
 pub fn step(instruction: &Step, x: u64, y: u64) -> u64 {
     match *instruction {
@@ -63,6 +86,10 @@ pub fn step(instruction: &Step, x: u64, y: u64) -> u64 {
             let selected = if take_then { then_op } else { else_op };
             apply(selected, x, y ^ immediate)
         }
+        Step::Switch { ref cases, default } => {
+            let selected = switch_arm(cases, default, x);
+            apply(selected.0, x, y ^ selected.1)
+        }
         Step::Loop {
             limit,
             op,
@@ -71,6 +98,9 @@ pub fn step(instruction: &Step, x: u64, y: u64) -> u64 {
             assert!(limit <= 4, "reference loop limit exceeds four");
             let count = y % (u64::from(limit) + 1);
             loop_updates(op, x, y, immediate, count)
+        }
+        Step::Load { .. } | Step::Store { .. } => {
+            panic!("A scalar reference step needs no buffer instruction")
         }
     }
 }
@@ -89,6 +119,51 @@ pub fn evaluate(program: &[Step], mut x: u64, y: u64) -> u64 {
     }
     if program.len() > 3 {
         x = step(&program[3], x, y);
+    }
+    let rotated = ((u128::from(y) << 17) | (u128::from(y) >> 47)) as u64;
+    x ^ rotated
+}
+
+fn buffer_transition(
+    instruction: &Step,
+    x: u64,
+    y: u64,
+    input: &[u64],
+    output: &mut [u64],
+) -> u64 {
+    match *instruction {
+        Step::Load { index } => input[index],
+        Step::Store { index } => {
+            output[index] = x;
+            x
+        }
+        _ => step(instruction, x, y),
+    }
+}
+
+/// Specify four instructions with separate input and output memory.
+pub fn evaluate_with_buffers(
+    program: &[Step],
+    mut x: u64,
+    y: u64,
+    input: &[u64],
+    output: &mut [u64],
+) -> u64 {
+    assert!(program.len() <= 4, "The reference program exceeds four steps");
+    for word in output.iter_mut() {
+        *word = 0;
+    }
+    if !program.is_empty() {
+        x = buffer_transition(&program[0], x, y, input, output);
+    }
+    if program.len() > 1 {
+        x = buffer_transition(&program[1], x, y, input, output);
+    }
+    if program.len() > 2 {
+        x = buffer_transition(&program[2], x, y, input, output);
+    }
+    if program.len() > 3 {
+        x = buffer_transition(&program[3], x, y, input, output);
     }
     let rotated = ((u128::from(y) << 17) | (u128::from(y) >> 47)) as u64;
     x ^ rotated

@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "seed": 48,
+  "inputs": [[1, 1], [7, 32], [123, 64]],
+  "steps": [{"kind": "loop", "limit": 32, "op": "xor", "immediate": 48}]
+}

@@ -15,6 +15,7 @@ pub(super) struct Audit {
     pub axioms: Vec<String>,
     pub modules: Vec<(String, String)>,
     pub proof_provenance: Option<repair_provenance::Summary>,
+    pub kernel_recheck: Option<serde_json::Value>,
     pub detail: Option<String>,
 }
 
@@ -131,6 +132,7 @@ pub(super) fn run(session: &mut Session, checker: &Checker, case: &Path) -> Resu
                 axioms: Vec::new(),
                 modules: Vec::new(),
                 proof_provenance: None,
+                kernel_recheck: None,
                 detail: Some(format!(
                     "The generated proof module did not kernel-check: {}",
                     result.stderr
@@ -154,6 +156,8 @@ pub(super) fn run(session: &mut Session, checker: &Checker, case: &Path) -> Resu
         .arg("-R")
         .arg(&case_root)
         .arg(format!("--plugin={}", plugin.display()))
+        .arg("-o")
+        .arg(case.join("assumptions.olean"))
         .arg(&audit_path)
         .env("LEAN_PATH", &lean_path);
     let result = checker.run(session, "repair-lean-assumptions", &command, case)?;
@@ -238,6 +242,29 @@ pub(super) fn run(session: &mut Session, checker: &Checker, case: &Path) -> Resu
         export()
             .unwrap_or_else(|error| repair_provenance::Summary::unavailable(format!("{error:#}")))
     });
+    let kernel_recheck = if detail.is_none() {
+        let relative = case
+            .strip_prefix(&session.root)
+            .context("The proof case is outside the session")?;
+        let directory = format!("{}/kernel-recheck", relative.display());
+        let recheck = super::lean_recheck::check(
+            session,
+            &checker.root,
+            lean_path.to_str().context("The Lean path is not UTF-8")?,
+            "assumptions",
+            &roots.iter().cloned().collect::<Vec<_>>(),
+            &directory,
+        )?;
+        if recheck["outcome"] != "accepted" {
+            detail = Some(format!(
+                "Independent Lean replay reports {}",
+                recheck["outcome"]
+            ));
+        }
+        Some(recheck)
+    } else {
+        None
+    };
     let module_hashes = modules
         .into_iter()
         .map(|(module, source)| Ok((module, super::hash_file(&source)?)))
@@ -249,6 +276,7 @@ pub(super) fn run(session: &mut Session, checker: &Checker, case: &Path) -> Resu
         axioms: axioms.into_iter().collect(),
         modules: module_hashes,
         proof_provenance,
+        kernel_recheck,
         detail,
     })
 }

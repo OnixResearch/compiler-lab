@@ -18,7 +18,23 @@ in
     pkgs.swift
     pkgs.kotlin
     pkgs.jdk
-  ];
+    pkgs.zig_0_14
+    pkgs.go
+    pkgs.ocaml
+    pkgs.ocamlPackages.findlib
+    pkgs.ocamlPackages.zarith
+    pkgs.coq
+    pkgs.coqPackages.stdlib
+    pkgs.fstar
+    pkgs.ghc
+    pkgs.nodejs
+    pkgs.python3
+    pkgs.gcc
+    pkgs.llvmPackages.clang
+    (import ./bend.nix { inherit pkgs; })
+  ]
+  # <!-- ste-disable-next-line semicolon -->
+  ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.tinycc ];
 
   shellHook = ''
     # Use Nix library paths, not host library paths.
@@ -37,5 +53,9 @@ in
     if [ ! -f "$RUSTUP_HOME/settings.toml" ]; then
       printf 'version = "12"\n\n[overrides]\n' > "$RUSTUP_HOME/settings.toml"
     fi
+  ''
+  + lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+      export LD_LIBRARY_PATH="${pkgs.swiftPackages.Dispatch}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    # <!-- ste-disable-next-line semicolon -->
   '';
 }

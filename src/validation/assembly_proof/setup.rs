@@ -38,6 +38,7 @@ struct BuildOutput {
 
 pub(super) struct Tools {
     pub kernel: PathBuf,
+    pub identity: serde_json::Value,
 }
 
 pub(super) fn prepare(root: &Path, session: &mut Session) -> Result<Tools> {
@@ -174,15 +175,16 @@ pub(super) fn prepare(root: &Path, session: &mut Session) -> Result<Tools> {
         "The checker store closure failed content verification"
     );
     let kernel = checker_root.join("bin/kernel");
-    session.write("checker-identity.json", &serde_json::json!({
+    let identity = serde_json::json!({
         "nix": nix, "nix_blake3": hash_file(&nix)?,
         "checker_root": checker_root, "checker_expression_sha256": expression_hash,
         "kernel_binary_blake3": hash_file(&checker_root.join("hol/ocaml-hol"))?,
         "launcher_blake3": hash_file(&kernel)?,
         "authentication": "Pinned checker derivation and recursive Nix store NAR content verification. Caller-supplied binary hashes do not authorize admission.",
         "hol": HOL, "model": MODEL,
-    }))?;
-    Ok(Tools { kernel })
+    });
+    session.write("checker-identity.json", &identity)?;
+    Ok(Tools { kernel, identity })
 }
 
 fn bind_source_records(root: &Path, sources: &[Source]) -> Result<()> {

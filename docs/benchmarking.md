@@ -12,6 +12,7 @@ Run all commands from the repository root and select a new output directory for 
 - [Measure a release build](#measure-a-release-build)
 - [Select workloads](#select-workloads)
 - [Interpret cache states](#interpret-cache-states)
+- [Compare repeated Wasm workloads](#compare-repeated-wasm-workloads)
 - [Read reports](#read-reports)
 - [Compare a baseline](#compare-a-baseline)
 - [CI and measurement limits](#ci-and-measurement-limits)
@@ -49,21 +50,32 @@ Compiler samples execute one case.
 
 ## Select workloads
 
+<!-- ste-disable paragraph-length sentence-length -->
 | Workload | Measurement |
 | --- | --- |
 | Generation | Deterministic case generation and input construction |
 | Reference | Shared evaluator execution over every input pair |
-| Emission | Separate Rust, CLIF, C, Core Wasm, Swift, and Kotlin emission. |
+| Emission | Separate Rust, CLIF, C, Core Wasm, Swift, and Kotlin emission |
 | Rust | Cargo compilation and execution at O0 and O2 |
 | CLIF | Native compilation and execution at `none`, `speed`, and `speed_and_size` |
 | C | Compilation and execution at O0 and O2 |
+| C++ | C++20 compilation and execution at O0 and O2 |
+| Zig | Debug and ReleaseSafe native compilation and execution |
+| Go | Disabled optimization and default native compilation |
+| Java | Identical javac bytecode under interpreter-only and default JVM execution |
+| OCaml | Native classic rules and `-O3` |
+| Haskell | GHC O0 and O2 |
+| JavaScript | Node.js BigInt runtime execution, without a native compilation phase |
 | Wasm | Separate Wasmtime Cranelift and Winch compilation and execution |
-| Swift | Native compilation and execution at `-Onone` and `-O`. |
-| Kotlin | JVM compilation with and without `-Xno-optimize`, then interpreter-only execution. |
+| Swift | Native compilation and execution at `-Onone` and `-O` |
+| Kotlin | JVM compilation with and without `-Xno-optimize`, then interpreter-only execution |
+<!-- ste-enable paragraph-length sentence-length -->
+
 
 Use `--group components` or `--group compilers` to select one workload family.
-Use `--lane rust`, `clif`, `c`, `wasm`, `swift`, or `kotlin` to select compiler lanes.
-`--lane all` selects all six.
+Use the [documented lane names](cli-reference.md#campaign-options) to select compiler lanes.
+`--lane native` selects Rust, C, C++, and Zig. `--lane all` selects all thirteen lanes.
+
 
 Components use `Instant` wall time and `black_box` inputs and outputs.
 Reference throughput counts input pairs.
@@ -76,8 +88,58 @@ See [backend setup](workflows.md#select-optional-rust-backends).
 Daemon candidates use optimization level zero.
 Unavailable requested tools cause failure, not an automatic rustc replacement.
 
-Swift and Kotlin use `--swift-compiler`, `--kotlin-compiler`, and `--java` for executable selection.
+Each language uses the [same executable options](cli-reference.md#campaign-options) as ordinary campaigns.
+Use `--compiler-matrix` to measure each requested C-family driver separately.
 Both Kotlin modes use `java -Xint`, so these measurements exclude JVM JIT compilation.
+Java compares interpreter-only and default JVM execution. It does not compare javac O0/O2 modes.
+Source identities, compiler commands, optimization settings, and raw process output remain in worker evidence.
+
+Bend, Rocq, and F* extraction use `run` and `replay`. The compiler benchmark does not measure extraction.
+
+
+
+## Compare repeated Wasm workloads
+
+`--wasm-invocations` measures repeated calls to one compiled module.
+One invocation means one call to `generated(i64, i64)`, not one complete case.
+Each sample traverses the input pairs in order and checks every result against the evaluator.
+The invocation count must contain complete input cycles.
+
+Use `--wasm-instance-policy retained-instance` to retain one instance for each sample.
+Use `repeated-instantiation` to create one instance for each call.
+Reports separate engine preparation, compilation, instantiation, execution, and evidence costs.
+Cold samples create a new engine.
+Warm samples retain one engine across warm-up and measured samples.
+Both policies compile a new module for each sample.
+
+```sh
+./target/release/compiler-lab benchmark \
+  --group compilers --lane wasm --sizes 3 --seeds 1 \
+  --warmup 1 --samples 3 --cache cold,warm \
+  --wasm-invocations 1160 --wasm-instance-policy retained-instance \
+  --min-free-mib 128 --out runs/cost-calibration
+./target/release/compiler-lab benchmark \
+  --group compilers --lane wasm --sizes 3 --seeds 1 \
+  --warmup 1 --samples 3 --cache cold,warm \
+  --wasm-invocations 2320 --wasm-instance-policy retained-instance \
+  --min-free-mib 128 --out runs/cost-observed
+python3 extensions/cost_advisor/consume.py compare \
+  --cranelift-report runs/cost-calibration/report.json \
+  --observed-report runs/cost-observed/report.json \
+  --seed 1 --size 3 --cache warm --invocations 2320 \
+  --out runs/cost-comparison.json
+```
+
+The external advisor compares Cranelift and Winch rows with identical case, binary, tool, configuration, and lifetime identities.
+It uses measured fixed costs and per-call costs, without assumed overhead subtraction.
+It checks the resulting linear model against a second measured invocation count.
+Raw sample ranges are not confidence intervals.
+The advisor gives no recommendation when evidence is absent, configurations differ, sample ranges overlap, or the second measurement contradicts the model.
+
+The executed 1160-call and 2320-call experiments cover both instance policies and cache scenarios.
+The measured ranges contradict the linear model in the inspected comparisons.
+Their result is `model_not_supported`, with no recommended compiler.
+This result does not establish a production crossover or a speed increase.
 
 ## Interpret cache states
 
@@ -92,7 +154,10 @@ These names do not describe physical disk caches.
 The command does not clear OS caches, shared Cargo state, or Nix stores.
 
 Warm Rust samples retain Cargo products and do not rewrite unchanged source.
-C, Swift, Kotlin, and CLIF samples compile again.
+C-family and other compiled-language samples compile again. JavaScript samples only execute.
+Each compiler invocation invalidates its owned output before compilation.
+An absent or invalid artifact cannot become a successful execution sample.
+
 Wasm samples retain the engine but compile a new module.
 Each Kotlin execution starts a new interpreter-only JVM, including warm samples.
 Reports keep each backend and optimization level separate.
@@ -101,6 +166,7 @@ Reports keep each backend and optimization level separate.
 
 The output directory contains `report.json`, raw sample evidence, and command archives.
 Reports include the commit identity, dirty state, executable hash, dependency lock hash, CPU, OS, toolchains, seeds, sizes, flags, and cache settings.
+On Linux ARM, CPU identification can use the kernel's implementer, architecture, variant, part, and revision fields instead of a model name.
 
 Samples separate setup, compilation, execution, evidence overhead, and total case time.
 Setup includes source preparation and runtime initialization.

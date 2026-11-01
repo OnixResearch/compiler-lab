@@ -4,11 +4,35 @@ use crate::integer::Op;
 use anyhow::{Context, Result, bail};
 use wasm_encoder::{
     BlockType, CodeSection, ExportKind, ExportSection, Function, FunctionSection, Instruction,
-    Module, TypeSection, ValType,
+    MemArg, MemorySection, MemoryType, Module, TypeSection, ValType,
 };
 use wasmtime::{Config, Engine, Instance, Store, Strategy};
 
+#[cfg(feature = "spacewasm")]
+mod spacewasm;
+
 pub const WASMTIME_VERSION: &str = "50.0.0";
+pub const SPACEWASM_REVISION: &str = "778a37dd52c37af1a12179f9f7c4aa296c2e60c6";
+pub const STRATEGIES: [&str; 3] = ["cranelift", "winch", "spacewasm"];
+
+pub const BUFFER_INPUT_OFFSET: usize = 0;
+pub const BUFFER_OUTPUT_OFFSET: usize = crate::case::MAX_BUFFER_WORDS * 8;
+
+/// Return the engine, source identity, and execution category.
+pub fn engine_identity(strategy: &str) -> Result<(&'static str, &'static str, &'static str)> {
+    match strategy {
+        "cranelift" | "winch" => Ok(("wasmtime", WASMTIME_VERSION, "jit_execution")),
+        "spacewasm" if cfg!(feature = "spacewasm") => {
+            Ok(("spacewasm", SPACEWASM_REVISION, "interpreter_execution"))
+        }
+        "spacewasm" => Err(crate::rust_backend::UnavailableTool {
+            tool: "spacewasm".into(),
+            detail: "The binary lacks the spacewasm feature.".into(),
+        }
+        .into()),
+        _ => bail!("unknown Wasm strategy {strategy:?}"),
+    }
+}
 
 const X: u32 = 0;
 const Y: u32 = 1;
@@ -28,6 +52,17 @@ pub fn encode(case: &Case) -> Result<Vec<u8>> {
     functions.function(0);
     let mut exports = ExportSection::new();
     exports.export("generated", ExportKind::Func, 0);
+    let mut memories = MemorySection::new();
+    if case.buffers.is_some() {
+        memories.memory(MemoryType {
+            minimum: 1,
+            maximum: Some(1),
+            memory64: false,
+            shared: false,
+            page_size_log2: None,
+        });
+        exports.export("memory", ExportKind::Memory, 0);
+    }
 
     let has_loop = case
         .steps
@@ -37,6 +72,16 @@ pub fn encode(case: &Case) -> Result<Vec<u8>> {
         ValType::I64,
         if has_loop { 3 } else { 0 },
     ));
+    if let Some(buffers) = &case.buffers {
+        for index in 0..buffers.output_len {
+            function.instruction(&Instruction::I32Const(0));
+            function.instruction(&Instruction::I64Const(0));
+            function.instruction(&Instruction::I64Store(buffer_memarg(
+                BUFFER_OUTPUT_OFFSET,
+                index,
+            )));
+        }
+    }
     for step in &case.steps {
         match *step {
             Step::Scalar { op, immediate } => {
@@ -63,6 +108,9 @@ pub fn encode(case: &Case) -> Result<Vec<u8>> {
                 emit_scalar(&mut function, else_op, immediate);
                 function.instruction(&Instruction::End);
                 function.instruction(&Instruction::LocalSet(X));
+            }
+            Step::Switch { ref cases, default } => {
+                emit_switch(&mut function, cases, default);
             }
             Step::Loop {
                 limit,
@@ -97,6 +145,22 @@ pub fn encode(case: &Case) -> Result<Vec<u8>> {
                 function.instruction(&Instruction::End);
                 function.instruction(&Instruction::End);
             }
+            Step::Load { index } => {
+                function.instruction(&Instruction::I32Const(0));
+                function.instruction(&Instruction::I64Load(buffer_memarg(
+                    BUFFER_INPUT_OFFSET,
+                    index,
+                )));
+                function.instruction(&Instruction::LocalSet(X));
+            }
+            Step::Store { index } => {
+                function.instruction(&Instruction::I32Const(0));
+                function.instruction(&Instruction::LocalGet(X));
+                function.instruction(&Instruction::I64Store(buffer_memarg(
+                    BUFFER_OUTPUT_OFFSET,
+                    index,
+                )));
+            }
         }
     }
     function.instruction(&Instruction::LocalGet(X));
@@ -111,12 +175,66 @@ pub fn encode(case: &Case) -> Result<Vec<u8>> {
     let mut module = Module::new();
     module.section(&types);
     module.section(&functions);
+    if case.buffers.is_some() {
+        module.section(&memories);
+    }
     module.section(&exports);
     module.section(&code);
     Ok(module.finish())
 }
 
-/// Compile and execute the case with the exact Wasmtime strategy.
+fn emit_switch(function: &mut Function, cases: &[(u64, Op, u64)], default: (Op, u64)) {
+    function.instruction(&Instruction::Block(BlockType::Empty));
+    let bounds = cases
+        .iter()
+        .map(|arm| arm.0)
+        .min()
+        .zip(cases.iter().map(|arm| arm.0).max());
+    if let Some((minimum, maximum)) = bounds.filter(|(minimum, maximum)| maximum - minimum < 256) {
+        let width = (maximum - minimum + 1) as usize;
+        let depth = cases.len() as u32;
+        let mut targets = [depth; 256];
+        function.instruction(&Instruction::Block(BlockType::Empty));
+        for (index, &(label, _, _)) in cases.iter().enumerate().rev() {
+            function.instruction(&Instruction::Block(BlockType::Empty));
+            targets[(label - minimum) as usize] = index as u32;
+        }
+        function.instruction(&Instruction::LocalGet(X));
+        function.instruction(&Instruction::I64Const(minimum as i64));
+        function.instruction(&Instruction::I64Sub);
+        function.instruction(&Instruction::I64Const(width as i64));
+        function.instruction(&Instruction::I64GeU);
+        function.instruction(&Instruction::BrIf(depth));
+        function.instruction(&Instruction::LocalGet(X));
+        function.instruction(&Instruction::I64Const(minimum as i64));
+        function.instruction(&Instruction::I64Sub);
+        function.instruction(&Instruction::I32WrapI64);
+        function.instruction(&Instruction::BrTable((&targets[..width]).into(), depth));
+        for (index, &(_, op, immediate)) in cases.iter().enumerate() {
+            function.instruction(&Instruction::End);
+            emit_scalar(function, op, immediate);
+            function.instruction(&Instruction::LocalSet(X));
+            function.instruction(&Instruction::Br(depth - index as u32));
+        }
+        function.instruction(&Instruction::End);
+    } else {
+        for &(label, op, immediate) in cases {
+            function.instruction(&Instruction::LocalGet(X));
+            function.instruction(&Instruction::I64Const(label as i64));
+            function.instruction(&Instruction::I64Eq);
+            function.instruction(&Instruction::If(BlockType::Empty));
+            emit_scalar(function, op, immediate);
+            function.instruction(&Instruction::LocalSet(X));
+            function.instruction(&Instruction::Br(1));
+            function.instruction(&Instruction::End);
+        }
+    }
+    emit_scalar(function, default.0, default.1);
+    function.instruction(&Instruction::LocalSet(X));
+    function.instruction(&Instruction::End);
+}
+
+/// Execute the case with the selected Wasm engine.
 pub fn run(case: &Case, strategy: &str) -> Result<Vec<u64>> {
     let bytes = encode(case)?;
     run_encoded(case, &bytes, strategy)
@@ -125,10 +243,15 @@ pub fn run(case: &Case, strategy: &str) -> Result<Vec<u64>> {
 /// Execute the supplied Core Wasm bytes with the case inputs.
 pub fn run_encoded(case: &Case, bytes: &[u8], strategy: &str) -> Result<Vec<u64>> {
     case.validate()?;
+    engine_identity(strategy)?;
+    #[cfg(feature = "spacewasm")]
+    if strategy == "spacewasm" {
+        return spacewasm::run(case, bytes);
+    }
     let selected = match strategy {
         "cranelift" => Strategy::Cranelift,
         "winch" => Strategy::Winch,
-        _ => bail!("unknown Wasmtime strategy {strategy:?}"),
+        _ => bail!("unknown Wasm strategy {strategy:?}"),
     };
     let mut config = Config::new();
     config.strategy(selected);
@@ -146,15 +269,77 @@ pub fn run_encoded(case: &Case, bytes: &[u8], strategy: &str) -> Result<Vec<u64>
         .get_typed_func::<(i64, i64), i64>(&mut store, "generated")
         .map_err(runtime_error)
         .context("invalid generated Wasm function export")?;
-    let mut results = Vec::with_capacity(case.inputs.len());
+    let memory = if case.buffers.is_some() {
+        Some(
+            instance
+                .get_memory(&mut store, "memory")
+                .context("buffered Wasm memory export is absent or invalid")?,
+        )
+    } else {
+        None
+    };
+    let mut results = Vec::with_capacity(case.output_word_count());
     for (index, &[a, b]) in case.inputs.iter().enumerate() {
+        if let Some(memory) = memory {
+            initialize_wasmtime_buffers(case, memory, &mut store)?;
+        }
         let result = generated
             .call(&mut store, (a as i64, b as i64))
             .map_err(runtime_error)
             .with_context(|| format!("Wasmtime {strategy} input {index} execution failed"))?;
         results.push(result as u64);
+        if let Some(memory) = memory {
+            append_wasmtime_output(case, memory, &store, &mut results)?;
+        }
     }
     Ok(results)
+}
+
+/// Write the case input words to the exported linear memory.
+pub fn initialize_wasmtime_buffers<T>(
+    case: &Case,
+    memory: wasmtime::Memory,
+    store: &mut Store<T>,
+) -> Result<()> {
+    if let Some(buffers) = &case.buffers {
+        for (index, word) in buffers.input.iter().enumerate() {
+            memory
+                .write(
+                    &mut *store,
+                    BUFFER_INPUT_OFFSET + index * 8,
+                    &word.to_le_bytes(),
+                )
+                .context("Wasm input memory write failed")?;
+        }
+    }
+    Ok(())
+}
+
+/// Append output words after the scalar result for one invocation.
+pub fn append_wasmtime_output<T>(
+    case: &Case,
+    memory: wasmtime::Memory,
+    store: &Store<T>,
+    values: &mut Vec<u64>,
+) -> Result<()> {
+    if let Some(buffers) = &case.buffers {
+        let data = memory.data(store);
+        let output = data
+            .get(BUFFER_OUTPUT_OFFSET..BUFFER_OUTPUT_OFFSET + buffers.output_len * 8)
+            .context("Wasm output memory read failed")?;
+        for word in output.as_chunks::<8>().0 {
+            values.push(u64::from_le_bytes(*word));
+        }
+    }
+    Ok(())
+}
+
+fn buffer_memarg(base: usize, index: usize) -> MemArg {
+    MemArg {
+        offset: (base + index * 8) as u64,
+        align: 3,
+        memory_index: 0,
+    }
 }
 
 fn runtime_error(error: wasmtime::Error) -> anyhow::Error {
@@ -232,18 +417,206 @@ mod tests {
             seed: 0,
             inputs,
             steps,
+            buffers: None,
+            contract: None,
         }
     }
 
     fn assert_model(case: &Case) {
         let expected = case.expected();
-        for strategy in ["cranelift", "winch"] {
+        for strategy in STRATEGIES
+            .into_iter()
+            .filter(|strategy| *strategy != "spacewasm" || cfg!(feature = "spacewasm"))
+        {
             assert_eq!(
                 run(case, strategy).unwrap(),
                 expected,
                 "strategy {strategy}, steps {:?}",
                 case.steps
             );
+        }
+    }
+
+    #[test]
+    fn switch_corpus_matches_every_strategy() {
+        for (_, case) in crate::switch::corpus() {
+            assert_model(&case);
+        }
+    }
+
+    #[test]
+    fn buffered_operations_match_flattened_words_in_every_strategy() {
+        let mut source = case(vec![
+            Step::Store { index: 15 },
+            Step::Load { index: 0 },
+            Step::Store { index: 0 },
+            Step::Load { index: 15 },
+            Step::Scalar {
+                op: Op::Add,
+                immediate: u64::MAX,
+            },
+            Step::Branch {
+                condition: Condition::SignedLess,
+                pivot: 1 << 63,
+                then_op: Op::RotateLeft,
+                else_op: Op::SignedShr,
+                immediate: 63,
+            },
+            Step::Loop {
+                limit: MAX_LOOP_LIMIT,
+                op: Op::Xor,
+                immediate: 17,
+            },
+            Step::Store { index: 14 },
+        ]);
+        source.buffers = Some(crate::case::Buffers {
+            input: (0..crate::case::MAX_BUFFER_WORDS)
+                .map(|index| {
+                    if index == 0 {
+                        u64::MAX
+                    } else {
+                        1u64 << (index + 48)
+                    }
+                })
+                .collect(),
+            output_len: crate::case::MAX_BUFFER_WORDS,
+        });
+        let bytes = encode(&source).unwrap();
+        let expected = source.expected();
+        assert_eq!(expected.len(), source.output_word_count());
+        for strategy in STRATEGIES
+            .into_iter()
+            .filter(|strategy| *strategy != "spacewasm" || cfg!(feature = "spacewasm"))
+        {
+            assert_eq!(
+                run_encoded(&source, &bytes, strategy).unwrap(),
+                expected,
+                "{strategy}"
+            );
+        }
+    }
+
+    #[test]
+    fn buffered_execution_reads_current_input_memory() {
+        let mut source = case(vec![Step::Load { index: 0 }, Step::Store { index: 0 }]);
+        source.buffers = Some(crate::case::Buffers {
+            input: vec![0],
+            output_len: 2,
+        });
+        let bytes = encode(&source).unwrap();
+        source.buffers.as_mut().unwrap().input[0] = u64::MAX;
+        for strategy in STRATEGIES
+            .into_iter()
+            .filter(|strategy| *strategy != "spacewasm" || cfg!(feature = "spacewasm"))
+        {
+            assert_eq!(
+                run_encoded(&source, &bytes, strategy).unwrap(),
+                source.expected()
+            );
+        }
+    }
+
+    #[test]
+    fn buffered_function_resets_output_on_every_wasmtime_call() {
+        let mut source = case(vec![Step::Store { index: 0 }]);
+        source.inputs.truncate(2);
+        source.buffers = Some(crate::case::Buffers {
+            input: vec![],
+            output_len: 2,
+        });
+        let bytes = encode(&source).unwrap();
+        for strategy in [Strategy::Cranelift, Strategy::Winch] {
+            let mut config = Config::new();
+            config.strategy(strategy);
+            let engine = Engine::new(&config).unwrap();
+            let module = wasmtime::Module::from_binary(&engine, &bytes).unwrap();
+            let mut store = Store::new(&engine, ());
+            let instance = Instance::new(&mut store, &module, &[]).unwrap();
+            let function = instance
+                .get_typed_func::<(i64, i64), i64>(&mut store, "generated")
+                .unwrap();
+            let memory = instance.get_memory(&mut store, "memory").unwrap();
+            let mut values = Vec::new();
+            for &[a, b] in &source.inputs {
+                memory
+                    .write(&mut store, BUFFER_OUTPUT_OFFSET, &[255; 16])
+                    .unwrap();
+                values.push(function.call(&mut store, (a as i64, b as i64)).unwrap() as u64);
+                append_wasmtime_output(&source, memory, &store, &mut values).unwrap();
+            }
+            assert_eq!(values, source.expected());
+        }
+    }
+
+    #[test]
+    fn empty_buffers_preserve_scalar_results() {
+        let mut source = case(vec![]);
+        source.buffers = Some(crate::case::Buffers {
+            input: vec![],
+            output_len: 0,
+        });
+        assert_model(&source);
+    }
+
+    #[test]
+    fn buffered_memory_failures_do_not_return_values() {
+        fn memory_module(pages: u64, body: &[Instruction<'_>]) -> Vec<u8> {
+            let mut types = TypeSection::new();
+            types
+                .ty()
+                .function([ValType::I64, ValType::I64], [ValType::I64]);
+            let mut functions = FunctionSection::new();
+            functions.function(0);
+            let mut memories = MemorySection::new();
+            memories.memory(MemoryType {
+                minimum: pages,
+                maximum: Some(pages),
+                memory64: false,
+                shared: false,
+                page_size_log2: None,
+            });
+            let mut exports = ExportSection::new();
+            exports.export("generated", ExportKind::Func, 0);
+            exports.export("memory", ExportKind::Memory, 0);
+            let mut function = Function::new([]);
+            for instruction in body {
+                function.instruction(instruction);
+            }
+            function.instruction(&Instruction::End);
+            let mut code = CodeSection::new();
+            code.function(&function);
+            let mut module = Module::new();
+            module.section(&types);
+            module.section(&functions);
+            module.section(&memories);
+            module.section(&exports);
+            module.section(&code);
+            module.finish()
+        }
+        let mut source = case(vec![]);
+        source.inputs.truncate(1);
+        let missing_memory = encode(&source).unwrap();
+        let no_memory = memory_module(0, &[Instruction::LocalGet(0)]);
+        let invalid_access = memory_module(
+            1,
+            &[
+                Instruction::I32Const(65536),
+                Instruction::I64Load(buffer_memarg(0, 0)),
+            ],
+        );
+        for strategy in STRATEGIES
+            .into_iter()
+            .filter(|strategy| *strategy != "spacewasm" || cfg!(feature = "spacewasm"))
+        {
+            source.buffers = Some(crate::case::Buffers {
+                input: vec![1],
+                output_len: 1,
+            });
+            assert!(run_encoded(&source, &missing_memory, strategy).is_err());
+            assert!(run_encoded(&source, &no_memory, strategy).is_err());
+            assert!(run_encoded(&source, &invalid_access, strategy).is_err());
+            source.buffers.as_mut().unwrap().input.clear();
+            assert!(run_encoded(&source, &no_memory, strategy).is_err());
         }
     }
 
@@ -257,7 +630,10 @@ mod tests {
         let mut inputs = source.clone();
         inputs.steps.clear();
         assert_ne!(source.expected(), inputs.expected());
-        for strategy in ["cranelift", "winch"] {
+        for strategy in STRATEGIES
+            .into_iter()
+            .filter(|strategy| *strategy != "spacewasm" || cfg!(feature = "spacewasm"))
+        {
             assert_eq!(
                 run_encoded(&inputs, &bytes, strategy).unwrap(),
                 source.expected()
@@ -383,7 +759,7 @@ mod tests {
         for case in invalid {
             let expected = case.validate().unwrap_err().to_string();
             assert_eq!(encode(&case).unwrap_err().to_string(), expected);
-            for strategy in ["cranelift", "winch", "unknown"] {
+            for strategy in ["cranelift", "winch", "spacewasm", "unknown"] {
                 assert_eq!(run(&case, strategy).unwrap_err().to_string(), expected);
                 assert_eq!(
                     run_encoded(&case, b"invalid Wasm", strategy)
@@ -396,15 +772,12 @@ mod tests {
     }
 
     #[test]
-    fn unknown_strategies_fail_without_automatic_selection() {
-        let case = case(vec![]);
-        for strategy in ["", "auto", "Cranelift", "llvm", "winch "] {
-            let error = run(&case, strategy).unwrap_err().to_string();
-            assert!(error.contains("unknown Wasmtime strategy"), "{error}");
-            let error = run_encoded(&case, b"invalid Wasm", strategy)
-                .unwrap_err()
-                .to_string();
-            assert!(error.contains("unknown Wasmtime strategy"), "{error}");
-        }
+    #[cfg(not(feature = "spacewasm"))]
+    fn absent_interpreter_feature_does_not_select_another_engine() {
+        let error = run(&case(vec![]), "spacewasm").unwrap_err();
+        let unavailable = error
+            .downcast_ref::<crate::rust_backend::UnavailableTool>()
+            .unwrap();
+        assert_eq!(unavailable.tool, "spacewasm");
     }
 }

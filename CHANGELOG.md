@@ -2,6 +2,86 @@
 
 ## Unreleased
 
+- Define C and C++ wrapping arithmetic, masked shifts, signed ordering, and arithmetic right shift with portable unsigned helpers.
+- Add C++, Zig 0.14, Go, Java, OCaml, Haskell, and JavaScript comparison lanes with retained sources and tool selections.
+- Add Rust, C, C++, and Zig selection through `native`. Extend `all` to every compiler and runtime lane.
+- Preserve compiler versions, executable identities, source hashes, build output, execution output, and exact mismatch indices.
+
+- Add C-family compiler matrices for Clang, GCC, TinyCC, and Zig drivers in campaigns, replay, and benchmarks.
+- Supply the language tools through Nix. Add native CI controls and full integer, branch, and loop boundary suites.
+- Reject successful compiler invocations without an eligible current artifact. Cover repeated optimization modes and byte-identical valid builds.
+- Preserve missing tools, compiler failures, execution failures, timeouts, and invalid output as distinct observations.
+- Accept Linux ARM CPU identification fields in benchmark metadata when the kernel omits a model name.
+- Supply the Linux Swift dispatch library through the pinned shell runtime path.
+
+- Define a bounded external CLI and report compatibility profile with explicit replay configuration schema 1.
+- Reject unsupported configuration schemas. Preserve lossless unsigned 64-bit reports and family-specific proof boundaries.
+- Add a standard-library Python consumer with real CLIF, unavailable-tool, replay, and benchmark smoke paths.
+- Add consumer controls for partial reports, missing evidence, unsupported schemas, and values above JavaScript's exact-number limit.
+
+- Add a pinned spacewasm interpreter strategy for exact emitted Core Wasm bytes.
+- Record engine identities and interpreter categories. Reject fuel exhaustion, traps, invalid modules, and wrong result types without another engine.
+- Keep missing interpreter features explicit. Preserve the Rust allocator and serial access to the interpreter allocator interface.
+
+- Add bounded multiway switches across compiler, interpreter, and extraction lanes.
+- Credit Xoranth's switch examples and retain fixed dense, sparse, repeated-target, and word-boundary cases.
+- Preserve exact 64-bit selectors in Wasm before `br_table` index conversion.
+- Add switch generation, mutation, replay, and reduction support.
+- Extend guided coverage to frontend switch construction and native table emission. Use schema 5 and map/hit format 04.
+- Report named jump-table decoder limits. Preserve exact model, encoding, mode, and artifact identities without dispatch proof claims.
+- Recognize wrapped OCaml failure diagnostics in proof controls. Reject incomplete exception values and unrelated marker text as rejection evidence.
+
+- Add loop-free LLVM refinement checks for rustc and C, with exact IR, tool identities, and native counterexample replay.
+- Preserve bounded loop results, solver timeouts, and absent Trivet loop proofs as non-proofs.
+
+- Define fixed HOL case semantics and universal specification equalities, with retained evaluator sample checks.
+- Register upstream integer conversions for finite HOL checks. Add signed comparison boundary evidence without changes to case semantics.
+- Check universal specification equalities before machine decoding. Preserve specification evidence separately from unsupported artifact results.
+- Add invariant loop proofs, case contracts, bounded external tactic plans, and complete proof replay identities.
+- Stop composed-loop proofs at open invariant obligations. Count a wrong-invariant rejection only after an audited kernel refutation and a non-refutable control.
+- Prove the 24-loop fixture beyond the default machine bound. Keep proof fuel at 4096 and preserve separate admission and replay evidence.
+- Add fixed buffer arguments across comparison lanes. Extend artifact theorems to output contents and memory-access bounds.
+- Exclude output-buffer reads from artifact memory claims. Retain a proof-enabled native regression for matching values with an invalid read footprint.
+- Prove both out-of-bounds buffer controls in the pinned kernel. Retain exact counterexample statements and concrete call-condition proofs in the native smoke.
+- Extend bounded Kani checks to switches and buffers without larger production instruction or loop limits.
+
+- Add Linux x86-64 artifact capture with System V ABI proofs and explicit unsupported instruction results.
+- Restrict x86 loop-count splits to decoded control flow. Preserve concrete wrong-result rejection for loop source cases.
+- Add exact Core Wasm proofs through WasmCert. Retain logical axioms, opaque SIMD parameters, and unsupported instruction controls.
+- Use the fully pinned current Sail ArchSem V2 model for RISC-V scalar proofs. Bind exact bytes and specifications to fresh independent kernel checks.
+- Remove the default historical Basis setup route. Retain its original evidence without a model-equivalence claim.
+- Connect Verus source checks to rustc object bytes and HOL artifact proofs. Keep the general semantic link reviewed, not proved.
+
+- Add Aeneas translation from the shared LLBC input, with concrete Lean comparison and independent proof checks.
+- Add a Lean lane with separate kernel, interpreter, and native O0/O2 results.
+- Gate proof acceptance on fresh official Lean and Nanoda checks, axiom checks, and invalid controls.
+- Add a pinned Lean 4.29 exporter profile for the current Sail model.
+
+- Add canonical teacher dataset export with structural splits and prompts without checker-only inputs or teacher assembly.
+- Execute external native candidates only inside the selected security boundary. Retain exact bytes, ABI checks, output words, and proof replay.
+
+- Add pinned Bend 2.0.39 extraction with two-`U32` arithmetic, bounded loops, exact decimal output, and generated-C O0/O2 comparisons.
+- Keep frontend checks, extraction, and native execution separate. Preserve generated C and reject frontend-only success.
+
+- Add Rocq extraction with normalized 64-bit integers, checked branches and loops, and native OCaml comparisons with Zarith.
+- Supply Stdlib and Zarith through Nix. Preserve source checks, extraction, native output, source identities, and missing-tool outcomes.
+
+- Add F* extraction with fixed-width operations, checked shift bounds, total step functions, and recursive loop termination measures.
+- Compare extracted OCaml through the F* runtime. Preserve verification, extraction, native output, runtime identities, and separate failure outcomes.
+
+- Add paired observer controls with equivalent private states, stable query identities, native semantic checks, retained replay, and explicit counter completeness.
+- Separate work regressions from semantic and timing results. Keep native observer counters unavailable without a documented adapter.
+
+- Add scalar determinism contracts with independent references, explicit Rust/C/Go sources, boundary inputs, retained evidence, isolated repetition, and a shift fault control.
+- Preserve storage counts when a compiler removes temporary files during collection. Keep vanished build files separate from unavailable tools.
+
+- Add repeated Wasm invocation measurements with explicit module, engine, and instance lifetimes.
+- Add an external cost advisor with raw sample ranges, exact identity checks, measured model controls, and explicit absent recommendations.
+- Add frozen specification-change audits with immutable references, native source checks, two proof directions, and separate semantic-change review.
+
+- Add a pinned ccache fault and recovery extension with real publication failures, process interruption, private-state cancellation, and fresh-build comparisons.
+- Match publication faults through the actual result header. Support libc rename and Darwin libc++ filesystem rename.
+
 - Add optional native Linux relibc validation with host-libc references, generated integer cases, concrete C-library probes, and exact rejection controls.
 - Add a pinned static relibc sysroot with allocator and Rust identities, source hashes, generated headers, startup objects, and license notices.
 - Pin Cargo source acquisition for relibc and Rust library dependencies. Build the static sysroot offline with the upstream lockfile.

@@ -1,5 +1,6 @@
 use super::{
-    Bundle, Control, read_json, read_limited, render, specification, validate, write_bytes,
+    Bundle, Control, HOL, KernelControl, MODEL, SEMANTICS, identity, read_json, read_limited,
+    render, semantics_hash, specification, validate, write_bytes,
 };
 use crate::validation::Session;
 use anyhow::{Result, ensure};
@@ -12,6 +13,13 @@ pub(super) fn read(root: &Path) -> Result<Bundle> {
         "artifact.bin",
         "case-specification.txt",
         "certificate.ml",
+        "lab_eval.ml",
+        "case-term.txt",
+        "recursive-specification.txt",
+        "unrolled-definitions.ml",
+        "contract.json",
+        "supplement.json",
+        "proof-identity.json",
     ] {
         ensure!(
             fs::symlink_metadata(root.join(name))?.file_type().is_file(),
@@ -31,14 +39,62 @@ pub(super) fn read(root: &Path) -> Result<Bundle> {
     );
     ensure!(
         read_limited(&root.join("certificate.ml"), 8 * 1024 * 1024)?
-            == render(&bundle, false)?.as_bytes(),
+            == render(&bundle, KernelControl::None)?.as_bytes(),
         "The certificate differs from its bytes, specification, claim, or bound"
     );
+    for (name, expected) in [
+        ("lab_eval.ml", SEMANTICS.to_owned()),
+        ("case-term.txt", specification::case_term(&bundle.case)),
+        (
+            "recursive-specification.txt",
+            specification::recursive_expression(&bundle.case),
+        ),
+        (
+            "unrolled-definitions.ml",
+            specification::loop_definitions(&bundle.case),
+        ),
+    ] {
+        ensure!(
+            read_limited(&root.join(name), 8 * 1024 * 1024)? == expected.as_bytes(),
+            "The retained {name} differs"
+        );
+    }
+    for (name, expected) in [
+        ("contract.json", serde_json::to_value(&bundle.contract)?),
+        ("supplement.json", serde_json::to_value(&bundle.supplement)?),
+        ("proof-identity.json", identity_record(&bundle)?),
+    ] {
+        let retained: serde_json::Value = read_json(&root.join(name), 4 * 1024 * 1024)?;
+        ensure!(retained == expected, "The retained {name} differs");
+    }
     Ok(bundle)
 }
 
+pub(super) fn identity_record(bundle: &Bundle) -> Result<serde_json::Value> {
+    Ok(serde_json::json!({
+        "schema": 2,
+        "identity": identity(bundle)?,
+        "claim": bundle.claim,
+        "hol": HOL,
+        "model": MODEL,
+        "checker_identity": bundle.checker_identity,
+        "semantics_sha256": semantics_hash(),
+        "case": bundle.case,
+        "artifact": bundle.artifact,
+        "max_steps": bundle.max_steps,
+        "contract": bundle.contract,
+        "supplement": bundle.supplement,
+        "boundary": "Fixed semantics, exact bytes, unchanged kernel axioms, exact claim, two fresh runs, and every rejection control."
+    }))
+}
+
 pub(super) fn write(session: &Session, directory: &str, bundle: &Bundle) -> Result<()> {
-    write_with_certificate(session, directory, bundle, &render(bundle, false)?)
+    write_with_certificate(
+        session,
+        directory,
+        bundle,
+        &render(bundle, KernelControl::None)?,
+    )
 }
 
 pub(super) fn write_with_certificate(
@@ -48,6 +104,26 @@ pub(super) fn write_with_certificate(
     certificate: &str,
 ) -> Result<()> {
     session.write(&format!("{directory}/bundle.json"), bundle)?;
+    session.write(
+        &format!("{directory}/proof-identity.json"),
+        &identity_record(bundle)?,
+    )?;
+    session.write(&format!("{directory}/contract.json"), &bundle.contract)?;
+    session.write(&format!("{directory}/supplement.json"), &bundle.supplement)?;
+    for (name, text) in [
+        ("lab_eval.ml", SEMANTICS.to_owned()),
+        ("case-term.txt", specification::case_term(&bundle.case)),
+        (
+            "recursive-specification.txt",
+            specification::recursive_expression(&bundle.case),
+        ),
+        (
+            "unrolled-definitions.ml",
+            specification::loop_definitions(&bundle.case),
+        ),
+    ] {
+        write_bytes(session, &format!("{directory}/{name}"), text.as_bytes())?;
+    }
     write_bytes(
         session,
         &format!("{directory}/certificate.ml"),
@@ -75,6 +151,9 @@ enum Mutation {
     SpecFile,
     MissingArtifact,
     MissingSpec,
+    RetainedFile(&'static str),
+    MissingSemantics,
+    CheckerIdentity,
 }
 
 pub(super) fn controls(
@@ -92,6 +171,27 @@ pub(super) fn controls(
         ("changed-retained-specification", Mutation::SpecFile),
         ("missing-retained-artifact", Mutation::MissingArtifact),
         ("missing-retained-specification", Mutation::MissingSpec),
+        ("changed-lab-eval", Mutation::RetainedFile("lab_eval.ml")),
+        ("missing-lab-eval", Mutation::MissingSemantics),
+        ("changed-case-term", Mutation::RetainedFile("case-term.txt")),
+        (
+            "changed-unrolled-definitions",
+            Mutation::RetainedFile("unrolled-definitions.ml"),
+        ),
+        (
+            "changed-recursive-specification",
+            Mutation::RetainedFile("recursive-specification.txt"),
+        ),
+        ("changed-contract", Mutation::RetainedFile("contract.json")),
+        (
+            "changed-supplement",
+            Mutation::RetainedFile("supplement.json"),
+        ),
+        (
+            "changed-replay-identity",
+            Mutation::RetainedFile("proof-identity.json"),
+        ),
+        ("changed-checker-identity", Mutation::CheckerIdentity),
     ] {
         let target = format!("{directory}/controls/{name}");
         write(session, &target, bundle)?;
@@ -138,6 +238,15 @@ fn alter(session: &Session, directory: &str, bundle: &Bundle, mutation: Mutation
                     | crate::evaluator::Step::Loop { immediate, .. } => {
                         *immediate = immediate.wrapping_add(1)
                     }
+                    crate::evaluator::Step::Switch { default, .. } => {
+                        default.1 = default.1.wrapping_add(1);
+                    }
+                    crate::evaluator::Step::Load { .. } | crate::evaluator::Step::Store { .. } => {
+                        changed.case.steps.push(crate::evaluator::Step::Scalar {
+                            op: crate::integer::Op::Add,
+                            immediate: 1,
+                        });
+                    }
                 }
             }
             session.write(&format!("{directory}/bundle.json"), &changed)?;
@@ -152,8 +261,9 @@ fn alter(session: &Session, directory: &str, bundle: &Bundle, mutation: Mutation
             session.write(&format!("{directory}/bundle.json"), &changed)?;
         }
         Mutation::Statement => {
-            let original = render(bundle, false)?;
-            let changed = original.replace("C_RETURN s = lab_spec x y", "C_RETURN s = word 0");
+            let original = render(bundle, KernelControl::None)?;
+            let changed =
+                original.replace("C_RETURN s = lab_eval lab_case x y", "C_RETURN s = word 0");
             ensure!(
                 changed != original,
                 "The statement control did not change the certificate"
@@ -185,6 +295,16 @@ fn alter(session: &Session, directory: &str, bundle: &Bundle, mutation: Mutation
         }
         Mutation::MissingSpec => {
             fs::remove_file(session.root.join(directory).join("case-specification.txt"))?
+        }
+        Mutation::RetainedFile(name) => {
+            write_bytes(session, &format!("{directory}/{name}"), b"changed")?;
+        }
+        Mutation::MissingSemantics => {
+            fs::remove_file(session.root.join(directory).join("lab_eval.ml"))?;
+        }
+        Mutation::CheckerIdentity => {
+            changed.checker_identity["kernel_binary_blake3"] = serde_json::json!("changed");
+            session.write(&format!("{directory}/bundle.json"), &changed)?;
         }
     }
     Ok(())

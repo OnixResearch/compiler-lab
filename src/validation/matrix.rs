@@ -222,6 +222,8 @@ fn execute_check(
             internal_toolchain: None,
             alternate_toolchain: None,
             restart_daemons: false,
+            observer_control: None,
+            observer_replay: None,
         }),
         Check::Mir => super::mir::run(super::mir::Options {
             common,

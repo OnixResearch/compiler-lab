@@ -26,6 +26,7 @@ Start with a reader path, then use the topic references for exact prerequisites 
 | [CLI reference](cli-reference.md) | Options, limits, output paths, nested commands, and replay configuration |
 | [Results and evidence](results.md) | Campaign and case fields, replay bundles, outcomes, exit codes, failure diagnosis, and privacy |
 | [Compiler workflows](workflows.md) | Lanes, optional backends, replay, reduction, self-tests, storage, and version comparisons |
+| [Scalar domain contracts](workflows.md#check-scalar-domain-contracts) | Independent references, explicit Rust/C/Go sources, boundary inputs, exact disagreements, and isolated repetition |
 | [Compiler coverage](coverage.md) | Fixed reports, guided campaigns, live mappings, build caches, costs, and LLVM parity |
 | [Reproducible benchmarks](benchmarking.md) | Workloads, cache states, raw samples, report interpretation, and baseline comparisons |
 | [Compiler validation](validation.md) | Revisions, MIR, conformance, corpus, C libraries, source mutation, memory, protocols, targets, snapshots, and tool identities |

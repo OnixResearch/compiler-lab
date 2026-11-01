@@ -19,7 +19,7 @@
   },
   "$defs": {
     "hash":{"type":"string","pattern":"^[0-9a-f]{64}$"},
-    "outcome":{"enum":["restricted_equivalence","refusal","inconclusive","unsupported","unavailable","timeout","storage_limit","harness_error"]},
+    "outcome":{"enum":["restricted_equivalence","refusal","inconclusive","unsupported","unavailable","timeout","storage_limit","harness_error","checker_disagreement"]},
     "case": {
       "type":"object","additionalProperties":false,
       "required":["id","proof_status","statement_audit","expected_control","control_satisfied","fixture_blake3","input_blake3","evidence","evidence_blake3","reason"],

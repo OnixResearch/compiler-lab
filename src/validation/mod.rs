@@ -11,7 +11,9 @@ pub mod debugger;
 pub mod ecosystem;
 pub mod isolation;
 pub mod kani;
+pub mod lean_recheck;
 pub mod lifecycle;
+pub mod llvm_translation;
 pub mod matrix;
 pub mod memory;
 pub mod mir;
@@ -28,12 +30,15 @@ pub mod repair_protocol;
 mod repair_provenance;
 mod repair_support;
 pub mod revisions;
+pub mod riscv_proof;
 pub mod snapshots;
 pub mod source_fuzz;
 pub mod statement_audit;
 pub mod target;
 pub mod terrane;
 pub mod tools;
+pub mod verus_artifact;
+pub mod wasm_proof;
 
 use crate::codegen::{CodegenSelection, GccConfig};
 use crate::process::{
@@ -95,6 +100,14 @@ pub enum Checks {
     StatementAudit(statement_audit::Options),
     /// Check final AArch64 bytes with a fresh HOL kernel.
     AssemblyProof(assembly_proof::Options),
+    /// Connect a checked Verus function to exact rustc bytes and HOL proofs.
+    VerusArtifact(verus_artifact::Options),
+    /// Check exact RISC-V bytes with the pinned Sail Lean model.
+    RiscvProof(riscv_proof::Options),
+    /// Check exact Core Wasm bytes with the pinned WasmCert model.
+    WasmProof(wasm_proof::Options),
+    /// Compare exact rustc and C LLVM optimization inputs.
+    LlvmTranslation(llvm_translation::Options),
     /// Check a pinned static RISC-V binary with the upstream Rocq kernel.
     BinaryProof(binary_proof::Options),
     /// Check process lifecycle models and event traces with native Rust.
@@ -134,6 +147,10 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::RepairProtocol(options) => repair_protocol::run(options),
         Checks::BinaryProof(options) => binary_proof::run(options),
         Checks::AssemblyProof(options) => assembly_proof::run(options),
+        Checks::VerusArtifact(options) => verus_artifact::run(options),
+        Checks::RiscvProof(options) => riscv_proof::run(options),
+        Checks::WasmProof(options) => wasm_proof::run(options),
+        Checks::LlvmTranslation(options) => llvm_translation::run(options),
         Checks::BuildSystem(options) => build_system::run(options),
         Checks::StatementAudit(options) => statement_audit::run(options),
         Checks::Lifecycle(options) => lifecycle::run(options),

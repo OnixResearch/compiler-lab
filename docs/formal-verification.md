@@ -40,25 +40,37 @@ Use `--kani-bundle` for an explicit archive. [Pins](../src/validation/kani/pins.
 | XOR, AND, OR truth tables | 3 | Unrestricted words and bit positions 0 through 63 |
 | Scalar instruction | 1 | All operations and unrestricted operands and immediates |
 | Branch selection | 1 | All conditions and operation pairs, unrestricted operands, pivots, and immediates |
+| Switch selection | 1 | Zero through 32 arms, all operations, and unrestricted labels, operands, and immediates. |
 | Loop execution | 1 | All operations and loop limits 0 through 4 |
 | Program composition and final result | 1 | 0 through 4 instructions, with loop limits 0 through 4 |
 
-Production bounds remain 256 instructions and 32 loop iterations. These proofs do not cover every production-sized program.
+Production bounds remain 256 instructions, 32 switch arms, and 32 loop iterations.
+These proofs do not cover every production-sized program.
 The [manifest](../src/validation/kani/harnesses.json) records claims and domains.
-Manifest and report schema 2 separate structural bounds from unwind bounds.
 
-Loop proofs use a deterministic operation model. Program proofs use a deterministic instruction-transition model.
+One buffer-program proof covers four instructions and separate buffers of at most sixteen words.
+It checks an arbitrary output index, including memory outside the output slice.
+
+Manifest and report schema 3 separate instruction, loop, switch, buffer, and unwind bounds.
+
+Loop and switch proofs use a deterministic operation model.
+Program proofs use a deterministic instruction-transition model.
 Each new argument tuple receives an unrestricted `u64` result. Equal tuples retain equal results.
 Each cache has eight entries and capacity assertions.
 
-Loop proofs depend on all ten concrete operation proofs. Program proofs depend on scalar, branch, and loop proofs.
+Loop and switch proofs depend on all ten concrete operation proofs.
+Both program proofs depend on scalar, branch, switch, and loop proofs.
 Reports disclose `abstraction` and `dependencies`. Acceptance needs every dependency to pass.
 Model counterexamples need not reproduce concrete arithmetic. Deliberate counterexample controls use concrete execution.
 
-Loop proofs, program proofs, and the omitted-iteration control use unwind bound six. Other harnesses use two.
+The loop proof and omitted-iteration control use unwind bound six.
+The switch and both program proofs use unwind bound 34.
+The insufficient-unwind control uses one. Other harnesses use two.
+
 Rotation, signed-branch, and omitted-iteration controls must produce counterexamples and concrete playback code.
 The insufficient-unwind control must remain `unverified`.
-`lane_success` needs fourteen proofs and all four expected controls. Expected negative results are not proofs.
+`lane_success` needs sixteen proofs and all four expected controls.
+Expected negative results are not proofs.
 
 ### Evidence and limits
 
@@ -102,8 +114,11 @@ Capture occurs after JIT finalization.
 It retains the complete function buffer, padding, constant pools, address, compiler flags, ISA features, and calling convention.
 External relocations receive rejection. Normal native execution does not copy executable bytes.
 
-The independent specification covers wrapping arithmetic, masked shifts, signed comparison, branches, bounded loops, and final rotation/XOR.
-It uses no second compiled reference executable. Kani's four-instruction and four-iteration bounds do not apply.
+The fixed `lab_eval.ml` file defines word operations, signed order, branches, switches, bounded loops, buffers, and final rotation/XOR.
+Every kernel proves the generated specifications equal to `lab_eval CASE` for all scalar inputs.
+The artifact theorem states its result against that fixed definition.
+
+Kani's four-instruction and four-iteration bounds do not apply.
 
 | Element | Required condition |
 | --- | --- |
@@ -111,12 +126,104 @@ It uses no second compiled reference executable. Kani's four-instruction and fou
 | Inputs | All pairs of `u64` inputs in X0 and X1 |
 | Stack | 16-byte-aligned SP and a one-MiB modular stack range separate from code |
 | Return | Aligned X30 address separate from code and stack |
-| Result | X0 equals the independent specification |
+| Result | X0 equals `lab_eval CASE`. |
 | Execution | Total eventual-execution relation closes every reachable path |
 | ABI | Preserved registers and SP remain unchanged |
 | Memory | Reads stay in code or stack. Writes stay in stack. Event conditions cover transient accesses. |
 
 The theorem quantifies over every initial model state under these retained call preconditions.
+
+### Fixed semantics and specification checks
+
+The canonical certificate retains the fixed semantics, serialized case, source bounds, and both specification forms.
+One form uses finite conditional expressions.
+The other uses `lab_iter` and the exact input-dependent iteration count.
+
+The fixed `LAB_SCAN_SATURATED` theorem links the forms.
+Each stored input also receives a kernel computation against the Rust evaluator result.
+Controls change the semantics, specifications, and expected samples.
+These checks do not prove the Rust evaluator itself correct.
+
+Finite computation uses the upstream number, integer, and word conversions.
+The signed comparison fixture includes zero, both signed extrema, and maximum unsigned values.
+Universal specification checks precede machine decoding.
+An unsupported machine artifact can retain specification evidence, but it cannot receive artifact acceptance.
+
+Switch specifications preserve exact 64-bit labels and the default action.
+The generated source bounds reject duplicate labels and more than 32 arms.
+The [jump-table assessment](../src/validation/assembly_proof/jump-table-assessment.json) records exact native captures and upstream decoder results.
+
+The pinned AArch64 model returns `NONE` for the observed BR and scaled-UXTW LDRSW encodings.
+Those artifacts remain `unverified` with a named decoder reason.
+Dense and sparse captures receive the same refusal in `none`, `speed`, and `speed_and_size`.
+The decoder stops at byte 28 for dense tables and byte 36 for sparse tables.
+The lane does not add local instruction semantics.
+Byte-binding controls do not establish a dispatch proof when the baseline decoder rejects the artifact.
+
+### Invariants, contracts, and external tactics
+
+Supported add-loop shapes use a kernel-checked invariant instead of complete machine execution expansion.
+The invariant preserves the accumulator, iteration state, ABI frame, return state, and memory events.
+The search bound applies to each finite proof block.
+
+Composed-loop closures stop at the first open obligation.
+A wrong invariant counts as rejected only after the kernel proves the negation of that obligation.
+The proof must have no hypotheses and must preserve the original axioms.
+
+Identity-bound markers connect that refutation to the current artifact.
+A separate control must preserve an unproved result for a non-refutable obligation.
+Timeouts and open obligations alone do not count as invariant rejection.
+
+Production loop limits remain unchanged.
+Unsupported shapes retain explicit non-proof results.
+
+The [24-loop fixture](../src/validation/assembly_proof/loop-24-over-4096.json) passes admission and separate offline replay with machine fuel 4096.
+The same artifact executes 5307 model instructions for `x = 1, y = 31`.
+Each phase uses two fresh kernels and rejects all 29 controls.
+
+A case can contain `contract.precondition`, `contract.predicate`, and parsed proof actions.
+The kernel proves the property about `lab_eval`.
+A fixed composition rule transfers it to the exact artifact theorem without removal of its execution or memory assumptions.
+
+See the [range](../src/validation/assembly_proof/contracts/scalar-case.json) and [parity](../src/validation/assembly_proof/contracts/xor-case.json) examples.
+`--supplement FILE` accepts bounded JSON tactic actions and proved lemmas, not arbitrary OCaml.
+External metadata gives no proof authority.
+
+The grammar cannot add axioms, definitions, specifications, or claims.
+`remaining-goals.json` identifies the case, artifact, checker, assumptions, stage, and goal.
+
+Use `--recheck ROOT --supplement FILE` to propose a proof for retained bytes.
+The checker preserves the original bundle in `proposal-base` and changes only the parsed supplement.
+It retains the result without that supplement separately.
+
+Acceptance still needs two fresh kernels, the unchanged axiom set, and every rejection control.
+Offline replay checks the same evidence and makes no model call.
+
+### Buffer memory claim
+
+Buffered calls add separate input and output pointers in X2 and X3.
+The theorem fixes the retained input contents and initially zero output words.
+It states every final output word through `lab_eval_output`.
+
+It does not quantify over arbitrary input-buffer contents.
+Code, stack, input, and output regions must satisfy the retained `nonoverlapping` preconditions.
+Reads stay within code, stack, and input.
+
+Writes stay within stack and output.
+The `MAYCHANGE` frame excludes all other caller memory.
+
+A native output-buffer read can match sampled values but still fail the memory claim.
+The proof-enabled native smoke checks this distinction with the retained output-read fixture.
+The pinned kernel proves an access violation for each boundary fixture.
+The smoke retains the captured bytes, fixed semantics, exact counterexample statement, and process records.
+The proofs eliminate verified concrete call preconditions.
+
+They quantify over scalar inputs for the fixed buffer state and addresses.
+The write proof allows 16 output bytes in its execution frame.
+Its violated access specification still allows only eight bytes.
+Timeouts and unclosed counterexamples remain unverified.
+
+Calls, heap allocation, and aliasing buffers remain unsupported.
 
 ### Cases, controls, and reports
 
@@ -133,6 +240,8 @@ The model lacks UDIV and SDIV semantics. Reachable unsupported instructions prev
 Each accepted artifact needs two fresh kernel executions and all rejection controls.
 Controls cover stale bytes, stale specifications, changed claims, unexpected axioms, wrong results, unsupported instructions, incomplete bounds, and changed or absent evidence.
 Do not use historical artifact counts as evidence for the current CLI.
+Controls recognize their named OCaml failure even when the printer wraps the exception across lines.
+Unrelated text and incomplete exception values cannot establish a control rejection.
 
 ```sh
 ./target/debug/compiler-lab validate assembly-proof \
@@ -155,7 +264,7 @@ Only fresh current-checker acceptance counts as a new proof.
 
 ### Trust and licenses
 
-The specification, HOL kernel and libraries, OCaml runtime, decoder, ISA model, proof generator, Nix closure, and host remain trusted.
+The fixed case semantics, HOL kernel and libraries, OCaml runtime, decoder, ISA model, canonical checker, Nix closure, and host remain trusted.
 The kernel rejects axioms outside its initial set. No SMT summary can establish acceptance.
 The model covers sequential little-endian AArch64 execution, not system exceptions, memory translation, speculation, hardware, or an operating system.
 The result does not establish universal compiler correctness.
@@ -164,6 +273,73 @@ The [assessment](../src/validation/assembly_proof/assessment.json) records Islar
 The [HOL license](https://github.com/jrh13/hol-light/blob/d30e8239887b2348a063f82232a864de1cc2df15/LICENSE) uses two-clause BSD terms. Some files use separate terms.
 The [s2n license](https://github.com/awslabs/s2n-bignum/blob/330672965f9ee29eaa27df14c484806d7b8ef0bc/LICENSE) offers `Apache-2.0 OR ISC OR MIT-0`.
 Archives retain upstream notices and licenses.
+
+## x86-64 artifact proofs
+
+The same command also captures native Linux x86-64 artifacts under the System V ABI.
+It uses the pinned s2n-bignum x86 model and the same fixed `lab_eval` semantics.
+Capture disables BMI2 and records `has_bmi2=0` in `isa_flags`.
+Ordinary native compilation keeps its existing feature policy.
+
+The theorem reads its return address from the stack and returns with RSP increased by eight.
+It preserves the ABI registers and restricts memory events to the declared regions.
+Buffered claims also exclude the return slot from input and output regions.
+Windows conventions remain unsupported.
+
+Loop-count splits apply only when decoded execution rules contain `JUMP`.
+A straight-line wrong-result artifact still receives the concrete result check.
+
+The model lacks `DIV`, `IDIV`, `RORX`, `SHLX`, `SHRX`, and `SARX`.
+The `none` loop artifact remains unverified at `DIV`.
+Any other reachable unsupported instruction also prevents acceptance.
+
+The pinned indirect-register jump rule does not model the captured 64-bit absolute jump.
+Its decoded operand reads `ARB`, and execution adds that value to RIP.
+The [x86 table assessment](../src/validation/assembly_proof/x86-jump-table-assessment.json) records the exact kernel rules.
+The current public head retains the same decoder and execution source blobs.
+These table artifacts remain `unverified`.
+The lane adds no local ISA rule.
+
+The model describes sequential little-endian execution, not hardware, operating systems, exceptions, speculation, or memory translation.
+
+## Verus source and rustc artifacts
+
+`verus-artifact` checks one emitted function with pinned Verus, then compiles its executable source with rustc for AArch64.
+The source map removes ghost declarations and the named return binder.
+It preserves the executable source bytes.
+Object admission rejects relocations, extra code sections, and extra function ranges.
+
+Use the AArch64 and Terrane setup commands first.
+The default fixture proves an XOR property.
+The command retains Verus results, source correspondence, object bytes, hashes, and HOL evidence.
+
+```sh
+./target/debug/compiler-lab validate verus-artifact \
+  --proofs-root .tools/assembly-proof-checker \
+  --verus-root .tools/terrane/nix-verus \
+  --case src/validation/verus_artifact/xor.json \
+  --timeout-ms 600000 --out runs/verus-artifact-xor
+./target/debug/compiler-lab validate verus-artifact \
+  --proofs-root .tools/assembly-proof-checker \
+  --recheck runs/verus-artifact-xor \
+  --timeout-ms 600000 --out runs/verus-artifact-recheck
+```
+
+Verus proves the source postcondition and its stored specification samples.
+HOL independently proves the exact bytes against fixed `lab_eval`.
+The XOR fixture also has a HOL source-property theorem and an artifact composition theorem.
+The general link between the Verus specification and `lab_eval` remains reviewed, not proved.
+The report names this boundary as `semantics_link`.
+
+Attached contracts support the exact XOR parity, unsigned result range, and false predicates with the existing true precondition.
+Other predicates or preconditions fail before source emission.
+Capture and replay preserve the full selected contract, including its HOL proof actions.
+Buffers remain unsupported in this Verus profile.
+
+Admission needs two fresh HOL kernels and all artifact rejection controls.
+It also rejects a false source postcondition, bytes from different source, and a specification that disagrees with `lab_eval`.
+Offline replay checks retained source and object identities, then repeats the HOL proofs without rustc or Verus.
+This lane does not verify rustc, Verus, Vermilion, or a universal cross-prover bridge.
 
 ## Terrane
 
@@ -312,6 +488,175 @@ A changed binary or statement receives rejection.
 
 The theorem establishes termination in LPS under its launch, input, memory, and environment premises.
 Every execution exits with status 0 or 2. This is not a compiler-correctness proof.
+
+## Exact Core Wasm proofs
+
+`wasm-proof` proves the exact module bytes supplied to Wasmtime.
+It reuses WasmCert's decoder, interpreter soundness theorem, and reduction semantics.
+It does not prove Cranelift or Winch output.
+
+```sh
+python3 nix/setup-wasm-proof.py --out .tools/wasm-proof
+./target/debug/compiler-lab validate wasm-proof \
+  --proofs-root .tools/wasm-proof/tools \
+  --case src/validation/wasm_proof/loop.json \
+  --timeout-ms 300000 --min-free-mib 128 \
+  --out runs/wasm-proof-loop
+./target/debug/compiler-lab validate wasm-proof \
+  --proofs-root .tools/wasm-proof/tools \
+  --recheck runs/wasm-proof-loop \
+  --timeout-ms 300000 --min-free-mib 128 \
+  --out runs/wasm-proof-replay
+```
+
+Each accepted theorem covers all pairs of `i64` inputs.
+Acceptance needs two fresh kernels and byte, specification, result, claim, axiom, instruction, SIMD, and incomplete-proof controls.
+Replay uses retained module bytes without the emitter.
+
+Buffers and contracts remain unsupported in this proof lane.
+Ordinary Wasm execution supports buffers separately.
+The upstream binary decoder remains trusted.
+
+The report lists its four logical axioms and five opaque SIMD parameters.
+These parameters do not prove SIMD behavior.
+The module guard rejects SIMD before proof admission.
+Setup success alone is not a case theorem.
+
+## Exact RISC-V artifacts
+
+`riscv-proof` captures Cranelift RISC-V bytes without host execution.
+The default proof lane uses the current Sail-generated ArchSem V2 model, not the historical Basis model.
+The [source pins](../src/validation/riscv_proof/pins.json) identify these revisions:
+
+- Sail `0f51056900af85d0b18928d6ea2d2271d18184e8` (0.20.3).
+- sail-riscv `a83603b6995428b9df2c464f98e18a7b0ae488fe`.
+- lean-sail `1e5b216bf881ef08da160db63b44ecda430802d6`.
+- Lean `98dc76e3c0a9b856c9b98726b713fb04fab16740` (4.29.0).
+
+Nix generates 174 Lean source files and compiles the complete 134-module executable import closure.
+The package retains the other 40 generated files without a compilation claim.
+Kernel-only definitions avoid Lean's executable-code constructor-tag limit without changes to Sail instruction definitions.
+The generated root module is `LeanRV64DExecutable`.
+It imports upstream `handwritten_support/RiscvExtrasExecutable.lean` and the pinned lean-sail support.
+
+The local proof bundle adds checked effect normalization, a bounded-fetch trace, and its soundness theorem.
+It calls the generated `try_step`, decoder, execution functions, and ArchSem interpreter.
+It does not substitute a local RISC-V instruction interpreter.
+
+Trusted components include the generated definitions, handwritten support, fixed case specification, local proof support, both Lean kernels, Nix builders, and the execution environment.
+
+```sh
+python3 nix/setup-riscv-proof.py --state .tools/riscv-proof-current --offline
+```
+
+Use the recorded `setup.json` `root` with `--proofs-root`.
+Setup builds proof support. It does not admit a captured case.
+The obsolete `--basis` and `--executable` setup routes are not aliases.
+Proof support resides in `src/validation/riscv_proof/current/`.
+Nix recipes and builders reside in `nix/riscv-proof-current/`.
+
+The closed scalar bundle targets the retained 52-byte, 13-instruction artifact at `0x80000000`.
+Its universal theorem covers every input pair, ambient sequential state, stack pointer, and four-byte-aligned return address under the explicit entry-state constructor.
+It proves the independent result in `a0` and return to `ra`.
+It preserves SP, psABI callee-saved integer and floating-point registers, `fcsr`, and `vstart`.
+All entry memory, tags, and Sail output remain unchanged.
+
+Every read is an instruction fetch in `[0x80000000, 0x80000034)`.
+No data reads or memory writes occur.
+Exactly 13 instructions retire within the declared bound.
+The real scalar artifact includes a constant-false BEQ and a final JALR.
+
+General data-dependent branches and loops lack a proof.
+Different captures, case specifications, addresses, and bounds must close their exact obligations.
+Data buffers and attached contracts remain unsupported.
+Unclosed statements and unsupported return shapes cannot pass.
+
+Two fresh official and Nanoda replay pairs must accept the exact artifact statement and declaration closure.
+Seven artifact controls and both kernel-invalid controls must reject.
+The retained current-model admission and final-root controls passed with network operations denied.
+The canonical Nix model's 134 compiled modules match the admitted model binaries byte-for-byte.
+The [assessment](../src/validation/riscv_proof/assessment.json) records report paths, identities, and measured verdicts.
+Each new artifact needs its own fresh acceptance report.
+
+The checked CLI scalar admission and separate offline replay pass with the sealed proof package.
+Each accepts two fresh official and Nanoda pairs and rejects all seven artifact controls.
+Both kernels also reject the invalid Arena theorem.
+`runs/issues-riscv-current-cli-evidence/summary.json` records reports and checker identities.
+Branch and loop captures remain explicit non-proof results.
+
+Original Basis admissions remain historical records.
+Their missing original generator revisions do not identify this separately generated current model.
+The current lane assumes no equivalence to that older model and has no default Basis route.
+The proof does not establish hardware behavior or universal compiler correctness.
+
+## Independent Lean acceptance
+
+Lean acceptance needs both the official fresh replay and Nanoda.
+Each must also reject the retained invalid Arena theorem.
+The export preserves the exact declaration roots and their transitive closure.
+Only `propext`, `Classical.choice`, and `Quot.sound` pass the axiom policy.
+
+Statement audits, repair, the Lean comparison lane, Aeneas, and RISC-V use this gate.
+Any proof or control disagreement blocks acceptance.
+Reports retain separate verdicts, executable identities, export hashes, elapsed time, and peak resident memory.
+Missing profiles, tools, or evidence cannot count as acceptance.
+
+`src/validation/lean_recheck/provision.py` builds separate profiles for the selected Lean versions.
+The existing statement and repair toolchains remain unchanged.
+The official checker and Nanoda remain distinct trusted implementations.
+The exporter must preserve the selected declaration closure.
+
+`--lean429` selects Lean 4.29.0 for the current Sail model.
+Its exporter source revision is `caccfbebbc99077962b3321125b2375bb3fa22db`.
+An exporter from another Lean version can reject compiled modules with `incompatible header`.
+
+## LLVM translation validation
+
+`llvm-translation` compares real rustc and C probe IR at O0 and O2 through Alive2.
+Each probe has one named external entry.
+The report retains source, raw IR, prepared IR, tool identities, solver results, and native counterexample replay.
+
+The [pinned setup](../nix/llvm-translation.nix) uses Alive2 v21.0, LLVM 21.1.8, and Rust 1.92.0.
+Select its Rust toolchain explicitly.
+Rust 1.99 needs separate LLVM 23 tools.
+
+```sh
+nix build --impure --expr '
+  let
+    f = builtins.getFlake (toString ./.);
+    pkgs = import f.inputs.nixpkgs {
+      overlays = [ (import f.inputs.rust-overlay) ];
+    };
+  in (import ./nix/llvm-translation.nix { inherit pkgs; }).tools
+' --out-link .tools/llvm-translation
+rustup toolchain link compiler-lab-llvm21 .tools/llvm-translation
+./target/debug/compiler-lab validate llvm-translation \
+  --toolchain compiler-lab-llvm21 \
+  --clang .tools/llvm-translation/bin/clang \
+  --alive-tv .tools/llvm-translation/bin/alive-tv \
+  --case src/validation/llvm_translation/scalar.json \
+  --timeout-ms 120000 --out runs/llvm-scalar
+```
+
+The input domain contains concrete `u64` pairs, without poison or undef inputs.
+The Rust check adds `noundef` only to those entry parameters.
+It expands Rust core helpers through LLVM `always-inline` and `mem2reg`.
+These preparation passes remain trusted.
+The C check compares its raw IR directly.
+Neither check proves machine code or compiler correctness.
+
+Use `--rust-alive-tv`, `--rust-clang`, and `--rust-opt` for a separate rustc LLVM version.
+Use `--inject-masked-shift` for the deliberate fault control.
+The control changes one actual O2 IR shift.
+Acceptance needs native O0 agreement with the model and native O2 reproduction of the counterexample.
+
+Only complete loop-free proofs receive universal acceptance.
+Bounded loop results, timeouts, and counterexamples without native reproduction remain non-proofs.
+Phase 2 lacks a released Trivet multi-block LLVM operational definition.
+The inspected LLVM dialect cannot express branches, phi nodes, or back edges.
+An existing theorem is not a prerequisite.
+Each report retains this source evidence in `phase-two-evidence.json`.
+This missing proof surface leaves issue 47 incomplete.
 
 ## Sources
 

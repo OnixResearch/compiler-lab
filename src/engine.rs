@@ -1,15 +1,16 @@
-use crate::case::{Case, MAX_LOOP_LIMIT};
+use crate::case::{Case, MAX_BUFFER_WORDS, MAX_LOOP_LIMIT, MAX_SWITCH_ARMS};
 use crate::evaluator::{Condition, Step};
 use crate::integer::Op;
 use anyhow::{Context, Result, anyhow, bail};
 use cranelift_codegen::data_value::DataValue;
 use cranelift_codegen::ir::condcodes::IntCC;
 use cranelift_codegen::ir::{
-    AbiParam, Function, InstBuilder, Signature, UserFuncName, Value, types,
+    AbiParam, ExtFuncData, ExternalName, Function, InstBuilder, MemFlagsData, Signature,
+    StackSlotData, StackSlotKind, UserExternalName, UserFuncName, Value, types,
 };
 use cranelift_codegen::isa::TargetFrontendConfig;
 use cranelift_codegen::settings::{self, Configurable};
-use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Switch};
 use cranelift_interpreter::environment::FunctionStore;
 use cranelift_interpreter::interpreter::{Interpreter, InterpreterState};
 use cranelift_interpreter::step::ControlFlow;
@@ -21,7 +22,7 @@ pub fn run(case: &Case, mode: &str) -> Result<Vec<u64>> {
     match mode {
         "interpreter" => interpret(case),
         "none" | "speed" | "speed_and_size" => {
-            Ok(NativeProgram::compile(case, mode)?.execute(&case.inputs))
+            Ok(NativeProgram::compile(case, mode)?.execute(case))
         }
         _ => bail!("unknown Cranelift mode {mode:?}"),
     }
@@ -40,6 +41,12 @@ pub(crate) fn build_function(case: &Case, config: TargetFrontendConfig) -> Resul
     signature
         .params
         .extend([AbiParam::new(types::I64), AbiParam::new(types::I64)]);
+    if case.buffers.is_some() {
+        signature.params.extend([
+            AbiParam::new(config.pointer_type()),
+            AbiParam::new(config.pointer_type()),
+        ]);
+    }
     signature.returns.push(AbiParam::new(types::I64));
     let mut function = Function::with_name_signature(UserFuncName::user(0, 0), signature);
     let mut context = FunctionBuilderContext::new();
@@ -50,6 +57,17 @@ pub(crate) fn build_function(case: &Case, config: TargetFrontendConfig) -> Resul
         builder.switch_to_block(entry);
         let mut x = builder.block_params(entry)[0];
         let y = builder.block_params(entry)[1];
+        if let Some(buffers) = &case.buffers
+            && buffers.output_len != 0
+        {
+            let output = builder.block_params(entry)[3];
+            let zero = builder.ins().iconst(types::I64, 0);
+            for index in 0..buffers.output_len {
+                builder
+                    .ins()
+                    .store(MemFlagsData::trusted(), zero, output, (index * 8) as i32);
+            }
+        }
         for step in &case.steps {
             match *step {
                 Step::Scalar { op, immediate } => {
@@ -87,6 +105,31 @@ pub(crate) fn build_function(case: &Case, config: TargetFrontendConfig) -> Resul
                     builder.switch_to_block(merge);
                     x = builder.block_params(merge)[0];
                 }
+                Step::Switch { ref cases, default } => {
+                    let merge = builder.create_block();
+                    let otherwise = builder.create_block();
+                    builder.append_block_param(merge, types::I64);
+                    let mut switch = Switch::new();
+                    let mut blocks = [None; MAX_SWITCH_ARMS];
+                    for (slot, &(label, _, _)) in blocks.iter_mut().zip(cases) {
+                        let block = builder.create_block();
+                        *slot = Some(block);
+                        switch.set_entry(u128::from(label), block);
+                    }
+                    switch.emit(&mut builder, x, otherwise);
+                    for (slot, &(_, op, immediate)) in blocks.iter().zip(cases) {
+                        builder.switch_to_block(slot.expect("Each switch arm has a block"));
+                        let rhs = operand(&mut builder, y, immediate);
+                        let value = emit_op(&mut builder, op, x, rhs);
+                        builder.ins().jump(merge, &[value.into()]);
+                    }
+                    builder.switch_to_block(otherwise);
+                    let rhs = operand(&mut builder, y, default.1);
+                    let value = emit_op(&mut builder, default.0, x, rhs);
+                    builder.ins().jump(merge, &[value.into()]);
+                    builder.switch_to_block(merge);
+                    x = builder.block_params(merge)[0];
+                }
                 Step::Loop {
                     limit,
                     op,
@@ -120,6 +163,21 @@ pub(crate) fn build_function(case: &Case, config: TargetFrontendConfig) -> Resul
                         .jump(header, &[next_x.into(), next_index.into()]);
                     builder.switch_to_block(exit);
                     x = builder.block_params(exit)[0];
+                }
+                Step::Load { index } => {
+                    let input = builder.block_params(entry)[2];
+                    x = builder.ins().load(
+                        types::I64,
+                        MemFlagsData::trusted(),
+                        input,
+                        (index * 8) as i32,
+                    );
+                }
+                Step::Store { index } => {
+                    let output = builder.block_params(entry)[3];
+                    builder
+                        .ins()
+                        .store(MemFlagsData::trusted(), x, output, (index * 8) as i32);
                 }
             }
         }
@@ -164,29 +222,111 @@ fn emit_op(builder: &mut FunctionBuilder<'_>, op: Op, x: Value, rhs: Value) -> V
 }
 
 fn interpret(case: &Case) -> Result<Vec<u64>> {
-    let function = build_function(case, frontend_config()?)?;
+    let config = frontend_config()?;
+    let function = build_function(case, config)?;
+    let wrapper = case
+        .buffers
+        .as_ref()
+        .map(|_| interpreter_wrapper(case, &function, config));
     let mut store = FunctionStore::default();
-    store.add("generated".to_owned(), &function);
+    store.add(function.name.to_string(), &function);
+    let entry = if let Some(wrapper) = &wrapper {
+        store.add(wrapper.name.to_string(), wrapper);
+        wrapper.name.to_string()
+    } else {
+        function.name.to_string()
+    };
     let state = InterpreterState::default().with_function_store(store);
-    // The bound includes every loop body and every input. Each body uses fewer than 16 instructions.
-    let fuel = (64 + case.steps.len() as u64 * (u64::from(MAX_LOOP_LIMIT) + 1) * 16)
+    // The bound includes every loop body, buffer access, and input.
+    let fuel = (128 + case.steps.len() as u64 * (u64::from(MAX_LOOP_LIMIT) + 1) * 16)
         * case.inputs.len() as u64;
     let mut interpreter = Interpreter::new(state).with_fuel(Some(fuel));
-    let mut results = Vec::with_capacity(case.inputs.len());
+    let mut results = Vec::with_capacity(case.output_word_count());
     for &[a, b] in &case.inputs {
         let arguments = [DataValue::I64(a as i64), DataValue::I64(b as i64)];
         let flow = interpreter
-            .call_by_name("generated", &arguments)
+            .call_by_name(&entry, &arguments)
             .map_err(|error| anyhow!("Cranelift interpreter error: {error:?}"))?;
         match flow {
-            ControlFlow::Return(values) => match values.as_slice() {
-                [DataValue::I64(value)] => results.push(*value as u64),
-                _ => bail!("interpreter returned values with an invalid signature: {values:?}"),
-            },
-            other => bail!("interpreter did not return: {other:?}"),
+            ControlFlow::Return(values) if values.len() == case.output_stride() => {
+                for value in values {
+                    match value {
+                        DataValue::I64(value) => results.push(value as u64),
+                        other => bail!("interpreter returned a non-i64 value: {other:?}"),
+                    }
+                }
+            }
+            other => bail!("interpreter did not return the declared words: {other:?}"),
         }
     }
     Ok(results)
+}
+
+fn interpreter_wrapper(
+    case: &Case,
+    generated: &Function,
+    config: TargetFrontendConfig,
+) -> Function {
+    let buffers = case
+        .buffers
+        .as_ref()
+        .expect("The wrapper needs buffer arguments");
+    let mut signature = Signature::new(config.default_call_conv);
+    signature
+        .params
+        .extend([AbiParam::new(types::I64), AbiParam::new(types::I64)]);
+    signature
+        .returns
+        .resize(case.output_stride(), AbiParam::new(types::I64));
+    let mut function = Function::with_name_signature(UserFuncName::user(0, 1), signature);
+    let mut context = FunctionBuilderContext::new();
+    let mut builder = FunctionBuilder::new(&mut function, &mut context);
+    let entry = builder.create_block();
+    builder.append_block_params_for_function_params(entry);
+    builder.switch_to_block(entry);
+    let a = builder.block_params(entry)[0];
+    let b = builder.block_params(entry)[1];
+    let slot = builder.create_sized_stack_slot(StackSlotData::new(
+        StackSlotKind::ExplicitSlot,
+        (MAX_BUFFER_WORDS * 16) as u32,
+        3,
+    ));
+    let input = builder.ins().stack_addr(config.pointer_type(), slot, 0);
+    let output =
+        builder
+            .ins()
+            .stack_addr(config.pointer_type(), slot, (MAX_BUFFER_WORDS * 8) as i32);
+    for (index, word) in buffers.input.iter().enumerate() {
+        let value = builder.ins().iconst(types::I64, *word as i64);
+        builder
+            .ins()
+            .store(MemFlagsData::trusted(), value, input, (index * 8) as i32);
+    }
+    let signature = builder.import_signature(generated.signature.clone());
+    let name = builder
+        .func
+        .declare_imported_user_function(UserExternalName::new(0, 0));
+    let function_ref = builder.import_function(ExtFuncData {
+        name: ExternalName::user(name),
+        signature,
+        colocated: false,
+        patchable: false,
+    });
+    let call = builder.ins().call(function_ref, &[a, b, input, output]);
+    let mut results = Vec::with_capacity(case.output_stride());
+    results.push(builder.inst_results(call)[0]);
+    for index in 0..buffers.output_len {
+        results.push(builder.ins().load(
+            types::I64,
+            MemFlagsData::trusted(),
+            output,
+            (index * 8) as i32,
+        ));
+    }
+    builder.ins().return_(&results);
+    builder.seal_all_blocks();
+    builder.finalize(config);
+    function
 }
 
 // This guard frees executable memory after the last call.
@@ -204,7 +344,16 @@ impl Drop for ExecutableMemory {
 /// A native function and the memory that contains its code.
 pub struct NativeProgram {
     memory: ExecutableMemory,
-    function: unsafe extern "C" fn(u64, u64) -> u64,
+    function: NativeFunction,
+}
+
+enum NativeFunction {
+    Scalar(unsafe extern "C" fn(u64, u64) -> u64),
+    Buffered {
+        function: unsafe extern "C" fn(u64, u64, *const u64, *mut u64) -> u64,
+        input_len: usize,
+        output_len: usize,
+    },
 }
 
 /// Exact function bytes after JIT finalization. This record is not a proof.
@@ -225,7 +374,7 @@ pub struct NativeArtifact {
 impl NativeProgram {
     /// Compile and finalize native code without an artifact copy.
     pub fn compile(case: &Case, optimization: &str) -> Result<Self> {
-        Ok(Self::compile_inner(case, optimization, false)?.0)
+        Ok(Self::compile_inner(case, optimization, false, false)?.0)
     }
 
     /// Compile native code and copy its final bytes.
@@ -236,7 +385,16 @@ impl NativeProgram {
         case: &Case,
         optimization: &str,
     ) -> Result<(Self, NativeArtifact)> {
-        let (program, artifact) = Self::compile_inner(case, optimization, true)?;
+        let (program, artifact) = Self::compile_inner(case, optimization, true, false)?;
+        Ok((program, artifact.context("The native artifact is absent")?))
+    }
+
+    /// Capture proof-compatible native bytes without BMI2 on x86-64.
+    pub fn compile_with_proof_artifact(
+        case: &Case,
+        optimization: &str,
+    ) -> Result<(Self, NativeArtifact)> {
+        let (program, artifact) = Self::compile_inner(case, optimization, true, true)?;
         Ok((program, artifact.context("The native artifact is absent")?))
     }
 
@@ -244,6 +402,7 @@ impl NativeProgram {
         case: &Case,
         optimization: &str,
         capture: bool,
+        proof_capture: bool,
     ) -> Result<(Self, Option<NativeArtifact>)> {
         if !matches!(optimization, "none" | "speed" | "speed_and_size") {
             bail!("unknown native optimization mode {optimization:?}");
@@ -253,9 +412,12 @@ impl NativeProgram {
         flags.set("enable_verifier", "true")?;
         flags.set("use_colocated_libcalls", "false")?;
         flags.set("is_pic", "false")?;
-        let isa = cranelift_native::builder()
-            .map_err(|error| anyhow!("unsupported native target: {error}"))?
-            .finish(settings::Flags::new(flags))?;
+        let mut builder = cranelift_native::builder()
+            .map_err(|error| anyhow!("unsupported native target: {error}"))?;
+        if proof_capture && cfg!(target_arch = "x86_64") {
+            builder.set("has_bmi2", "false")?;
+        }
+        let isa = builder.finish(settings::Flags::new(flags))?;
         let mut memory = ExecutableMemory(Some(JITModule::new(JITBuilder::with_isa(
             isa,
             default_libcall_names(),
@@ -295,23 +457,66 @@ impl NativeProgram {
                 .collect(),
             call_convention: context.func.signature.call_conv.to_string(),
         });
-        // SAFETY: The finalized host function has two i64 inputs and one i64
-        // result with the C ABI. i64 and u64 have the same ABI representation.
-        let function = unsafe {
-            std::mem::transmute::<*const u8, unsafe extern "C" fn(u64, u64) -> u64>(address)
+        let function = if let Some(buffers) = &case.buffers {
+            NativeFunction::Buffered {
+                // SAFETY: The validated CLIF signature has two words, two pointers,
+                // and one word result. The owner retains the executable memory.
+                function: unsafe {
+                    std::mem::transmute::<
+                        *const u8,
+                        unsafe extern "C" fn(u64, u64, *const u64, *mut u64) -> u64,
+                    >(address)
+                },
+                input_len: buffers.input.len(),
+                output_len: buffers.output_len,
+            }
+        } else {
+            // SAFETY: The validated scalar function uses the C ABI for two words
+            // and one word result. i64 and u64 use the same ABI representation.
+            NativeFunction::Scalar(unsafe {
+                std::mem::transmute::<*const u8, unsafe extern "C" fn(u64, u64) -> u64>(address)
+            })
         };
         Ok((Self { memory, function }, artifact))
     }
 
-    /// Execute inputs without compilation or an artifact copy.
-    pub fn execute(&self, inputs: &[[u64; 2]]) -> Vec<u64> {
-        // Retain the executable memory throughout every call.
+    /// Execute case inputs without compilation or an artifact copy.
+    /// The buffer shape must equal the compiled shape.
+    pub fn execute(&self, case: &Case) -> Vec<u64> {
         let _memory = &self.memory;
-        let mut results = Vec::with_capacity(inputs.len());
-        for &[a, b] in inputs {
-            // SAFETY: The compiler validates loop limits and the signature.
-            // The owner retains executable memory throughout every call.
-            results.push(unsafe { (self.function)(a, b) });
+        let mut results = Vec::with_capacity(case.output_word_count());
+        match self.function {
+            NativeFunction::Scalar(function) => {
+                assert!(
+                    case.buffers.is_none(),
+                    "The scalar function does not accept buffers"
+                );
+                for &[a, b] in &case.inputs {
+                    // SAFETY: The compiler validates the signature and loop bounds.
+                    results.push(unsafe { function(a, b) });
+                }
+            }
+            NativeFunction::Buffered {
+                function,
+                input_len,
+                output_len,
+            } => {
+                let buffers = case.buffers.as_ref().expect("The function needs buffers");
+                assert_eq!(
+                    (buffers.input.len(), buffers.output_len),
+                    (input_len, output_len),
+                    "The buffer shape differs from the compiled shape"
+                );
+                let mut output = [0u64; MAX_BUFFER_WORDS];
+                for &[a, b] in &case.inputs {
+                    // SAFETY: Distinct arrays supply the validated input and output lengths.
+                    // The generated function resets outputs before every instruction.
+                    results.push(unsafe {
+                        function(a, b, buffers.input.as_ptr(), output.as_mut_ptr())
+                    });
+                    results.extend_from_slice(&output[..output_len]);
+                }
+            }
         }
         results
     }
@@ -327,6 +532,8 @@ mod tests {
     #[test]
     fn branch_merges_and_loop_parameters_match_the_model() {
         let case = Case {
+            buffers: None,
+            contract: None,
             schema: SCHEMA,
             seed: 0,
             inputs: vec![
@@ -389,6 +596,8 @@ mod tests {
             Op::RotateLeft,
         ] {
             let case = Case {
+                buffers: None,
+                contract: None,
                 schema: SCHEMA,
                 seed: 0,
                 inputs: vec![
@@ -427,6 +636,20 @@ mod tests {
     }
 
     #[test]
+    fn switch_corpus_matches_each_execution_mode() {
+        for (name, case) in crate::switch::corpus() {
+            let expected = case.expected();
+            for mode in MODES {
+                assert_eq!(
+                    run(&case, mode).unwrap(),
+                    expected,
+                    "switch {name}, mode {mode}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn native_program_reuses_code_for_new_inputs() {
         let case = generate(7, 12);
         let inputs = [[0, 0], [u64::MAX, 63], [1 << 63, u64::MAX]];
@@ -434,10 +657,12 @@ mod tests {
         other_inputs.inputs = inputs.to_vec();
         for mode in ["none", "speed", "speed_and_size"] {
             let program = NativeProgram::compile(&case, mode).unwrap();
-            assert_eq!(program.execute(&case.inputs), case.expected());
-            assert_eq!(program.execute(&inputs), other_inputs.expected());
-            assert!(program.execute(&[]).is_empty());
-            assert_eq!(program.execute(&inputs), other_inputs.expected());
+            assert_eq!(program.execute(&case), case.expected());
+            assert_eq!(program.execute(&other_inputs), other_inputs.expected());
+            let mut empty = case.clone();
+            empty.inputs.clear();
+            assert!(program.execute(&empty).is_empty());
+            assert_eq!(program.execute(&other_inputs), other_inputs.expected());
         }
     }
 }

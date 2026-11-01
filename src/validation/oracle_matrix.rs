@@ -621,11 +621,35 @@ fn lean_verdict(
         Some(4) => "translation",
         _ => "error",
     };
+    if verdict == "pass" {
+        let relative = case
+            .strip_prefix(&session.root)
+            .context("The oracle case is outside the session")?;
+        let directory = format!("{}/kernel-recheck", relative.display());
+        let stem = Path::new(file)
+            .file_stem()
+            .and_then(|part| part.to_str())
+            .context("The oracle case has no file stem")?;
+        let recheck = super::lean_recheck::check_generated(session, root, case, stem, &directory)?;
+        if recheck["outcome"] != "accepted" {
+            let outcome = recheck["outcome"].as_str().unwrap_or("unavailable");
+            return Ok((
+                outcome.to_owned(),
+                Some(format!("Independent Lean replay reports {outcome}")),
+            ));
+        }
+    }
     let detail = (verdict != "pass").then(|| first_line(&output.stderr));
     Ok((verdict.to_owned(), detail))
 }
 
 fn classify(runtime: &str, verus: &str, lean: &str) -> (String, String) {
+    if lean == "checker-disagreement" {
+        return (
+            "checker-disagreement".to_owned(),
+            "checker-disagreement".to_owned(),
+        );
+    }
     if lean == "unsupported" || lean == "translation" {
         return ("unsupported".to_owned(), "unsupported".to_owned());
     }

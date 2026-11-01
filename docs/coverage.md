@@ -42,7 +42,7 @@ Each output directory must be new.
   --out runs/compiler-coverage
 ```
 
-The command uses `cargo llvm-cov run --dep-coverage cranelift-codegen`.
+The command uses `cargo llvm-cov run --dep-coverage cranelift-codegen,cranelift-frontend`.
 Worker processes execute the instrumented Cranelift compiler.
 The run retains raw LLVM coverage JSON, a compact summary, command evidence, and the campaign report.
 It removes its private `.build` directory after execution.
@@ -71,13 +71,13 @@ Failed cases never enter the corpus.
 
 One trial in each group of four uses a fresh generated case.
 When retained cases exist, other trials change them.
-Mutations affect integer operations, constants, branches, loops, inputs, and step order.
+Mutations affect integer operations, constants, branches, switches, loops, inputs, and step order.
 The campaign remains within the bounded integer case language.
 It does not accept arbitrary Rust or CLIF source.
 
 | Artifact | Purpose |
 | --- | --- |
-| `guided.json` | Schema 4 trial records, parentage, gains, acceptance results, costs, and storage state |
+| `guided.json` | Schema 5 trial records, parentage, gains, acceptance results, costs, and storage state |
 | `corpus/` | Successful replay bundles that add source entries |
 | `failures/` | Failed cases and supported automatic reductions under `reduced/` |
 | `region-entries.json` | Union of accepted source entries |
@@ -112,14 +112,32 @@ Other versions, MC/DC mappings, profile variants, uniform counters, offload coun
 The live reader does not replace every `llvm-cov` feature.
 
 Source filters use package-relative filenames.
-Compiler identities preserve the cranelift-codegen package version.
-The filter removes an optional dependency Git revision from that version because LLVM paths use the package directory.
-Cache reuse rejects a mapping with a different filter.
+The target set includes all `cranelift-codegen` files and the `cranelift-frontend` switch source.
+Compiler identities preserve both package versions.
+
+The filter removes optional dependency Git revisions because LLVM paths use package directories.
+Cache reuse rejects a mapping with a different source filter.
 LLVM parity checks use the same coordinate convention and compare complete entry sets.
 
 Retained cases include `feedback.bin`, which binds the bitset to the mapping cache.
 Coverage coordinates can change across compiler versions.
 Do not compare entry counts across versions as a correctness or performance score.
+
+Map and hit files use format 04.
+Version 03 files receive rejection because they omit the frontend target.
+The shared build-cache key also includes both coverage packages and the selected source set.
+
+Seed 48 with size 8 starts with a dense switch.
+This command exercises frontend `Switch` and the host's native jump-table emission:
+
+```sh
+./target/debug/compiler-lab guided \
+  --seed 48 --size 8 --cases 1 --timeout-ms 60000 \
+  --max-storage-mib 16384 --out runs/switch-guided
+```
+
+Inspect `region-entries.json` for frontend `src/switch.rs` and the host's native table-emission regions.
+The [shape corpus](../src/switch.rs) also covers sparse labels, word boundaries, and repeated targets.
 
 ## Reuse instrumented builds
 

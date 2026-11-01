@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""Exercise retained external assembly through a real security boundary."""
+import argparse
+import hashlib
+import json
+import pathlib
+import shutil
+import subprocess
+
+def memory_bound_control(root, role, prototype, proofs_root, template):
+    artifact = json.loads((root / "native-artifact.json").read_text())
+    bundle = json.loads((prototype / "bundle.json").read_text())
+    prototype_identity = json.loads((prototype / "proof-identity.json").read_text())["identity"]
+    case = json.loads((root / "case.json").read_text())
+    data = (root / "final.bin").read_bytes()
+    if list(data) != artifact["bytes"] or case != bundle["case"]:
+        raise RuntimeError("The memory control differs from its captured bytes or case")
+    source = (prototype / "certificate.ml").read_text()
+    prefix, separator, _ = source.partition("let lab_generic_theorem = prove(")
+    if not separator:
+        raise RuntimeError("The canonical proof prefix is absent")
+    before, separator, definition = prefix.partition("let lab_mc =")
+    if not separator:
+        raise RuntimeError("The captured code definition is absent")
+    _, separator, after = definition.partition(";;")
+    if not separator:
+        raise RuntimeError("The captured code definition is incomplete")
+    words = ";".join(f"word {value}" for value in data)
+    prefix = before + f"let lab_mc = new_definition `lab_mc:byte list = [{words}]`;;" + after
+    prefix = prefix.replace(f"(word pc,{len(bundle['artifact']['bytes'])})",
+                            f"(word pc,{len(data)})")
+    prefix = prefix.replace(str(bundle["artifact"]["code_address"]), str(artifact["code_address"]))
+    old_digest = hashlib.sha256(bytes(bundle["artifact"]["bytes"])).hexdigest()
+    digest = hashlib.sha256(data).hexdigest()
+    prefix = prefix.replace(old_digest, digest)
+    suffix = template.read_text()
+    for marker, value in {
+        "@@ADDRESS@@": str(artifact["code_address"]), "@@SIZE@@": str(len(data)),
+        "@@WRITE@@": str(role == "write").lower(), "@@ROLE@@": role,
+    }.items():
+        suffix = suffix.replace(marker, value)
+    identity = hashlib.sha256((prefix + suffix).encode()).hexdigest()
+    prefix = prefix.replace(prototype_identity, identity)
+    destination = root / "memory-bound"
+    destination.mkdir()
+    certificate = destination / "certificate.ml"
+    certificate.write_text(prefix + suffix)
+    shutil.copyfile(prototype / "lab_eval.ml", destination / "lab_eval.ml")
+    (destination / "artifact.bin").write_bytes(data)
+    (destination / "case.json").write_text(json.dumps(case, indent=2) + "\n")
+    setup = json.loads((proofs_root / "setup.json").read_text())
+    checker = pathlib.Path(setup["checker"]).resolve()
+    if checker != pathlib.Path(bundle["checker_identity"]["checker_root"]).resolve():
+        raise RuntimeError("The memory control uses a different checker from its proof prefix")
+    kernel = checker / "bin/kernel"
+    command = [str(kernel), str(certificate.resolve())]
+    with (destination / "kernel.stdout").open("wb") as stdout:
+        with (destination / "kernel.stderr").open("wb") as stderr:
+            process = subprocess.run(command, stdout=stdout, stderr=stderr, timeout=1800)
+    output = (destination / "kernel.stdout").read_text()
+    rejected = (process.returncode == 0
+                and f"COMPILER_LAB_MEMORY_BOUND_REJECT:{role}" in output.splitlines())
+    result = {
+        "schema": 1, "kind": "kernel_memory_bound_counterexample",
+        "outcome": "rejected" if rejected else "unverified", "rejected": rejected,
+        "command": command, "exit_code": process.returncode, "role": role,
+        "artifact_sha256": digest, "code_address": artifact["code_address"],
+        "certificate_sha256": hashlib.sha256(certificate.read_bytes()).hexdigest(),
+        "semantics_sha256": hashlib.sha256((destination / "lab_eval.ml").read_bytes()).hexdigest(),
+        "prototype_identity": prototype_identity, "proof_identity": identity,
+        "checker_identity": bundle["checker_identity"],
+        "access_output_bytes": 8, "execution_output_bytes": 16 if role == "write" else 8,
+        "scope": "All scalar arguments for the fixed buffer state and witness addresses",
+        "claim": "The exact artifact returns correct values but violates the original access bound",
+    }
+    (destination / "report.json").write_text(json.dumps(result, indent=2) + "\n")
+    if not rejected:
+        raise RuntimeError(f"The pinned kernel did not prove the {role} access violation")
+    return result
+
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", type=pathlib.Path, required=True)
+    parser.add_argument("--out", type=pathlib.Path, required=True)
+    parser.add_argument("--proofs-root", type=pathlib.Path)
+    parser.add_argument("--isolation", choices=["darwin", "apple-container"], default="darwin")
+    parser.add_argument("--assembler", default="clang")
+    parser.add_argument("--image", default="probe:x")
+    args = parser.parse_args()
+    root = args.out.resolve()
+    root.mkdir(parents=True, exist_ok=False)
+    binary = str(args.binary.resolve())
+    fixtures = pathlib.Path(__file__).resolve().parents[1] / "src/native_candidate/fixtures"
+    results = []
+
+    def invoke(name, expected, extra, timeout_ms=30000):
+        command = [binary, "native-candidate", "--out", str(root / name),
+                   "--isolation", args.isolation, "--assembler", args.assembler,
+                   "--image", args.image, "--timeout-ms", str(timeout_ms),
+                   "--min-free-mib", "0"] + extra
+        completed = subprocess.run(command, check=False, text=True, capture_output=True)
+        report_path = root / name / "report.json"
+        if not report_path.is_file():
+            raise RuntimeError(f"{name}: report absent: {completed.stdout} {completed.stderr}")
+        report = json.loads(report_path.read_text())
+        results.append({"name": name, "command": command, "exit_code": completed.returncode,
+                        "outcome": report.get("outcome"), "expected": expected})
+        if report.get("outcome") != expected:
+            raise RuntimeError(f"{name}: expected {expected}, got {report.get('outcome')}: {report.get('detail')}")
+        if (completed.returncode == 0) != (expected == "pass"):
+            raise RuntimeError(f"{name}: exit code differs from its report")
+        return report
+
+    def candidate(case, assembly):
+        return ["--case", str(fixtures / f"{case}.json"), "--assembly", str(fixtures / f"{assembly}.s")]
+
+    proof_args = ["--proofs-root", str(args.proofs_root.resolve())] if args.proofs_root else []
+    scalar = invoke("scalar", "pass", candidate("scalar", "scalar") + proof_args,
+                    timeout_ms=1800000 if proof_args else 30000)
+    if proof_args:
+        proof = scalar["proof"]
+        if proof.get("outcome") != "pass" or proof.get("kernel_runs", 0) < 2:
+            raise RuntimeError("The scalar artifact lacks two fresh kernel runs")
+        if not proof.get("controls") or not all(control.get("rejected") for control in proof["controls"]):
+            raise RuntimeError("A scalar artifact proof control did not reject")
+        proof_fixtures = fixtures.parents[1] / "validation/assembly_proof"
+        output_read = invoke("buffers-output-read", "unproved", [
+            "--case", str(proof_fixtures / "buffers.json"),
+            "--assembly", str(proof_fixtures / "memory-controls/read-output.s"),
+        ] + proof_args, timeout_ms=1800000)
+        if output_read.get("agreement") is not True:
+            raise RuntimeError("The output-buffer read did not preserve the selected values")
+        read_proof = output_read.get("proof", {})
+        if read_proof.get("outcome") != "unverified" or read_proof.get("kernel_runs", 0) < 1:
+            raise RuntimeError("The output-buffer read lacks an evaluated non-proof result")
+        prototype = root / "buffers-output-read/external-proof"
+        for role, assembly in [("read", "read-outside-input"), ("write", "write-outside-output")]:
+            name = f"buffers-outside-{role}"
+            invoke(name, "crash", ["--case", str(proof_fixtures / "buffers.json"),
+                                  "--assembly", str(proof_fixtures / f"memory-controls/{assembly}.s")])
+            control = memory_bound_control(root / name, role, prototype,
+                                           args.proofs_root.resolve(),
+                                           proof_fixtures / "memory-controls/counterexample.ml")
+            results.append({"name": f"memory-bound-{role}", **control})
+    invoke("branch", "pass", candidate("branch", "branch"))
+    invoke("loop", "pass", candidate("loop", "loop"))
+    invoke("switch", "pass", candidate("switch", "switch"))
+    invoke("switch-wrong-result", "mismatch", candidate("switch", "wrong-result"))
+    buffered = invoke("buffers", "pass", candidate("buffers", "buffers"))
+    if buffered.get("output_stride") != 4 or len(buffered.get("observations", [])) != 16:
+        raise RuntimeError("The buffer run did not retain all flattened observations")
+    invoke("buffers-other-values", "pass", candidate("buffers-other-values", "buffers"))
+    buffer_wrong = invoke("buffers-wrong-output", "mismatch", candidate("buffers", "buffers-wrong-output"))
+    differing = buffer_wrong.get("comparisons", [])[-1]
+    if differing["expected"] != differing["actual"] or differing["expected_output"] == differing["actual_output"]:
+        raise RuntimeError("The buffer control did not isolate an output-word mismatch")
+    invoke("buffers-abi", "abi_failure", candidate("buffers", "buffers-abi"))
+    invoke("buffers-input-write", "crash", candidate("buffers", "buffers-input-write"))
+    invoke("buffers-output-oob", "crash", candidate("buffers", "buffers-output-oob"))
+    invoke("buffers-replay", "pass", ["--replay", str(root / "buffers")])
+    wrong = invoke("wrong-result", "mismatch", candidate("scalar", "wrong-result"))
+    if not any(not item["equal"] for item in wrong.get("comparisons", [])):
+        raise RuntimeError("The wrong-result report omitted the exact mismatch")
+    invoke("malformed", "malformed_assembly", candidate("scalar", "malformed"))
+    invoke("abi", "abi_failure", candidate("scalar", "abi"))
+    invoke("relocation", "unsupported_relocation", candidate("scalar", "relocation"))
+    timeout = invoke("timeout", "timeout", candidate("scalar", "timeout"), timeout_ms=5000)
+    if timeout.get("execution", {}).get("status") != "timeout":
+        raise RuntimeError("The timeout control did not reach native execution")
+    unavailable = candidate("scalar", "scalar") + ["--isolation", "unavailable"]
+    command = [binary, "native-candidate", "--out", str(root / "unavailable-isolation"),
+               "--min-free-mib", "0"] + unavailable
+    completed = subprocess.run(command, check=False, text=True, capture_output=True)
+    unavailable_report = json.loads((root / "unavailable-isolation/report.json").read_text())
+    if completed.returncode == 0 or unavailable_report["outcome"] != "isolation_unavailable":
+        raise RuntimeError("Unavailable isolation did not fail")
+    results.append({"name": "unavailable-isolation", "command": command,
+                    "exit_code": completed.returncode, "outcome": unavailable_report["outcome"]})
+    invoke("replay", "pass", ["--replay", str(root / "scalar")] + proof_args,
+           timeout_ms=1800000 if proof_args else 30000)
+    for mutation in ["bytes", "specification", "claim", "incomplete"]:
+        stale = root / f"stale-{mutation}-input"
+        stale.mkdir()
+        for filename in ["candidate.s", "case.json", "retained.json", "final.bin"]:
+            shutil.copyfile(root / "scalar" / filename, stale / filename)
+        if mutation == "bytes":
+            data = bytearray((stale / "final.bin").read_bytes())
+            data[0] ^= 1
+            (stale / "final.bin").write_bytes(data)
+        elif mutation == "specification":
+            case = json.loads((stale / "case.json").read_text())
+            case["steps"][0]["immediate"] ^= 1
+            (stale / "case.json").write_text(json.dumps(case))
+        elif mutation == "claim":
+            retained = json.loads((stale / "retained.json").read_text())
+            retained["profile"] = "changed-claim"
+            (stale / "retained.json").write_text(json.dumps(retained))
+        else:
+            (stale / "final.bin").unlink()
+        invoke(f"stale-{mutation}", "replay_identity_mismatch", ["--replay", str(stale)] + proof_args)
+    corpus_command = [binary, "dataset", "--out", str(root / "corpus"), "--min-free-mib", "0",
+                      "--case", str(fixtures / "scalar.json"),
+                      "--case", str(fixtures / "buffers.json"),
+                      "--case", str(fixtures / "buffers-other-values.json")]
+    corpus_process = subprocess.run(corpus_command, check=False, text=True, capture_output=True)
+    corpus_report = json.loads((root / "corpus/report.json").read_text())
+    if corpus_process.returncode != 0 or corpus_report.get("outcome") != "pass":
+        raise RuntimeError("The real buffer teacher export did not pass")
+    if len(corpus_report["records"]) != 2:
+        raise RuntimeError("The corpus did not merge semantically equal buffer variants")
+    for entry in corpus_report["records"]:
+        record_path = root / "corpus" / entry["record"]
+        record = json.loads(record_path.read_text())
+        if "buffers" not in record["prompt"]["specification"]:
+            continue
+        checker = json.loads((record_path.parent / "checker.json").read_text())
+        if len(checker) != 2 or any(item["expected"] != item["teacher_actual"] for item in checker):
+            raise RuntimeError("The merged buffer variants lack independent checker agreement")
+        if "input" in record["prompt"]["specification"]["buffers"]:
+            raise RuntimeError("The compilation prompt contains buffer input values")
+    results.append({"name": "buffer-corpus", "command": corpus_command,
+                    "exit_code": corpus_process.returncode, "outcome": corpus_report["outcome"]})
+    (root / "smoke-results.json").write_text(json.dumps({"schema": 1, "results": results,
+        "fresh_proof_exercised": bool(proof_args)}, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

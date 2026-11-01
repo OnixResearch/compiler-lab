@@ -1,25 +1,25 @@
 //! A finite projection of any deterministic instruction transition.
 //!
-//! Concrete scalar, branch, and loop proofs justify this abstraction.
+//! Concrete scalar, branch, loop, and switch proofs justify this abstraction.
 //! Four runtime transitions and four reference transitions need at most eight distinct argument tuples.
+//! Both executions borrow the same immutable instruction array.
+//! Its addresses identify instructions without copies of switch arms.
+//! Distinct addresses can receive independent results, even when their instruction values match.
+//! This broader model includes every deterministic function of instruction content and scalar inputs.
 
 use crate::evaluator::Step;
-use crate::integer::Op;
 
 const CAPACITY: usize = 8;
 
 struct Entry {
-    instruction: Step,
+    instruction: *const Step,
     x: u64,
     y: u64,
     result: u64,
 }
 
 const EMPTY: Entry = Entry {
-    instruction: Step::Scalar {
-        op: Op::Add,
-        immediate: 0,
-    },
+    instruction: std::ptr::null(),
     x: 0,
     y: 0,
     result: 0,
@@ -46,7 +46,10 @@ pub fn step(instruction: &Step, x: u64, y: u64) -> u64 {
                 $(
                     if length > $index {
                         let entry = &(*cache).entries[$index];
-                        if entry.instruction == *instruction && entry.x == x && entry.y == y {
+                        if entry.instruction == instruction as *const Step
+                            && entry.x == x
+                            && entry.y == y
+                        {
                             return entry.result;
                         }
                     }
@@ -60,7 +63,7 @@ pub fn step(instruction: &Step, x: u64, y: u64) -> u64 {
         );
         let result = kani::any();
         (*cache).entries[length] = Entry {
-            instruction: instruction.clone(),
+            instruction,
             x,
             y,
             result,

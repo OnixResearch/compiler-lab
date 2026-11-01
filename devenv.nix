@@ -40,11 +40,11 @@ in
 
   tasks."lab:smoke" = {
     # <!-- ste-disable-next-line semicolon -->
-    description = "Compare all six compiler lanes.";
+    description = "Compare Rust, C, C++, and Zig.";
     exec = ''
       set -euo pipefail
       ${environment.shellHook}
-      cargo run --locked -- run --lane all --cases 4 --timeout-ms 120000
+      cargo run --locked -- run --lane native --cases 4 --timeout-ms 120000
     '';
   };
 
@@ -53,6 +53,6 @@ in
     ${environment.shellHook}
     cargo test --locked
     bash nix/protocols.sh
-    cargo run --locked -- run --lane all --cases 4 --timeout-ms 120000
+    cargo run --locked -- run --lane native --cases 4 --timeout-ms 120000
   '';
 }

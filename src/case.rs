@@ -8,6 +8,15 @@ pub const SCHEMA: u32 = 1;
 pub const MAX_STEPS: usize = 256;
 pub const MAX_INPUTS: usize = 128;
 pub const MAX_LOOP_LIMIT: u32 = 32;
+pub const MAX_SWITCH_ARMS: usize = 32;
+pub const MAX_BUFFER_WORDS: usize = 16;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Buffers {
+    pub input: Vec<u64>,
+    pub output_len: usize,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -16,6 +25,10 @@ pub struct Case {
     pub seed: u64,
     pub inputs: Vec<[u64; 2]>,
     pub steps: Vec<Step>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub buffers: Option<Buffers>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contract: Option<crate::case_contract::Contract>,
 }
 
 impl Case {
@@ -33,12 +46,45 @@ impl Case {
             self.steps.len() <= MAX_STEPS,
             "case exceeds {MAX_STEPS} steps"
         );
+        if let Some(buffers) = &self.buffers {
+            ensure!(
+                buffers.input.len() <= MAX_BUFFER_WORDS && buffers.output_len <= MAX_BUFFER_WORDS,
+                "Buffer lengths exceed {MAX_BUFFER_WORDS} words"
+            );
+        }
         for (index, step) in self.steps.iter().enumerate() {
             if let Step::Loop { limit, .. } = step {
                 ensure!(
                     *limit <= MAX_LOOP_LIMIT,
                     "loop {index} exceeds {MAX_LOOP_LIMIT} iterations"
                 );
+            }
+            match *step {
+                Step::Switch { ref cases, .. } => {
+                    ensure!(
+                        cases.len() <= MAX_SWITCH_ARMS,
+                        "Switch {index} exceeds {MAX_SWITCH_ARMS} arms"
+                    );
+                    for (arm, (value, ..)) in cases.iter().enumerate() {
+                        ensure!(
+                            cases[..arm].iter().all(|(earlier, ..)| earlier != value),
+                            "Switch {index} repeats label {value}"
+                        );
+                    }
+                }
+                Step::Load { index } => ensure!(
+                    self.buffers
+                        .as_ref()
+                        .is_some_and(|buffers| index < buffers.input.len()),
+                    "Load {index} exceeds the input buffer"
+                ),
+                Step::Store { index } => ensure!(
+                    self.buffers
+                        .as_ref()
+                        .is_some_and(|buffers| index < buffers.output_len),
+                    "Store {index} exceeds the output buffer"
+                ),
+                _ => {}
             }
         }
         Ok(())
@@ -47,25 +93,62 @@ impl Case {
     /// The caller must supply a valid case.
     pub fn expected(&self) -> Vec<u64> {
         self.validate().expect("model needs a valid case");
-        self.inputs
-            .iter()
-            .map(|&[a, b]| evaluate(&self.steps, a, b))
-            .collect()
+        let mut values = Vec::with_capacity(self.output_word_count());
+        let mut output = [0u64; MAX_BUFFER_WORDS];
+        for &[a, b] in &self.inputs {
+            if let Some(buffers) = &self.buffers {
+                let output = &mut output[..buffers.output_len];
+                values.push(crate::evaluator::evaluate_with_buffers(
+                    &self.steps,
+                    a,
+                    b,
+                    &buffers.input,
+                    output,
+                ));
+                values.extend_from_slice(output);
+            } else {
+                values.push(evaluate(&self.steps, a, b));
+            }
+        }
+        values
     }
 
+    pub fn output_stride(&self) -> usize {
+        1 + self
+            .buffers
+            .as_ref()
+            .map_or(0, |buffers| buffers.output_len)
+    }
+
+    pub fn output_word_count(&self) -> usize {
+        self.inputs.len() * self.output_stride()
+    }
     /// The caller must supply a valid case.
     pub fn to_rust(&self) -> String {
-        self.validate().expect("Rust source needs a valid case");
-        let mut source =
-            String::from("#[inline(never)]\nfn generated(mut x: u64, y: u64) -> u64 {\n");
-        self.append_rust_steps(&mut source);
-        source.push_str(
-            "    x ^ y.rotate_left(17)\n}\n\nfn main() {\n    let inputs: &[[u64; 2]] = &[\n",
-        );
+        let mut source = self.to_rust_probe("generated");
+        source.push_str("\nfn main() {\n    let inputs: &[[u64; 2]] = &[\n");
         for [a, b] in &self.inputs {
             writeln!(source, "        [{a}u64, {b}u64],").unwrap();
         }
-        source.push_str("    ];\n    for &[a, b] in inputs {\n        println!(\"{}\", generated(std::hint::black_box(a), std::hint::black_box(b)));\n    }\n}\n");
+        source.push_str("    ];\n");
+        if let Some(buffers) = &self.buffers {
+            writeln!(
+                source,
+                "    let input: [u64; {}] = {:?};",
+                buffers.input.len(),
+                buffers.input
+            )
+            .unwrap();
+            writeln!(
+                source,
+                "    let mut output = [0u64; {}];",
+                buffers.output_len
+            )
+            .unwrap();
+            source.push_str("    for &[a, b] in inputs {\n        let value = unsafe { generated(std::hint::black_box(a), std::hint::black_box(b), input.as_ptr(), output.as_mut_ptr()) };\n        println!(\"{value}\");\n        for word in output { println!(\"{word}\"); }\n    }\n}\n");
+        } else {
+            source.push_str("    for &[a, b] in inputs {\n        println!(\"{}\", generated(std::hint::black_box(a), std::hint::black_box(b)));\n    }\n}\n");
+        }
         source
     }
 
@@ -81,8 +164,13 @@ impl Case {
                     .all(|character| character.is_ascii_alphanumeric() || character == '_'),
             "Rust probe entry needs an identifier"
         );
+        let (safety, parameters) = if self.buffers.is_some() {
+            ("unsafe ", ", input: *const u64, output: *mut u64")
+        } else {
+            ("", "")
+        };
         let mut source = format!(
-            "#[inline(never)]\npub extern \"C\" fn {entry}(mut x: u64, y: u64) -> u64 {{\n"
+            "#[inline(never)]\npub {safety}extern \"C\" fn {entry}(mut x: u64, y: u64{parameters}) -> u64 {{\n"
         );
         self.append_rust_steps(&mut source);
         source.push_str("    x ^ y.rotate_left(17)\n}\n");
@@ -90,6 +178,11 @@ impl Case {
     }
 
     fn append_rust_steps(&self, source: &mut String) {
+        if let Some(buffers) = &self.buffers {
+            for index in 0..buffers.output_len {
+                writeln!(source, "    unsafe {{ *output.add({index}) = 0; }}").unwrap();
+            }
+        }
         for step in &self.steps {
             match *step {
                 Step::Scalar { op, immediate } => {
@@ -121,6 +214,23 @@ impl Case {
                     )
                     .unwrap();
                 }
+                Step::Switch { ref cases, default } => {
+                    source.push_str("    x = match x {\n");
+                    for &(label, op, immediate) in cases {
+                        writeln!(
+                            source,
+                            "        {label}u64 => {},",
+                            rust_op(op, "x", &format!("y ^ {immediate}u64"))
+                        )
+                        .unwrap();
+                    }
+                    writeln!(
+                        source,
+                        "        _ => {},\n    }};",
+                        rust_op(default.0, "x", &format!("y ^ {}u64", default.1))
+                    )
+                    .unwrap();
+                }
                 Step::Loop {
                     limit,
                     op,
@@ -140,6 +250,12 @@ impl Case {
                     .unwrap();
                     source.push_str("    }\n");
                 }
+                Step::Load { index } => {
+                    writeln!(source, "    x = unsafe {{ *input.add({index}) }};").unwrap();
+                }
+                Step::Store { index } => {
+                    writeln!(source, "    unsafe {{ *output.add({index}) = x; }}").unwrap();
+                }
             }
         }
     }
@@ -151,17 +267,54 @@ impl Case {
 
     /// The caller must supply a valid case.
     pub fn to_c(&self) -> String {
-        self.validate().expect("C source needs a valid case");
+        self.to_c_family()
+    }
+
+    /// The C emitter is also valid C++ source.
+    ///
+    /// The caller must supply a valid case.
+    pub fn to_cpp(&self) -> String {
+        self.to_c_family()
+    }
+
+    fn to_c_family(&self) -> String {
+        self.validate().expect("C-family source needs a valid case");
         let mut source = String::from(
-            "#include <inttypes.h>\n#include <stdint.h>\n#include <stdio.h>\n\nstatic uint64_t rotl64(uint64_t value, uint32_t shift) {\n    return (value << shift) | (value >> ((64u - shift) & 63u));\n}\n\nstatic uint64_t generated(uint64_t x, uint64_t y) {\n",
+            "#include <inttypes.h>\n#include <stdint.h>\n#include <stdio.h>\n\n\
+static uint64_t rotl64(uint64_t value, uint32_t shift) {\n\
+    uint32_t amount = shift & 63u;\n\
+    if (amount == 0u) return value;\n\
+    return (value << amount) | (value >> (64u - amount));\n\
+}\n\n\
+static uint64_t arithmetic_right_shift64(uint64_t value, uint32_t shift) {\n\
+    uint32_t amount = shift & 63u;\n\
+    if (amount == 0u) return value;\n\
+    uint64_t result = value >> amount;\n\
+    if ((value >> 63u) != 0u) result |= UINT64_MAX << (64u - amount);\n\
+    return result;\n\
+}\n\n\
+static int signed_less64(uint64_t left, uint64_t right) {\n\
+    const uint64_t sign_bit = UINT64_C(1) << 63;\n\
+    return (left ^ sign_bit) < (right ^ sign_bit);\n\
+}\n\n",
         );
+        source.push_str("static uint64_t generated(uint64_t x, uint64_t y");
+        if let Some(buffers) = &self.buffers {
+            source.push_str(", const uint64_t *input, uint64_t *output");
+            source.push_str(") {\n");
+            for index in 0..buffers.output_len {
+                writeln!(source, "    output[{index}] = UINT64_C(0);").unwrap();
+            }
+        } else {
+            source.push_str(") {\n");
+        }
         for step in &self.steps {
             match *step {
                 Step::Scalar { op, immediate } => {
                     writeln!(
                         source,
                         "    x = {};",
-                        c_op(op, "x", &format!("y ^ {}u", immediate))
+                        c_op(op, "x", &format!("y ^ UINT64_C({immediate})"))
                     )
                     .unwrap();
                 }
@@ -172,12 +325,12 @@ impl Case {
                     else_op,
                     immediate,
                 } => {
-                    let rhs = format!("y ^ {}u", immediate);
+                    let rhs = format!("y ^ UINT64_C({immediate})");
                     let comparison = match condition {
-                        Condition::Equal => format!("x == (y ^ {}u)", pivot),
-                        Condition::UnsignedLess => format!("x < (y ^ {}u)", pivot),
+                        Condition::Equal => format!("x == (y ^ UINT64_C({pivot}))"),
+                        Condition::UnsignedLess => format!("x < (y ^ UINT64_C({pivot}))"),
                         Condition::SignedLess => {
-                            format!("((int64_t)x) < ((int64_t)(y ^ {}u))", pivot)
+                            format!("signed_less64(x, y ^ UINT64_C({pivot}))")
                         }
                     };
                     writeln!(
@@ -188,6 +341,23 @@ impl Case {
                     )
                     .unwrap();
                 }
+                Step::Switch { ref cases, default } => {
+                    source.push_str("    switch (x) {\n");
+                    for &(label, op, immediate) in cases {
+                        writeln!(
+                            source,
+                            "    case UINT64_C({label}): x = {}; break;",
+                            c_op(op, "x", &format!("y ^ UINT64_C({immediate})"))
+                        )
+                        .unwrap();
+                    }
+                    writeln!(
+                        source,
+                        "    default: x = {}; break;\n    }}",
+                        c_op(default.0, "x", &format!("y ^ UINT64_C({})", default.1))
+                    )
+                    .unwrap();
+                }
                 Step::Loop {
                     limit,
                     op,
@@ -195,27 +365,120 @@ impl Case {
                 } => {
                     writeln!(
                         source,
-                        "    for (uint64_t index = 0; index < (y % {}u); ++index) {{",
+                        "    for (uint64_t index = 0; index < (y % UINT64_C({})); ++index) {{",
                         u64::from(limit) + 1
                     )
                     .unwrap();
                     writeln!(
                         source,
                         "        x = {};",
-                        c_op(op, "x", &format!("y ^ {}u ^ index", immediate))
+                        c_op(op, "x", &format!("y ^ UINT64_C({immediate}) ^ index"))
                     )
                     .unwrap();
                     source.push_str("    }\n");
                 }
+                Step::Load { index } => {
+                    writeln!(source, "    x = input[{index}];").unwrap();
+                }
+                Step::Store { index } => {
+                    writeln!(source, "    output[{index}] = x;").unwrap();
+                }
             }
         }
         source.push_str("    return x ^ rotl64(y, 17);\n}\n\nint main(void) {\n");
-        writeln!(source, "    const uint64_t inputs[][2] = {{").unwrap();
+        source.push_str("    const uint64_t inputs[][2] = {\n");
         for [a, b] in &self.inputs {
-            writeln!(source, "        {{{a}u, {b}u}},").unwrap();
+            writeln!(source, "        {{UINT64_C({a}), UINT64_C({b})}},").unwrap();
         }
-        source.push_str("    };\n    for (size_t index = 0; index < sizeof(inputs) / sizeof(inputs[0]); ++index) {\n        printf(\"%\" PRIu64 \"\\n\", generated(inputs[index][0], inputs[index][1]));\n    }\n    return 0;\n}\n");
+        source.push_str("    };\n");
+        if let Some(buffers) = &self.buffers {
+            write!(
+                source,
+                "    const uint64_t input[{}] = {{",
+                buffers.input.len().max(1)
+            )
+            .unwrap();
+            for value in &buffers.input {
+                write!(source, "UINT64_C({value}),").unwrap();
+            }
+            if buffers.input.is_empty() {
+                source.push('0');
+            }
+            source.push_str("};\n");
+            writeln!(
+                source,
+                "    uint64_t output[{}];",
+                buffers.output_len.max(1)
+            )
+            .unwrap();
+            source.push_str("    for (size_t index = 0; index < sizeof(inputs) / sizeof(inputs[0]); ++index) {\n        printf(\"%\" PRIu64 \"\\n\", generated(inputs[index][0], inputs[index][1], input, output));\n");
+            for index in 0..buffers.output_len {
+                writeln!(
+                    source,
+                    "        printf(\"%\" PRIu64 \"\\n\", output[{index}]);"
+                )
+                .unwrap();
+            }
+        } else {
+            source.push_str("    for (size_t index = 0; index < sizeof(inputs) / sizeof(inputs[0]); ++index) {\n        printf(\"%\" PRIu64 \"\\n\", generated(inputs[index][0], inputs[index][1]));\n");
+        }
+        source.push_str("    }\n    return 0;\n}\n");
         source
+    }
+
+    /// The caller must supply a valid case.
+    pub fn to_swift(&self) -> String {
+        crate::swift::source(self)
+    }
+
+    /// The caller must supply a valid case.
+    pub fn to_go(&self) -> String {
+        crate::go::source(self)
+    }
+
+    /// The caller must supply a valid case.
+    pub fn to_java(&self) -> String {
+        crate::java::source(self)
+    }
+
+    /// The caller must supply a valid case.
+    pub fn to_zig(&self) -> String {
+        crate::zig::source(self)
+    }
+
+    /// The caller must supply a valid case.
+    pub fn to_ocaml(&self) -> String {
+        crate::ocaml::source(self)
+    }
+
+    /// The caller must supply a valid case.
+    pub fn to_haskell(&self) -> String {
+        crate::haskell::source(self)
+    }
+
+    /// The caller must supply a valid case.
+    pub fn to_javascript(&self) -> String {
+        crate::javascript::source(self)
+    }
+
+    /// The caller must supply a valid case.
+    pub fn to_bend(&self) -> String {
+        crate::bend::source(self)
+    }
+
+    /// The caller must supply a valid case.
+    pub fn to_rocq(&self) -> String {
+        crate::rocq::source(self)
+    }
+
+    /// The caller must supply a valid case.
+    pub fn to_fstar(&self) -> String {
+        crate::fstar::source(self)
+    }
+
+    /// The caller must supply a valid case.
+    pub fn to_lean(&self) -> String {
+        crate::lean::source(self)
     }
 }
 
@@ -229,7 +492,9 @@ fn c_op(op: Op, x: &str, rhs: &str) -> String {
         Op::Or => format!("{x} | ({rhs})"),
         Op::Shl => format!("{x} << (({rhs}) & 63u)"),
         Op::Shr => format!("{x} >> (({rhs}) & 63u)"),
-        Op::SignedShr => format!("(uint64_t)((int64_t){x} >> (({rhs}) & 63u))"),
+        Op::SignedShr => {
+            format!("arithmetic_right_shift64({x}, (uint32_t)(({rhs}) & 63u))")
+        }
         Op::RotateLeft => format!("rotl64({x}, (uint32_t)(({rhs}) & 63u))"),
     }
 }
@@ -293,16 +558,17 @@ impl Random {
                 else_op: self.op(),
                 immediate: self.next(),
             },
-            _ => Step::Loop {
+            2 => Step::Loop {
                 limit: 1 + (self.next() % u64::from(MAX_LOOP_LIMIT)) as u32,
                 op: self.op(),
                 immediate: self.next(),
             },
+            _ => crate::switch::step(self.next()),
         }
     }
 
     fn any_step(&mut self) -> Step {
-        let kind = self.next() % 3;
+        let kind = self.next() % 4;
         self.step(kind)
     }
 }
@@ -319,6 +585,9 @@ pub fn generate(seed: u64, size: usize) -> Case {
             random.next() % 3
         };
         steps.push(random.step(kind));
+    }
+    if seed.is_multiple_of(4) {
+        steps[0] = crate::switch::step(seed.wrapping_sub(48) / 4);
     }
     let boundaries = [
         0,
@@ -341,7 +610,12 @@ pub fn generate(seed: u64, size: usize) -> Case {
     for _ in 0..16 {
         inputs.push([random.next(), random.next()]);
     }
+    if let Some(step @ Step::Switch { .. }) = steps.first() {
+        inputs = crate::switch::inputs(step, &inputs);
+    }
     Case {
+        buffers: None,
+        contract: None,
         schema: SCHEMA,
         seed,
         inputs,
@@ -355,7 +629,7 @@ pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
     let mut random = Random(seed ^ parent.seed.rotate_left(13));
     let mut result = parent.clone();
     result.seed = seed;
-    match random.next() % 6 {
+    match random.next() % 7 {
         0 => {
             let step = random.any_step();
             if result.steps.is_empty() {
@@ -403,6 +677,34 @@ pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
                     *limit = (*limit + 1 + (random.next() % u64::from(MAX_LOOP_LIMIT)) as u32)
                         % (MAX_LOOP_LIMIT + 1);
                 }
+                instruction @ Step::Switch { .. } => {
+                    *instruction = crate::switch::step(random.next());
+                }
+                Step::Load { index } => {
+                    let count = result
+                        .buffers
+                        .as_ref()
+                        .expect("A load needs input memory")
+                        .input
+                        .len();
+                    *index = random.next() as usize % count;
+                }
+                Step::Store { index } => {
+                    let count = result
+                        .buffers
+                        .as_ref()
+                        .expect("A store needs output memory")
+                        .output_len;
+                    *index = random.next() as usize % count;
+                }
+            }
+        }
+        6 => {
+            let step = crate::switch::step(random.next());
+            if result.steps.is_empty() {
+                result.steps.push(step);
+            } else {
+                result.steps[0] = step;
             }
         }
         _ => {
@@ -410,6 +712,9 @@ pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
             let side = random.next() as usize % 2;
             result.inputs[index][side] ^= 1_u64 << (random.next() % 64);
         }
+    }
+    if let Some(step @ Step::Switch { .. }) = result.steps.first() {
+        result.inputs = crate::switch::inputs(step, &result.inputs);
     }
     if result.steps == parent.steps && result.inputs == parent.inputs {
         result.inputs[0][0] ^= 1;
@@ -424,6 +729,8 @@ mod tests {
 
     fn scalar(op: Op, immediate: u64, input: u64) -> u64 {
         Case {
+            buffers: None,
+            contract: None,
             schema: SCHEMA,
             seed: 0,
             inputs: vec![[input, 0]],
@@ -446,6 +753,8 @@ mod tests {
     #[test]
     fn branch_signedness_changes_the_selected_arm() {
         let mut case = Case {
+            buffers: None,
+            contract: None,
             schema: SCHEMA,
             seed: 0,
             inputs: vec![[1 << 63, 0]],
@@ -467,6 +776,8 @@ mod tests {
     #[test]
     fn model_loop_covers_zero_maximum_and_modulus_boundaries() {
         let case = Case {
+            buffers: None,
+            contract: None,
             schema: SCHEMA,
             seed: 0,
             inputs: vec![[7, 0], [5, 32], [5, 33]],
@@ -485,6 +796,8 @@ mod tests {
     #[test]
     fn mixed_steps_preserve_signed_order_loop_indices_and_final_result() {
         let case = Case {
+            buffers: None,
+            contract: None,
             schema: SCHEMA,
             seed: 0,
             inputs: vec![[1 << 63, 3]],

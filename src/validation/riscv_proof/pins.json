@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "nixpkgs": {
+    "repository": "https://github.com/NixOS/nixpkgs",
+    "revision": "f205b5574fd0cb7da5b702a2da51507b7f4fdd1b"
+  },
+  "sail": {
+    "repository": "https://github.com/rems-project/sail",
+    "revision": "0f51056900af85d0b18928d6ea2d2271d18184e8",
+    "backend": "sail_lean_backend",
+    "version": "0.20.3"
+  },
+  "sail_riscv": {
+    "repository": "https://github.com/riscv/sail-riscv",
+    "revision": "a83603b6995428b9df2c464f98e18a7b0ae488fe",
+    "model_target": "generated_lean_rv64d",
+    "generated_module": "LeanRV64D",
+    "handwritten_support": "handwritten_support/RiscvExtras.lean",
+    "executable_target": "generated_lean_executable_rv64d",
+    "executable_handwritten_support": "handwritten_support/RiscvExtrasExecutable.lean"
+  },
+  "lean": {
+    "repository": "https://github.com/leanprover/lean4",
+    "revision": "98dc76e3c0a9b856c9b98726b713fb04fab16740",
+    "toolchain": "leanprover/lean4:v4.29.0"
+  },
+  "sail_library": {
+    "repository": "https://github.com/rems-project/lean-sail",
+    "revision": "1e5b216bf881ef08da160db63b44ecda430802d6",
+    "upstream_tag": "v8"
+  },
+  "generated_mirror_assessment_only": {
+    "repository": "https://github.com/opencompl/sail-riscv-lean",
+    "revision": "51c635c460125ac87955d061fcd902ce03b8011f",
+    "sail_library_revision": "079463134b9c50450b8393e1566a09fc492a34d9",
+    "toolchain": "leanprover/lean4:v4.29.0",
+    "accepted_for_artifact_proof": false
+  },
+  "cranelift": {
+    "crate": "cranelift-codegen",
+    "version": "0.137.0",
+    "target": "riscv64-unknown-linux-gnu",
+    "feature": "riscv64",
+    "required_extensions": ["I", "M", "A", "F", "D", "Zicsr", "Zifencei"],
+    "optional_extensions": "The capture retains every ISA flag. Host feature detection does not occur."
+  },
+  "basis": {
+    "repository": "https://github.com/BasisResearch/ship-your-interpreter",
+    "revision": "fb07094cff916318c34b07494a7d739f1e53989b",
+    "lean_revision": "293d5d0c0c3f3dded4688b3ccd6a33939ac5102b",
+    "toolchain": "leanprover/lean4:v4.34.0",
+    "lean_binaries": {
+      "aarch64-darwin": {
+        "url": "https://github.com/leanprover/lean4/releases/download/v4.34.0/lean-4.34.0-darwin_aarch64.tar.zst",
+        "sha256": "69f263fa6e21bbc2466bbfb1affcd92479ee2714c883a07de548e099a5922932"
+      },
+      "x86_64-darwin": {
+        "url": "https://github.com/leanprover/lean4/releases/download/v4.34.0/lean-4.34.0-darwin.tar.zst",
+        "sha256": "e90afe84c0a2aa3583f3ecd08e51fb7eeebb84d36f99b7cac5d3c067fa8640b0"
+      },
+      "aarch64-linux": {
+        "url": "https://github.com/leanprover/lean4/releases/download/v4.34.0/lean-4.34.0-linux_aarch64.tar.zst",
+        "sha256": "40b04fdb7fb849d3c80e10c3bbeebc7b7354b6d3f07450b9168c2149b40d2a82"
+      },
+      "x86_64-linux": {
+        "url": "https://github.com/leanprover/lean4/releases/download/v4.34.0/lean-4.34.0-linux.tar.zst",
+        "sha256": "caaa98356098c85dc0fcbbd28e1ec66f39eb6551829972b752ff20e1286b646b"
+      }
+    },
+    "generated_model": "riscv-lean/Lean_RV64D_executable",
+    "sail_library": "riscv-lean/lean-sail",
+    "proof_modules": ["Vsa.Sim.DeriveCase", "Vsa.Sim.SegEffect"],
+    "elfsage_revision": "7e68e68e836025df741de04a5bb83439fe88d956",
+    "cli_revision": "28e0856d4424863a85b18f38868c5420c55f9bae",
+    "generator_provenance": "The repository pins the generated model bytes. It does not retain generator scripts or original Sail source revisions."
+  },
+  "source_nar_hashes": {
+    "NixOS/nixpkgs/f205b5574fd0cb7da5b702a2da51507b7f4fdd1b": "sha256-/NAkDSsve+GNM0Bt6tleJdCGfsTlK89nPjkVOzZMo0s=",
+    "rems-project/sail/0f51056900af85d0b18928d6ea2d2271d18184e8": "sha256-0/iYm7GxWPmyx9e0AOjbBAgM90K2EjbJxTIKEgTkxm4=",
+    "riscv/sail-riscv/a83603b6995428b9df2c464f98e18a7b0ae488fe": "sha256-+FsejLwsyzdVwDZEYmqteIUqxnoB0+pYeIrFvsP1trc=",
+    "rems-project/lean-sail/1e5b216bf881ef08da160db63b44ecda430802d6": "sha256-JpqJe0JQsJ47UAzr3WRnr9LkxBDu3E7/OldeTJJSSGk=",
+    "BasisResearch/ship-your-interpreter/fb07094cff916318c34b07494a7d739f1e53989b": "sha256-zPbk1Rl548A/P5p7+BUfZRSrxJqWD4xQdcu4MN6VZCo=",
+    "GaloisInc/ELFSage/7e68e68e836025df741de04a5bb83439fe88d956": "sha256-cWlNf1bD9K+1U9EFty42hNSlpqt5zSRINBLUF+4Tuk4=",
+    "leanprover/lean4-cli/28e0856d4424863a85b18f38868c5420c55f9bae": "sha256-7DkoMMRRgrSap7GkBF32PaXIBBag8T4CPTEUADgtWnE="
+  },
+  "allowed_logical_axioms": ["propext", "Classical.choice", "Quot.sound"],
+  "model_axiom_policy": "No model axiom receives automatic admission. A scalar proof needs an explicit audited allowlist for every transitive dependency."
+}

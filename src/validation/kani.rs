@@ -34,7 +34,7 @@ const PRIMITIVE_PROOFS: [&str; 10] = [
     "and_bit_truth_table",
     "or_bit_truth_table",
 ];
-const NAMES: [&str; 18] = [
+const NAMES: [&str; 20] = [
     "addition_modulo_u64",
     "subtraction_modulo_u64",
     "multiplication_low_word",
@@ -49,9 +49,11 @@ const NAMES: [&str; 18] = [
     "or_bit_truth_table",
     "scalar_step",
     "branch_selection",
+    "switch_selection",
     "bounded_loop",
     "bounded_program",
     "signed_branch_counterexample_control",
+    "bounded_buffer_program",
     "loop_iteration_counterexample_control",
 ];
 
@@ -103,6 +105,8 @@ struct Bounds {
     edition: String,
     max_steps: u32,
     max_loop_limit: u32,
+    max_switch_arms: u32,
+    max_buffer_words: u32,
     harnesses: Vec<Harness>,
 }
 
@@ -178,7 +182,7 @@ pub fn run(options: Options) -> Result<bool> {
     session.write("request.json", &serde_json::json!({"common": options.common, "kani": options.kani, "kani_bundle": options.kani_bundle}))?;
     let bounds: Bounds = serde_json::from_slice(MANIFEST)?;
     let mut report = Report {
-        schema: 2,
+        schema: 3,
         outcome: Outcome::HarnessError,
         lane_success: false,
         detail: String::new(),
@@ -370,11 +374,13 @@ fn check(options: &Options, session: &mut Session, report: &mut Report) -> Resul
 
 fn validate_bounds(bounds: &Bounds) -> Result<()> {
     ensure!(
-        bounds.schema == 2
+        bounds.schema == 3
             && bounds.integer_bits == 64
             && bounds.edition == "2021"
             && bounds.max_steps == 4
-            && bounds.max_loop_limit == 4,
+            && bounds.max_loop_limit == 4
+            && bounds.max_switch_arms == 32
+            && bounds.max_buffer_words == 16,
         "The proof bounds differ"
     );
     ensure!(
@@ -401,7 +407,8 @@ fn validate_bounds(bounds: &Bounds) -> Result<()> {
             "The harness expectation differs"
         );
         let unwind = match harness.name.as_str() {
-            "bounded_loop" | "bounded_program" | "loop_iteration_counterexample_control" => 6,
+            "bounded_loop" | "loop_iteration_counterexample_control" => 6,
+            "switch_selection" | "bounded_program" | "bounded_buffer_program" => 34,
             _ => 2,
         };
         ensure!(harness.unwind == unwind, "The harness unwind bound differs");
@@ -701,14 +708,22 @@ fn harness_report(harness: &Harness, parsed: Parsed, artifacts: Vec<Artifact>) -
             "bounded_loop" => Some(
                 "Any deterministic function of (Op, u64, u64), with at most eight distinct argument tuples.",
             ),
-            "bounded_program" => Some(
-                "Any deterministic function of (Step, u64, u64), with at most eight distinct argument tuples.",
+            "switch_selection" => Some(
+                "Exact operation arguments for two calls, with one unrestricted result shared by the runtime and reference.",
+            ),
+            "bounded_program" | "bounded_buffer_program" => Some(
+                "Any deterministic function of (immutable instruction address, u64, u64), with at most eight distinct argument tuples.",
             ),
             _ => None,
         },
         dependencies: match harness.name.as_str() {
-            "bounded_loop" => &PRIMITIVE_PROOFS,
-            "bounded_program" => &["scalar_step", "branch_selection", "bounded_loop"],
+            "bounded_loop" | "switch_selection" => &PRIMITIVE_PROOFS,
+            "bounded_program" | "bounded_buffer_program" => &[
+                "scalar_step",
+                "branch_selection",
+                "bounded_loop",
+                "switch_selection",
+            ],
             _ => &[],
         },
         outcome: parsed.outcome,
@@ -1011,6 +1026,16 @@ mod tests {
             changed.max_loop_limit = limit;
             assert!(validate_bounds(&changed).is_err());
         }
+        for limit in [0, 4, 15, 17, u32::MAX] {
+            let mut changed = bounds();
+            changed.max_buffer_words = limit;
+            assert!(validate_bounds(&changed).is_err());
+        }
+        for limit in [0, 16, 31, 33, u32::MAX] {
+            let mut changed = bounds();
+            changed.max_switch_arms = limit;
+            assert!(validate_bounds(&changed).is_err());
+        }
         for index in 0..bounds().harnesses.len() {
             for unwind in [0, 1, 3, 5, 7, u32::MAX] {
                 let mut changed = bounds();
@@ -1028,7 +1053,7 @@ mod tests {
     }
 
     #[test]
-    fn manifest_requires_schema_two_and_complete_bounds() {
+    fn missing_or_changed_proof_bounds_cannot_pass() {
         let manifest: serde_json::Value = serde_json::from_slice(MANIFEST).unwrap();
         for field in [
             "schema",
@@ -1036,6 +1061,8 @@ mod tests {
             "edition",
             "max_steps",
             "max_loop_limit",
+            "max_switch_arms",
+            "max_buffer_words",
         ] {
             let mut changed = manifest.clone();
             changed.as_object_mut().unwrap().remove(field);

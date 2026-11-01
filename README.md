@@ -1,6 +1,6 @@
 # compiler-lab
 
-Differential compiler tests for Rust, Cranelift IR, C, WebAssembly, Swift, and Kotlin.
+Differential compiler tests for scalar 64-bit programs across native compilers and runtimes.
 
 compiler-lab is a Rust CLI for compiler engineers and researchers who need repeatable tests across execution backends.
 It turns a seed and case size into compiler comparisons, replay bundles, coverage feedback, and structured reports.
@@ -34,24 +34,25 @@ cargo build --locked
 Without Nix, install rustup and a native C compiler, then execute `cargo build --locked`.
 The repository selects Rust **1.99.0** through [`rust-toolchain.toml`](rust-toolchain.toml).
 Native execution and process control need **Linux or macOS**.
-Swift and Kotlin lanes also need `swiftc`, `kotlinc`, and a compatible `java` executable.
+Optional language lanes need their selected compilers or runtimes on `PATH`.
 The pinned development shell supplies these tools.
 See [setup](docs/getting-started.md) for devenv, package builds, offline dependencies, and platform limits.
 
-### 2. Compare all compiler lanes
+### 2. Compare native compiler lanes
 
 ```sh
 mkdir -p runs
 RUN_DIR="$(mktemp -d "$PWD/runs/quickstart.XXXXXX")"
 ./target/debug/compiler-lab run \
-  --lane all --cases 4 --seed 1 --size 24 \
+  --lane native --cases 4 --seed 1 --size 24 \
   --timeout-ms 120000 --out "$RUN_DIR/comparison"
 ```
 
-This command compares Rust, direct CLIF, C, Wasm, Swift, and Kotlin/JVM execution paths.
+This command selects Rust, C, C++, and Zig.
 Each generated case contains 116 input pairs, including integer and shift boundaries.
 The C lane uses `cc` unless you select another compiler with `--c-compiler`.
 For a smaller first comparison without external candidate compilers, use `--lane clif`.
+Use `--lane all` for every language and extraction path. Missing selected tools remain explicit non-success results.
 
 ### 3. Inspect the evidence
 
@@ -80,18 +81,38 @@ It is an environment-failure test, not evidence of a compiler defect.
 
 ## Compiler lanes
 
+<!-- ste-disable paragraph-length sentence-length -->
 | Lane | Comparison |
 | --- | --- |
 | `clif` | Cranelift interpreter and native `none`, `speed`, and `speed_and_size` modes |
 | `rust` | rustc O0 and O2, with optional ra-jit, rustd, cg-clif, or cg-gcc candidates |
-| `c` | Equivalent C source at O0 and O2 |
-| `wasm` | The same Core Wasm module through Wasmtime Cranelift and Winch |
-| `swift` | The same Swift source at `-Onone` and `-O`. |
-| `kotlin` | Kotlin/JVM bytecode with `-Xno-optimize` and default optimization, both under `java -Xint`. |
+| `c` | C11 at O0 and O2 |
+| `cpp` | C++20 at O0 and O2 |
+| `zig` | Zig 0.14 at Debug and ReleaseSafe |
+| `go` | Go with disabled optimization and default compilation |
+| `java` | The same javac bytecode under interpreter-only and default JVM execution |
+| `wasm` | The same Core Wasm module through Wasmtime Cranelift, Winch, and the spacewasm interpreter |
+| `swift` | The same Swift source at `-Onone` and `-O` |
+| `kotlin` | Kotlin/JVM bytecode with disabled and default optimization, both under `java -Xint` |
+| `ocaml` | OCaml native compilation with classic rules and `-O3` |
+| `haskell` | GHC at O0 and O2 with strict loop accumulators |
+| `javascript` | Node.js BigInt runtime execution with explicit 64-bit normalization |
+| `bend` | Bend 2 type checks and generated C at O0 and O2 |
+| `rocq` | Rocq checks, normalized integers, and extracted OCaml with classic rules and `-O3` |
+| `fstar` | F* verification, OCaml extraction, and native classic/O3 execution |
+| `lean` | Lean 4.33 kernel checks, interpreter execution, and native O0/O2 compilation. |
+<!-- ste-enable paragraph-length sentence-length -->
 
 `clif` is the default.
 `both` selects Rust and CLIF.
-`all` selects all six lanes.
+`native` selects Rust, C, C++, and Zig.
+`all` selects every lane, including all native languages and extraction paths.
+Missing selected tools produce explicit non-success observations.
+
+C and C++ share unsigned wrapping arithmetic, shifts masked to 0 through 63, sign-bit ordering, and unsigned sign-fill helpers.
+They do not use implementation-defined signed shifts or out-of-range signed conversions.
+Use `--compiler-matrix` to add Clang, GCC, TinyCC, and Zig C-family drivers.
+Compiler commands, source hashes, versions, and process results remain separate evidence.
 See [comparison workflows](docs/workflows.md) for references, backend setup, result classes, and timeouts.
 
 ## Commands
@@ -107,6 +128,8 @@ See [comparison workflows](docs/workflows.md) for references, backend setup, res
 | [`self-test`](docs/workflows.md#test-compiler-lab-itself) | Compile compiler-lab through selected adapters and compare semantic probes |
 | [`benchmark`](docs/benchmarking.md) | Measure component and compiler workloads |
 | [`validate`](docs/validation.md#command-selection) | Execute compiler, C-library, protocol, build-system, or proof checks |
+| [`dataset`](docs/workflows.md#dataset-export-and-native-candidates) | Export teacher records and fixed structural splits. |
+| [`native-candidate`](docs/workflows.md#dataset-export-and-native-candidates) | Check external assembly inside the selected security boundary. |
 
 Use the [CLI reference](docs/cli-reference.md) for defaults, accepted ranges, output paths, and option constraints.
 
@@ -141,7 +164,7 @@ devenv tasks run lab:smoke
 ```
 
 `lab:check` runs native protocols, format checks, Clippy, and Rust tests.
-`lab:smoke` executes a four-case comparison across all six lanes.
+`lab:smoke` executes four cases through Rust, C, C++, and Zig.
 See [development checks](docs/development.md) for individual commands, Nix package checks, CI scope, and optional dependencies.
 
 ## Contribute and deliver
@@ -157,7 +180,7 @@ The generated language contains 64-bit integer operations, branches, and bounded
 It does not cover arbitrary Rust or CLIF source, unrestricted programs, or every target ISA.
 Native comparisons exercise the host ISA.
 Ordinary comparison workers provide process limits, not a security sandbox.
-C signed operations need the [documented C11 implementation behavior](docs/architecture.md#c-compiler-assumptions).
+C and C++ need exact-width `uint64_t` support, not implementation-defined signed conversion or shift behavior.
 
 Optional tools need separate setup.
 Some proof and repair workflows also need external source archives, private inputs, or platform-specific runtimes.

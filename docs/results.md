@@ -31,6 +31,7 @@ Compare requested and completed counts before you treat the campaign as complete
 | `cranelift_version`, `wasmtime_version` | Embedded compiler and runtime versions |
 | `host_os`, `host_arch` | Host operating system and architecture |
 | `config` | Lane, compiler selections, toolchain, paths, and process timeout |
+| `tools` | Requested paths, executable identities, version commands, and native version output. |
 | `seed`, `size` | Initial seed and generated instruction count |
 | `requested_cases`, `completed_cases` | Requested workload and recorded progress |
 | `passed_cases`, `failed_cases` | Completed case classifications |
@@ -80,9 +81,16 @@ Its main fields are `schema`, `seed`, `expected`, and `observations`.
 `expected` contains the shared integer model's result vector.
 
 Each observation records `backend`, `phase`, `outcome`, `values`, and `note`.
-Optional `process` and `rust_run` records supply execution and compiler evidence.
+`process` and `rust_run` records supply process evidence.
+`compile_process` preserves successful compilation separately when an external program executes.
 A missing value vector can reflect a build, execution, availability, or evidence failure.
 Do not treat a missing vector as numeric agreement.
+
+Bend, Rocq, and F* checks and extraction have separate `verify` and `extract` observations.
+Successful frontend observations have no numeric vector.
+A passing case must also contain runtime results that match the model.
+Frontend success alone cannot make a case pass.
+
 
 When values exist, compare `values[index]` with `expected[index]`.
 The corresponding input is `case.json`'s `inputs[index]` in the saved bundle.
@@ -106,17 +114,21 @@ Do not round values before replay, comparison, or hashing.
 
 ## Replay bundles
 
+<!-- ste-disable paragraph-length sentence-length -->
 | File | Content |
 | --- | --- |
 | `case.json` | Saved schema, seed, instructions, and input pairs |
-| `case.rs` | Complete Rust executable source |
-| `case.clif` | Cranelift function source |
-| `case.c` | Equivalent C source |
+| `case.rs`, `case.clif` | Rust and Cranelift source |
+| `case.c`, `case.cpp` | Equivalent C11 and C++20 source with explicit integer helpers |
+| `case.zig`, `case.go`, `Case.java` | Zig, Go, and Java source |
+| `case.ml`, `case.hs`, `case.js` | OCaml, Haskell, and JavaScript source |
 | `case.wasm` | Core WebAssembly module |
-| `case.swift` | Complete Swift executable source. |
-| `Case.kt` | Complete Kotlin/JVM executable source. |
-| `config.json` | Lane, toolchain, compiler and Java paths, candidates, backend paths, and timeout. |
+| `case.swift`, `Case.kt` | Swift and Kotlin/JVM source |
+| `config.json` | Configuration schema 1, lane, tools, compiler matrix, Rust candidates, and timeout |
+| `tools.json` | Captured external tool identities, when tools are selected |
 | `report.json` | Execution observations, when execution occurs |
+<!-- ste-enable paragraph-length sentence-length -->
+
 
 `generate` creates inputs and configuration without execution.
 Its bundles select the CLIF lane and contain no execution report.
@@ -130,6 +142,42 @@ Preserve exact compiler and tool artifacts separately when reproduction needs hi
 Rust command archives and workspace snapshots can reside outside the small failure bundle, under the complete campaign output.
 Keep the complete output directory when those records matter.
 A bundle alone does not guarantee that external daemon, GCC, proof, or private-source prerequisites remain available.
+
+## External consumer fields
+
+The [compatibility profile](cli-reference.md#external-compatibility-profile) covers selected families, not every `report.json`.
+Consumers need `schema`, the recorded configuration, and complete progress before a positive campaign verdict.
+Campaign totals must agree with every case result.
+An absent report or a partial write is incomplete evidence, not zero failures.
+
+Case readers need `seed`, ordered `expected`, and the complete `observations` list.
+Each observation needs its backend, phase, outcome, value vector, and applicable process evidence.
+A pass needs exact values and successful process evidence.
+Rust candidates also need `backend_verified` and successful build and execution records.
+Do not infer agreement from absent values or a failed reference.
+
+Benchmark readers need the family `kind`, schema, workload identities, units, configuration, outcomes, and complete raw samples.
+Warm-up samples do not replace measured samples.
+Incomplete or failed rows cannot support successful distributions or performance advice.
+Internal command layout, diagnostic wording, elapsed times, and failure fingerprints are not stable identifiers.
+
+Resolve documented relative artifact paths from the report directory.
+Keep recorded absolute paths unchanged.
+Do not execute a command description copied from a report.
+Retain the complete output tree when a small bundle lacks command archives or workspace snapshots.
+Missing companion evidence prevents its associated claim.
+
+An expected unavailable-tool control can pass its enclosing experiment while its compiler observation remains `unavailable`.
+A reduction can succeed while it preserves a failure.
+These meanings do not turn negative observations into compiler agreement.
+No generic consumer can replace a proof family's checker gates, fresh recheck, axiom policy, or rejection controls.
+
+Validation reports remain a separate inventory.
+Compiler, revision, target, source-fuzz, memory, build-system, and C-library checks use their documented family contracts.
+Lifecycle, cache, isolation, and repair protocols distinguish model evidence from native observations.
+Assembly proofs, binary proofs, Kani, Terrane, statement audits, and repair retain separate proof admission.
+The external example rejects these unsupported families rather than reuse campaign acceptance.
+
 
 ## Outcomes
 

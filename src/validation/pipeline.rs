@@ -1,5 +1,7 @@
 //! Differential checks for the reused Charon and Eurydice translation pipeline.
 
+pub mod aeneas;
+
 use super::{
     CommonOptions, Outcome, Session, Toolchain, hash_file, process_passed, snapshots, tools,
 };
@@ -11,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const ENTRY: &str = "compiler_lab_probe";
+const C_ENTRY: &str = "source_compiler_lab_probe";
 
 #[derive(clap::Args, Debug, Clone)]
 pub struct Options {
@@ -31,6 +34,15 @@ pub struct Options {
     /// Eurydice binary. The command searches PATH when this option is absent.
     #[arg(long)]
     pub eurydice: Option<PathBuf>,
+    /// Aeneas binary. This option enables the Lean translation stages.
+    #[arg(long)]
+    pub aeneas: Option<PathBuf>,
+    /// Prepared Aeneas Lean library project.
+    #[arg(long, requires = "aeneas")]
+    pub aeneas_project: Option<PathBuf>,
+    /// Lake binary for the Aeneas Lean toolchain.
+    #[arg(long, requires = "aeneas")]
+    pub aeneas_lake: Option<PathBuf>,
     /// Path to the Eurydice glue header.
     #[arg(long)]
     pub glue_header: Option<PathBuf>,
@@ -65,6 +77,7 @@ struct Report {
     eurydice_blake3: String,
     rust_blake3: Option<String>,
     generated_c_blake3: Option<String>,
+    aeneas: Vec<aeneas::CaseReport>,
     stages: Vec<Stage>,
     observations: Vec<Observation>,
 }
@@ -81,6 +94,9 @@ pub fn run(options: Options) -> Result<bool> {
             "size": options.size,
             "charon": options.charon,
             "eurydice": options.eurydice,
+            "aeneas": options.aeneas,
+            "aeneas_project": options.aeneas_project,
+            "aeneas_lake": options.aeneas_lake,
             "glue_header": options.glue_header,
             "c_compiler": options.c_compiler,
         }),
@@ -138,10 +154,12 @@ pub fn run(options: Options) -> Result<bool> {
         eurydice_blake3,
         rust_blake3: None,
         generated_c_blake3: None,
+        aeneas: Vec::new(),
         stages: Vec::new(),
         observations: Vec::new(),
     };
     let mut passed = true;
+    let aeneas = aeneas::Lane::prepare(&mut session, &options);
     for index in 0..options.cases {
         let seed = options
             .seed
@@ -162,6 +180,7 @@ pub fn run(options: Options) -> Result<bool> {
             &glue_header,
             &c_compiler,
             &toolchain,
+            aeneas.as_ref(),
         ) {
             Ok(true) => {}
             Ok(false) => passed = false,
@@ -175,6 +194,14 @@ pub fn run(options: Options) -> Result<bool> {
     }
     if !passed {
         report.outcome = Outcome::Fail;
+    } else if let Some(outcome) = report
+        .aeneas
+        .iter()
+        .map(|item| item.outcome)
+        .find(|outcome| *outcome != Outcome::Pass)
+    {
+        report.outcome = outcome;
+        passed = false;
     }
     session.write("pipeline.json", &report)?;
     session.finish(
@@ -200,9 +227,15 @@ fn run_case(
     glue_header: &Path,
     c_compiler: &Path,
     toolchain: &Toolchain,
+    aeneas: Option<&std::result::Result<aeneas::Lane, String>>,
 ) -> Result<bool> {
     let seed = case.seed;
     let probe = case.to_rust_probe(ENTRY);
+    let charon_arguments = if aeneas.is_some() {
+        aeneas::CHARON_ARGUMENTS
+    } else {
+        &["--rustc-arg=--crate-type=lib", "--preset=eurydice"]
+    };
     let (_, root) = snapshots::write_charon_llbc(
         session,
         charon,
@@ -210,6 +243,7 @@ fn run_case(
         probe.as_bytes(),
         &work.join("charon"),
         &format!("pipeline-{seed:016x}-charon"),
+        charon_arguments,
     )?;
     let llbc = root
         .get("charon_version")
@@ -220,6 +254,25 @@ fn run_case(
         "charon",
         &format!("Charon {llbc} produced LLBC"),
     ));
+    if let Some(lane) = aeneas {
+        let result = aeneas::run(session, lane, case, expected, work);
+        for item in &result.stages {
+            report
+                .stages
+                .push(stage(&item.status, &item.name, &item.detail));
+        }
+        for item in &result.observations {
+            report.observations.push(Observation {
+                case: seed,
+                optimization: 0,
+                expected: expected.len(),
+                observed: item.values.as_ref().map(Vec::len),
+                matched: item.matched,
+                backend: item.backend.clone(),
+            });
+        }
+        report.aeneas.push(result);
+    }
     let c_output = work.join("c");
     fs::create_dir_all(&c_output)?;
     let mut command = Command::new(eurydice);
@@ -479,7 +532,7 @@ fn c_harness(case: &Case) -> String {
         .map(|[a, b]| format!("        {{{a}u, {b}u}},\n"))
         .collect::<String>();
     format!(
-        "#include <inttypes.h>\n#include <stdint.h>\n#include <stdio.h>\n\nuint64_t {ENTRY}(uint64_t x, uint64_t y);\n\nint main(void) {{\n    const uint64_t inputs[][2] = {{\n{inputs}    }};\n    for (size_t index = 0; index < sizeof(inputs) / sizeof(inputs[0]); ++index) {{\n        printf(\"%\" PRIu64 \"\\n\", {ENTRY}(inputs[index][0], inputs[index][1]));\n    }}\n    return 0;\n}}\n"
+        "#include <inttypes.h>\n#include <stdint.h>\n#include <stdio.h>\n\nuint64_t {C_ENTRY}(uint64_t x, uint64_t y);\n\nint main(void) {{\n    const uint64_t inputs[][2] = {{\n{inputs}    }};\n    for (size_t index = 0; index < sizeof(inputs) / sizeof(inputs[0]); ++index) {{\n        printf(\"%\" PRIu64 \"\\n\", {C_ENTRY}(inputs[index][0], inputs[index][1]));\n    }}\n    return 0;\n}}\n"
     )
 }
 
@@ -491,10 +544,10 @@ mod tests {
     fn c_harness_calls_the_probe_for_every_input() {
         let case = generate(3, 8);
         let harness = c_harness(&case);
-        assert!(harness.contains("uint64_t compiler_lab_probe(uint64_t x, uint64_t y);"));
+        assert!(harness.contains("uint64_t source_compiler_lab_probe(uint64_t x, uint64_t y);"));
         assert_eq!(
             harness
-                .matches("compiler_lab_probe(inputs[index][0]")
+                .matches("source_compiler_lab_probe(inputs[index][0]")
                 .count(),
             1
         );

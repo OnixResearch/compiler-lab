@@ -9,8 +9,19 @@ pub fn source(case: &Case) -> String {
     let mut source = String::from(
         "private fun generated(initialX: Long, y: Long): Long {\n    var x = initialX\n",
     );
+    if let Some(buffers) = &case.buffers {
+        source = source.replace(
+            "initialX: Long, y: Long)",
+            "initialX: Long, y: Long, bufferInput: LongArray, output: LongArray)",
+        );
+        for index in 0..buffers.output_len {
+            writeln!(source, "    output[{index}] = 0L").unwrap();
+        }
+    }
     for (step_index, step) in case.steps.iter().enumerate() {
         match *step {
+            Step::Load { index } => writeln!(source, "    x = bufferInput[{index}]").unwrap(),
+            Step::Store { index } => writeln!(source, "    output[{index}] = x").unwrap(),
             Step::Scalar { op, immediate } => {
                 writeln!(
                     source,
@@ -42,6 +53,25 @@ pub fn source(case: &Case) -> String {
                     kotlin_op(else_op, "x", &rhs)
                 )
                 .unwrap();
+            }
+            Step::Switch { ref cases, default } => {
+                source.push_str("    x = when (x) {\n");
+                for &(label, op, immediate) in cases {
+                    writeln!(
+                        source,
+                        "        {} -> {}",
+                        literal(label),
+                        kotlin_op(op, "x", &format!("y xor {}", literal(immediate)))
+                    )
+                    .unwrap();
+                }
+                writeln!(
+                    source,
+                    "        else -> {}",
+                    kotlin_op(default.0, "x", &format!("y xor {}", literal(default.1)))
+                )
+                .unwrap();
+                source.push_str("    }\n");
             }
             Step::Loop {
                 limit,
@@ -81,9 +111,22 @@ pub fn source(case: &Case) -> String {
     for [a, b] in &case.inputs {
         writeln!(source, "        {}, {},", literal(*a), literal(*b)).unwrap();
     }
-    source.push_str(
-        "    )\n    var index = 0\n    while (index < inputs.size) {\n        println(java.lang.Long.toUnsignedString(generated(inputs[index], inputs[index + 1])))\n        index += 2\n    }\n}\n",
-    );
+    source.push_str("    )\n");
+    if let Some(buffers) = &case.buffers {
+        source.push_str("    val bufferInput = longArrayOf(");
+        for word in &buffers.input {
+            write!(source, "{},", literal(*word)).unwrap();
+        }
+        writeln!(
+            source,
+            ")\n    val output = LongArray({})",
+            buffers.output_len
+        )
+        .unwrap();
+        source.push_str("    var index = 0\n    while (index < inputs.size) {\n        println(java.lang.Long.toUnsignedString(generated(inputs[index], inputs[index + 1], bufferInput, output)))\n        for (word in output) println(java.lang.Long.toUnsignedString(word))\n        index += 2\n    }\n}\n");
+    } else {
+        source.push_str("    var index = 0\n    while (index < inputs.size) {\n        println(java.lang.Long.toUnsignedString(generated(inputs[index], inputs[index + 1])))\n        index += 2\n    }\n}\n");
+    }
     source
 }
 

@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "checked_at": "2026-10-31",
+  "outcome": "unavailable",
+  "paper": {
+    "url": "https://arxiv.org/html/2609.19583v1",
+    "title": "LLVM Translation Validation Automated with Large Language Models and Lean",
+    "framework": "Trivet",
+    "license": "CC0-1.0",
+    "section_3_1_3": [
+      "the completed proof passes kernel checking",
+      "the proof contains neither sorry nor admit",
+      "the proof depends exclusively on the standard axioms",
+      "the source and target definitions and the theorem statement remain unchanged"
+    ],
+    "section_3_3": "Specifically, the source function consists of three blocks: an entry preheader, a single self-looping body block with one back edge, and a dedicated exit block that returns immediately.",
+    "real_loop_example": {
+      "section": "3.3.1, Figure 4",
+      "operation": "Unsigned quotient by repeated subtraction, replaced with unsigned division.",
+      "proof_method": "Induction with invariant q + floor(x/b) = floor(n/(a*b)).",
+      "status": "The paper describes this proof. No executable Lean source link occurs in the paper or its abstract page."
+    },
+    "section_3_4": "To enable translation validation of real-world transformations, we extended it along three dimensions: refining its semantic foundations to support immediate UB and transformation preconditions, adding missing bit-manipulation operators (e.g. ctpop, cttz, ctlz), and generalizing the framework to multiple symbolic-bitwidth parameters and multi-block transformations."
+  },
+  "published_lean_mlir": {
+    "repository": "https://github.com/opencompl/lean-mlir",
+    "revision": "b8c4a771319a044854a4bbb49b8821381ef86ff8",
+    "license": "Apache-2.0",
+    "license_url": "https://raw.githubusercontent.com/opencompl/lean-mlir/b8c4a771319a044854a4bbb49b8821381ef86ff8/LICENSE",
+    "tree_url": "https://api.github.com/repos/opencompl/lean-mlir/git/trees/b8c4a771319a044854a4bbb49b8821381ef86ff8?recursive=1",
+    "operational_definition": {
+      "path": "LeanMLIR/LeanMLIR/Dialects/LLVM/Semantics.lean",
+      "git_blob": "b812b392e7a15b97e93c3d4a3f42faa6ada6bcbf",
+      "excerpt": "def IntW w := PoisonOr <| BitVec w"
+    },
+    "refinement_definition": {
+      "path": "LeanMLIR/LeanMLIR/Framework/Refinement.lean",
+      "git_blob": "213aa728880277981e5b6530bf6a4d903758057d",
+      "excerpt": "class HRefinement (α β : Type) where\n  IsRefinedBy : α → β → Prop"
+    },
+    "missing_loop_operational_definition": {
+      "framework_path": "LeanMLIR/LeanMLIR/Framework/Basic.lean",
+      "framework_git_blob": "6245fd5357a6dd3c6671eaebcf7736a59eaf6991",
+      "framework_excerpt": "inductive Com : Ctxt d.Ty → EffectKind → List d.Ty → Type where\n  | rets {Γ} {tys} {eff : EffectKind} (vs : HVector Γ.Var tys) : Com Γ eff tys\n  | var (e : Expr Γ eff ty) (body : Com (ty ++ Γ) eff β) : Com Γ eff β",
+      "llvm_path": "LeanMLIR/LeanMLIR/Dialects/LLVM/Basic.lean",
+      "llvm_git_blob": "6538831867596097b3f59864a86a5d9f8a508f96",
+      "llvm_operation_constructors": ["unary", "binary", "select", "icmp", "const"],
+      "llvm_signature_lines": "473-476",
+      "llvm_signature_excerpt": "instance : DialectSignature LLVM where\n  signature op := ⟨op.sig, [], [op.outTy], .pure⟩",
+      "parser_path": "LeanMLIR/LeanMLIR/Dialects/LLVM/Syntax/EDSL.lean",
+      "parser_git_blob": "32a11777eb1bf08ef8b2c6422dbfbf0c2e014bd5",
+      "parser_fallback_excerpt": "| opName => throw <| .unsupportedOp opName",
+      "unsupported_required_operations": ["llvm.br", "llvm.cond_br", "phi or equivalent block arguments with a back edge"],
+      "reason": "Com supplies only return and let-binding constructors. Every published LLVM operation has an empty region signature. The LLVM dialect has no branch or loop operation. The parser rejects unknown operations. Thus the pinned LLVM language cannot express a canonical three-block loop.",
+      "theorem_boundary": "A new recursive evaluator around these scalar operators would introduce new loop semantics. It would not prove refinement under an existing published LLVM loop operational definition.",
+      "alternate_source_checked": "Medusa/Medusa/LLVM/Semantics.lean also defines scalar PoisonOr bit-vector operators, not a CFG loop evaluator."
+    },
+    "rejected_loop_named_test": {
+      "path": "SSA/Projects/InstCombine/Tests/LLVM/g2009h03h24hInfLoop.lean",
+      "git_blob": "08ddadd1f909b6eb3ea52d9f29d5eef98c965c29",
+      "url": "https://raw.githubusercontent.com/opencompl/lean-mlir/b8c4a771319a044854a4bbb49b8821381ef86ff8/SSA/Projects/InstCombine/Tests/LLVM/g2009h03h24hInfLoop.lean",
+      "excerpts": [
+        "set_option debug.skipKernelTC true in",
+        "theorem test_proof : test_before ⊑ test_after := by",
+        "all_goals (try extract_goal ; sorry)"
+      ],
+      "reason": "The function has one block and no loop. The proof skips kernel checks and uses sorry. This test cannot satisfy loop proof acceptance."
+    }
+  },
+  "artifact_search": [
+    {"url": "https://api.github.com/search/repositories?q=Trivet+Lean", "total_count": 0, "incomplete_results": false},
+    {"url": "https://api.github.com/search/repositories?q=Trivet+LLVM", "total_count": 0, "incomplete_results": false},
+    {"url": "https://arxiv.org/abs/2609.19583v1", "result": "No code artifact link occurs on the abstract page."}
+  ],
+  "missing_prerequisite": "A released LLVM operational definition for branch, phi or block arguments, and back edges that can represent a canonical three-block loop. The pinned source supplies only straight-line LLVM computations. An existing theorem is not a prerequisite.",
+  "policy": {
+    "custom_loop_semantics": false,
+    "bounded_result_is_universal": false,
+    "accept_external_proof_without_fixed_statement": false,
+    "independent_kernel_api": "lean_recheck::check",
+    "required_independent_outcome": "accepted",
+    "required_controls": ["No sorry or admit", "Only standard axioms", "Unchanged definitions", "Unchanged theorem", "Fresh official kernel", "Fresh independent kernel"]
+  }
+}

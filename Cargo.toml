@@ -3,14 +3,18 @@ name = "compiler-lab"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
-description = "Differential compiler tests for Rust, CLIF, C, Wasm, Swift, and Kotlin"
+description = "Differential tests for scalar integer compilers and runtimes"
 license = "MIT OR Apache-2.0"
+
+[features]
+default = ["spacewasm"]
+spacewasm = ["dep:spacewasm", "dep:spacewasm_util"]
 
 [dependencies]
 anyhow = "1"
 blake3 = "1"
 clap = { version = "4", features = ["derive"] }
-cranelift-codegen = "=0.137.0"
+cranelift-codegen = { version = "=0.137.0", features = ["riscv64", "x86"] }
 cranelift-frontend = "=0.137.0"
 cranelift-interpreter = "=0.137.0"
 cranelift-jit = "=0.137.0"
@@ -24,6 +28,8 @@ quote = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+spacewasm = { git = "https://github.com/nasa/spacewasm", rev = "778a37dd52c37af1a12179f9f7c4aa296c2e60c6", optional = true }
+spacewasm_util = { git = "https://github.com/nasa/spacewasm", rev = "778a37dd52c37af1a12179f9f7c4aa296c2e60c6", optional = true }
 stateright = "=0.31.0"
 syn = { version = "2", features = ["full", "visit", "visit-mut", "extra-traits"] }
 toml = "0.9"

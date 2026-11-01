@@ -12,8 +12,8 @@ use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
 const PROFILE_VERSION: u64 = 11;
-const CACHE_MAGIC: &[u8; 8] = b"CLCMAP03";
-const HITS_MAGIC: &[u8; 8] = b"CLCHIT03";
+const CACHE_MAGIC: &[u8; 8] = b"CLCMAP04";
+const HITS_MAGIC: &[u8; 8] = b"CLCHIT04";
 const MAX_BLOCK: usize = 256 * 1024 * 1024;
 const MAX_FILE: u64 = 1024 * 1024 * 1024;
 type Location = (u32, u32);
@@ -58,7 +58,7 @@ struct ConditionalRegion {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CoverageMap {
     binary_hash: String,
-    include: String,
+    includes: Vec<String>,
     profile_version: u64,
     functions: Vec<Function>,
     nodes: Vec<Node>,
@@ -195,14 +195,26 @@ pub fn source_package_version(version: &str) -> &str {
     }
 }
 
+/// Retain codegen targets and add the frontend switch source.
+pub fn compiler_source_filters(version: &str) -> [String; 2] {
+    let version = source_package_version(version);
+    [
+        format!("/cranelift-codegen-{version}/"),
+        format!("/cranelift-frontend-{version}/src/switch.rs"),
+    ]
+}
+
 impl CoverageMap {
-    /// Return the filename filter that this mapping used.
-    pub fn filename_filter(&self) -> &str {
-        &self.include
+    /// Return the filename filters that this mapping used.
+    pub fn filename_filters(&self) -> &[String] {
+        &self.includes
     }
 
-    pub fn from_binary(binary: &Path, include: &str) -> Result<Self> {
-        ensure!(!include.is_empty(), "Coverage filename filter is empty");
+    pub fn from_binary(binary: &Path, includes: &[&str]) -> Result<Self> {
+        ensure!(
+            !includes.is_empty() && includes.iter().all(|include| !include.is_empty()),
+            "Coverage filename filters are empty"
+        );
         let bytes = fs::read(binary)
             .with_context(|| format!("Read instrumented image {}", binary.display()))?;
         ensure!(
@@ -337,7 +349,10 @@ impl CoverageMap {
         let records = read_records(section(&object, "__llvm_covfun")?, &filenames)?;
         let mut result = Self {
             binary_hash: hex(blake3::hash(&bytes).as_bytes()),
-            include: include.to_owned(),
+            includes: includes
+                .iter()
+                .map(|include| (*include).to_owned())
+                .collect(),
             profile_version: version,
             functions,
             nodes: vec![Node::Zero],
@@ -396,7 +411,7 @@ impl CoverageMap {
             if !record
                 .files
                 .iter()
-                .any(|filename| filename.contains(include))
+                .any(|filename| includes.iter().any(|include| filename.contains(*include)))
             {
                 result.nodes.truncate(node_start);
                 continue;
@@ -406,7 +421,7 @@ impl CoverageMap {
                     continue;
                 }
                 let filename = &record.files[region.file];
-                if !filename.contains(include) {
+                if !includes.iter().any(|include| filename.contains(*include)) {
                     continue;
                 }
                 let node = counter_node(region.count, &roots, function, &mut result)?;
@@ -428,7 +443,7 @@ impl CoverageMap {
         let mut coordinates: BTreeMap<(String, Location), Vec<usize>> = BTreeMap::new();
         let mut dynamic = Vec::new();
         for (filename, regions) in file_regions {
-            let name = relative_name(&filename, include);
+            let name = relative_name(&filename, includes);
             if regions
                 .iter()
                 .any(|region| region.omit_if_active.is_some() || !region.require_active.is_empty())
@@ -470,7 +485,7 @@ impl CoverageMap {
         }
         ensure!(
             !result.entries.is_empty(),
-            "Image has no source entries for filter {include}"
+            "Image has no source entries for filters {includes:?}"
         );
         result.compact_program();
         result.identity = result.compute_identity()?;
@@ -507,7 +522,7 @@ impl CoverageMap {
     fn compute_identity(&self) -> Result<[u8; 32]> {
         let payload = serde_json::to_vec(&(
             &self.binary_hash,
-            &self.include,
+            &self.includes,
             self.profile_version,
             &self.functions,
             &self.nodes,
@@ -598,7 +613,10 @@ impl CoverageMap {
                     .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)),
             "Invalid binary cache hash"
         );
-        ensure!(!self.include.is_empty(), "Cached filename filter is empty");
+        ensure!(
+            !self.includes.is_empty() && self.includes.iter().all(|include| !include.is_empty()),
+            "Cached filename filters are empty"
+        );
         ensure!(
             self.identity == self.compute_identity()?,
             "Coverage cache identity mismatch"
@@ -1102,14 +1120,18 @@ fn normalize_path(path: &Path) -> Result<String> {
         .to_owned())
 }
 
-fn relative_name(filename: &str, include: &str) -> String {
-    // A slash-delimited package directory identifies a stable relative root.
-    if include.starts_with('/')
-        && include.ends_with('/')
-        && include.len() > 2
-        && let Some(index) = filename.find(include)
-    {
-        return filename[index + include.len()..].to_owned();
+fn relative_name(filename: &str, includes: &[&str]) -> String {
+    for include in includes {
+        if include.starts_with('/')
+            && include.len() > 2
+            && let Some(index) = filename.find(*include)
+        {
+            if include.ends_with('/') {
+                return filename[index + include.len()..].to_owned();
+            }
+            // File filters retain the package name to prevent coordinate collisions.
+            return filename[index + 1..].to_owned();
+        }
     }
     filename.to_owned()
 }
@@ -1526,6 +1548,55 @@ mod tests {
         assert_eq!(source_package_version("0.138.0-012345678"), "0.138.0");
     }
 
+    #[test]
+    fn compiler_targets_include_frontend_and_native_emitters() {
+        let filters = compiler_source_filters("0.137.0-6a84af5a0");
+        let includes: Vec<_> = filters.iter().map(String::as_str).collect();
+        for source in [
+            "/registry/cranelift-codegen-0.137.0/src/isa/aarch64/inst/emit.rs",
+            "/registry/cranelift-codegen-0.137.0/src/isa/x64/inst/emit.rs",
+            "/registry/cranelift-codegen-0.137.0/src/opts.rs",
+            "/registry/cranelift-frontend-0.137.0/src/switch.rs",
+        ] {
+            assert!(includes.iter().any(|include| source.contains(*include)));
+            assert!(!relative_name(source, &includes).starts_with('/'));
+        }
+        assert_eq!(
+            relative_name(
+                "/registry/cranelift-codegen-0.137.0/src/isa/x64/inst/emit.rs",
+                &includes
+            ),
+            "src/isa/x64/inst/emit.rs"
+        );
+        assert_eq!(
+            relative_name(
+                "/registry/cranelift-frontend-0.137.0/src/switch.rs",
+                &includes
+            ),
+            "cranelift-frontend-0.137.0/src/switch.rs"
+        );
+        assert!(!includes.iter().any(|include| {
+            "/registry/cranelift-frontend-0.137.0/src/lib.rs".contains(*include)
+        }));
+    }
+
+    #[test]
+    fn source_target_changes_invalidate_mapping_and_feedback_identity() {
+        let original = fixture();
+        let snapshot = Snapshot {
+            version: 11,
+            functions: Vec::new(),
+        };
+        let hits = original.evaluate(&snapshot).unwrap();
+        let mut changed = fixture();
+        changed.includes.push("frontend-switch".to_owned());
+        assert!(changed.validate().is_err());
+        changed.identity = changed.compute_identity().unwrap();
+        changed.validate().unwrap();
+        assert_ne!(changed.identity, original.identity);
+        assert!(changed.validate_hits(&hits).is_err());
+    }
+
     fn region(start: Location, end: Location, kind: Kind, node: usize) -> PlanRegion {
         PlanRegion {
             start,
@@ -1538,7 +1609,7 @@ mod tests {
     fn fixture() -> CoverageMap {
         let mut map = CoverageMap {
             binary_hash: "ab".repeat(32),
-            include: "fixture".to_owned(),
+            includes: vec!["fixture".to_owned()],
             profile_version: 11,
             functions: vec![Function {
                 name: 1,
@@ -1658,7 +1729,7 @@ mod tests {
         assert!(HitSet::read(&path).is_err());
         hits.write(&path).unwrap();
         let mut bytes = fs::read(&path).unwrap();
-        bytes[..8].copy_from_slice(b"CLCHIT02");
+        bytes[..8].copy_from_slice(b"CLCHIT03");
         fs::write(&path, bytes).unwrap();
         assert!(HitSet::read(&path).is_err());
     }
@@ -1679,7 +1750,7 @@ mod tests {
         assert!(CoverageMap::read(&path).is_err());
         map.write(&path).unwrap();
         let mut bytes = fs::read(&path).unwrap();
-        bytes[..8].copy_from_slice(b"CLCMAP02");
+        bytes[..8].copy_from_slice(b"CLCMAP03");
         fs::write(&path, bytes).unwrap();
         assert!(CoverageMap::read(&path).is_err());
         let mut bad = fixture();

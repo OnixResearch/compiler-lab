@@ -1,0 +1,349 @@
+{
+  "schema": 1,
+  "claim": "universal-lab-eval-result-termination-abi-event-memory-v2",
+  "hol": "d30e8239887b2348a063f82232a864de1cc2df15",
+  "model": "330672965f9ee29eaa27df14c484806d7b8ef0bc",
+  "decoder_source_sha256": "d9012ba1e5384ab52d7eb4dbf1de85c8321fdd1fe45aad98c7ba7f5d57805d12",
+  "decoder_stdout_sha256": "af05b5693421fe7ff5eab2d51e9fbb351e8c5cc499920c15983e017076759ab0",
+  "decoder_source": ".tools/jump-table-exact-decode.ml",
+  "decoder_stdout": ".tools/jump-table-exact-decode.stdout",
+  "kernel_exit": 0,
+  "instruction_observations": [
+    {
+      "encoding": "0xb8a25862",
+      "word": 3097647202,
+      "theorem": "|- decode (word 3097647202) = NONE",
+      "occurrences": [
+        {
+          "fixture": "jump-table-sparse.json",
+          "mode": "none",
+          "offset": 36,
+          "word": 3097647202,
+          "encoding": "0xb8a25862",
+          "instruction": "ldrsw-uxtw",
+          "bytes_sha256": "0a99c7e911a9080f1224b3a4f0e86859f9eb07700fb3be818fb23979c29b22c0"
+        },
+        {
+          "fixture": "jump-table-dense.json",
+          "mode": "none",
+          "offset": 28,
+          "word": 3097647202,
+          "encoding": "0xb8a25862",
+          "instruction": "ldrsw-uxtw",
+          "bytes_sha256": "982ec68ba050397fcd9e2dedd6624aeb2530278a257ce3e6123458ebcee6f87c"
+        },
+        {
+          "fixture": "jump-table-sparse.json",
+          "mode": "speed",
+          "offset": 36,
+          "word": 3097647202,
+          "encoding": "0xb8a25862",
+          "instruction": "ldrsw-uxtw",
+          "bytes_sha256": "5e1cf47b59507e209077f0bfc4ce28be1b08424ecc3d3d1c2ec71f5b7c7ddf9d"
+        },
+        {
+          "fixture": "jump-table-dense.json",
+          "mode": "speed",
+          "offset": 28,
+          "word": 3097647202,
+          "encoding": "0xb8a25862",
+          "instruction": "ldrsw-uxtw",
+          "bytes_sha256": "982ec68ba050397fcd9e2dedd6624aeb2530278a257ce3e6123458ebcee6f87c"
+        },
+        {
+          "fixture": "jump-table-sparse.json",
+          "mode": "speed_and_size",
+          "offset": 36,
+          "word": 3097647202,
+          "encoding": "0xb8a25862",
+          "instruction": "ldrsw-uxtw",
+          "bytes_sha256": "5e1cf47b59507e209077f0bfc4ce28be1b08424ecc3d3d1c2ec71f5b7c7ddf9d"
+        },
+        {
+          "fixture": "jump-table-dense.json",
+          "mode": "speed_and_size",
+          "offset": 28,
+          "word": 3097647202,
+          "encoding": "0xb8a25862",
+          "instruction": "ldrsw-uxtw",
+          "bytes_sha256": "982ec68ba050397fcd9e2dedd6624aeb2530278a257ce3e6123458ebcee6f87c"
+        },
+        {
+          "fixture": "jump-table-comparison-case.json",
+          "mode": "speed",
+          "offset": 28,
+          "word": 3097647202,
+          "encoding": "0xb8a25862",
+          "instruction": "ldrsw-uxtw",
+          "bytes_sha256": "375196af7aa6d4882e337a99828f0173e2339d1546b7688f8ec4e63e0ca634a6"
+        }
+      ]
+    },
+    {
+      "encoding": "0xb8aa592a",
+      "word": 3098171690,
+      "theorem": "|- decode (word 3098171690) = NONE",
+      "occurrences": [
+        {
+          "fixture": "jump-table-sparse.json",
+          "mode": "none",
+          "offset": 244,
+          "word": 3098171690,
+          "encoding": "0xb8aa592a",
+          "instruction": "ldrsw-uxtw",
+          "bytes_sha256": "0a99c7e911a9080f1224b3a4f0e86859f9eb07700fb3be818fb23979c29b22c0"
+        }
+      ]
+    },
+    {
+      "encoding": "0xb8ab594b",
+      "word": 3098237259,
+      "theorem": "|- decode (word 3098237259) = NONE",
+      "occurrences": [
+        {
+          "fixture": "jump-table-sparse.json",
+          "mode": "speed",
+          "offset": 248,
+          "word": 3098237259,
+          "encoding": "0xb8ab594b",
+          "instruction": "ldrsw-uxtw",
+          "bytes_sha256": "5e1cf47b59507e209077f0bfc4ce28be1b08424ecc3d3d1c2ec71f5b7c7ddf9d"
+        },
+        {
+          "fixture": "jump-table-sparse.json",
+          "mode": "speed_and_size",
+          "offset": 248,
+          "word": 3098237259,
+          "encoding": "0xb8ab594b",
+          "instruction": "ldrsw-uxtw",
+          "bytes_sha256": "5e1cf47b59507e209077f0bfc4ce28be1b08424ecc3d3d1c2ec71f5b7c7ddf9d"
+        }
+      ]
+    },
+    {
+      "encoding": "0xd61f0060",
+      "word": 3592355936,
+      "theorem": "|- decode (word 3592355936) = NONE",
+      "occurrences": [
+        {
+          "fixture": "jump-table-sparse.json",
+          "mode": "none",
+          "offset": 44,
+          "word": 3592355936,
+          "encoding": "0xd61f0060",
+          "instruction": "indirect-branch",
+          "bytes_sha256": "0a99c7e911a9080f1224b3a4f0e86859f9eb07700fb3be818fb23979c29b22c0"
+        },
+        {
+          "fixture": "jump-table-dense.json",
+          "mode": "none",
+          "offset": 36,
+          "word": 3592355936,
+          "encoding": "0xd61f0060",
+          "instruction": "indirect-branch",
+          "bytes_sha256": "982ec68ba050397fcd9e2dedd6624aeb2530278a257ce3e6123458ebcee6f87c"
+        },
+        {
+          "fixture": "jump-table-sparse.json",
+          "mode": "speed",
+          "offset": 44,
+          "word": 3592355936,
+          "encoding": "0xd61f0060",
+          "instruction": "indirect-branch",
+          "bytes_sha256": "5e1cf47b59507e209077f0bfc4ce28be1b08424ecc3d3d1c2ec71f5b7c7ddf9d"
+        },
+        {
+          "fixture": "jump-table-dense.json",
+          "mode": "speed",
+          "offset": 36,
+          "word": 3592355936,
+          "encoding": "0xd61f0060",
+          "instruction": "indirect-branch",
+          "bytes_sha256": "982ec68ba050397fcd9e2dedd6624aeb2530278a257ce3e6123458ebcee6f87c"
+        },
+        {
+          "fixture": "jump-table-sparse.json",
+          "mode": "speed_and_size",
+          "offset": 44,
+          "word": 3592355936,
+          "encoding": "0xd61f0060",
+          "instruction": "indirect-branch",
+          "bytes_sha256": "5e1cf47b59507e209077f0bfc4ce28be1b08424ecc3d3d1c2ec71f5b7c7ddf9d"
+        },
+        {
+          "fixture": "jump-table-dense.json",
+          "mode": "speed_and_size",
+          "offset": 36,
+          "word": 3592355936,
+          "encoding": "0xd61f0060",
+          "instruction": "indirect-branch",
+          "bytes_sha256": "982ec68ba050397fcd9e2dedd6624aeb2530278a257ce3e6123458ebcee6f87c"
+        },
+        {
+          "fixture": "jump-table-comparison-case.json",
+          "mode": "speed",
+          "offset": 36,
+          "word": 3592355936,
+          "encoding": "0xd61f0060",
+          "instruction": "indirect-branch",
+          "bytes_sha256": "375196af7aa6d4882e337a99828f0173e2339d1546b7688f8ec4e63e0ca634a6"
+        }
+      ]
+    },
+    {
+      "encoding": "0xd61f0120",
+      "word": 3592356128,
+      "theorem": "|- decode (word 3592356128) = NONE",
+      "occurrences": [
+        {
+          "fixture": "jump-table-sparse.json",
+          "mode": "none",
+          "offset": 252,
+          "word": 3592356128,
+          "encoding": "0xd61f0120",
+          "instruction": "indirect-branch",
+          "bytes_sha256": "0a99c7e911a9080f1224b3a4f0e86859f9eb07700fb3be818fb23979c29b22c0"
+        }
+      ]
+    },
+    {
+      "encoding": "0xd61f0140",
+      "word": 3592356160,
+      "theorem": "|- decode (word 3592356160) = NONE",
+      "occurrences": [
+        {
+          "fixture": "jump-table-sparse.json",
+          "mode": "speed",
+          "offset": 256,
+          "word": 3592356160,
+          "encoding": "0xd61f0140",
+          "instruction": "indirect-branch",
+          "bytes_sha256": "5e1cf47b59507e209077f0bfc4ce28be1b08424ecc3d3d1c2ec71f5b7c7ddf9d"
+        },
+        {
+          "fixture": "jump-table-sparse.json",
+          "mode": "speed_and_size",
+          "offset": 256,
+          "word": 3592356160,
+          "encoding": "0xd61f0140",
+          "instruction": "indirect-branch",
+          "bytes_sha256": "5e1cf47b59507e209077f0bfc4ce28be1b08424ecc3d3d1c2ec71f5b7c7ddf9d"
+        }
+      ]
+    }
+  ],
+  "artifact_observations": [
+    {
+      "fixture": "jump-table-sparse.json",
+      "mode": "none",
+      "bytes_sha256": "0a99c7e911a9080f1224b3a4f0e86859f9eb07700fb3be818fb23979c29b22c0",
+      "failure": "LAB_UNSUPPORTED_DECODE:PURE_DECODE_CONV: decode (word 3097647202)",
+      "expected_named_classification": "unsupported-decode: ldrsw-uxtw at byte 36 (0xb8a25862)."
+    },
+    {
+      "fixture": "jump-table-dense.json",
+      "mode": "none",
+      "bytes_sha256": "982ec68ba050397fcd9e2dedd6624aeb2530278a257ce3e6123458ebcee6f87c",
+      "failure": "LAB_UNSUPPORTED_DECODE:PURE_DECODE_CONV: decode (word 3097647202)",
+      "expected_named_classification": "unsupported-decode: ldrsw-uxtw at byte 28 (0xb8a25862)."
+    },
+    {
+      "fixture": "jump-table-sparse.json",
+      "mode": "speed",
+      "bytes_sha256": "5e1cf47b59507e209077f0bfc4ce28be1b08424ecc3d3d1c2ec71f5b7c7ddf9d",
+      "failure": "LAB_UNSUPPORTED_DECODE:PURE_DECODE_CONV: decode (word 3097647202)",
+      "expected_named_classification": "unsupported-decode: ldrsw-uxtw at byte 36 (0xb8a25862)."
+    },
+    {
+      "fixture": "jump-table-dense.json",
+      "mode": "speed",
+      "bytes_sha256": "982ec68ba050397fcd9e2dedd6624aeb2530278a257ce3e6123458ebcee6f87c",
+      "failure": "LAB_UNSUPPORTED_DECODE:PURE_DECODE_CONV: decode (word 3097647202)",
+      "expected_named_classification": "unsupported-decode: ldrsw-uxtw at byte 28 (0xb8a25862)."
+    },
+    {
+      "fixture": "jump-table-sparse.json",
+      "mode": "speed_and_size",
+      "bytes_sha256": "5e1cf47b59507e209077f0bfc4ce28be1b08424ecc3d3d1c2ec71f5b7c7ddf9d",
+      "failure": "LAB_UNSUPPORTED_DECODE:PURE_DECODE_CONV: decode (word 3097647202)",
+      "expected_named_classification": "unsupported-decode: ldrsw-uxtw at byte 36 (0xb8a25862)."
+    },
+    {
+      "fixture": "jump-table-dense.json",
+      "mode": "speed_and_size",
+      "bytes_sha256": "982ec68ba050397fcd9e2dedd6624aeb2530278a257ce3e6123458ebcee6f87c",
+      "failure": "LAB_UNSUPPORTED_DECODE:PURE_DECODE_CONV: decode (word 3097647202)",
+      "expected_named_classification": "unsupported-decode: ldrsw-uxtw at byte 28 (0xb8a25862)."
+    },
+    {
+      "fixture": "jump-table-comparison-case.json",
+      "mode": "speed",
+      "bytes_sha256": "375196af7aa6d4882e337a99828f0173e2339d1546b7688f8ec4e63e0ca634a6",
+      "failure": "LAB_UNSUPPORTED_DECODE:PURE_DECODE_CONV: decode (word 3097647202)",
+      "expected_named_classification": "unsupported-decode: ldrsw-uxtw at byte 28 (0xb8a25862)."
+    }
+  ],
+  "stale_evidence_controls": [
+    {
+      "name": "corrupted-table-entry",
+      "report": "runs/issue49-admission-corrupted-entry/report.json",
+      "report_sha256": "f943bb5228f3cc6cc122ba2627f6255c1932b75f8fe672223d134addc80d87df",
+      "outcome": "harness_error",
+      "detail": "The certificate differs from its bytes, specification, claim, or bound",
+      "proof_rejection_established": false
+    },
+    {
+      "name": "off-by-one-clamp",
+      "report": "runs/issue49-admission-clamp/report.json",
+      "report_sha256": "f943bb5228f3cc6cc122ba2627f6255c1932b75f8fe672223d134addc80d87df",
+      "outcome": "harness_error",
+      "detail": "The certificate differs from its bytes, specification, claim, or bound",
+      "proof_rejection_established": false
+    },
+    {
+      "name": "swapped-case-table",
+      "report": "runs/issue49-admission-swapped-table/report.json",
+      "report_sha256": "f943bb5228f3cc6cc122ba2627f6255c1932b75f8fe672223d134addc80d87df",
+      "outcome": "harness_error",
+      "detail": "The certificate differs from its bytes, specification, claim, or bound",
+      "proof_rejection_established": false
+    }
+  ],
+  "stale_evidence_boundary": "These controls reject a changed retained artifact. They do not establish dispatch proof rejection.",
+  "full_proof_attempt": {
+    "report": "runs/issue49-dense-proof/report.json",
+    "outcomes": [
+      "timeout",
+      "timeout",
+      "timeout"
+    ],
+    "phase": "HOL library initialization before decoder probes.",
+    "model_dependency_established_by_this_attempt": false
+  },
+  "classification_boundary": "The kernel establishes exact unsupported encodings. Fresh CLI runs confirm the named classification in every optimization mode.",
+  "final_cli_admission": {
+    "driver": ".tools/bin/compiler-lab-proof-final-20261101",
+    "driver_sha256": "d8007600e4c076cc565ed77ca0c6a0d91af0d64938877763ff4fdbe371a415c4",
+    "modes": ["none", "speed", "speed_and_size"],
+    "kernel_runs_per_mode": 1,
+    "reports": [
+      {
+        "fixture": "jump-table-dense.json",
+        "path": "runs/issue49-proof-final-dense-20261101/report.json",
+        "sha256": "1ffdbff654fc5a13ac59adb36a172a569a358d91ed96f0c8c239178f07f99063",
+        "outcome": "unverified",
+        "detail": "unsupported-decode: ldrsw-uxtw at byte 28 (0xb8a25862)."
+      },
+      {
+        "fixture": "jump-table-sparse.json",
+        "path": "runs/issue49-proof-final-sparse-20261101/report.json",
+        "sha256": "6a551b3b1082d012336de8639b14256788c200dd46f6bec20a1510b2b829ee06",
+        "outcome": "unverified",
+        "detail": "unsupported-decode: ldrsw-uxtw at byte 36 (0xb8a25862)."
+      }
+    ],
+    "dispatch_proof_accepted": false,
+    "dispatch_fault_controls_established": false,
+    "control_boundary": "The upstream decoder rejects the baseline. No dispatch proof reaches the three fault controls."
+  }
+}

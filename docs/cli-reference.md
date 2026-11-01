@@ -20,7 +20,7 @@ For adapter-specific options, use the topic guide and the selected command's `--
 ## Inspect command help
 
 The executable's `--help` output lists its accepted options.
-This reference describes current defaults, not a cross-version compatibility promise.
+The following compatibility profile defines the supported external boundary.
 Inspect each command level separately:
 
 ```sh
@@ -39,6 +39,7 @@ A parent directory can already exist.
 | Commands | `--out` requirement |
 | --- | --- |
 | `generate`, `coverage`, `benchmark`, `validate` checks | Supply a new output path |
+| `dataset`, `native-candidate` | Supply a new output path |
 | `run`, `guided`, `replay`, `reduce`, `self-test` | Optional. Omission creates a unique directory under `runs/` |
 
 Use a unique parent from `mktemp -d`, then give each command a new child path.
@@ -50,17 +51,32 @@ Preserve an existing evidence directory instead of reusing it for a new executio
 This table applies to `run`.
 Other commands can use the same option names with different defaults.
 
+<!-- ste-disable paragraph-length sentence-length -->
 | Option | Default | Accepted values or meaning |
 | --- | --- | --- |
 | `--cases` | `32` | `1` through `100000` generated cases |
 | `--seed` | `1` | Unsigned 64-bit decimal integer, `0` through `18446744073709551615` |
 | `--size` | `24` | `3` through `256` generated instructions |
-| `--lane` | `clif` | `clif`, `rust`, `c`, `swift`, `kotlin`, `both`, `wasm`, or `all`. |
+| `--lane` | `clif` | See [compiler lanes](../README.md#compiler-lanes), including `both`, `native`, and `all`. |
 | `--toolchain` | `1.99.0` | Rust toolchain for the Rust lane |
 | `--c-compiler` | `cc` | C compiler program name or path |
-| `--swift-compiler` | `swiftc` | Swift compiler program name or path. |
-| `--kotlin-compiler` | `kotlinc` | Kotlin/JVM compiler program name or path. |
-| `--java` | `java` | Java executable for interpreter-only Kotlin/JVM execution. |
+| `--cpp-compiler` | `c++` | C++ compiler program name or path |
+| `--compiler-matrix` | Disabled | Add Clang, GCC, TinyCC, and Zig C-family drivers |
+| `--zig-compiler` | `zig` | Zig 0.14 compiler program name or path |
+| `--go-compiler` | `go` | Go compiler program name or path |
+| `--javac` | `javac` | Java compiler program name or path |
+| `--ocaml-compiler` | `ocamlopt` | OCaml native compiler program name or path |
+| `--haskell-compiler` | `ghc` | Haskell compiler program name or path |
+| `--node` | `node` | Node.js runtime program name or path |
+| `--bend-compiler` | `bend` | Bend frontend path. Generated C uses `--c-compiler`. |
+| `--rocq-compiler` | `coqc` | Rocq compiler program name or path |
+| `--fstar-compiler` | `fstar.exe` | F* frontend program name or path |
+| `--ocamlfind` | `ocamlfind` | Package driver for extracted OCaml and Zarith |
+| `--swift-compiler` | `swiftc` | Swift compiler program name or path |
+| `--kotlin-compiler` | `kotlinc` | Kotlin/JVM compiler program name or path |
+| `--java` | `java` | Java executable for Java and Kotlin/JVM execution |
+<!-- ste-enable paragraph-length sentence-length -->
+
 
 `generate`, `coverage`, `guided`, and `self-test` also accept `--seed` and `--size`.
 `coverage` and `guided` use the same case-count default and range as `run`.
@@ -68,7 +84,7 @@ Other commands can use the same option names with different defaults.
 
 `benchmark` uses workload lists instead of `--cases`.
 Its default lane is `all`.
-It also accepts the C, Swift, Kotlin, and Java executable options from this table.
+It also accepts the language tool selections and `--compiler-matrix` from this table.
 See [benchmark workloads](benchmarking.md) for sizes, seeds, cache states, and sample controls.
 
 See [compiler lanes](workflows.md#compare-compiler-results) for reference executions, candidates, and C implementation assumptions.
@@ -78,7 +94,7 @@ Use [timeouts and storage](#timeouts-and-storage) for process limits.
 
 `run --rust-backend` accepts `ra-jit`, `rustd`, `cg-clif`, or `cg-gcc`.
 Repeat the option to select more than one candidate.
-It needs `--lane rust`, `--lane both`, or `--lane all`.
+It needs `--lane rust`, `--lane both`, `--lane native`, or `--lane all`.
 The CLI rejects Rust candidate selection for a lane without Rust execution.
 
 The GCC configuration uses three options: `--gcc-backend`, `--gcc-sysroot`, and `--gcc-library`.
@@ -105,7 +121,7 @@ Validation adapters can apply check-specific limits.
 `coverage` does not expose `--timeout-ms`.
 Do not assume every workflow command accepts the same limits.
 
-Storage options are available on `coverage`, `guided`, `self-test`, `benchmark`, and validation checks.
+Storage options are available on `coverage`, `guided`, `self-test`, `benchmark`, `dataset`, `native-candidate`, and validation checks.
 `run`, `generate`, `replay`, and `reduce` do not expose those storage options.
 See [storage controls](workflows.md#control-run-storage) for defaults, byte-count rules, and cleanup behavior.
 Process and storage limits do not create a security sandbox.
@@ -132,7 +148,7 @@ Read the [source-mutation contract](validation.md#source-mutations) before you i
 
 `replay` and `reduce` use the saved `case.json` and `config.json`.
 They do not accept `--lane`, `--seed`, `--size`, or `--timeout-ms` overrides.
-Saved Swift, Kotlin, and Java executable selections also remain in effect.
+Saved language tool selections and compiler-matrix settings also remain in effect.
 A bundle can still need external tools and original workspace evidence.
 See [replay bundles](results.md#replay-bundles) for input files and portability limits.
 
@@ -142,3 +158,52 @@ Check `schema` and the recorded tool versions before you interpret a report.
 The name `report.json` does not identify one universal report format.
 Keep integer values exact when you read or rewrite case data.
 See [integer precision](results.md#integer-precision), [outcomes](results.md#outcomes), and [exit codes](results.md#exit-codes).
+
+## External compatibility profile
+
+Profile `compiler-lab-cli-v1` covers package versions `0.1.x`.
+It supports explicit `generate`, `run`, `replay`, and `benchmark` command forms through subprocess execution.
+Select a report family and schema version before interpretation.
+Package and schema versions are independent.
+
+The profile does not freeze the languages selected by `all`, private worker commands, or internal Rust modules.
+Use an explicit lane and retain the complete configuration.
+Optional tools remain external prerequisites.
+Replay needs a CLI that supports the saved configuration schema.
+
+<!-- ste-disable paragraph-length sentence-length -->
+| Family | Selection | Supported schema |
+| --- | --- | --- |
+| Campaign | `run` output, `campaign.json` | 1 |
+| Case report | Executed bundle, `report.json` | 1 |
+| Saved case | Bundle, `case.json` | 1 |
+| Replay configuration | Bundle, `config.json` | 1 |
+| Benchmark | `benchmark` output, `report.json`, kind `compiler-lab-benchmark` | 1 |
+<!-- ste-enable paragraph-length sentence-length -->
+
+Reports can add optional fields without a schema change.
+New necessary fields, removed fields, or changed meanings need a new family schema.
+Replay configurations reject unknown fields, so any new configuration field needs a new configuration schema.
+Unversioned replay configurations precede this profile and are unsupported.
+Consumers must reject unsupported versions instead of interpretation by filename.
+
+Use the necessary fields in [the results contract](results.md#external-consumer-fields).
+Keep unsigned 64-bit values exact.
+Do not parse them through JavaScript `Number`.
+Validation and proof families remain outside this compatibility profile.
+Their own checker gates and rejection controls remain necessary.
+Dataset and native-candidate reports use separate schemas outside this compatibility profile.
+
+The [external consumer example](../examples/consume.py) uses only Python's standard library and the public CLI.
+It executes CLIF success, an unavailable-compiler control, generation, replay, and a compiler benchmark:
+
+```sh
+python3 examples/consume.py smoke \
+  --lab ./target/debug/compiler-lab --out runs/consumer-smoke
+python3 examples/consume.py inspect campaign runs/consumer-smoke/clif/campaign.json
+python3 -m unittest discover -s tests -p test_consumer.py
+```
+
+The example rejects incomplete positive evidence, unsupported schemas, missing companion files, rounded values, and false pass records.
+It preserves non-success labels in the original reports.
+

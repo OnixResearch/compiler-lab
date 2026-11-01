@@ -666,7 +666,10 @@ fn check_candidate_inner(
     row.reason = if !identity_matches {
         "The candidate identity changed during verification".to_owned()
     } else if accepted && !audit_passed {
-        "The native Lean assumption audit did not pass".to_owned()
+        audit
+            .as_ref()
+            .and_then(|audit| audit.detail.clone())
+            .unwrap_or_else(|| "The native Lean assumption audit did not pass".to_owned())
     } else {
         reason
     };

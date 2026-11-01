@@ -121,9 +121,33 @@ fn symbolic_condition() -> Condition {
     }
 }
 
+fn symbolic_switch() -> Step {
+    let length: usize = kani::any();
+    kani::assume(length <= 32);
+    macro_rules! arms {
+        ($($index:literal),*) => {
+            Vec::from([$({
+                let _ = $index;
+                (kani::any(), symbolic_operation(), kani::any())
+            }),*])
+        };
+    }
+    let mut cases = arms!(
+        0, 1, 2, 3, 4, 5, 6, 7,
+        8, 9, 10, 11, 12, 13, 14, 15,
+        16, 17, 18, 19, 20, 21, 22, 23,
+        24, 25, 26, 27, 28, 29, 30, 31
+    );
+    cases.truncate(length);
+    Step::Switch {
+        cases,
+        default: (symbolic_operation(), kani::any()),
+    }
+}
+
 fn symbolic_step() -> Step {
     let kind: u8 = kani::any();
-    kani::assume(kind < 3);
+    kani::assume(kind < 4);
     match kind {
         0 => Step::Scalar {
             op: symbolic_operation(),
@@ -136,7 +160,7 @@ fn symbolic_step() -> Step {
             else_op: symbolic_operation(),
             immediate: kani::any(),
         },
-        _ => {
+        2 => {
             let limit: u32 = kani::any();
             kani::assume(limit <= 4);
             Step::Loop {
@@ -145,6 +169,7 @@ fn symbolic_step() -> Step {
                 immediate: kani::any(),
             }
         }
+        _ => symbolic_switch(),
     }
 }
 
@@ -216,6 +241,18 @@ fn branch_selection() {
 }
 
 #[kani::proof]
+#[kani::stub(integer::apply, operation_model::apply_pair)]
+fn switch_selection() {
+    let x: u64 = kani::any();
+    let y: u64 = kani::any();
+    let instruction = symbolic_switch();
+    assert!(
+        evaluator::step(&instruction, x, y) == reference::step(&instruction, x, y),
+        "switch_selection"
+    );
+}
+
+#[kani::proof]
 #[kani::stub(integer::apply, operation_model::apply)]
 fn bounded_loop() {
     let x: u64 = kani::any();
@@ -252,6 +289,72 @@ fn bounded_program() {
         evaluator::evaluate(instructions, x, y) == reference::evaluate(instructions, x, y),
         "bounded_program"
     );
+}
+
+fn symbolic_buffer_step(input_len: usize, output_len: usize) -> Step {
+    let kind: u8 = kani::any();
+    kani::assume(kind < 3);
+    if kind == 1 && input_len > 0 {
+        let index: usize = kani::any();
+        kani::assume(index < input_len);
+        Step::Load { index }
+    } else if kind == 2 && output_len > 0 {
+        let index: usize = kani::any();
+        kani::assume(index < output_len);
+        Step::Store { index }
+    } else {
+        symbolic_step()
+    }
+}
+
+#[kani::proof]
+#[kani::stub(evaluator::step, step_model::step)]
+#[kani::stub(reference::step, step_model::step)]
+fn bounded_buffer_program() {
+    let x: u64 = kani::any();
+    let y: u64 = kani::any();
+    let length: usize = kani::any();
+    let input_len: usize = kani::any();
+    let output_len: usize = kani::any();
+    kani::assume(length <= 4 && input_len <= 16 && output_len <= 16);
+    let input: [u64; 16] = kani::any();
+    let mut actual_output: [u64; 16] = kani::any();
+    let mut expected_output = actual_output;
+    let watched_word: usize = kani::any();
+    kani::assume(watched_word < 16);
+    let original_word = actual_output[watched_word];
+    let instructions = [
+        symbolic_buffer_step(input_len, output_len),
+        symbolic_buffer_step(input_len, output_len),
+        symbolic_buffer_step(input_len, output_len),
+        symbolic_buffer_step(input_len, output_len),
+    ];
+    let instructions = &instructions[..length];
+    let actual = evaluator::evaluate_with_buffers(
+        instructions,
+        x,
+        y,
+        &input[..input_len],
+        &mut actual_output[..output_len],
+    );
+    let expected = reference::evaluate_with_buffers(
+        instructions,
+        x,
+        y,
+        &input[..input_len],
+        &mut expected_output[..output_len],
+    );
+    assert!(
+        actual == expected && actual_output[watched_word] == expected_output[watched_word],
+        "bounded_buffer_program"
+    );
+    if watched_word >= output_len {
+        assert!(
+            actual_output[watched_word] == original_word
+                && expected_output[watched_word] == original_word,
+            "bounded_buffer_program_frame"
+        );
+    }
 }
 
 #[kani::proof]

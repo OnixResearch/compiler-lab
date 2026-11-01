@@ -59,7 +59,7 @@ fn summarize(value: &Value) -> Result<CoverageSummary> {
         .as_array()
         .context("Coverage has no data array")?;
     let mut result = CoverageSummary {
-        scope: "cranelift-codegen compiler source",
+        scope: "cranelift-codegen and cranelift-frontend compiler source",
         ..Default::default()
     };
     let mut files = BTreeSet::new();
@@ -123,7 +123,7 @@ pub fn collect(
                 "--json",
                 "--skip-functions",
                 "--dep-coverage",
-                "cranelift-codegen",
+                "cranelift-codegen,cranelift-frontend",
                 "--output-path",
             ])
             .arg(&raw)
@@ -317,14 +317,13 @@ impl InstrumentedCompiler {
             );
             let inputs = InputIdentity::capture(&manifest, &out, &directory, budget, false)?;
             preparation.input_scan_ns = elapsed_ns(scan_start);
-            let marker = format!(
-                "/cranelift-codegen-{}/",
-                compiler_lab::coverage_map::source_package_version(cranelift_codegen::VERSION)
-            );
+            let filters =
+                compiler_lab::coverage_map::compiler_source_filters(cranelift_codegen::VERSION);
+            let includes: Vec<_> = filters.iter().map(String::as_str).collect();
             let lookup_start = Instant::now();
             let cache = BuildCache::open(&directory, &inputs.key, cache_settings)?;
             let mut report = cache.report();
-            let cached = cache.lookup(&out, budget, &mut report, &marker)?;
+            let cached = cache.lookup(&out, budget, &mut report, &includes)?;
             preparation.lookup_ns = elapsed_ns(lookup_start);
             if let Some(cached) = cached {
                 preparation.install_ns = cached.install_ns;
@@ -356,7 +355,7 @@ impl InstrumentedCompiler {
                     "--json",
                     "--skip-functions",
                     "--dep-coverage",
-                    "cranelift-codegen",
+                    "cranelift-codegen,cranelift-frontend",
                     "--manifest-path",
                 ])
                 .arg(&manifest)
@@ -405,7 +404,7 @@ impl InstrumentedCompiler {
             budget.check()?;
             preparation.install_ns = elapsed_ns(install_start);
             let mapping_start = Instant::now();
-            let mapping = CoverageMap::from_binary(&binary, &marker)?;
+            let mapping = CoverageMap::from_binary(&binary, &includes)?;
             ensure!(
                 mapping.binary_hash() == file_hash(&binary)?,
                 "The coverage mapping does not identify the preserved executable"
@@ -627,13 +626,17 @@ mod tests {
         )
         .unwrap();
         let mut report = cache.report();
-        let marker = format!(
-            "/cranelift-codegen-{}/",
-            compiler_lab::coverage_map::source_package_version(cranelift_codegen::VERSION)
-        );
+        let filters =
+            compiler_lab::coverage_map::compiler_source_filters(cranelift_codegen::VERSION);
+        let includes: Vec<_> = filters.iter().map(String::as_str).collect();
         assert!(
             cache
-                .lookup(&corrupt_map_out, &corrupt_map_budget, &mut report, &marker)
+                .lookup(
+                    &corrupt_map_out,
+                    &corrupt_map_budget,
+                    &mut report,
+                    &includes
+                )
                 .unwrap()
                 .is_none()
         );

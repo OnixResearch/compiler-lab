@@ -32,7 +32,8 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `isolation` | Installed filesystem and network probes |
 | `repair-protocol` | Finite acceptance models and verifier event traces |
 | `kani`, `terrane` | See [formal verification](formal-verification.md). |
-| `assembly-proof`, `binary-proof`, `statement-audit` | See [formal verification](formal-verification.md). |
+| `assembly-proof`, `wasm-proof`, `riscv-proof`, `verus-artifact` | See [formal verification](formal-verification.md). |
+| `binary-proof`, `statement-audit`, `llvm-translation` | See [formal verification](formal-verification.md). |
 | `ecosystem`, `pipeline`, `provenance`, `oracle-matrix`, `repair` | See [proof workflows](proof-workflows.md). |
 
 ## Reports
@@ -83,6 +84,46 @@ Reports retain cache state, executable hashes, readiness, and cache protocol tra
 `--restart-daemons` restarts selected daemons halfway through their sequences and preserves private caches.
 `--backend` selects code generation.
 Persistent daemons need rustc because each daemon selects its own code generation.
+
+#### Observer and invalidation control
+
+Use `--observer-control fixed` or `--observer-control seeded` for the controlled query-engine experiment.
+Both modes start from equivalent private source, dependency, compiler, and cache identities.
+The sequence includes initial, no-op, nested-body, signature, dependency, insertion, removal, and revert revisions.
+Each revision must match its non-incremental native reference.
+
+```sh
+./target/debug/compiler-lab validate revisions --toolchain 1.99.0 \
+  --observer-control fixed --out runs/observer-fixed
+
+./target/debug/compiler-lab validate revisions --toolchain 1.99.0 \
+  --observer-control seeded --out runs/observer-seeded
+
+./target/debug/compiler-lab validate revisions --toolchain 1.99.0 \
+  --observer-replay runs/observer-seeded/observer/replay.json \
+  --out runs/observer-replay
+```
+
+The fixed control passes. The seeded control and its replay return exit code `1`.
+Their semantic results pass, but their work results reject excess query evaluations.
+
+The controlled engine uses stable lexical function identities.
+Its query counters do not measure native compiled functions or native query reuse.
+The seed adds body dependencies to unchanged name observations.
+It tests the harness, not an upstream Blaze compiler.
+
+The report separates semantic results, work verdicts, collection status, and descriptive timing distributions under `observer`.
+Each revision has one native timing sample per mode.
+One sample does not establish a timing difference. No timing threshold affects acceptance.
+Missing or partial counters, failed builds, and interrupted collection cannot pass the work check.
+
+The `observer/` directory retains replay inputs, raw counters, cache evidence, native results, and cleanup evidence.
+Collection errors remove private temporary state.
+Replay needs the same compiler, harness executable, engine source, fixture sources, and work expectations.
+
+Native observer controls and work counters remain unavailable for rustc, cg-clif, cg-gcc, RaJit, Rustd, and Blaze.
+RaJit and Rustd are not Blaze.
+A live upstream experiment needs documented observer controls, trustworthy counters, and a pinned adapter protocol.
 
 ### MIR and backend matrix
 

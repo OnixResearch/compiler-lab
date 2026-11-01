@@ -8,7 +8,7 @@ use compiler_lab::{
     engine,
     process::{ProcessOutput, ProcessStatus},
     rust_backend::{RustBackend, RustRunner},
-    source_backend::Language,
+    source_backend::{CCompiler, Language, c_compilers},
     storage::{StorageBudget, StorageLimits},
     validation::{CommonOptions, Outcome, Session, Toolchain},
     wasm,
@@ -60,6 +60,36 @@ impl RustCandidate {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "snake_case")]
+enum InstancePolicy {
+    RetainedInstance,
+    RepeatedInstantiation,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RepeatedWorkload {
+    schema: u32,
+    invocation_unit: String,
+    invocations: u32,
+    input_pairs: usize,
+    input_traversal: String,
+    module_lifetime: String,
+    engine_lifetime: String,
+    instance_policy: InstancePolicy,
+    source_blake3: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct RepeatedTiming {
+    engine_preparation_ns: u64,
+    instantiation_ns: u64,
+    instances: u32,
+    invocations: u32,
+}
+
 #[derive(Args)]
 pub struct Options {
     #[command(flatten)]
@@ -87,6 +117,22 @@ pub struct Options {
     codegen: crate::CodegenOptions,
     #[arg(long, default_value = "cc")]
     c_compiler: String,
+    #[arg(long, default_value = "c++")]
+    cpp_compiler: String,
+    #[arg(long)]
+    compiler_matrix: bool,
+    #[arg(long, default_value = "zig")]
+    zig_compiler: String,
+    #[arg(long, default_value = "go")]
+    go_compiler: String,
+    #[arg(long, default_value = "javac")]
+    javac: String,
+    #[arg(long, default_value = "ocamlopt")]
+    ocaml_compiler: String,
+    #[arg(long, default_value = "ghc")]
+    haskell_compiler: String,
+    #[arg(long, default_value = "node")]
+    node: String,
     #[arg(long, default_value = "swiftc")]
     swift_compiler: String,
     #[arg(long, default_value = "kotlinc")]
@@ -96,6 +142,12 @@ pub struct Options {
     /// Compare this run with a complete report from a compatible host.
     #[arg(long)]
     baseline: Option<PathBuf>,
+    /// Exact generated-function calls per Wasm sample. Inputs cycle in case order.
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..=1000000))]
+    wasm_invocations: Option<u32>,
+    /// Instance reuse for the opt-in repeated-call experiment.
+    #[arg(long, value_enum, default_value = "retained-instance")]
+    wasm_instance_policy: InstancePolicy,
 }
 
 #[derive(Args)]
@@ -115,6 +167,11 @@ enum Target {
     },
     C {
         optimization: u8,
+        compiler: CCompiler,
+    },
+    Cpp {
+        optimization: u8,
+        compiler: CCompiler,
     },
     Source {
         language: Language,
@@ -135,7 +192,26 @@ impl Target {
                 backend,
                 optimization,
             } => format!("{}-O{optimization}", backend.name()),
-            Self::C { optimization } => format!("c-O{optimization}"),
+            Self::C {
+                compiler,
+                optimization,
+            } => {
+                if compiler.name == "selected" {
+                    format!("c-O{optimization}")
+                } else {
+                    format!("c-{}-O{optimization}", compiler.name)
+                }
+            }
+            Self::Cpp {
+                compiler,
+                optimization,
+            } => {
+                if compiler.name == "selected" {
+                    format!("cpp-O{optimization}")
+                } else {
+                    format!("cpp-{}-O{optimization}", compiler.name)
+                }
+            }
             Self::Source {
                 language,
                 optimized,
@@ -156,6 +232,13 @@ struct WorkerRequest {
     toolchain: String,
     codegen: compiler_lab::codegen::CodegenConfig,
     c_compiler: String,
+    cpp_compiler: String,
+    zig_compiler: String,
+    go_compiler: String,
+    javac: String,
+    ocaml_compiler: String,
+    haskell_compiler: String,
+    node: String,
     swift_compiler: String,
     kotlin_compiler: String,
     java: String,
@@ -163,6 +246,8 @@ struct WorkerRequest {
     limits: StorageLimits,
     warmup: u32,
     samples: u32,
+    #[serde(default)]
+    repeated_workload: Option<RepeatedWorkload>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -181,6 +266,8 @@ struct Sample {
     outcome: Outcome,
     detail: String,
     result_blake3: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    repeated_timing: Option<RepeatedTiming>,
 }
 
 impl Sample {
@@ -199,6 +286,7 @@ impl Sample {
             outcome: Outcome::Unverified,
             detail: String::new(),
             result_blake3: None,
+            repeated_timing: None,
         }
     }
 }
@@ -242,6 +330,8 @@ struct Row {
     detail: String,
     samples: Vec<Sample>,
     distributions: BTreeMap<String, Distribution>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    repeated_workload: Option<RepeatedWorkload>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -449,18 +539,50 @@ fn targets(options: &Options) -> Vec<Target> {
             }
         }
     }
-    if options.lane.includes_c() {
-        result.extend([0, 2].map(|optimization| Target::C { optimization }));
+    for (cpp, selected, program) in [
+        (false, options.lane.includes_c(), &options.c_compiler),
+        (true, options.lane.includes_cpp(), &options.cpp_compiler),
+    ] {
+        if !selected {
+            continue;
+        }
+        for compiler in c_compilers(program, cpp, options.compiler_matrix, &options.zig_compiler) {
+            for optimization in [0, 2] {
+                result.push(if cpp {
+                    Target::Cpp {
+                        optimization,
+                        compiler: compiler.clone(),
+                    }
+                } else {
+                    Target::C {
+                        optimization,
+                        compiler: compiler.clone(),
+                    }
+                });
+            }
+        }
     }
     for (language, selected) in [
         (Language::Swift, options.lane.includes_swift()),
         (Language::Kotlin, options.lane.includes_kotlin()),
+        (Language::Go, options.lane.includes_go()),
+        (Language::Java, options.lane.includes_java()),
+        (Language::Zig, options.lane.includes_zig()),
+        (Language::Ocaml, options.lane.includes_ocaml()),
+        (Language::Haskell, options.lane.includes_haskell()),
+        (Language::Javascript, options.lane.includes_javascript()),
     ] {
         if selected {
-            result.extend([false, true].map(|optimized| Target::Source {
+            result.push(Target::Source {
                 language,
-                optimized,
-            }));
+                optimized: false,
+            });
+            if language.has_optimized() {
+                result.push(Target::Source {
+                    language,
+                    optimized: true,
+                });
+            }
         }
     }
     if options.lane.includes_clif() {
@@ -501,6 +623,7 @@ fn row(
         detail: String::new(),
         samples: vec![],
         distributions: BTreeMap::new(),
+        repeated_workload: None,
     })
 }
 
@@ -514,12 +637,54 @@ fn capture_identity(
     command.args(arguments);
     match session.run(label, &mut command) {
         Ok(process) => {
-            Ok(serde_json::json!({"outcome": Outcome::from_process(&process), "process": process}))
+            let path = compiler_lab::validation::find_tool(program).ok();
+            let hash = path
+                .as_ref()
+                .and_then(|path| compiler_lab::validation::hash_file(path).ok());
+            Ok(serde_json::json!({
+                "outcome": Outcome::from_process(&process),
+                "program": program, "path": path, "blake3": hash,
+                "arguments": arguments, "process": process
+            }))
         }
         Err(error) => Ok(
             serde_json::json!({"outcome": Outcome::from_error(&error), "detail": format!("{error:#}")}),
         ),
     }
+}
+
+fn linux_cpu_identity(cpuinfo: &str) -> Result<String> {
+    let mut arm = [None; 5];
+    for (name, value) in cpuinfo.lines().filter_map(|line| line.split_once(':')) {
+        let (name, value) = (name.trim(), value.trim());
+        if value.is_empty() {
+            continue;
+        }
+        let index = match name {
+            "model name" | "Hardware" | "Processor" => return Ok(value.to_owned()),
+            "CPU implementer" => 0,
+            "CPU architecture" => 1,
+            "CPU variant" => 2,
+            "CPU part" => 3,
+            "CPU revision" => 4,
+            _ => continue,
+        };
+        arm[index].get_or_insert(value);
+    }
+    let [
+        Some(implementer),
+        Some(architecture),
+        Some(variant),
+        Some(part),
+        Some(revision),
+    ] = arm
+    else {
+        bail!("The CPU identity is incomplete");
+    };
+    Ok(format!(
+        "CPU implementer={implementer}, CPU architecture={architecture}, \
+         CPU variant={variant}, CPU part={part}, CPU revision={revision}"
+    ))
 }
 
 fn metadata(
@@ -559,14 +724,7 @@ fn metadata(
         );
         cpu.stdout.trim().to_owned()
     } else {
-        fs::read_to_string("/proc/cpuinfo")?
-            .lines()
-            .find_map(|line| {
-                let (name, value) = line.split_once(':')?;
-                matches!(name.trim(), "model name" | "Hardware" | "Processor")
-                    .then(|| value.trim().to_owned())
-            })
-            .context("The CPU model is unavailable")?
+        linux_cpu_identity(&fs::read_to_string("/proc/cpuinfo")?)?
     };
     let mut identities = BTreeMap::new();
     identities.insert("cargo-lock".to_owned(), serde_json::json!({"blake3": blake3::hash(include_bytes!("../Cargo.lock")).to_hex().to_string()}));
@@ -589,6 +747,48 @@ fn metadata(
     );
     for (selected, name, program, flags) in [
         (
+            options.lane.includes_cpp(),
+            "cpp-compiler",
+            &options.cpp_compiler,
+            &["--version"][..],
+        ),
+        (
+            options.lane.includes_zig(),
+            "zig-compiler",
+            &options.zig_compiler,
+            &["version"][..],
+        ),
+        (
+            options.lane.includes_go(),
+            "go-compiler",
+            &options.go_compiler,
+            &["version"][..],
+        ),
+        (
+            options.lane.includes_java(),
+            "javac",
+            &options.javac,
+            &["-version"][..],
+        ),
+        (
+            options.lane.includes_ocaml(),
+            "ocaml-compiler",
+            &options.ocaml_compiler,
+            &["-version"][..],
+        ),
+        (
+            options.lane.includes_haskell(),
+            "haskell-compiler",
+            &options.haskell_compiler,
+            &["--version"][..],
+        ),
+        (
+            options.lane.includes_javascript(),
+            "node",
+            &options.node,
+            &["--version"][..],
+        ),
+        (
             options.lane.includes_swift(),
             "swift-compiler",
             &options.swift_compiler,
@@ -601,7 +801,7 @@ fn metadata(
             &["-version"][..],
         ),
         (
-            options.lane.includes_kotlin(),
+            options.lane.includes_kotlin() || options.lane.includes_java(),
             "java",
             &options.java,
             &["-version"][..],
@@ -612,6 +812,31 @@ fn metadata(
                 name.to_owned(),
                 capture_identity(session, &format!("benchmark-{name}"), program, flags)?,
             );
+        }
+    }
+    if options.compiler_matrix {
+        for (cpp, selected, program) in [
+            (false, options.lane.includes_c(), &options.c_compiler),
+            (true, options.lane.includes_cpp(), &options.cpp_compiler),
+        ] {
+            if !selected {
+                continue;
+            }
+            for compiler in c_compilers(program, cpp, true, &options.zig_compiler) {
+                let language = if cpp { "cpp" } else { "c" };
+                let name = format!("{language}-{}", compiler.name);
+                let mut arguments: Vec<_> = compiler.arguments.iter().map(String::as_str).collect();
+                arguments.push("--version");
+                identities.insert(
+                    name.clone(),
+                    capture_identity(
+                        session,
+                        &format!("benchmark-{name}"),
+                        &compiler.program,
+                        &arguments,
+                    )?,
+                );
+            }
         }
     }
     if options.lane.includes_rust() {
@@ -694,6 +919,23 @@ pub fn run(options: Options) -> Result<bool> {
         options.rust_backend.is_empty() || options.lane.includes_rust(),
         "Rust candidates need the Rust lane"
     );
+    ensure!(
+        !matches!(
+            options.lane,
+            lab::Lane::Bend | lab::Lane::Rocq | lab::Lane::Fstar | lab::Lane::Lean
+        ),
+        "Proof and extraction lanes use run and replay, not the compiler benchmark"
+    );
+    ensure!(
+        options.wasm_invocations.is_none()
+            || (matches!(options.lane, lab::Lane::Wasm) && options.group == Group::Compilers),
+        "Repeated Wasm calls need the Wasm compiler lane"
+    );
+    ensure!(
+        options.wasm_invocations.is_some()
+            || options.wasm_instance_policy == InstancePolicy::RetainedInstance,
+        "The instance policy needs an invocation count"
+    );
     let codegen = options.codegen.clone().config()?;
     let configuration = serde_json::json!({
         "group": options.group, "lane": options.lane, "sizes": options.sizes,
@@ -701,9 +943,16 @@ pub fn run(options: Options) -> Result<bool> {
         "iterations": options.iterations, "cache": options.cache,
         "rust_backends": options.rust_backend, "codegen": codegen,
         "c_compiler": options.c_compiler, "toolchain": options.common.toolchain,
+        "cpp_compiler": options.cpp_compiler, "zig_compiler": options.zig_compiler,
+        "go_compiler": options.go_compiler, "javac": options.javac,
+        "ocaml_compiler": options.ocaml_compiler, "haskell_compiler": options.haskell_compiler,
+        "node": options.node,
+        "compiler_matrix": options.compiler_matrix,
         "swift_compiler": options.swift_compiler,
         "kotlin_compiler": options.kotlin_compiler, "java": options.java,
         "timeout_ms": options.common.timeout_ms,
+        "wasm_invocations": options.wasm_invocations,
+        "wasm_instance_policy": options.wasm_instance_policy,
         "component_timer": "Instant wall time with black_box inputs and outputs",
         "compiler_timer": "Worker phase timers and controlled process wall time",
         "cold_cache": "Fresh worker, compiler setup, and private target directory for every sample. OS and filesystem caches remain unchanged.",
@@ -837,8 +1086,37 @@ fn campaign(
                         &target.name(),
                         if cache == Cache::Cold { "cold" } else { "warm" },
                         boundary,
-                        "case",
+                        if options.wasm_invocations.is_some() {
+                            "wasm_function_invocation"
+                        } else {
+                            "case"
+                        },
                     )?;
+                    row.repeated_workload = options
+                        .wasm_invocations
+                        .map(|invocations| {
+                            Ok::<_, anyhow::Error>(RepeatedWorkload {
+                                schema: 1,
+                                invocation_unit: "one generated(i64,i64) call".to_owned(),
+                                invocations,
+                                input_pairs: case.inputs.len(),
+                                input_traversal:
+                                    "Cycle case.inputs in order, starting at index zero per sample"
+                                        .to_owned(),
+                                module_lifetime: "One new compiled module per sample".to_owned(),
+                                engine_lifetime: if cache == Cache::Cold {
+                                    "One new engine per sample"
+                                } else {
+                                    "One engine per worker, shared by warm-up and measured samples"
+                                }
+                                .to_owned(),
+                                instance_policy: options.wasm_instance_policy,
+                                source_blake3: blake3::hash(&wasm::encode(&case)?)
+                                    .to_hex()
+                                    .to_string(),
+                            })
+                        })
+                        .transpose()?;
                     let directory = session
                         .root
                         .join(format!("workloads/{:05}", report.rows.len()));
@@ -860,6 +1138,13 @@ fn campaign(
                             toolchain: options.common.toolchain.clone(),
                             codegen: codegen.clone(),
                             c_compiler: options.c_compiler.clone(),
+                            cpp_compiler: options.cpp_compiler.clone(),
+                            zig_compiler: options.zig_compiler.clone(),
+                            go_compiler: options.go_compiler.clone(),
+                            javac: options.javac.clone(),
+                            ocaml_compiler: options.ocaml_compiler.clone(),
+                            haskell_compiler: options.haskell_compiler.clone(),
+                            node: options.node.clone(),
                             swift_compiler: options.swift_compiler.clone(),
                             kotlin_compiler: options.kotlin_compiler.clone(),
                             java: options.java.clone(),
@@ -886,6 +1171,7 @@ fn campaign(
                             } else {
                                 options.samples
                             },
+                            repeated_workload: row.repeated_workload.clone(),
                         };
                         let request_path = workspace.join("request.json");
                         let output_path = workspace.join("result.json");
@@ -1035,12 +1321,7 @@ fn output_values(process: &ProcessOutput, expected: &[u64]) -> Result<()> {
         process.status == ProcessStatus::Success,
         "The compiled program failed"
     );
-    let values: Vec<u64> = process
-        .stdout
-        .lines()
-        .map(str::parse)
-        .collect::<std::result::Result<_, _>>()
-        .context("The compiled program returned invalid output")?;
+    let values = compiler_lab::source_backend::parse_values(&process.stdout, expected.len())?;
     ensure!(
         values == expected,
         "The compiled program differs from the reference"
@@ -1063,6 +1344,19 @@ pub fn worker(options: WorkerOptions) -> Result<bool> {
         "The benchmark worker bounds are invalid"
     );
     request.case.validate()?;
+    if let Some(workload) = &request.repeated_workload {
+        ensure!(
+            matches!(request.target, Target::Wasm { .. })
+                && workload.schema == 1
+                && (1..=1_000_000).contains(&workload.invocations)
+                && workload.input_pairs == request.case.inputs.len()
+                && workload.source_blake3
+                    == blake3::hash(&wasm::encode(&request.case)?)
+                        .to_hex()
+                        .to_string(),
+            "The repeated workload identity is invalid"
+        );
+    }
     let workspace = options
         .out
         .parent()
@@ -1084,7 +1378,14 @@ pub fn worker(options: WorkerOptions) -> Result<bool> {
     match prepared {
         Ok(mut state) => {
             for index in 0..request.warmup + request.samples {
-                let mut sample = Sample::new(index, index < request.warmup, 1);
+                let mut sample = Sample::new(
+                    index,
+                    index < request.warmup,
+                    request
+                        .repeated_workload
+                        .as_ref()
+                        .map_or(1, |workload| u64::from(workload.invocations)),
+                );
                 let start = Instant::now();
                 let result = worker_sample(
                     &request,
@@ -1099,6 +1400,9 @@ pub fn worker(options: WorkerOptions) -> Result<bool> {
                 if index == 0 {
                     sample.setup_ns += preparation_ns;
                     sample.total_ns += preparation_ns;
+                    if let Some(timing) = &mut sample.repeated_timing {
+                        timing.engine_preparation_ns = preparation_ns;
+                    }
                 }
                 let accounted = sample
                     .setup_ns
@@ -1158,6 +1462,18 @@ enum State<'a> {
     Wasm(wasmtime::Engine, Vec<u8>),
 }
 
+fn preserve_source(root: &Path, name: &str, bytes: &[u8]) -> Result<()> {
+    fs::write(root.join(name), bytes)?;
+    lab::write_json(
+        &root.join("source-identity.json"),
+        &serde_json::json!({
+            "path": name,
+            "bytes": bytes.len(),
+            "blake3": blake3::hash(bytes).to_hex().to_string(),
+        }),
+    )
+}
+
 fn prepare_worker<'a>(
     request: &WorkerRequest,
     workspace: &Path,
@@ -1190,13 +1506,18 @@ fn prepare_worker<'a>(
             Ok(State::Rust(rust_runner.insert(runner)))
         }
         Target::C { .. } => {
-            fs::write(source.join("case.c"), request.case.to_c())?;
+            preserve_source(&source, "case.c", request.case.to_c().as_bytes())?;
+            Ok(State::C)
+        }
+        Target::Cpp { .. } => {
+            preserve_source(&source, "case.cpp", request.case.to_cpp().as_bytes())?;
             Ok(State::C)
         }
         Target::Source { language, .. } => {
-            fs::write(
-                source.join(language.source_name()),
-                language.source(&request.case),
+            preserve_source(
+                &source,
+                language.source_name(),
+                language.source(&request.case).as_bytes(),
             )?;
             Ok(State::Source)
         }
@@ -1215,6 +1536,113 @@ fn prepare_worker<'a>(
             Ok(State::Wasm(engine, bytes))
         }
     }
+}
+
+struct WasmInstance {
+    store: wasmtime::Store<()>,
+    function: wasmtime::TypedFunc<(i64, i64), i64>,
+    memory: Option<wasmtime::Memory>,
+}
+
+impl WasmInstance {
+    fn append_call(&mut self, case: &Case, x: u64, y: u64, values: &mut Vec<u64>) -> Result<()> {
+        values.push(black_box(
+            self.function
+                .call(&mut self.store, (x as i64, y as i64))
+                .map_err(|error| anyhow::Error::from_boxed(error.into_boxed_dyn_error()))?
+                as u64,
+        ));
+        if let Some(memory) = self.memory {
+            wasm::append_wasmtime_output(case, memory, &self.store, values)?;
+        }
+        Ok(())
+    }
+}
+
+fn wasm_instance(
+    engine: &wasmtime::Engine,
+    module: &wasmtime::Module,
+    case: &Case,
+) -> Result<WasmInstance> {
+    let mut store = wasmtime::Store::new(engine, ());
+    let instance = wasmtime::Instance::new(&mut store, module, &[])
+        .map_err(|error| anyhow::Error::from_boxed(error.into_boxed_dyn_error()))?;
+    let function = instance
+        .get_typed_func::<(i64, i64), i64>(&mut store, "generated")
+        .map_err(|error| anyhow::Error::from_boxed(error.into_boxed_dyn_error()))?;
+    let memory = if case.buffers.is_some() {
+        let memory = instance
+            .get_memory(&mut store, "memory")
+            .context("The buffered module does not export memory")?;
+        wasm::initialize_wasmtime_buffers(case, memory, &mut store)?;
+        Some(memory)
+    } else {
+        None
+    };
+    Ok(WasmInstance {
+        store,
+        function,
+        memory,
+    })
+}
+
+fn repeated_wasm_sample(
+    workload: &RepeatedWorkload,
+    case: &Case,
+    expected: &[u64],
+    engine: &wasmtime::Engine,
+    module: &wasmtime::Module,
+    sample: &mut Sample,
+) -> Result<()> {
+    let mut timing = RepeatedTiming::default();
+    // Allocate evidence before execution. Check every return and output word afterward.
+    let mut values = Vec::with_capacity(workload.invocations as usize * case.output_stride());
+    match workload.instance_policy {
+        InstancePolicy::RetainedInstance => {
+            let start = Instant::now();
+            let mut instance = wasm_instance(engine, module, case)?;
+            timing.instantiation_ns = elapsed(start);
+            timing.instances = 1;
+            let start = Instant::now();
+            for index in 0..workload.invocations as usize {
+                let [x, y] = black_box(case.inputs[index % case.inputs.len()]);
+                instance.append_call(case, x, y, &mut values)?;
+            }
+            sample.execution_ns = elapsed(start);
+            let start = Instant::now();
+            drop(instance);
+            timing.instantiation_ns += elapsed(start);
+        }
+        InstancePolicy::RepeatedInstantiation => {
+            for index in 0..workload.invocations as usize {
+                let start = Instant::now();
+                let mut instance = wasm_instance(engine, module, case)?;
+                timing.instantiation_ns += elapsed(start);
+                timing.instances += 1;
+                let [x, y] = black_box(case.inputs[index % case.inputs.len()]);
+                let start = Instant::now();
+                instance.append_call(case, x, y, &mut values)?;
+                sample.execution_ns += elapsed(start);
+                let start = Instant::now();
+                drop(instance);
+                timing.instantiation_ns += elapsed(start);
+            }
+        }
+    }
+    timing.invocations = workload.invocations;
+    sample.setup_ns = timing.instantiation_ns;
+    sample.repeated_timing = Some(timing);
+    ensure!(
+        values
+            .chunks_exact(case.output_stride())
+            .enumerate()
+            .all(|(index, words)| {
+                let start = index % case.inputs.len() * case.output_stride();
+                words == &expected[start..start + case.output_stride()]
+            }),
+        "A repeated Wasm result differs from the reference"
+    );
+    Ok(())
 }
 
 fn worker_sample(
@@ -1265,15 +1693,26 @@ fn worker_sample(
             report.processes.push(execution);
             checked?;
         }
-        (Target::C { optimization }, State::C) => {
+        (
+            Target::C {
+                compiler,
+                optimization,
+            }
+            | Target::Cpp {
+                compiler,
+                optimization,
+            },
+            State::C,
+        ) => {
+            let cpp = matches!(request.target, Target::Cpp { .. });
             let binary = workspace.join("case-c");
-            let mut command = Command::new(&request.c_compiler);
-            command
-                .arg("-std=c11")
-                .arg(format!("-O{optimization}"))
-                .arg(source.join("case.c"))
-                .arg("-o")
-                .arg(&binary);
+            compiler_lab::source_backend::invalidate_artifact(&binary)?;
+            let mut command = compiler.compile_command(
+                cpp,
+                *optimization,
+                &source.join(if cpp { "case.cpp" } else { "case.c" }),
+                &binary,
+            );
             let start = Instant::now();
             let process = compiler_lab::process::run_command_with_budget(
                 &mut command,
@@ -1284,6 +1723,10 @@ fn worker_sample(
             sample.outcome = outcome(&process);
             report.processes.push(process);
             ensure!(sample.outcome == Outcome::Pass, "The C build failed");
+            if !compiler_lab::source_backend::executable_artifact(&binary) {
+                sample.outcome = Outcome::Fail;
+                bail!("The compiler exited successfully without an eligible artifact");
+            }
             let start = Instant::now();
             let process = compiler_lab::process::run_command_with_budget(
                 &mut Command::new(&binary),
@@ -1303,28 +1746,58 @@ fn worker_sample(
             },
             State::Source,
         ) => {
-            let artifact = workspace.join(language.artifact_name());
-            let compiler = match language {
-                Language::Swift => &request.swift_compiler,
-                Language::Kotlin => &request.kotlin_compiler,
+            let artifact = if language.runtime_only() {
+                source.join(language.source_name())
+            } else {
+                workspace.join(language.artifact_name())
             };
-            let mut command = language.compile_command(
-                compiler,
-                *optimized,
-                &source.join(language.source_name()),
-                &artifact,
-            );
             let timeout = Duration::from_millis(request.timeout_ms);
-            let start = Instant::now();
-            let process =
-                compiler_lab::process::run_command_with_budget(&mut command, timeout, budget)?;
-            sample.compilation_ns = elapsed(start);
-            sample.outcome = outcome(&process);
-            report.processes.push(process);
-            ensure!(sample.outcome == Outcome::Pass, "The source build failed");
+            if !language.runtime_only() {
+                if *language == Language::Java {
+                    fs::create_dir_all(&artifact)?;
+                    compiler_lab::source_backend::invalidate_artifact(
+                        &artifact.join("Case.class"),
+                    )?;
+                } else {
+                    compiler_lab::source_backend::invalidate_artifact(&artifact)?;
+                }
+                let compiler = match language {
+                    Language::Swift => &request.swift_compiler,
+                    Language::Kotlin => &request.kotlin_compiler,
+                    Language::Go => &request.go_compiler,
+                    Language::Java => &request.javac,
+                    Language::Zig => &request.zig_compiler,
+                    Language::Ocaml => &request.ocaml_compiler,
+                    Language::Haskell => &request.haskell_compiler,
+                    Language::Javascript => &request.node,
+                };
+                let mut command = language.compile_command(
+                    compiler,
+                    *optimized,
+                    &source.join(language.source_name()),
+                    &artifact,
+                );
+                command.current_dir(workspace);
+                let start = Instant::now();
+                let process =
+                    compiler_lab::process::run_command_with_budget(&mut command, timeout, budget)?;
+                sample.compilation_ns = elapsed(start);
+                sample.outcome = outcome(&process);
+                report.processes.push(process);
+                ensure!(sample.outcome == Outcome::Pass, "The source build failed");
+                if !language.artifact_is_eligible(&artifact) {
+                    sample.outcome = Outcome::Fail;
+                    bail!("The compiler exited successfully without an eligible artifact");
+                }
+            }
+            let runtime = if *language == Language::Javascript {
+                &request.node
+            } else {
+                &request.java
+            };
             let start = Instant::now();
             let process = compiler_lab::process::run_command_with_budget(
-                &mut language.execution_command(&request.java, &artifact),
+                &mut language.execution_command(runtime, &artifact, *optimized),
                 timeout,
                 budget,
             )?;
@@ -1339,7 +1812,7 @@ fn worker_sample(
             let program = engine::NativeProgram::compile(&request.case, optimization)?;
             sample.compilation_ns = elapsed(start);
             let start = Instant::now();
-            let values = program.execute(&request.case.inputs);
+            let values = program.execute(&request.case);
             sample.execution_ns = elapsed(start);
             ensure!(
                 values == expected,
@@ -1351,23 +1824,18 @@ fn worker_sample(
             let module = wasmtime::Module::from_binary(engine, bytes)
                 .map_err(|error| anyhow::Error::from_boxed(error.into_boxed_dyn_error()))?;
             sample.compilation_ns = elapsed(start);
+            if let Some(workload) = &request.repeated_workload {
+                repeated_wasm_sample(workload, &request.case, expected, engine, &module, sample)?;
+                sample.result_blake3 = Some(digest(&expected)?);
+                return Ok(());
+            }
             let start = Instant::now();
-            let mut store = wasmtime::Store::new(engine, ());
-            let instance = wasmtime::Instance::new(&mut store, &module, &[])
-                .map_err(|error| anyhow::Error::from_boxed(error.into_boxed_dyn_error()))?;
-            let function = instance
-                .get_typed_func::<(i64, i64), i64>(&mut store, "generated")
-                .map_err(|error| anyhow::Error::from_boxed(error.into_boxed_dyn_error()))?;
+            let mut instance = wasm_instance(engine, &module, &request.case)?;
             sample.setup_ns = elapsed(start);
             let start = Instant::now();
-            let mut values = Vec::with_capacity(request.case.inputs.len());
+            let mut values = Vec::with_capacity(request.case.output_word_count());
             for &[x, y] in &request.case.inputs {
-                values.push(
-                    function
-                        .call(&mut store, (x as i64, y as i64))
-                        .map_err(|error| anyhow::Error::from_boxed(error.into_boxed_dyn_error()))?
-                        as u64,
-                );
+                instance.append_call(&request.case, x, y, &mut values)?;
             }
             sample.execution_ns = elapsed(start);
             ensure!(
@@ -1411,6 +1879,8 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
         "swift_compiler",
         "kotlin_compiler",
         "java",
+        "wasm_invocations",
+        "wasm_instance_policy",
     ] {
         if baseline.configuration[field] != current.configuration[field] {
             reasons.push(format!("The {field} setting differs"));
@@ -1440,7 +1910,9 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
             (None, _) => "new_workload",
             (_, None) => "missing_current_workload",
             (Some(before), Some(after))
-                if before.case_blake3 != after.case_blake3 || before.unit != after.unit =>
+                if before.case_blake3 != after.case_blake3
+                    || before.unit != after.unit
+                    || before.repeated_workload != after.repeated_workload =>
             {
                 "different_workload"
             }
@@ -1486,6 +1958,24 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn linux_cpu_identity_accepts_model_names_and_arm_identifiers() {
+        assert_eq!(
+            linux_cpu_identity("processor: 0\nmodel name: Example CPU\n").unwrap(),
+            "Example CPU"
+        );
+        assert_eq!(
+            linux_cpu_identity(
+                "processor: 0\nCPU implementer: 0x61\nCPU architecture: 8\n\
+                 CPU variant: 0x0\nCPU part: 0x000\nCPU revision: 0\n"
+            )
+            .unwrap(),
+            "CPU implementer=0x61, CPU architecture=8, CPU variant=0x0, CPU part=0x000, CPU revision=0"
+        );
+        assert!(linux_cpu_identity("processor: 0\nCPU implementer: 0x61\n").is_err());
+        assert!(linux_cpu_identity("processor: 0\nmodel name:\n").is_err());
+    }
 
     #[test]
     fn failed_or_incomplete_samples_cannot_receive_distributions() {
@@ -1540,5 +2030,68 @@ mod tests {
         assert_eq!(latency.p99_ns, 20.0);
         assert_eq!(latency.mean_ns, 15.0);
         assert_eq!(latency.operations_per_second, Some(4_000_000_000.0 / 60.0));
+    }
+}
+
+#[cfg(test)]
+mod repeated_tests {
+    use super::*;
+
+    #[test]
+    fn repeated_calls_check_every_result_under_both_instance_policies() {
+        let case = generate(1, 3);
+        let bytes = wasm::encode(&case).unwrap();
+        let mut config = wasmtime::Config::new();
+        config.strategy(wasmtime::Strategy::Cranelift);
+        let engine = wasmtime::Engine::new(&config).unwrap();
+        let module = wasmtime::Module::from_binary(&engine, &bytes).unwrap();
+        let invocations = case.inputs.len() as u32 + 1;
+        for policy in [
+            InstancePolicy::RetainedInstance,
+            InstancePolicy::RepeatedInstantiation,
+        ] {
+            let workload = RepeatedWorkload {
+                schema: 1,
+                invocation_unit: "one generated(i64,i64) call".to_owned(),
+                invocations,
+                input_pairs: case.inputs.len(),
+                input_traversal: "Cycle case.inputs in order, starting at index zero per sample"
+                    .to_owned(),
+                module_lifetime: "One new compiled module per sample".to_owned(),
+                engine_lifetime: "One new engine per sample".to_owned(),
+                instance_policy: policy,
+                source_blake3: blake3::hash(&bytes).to_hex().to_string(),
+            };
+            let mut sample = Sample::new(0, false, u64::from(invocations));
+            repeated_wasm_sample(
+                &workload,
+                &case,
+                &case.expected(),
+                &engine,
+                &module,
+                &mut sample,
+            )
+            .unwrap();
+            let timing = sample.repeated_timing.unwrap();
+            assert_eq!(timing.invocations, invocations);
+            assert_eq!(
+                timing.instances,
+                if policy == InstancePolicy::RetainedInstance {
+                    1
+                } else {
+                    invocations
+                }
+            );
+            assert_eq!(sample.setup_ns, timing.instantiation_ns);
+        }
+    }
+
+    #[test]
+    fn old_sample_evidence_has_no_repeated_call_claim() {
+        let sample = Sample::new(0, false, 1);
+        let value = serde_json::to_value(sample).unwrap();
+        assert!(value.get("repeated_timing").is_none());
+        let sample: Sample = serde_json::from_value(value).unwrap();
+        assert!(sample.repeated_timing.is_none());
     }
 }

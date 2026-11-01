@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "seed": 40,
+  "inputs": [[0, 0], [1, 1], [18446744073709551615, 0], [0, 18446744073709551615], [9223372036854775808, 9223372036854775807], [123456789, 987654321]],
+  "steps": [{"kind": "scalar", "op": "xor", "immediate": 0}],
+  "contract": {
+    "precondition": "\\x y:int64. T",
+    "predicate": "\\x y r:int64. bit 0 r <=> ~(bit 0 (word_xor x y) <=> bit 0 (word_rol y 17))",
+    "proof": [{"tactic": "rewrite", "rules": ["BIT_WORD_XOR_ALT", "BIT_WORD_0"]}]
+  }
+}

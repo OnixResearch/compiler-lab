@@ -9,7 +9,7 @@ use serde::Serialize;
 use std::{fs, path::Path};
 
 const GUARANTEE: &str = "A complete search reaches a local minimum for the listed transformations. Each accepted change restarts the search. No global minimum is claimed. An evaluation limit can stop the search before a local minimum.";
-const TRANSFORMATIONS: &str = "Contiguous input and step chunks at full, repeated half, and single sizes. Inputs retain one row. Constants decrease to zero, one, half, or one cleared bit. Branches become either scalar arm or a simpler condition. Loops become scalar steps or use a smaller limit.";
+const TRANSFORMATIONS: &str = "Contiguous input and step chunks at full, repeated half, and single sizes. Inputs retain one row. Constants decrease to zero, one, half, or one cleared bit. Branches become either scalar arm or a simpler condition. Switches lose arms or become scalar actions. Switch labels and immediates decrease without duplicate labels. Loops become scalar steps or use a smaller limit.";
 const UNSUPPORTED: &str = "Reference failures, oracle disagreements, timeouts, invalid output, unavailable tools, unverified compilers, harness errors, and compiler failures without a verified panic diagnostic are not reduction targets. Signal exits lack a signal number in the process schema and are not reduction targets.";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -372,28 +372,44 @@ where
             }
         }
     }
+    if let Some(buffers) = &case.buffers {
+        for index in 0..buffers.input.len() {
+            for value in smaller_integers(buffers.input[index]) {
+                let mut candidate = case.clone();
+                candidate
+                    .buffers
+                    .as_mut()
+                    .expect("The buffer shape is unchanged")
+                    .input[index] = value;
+                if visit(candidate, format!("Reduce buffer input {index} to {value}"))? {
+                    return Ok(true);
+                }
+            }
+        }
+    }
     for (index, step) in case.steps.iter().enumerate() {
-        let immediate = match *step {
+        let operand = match *step {
             Step::Scalar { immediate, .. }
             | Step::Branch { immediate, .. }
             | Step::Loop { immediate, .. } => immediate,
+            Step::Switch { default, .. } => default.1,
+            Step::Load { index } | Step::Store { index } => index as u64,
         };
-        for value in smaller_integers(immediate) {
+        for value in smaller_integers(operand) {
             let mut candidate = case.clone();
             match &mut candidate.steps[index] {
                 Step::Scalar { immediate, .. }
                 | Step::Branch { immediate, .. }
                 | Step::Loop { immediate, .. } => *immediate = value,
+                Step::Switch { default, .. } => default.1 = value,
+                Step::Load { index } | Step::Store { index } => *index = value as usize,
             }
-            if visit(
-                candidate,
-                format!("Reduce step {index} immediate to {value}"),
-            )? {
+            if visit(candidate, format!("Reduce step {index} operand to {value}"))? {
                 return Ok(true);
             }
         }
         match *step {
-            Step::Scalar { .. } => {}
+            Step::Scalar { .. } | Step::Load { .. } | Step::Store { .. } => {}
             Step::Branch {
                 condition,
                 pivot,
@@ -438,6 +454,54 @@ where
                         format!("Reduce branch {index} condition to {simpler:?}"),
                     )? {
                         return Ok(true);
+                    }
+                }
+            }
+            Step::Switch { ref cases, default } => {
+                for &(_, op, immediate) in cases
+                    .iter()
+                    .chain(std::iter::once(&(0, default.0, default.1)))
+                {
+                    let mut candidate = case.clone();
+                    candidate.steps[index] = Step::Scalar { op, immediate };
+                    if visit(candidate, format!("Replace switch {index} with {op:?}"))? {
+                        return Ok(true);
+                    }
+                }
+                for (arm, &(label, _, immediate)) in cases.iter().enumerate() {
+                    let mut candidate = case.clone();
+                    if let Step::Switch { cases, .. } = &mut candidate.steps[index] {
+                        cases.remove(arm);
+                    }
+                    if visit(candidate, format!("Remove switch {index} arm {arm}"))? {
+                        return Ok(true);
+                    }
+                    for value in smaller_integers(label) {
+                        if cases.iter().any(|entry| entry.0 == value) {
+                            continue;
+                        }
+                        let mut candidate = case.clone();
+                        if let Step::Switch { cases, .. } = &mut candidate.steps[index] {
+                            cases[arm].0 = value;
+                        }
+                        if visit(
+                            candidate,
+                            format!("Reduce switch {index} label {arm} to {value}"),
+                        )? {
+                            return Ok(true);
+                        }
+                    }
+                    for value in smaller_integers(immediate) {
+                        let mut candidate = case.clone();
+                        if let Step::Switch { cases, .. } = &mut candidate.steps[index] {
+                            cases[arm].2 = value;
+                        }
+                        if visit(
+                            candidate,
+                            format!("Reduce switch {index} operand {arm} to {value}"),
+                        )? {
+                            return Ok(true);
+                        }
                     }
                 }
             }
@@ -574,6 +638,26 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         "case.rs",
         "case.clif",
         "case.c",
+        "case.cpp",
+        "case.zig",
+        "case.go",
+        "Case.java",
+        "case.ml",
+        "case.hs",
+        "case.js",
+        "case.bend",
+        "case.bend.c",
+        "case.v",
+        "case.vo",
+        "CaseRocq.ml",
+        "CaseRocq.mli",
+        "Extract.v",
+        "DriverRocq.ml",
+        "case.fst",
+        "case.fst.checked",
+        "Case.ml",
+        "DriverFstar.ml",
+        "tools.json",
         "case.wasm",
         "case.swift",
         "Case.kt",
@@ -624,6 +708,8 @@ mod tests {
 
     fn case() -> Case {
         Case {
+            buffers: None,
+            contract: None,
             schema: SCHEMA,
             seed: 31,
             inputs: vec![[14, 12], [9, 7], [2, 8]],
@@ -666,6 +752,7 @@ mod tests {
                 stderr: String::new(),
                 elapsed_ms: 0,
             }),
+            compile_process: None,
             rust_run: None,
         }
     }
@@ -734,6 +821,52 @@ mod tests {
         );
         assert_eq!(original.inputs.len(), 3);
         assert_eq!(original.steps.len(), 4);
+    }
+
+    #[test]
+    fn reduction_preserves_a_switch_arm_defect() {
+        let original = Case {
+            schema: SCHEMA,
+            seed: 48,
+            inputs: vec![[7, 0], [5, 8], [u64::MAX, 32]],
+            steps: vec![Step::Switch {
+                cases: vec![(7, Op::Xor, 9), (u64::MAX, Op::Or, 1), (0, Op::Add, 1)],
+                default: (Op::And, 0),
+            }],
+            buffers: None,
+            contract: None,
+        };
+        let evaluate = |candidate: &Case| {
+            candidate.validate().unwrap();
+            let mut wrong = candidate.clone();
+            for step in &mut wrong.steps {
+                if let Step::Switch { cases, .. } = step {
+                    for (_, op, _) in cases {
+                        if *op == Op::Xor {
+                            *op = Op::Add;
+                        }
+                    }
+                }
+            }
+            let values = wrong.expected();
+            let mut observed = report(candidate, false);
+            if values != observed.expected {
+                observed.observations[1] = observation("clif-speed", values, Outcome::Mismatch);
+            }
+            Ok(observed)
+        };
+        let saved = evaluate(&original).unwrap();
+        let (reduced, evidence) =
+            reduce_with(&original, &RunConfig::default(), &saved, 2_000, evaluate).unwrap();
+        assert!(evidence.success && evidence.local_minimum);
+        assert_eq!(reduced.inputs, vec![[7, 0]]);
+        assert_eq!(
+            reduced.steps,
+            vec![Step::Switch {
+                cases: vec![(7, Op::Xor, 1)],
+                default: (Op::And, 0),
+            }]
+        );
     }
 
     #[test]

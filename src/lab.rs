@@ -6,7 +6,9 @@ use compiler_lab::{
     coverage_runtime::{self, CounterTimings, Snapshot},
     process::{ProcessOutput, ProcessStatus, run_command},
     rust_backend::{RustBackend, RustRun, RustRunner, UnavailableTool},
-    source_backend::Language,
+    source_backend::{
+        CCompiler, Language, c_compilers, executable_artifact, invalidate_artifact, parse_values,
+    },
     wasm,
 };
 use serde::{Deserialize, Serialize, ser::SerializeStruct};
@@ -19,15 +21,30 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+mod extraction;
+mod lean;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ValueEnum)]
 #[serde(rename_all = "snake_case")]
 pub enum Lane {
     Clif,
     Rust,
     C,
+    Cpp,
+    Zig,
+    Go,
+    Java,
     Swift,
     Kotlin,
+    Ocaml,
+    Haskell,
+    Javascript,
+    Bend,
+    Rocq,
+    Fstar,
+    Lean,
     Both,
+    Native,
     Wasm,
     All,
 }
@@ -38,7 +55,7 @@ impl Lane {
     }
 
     pub(crate) fn includes_rust(self) -> bool {
-        matches!(self, Self::Rust | Self::Both | Self::All)
+        matches!(self, Self::Rust | Self::Both | Self::Native | Self::All)
     }
 
     pub(crate) fn includes_wasm(self) -> bool {
@@ -46,7 +63,23 @@ impl Lane {
     }
 
     pub(crate) fn includes_c(self) -> bool {
-        matches!(self, Self::C | Self::All)
+        matches!(self, Self::C | Self::Native | Self::All)
+    }
+
+    pub(crate) fn includes_cpp(self) -> bool {
+        matches!(self, Self::Cpp | Self::Native | Self::All)
+    }
+
+    pub(crate) fn includes_zig(self) -> bool {
+        matches!(self, Self::Zig | Self::Native | Self::All)
+    }
+
+    pub(crate) fn includes_go(self) -> bool {
+        matches!(self, Self::Go | Self::All)
+    }
+
+    pub(crate) fn includes_java(self) -> bool {
+        matches!(self, Self::Java | Self::All)
     }
 
     pub(crate) fn includes_swift(self) -> bool {
@@ -56,11 +89,40 @@ impl Lane {
     pub(crate) fn includes_kotlin(self) -> bool {
         matches!(self, Self::Kotlin | Self::All)
     }
+
+    pub(crate) fn includes_ocaml(self) -> bool {
+        matches!(self, Self::Ocaml | Self::All)
+    }
+
+    pub(crate) fn includes_haskell(self) -> bool {
+        matches!(self, Self::Haskell | Self::All)
+    }
+
+    pub(crate) fn includes_javascript(self) -> bool {
+        matches!(self, Self::Javascript | Self::All)
+    }
+
+    pub(crate) fn includes_bend(self) -> bool {
+        matches!(self, Self::Bend | Self::All)
+    }
+
+    pub(crate) fn includes_rocq(self) -> bool {
+        matches!(self, Self::Rocq | Self::All)
+    }
+
+    pub(crate) fn includes_fstar(self) -> bool {
+        matches!(self, Self::Fstar | Self::All)
+    }
+
+    pub(crate) fn includes_lean(self) -> bool {
+        matches!(self, Self::Lean | Self::All)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RunConfig {
+    pub schema: u32,
     pub lane: Lane,
     pub daemons: Vec<RustBackend>,
     #[serde(default)]
@@ -69,18 +131,72 @@ pub struct RunConfig {
     pub codegen: CodegenConfig,
     #[serde(default = "default_c_compiler")]
     pub c_compiler: String,
+    #[serde(default = "default_cpp_compiler")]
+    pub cpp_compiler: String,
+    #[serde(default)]
+    pub compiler_matrix: bool,
+    #[serde(default = "default_zig_compiler")]
+    pub zig_compiler: String,
+    #[serde(default = "default_go_compiler")]
+    pub go_compiler: String,
+    #[serde(default = "default_javac")]
+    pub javac: String,
+    #[serde(default = "default_ocaml_compiler")]
+    pub ocaml_compiler: String,
+    #[serde(default = "default_haskell_compiler")]
+    pub haskell_compiler: String,
     #[serde(default = "default_swift_compiler")]
     pub swift_compiler: String,
     #[serde(default = "default_kotlin_compiler")]
     pub kotlin_compiler: String,
     #[serde(default = "default_java")]
     pub java: String,
+    #[serde(default = "default_node")]
+    pub node: String,
+    #[serde(default = "default_bend_compiler")]
+    pub bend_compiler: String,
+    #[serde(default = "default_rocq_compiler")]
+    pub rocq_compiler: String,
+    #[serde(default = "default_fstar_compiler")]
+    pub fstar_compiler: String,
+    #[serde(default = "default_ocamlfind")]
+    pub ocamlfind: String,
+    #[serde(default = "default_lean_compiler")]
+    pub lean_compiler: String,
+    #[serde(default = "default_lake")]
+    pub lake: String,
+    #[serde(default = "default_leanc")]
+    pub leanc: String,
     pub toolchain: String,
     pub timeout_ms: u64,
 }
 
 fn default_c_compiler() -> String {
     "cc".to_owned()
+}
+
+fn default_cpp_compiler() -> String {
+    "c++".to_owned()
+}
+
+fn default_zig_compiler() -> String {
+    "zig".to_owned()
+}
+
+fn default_go_compiler() -> String {
+    "go".to_owned()
+}
+
+fn default_javac() -> String {
+    "javac".to_owned()
+}
+
+fn default_ocaml_compiler() -> String {
+    "ocamlopt".to_owned()
+}
+
+fn default_haskell_compiler() -> String {
+    "ghc".to_owned()
 }
 
 fn default_swift_compiler() -> String {
@@ -95,17 +211,65 @@ fn default_java() -> String {
     "java".to_owned()
 }
 
+fn default_node() -> String {
+    "node".to_owned()
+}
+
+fn default_bend_compiler() -> String {
+    "bend".to_owned()
+}
+
+fn default_rocq_compiler() -> String {
+    "coqc".to_owned()
+}
+
+fn default_fstar_compiler() -> String {
+    "fstar.exe".to_owned()
+}
+
+fn default_ocamlfind() -> String {
+    "ocamlfind".to_owned()
+}
+
+fn default_lean_compiler() -> String {
+    "lean".to_owned()
+}
+
+fn default_lake() -> String {
+    "lake".to_owned()
+}
+
+fn default_leanc() -> String {
+    "leanc".to_owned()
+}
+
 impl Default for RunConfig {
     fn default() -> Self {
         Self {
+            schema: 1,
             lane: Lane::Clif,
             daemons: Vec::new(),
             codegen_backends: Vec::new(),
             codegen: CodegenConfig::default(),
             c_compiler: default_c_compiler(),
+            cpp_compiler: default_cpp_compiler(),
+            compiler_matrix: false,
+            zig_compiler: default_zig_compiler(),
+            go_compiler: default_go_compiler(),
+            javac: default_javac(),
+            ocaml_compiler: default_ocaml_compiler(),
+            haskell_compiler: default_haskell_compiler(),
             swift_compiler: default_swift_compiler(),
             kotlin_compiler: default_kotlin_compiler(),
             java: default_java(),
+            node: default_node(),
+            bend_compiler: default_bend_compiler(),
+            rocq_compiler: default_rocq_compiler(),
+            fstar_compiler: default_fstar_compiler(),
+            ocamlfind: default_ocamlfind(),
+            lean_compiler: default_lean_compiler(),
+            lake: default_lake(),
+            leanc: default_leanc(),
             toolchain: "1.99.0".to_owned(),
             timeout_ms: 10_000,
         }
@@ -115,18 +279,34 @@ impl Default for RunConfig {
 impl RunConfig {
     pub(crate) fn validate(&self) -> Result<()> {
         ensure!(
+            self.schema == 1,
+            "Unsupported replay configuration schema {}",
+            self.schema
+        );
+        ensure!(
             (1..=3_600_000).contains(&self.timeout_ms),
             "Invalid process timeout"
         );
         ensure!(!self.toolchain.is_empty(), "The Rust toolchain is empty");
-        ensure!(
-            !self.c_compiler.is_empty() && !self.c_compiler.contains(['\n', '\r']),
-            "The C compiler name is invalid"
-        );
         for (name, program) in [
+            ("C compiler", &self.c_compiler),
+            ("C++ compiler", &self.cpp_compiler),
+            ("Zig compiler", &self.zig_compiler),
+            ("Go compiler", &self.go_compiler),
+            ("Java compiler", &self.javac),
+            ("Lean compiler", &self.lean_compiler),
+            ("Lake", &self.lake),
+            ("Lean C driver", &self.leanc),
+            ("OCaml compiler", &self.ocaml_compiler),
+            ("Haskell compiler", &self.haskell_compiler),
             ("Swift compiler", &self.swift_compiler),
             ("Kotlin compiler", &self.kotlin_compiler),
             ("Java runtime", &self.java),
+            ("Node.js runtime", &self.node),
+            ("Bend compiler", &self.bend_compiler),
+            ("Rocq compiler", &self.rocq_compiler),
+            ("F* compiler", &self.fstar_compiler),
+            ("OCaml package tool", &self.ocamlfind),
         ] {
             ensure!(
                 !program.is_empty() && !program.contains(['\n', '\r']),
@@ -178,6 +358,8 @@ pub(crate) struct Observation {
     pub(crate) values: Option<Vec<u64>>,
     pub(crate) note: String,
     pub(crate) process: Option<ProcessOutput>,
+    #[serde(default)]
+    pub(crate) compile_process: Option<ProcessOutput>,
     pub(crate) rust_run: Option<RustRun>,
 }
 
@@ -191,7 +373,7 @@ pub struct CaseReport {
 
 impl CaseReport {
     pub(crate) fn passed(&self) -> bool {
-        !self.observations.is_empty()
+        self.observations.iter().any(|item| item.values.is_some())
             && self
                 .observations
                 .iter()
@@ -208,6 +390,7 @@ struct CampaignReport {
     wasmtime_version: &'static str,
     host_arch: &'static str,
     config: RunConfig,
+    tools: BTreeMap<String, serde_json::Value>,
     seed: u64,
     size: usize,
     requested_cases: u32,
@@ -259,8 +442,34 @@ pub fn save_bundle(
     fs::write(directory.join("case.rs"), case.to_rust())?;
     fs::write(directory.join("case.clif"), case.to_clif()?)?;
     fs::write(directory.join("case.c"), case.to_c())?;
+    fs::write(directory.join("case.cpp"), case.to_cpp())?;
     fs::write(directory.join("case.wasm"), wasm::encode(case)?)?;
-    for language in [Language::Swift, Language::Kotlin] {
+    fs::write(directory.join("case.bend"), case.to_bend())?;
+    fs::write(directory.join("case.v"), case.to_rocq())?;
+    fs::write(
+        directory.join("Extract.v"),
+        compiler_lab::rocq::extraction(),
+    )?;
+    fs::write(
+        directory.join("DriverRocq.ml"),
+        compiler_lab::rocq::driver(case),
+    )?;
+    fs::write(directory.join("case.fst"), case.to_fstar())?;
+    fs::write(directory.join("case.lean"), case.to_lean())?;
+    fs::write(
+        directory.join("DriverFstar.ml"),
+        compiler_lab::fstar::driver(case),
+    )?;
+    for language in [
+        Language::Swift,
+        Language::Kotlin,
+        Language::Go,
+        Language::Java,
+        Language::Zig,
+        Language::Ocaml,
+        Language::Haskell,
+        Language::Javascript,
+    ] {
         fs::write(
             directory.join(language.source_name()),
             language.source(case),
@@ -310,11 +519,12 @@ fn error_observation(backend: &str, error: anyhow::Error) -> Observation {
         values: None,
         note: format!("{error:#}"),
         process: None,
+        compile_process: None,
         rust_run: None,
     }
 }
 
-fn compare(observation: &mut Observation, expected: &[u64], oracle: bool) {
+fn compare(observation: &mut Observation, expected: &[u64], oracle: bool, output_stride: usize) {
     if observation.outcome != Outcome::Pass {
         return;
     }
@@ -324,11 +534,27 @@ fn compare(observation: &mut Observation, expected: &[u64], oracle: bool) {
         } else {
             Outcome::Mismatch
         };
-        observation.note = if oracle {
-            "The reference result differs from the integer model".to_owned()
+        let reference = if oracle { "integer model" } else { "reference" };
+        if let Some(values) = &observation.values {
+            if let Some(index) = values
+                .iter()
+                .zip(expected)
+                .position(|(actual, expected)| actual != expected)
+            {
+                observation.note.push_str(&format!(
+                    "\nInput index {}, output word {}: expected {} from the {reference}, observed {}",
+                    index / output_stride, index % output_stride, expected[index], values[index]
+                ));
+            } else {
+                observation.note.push_str(&format!(
+                    "\nThe result count differs from the {reference}: expected {}, observed {}",
+                    expected.len(),
+                    values.len()
+                ));
+            }
         } else {
-            "The candidate result differs from the reference".to_owned()
-        };
+            observation.note.push_str("\nThe value vector is absent");
+        }
     }
 }
 
@@ -504,6 +730,7 @@ fn worker(
         values,
         note,
         process: Some(process),
+        compile_process: None,
         rust_run: None,
     })
 }
@@ -512,7 +739,9 @@ fn worker(
 #[serde(deny_unknown_fields)]
 pub(crate) struct WasmWorkerReport {
     pub(crate) schema: u32,
-    pub(crate) wasmtime_version: String,
+    pub(crate) engine: String,
+    pub(crate) engine_version: String,
+    pub(crate) execution_kind: String,
     pub(crate) strategy: String,
     pub(crate) module_blake3: String,
     pub(crate) host_os: String,
@@ -529,6 +758,10 @@ fn wasm_worker(
     timeout: Duration,
 ) -> Observation {
     let backend = format!("wasm-{strategy}");
+    let (engine, version, execution_kind) = match wasm::engine_identity(strategy) {
+        Ok(identity) => identity,
+        Err(error) => return error_observation(&backend, error),
+    };
     let result = (|| -> Result<ProcessOutput> {
         let mut command = Command::new(std::env::current_exe()?);
         command
@@ -543,22 +776,26 @@ fn wasm_worker(
         Ok(process) => process,
         Err(error) => return error_observation(&backend, error),
     };
-    let mut outcome = process_outcome(&process, true);
+    let mut outcome = process_outcome(&process, strategy != "spacewasm");
     let mut values = None;
     let mut note = String::new();
     if outcome == Outcome::Pass {
         match serde_json::from_str::<WasmWorkerReport>(&process.stdout) {
             Ok(report)
                 if report.schema == 1
-                    && report.wasmtime_version == wasm::WASMTIME_VERSION
+                    && report.engine == engine
+                    && report.engine_version == version
+                    && report.execution_kind == execution_kind
                     && report.strategy == strategy
                     && report.module_blake3 == module_hash
                     && report.host_os == std::env::consts::OS
                     && report.host_arch == std::env::consts::ARCH =>
             {
                 note = format!(
-                    "Wasmtime: {}\nStrategy: {}\nModule BLAKE3: {}\nHost: {} {}\n",
-                    report.wasmtime_version,
+                    "Engine: {} {}\nExecution: {}\nStrategy: {}\nModule BLAKE3: {}\nHost: {} {}\n",
+                    report.engine,
+                    report.engine_version,
+                    report.execution_kind,
                     report.strategy,
                     report.module_blake3,
                     report.host_os,
@@ -584,11 +821,17 @@ fn wasm_worker(
     }
     Observation {
         backend,
-        phase: "compile_and_execute".to_owned(),
+        phase: if strategy == "spacewasm" {
+            "interpret"
+        } else {
+            "compile_and_execute"
+        }
+        .to_owned(),
         outcome,
         values,
         note,
         process: Some(process),
+        compile_process: None,
         rust_run: None,
     }
 }
@@ -618,11 +861,9 @@ fn rust_observation(
         if let Some(execution) = &run.execution {
             outcome = process_outcome(execution, false);
             if outcome == Outcome::Pass {
-                let parsed: Result<Vec<u64>, _> =
-                    execution.stdout.lines().map(str::parse).collect();
-                match parsed {
-                    Ok(parsed) if parsed.len() == case.inputs.len() => values = Some(parsed),
-                    _ => {
+                match parse_values(&execution.stdout, case.output_word_count()) {
+                    Ok(parsed) => values = Some(parsed),
+                    Err(_) => {
                         outcome = Outcome::InvalidOutput;
                         note.push_str(
                             "\nThe executable result does not match the case input count",
@@ -646,10 +887,12 @@ fn rust_observation(
         values,
         note,
         process: None,
+        compile_process: None,
         rust_run: Some(run),
     }
 }
 
+#[cfg(test)]
 fn c_observation(
     work: &Path,
     case: &Case,
@@ -657,25 +900,83 @@ fn c_observation(
     optimization: u8,
     timeout: Duration,
 ) -> Result<Observation> {
-    let backend = format!("c-o{optimization}");
-    let directory = work.join("c").join(format!("{:016x}", case.seed));
+    c_family_observation(
+        work,
+        case,
+        &CCompiler::selected(compiler),
+        optimization,
+        timeout,
+        false,
+    )
+}
+
+#[cfg(test)]
+fn cpp_observation(
+    work: &Path,
+    case: &Case,
+    compiler: &str,
+    optimization: u8,
+    timeout: Duration,
+) -> Result<Observation> {
+    c_family_observation(
+        work,
+        case,
+        &CCompiler::selected(compiler),
+        optimization,
+        timeout,
+        true,
+    )
+}
+
+fn c_family_observation(
+    work: &Path,
+    case: &Case,
+    compiler: &CCompiler,
+    optimization: u8,
+    timeout: Duration,
+    cpp: bool,
+) -> Result<Observation> {
+    let language = if cpp { "cpp" } else { "c" };
+    let backend = if compiler.name == "selected" {
+        format!("{language}-o{optimization}")
+    } else {
+        format!("{language}-{}-o{optimization}", compiler.name)
+    };
+    let directory = work
+        .join(language)
+        .join(format!("{:016x}", case.seed))
+        .join(&compiler.name);
     fs::create_dir_all(&directory)?;
-    let source = directory.join("case.c");
-    fs::write(&source, case.to_c())?;
+    let source = directory.join(if cpp { "case.cpp" } else { "case.c" });
+    let source_text = if cpp { case.to_cpp() } else { case.to_c() };
+    let source_hash = blake3::hash(source_text.as_bytes());
+    fs::write(&source, source_text)?;
     let binary = directory.join("program");
-    let mut compile = Command::new(compiler);
-    compile
-        .current_dir(&directory)
-        .arg("-std=c11")
-        .arg(format!("-O{optimization}"))
-        .arg(&source)
-        .arg("-o")
-        .arg(&binary);
+    invalidate_artifact(&binary)?;
+    let mut compile = compiler.compile_command(cpp, optimization, &source, &binary);
+    compile.current_dir(&directory);
     let compiled = match run_command(&mut compile, timeout) {
         Ok(process) => process,
         Err(error) => return Ok(error_observation(&backend, error)),
     };
     let mut outcome = process_outcome(&compiled, true);
+    let note = format!(
+        "Compiler command: {compile:?}\nSource BLAKE3: {source_hash}\nExpected artifact: {}",
+        binary.display()
+    );
+    if outcome == Outcome::Pass && !executable_artifact(&binary) {
+        outcome = Outcome::CompilerFailure;
+        return Ok(Observation {
+            backend,
+            phase: "artifact".to_owned(),
+            outcome,
+            values: None,
+            note: format!("{note}\nThe compiler exited successfully without an eligible artifact"),
+            process: Some(compiled),
+            compile_process: None,
+            rust_run: None,
+        });
+    }
     if outcome == Outcome::Pass {
         let mut execution = Command::new(&binary);
         execution.current_dir(&directory);
@@ -685,17 +986,8 @@ fn c_observation(
         };
         outcome = process_outcome(&run, false);
         let values = if outcome == Outcome::Pass {
-            match run
-                .stdout
-                .split_whitespace()
-                .map(str::parse::<u64>)
-                .collect::<std::result::Result<Vec<_>, _>>()
-            {
-                Ok(values) if values.len() == case.inputs.len() => Some(values),
-                Ok(_) => {
-                    outcome = Outcome::InvalidOutput;
-                    None
-                }
+            match parse_values(&run.stdout, case.output_word_count()) {
+                Ok(values) => Some(values),
                 Err(_) => {
                     outcome = Outcome::InvalidOutput;
                     None
@@ -709,8 +1001,9 @@ fn c_observation(
             phase: "execute".to_owned(),
             outcome,
             values,
-            note: format!("Compiled with {compiler} -O{optimization}"),
+            note,
             process: Some(run),
+            compile_process: Some(compiled),
             rust_run: None,
         });
     }
@@ -719,10 +1012,32 @@ fn c_observation(
         phase: "compile".to_owned(),
         outcome,
         values: None,
-        note: format!("Compiled with {compiler} -O{optimization}"),
+        note,
         process: Some(compiled),
+        compile_process: None,
         rust_run: None,
     })
+}
+
+fn language_compiler(config: &RunConfig, language: Language) -> &str {
+    match language {
+        Language::Swift => &config.swift_compiler,
+        Language::Kotlin => &config.kotlin_compiler,
+        Language::Go => &config.go_compiler,
+        Language::Java => &config.javac,
+        Language::Zig => &config.zig_compiler,
+        Language::Ocaml => &config.ocaml_compiler,
+        Language::Haskell => &config.haskell_compiler,
+        Language::Javascript => &config.node,
+    }
+}
+
+fn language_runtime(config: &RunConfig, language: Language) -> &str {
+    match language {
+        Language::Kotlin | Language::Java => &config.java,
+        Language::Javascript => &config.node,
+        _ => "",
+    }
 }
 
 fn source_observation(
@@ -734,22 +1049,75 @@ fn source_observation(
 ) -> Result<Observation> {
     let backend = language.backend(optimized);
     let source = source_directory.join(language.source_name());
+    let source_hash = compiler_lab::validation::hash_file(&source)?;
     let directory = source_directory.join(backend);
     fs::create_dir_all(&directory)?;
-    let artifact = directory.join(language.artifact_name());
-    let compiler = match language {
-        Language::Swift => &config.swift_compiler,
-        Language::Kotlin => &config.kotlin_compiler,
+    let artifact = if language == Language::Javascript {
+        source.clone()
+    } else {
+        directory.join(language.artifact_name())
     };
+    if language == Language::Java {
+        invalidate_artifact(&artifact.join("Case.class"))?;
+        fs::create_dir_all(&artifact)?;
+    } else if language != Language::Javascript {
+        invalidate_artifact(&artifact)?;
+    }
+    let timeout = Duration::from_millis(config.timeout_ms);
+    if language.runtime_only() {
+        let mut execution =
+            language.execution_command(language_runtime(config, language), &artifact, optimized);
+        execution.current_dir(&directory);
+        let note = format!("Runtime command: {execution:?}\nSource BLAKE3: {source_hash}");
+        let run = match run_command(&mut execution, timeout) {
+            Ok(process) => process,
+            Err(error) => return Ok(error_observation(backend, error)),
+        };
+        let mut outcome = process_outcome(&run, false);
+        let values = if outcome == Outcome::Pass {
+            match parse_values(&run.stdout, input_count) {
+                Ok(values) => Some(values),
+                Err(_) => {
+                    outcome = Outcome::InvalidOutput;
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        return Ok(Observation {
+            backend: backend.to_owned(),
+            phase: "execute".to_owned(),
+            outcome,
+            values,
+            note,
+            process: Some(run),
+            compile_process: None,
+            rust_run: None,
+        });
+    }
+    let compiler = language_compiler(config, language);
     let mut compile = language.compile_command(compiler, optimized, &source, &artifact);
     compile.current_dir(&directory);
-    let note = format!("Compiler command: {compile:?}");
-    let timeout = Duration::from_millis(config.timeout_ms);
+    let note = format!("Compiler command: {compile:?}\nSource BLAKE3: {source_hash}");
     let compiled = match run_command(&mut compile, timeout) {
         Ok(process) => process,
         Err(error) => return Ok(error_observation(backend, error)),
     };
-    let outcome = process_outcome(&compiled, true);
+    let mut outcome = process_outcome(&compiled, true);
+    if outcome == Outcome::Pass && !language.artifact_is_eligible(&artifact) {
+        outcome = Outcome::CompilerFailure;
+        return Ok(Observation {
+            backend: backend.to_owned(),
+            phase: "artifact".to_owned(),
+            outcome,
+            values: None,
+            note: format!("{note}\nThe compiler exited successfully without an eligible artifact"),
+            process: Some(compiled),
+            compile_process: None,
+            rust_run: None,
+        });
+    }
     if outcome != Outcome::Pass {
         return Ok(Observation {
             backend: backend.to_owned(),
@@ -758,25 +1126,23 @@ fn source_observation(
             values: None,
             note,
             process: Some(compiled),
+            compile_process: None,
             rust_run: None,
         });
     }
-    let mut execution = language.execution_command(&config.java, &artifact);
+    let mut execution =
+        language.execution_command(language_runtime(config, language), &artifact, optimized);
     execution.current_dir(&directory);
+    let note = format!("{note}\nExecution command: {execution:?}");
     let run = match run_command(&mut execution, timeout) {
         Ok(process) => process,
         Err(error) => return Ok(error_observation(backend, error)),
     };
-    let mut outcome = process_outcome(&run, false);
+    outcome = process_outcome(&run, false);
     let values = if outcome == Outcome::Pass {
-        match run
-            .stdout
-            .split_whitespace()
-            .map(str::parse::<u64>)
-            .collect::<std::result::Result<Vec<_>, _>>()
-        {
-            Ok(values) if values.len() == input_count => Some(values),
-            _ => {
+        match parse_values(&run.stdout, input_count) {
+            Ok(values) => Some(values),
+            Err(_) => {
                 outcome = Outcome::InvalidOutput;
                 None
             }
@@ -791,6 +1157,7 @@ fn source_observation(
         values,
         note,
         process: Some(run),
+        compile_process: Some(compiled),
         rust_run: None,
     })
 }
@@ -808,33 +1175,65 @@ pub(crate) fn evaluate(
     let mut observations = Vec::new();
     if config.lane.includes_clif() {
         let timeout = Duration::from_millis(config.timeout_ms);
-        let mut reference = worker(&case_path, "interpreter", case.inputs.len(), timeout)?;
-        compare(&mut reference, &expected, true);
+        let mut reference = worker(&case_path, "interpreter", case.output_word_count(), timeout)?;
+        compare(&mut reference, &expected, true, case.output_stride());
         let reference_values = reference.values.clone();
+        let reference_matches_model = reference.outcome == Outcome::Pass;
         observations.push(reference);
         if let Some(reference_values) = reference_values {
             for mode in ["none", "speed", "speed_and_size"] {
-                let mut candidate = worker(&case_path, mode, case.inputs.len(), timeout)?;
-                compare(&mut candidate, &reference_values, false);
+                let mut candidate = worker(&case_path, mode, case.output_word_count(), timeout)?;
+                compare(
+                    &mut candidate,
+                    &reference_values,
+                    false,
+                    case.output_stride(),
+                );
+                if !reference_matches_model {
+                    compare(&mut candidate, &expected, true, case.output_stride());
+                }
                 observations.push(candidate);
             }
         }
     }
-    if config.lane.includes_c() {
+    for (cpp, selected, program) in [
+        (false, config.lane.includes_c(), &config.c_compiler),
+        (true, config.lane.includes_cpp(), &config.cpp_compiler),
+    ] {
+        if !selected {
+            continue;
+        }
         let timeout = Duration::from_millis(config.timeout_ms);
-        let mut reference = c_observation(work, case, &config.c_compiler, 0, timeout)?;
-        compare(&mut reference, &expected, true);
-        let reference_values = reference.values.clone();
-        observations.push(reference);
-        if let Some(reference_values) = reference_values {
-            let mut candidate = c_observation(work, case, &config.c_compiler, 2, timeout)?;
-            compare(&mut candidate, &reference_values, false);
-            observations.push(candidate);
+        for compiler in c_compilers(program, cpp, config.compiler_matrix, &config.zig_compiler) {
+            let mut reference = c_family_observation(work, case, &compiler, 0, timeout, cpp)?;
+            compare(&mut reference, &expected, true, case.output_stride());
+            let reference_values = reference.values.clone();
+            let reference_matches_model = reference.outcome == Outcome::Pass;
+            observations.push(reference);
+            if let Some(reference_values) = reference_values {
+                let mut candidate = c_family_observation(work, case, &compiler, 2, timeout, cpp)?;
+                compare(
+                    &mut candidate,
+                    &reference_values,
+                    false,
+                    case.output_stride(),
+                );
+                if !reference_matches_model {
+                    compare(&mut candidate, &expected, true, case.output_stride());
+                }
+                observations.push(candidate);
+            }
         }
     }
     for (language, selected) in [
         (Language::Swift, config.lane.includes_swift()),
         (Language::Kotlin, config.lane.includes_kotlin()),
+        (Language::Go, config.lane.includes_go()),
+        (Language::Java, config.lane.includes_java()),
+        (Language::Zig, config.lane.includes_zig()),
+        (Language::Ocaml, config.lane.includes_ocaml()),
+        (Language::Haskell, config.lane.includes_haskell()),
+        (Language::Javascript, config.lane.includes_javascript()),
     ] {
         if !selected {
             continue;
@@ -847,14 +1246,36 @@ pub(crate) fn evaluate(
             directory.join(language.source_name()),
             language.source(case),
         )?;
-        let mut reference =
-            source_observation(&directory, case.inputs.len(), config, language, false)?;
-        compare(&mut reference, &expected, true);
-        let candidate = if let Some(reference_values) = reference.values.as_deref() {
-            let mut candidate =
-                source_observation(&directory, case.inputs.len(), config, language, true)?;
-            compare(&mut candidate, reference_values, false);
-            Some(candidate)
+        let mut reference = source_observation(
+            &directory,
+            case.output_word_count(),
+            config,
+            language,
+            false,
+        )?;
+        compare(&mut reference, &expected, true, case.output_stride());
+        let candidate = if language.has_optimized() {
+            if let Some(reference_values) = reference.values.as_deref() {
+                let mut candidate = source_observation(
+                    &directory,
+                    case.output_word_count(),
+                    config,
+                    language,
+                    true,
+                )?;
+                compare(
+                    &mut candidate,
+                    reference_values,
+                    false,
+                    case.output_stride(),
+                );
+                if reference.outcome != Outcome::Pass {
+                    compare(&mut candidate, &expected, true, case.output_stride());
+                }
+                Some(candidate)
+            } else {
+                None
+            }
         } else {
             None
         };
@@ -863,22 +1284,39 @@ pub(crate) fn evaluate(
             observations.push(candidate);
         }
     }
+    if config.lane.includes_bend() {
+        observations.extend(extraction::run_bend(case, config, work, &expected)?);
+    }
+    if config.lane.includes_rocq() {
+        observations.extend(extraction::run_rocq(case, config, work, &expected)?);
+    }
+    if config.lane.includes_fstar() {
+        observations.extend(extraction::run_fstar(case, config, work, &expected)?);
+    }
+    if config.lane.includes_lean() {
+        observations.extend(lean::run(case, config, work, &expected)?);
+    }
     if config.lane.includes_wasm() {
         let bytes = wasm::encode(case)?;
         let module_path = work.join("case.wasm");
         fs::write(&module_path, &bytes)?;
         let module_hash = blake3::hash(&bytes).to_hex().to_string();
         let timeout = Duration::from_millis(config.timeout_ms);
-        for strategy in ["cranelift", "winch"] {
+        for strategy in wasm::STRATEGIES {
             let mut observation = wasm_worker(
                 &case_path,
                 &module_path,
                 strategy,
                 &module_hash,
-                case.inputs.len(),
+                case.output_word_count(),
                 timeout,
             );
-            compare(&mut observation, &expected, strategy == "cranelift");
+            compare(
+                &mut observation,
+                &expected,
+                strategy != "winch",
+                case.output_stride(),
+            );
             observations.push(observation);
         }
     }
@@ -895,22 +1333,47 @@ pub(crate) fn evaluate(
         }
         let runner = rust.as_mut().context("The Rust runner is absent")?;
         let mut reference = rust_observation(runner, case, RustBackend::Rustc, 0);
-        compare(&mut reference, &expected, true);
+        compare(&mut reference, &expected, true, case.output_stride());
         let reference_values = reference.values.clone();
+        let reference_matches_model = reference.outcome == Outcome::Pass;
         observations.push(reference);
         if let Some(reference_values) = reference_values {
             let mut optimized = rust_observation(runner, case, RustBackend::Rustc, 2);
-            compare(&mut optimized, &reference_values, false);
+            compare(
+                &mut optimized,
+                &reference_values,
+                false,
+                case.output_stride(),
+            );
+            if !reference_matches_model {
+                compare(&mut optimized, &expected, true, case.output_stride());
+            }
             observations.push(optimized);
             for backend in &config.daemons {
                 let mut candidate = rust_observation(runner, case, *backend, 0);
-                compare(&mut candidate, &reference_values, false);
+                compare(
+                    &mut candidate,
+                    &reference_values,
+                    false,
+                    case.output_stride(),
+                );
+                if !reference_matches_model {
+                    compare(&mut candidate, &expected, true, case.output_stride());
+                }
                 observations.push(candidate);
             }
             for backend in &config.codegen_backends {
                 for opt in [0, 2] {
                     let mut candidate = rust_observation(runner, case, *backend, opt);
-                    compare(&mut candidate, &reference_values, false);
+                    compare(
+                        &mut candidate,
+                        &reference_values,
+                        false,
+                        case.output_stride(),
+                    );
+                    if !reference_matches_model {
+                        compare(&mut candidate, &expected, true, case.output_stride());
+                    }
                     observations.push(candidate);
                 }
             }
@@ -940,6 +1403,151 @@ fn fingerprint(observation: &Observation) -> String {
     hash.finalize().to_hex()[..16].to_owned()
 }
 
+fn tool_identities(config: &RunConfig) -> BTreeMap<String, serde_json::Value> {
+    let mut tools = BTreeMap::new();
+    let timeout = Duration::from_millis(config.timeout_ms);
+    for (cpp, selected, program) in [
+        (
+            false,
+            config.lane.includes_c() || config.lane.includes_bend(),
+            &config.c_compiler,
+        ),
+        (true, config.lane.includes_cpp(), &config.cpp_compiler),
+    ] {
+        if !selected {
+            continue;
+        }
+        for compiler in c_compilers(program, cpp, config.compiler_matrix, &config.zig_compiler) {
+            let language = if cpp { "cpp" } else { "c" };
+            let mut arguments: Vec<_> = compiler.arguments.iter().map(String::as_str).collect();
+            arguments.push("--version");
+            tools.insert(
+                format!("{language}-{}", compiler.name),
+                compiler_lab::source_backend::tool_identity(&compiler.program, &arguments, timeout),
+            );
+        }
+    }
+    for (language, selected, flags) in [
+        (
+            Language::Swift,
+            config.lane.includes_swift(),
+            &["--version"][..],
+        ),
+        (
+            Language::Kotlin,
+            config.lane.includes_kotlin(),
+            &["-version"][..],
+        ),
+        (Language::Go, config.lane.includes_go(), &["version"][..]),
+        (
+            Language::Java,
+            config.lane.includes_java(),
+            &["-version"][..],
+        ),
+        (Language::Zig, config.lane.includes_zig(), &["version"][..]),
+        (
+            Language::Ocaml,
+            config.lane.includes_ocaml(),
+            &["-version"][..],
+        ),
+        (
+            Language::Haskell,
+            config.lane.includes_haskell(),
+            &["--version"][..],
+        ),
+        (
+            Language::Javascript,
+            config.lane.includes_javascript(),
+            &["--version"][..],
+        ),
+    ] {
+        if selected {
+            tools.insert(
+                language.name().to_owned(),
+                compiler_lab::source_backend::tool_identity(
+                    language_compiler(config, language),
+                    flags,
+                    timeout,
+                ),
+            );
+        }
+    }
+    if config.lane.includes_bend() {
+        tools.insert(
+            "bend-compiler".to_owned(),
+            compiler_lab::source_backend::tool_identity(
+                &config.bend_compiler,
+                &["version"],
+                timeout,
+            ),
+        );
+    }
+    if config.lane.includes_rocq() {
+        for (name, program, arguments) in [
+            ("rocq-compiler", &config.rocq_compiler, &["--version"][..]),
+            (
+                "rocq-ocaml-compiler",
+                &config.ocaml_compiler,
+                &["-version"][..],
+            ),
+            (
+                "ocamlfind",
+                &config.ocamlfind,
+                &["query", "-format", "%v", "findlib"][..],
+            ),
+        ] {
+            tools.insert(
+                name.to_owned(),
+                compiler_lab::source_backend::tool_identity(program, arguments, timeout),
+            );
+        }
+    }
+    if config.lane.includes_fstar() {
+        for (name, program, arguments) in [
+            ("fstar-compiler", &config.fstar_compiler, &["--version"][..]),
+            (
+                "fstar-runtime",
+                &config.fstar_compiler,
+                &["--locate_ocaml"][..],
+            ),
+            (
+                "fstar-ocaml-compiler",
+                &config.ocaml_compiler,
+                &["-version"][..],
+            ),
+            (
+                "ocamlfind",
+                &config.ocamlfind,
+                &["query", "-format", "%v", "findlib"][..],
+            ),
+        ] {
+            tools.insert(
+                name.to_owned(),
+                compiler_lab::source_backend::tool_identity(program, arguments, timeout),
+            );
+        }
+    }
+    if config.lane.includes_lean() {
+        for (name, program) in [
+            ("lean-compiler", &config.lean_compiler),
+            ("lake", &config.lake),
+            ("leanc", &config.leanc),
+        ] {
+            tools.insert(
+                name.to_owned(),
+                compiler_lab::source_backend::tool_identity(program, &["--version"], timeout),
+            );
+        }
+    }
+    if config.lane.includes_java() || config.lane.includes_kotlin() {
+        tools.insert(
+            "java-runtime".to_owned(),
+            compiler_lab::source_backend::tool_identity(&config.java, &["-version"], timeout),
+        );
+    }
+    tools
+}
+
 pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfig) -> Result<bool> {
     config.validate()?;
     reserve_directory(out)?;
@@ -955,6 +1563,7 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
         host_os: std::env::consts::OS,
         wasmtime_version: wasm::WASMTIME_VERSION,
         host_arch: std::env::consts::ARCH,
+        tools: tool_identities(&config),
         config,
         seed,
         size,
@@ -976,6 +1585,9 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
             let bundle = out.join("failures").join(&name);
             fs::create_dir(&bundle)?;
             save_bundle(&bundle, &case, &report.config, Some(&result))?;
+            extraction::preserve(&work, &bundle, &case)?;
+            lean::preserve(&work, &bundle, &case)?;
+            write_json(&bundle.join("tools.json"), &report.tools)?;
             for observation in &result.observations {
                 if observation.outcome != Outcome::Pass {
                     report
@@ -1017,6 +1629,9 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
     fs::create_dir(&work)?;
     let result = evaluate(&case, &config, &work, &mut None)?;
     save_bundle(&out, &case, &config, Some(&result))?;
+    extraction::preserve(&work, &out, &case)?;
+    lean::preserve(&work, &out, &case)?;
+    write_json(&out.join("tools.json"), &tool_identities(&config))?;
     if !coverage_runtime::is_collecting() {
         println!(
             "Replay seed {}: {}",
@@ -1032,6 +1647,172 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
 mod tests {
     use super::*;
 
+    #[test]
+    #[cfg(unix)]
+    fn compiler_execution_timeout_and_output_failures_remain_distinct() {
+        let root = tempfile::tempdir().unwrap();
+        let case = c_fixture();
+        let compiler = wrapper(root.path(), "exec cc --compiler-lab-invalid \"$@\"");
+        let failed =
+            c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
+        assert_eq!(failed.outcome, Outcome::CompilerFailure);
+        assert_eq!(failed.phase, "compile");
+        let compiler = wrapper(root.path(), "exec sleep 60");
+        let timeout =
+            c_observation(root.path(), &case, &compiler, 0, Duration::from_millis(10)).unwrap();
+        assert_eq!(timeout.outcome, Outcome::Timeout);
+        let absent = c_observation(
+            root.path(),
+            &case,
+            root.path().join("absent").to_str().unwrap(),
+            0,
+            Duration::from_secs(30),
+        )
+        .unwrap();
+        assert_eq!(absent.outcome, Outcome::Unavailable);
+        for (source, outcome) in [
+            (
+                "#include <stdio.h>\nint main(void) { puts(\"invalid\"); return 0; }\n",
+                Outcome::InvalidOutput,
+            ),
+            (
+                "#include <stdio.h>\nint main(void) { puts(\"0\"); return 0; }\n",
+                Outcome::InvalidOutput,
+            ),
+            ("int main(void) { return 7; }\n", Outcome::ExecutionFailure),
+        ] {
+            fs::write(root.path().join("replacement.c"), source).unwrap();
+            let compiler = wrapper(
+                root.path(),
+                "output=\nprevious=\nfor argument in \"$@\"; do\n    if [ \"$previous\" = \"-o\" ]; then output=\"$argument\"; fi\n    previous=\"$argument\"\ndone\nexec cc \"${0%/*}/replacement.c\" -o \"$output\"",
+            );
+            let result =
+                c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
+            assert_eq!(result.outcome, outcome);
+            assert_eq!(result.phase, "execute");
+            assert_eq!(
+                result.compile_process.unwrap().status,
+                ProcessStatus::Success
+            );
+        }
+    }
+
+    fn c_fixture() -> Case {
+        Case {
+            buffers: None,
+            contract: None,
+            schema: compiler_lab::case::SCHEMA,
+            seed: 19,
+            inputs: vec![[0, 0], [1 << 63, 63], [u64::MAX, 64]],
+            steps: vec![compiler_lab::evaluator::Step::Scalar {
+                op: compiler_lab::integer::Op::SignedShr,
+                immediate: 0,
+            }],
+        }
+    }
+
+    #[cfg(unix)]
+    fn wrapper(root: &Path, body: &str) -> String {
+        use std::os::unix::fs::PermissionsExt;
+        let path = root.join("compiler.sh");
+        let shell = compiler_lab::validation::find_tool("sh").unwrap();
+        fs::write(&path, format!("#!{}\n{body}\n", shell.display())).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        path.to_str().unwrap().to_owned()
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn successful_compiler_cannot_reuse_an_old_optimization_artifact() {
+        let root = tempfile::tempdir().unwrap();
+        let compiler = wrapper(
+            root.path(),
+            "for argument in \"$@\"; do\n    if [ \"$argument\" = \"-O2\" ]; then exit 0; fi\ndone\nexec cc \"$@\"",
+        );
+        let case = c_fixture();
+        let first =
+            c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
+        assert_eq!(first.outcome, Outcome::Pass);
+        assert_eq!(first.values.as_deref(), Some(case.expected().as_slice()));
+        let second =
+            c_observation(root.path(), &case, &compiler, 2, Duration::from_secs(30)).unwrap();
+        assert_eq!(second.outcome, Outcome::CompilerFailure);
+        assert_eq!(second.phase, "artifact");
+        assert!(second.values.is_none());
+        assert_eq!(second.process.unwrap().status, ProcessStatus::Success);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn successful_compiler_cannot_reuse_the_same_optimization_artifact() {
+        let root = tempfile::tempdir().unwrap();
+        let compiler = wrapper(
+            root.path(),
+            "if [ -f compiled-once ]; then exit 0; fi\n: > compiled-once\nexec cc \"$@\"",
+        );
+        let case = c_fixture();
+        let first =
+            c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
+        assert_eq!(first.values, Some(case.expected()));
+        let second =
+            c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
+        assert_eq!(second.outcome, Outcome::CompilerFailure);
+        assert_eq!(second.phase, "artifact");
+        assert!(second.values.is_none());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn an_empty_output_location_does_not_authorize_execution() {
+        let root = tempfile::tempdir().unwrap();
+        let compiler = wrapper(root.path(), "exit 0");
+        let observation = c_observation(
+            root.path(),
+            &c_fixture(),
+            &compiler,
+            0,
+            Duration::from_secs(30),
+        )
+        .unwrap();
+        assert_eq!(observation.outcome, Outcome::CompilerFailure);
+        assert_eq!(observation.phase, "artifact");
+        assert!(observation.values.is_none());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn identical_c_artifacts_remain_valid_and_cpp_matches_the_model() {
+        let root = tempfile::tempdir().unwrap();
+        let compiler = wrapper(root.path(), "exec cc \"$@\" -O0");
+        let case = c_fixture();
+        let first =
+            c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
+        assert_eq!(first.values, Some(case.expected()));
+        let binary = root
+            .path()
+            .join("c")
+            .join(format!("{:016x}", case.seed))
+            .join("selected/program");
+        let first_bytes = fs::read(&binary).unwrap();
+        let second =
+            c_observation(root.path(), &case, &compiler, 2, Duration::from_secs(30)).unwrap();
+        assert_eq!(second.outcome, Outcome::Pass);
+        assert_eq!(second.values, Some(case.expected()));
+        assert_eq!(fs::read(&binary).unwrap(), first_bytes);
+        for optimization in [0, 2] {
+            let cpp = cpp_observation(
+                root.path(),
+                &case,
+                "c++",
+                optimization,
+                Duration::from_secs(30),
+            )
+            .unwrap();
+            assert_eq!(cpp.outcome, Outcome::Pass);
+            assert_eq!(cpp.values, Some(case.expected()));
+        }
+    }
+
     fn successful(values: Vec<u64>) -> Observation {
         Observation {
             backend: "candidate".to_owned(),
@@ -1040,6 +1821,7 @@ mod tests {
             values: Some(values),
             note: String::new(),
             process: None,
+            compile_process: None,
             rust_run: None,
         }
     }
@@ -1047,18 +1829,46 @@ mod tests {
     #[test]
     fn mismatches_do_not_hide_reference_disagreement() {
         let mut reference = successful(vec![0, u64::MAX]);
-        compare(&mut reference, &[0, 1], true);
+        compare(&mut reference, &[0, 1], true, 1);
         assert_eq!(reference.outcome, Outcome::OracleDisagreement);
         let mut candidate = successful(vec![0, 1]);
-        compare(&mut candidate, &[0, u64::MAX], false);
+        compare(&mut candidate, &[0, u64::MAX], false, 1);
         assert_eq!(candidate.outcome, Outcome::Mismatch);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn wrong_baseline_cannot_authorize_optimized_model_agreement() {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(
+            root.path().join("replacement.c"),
+            "#include <stdio.h>\nint main(void) { puts(\"0\\n0\\n0\"); return 0; }\n",
+        )
+        .unwrap();
+        let compiler = wrapper(
+            root.path(),
+            "output=\nprevious=\nfor argument in \"$@\"; do\n    if [ \"$previous\" = \"-o\" ]; then output=\"$argument\"; fi\n    previous=\"$argument\"\ndone\nexec cc \"${0%/*}/replacement.c\" -o \"$output\"",
+        );
+        let config = RunConfig {
+            lane: Lane::C,
+            c_compiler: compiler,
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert!(
+            report
+                .observations
+                .iter()
+                .map(|item| item.outcome)
+                .eq([Outcome::OracleDisagreement, Outcome::OracleDisagreement,])
+        );
     }
 
     #[test]
     fn unavailable_and_unverified_candidates_cannot_pass() {
         let mut candidate = successful(vec![7]);
         candidate.outcome = Outcome::Unverified;
-        compare(&mut candidate, &[7], false);
+        compare(&mut candidate, &[7], false, 1);
         let report = CaseReport {
             schema: 1,
             seed: 1,

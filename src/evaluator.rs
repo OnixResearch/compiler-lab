@@ -34,9 +34,19 @@ pub enum Step {
         op: Op,
         immediate: u64,
     },
+    Switch {
+        cases: Vec<(u64, Op, u64)>,
+        default: (Op, u64),
+    },
+    Load {
+        index: usize,
+    },
+    Store {
+        index: usize,
+    },
 }
 
-/// Execute one instruction without the final result transformation.
+/// Execute one scalar instruction without the final result transformation.
 pub fn step(instruction: &Step, mut x: u64, y: u64) -> u64 {
     match *instruction {
         Step::Scalar { op, immediate } => apply(op, x, y ^ immediate),
@@ -55,6 +65,14 @@ pub fn step(instruction: &Step, mut x: u64, y: u64) -> u64 {
             };
             apply(if take_then { then_op } else { else_op }, x, y ^ immediate)
         }
+        Step::Switch { ref cases, default } => {
+            for &(value, op, immediate) in cases {
+                if value == x {
+                    return apply(op, x, y ^ immediate);
+                }
+            }
+            apply(default.0, x, y ^ default.1)
+        }
         Step::Loop {
             limit,
             op,
@@ -66,6 +84,9 @@ pub fn step(instruction: &Step, mut x: u64, y: u64) -> u64 {
             }
             x
         }
+        Step::Load { .. } | Step::Store { .. } => {
+            panic!("A buffer instruction needs explicit buffer state")
+        }
     }
 }
 
@@ -73,6 +94,25 @@ pub fn step(instruction: &Step, mut x: u64, y: u64) -> u64 {
 pub fn evaluate(steps: &[Step], mut x: u64, y: u64) -> u64 {
     for instruction in steps {
         x = step(instruction, x, y);
+    }
+    x ^ y.rotate_left(17)
+}
+
+/// Execute a valid buffer program with distinct input and output slices.
+pub fn evaluate_with_buffers(
+    steps: &[Step],
+    mut x: u64,
+    y: u64,
+    input: &[u64],
+    output: &mut [u64],
+) -> u64 {
+    output.fill(0);
+    for instruction in steps {
+        match *instruction {
+            Step::Load { index } => x = input[index],
+            Step::Store { index } => output[index] = x,
+            _ => x = step(instruction, x, y),
+        }
     }
     x ^ y.rotate_left(17)
 }
