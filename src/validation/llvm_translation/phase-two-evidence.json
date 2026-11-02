@@ -291,6 +291,19 @@
       "reruns": "No decoder, bounded-only, repository build, lint, test, or formatter command ran."
     }
   },
+  "source_archive_review_2026_11_02": {
+    "outcome": "paper_source_only",
+    "archive": "https://arxiv.org/src/2609.19583v1",
+    "archive_sha256": "d2c96c8e73f744a97e10c653c26a45db90c24cfdc41cf3e9f2d1ce200a7e832b",
+    "archive_bytes": 454912,
+    "file_count": 21,
+    "lean_source_files": 0,
+    "source_sections": ["implementation.tex:3-20", "loops_preliminary.tex:14-61", "background.tex:36-78"],
+    "access_boundary": "The versioned paper source is accessible. The described Trivet implementation is not attached to this archive.",
+    "kernel_checks": 0,
+    "existing_theorem_required": false,
+    "scope": "This artifact result does not establish absence from every public source."
+  },
   "missing_prerequisite": "A released LLVM operational definition for branch, phi or block arguments, and back edges that can represent a canonical three-block loop. The pinned source supplies only straight-line LLVM computations. An existing theorem is not a prerequisite.",
   "policy": {
     "custom_loop_semantics": false,

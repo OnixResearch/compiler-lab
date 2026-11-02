@@ -30,11 +30,13 @@
 - Extend guided coverage to frontend switch construction and native table emission. Use schema 5 and map/hit format 04.
 - Report named jump-table decoder limits. Preserve exact model, encoding, mode, and artifact identities without dispatch proof claims.
 - Extend the dispatch model source review without local ISA rules or new proof claims.
+- Find scaled-UXTW signed-load definitions in the pinned Sail source. Keep the HOL Light connection unproved.
 - Recognize wrapped OCaml failure diagnostics in proof controls. Reject incomplete exception values and unrelated marker text as rejection evidence.
 
 - Add loop-free LLVM refinement checks for rustc and C, with exact IR, tool identities, and native counterexample replay.
 - Preserve bounded loop results, solver timeouts, and absent Trivet loop proofs as non-proofs.
 - Record LLVM loop-model interface limits, including continuation laws, missing operations, poison, and phi transfer. An existing theorem is not a prerequisite.
+- Identify the versioned Trivet archive as paper source only. Keep the missing executable loop model explicit.
 
 - Define fixed HOL case semantics and universal specification equalities, with retained evaluator sample checks.
 - Register upstream integer conversions for finite HOL checks. Add signed comparison boundary evidence without changes to case semantics.

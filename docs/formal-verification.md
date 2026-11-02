@@ -160,8 +160,11 @@ The decoder stops at byte 28 for dense tables and byte 36 for sparse tables.
 The lane does not add local instruction semantics.
 Byte-binding controls do not establish a dispatch proof when the baseline decoder rejects the artifact.
 
-Later source review found extended-address load patches, but no complete dispatch model.
+Later source review found extended-address load patches, but no compatible HOL Light dispatch model.
 One x86 correction rejects indirect jumps rather than define correct absolute targets.
+The [pinned Sail source](https://github.com/rems-project/sail-arm/blob/7d0581642d0e3aaca367bbc5650aca7c53057543/arm-v9.4-a/src/instrs64.sail#L35759-L35854) defines the scaled-UXTW signed load, `BR`, and `CSDB`.
+Those definitions do not extend the pinned HOL Light decoder.
+No checked translation connects that model to the current termination, ABI, result, and memory-event contract.
 
 ### Invariants, contracts, and external tactics
 
@@ -658,6 +661,8 @@ Bounded loop results, timeouts, and counterexamples without native reproduction 
 Phase 2 lacks a released Trivet multi-block LLVM operational definition.
 The inspected LLVM dialect cannot express branches, phi nodes, or back edges.
 An existing theorem is not a prerequisite.
+The [versioned Trivet source archive](https://arxiv.org/src/2609.19583v1) contains the paper, not the Lean implementation.
+Its 21 files supply no executable control-flow definitions.
 Each report retains this source evidence in `phase-two-evidence.json`.
 This missing proof surface leaves issue 47 incomplete.
 

@@ -97,7 +97,25 @@
     "separate_boundary": "The full-byte execution-rule constructor can also attempt to decode inline table data.",
     "policy": "No local ISA rule may replace the upstream model. Failed proof search does not establish this model boundary."
   },
-  "remaining_prerequisite": "An upstream AArch64 model must define and decode BR and LDRSW with a scaled UXTW register offset. It must also decode CSDB when enabled.",
-  "proof_status": "Unverified. Decoder absence is established. No local ISA definition is permitted. Failed proof search is not a model dependency.",
+  "sail_source_review_2026_11_02": {
+    "outcome": "signed_load_source_resolved_hol_connection_unchecked",
+    "revision": "7d0581642d0e3aaca367bbc5650aca7c53057543",
+    "archive": "https://codeload.github.com/rems-project/sail-arm/tar.gz/7d0581642d0e3aaca367bbc5650aca7c53057543",
+    "instruction_source_bytes": 2130645,
+    "instruction_source_lines": 53106,
+    "instruction_source_blob": "4a4aea22cafdd82a2ad5e413192b787ccb5288f2",
+    "encoding": "0xb8a25821",
+    "decode": "https://github.com/rems-project/sail-arm/blob/7d0581642d0e3aaca367bbc5650aca7c53057543/arm-v9.4-a/src/instrs64.sail#L35759-L35854",
+    "execution": "https://github.com/rems-project/sail-arm/blob/7d0581642d0e3aaca367bbc5650aca7c53057543/arm-v9.4-a/src/instrs64.sail#L35210-L35250",
+    "address_extension": "https://github.com/rems-project/sail-arm/blob/7d0581642d0e3aaca367bbc5650aca7c53057543/arm-v9.4-a/src/v8_base.sail#L35744-L35823",
+    "source_finding": "The Sail model defines the scaled-UXTW signed load. Its source also defines BR and CSDB.",
+    "generation_targets": ["Isabelle through Lem", "Coq", "Lean"],
+    "unchecked_connection": "No checked connection relates this Sail model to the exact HOL Light termination, result, ABI, memory, and event contract.",
+    "kernel_checks": 0,
+    "pinned_decoder_result_unchanged": true,
+    "inline_table_bytes_must_remain_data": true
+  },
+  "remaining_prerequisite": "A compatible upstream model must connect complete dispatch semantics to the retained HOL Light artifact contract.",
+  "proof_status": "Unverified. The pinned HOL decoder rejects the observed encodings. No local ISA definition is permitted.",
   "control_policy": "Only kernel rejection after a proved baseline counts as proof rejection. Byte mutation and stale certificate rejection do not prove dispatch correctness."
 }
