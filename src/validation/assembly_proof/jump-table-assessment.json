@@ -17,6 +17,41 @@
     "instruction_sha256_at_both_revisions": "c1d78851a491a05b87f3031437573bd7a8e63090420de45ece6cc2f9028a41d7",
     "result": "Both revisions contain the same AArch64 decoder and instruction definitions."
   },
+  "continuation_2026_11_01": {
+    "kind": "public_source_review",
+    "outcome": "unverified",
+    "scope": "The survey examined reachable branches and forks. It does not establish absence from every public historical commit.",
+    "discovery": {
+      "upstream_branches": 3,
+      "listed_forks": 54,
+      "fork_branch_references": 472,
+      "distinct_fork_revisions": 461,
+      "inaccessible_forks": ["Karol-Madnet/s2n-bignum", "QPC-WORLDWIDE/s2n-bignum"],
+      "api": "https://api.github.com/repos/awslabs/s2n-bignum/forks?per_page=100&sort=newest"
+    },
+    "source_findings": [
+      {
+        "source": "https://github.com/ckocaogullar/s2n-bignum/blob/e4cc195b12fb42042f31b07a4a68b858a3269295/arm/proofs/decode.ml#L329-L410",
+        "finding": "Extended-register addresses cover byte and halfword loads. The patch supplies no scaled-UXTW LDRSW rule."
+      },
+      {
+        "source": "https://github.com/ckocaogullar/s2n-bignum/blob/54acf8eccc42c17180ce6d14efb24262892a5f68/arm/proofs/instruction.ml#L1054-L1080",
+        "finding": "TBZ and TBNZ are direct conditional branches. They do not define BR."
+      },
+      {
+        "source": "https://github.com/jargh/s2n-bignum-dev/blob/0880e8368377a6dc51bb7d872c004b640e88e1a3/x86/proofs/decode.ml#L302-L319",
+        "finding": "The correction returns NONE for indirect CALL and JMP. It does not supply an absolute r/m64 jump model."
+      },
+      {
+        "source": "https://github.com/awl-compsci/s2n-bignum/blob/ef11d8ee7b5a2caf897267cd919cc60c08073ff2/x86/proofs/x86.ml#L3336-L3349",
+        "finding": "This public execution rule also retains a relative JUMP target."
+      }
+    ],
+    "executed_kernel_checks": 0,
+    "earlier_kernel_evidence_changed": false,
+    "local_isa_rules_added": false,
+    "result": "No examined source supplies the complete needed decode rules and operation definitions. The established model prerequisites remain."
+  },
   "decoder_experiment": {
     "kind": "Exact upstream decoder conversion in the pinned HOL kernel.",
     "conversion": "GEN_REWRITE_CONV I [decode] THENC BITMATCH_SEQ_CONV",

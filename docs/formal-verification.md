@@ -160,6 +160,9 @@ The decoder stops at byte 28 for dense tables and byte 36 for sparse tables.
 The lane does not add local instruction semantics.
 Byte-binding controls do not establish a dispatch proof when the baseline decoder rejects the artifact.
 
+Later source review found extended-address load patches, but no complete dispatch model.
+One x86 correction rejects indirect jumps rather than define correct absolute targets.
+
 ### Invariants, contracts, and external tactics
 
 Supported add-loop shapes use a kernel-checked invariant instead of complete machine execution expansion.
@@ -657,6 +660,15 @@ The inspected LLVM dialect cannot express branches, phi nodes, or back edges.
 An existing theorem is not a prerequisite.
 Each report retains this source evidence in `phase-two-evidence.json`.
 This missing proof surface leaves issue 47 incomplete.
+
+More source checks cover public LLVM model implementations, branches, and forks.
+The Galois evaluator has branches and back edges, but its `partial def` functions supply no kernel reduction equations.
+Its continuation interface also lacks laws for a monotone fixed point.
+It omits needed instructions, poison rules, and simultaneous phi transfer for the captured LLVM domain.
+These are source findings, not accepted loop proofs.
+
+Equal interpreter errors do not establish refinement.
+The retained evidence names the exact missing interfaces and captured LLVM operations.
 
 ## Sources
 
