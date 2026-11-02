@@ -115,6 +115,26 @@
     "pinned_decoder_result_unchanged": true,
     "inline_table_bytes_must_remain_data": true
   },
+  "hol4_export_review_2026_11_02": {
+    "outcome": "artifact_contract_connection_unproved",
+    "revision": "9783a49979c94c401ff8c0e51b2eefae7ea95ae3",
+    "model_source": "https://github.com/HOL-Theorem-Prover/HOL/blob/9783a49979c94c401ff8c0e51b2eefae7ea95ae3/examples/l3-machine-code/arm8/model/arm8Script.sml",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-dispatch-export-20261102.json",
+    "source_finding": "The ARM8 source defines signed register-offset loads and register branches.",
+    "csdb_source_inference": "The examined hint decoder selects NOP for 0xd503229f. No kernel establishes its event correspondence here.",
+    "configured_arm8_article_target": false,
+    "published_arm_article": "https://opentheory.gilith.com/opentheory/packages/arm-model-1.1/arm-model.thy",
+    "published_package_scope": "The package supplies HOL4.arm, not the AArch64 ARM8 model.",
+    "export_restriction_source": "https://github.com/HOL-Theorem-Prover/HOL/blob/9783a49979c94c401ff8c0e51b2eefae7ea95ae3/src/opentheory/postbool/Logging.sml#L699",
+    "export_restriction": "The exporter rejects compute_prf. Disk-loaded and deleted proofs become article assumptions.",
+    "arm8_export_attempted": false,
+    "kernel_import_attempted": false,
+    "kernel_failure_observed": false,
+    "unchecked_connection": "No checked connection supplies the retained state, memory-event, ABI, return, and lab_eval contract.",
+    "generic_export_impossible_claim": false,
+    "pinned_decoder_result_unchanged": true,
+    "inline_table_bytes_must_remain_data": true
+  },
   "remaining_prerequisite": "A compatible upstream model must connect complete dispatch semantics to the retained HOL Light artifact contract.",
   "proof_status": "Unverified. The pinned HOL decoder rejects the observed encodings. No local ISA definition is permitted.",
   "control_policy": "Only kernel rejection after a proved baseline counts as proof rejection. Byte mutation and stale certificate rejection do not prove dispatch correctness."

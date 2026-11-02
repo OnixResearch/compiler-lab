@@ -166,6 +166,11 @@ The [pinned Sail source](https://github.com/rems-project/sail-arm/blob/7d0581642
 Those definitions do not extend the pinned HOL Light decoder.
 No checked translation connects that model to the current termination, ABI, result, and memory-event contract.
 
+The [HOL4 ARM8 source](https://github.com/HOL-Theorem-Prover/HOL/blob/9783a49979c94c401ff8c0e51b2eefae7ea95ae3/examples/l3-machine-code/arm8/model/arm8Script.sml) also defines signed register-offset loads and register branches.
+The examined ARM8 tree has no configured article package target.
+The published OpenTheory `arm-model-1.1` package contains the separate ARM model, not ARM8.
+No ARM8 export or kernel import ran. No checked state or event connection follows from the generic importer.
+
 ### Invariants, contracts, and external tactics
 
 Supported add-loop shapes use a kernel-checked invariant instead of complete machine execution expansion.
@@ -674,6 +679,12 @@ These are source findings, not accepted loop proofs.
 
 Equal interpreter errors do not establish refinement.
 The retained evidence names the exact missing interfaces and captured LLVM operations.
+
+A separate continuation probe preserves the Galois CPS bodies and replaces imported data types with parameters.
+Lean 4.35 accepts four generic surface theorems and two standard arithmetic bounds with empty printed axiom lists.
+The `partial_fixpoint` change fails its monotonicity check because `runSim` hides the recursive continuation.
+This elaboration failure is not kernel rejection of an LLVM refinement theorem.
+The probe does not define missing LLVM operations or prove loop refinement.
 
 ## Sources
 
