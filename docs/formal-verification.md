@@ -176,7 +176,13 @@ A guarded local build exports the three retained decode theorems as OpenTheory a
 The unchanged public HOL Light reader now [imports all three](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-independent-import-20261104.json) with zero hypotheses.
 It discharges 36,996 dependency occurrences and preserves the exact ambient three-axiom baseline.
 The import uses the original list type and constructors, not an assumed host-type correspondence.
-This acceptance covers decoding only.
+The first acceptance covers decoding only.
+
+A later [independent import](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-execution-import-20261104.json) checks conditional instruction execution for all three retained encodings.
+The reader discharges 49,536 dependency occurrences and preserves the exact three-axiom baseline.
+Each path has zero open hypotheses. All explicit instruction-state premises remain.
+The CSDB encoding follows the upstream hint/NOP path. This result does not prove barrier events.
+
 The artifact-state, memory-event, ABI, return, and `lab_eval` connections remain unproved.
 
 The [original HOL4 runtime query](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-state-interface-20261104.json) reports no event-list field in `arm8_state`.
@@ -705,6 +711,19 @@ The scalar types also lack vector values. The operations omit captured intrinsic
 The relation alone does not supply LLVM memory effects or branch-poison semantics.
 The exact revisions and instruction locations remain in `phase-two-evidence.json`.
 No LLVM instance, loop theorem, or new instruction semantics follows from this source review.
+
+A later port uses the actual Galois AST, values, memory, monad, and evaluator.
+It preserves historical truncation division and remainder instead of substituting modern Euclidean arithmetic.
+Its scalar evaluator and selected memory and type helpers now expose kernel-visible definitions.
+Both fresh kernels [accept eleven diagnostic theorems](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/llvm-actual-evaluator-port-20261104/source-admission.json) and reject the invalid control.
+The export closure contains only the three permitted standard axioms.
+
+The accepted counterexamples identify actual order-interface obstacles in the pointer helper and trace callback.
+Other equations expose unsupported unsigned remainder and ignored overflow flags.
+The port adds no poison semantics.
+The recursive block and function equations and loop-refinement theorem remain unproved.
+These diagnostics do not establish that every source-preserving port is impossible.
+
 
 ## Sources
 

@@ -351,7 +351,44 @@
     "existing_theorem_required": false,
     "qualification": "The generic relation supplies CFG structure, not the absent LLVM type and operation definitions."
   },
-  "missing_prerequisite": "A public LLVM execution definition must support branches, simultaneous phi transfer, and recursive back edges. It must define the captured instructions, poison, and immediate UB. An existing refinement theorem is not a prerequisite.",
+  "actual_galois_evaluator_port_2026_11_04": {
+    "outcome": "diagnostics_accepted_loop_refinement_unproved",
+    "revision": "36e2ec604ae22d8ec1b1b66eca0f8887880db6c6",
+    "consumer_revision": "00fe7f7b3581ec7cb611c0b386aaecbcd35e3723",
+    "historical_lean_commit": "1d3e2aa7b1b800edde82265202631e238f8193a5",
+    "toolchain": "leanprover/lean4:v4.35.0",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/llvm-actual-evaluator-port-20261104/source-admission.json",
+    "source_files_in_checked_import_closure": 18,
+    "scope": "The port uses the actual AST, values, memory, monad, and evaluator. No data parameters replace the model.",
+    "historical_arithmetic": "The port preserves truncation division and remainder. Both equivalence theorems pass independent admission.",
+    "kernel_visible_definitions": ["LLVM.Sim.eval", "LLVM.Mem.decomposeIntLE", "LLVM.Mem.decomposeIntBE", "LLVM.Mem.store", "LLVM.mem_type.szAndAlign", "LLVM.lift_sym_type"],
+    "independent_admission": {
+      "outcome": "accepted",
+      "declarations": 11,
+      "official_kernel": "accepted",
+      "independent_kernel": "accepted",
+      "invalid_controls": ["rejected", "rejected"],
+      "axiom_policy_passed": true,
+      "axioms": ["Classical.choice", "Quot.sound", "propext"]
+    },
+    "proved_interface_obstacles": [
+      "The actual pointer-type helper is not monotone under the standard Option flat order.",
+      "The original continuation interface permits a non-monotone Boolean trace callback.",
+      "A traced jump has no universal Boolean back-edge equation with that callback."
+    ],
+    "captured_semantic_gaps": [
+      "The original unsigned remainder operation returns an unimplemented-arithmetic error.",
+      "The original add operation ignores overflow flags.",
+      "The preserved value types have no poison constructor."
+    ],
+    "actual_recursive_execution_equations": false,
+    "loop_refinement_accepted": false,
+    "private_llvm_operations": false,
+    "new_axioms": false,
+    "existing_theorem_required": false,
+    "qualification": "These accepted diagnostics do not prove loop refinement or universal impossibility of a source-preserving port."
+  },
+  "missing_prerequisite": "Kernel-visible LLVM block and function equations must cover branches, simultaneous phi transfer, and recursive back edges. The model must define the captured instructions, poison, and immediate UB. An existing refinement theorem is not a prerequisite.",
   "policy": {
     "custom_loop_semantics": false,
     "bounded_result_is_universal": false,
