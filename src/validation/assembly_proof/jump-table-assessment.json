@@ -135,6 +135,43 @@
     "pinned_decoder_result_unchanged": true,
     "inline_table_bytes_must_remain_data": true
   },
+  "local_hol4_arm8_decode_export": {
+    "outcome": "three_original_decode_theorems_independently_imported",
+    "source_revision": "9783a49979c94c401ff8c0e51b2eefae7ea95ae3",
+    "reader_revision": "f3f131963f2298b4d65ee5fead6e986a4a14237a",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-decode-exports-20261102B.json",
+    "encodings": ["0xd61f0020", "0xb8a25821", "0xd503229f"],
+    "native_hypotheses_per_theorem": 0,
+    "native_named_axioms_per_theorem": 0,
+    "native_proof_tag": "DISK_THM",
+    "dependency_policy": "Empty native hypotheses and axiom tags do not discharge article dependencies. The independent reader must check every dependency.",
+    "first_independent_import": {
+      "outcome": "missing_dependency_definition",
+      "failure": "unknown constant \"HOL4.arm8.Decode\"",
+      "accepted_decode_theorems": 0,
+      "axioms_unchanged": true
+    },
+    "independent_import": {
+      "outcome": "pass",
+      "reader": "Import.read_article",
+      "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-independent-import-20261104.json",
+      "accepted_decode_theorems": 3,
+      "hypotheses_per_theorem": 0,
+      "dependency_occurrences_discharged": 36996,
+      "ambient_standard_axiom_count": 3,
+      "ambient_axiom_set_unchanged": true,
+      "per_theorem_axiom_subset": "Not available from this theorem representation.",
+      "original_list_type_and_constructors": true,
+      "kernel_and_reader_unchanged": true,
+      "instruction_definitions_unchanged": true
+    },
+    "instruction_definitions_unchanged": true,
+    "new_axioms_added": false,
+    "state_event_correspondence_proved": false,
+    "artifact_acceptance_established": false,
+    "state_interface_evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-state-interface-20261104.json",
+    "state_fields_include_event_list": false
+  },
   "remaining_prerequisite": "A compatible upstream model must connect complete dispatch semantics to the retained HOL Light artifact contract.",
   "proof_status": "Unverified. The pinned HOL decoder rejects the observed encodings. No local ISA definition is permitted.",
   "control_policy": "Only kernel rejection after a proved baseline counts as proof rejection. Byte mutation and stale certificate rejection do not prove dispatch correctness."

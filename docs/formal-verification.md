@@ -169,7 +169,19 @@ No checked translation connects that model to the current termination, ABI, resu
 The [HOL4 ARM8 source](https://github.com/HOL-Theorem-Prover/HOL/blob/9783a49979c94c401ff8c0e51b2eefae7ea95ae3/examples/l3-machine-code/arm8/model/arm8Script.sml) also defines signed register-offset loads and register branches.
 The examined ARM8 tree has no configured article package target.
 The published OpenTheory `arm-model-1.1` package contains the separate ARM model, not ARM8.
-No ARM8 export or kernel import ran. No checked state or event connection follows from the generic importer.
+That source review ran no ARM8 export or kernel import.
+No checked state or event connection follows from the generic importer.
+
+A guarded local build exports the three retained decode theorems as OpenTheory articles.
+The unchanged public HOL Light reader now [imports all three](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-independent-import-20261104.json) with zero hypotheses.
+It discharges 36,996 dependency occurrences and preserves the exact ambient three-axiom baseline.
+The import uses the original list type and constructors, not an assumed host-type correspondence.
+This acceptance covers decoding only.
+The artifact-state, memory-event, ABI, return, and `lab_eval` connections remain unproved.
+
+The [original HOL4 runtime query](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-state-interface-20261104.json) reports no event-list field in `arm8_state`.
+Its `Mem` function returns a word and state. Its `Run` and `Next` functions return state.
+The retained artifact theorem separately needs an event list and `memaccess_inbounds`.
 
 ### Invariants, contracts, and external tactics
 
@@ -685,6 +697,14 @@ Lean 4.35 accepts four generic surface theorems and two standard arithmetic boun
 The `partial_fixpoint` change fails its monotonicity check because `runSim` hides the recursive continuation.
 This elaboration failure is not kernel rejection of an LLVM refinement theorem.
 The probe does not define missing LLVM operations or prove loop refinement.
+
+The public generic region relation supplies product payloads and recursive CFG structure.
+The published scalar LLVM dialect cannot represent the captured C source's first `alloca i64`.
+The scalar types also lack vector values. The operations omit captured intrinsics and the `samesign` promise.
+
+The relation alone does not supply LLVM memory effects or branch-poison semantics.
+The exact revisions and instruction locations remain in `phase-two-evidence.json`.
+No LLVM instance, loop theorem, or new instruction semantics follows from this source review.
 
 ## Sources
 

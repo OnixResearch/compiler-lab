@@ -327,6 +327,30 @@
     "equal_errors_count_as_refinement": false,
     "existing_theorem_required": false
   },
+  "generic_region_review_2026_11_02": {
+    "outcome": "captured_llvm_instance_unavailable",
+    "framework_revision": "198bf9a2043bee9102ef2e5b37e3ee3408a730bf",
+    "framework_source": "https://github.com/opencompl/lean-mlir/blob/198bf9a2043bee9102ef2e5b37e3ee3408a730bf/SSA/Projects/IntrinsicRegions/Framework.lean#L35-L129",
+    "scalar_revision": "b8c4a771319a044854a4bbb49b8821381ef86ff8",
+    "scalar_source": "https://github.com/opencompl/lean-mlir/blob/b8c4a771319a044854a4bbb49b8821381ef86ff8/LeanMLIR/LeanMLIR/Dialects/LLVM/Basic.lean#L35-L116",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/llvm-region-instantiation-20261102B.json",
+    "structural_product_payloads": true,
+    "recursive_cfg_rule_exists": true,
+    "first_source_mismatch": {
+      "path": "runs/issue47-loop-registered/cases/0/c/O0.ll",
+      "line": 9,
+      "instruction": "alloca i64",
+      "missing_definitions": ["Pointer type", "Allocation operation", "LLVM memory state and effects"]
+    },
+    "captured_target_gaps": ["vector values and phi payloads", "icmp samesign", "llvm.fshl.i64", "llvm.vector.reduce.xor.v2i64"],
+    "llvm_branch_poison_rule_exists": false,
+    "compatible_existing_instance_found_in_named_archives": false,
+    "kernel_checks": 0,
+    "new_llvm_semantics": false,
+    "new_axioms": false,
+    "existing_theorem_required": false,
+    "qualification": "The generic relation supplies CFG structure, not the absent LLVM type and operation definitions."
+  },
   "missing_prerequisite": "A public LLVM execution definition must support branches, simultaneous phi transfer, and recursive back edges. It must define the captured instructions, poison, and immediate UB. An existing refinement theorem is not a prerequisite.",
   "policy": {
     "custom_loop_semantics": false,

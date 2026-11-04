@@ -32,6 +32,7 @@
 - Extend the dispatch model source review without local ISA rules or new proof claims.
 - Find scaled-UXTW signed-load definitions in the pinned Sail source. Keep the HOL Light connection unproved.
 - Record the HOL4 ARM8 article-export boundary separately from source instruction support and the unproved HOL Light contract connection.
+- Import three original HOL4 ARM8 decode theorems through the unchanged HOL Light reader. Discharge every dependency without new axioms. Keep artifact acceptance separate.
 - Recognize wrapped OCaml failure diagnostics in proof controls. Reject incomplete exception values and unrelated marker text as rejection evidence.
 
 - Add loop-free LLVM refinement checks for rustc and C, with exact IR, tool identities, and native counterexample replay.
@@ -39,6 +40,7 @@
 - Record LLVM loop-model interface limits, including continuation laws, missing operations, poison, and phi transfer. An existing theorem is not a prerequisite.
 - Identify the versioned Trivet archive as paper source only. Keep the missing executable loop model explicit.
 - Preserve exact Galois continuation probes, axiom-free arithmetic bounds, and the recursive monotonicity failure without an LLVM refinement claim.
+- Record the generic region interface separately from the absent LLVM memory, vector, intrinsic, and branch-poison definitions for captured loops.
 
 - Define fixed HOL case semantics and universal specification equalities, with retained evaluator sample checks.
 - Register upstream integer conversions for finite HOL checks. Add signed comparison boundary evidence without changes to case semantics.
