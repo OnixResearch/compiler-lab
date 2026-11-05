@@ -34,6 +34,7 @@
 - Record the HOL4 ARM8 article-export boundary separately from source instruction support and the unproved HOL Light contract connection.
 - Import three original HOL4 ARM8 decode theorems through the unchanged HOL Light reader. Discharge every dependency without new axioms. Keep artifact acceptance separate.
 - Check conditional ARM8 instruction execution through the unchanged HOL Light kernel. Preserve explicit premises and keep artifact correspondence unproved.
+- Compose four original ARM8 steps and import both conditional dispatch theorems. Keep whole-function artifact acceptance separate.
 - Recognize wrapped OCaml failure diagnostics in proof controls. Reject incomplete exception values and unrelated marker text as rejection evidence.
 
 - Add loop-free LLVM refinement checks for rustc and C, with exact IR, tool identities, and native counterexample replay.
@@ -43,6 +44,7 @@
 - Preserve exact Galois continuation probes, axiom-free arithmetic bounds, and the recursive monotonicity failure without an LLVM refinement claim.
 - Record the generic region interface separately from the absent LLVM memory, vector, intrinsic, and branch-poison definitions for captured loops.
 - Port the actual Galois evaluator and preserve historical arithmetic. Retain independently checked diagnostics without loop-refinement acceptance.
+- Record the actual sequential phi-transfer discrepancy against valid LLVM IR. Preserve conditional proof premises and unchanged evaluator definitions.
 
 - Define fixed HOL case semantics and universal specification equalities, with retained evaluator sample checks.
 - Register upstream integer conversions for finite HOL checks. Add signed comparison boundary evidence without changes to case semantics.

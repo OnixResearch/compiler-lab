@@ -189,6 +189,27 @@
     "artifact_acceptance_established": false,
     "hint_path_qualification": "The CSDB encoding follows the upstream hint/NOP path. This result does not prove barrier events."
   },
+  "local_hol4_arm8_dispatch_import": {
+    "outcome": "two_original_four_step_dispatch_theorems_independently_imported",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-dispatch-import-20261105.json",
+    "encodings": ["0x10000083", "0xb8a25862", "0x8b020063", "0xd61f0060"],
+    "artifact_instruction_offsets": [24, 28, 32, 36],
+    "instruction_bytes_match_retained_bundle": true,
+    "accepted_theorems": 2,
+    "hypotheses_per_theorem": 0,
+    "explicit_conditional_premises_retained": true,
+    "dependency_occurrences_discharged": 65553,
+    "ambient_standard_axiom_count": 3,
+    "ambient_axiom_set_unchanged": true,
+    "kernel_and_public_reader_unchanged": true,
+    "instruction_definitions_unchanged": true,
+    "fragment_final_pc_proved": true,
+    "fragment_memory_frame_proved": true,
+    "clamp_and_inline_table_validation_proved": false,
+    "whole_function_correspondence_proved": false,
+    "state_event_correspondence_proved": false,
+    "artifact_acceptance_established": false
+  },
   "remaining_prerequisite": "A compatible upstream model must connect complete dispatch semantics to the retained HOL Light artifact contract.",
   "proof_status": "Unverified. The pinned HOL decoder rejects the observed encodings. No local ISA definition is permitted.",
   "control_policy": "Only kernel rejection after a proved baseline counts as proof rejection. Byte mutation and stale certificate rejection do not prove dispatch correctness."

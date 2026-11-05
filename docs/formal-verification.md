@@ -183,6 +183,11 @@ The reader discharges 49,536 dependency occurrences and preserves the exact thre
 Each path has zero open hypotheses. All explicit instruction-state premises remain.
 The CSDB encoding follows the upstream hint/NOP path. This result does not prove barrier events.
 
+A [four-step dispatch import](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-dispatch-import-20261105.json) now accepts two conditional theorems for exact instructions from a retained artifact.
+They establish four original transitions, the table-relative final PC, and an unchanged fragment memory function.
+The kernel discharges 65,553 dependency occurrences with zero open hypotheses and the unchanged ambient three-axiom set.
+The clamp, individual table words, and whole-function artifact contract remain unproved.
+
 The artifact-state, memory-event, ABI, return, and `lab_eval` connections remain unproved.
 
 The [original HOL4 runtime query](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-state-interface-20261104.json) reports no event-list field in `arm8_state`.
@@ -723,6 +728,12 @@ Other equations expose unsupported unsigned remainder and ignored overflow flags
 The port adds no poison semantics.
 The recursive block and function equations and loop-refinement theorem remain unproved.
 These diagnostics do not establish that every source-preserving port is impossible.
+
+A separate [phi-transfer counterexample](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/llvm-actual-phi-transfer-20261104/report.json) uses the unchanged evaluator and valid LLVM IR.
+Both kernels accept five conditional facts under the original eight-bit integer-lift equation.
+The source runtime returns 22. LLVM returns 21 because its phi transfer is simultaneous.
+The kernel type lift remains opaque. No loop-refinement claim follows.
+
 
 
 ## Sources

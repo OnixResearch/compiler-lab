@@ -388,6 +388,28 @@
     "existing_theorem_required": false,
     "qualification": "These accepted diagnostics do not prove loop refinement or universal impossibility of a source-preserving port."
   },
+  "actual_phi_transfer_2026_11_04": {
+    "outcome": "conditional_phi_counterexample_accepted_loop_refinement_unproved",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/llvm-actual-phi-transfer-20261104/report.json",
+    "source_files_unchanged": 18,
+    "accepted_conditional_facts": 5,
+    "official_kernel": "accepted",
+    "independent_kernel": "accepted",
+    "invalid_controls": ["rejected", "rejected"],
+    "axiom_policy_passed": true,
+    "common_hypothesis": "The original lift_mem_type function returns the eight-bit integer type.",
+    "integer_lift_kernel_visible": false,
+    "source_entry_registers": [1, 2],
+    "source_self_loop_registers": [2, 2],
+    "llvm_self_loop_registers": [2, 1],
+    "actual_source_runtime_result": 22,
+    "verified_llvm_runtime_result": 21,
+    "llvm_ir_verifier_passed": true,
+    "private_llvm_operations": false,
+    "new_axioms": false,
+    "loop_refinement_accepted": false,
+    "qualification": "This is a source-model discrepancy, not a compiler failure. The source assigns phi values in sequence."
+  },
   "missing_prerequisite": "Kernel-visible LLVM block and function equations must cover branches, simultaneous phi transfer, and recursive back edges. The model must define the captured instructions, poison, and immediate UB. An existing refinement theorem is not a prerequisite.",
   "policy": {
     "custom_loop_semantics": false,
