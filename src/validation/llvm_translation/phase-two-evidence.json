@@ -435,6 +435,38 @@
     "existing_lean_gate_satisfied": false,
     "remaining_prerequisite": "The existing Lean gate needs a checked public-semantics bridge and an end-to-end theorem for the captured programs."
   },
+  "public_vellvm_evaluator_refinement_2026_11_05": {
+    "outcome": "captured_infinite_to_finite_evaluator_refinement_checked_numeric_result_unproved",
+    "revision": "9c27ecb78aaa31cbee12d421704878001786f38d",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/vellvm-public-evaluator-20261105/result.json",
+    "frozen_input_refinement_theorems": 3,
+    "frozen_argument_relation_premises_discharged": true,
+    "rocq_independent_recheck": "accepted",
+    "changed_target_input_control": "rejected",
+    "exact_public_module_conversion": "accepted",
+    "public_burn_monotonicity": "accepted",
+    "public_semantic_assumptions": [
+      "ClassicalDedekindReals.sig_not_dec",
+      "ClassicalDedekindReals.sig_forall_dec",
+      "ProofIrrelevance.proof_irrelevance",
+      "FunctionalExtensionality.functional_extensionality_dep",
+      "Eqdep.Eq_rect_eq.eq_rect_eq",
+      "Classical_Prop.classic"
+    ],
+    "source_ub_cut_permitted": true,
+    "finite_target_oom_cut_permitted": true,
+    "numeric_result_proved": false,
+    "numeric_result_statement": "captured_result0 = Some (integer64 131120)",
+    "fixed_observation_fuel": 20000,
+    "attempted_prefix_fuel": 2048,
+    "numeric_vm_4096_mib": "memory_limit",
+    "numeric_vm_8192_mib": "memory_limit",
+    "experiment_adds_axioms_or_admits": false,
+    "parser_and_function_extraction_kernel_checked": false,
+    "optimizer_refinement_accepted": false,
+    "existing_lean_gate_satisfied": false,
+    "qualification": "These proofs relate two public evaluator models of the same captured function. They do not prove numeric output, termination, or optimizer refinement."
+  },
   "missing_prerequisite": "The Lean gate still needs kernel-visible LLVM execution definitions. Public Vellvm supplies recursive equations in Rocq. A checked bridge must preserve captured instructions, simultaneous phi transfer, poison, and immediate UB. End-to-end refinement and independent Lean acceptance remain unproved.",
   "policy": {
     "custom_loop_semantics": false,

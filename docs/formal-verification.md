@@ -186,7 +186,13 @@ The CSDB encoding follows the upstream hint/NOP path. This result does not prove
 A [concrete table import](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-table-dispatch-import-20261105.json) checks all nine retained table entries and the four original dispatch transitions.
 It proves the selected target PC and unchanged fragment memory under explicit original-model premises.
 The kernel checks 66,366 dependency occurrences with zero open hypotheses and the unchanged ambient three-axiom set.
-Native prefix proofs establish the index bound and exit frames. Independent prefix import and complete dispatch composition remain unproved.
+
+The [native prefix proof](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-prefix-dispatch-import-20261105.json) covers both exits and preserves seven exit-state fields.
+It composes the direct-branch and bounded-index dispatch paths under explicit original-model premises.
+
+The normalized independent import accepts nine more source roots.
+The next `w2w`-to-FCP conversion reaches the 8 GiB memory limit.
+Independent prefix import and complete dispatch composition remain unproved. The memory stop is not a semantic rejection.
 
 The artifact-state, memory-event, ABI, return, and `lab_eval` connections remain unproved.
 
@@ -746,6 +752,15 @@ Wrong-result, wrong-block, and wrong-predecessor controls fail.
 
 The semantic proofs retain four explicit public assumptions. This experiment adds no axiom or admitted proof.
 The public full-module printer emits invalid metadata quotes. Exact function extraction succeeds without source repair.
+
+A [later independent check](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/vellvm-public-evaluator-20261105/result.json) accepts three captured-function refinements between the public infinite-pointer and finite-pointer evaluators.
+The proofs discharge every frozen argument-relation premise and retain six explicit public assumptions.
+The relation can stop at source UB or finite-target OOM.
+The public module-conversion equality and `burn` monotonicity also pass independent checks.
+A changed finite input causes the unchanged theorem to fail.
+
+The unchanged numeric claim remains unproved after separate 4 GiB and 8 GiB memory stops.
+No optimizer refinement or numeric result follows from the evaluator-model relation.
 
 Parser output and extraction remain outside the kernel proof.
 The existing Lean gate still needs a checked semantics bridge and an end-to-end theorem for the captured programs.

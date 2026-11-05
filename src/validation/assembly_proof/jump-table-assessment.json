@@ -233,6 +233,32 @@
     "whole_function_correspondence_proved": false,
     "artifact_acceptance_established": false
   },
+  "local_hol4_arm8_complete_prefix_import": {
+    "outcome": "native_prefix_and_dispatch_proved_independent_import_memory_limit",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-prefix-dispatch-import-20261105.json",
+    "native_prefix_exit_theorems": 2,
+    "native_prefix_dispatch_theorems": 1,
+    "native_prefix_dispatch_explicit_premises": 83,
+    "native_open_hypotheses": 0,
+    "native_oracle": "DISK_THM",
+    "preserved_exit_fields": [
+      "MEM", "exception", "PSTATE.EL", "SCTLR_EL1.E0E",
+      "SCTLR_EL1.SA0", "TCR_EL1.TBI0", "TCR_EL1.TBI1"
+    ],
+    "normalized_source_roots_selected": 17,
+    "additional_source_roots_independently_accepted": 9,
+    "source_root_axiom_checks_passed": 9,
+    "independent_rss_ceiling_mib": 8192,
+    "independent_deadline_seconds": 660,
+    "independent_outcome": "memory_limit",
+    "prefix_instruction_certificates_reached": false,
+    "prefix_frame_theorems_independently_accepted": 0,
+    "prefix_dispatch_theorems_independently_accepted": 0,
+    "semantic_rejection_established": false,
+    "remaining_prerequisite": "Import the original w2w-to-FCP conversion theorem without expansion through finite-set cardinality.",
+    "whole_function_correspondence_proved": false,
+    "artifact_acceptance_established": false
+  },
   "remaining_prerequisite": "A compatible upstream model must connect complete dispatch semantics to the retained HOL Light artifact contract.",
   "proof_status": "Unverified. The pinned HOL decoder rejects the observed encodings. No local ISA definition is permitted.",
   "control_policy": "Only kernel rejection after a proved baseline counts as proof rejection. Byte mutation and stale certificate rejection do not prove dispatch correctness."
