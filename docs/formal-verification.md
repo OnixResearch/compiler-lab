@@ -183,10 +183,10 @@ The reader discharges 49,536 dependency occurrences and preserves the exact thre
 Each path has zero open hypotheses. All explicit instruction-state premises remain.
 The CSDB encoding follows the upstream hint/NOP path. This result does not prove barrier events.
 
-A [four-step dispatch import](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-dispatch-import-20261105.json) now accepts two conditional theorems for exact instructions from a retained artifact.
-They establish four original transitions, the table-relative final PC, and an unchanged fragment memory function.
-The kernel discharges 65,553 dependency occurrences with zero open hypotheses and the unchanged ambient three-axiom set.
-The clamp, individual table words, and whole-function artifact contract remain unproved.
+A [concrete table import](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-table-dispatch-import-20261105.json) checks all nine retained table entries and the four original dispatch transitions.
+It proves the selected target PC and unchanged fragment memory under explicit original-model premises.
+The kernel checks 66,366 dependency occurrences with zero open hypotheses and the unchanged ambient three-axiom set.
+Native prefix proofs establish the index bound and exit frames. Independent prefix import and complete dispatch composition remain unproved.
 
 The artifact-state, memory-event, ABI, return, and `lab_eval` connections remain unproved.
 
@@ -735,6 +735,23 @@ The source runtime returns 22. LLVM returns 21 because its phi transfer is simul
 The kernel type lift remains opaque. No loop-refinement claim follows.
 
 
+
+### Public Vellvm model
+
+[Vellvm](https://github.com/vellvm/vellvm/tree/9c27ecb78aaa31cbee12d421704878001786f38d) supplies public recursive LLVM execution definitions in Rocq.
+The unchanged captured C loop executes for all three frozen inputs.
+A [fresh Rocq check](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/vellvm-loop-20261105/result.json) accepts one recursive condition-block step and two phi equations.
+The nonempty phi theorem uses a separate synthetic input. The captured O0 function has no phi nodes.
+Wrong-result, wrong-block, and wrong-predecessor controls fail.
+
+The semantic proofs retain four explicit public assumptions. This experiment adds no axiom or admitted proof.
+The public full-module printer emits invalid metadata quotes. Exact function extraction succeeds without source repair.
+
+Parser output and extraction remain outside the kernel proof.
+The existing Lean gate still needs a checked semantics bridge and an end-to-end theorem for the captured programs.
+The CLI retains the `unavailable` loop outcome and identifies the missing bridge.
+These results prove no loop refinement, termination, or retained artifact contract.
+See the [verification record](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/continuation-verification-20261105B.json) for the exercised CLI results.
 
 ## Sources
 

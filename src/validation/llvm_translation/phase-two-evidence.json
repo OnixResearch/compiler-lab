@@ -410,7 +410,32 @@
     "loop_refinement_accepted": false,
     "qualification": "This is a source-model discrepancy, not a compiler failure. The source assigns phi values in sequence."
   },
-  "missing_prerequisite": "Kernel-visible LLVM block and function equations must cover branches, simultaneous phi transfer, and recursive back edges. The model must define the captured instructions, poison, and immediate UB. An existing refinement theorem is not a prerequisite.",
+  "public_vellvm_loop_2026_11_05": {
+    "outcome": "captured_c_execution_and_conditional_rocq_block_steps_checked",
+    "revision": "9c27ecb78aaa31cbee12d421704878001786f38d",
+    "evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/vellvm-loop-20261105/result.json",
+    "public_source_blob_matches": 117,
+    "frozen_c_inputs_executed": 3,
+    "frozen_result_assertions_passed": 3,
+    "wrong_result_control_rejected": true,
+    "rocq_independent_recheck": "accepted",
+    "checked_semantic_theorems": 3,
+    "wrong_block_and_predecessor_controls": ["rejected", "rejected"],
+    "public_semantic_assumptions": [
+      "ClassicalDedekindReals.sig_not_dec",
+      "ClassicalDedekindReals.sig_forall_dec",
+      "FunctionalExtensionality.functional_extensionality_dep",
+      "Classical_Prop.classic"
+    ],
+    "experiment_adds_axioms_or_admits": false,
+    "captured_o0_has_phi_nodes": false,
+    "nonempty_phi_theorem_scope": "Separate synthetic input.",
+    "parser_and_function_extraction_kernel_checked": false,
+    "whole_loop_refinement_accepted": false,
+    "existing_lean_gate_satisfied": false,
+    "remaining_prerequisite": "The existing Lean gate needs a checked public-semantics bridge and an end-to-end theorem for the captured programs."
+  },
+  "missing_prerequisite": "The Lean gate still needs kernel-visible LLVM execution definitions. Public Vellvm supplies recursive equations in Rocq. A checked bridge must preserve captured instructions, simultaneous phi transfer, poison, and immediate UB. End-to-end refinement and independent Lean acceptance remain unproved.",
   "policy": {
     "custom_loop_semantics": false,
     "bounded_result_is_universal": false,

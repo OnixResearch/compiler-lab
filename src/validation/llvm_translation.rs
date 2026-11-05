@@ -286,7 +286,7 @@ pub fn run(options: Options) -> Result<bool> {
         "scope": "All concrete u64 input pairs. Rust uses the declared ABI and helper-expansion trust boundary. This check does not prove preprocessing or machine code.",
         "lanes": lanes,
         "phase_two": {"outcome": "unavailable", "evidence": "phase-two-evidence.json",
-            "reason": "No checked public source supplies kernel-visible LLVM branch, phi, and back-edge execution rules. An existing proof is not required."}
+            "reason": "Public Vellvm supplies Rocq execution definitions. The Lean gate still needs a checked semantics bridge and a captured-program refinement theorem."}
     }), passed)
 }
 
