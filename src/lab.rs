@@ -1943,6 +1943,79 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
 
     #[test]
     #[cfg(unix)]
+    fn go_baseline_and_optimized_match_the_model() {
+        for case in [c_fixture(), compiler_lab::case::generate(13, 4)] {
+            let root = tempfile::tempdir().unwrap();
+            let config = RunConfig {
+                lane: Lane::Go,
+                timeout_ms: 120_000,
+                ..RunConfig::default()
+            };
+            let report = evaluate(&case, &config, root.path(), &mut None).unwrap();
+            let outcomes = report
+                .observations
+                .iter()
+                .map(|observation| (observation.backend.as_str(), observation.outcome))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                outcomes,
+                [("go-debug", Outcome::Pass), ("go-release", Outcome::Pass)]
+            );
+            for observation in &report.observations {
+                assert_eq!(observation.values, Some(case.expected()));
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn go_malformed_output_and_absent_tool_reject_values() {
+        let root = tempfile::tempdir().unwrap();
+        let compiler = wrapper(
+            root.path(),
+            r#"output=
+previous=
+for argument in "$@"; do
+    if [ "$previous" = "-o" ]; then output="$argument"; fi
+    previous="$argument"
+done
+printf '#include <stdio.h>\nint main(void) { fputs("not a number", stdout); return 0; }\n' > "$0.bad.c"
+exec cc -std=c11 "$0.bad.c" -o "$output""#,
+        );
+        let config = RunConfig {
+            lane: Lane::Go,
+            go_compiler: compiler.clone(),
+            timeout_ms: 120_000,
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert_eq!(report.observations.len(), 1);
+        let observation = &report.observations[0];
+        assert_eq!(observation.backend, "go-debug");
+        assert_eq!(observation.phase, "execute");
+        assert_eq!(observation.outcome, Outcome::InvalidOutput);
+        assert!(observation.values.is_none());
+        assert_eq!(
+            observation.process.as_ref().unwrap().status,
+            ProcessStatus::Success
+        );
+        let absent = root.path().join("absent-go");
+        let config = RunConfig {
+            lane: Lane::Go,
+            go_compiler: absent.to_str().unwrap().to_owned(),
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert_eq!(report.observations.len(), 1);
+        let observation = &report.observations[0];
+        assert_eq!(observation.backend, "go-debug");
+        assert_eq!(observation.phase, "launch");
+        assert_eq!(observation.outcome, Outcome::Unavailable);
+        assert!(observation.process.is_none());
+    }
+
+    #[test]
+    #[cfg(unix)]
     fn language_compiler_failures_retain_selected_tool_evidence() {
         for (lane, language) in [
             (Lane::Zig, Language::Zig),
