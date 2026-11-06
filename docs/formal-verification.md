@@ -190,9 +190,13 @@ The kernel checks 66,366 dependency occurrences with zero open hypotheses and th
 The [native prefix proof](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-prefix-dispatch-import-20261105.json) covers both exits and preserves seven exit-state fields.
 It composes the direct-branch and bounded-index dispatch paths under explicit original-model premises.
 
-The normalized independent import accepts nine more source roots.
-The next `w2w`-to-FCP conversion reaches the 8 GiB memory limit.
-Independent prefix import and complete dispatch composition remain unproved. The memory stop is not a semantic rejection.
+The earlier normalized import accepts nine more source roots, then reaches 8 GiB at the `w2w`-to-FCP conversion.
+
+A [later ordered import](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-prefix-continuation-20261105D.json) accepts twenty prefix dependency packets, including word conversion and two conditional memory equations.
+The kernel preserves the same three-axiom baseline.
+The conditional `write'SP` source equation remains unproved.
+Independent prefix import and complete dispatch composition remain unproved. These results do not establish semantic rejection.
+
 
 The artifact-state, memory-event, ABI, return, and `lab_eval` connections remain unproved.
 
@@ -762,11 +766,21 @@ A changed finite input causes the unchanged theorem to fail.
 The unchanged numeric claim remains unproved after separate 4 GiB and 8 GiB memory stops.
 No optimizer refinement or numeric result follows from the evaluator-model relation.
 
+An [earlier bounded reduction check](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/vellvm-public-evaluator-20261105-native-stage-b3d1/result.json) proves a 16-fuel `TauF` prefix.
+Fresh Rocq compilation and independent checking accept that prefix.
+The pinned Rocq build disables native computation.
+Staged lazy reduction and two boolean-projection methods reach their separate memory stops below 2 GiB.
+The exact numeric claim, optimizer refinement, and Lean acceptance remain unproved.
+
+A [staged continuation](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/vellvm-public-evaluator-20261105-stages-b622/result.json) certifies twenty consumed Tau steps, with 19980 of the fixed 20000 observation fuel remaining.
+The plugin-free independent Rocq check accepts that certificate.
+The next single-Tau transition reaches the 1792 MiB sampled stop.
+
 Parser output and extraction remain outside the kernel proof.
 The existing Lean gate still needs a checked semantics bridge and an end-to-end theorem for the captured programs.
 The CLI retains the `unavailable` loop outcome and identifies the missing bridge.
 These results prove no loop refinement, termination, or retained artifact contract.
-See the [verification record](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/continuation-verification-20261105B.json) for the exercised CLI results.
+See the [verification record](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/continuation-verification-20261105D.json) for the exercised CLI results.
 
 ## Sources
 

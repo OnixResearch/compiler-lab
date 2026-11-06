@@ -36,7 +36,7 @@
 - Check conditional ARM8 instruction execution through the unchanged HOL Light kernel. Preserve explicit premises and keep artifact correspondence unproved.
 - Compose four original ARM8 steps and import both conditional dispatch theorems. Keep whole-function artifact acceptance separate.
 - Check all nine retained table entries and concrete dispatch targets in the independent HOL Light kernel. Preserve whole-function proof limits.
-- Prove native ARM8 prefix exits and complete prefix and dispatch composition. Retain the independent word-conversion memory limit and whole-function proof limits.
+- Prove native ARM8 prefix exits and complete prefix and dispatch composition. Keep independent prefix and whole-function proof limits explicit.
 - Recognize wrapped OCaml failure diagnostics in proof controls. Reject incomplete exception values and unrelated marker text as rejection evidence.
 
 - Add loop-free LLVM refinement checks for rustc and C, with exact IR, tool identities, and native counterexample replay.
@@ -51,6 +51,9 @@
 - Measure MPS weight-loader cost and preserve the slower mapping result. Keep runtime behavior and frozen generation limits unchanged.
 - Add the exact MPS safetensors pread path. Preserve model arithmetic and frozen limits. Retain completed generation and the unchanged assembly rejection.
 - Check captured-function refinement between public infinite-pointer and finite-pointer Vellvm evaluators. Preserve UB, OOM, numeric-proof, optimizer-refinement, and Lean-admission limits.
+- Match the public FP32 logit-softcap arithmetic in the bounded trainer. Retain strict reference checks and the separate held-out assembly failure.
+- Certify twenty public evaluator Tau steps with a plugin-free kernel check. Retain the next single-transition memory stop and unproved numeric result.
+- Import twenty original ARM8 prefix dependency packets without new axioms. Preserve the open conditional stack-write proof and artifact limits.
 
 - Define fixed HOL case semantics and universal specification equalities, with retained evaluator sample checks.
 - Register upstream integer conversions for finite HOL checks. Add signed comparison boundary evidence without changes to case semantics.
