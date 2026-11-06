@@ -348,12 +348,14 @@ fn checker_verdict(implementation: &str, result: &ProcessOutput) -> &'static str
             [
                 "assertion failed: self.def_eq(u, v)",
                 "assertion failed: !ctx.has_nested_pfx(ctor_data.info.ty, nested_pfx)",
+                "assertion failed: self.which_valid_ind_app(",
                 "ensur_sort could not produce a sort",
                 "expected a sort",
                 "infer_sort_of could not infer a sort",
                 "Invalid projection:",
                 "infer_proj prop",
                 "non-positive occurrence",
+                "Error: export file declares unpermitted axiom",
             ].iter().any(|message| result.stderr.contains(message))
         } else if implementation == "official-export" {
             result.stderr.lines().any(|line| line.starts_with("COMPILER_LAB_KERNEL_REJECTED: "))

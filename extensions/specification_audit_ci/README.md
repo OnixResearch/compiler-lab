@@ -108,6 +108,24 @@ Do not run a concurrent candidate process with write access to trusted paths.
 
 Use Python 3.11 or later, Git, the compiler-lab binary, and the pinned SemantEq runtime.
 The formal lane also needs `sandbox-exec` or `bwrap`.
+The lane also needs the independent Lean checker profiles at `.tools/lean-recheck/profiles.json`.
+Provision them with the pinned producer toolchains and the fixed Lean 4.33.1 replay:
+
+```sh
+python3 src/validation/lean_recheck/provision.py \
+  --lean4331 <lean-4.33.1-root> \
+  --replay-archive <lean-4.33.1-archive.zip> \
+  --lean429 <lean-4.29.0-root> --lean430 <lean-4.30.0-rc1-root> \
+  --lean433 <lean-4.33.0-root> --lean434 <lean-4.34.0-root> --lean435 <lean-4.35.0-root> \
+  --root .tools/lean-recheck
+```
+
+The profiles file must use schema 2 and name the fixed Lean toolchain.
+`freeze` records its absolute path and SHA-256 in the trusted policy.
+`audit` refuses a changed or absent profiles file before it starts a checker.
+The wrapper passes the path as `COMPILER_LAB_LEAN_RECHECK` and no other inherited variable.
+A schema 1 profiles file is unsupported.
+
 Existing tool setup remains:
 
 ```sh
@@ -123,6 +141,7 @@ Use a new output directory.
 python3 extensions/specification_audit_ci/fixture.py \
   --lab "$PWD/target/debug/compiler-lab" \
   --semanteq-root "$PWD/.tools/semanteq" \
+  --lean-recheck "$PWD/.tools/lean-recheck/profiles.json" \
   --out /tmp/specification-pr-26
 ```
 
@@ -144,6 +163,7 @@ python3 extensions/specification_audit_ci/audit.py freeze \
   --driver "$PWD/src/validation/statement_audit/Audit.lean" \
   --lab "$PWD/target/debug/compiler-lab" \
   --semanteq-root "$PWD/.tools/semanteq" \
+  --lean-recheck "$PWD/.tools/lean-recheck/profiles.json" \
   --out /tmp/trusted-spec-policy
 python3 extensions/specification_audit_ci/audit.py audit \
   --repo /tmp/candidate-objects --head "$HEAD_COMMIT" \
@@ -154,7 +174,7 @@ python3 extensions/specification_audit_ci/audit.py audit \
 
 The policy, tools, and evidence must remain outside the candidate repository.
 Use full immutable commit identities for both revisions.
-`result.json` binds revision, contract, harness, source, declaration, map, checker, driver, input, module, and elaborated identities.
+`result.json` binds revision, contract, harness, source, declaration, map, checker, driver, recheck profiles, input, module, and elaborated identities.
 `summary.md` gives each obligation identity, change class, result, and a link to complete proof evidence.
 The command files retain exact arguments, exit status, stdout, and stderr.
 
@@ -231,6 +251,13 @@ COMPILER_LAB_REAL_SPECIFICATION_AUDIT=1 \
 The second command executes real positive, negative, timeout, source, and review controls.
 It needs the real worker boundary and pinned tools.
 `COMPILER_LAB` and `SEMANTEQ_ROOT` can select local absolute tool paths.
+`LEAN_RECHECK_PROFILES` can select another absolute profiles path.
 No test converts unavailable proof tools into an equivalence result.
+
+The real positive control needs about seven minutes on the retained macOS AArch64 host.
+It runs both strict directions through the pinned SemantEq profile and returns status 0.
+Each direction reports `restricted_equivalence` with two elaborated records.
+The frozen recheck profiles SHA-256 in that run is `3f8f7c60…`.
+This run is retained only in local `runs/` evidence, not published.
 
 SemantEq, Lean, and Mathlib retain their upstream Apache-2.0 notices in the pinned tool closure.

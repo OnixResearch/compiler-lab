@@ -61,6 +61,18 @@ class ManifestTests(unittest.TestCase):
         self.assertNotIn("AWS_SECRET_ACCESS_KEY", clean)
         self.assertNotIn("LEAN_PATH", clean)
         self.assertNotIn("SEMANTEQ_NO_PROOFAUDIT", clean)
+        self.assertNotIn("COMPILER_LAB_LEAN_RECHECK", clean)
+
+    def test_recheck_profiles_need_an_exact_trusted_identity(self):
+        with tempfile.TemporaryDirectory() as temp:
+            profiles = Path(temp) / "profiles.json"
+            audit.save(profiles, {"schema": 2, "profiles": {audit.LEAN: {}}})
+            frozen = {"path": str(profiles), "sha256": audit.file_sha(profiles)}
+            self.assertEqual(audit.file_sha(profiles), frozen["sha256"])
+            self.assertEqual(audit.environment("/tmp/home", profiles)["COMPILER_LAB_LEAN_RECHECK"],
+                             str(profiles))
+            audit.save(profiles, {"schema": 2, "profiles": {audit.LEAN: {"lean": {}}}})
+            self.assertNotEqual(audit.file_sha(profiles), frozen["sha256"])
 
     def test_zero_exit_does_not_replace_structured_success(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -113,10 +125,12 @@ class RealAuditorTests(unittest.TestCase):
                                   driver=ROOT / "src/validation/statement_audit/Audit.lean",
                                   lab=Path(os.environ.get("COMPILER_LAB", ROOT / "target/debug/compiler-lab")),
                                   semanteq_root=Path(os.environ.get("SEMANTEQ_ROOT", ROOT / ".tools/semanteq")),
+                                  lean_recheck=Path(os.environ.get("LEAN_RECHECK_PROFILES",
+                                                                  ROOT / ".tools/lean-recheck/profiles.json")),
                                   out=root / "trusted")
         audit.freeze(args)
         run = argparse.Namespace(repo=repo, head=head, policy=args.out / "policy.json", review=None,
-                                 worker_boundary="token-free-ephemeral-worker-v1", timeout_ms=120000,
+                                 worker_boundary="token-free-ephemeral-worker-v1", timeout_ms=900000,
                                  out=root / "evidence")
         return run
 

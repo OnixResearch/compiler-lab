@@ -62,6 +62,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--lab", type=Path, default=ROOT / "target/debug/compiler-lab")
     parser.add_argument("--semanteq-root", type=Path, default=ROOT / ".tools/semanteq")
+    parser.add_argument("--lean-recheck", type=Path, default=ROOT / ".tools/lean-recheck/profiles.json")
     parser.add_argument("--fixture", default="logical-rearrangement")
     args = parser.parse_args()
     catalog = ROOT / "tests/fixtures/statement-audit/manifest.json"
@@ -71,7 +72,8 @@ def main():
     commands = [
         [sys.executable, str(wrapper), "freeze", "--repo", str(repo), "--base", base,
          "--catalog", str(catalog), "--driver", str(ROOT / "src/validation/statement_audit/Audit.lean"),
-         "--lab", str(args.lab.resolve()), "--semanteq-root", str(args.semanteq_root.resolve()), "--out", str(policy)],
+         "--lab", str(args.lab.resolve()), "--semanteq-root", str(args.semanteq_root.resolve()),
+         "--lean-recheck", str(args.lean_recheck.resolve()), "--out", str(policy)],
         [sys.executable, str(wrapper), "audit", "--repo", str(repo), "--head", head,
          "--policy", str(policy / "policy.json"), "--worker-boundary", "token-free-ephemeral-worker-v1",
          "--out", str(args.out.resolve() / "evidence")],

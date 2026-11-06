@@ -64,11 +64,14 @@ def save(path, value):
     Path(path).write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")
 
 
-def environment(home):
-    return {"PATH": os.defpath, "HOME": str(home), "TMPDIR": str(home),
-            "TMP": str(home), "TEMP": str(home), "LANG": "C.UTF-8",
-            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
-            "GIT_NO_REPLACE_OBJECTS": "1", "GIT_TERMINAL_PROMPT": "0"}
+def environment(home, lean_recheck=None):
+    values = {"PATH": os.defpath, "HOME": str(home), "TMPDIR": str(home),
+              "TMP": str(home), "TEMP": str(home), "LANG": "C.UTF-8",
+              "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+              "GIT_NO_REPLACE_OBJECTS": "1", "GIT_TERMINAL_PROMPT": "0"}
+    if lean_recheck is not None:
+        values["COMPILER_LAB_LEAN_RECHECK"] = str(lean_recheck)
+    return values
 
 
 def git(repo, *arguments):
@@ -188,6 +191,12 @@ def freeze(args):
     checker = outside(args.lab, repo).resolve(strict=True)
     runtime = outside(args.semanteq_root, repo).resolve(strict=True)
     driver = outside(args.driver, repo).resolve(strict=True)
+    recheck = outside(args.lean_recheck, repo).resolve(strict=True)
+    require(recheck.is_file(), "The independent Lean checker profiles are absent")
+    profiles = load(recheck)
+    require(profiles.get("schema") == 2 and isinstance(profiles.get("profiles"), dict)
+            and profiles["profiles"] and LEAN in profiles["profiles"],
+            "Unsupported independent Lean checker profile schema")
     setup = load(runtime / "setup.json")
     require(setup.get("lean_toolchain") == LEAN and setup.get("semanteq") == SEMANTEQ
             and setup.get("mathlib") == MATHLIB, "The runtime profile differs")
@@ -209,6 +218,7 @@ def freeze(args):
         "checker": {"path": str(checker), "sha256": file_sha(checker)},
         "driver_sha256": file_sha(driver), "runtime": str(runtime),
         "setup_sha256": file_sha(runtime / "setup.json"),
+        "lean_recheck": {"path": str(recheck), "sha256": file_sha(recheck)},
         "isolation": "token-free-ephemeral-worker-v1",
     })
     print(str(destination / "policy.json"))
@@ -292,9 +302,9 @@ def validate_audit(root, fixture, policy, reference, candidate, exit_code):
             "input_blake3": case["input_blake3"], "elaborated": [item["elaborated"] for item in directions]}
 
 
-def invoke(command, home, timeout):
+def invoke(command, home, timeout, lean_recheck=None):
     with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
-        process = subprocess.Popen(command, env=environment(home), cwd=home,
+        process = subprocess.Popen(command, env=environment(home, lean_recheck), cwd=home,
                                    stdout=stdout, stderr=stderr, start_new_session=True)
         try:
             code = process.wait(timeout=timeout)
@@ -316,6 +326,9 @@ def audit(args):
     fixtures = check_catalog(policy["catalog"])
     checker = outside(policy["checker"]["path"], repo).resolve(strict=True)
     runtime = outside(policy["runtime"], repo).resolve(strict=True)
+    recheck = outside(policy["lean_recheck"]["path"], repo).resolve(strict=True)
+    require(recheck.is_file() and file_sha(recheck) == policy["lean_recheck"]["sha256"],
+            "The independent Lean checker profiles changed or are absent")
     require(file_sha(checker) == policy["checker"]["sha256"]
             and file_sha(runtime / "setup.json") == policy["setup_sha256"], "A trusted checker identity changed")
     require(args.worker_boundary == policy["isolation"], "The real worker isolation boundary is not explicit")
@@ -347,7 +360,8 @@ def audit(args):
     result = {"schema": 1, "kind": "specification_audit_ci", "profile": PROFILE,
               "base_revision": base, "head_revision": head, "policy_sha256": file_sha(policy_path),
               "map_sha256": sha(map_data), "checker": policy["checker"],
-              "setup_sha256": policy["setup_sha256"], "obligations": [], "passed": False,
+              "setup_sha256": policy["setup_sha256"], "lean_recheck": policy["lean_recheck"],
+              "obligations": [], "passed": False,
               "equivalence": False, "review": review}
     matched = set()
     for index, (key, row) in enumerate(rows.items()):
@@ -383,7 +397,7 @@ def audit(args):
                            "--semanteq-root", str(runtime), "--timeout-ms", str(args.timeout_ms),
                            "--max-storage-mib", "512", "--min-free-mib", "128", "--check-lifecycle",
                            "--out", str(destination)]
-                code, stdout, stderr = invoke(command, home, args.timeout_ms / 1000 + 120)
+                code, stdout, stderr = invoke(command, home, args.timeout_ms / 1000 + 120, recheck)
             save(out / ("command-%04d.json" % index), {"command": command, "exit_code": code,
                                                       "stdout": stdout, "stderr": stderr})
             identity["evidence"] = validate_audit(destination, row["fixture"], policy,
@@ -412,6 +426,7 @@ def audit(args):
             candidates[0]["review_decision"] = decision
     require(file_sha(checker) == policy["checker"]["sha256"]
             and file_sha(runtime / "setup.json") == policy["setup_sha256"]
+            and file_sha(recheck) == policy["lean_recheck"]["sha256"]
             and file_sha(policy_path) == result["policy_sha256"], "A trusted identity changed during the audit")
     result["equivalence"] = all(item["outcome"] == "restricted_equivalence" for item in result["obligations"])
     result["passed"] = result["equivalence"]
@@ -438,6 +453,7 @@ def main():
     frozen.add_argument("--driver", type=Path, required=True)
     frozen.add_argument("--lab", type=Path, required=True)
     frozen.add_argument("--semanteq-root", type=Path, required=True)
+    frozen.add_argument("--lean-recheck", type=Path, required=True)
     frozen.add_argument("--out", type=Path, required=True)
     run = commands.add_parser("audit")
     run.add_argument("--repo", type=Path, required=True)
@@ -446,7 +462,7 @@ def main():
     run.add_argument("--review", type=Path)
     run.add_argument("--worker-boundary", required=True,
                      choices=["token-free-ephemeral-worker-v1"])
-    run.add_argument("--timeout-ms", type=int, default=120000)
+    run.add_argument("--timeout-ms", type=int, default=900000)
     run.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     try:

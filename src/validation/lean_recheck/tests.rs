@@ -63,6 +63,13 @@ fn invalid_control_needs_the_expected_kernel_error() {
         "assertion failed: self.def_eq(u, v)",
     );
     assert_eq!(checker_verdict("nanoda", &independent), "rejected");
+    for message in [
+        "Error: export file declares unpermitted axiom \"sorryAx\"",
+        "assertion failed: self.which_valid_ind_app(st, ctor_type_cursor).is_some()",
+    ] {
+        let independent = output(ProcessStatus::Failure, Some(1), "", message);
+        assert_eq!(checker_verdict("nanoda", &independent), "rejected", "{message}");
+    }
 }
 
 #[test]
