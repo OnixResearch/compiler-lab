@@ -698,6 +698,7 @@ Exactly 13 instructions retire within the declared bound.
 The real scalar artifact includes a constant-false BEQ and a final JALR.
 
 General data-dependent branches and loops lack a proof.
+Captures with any other length report `unsupported` with the retained length and the observed length.
 Different captures, case specifications, addresses, and bounds must close their exact obligations.
 Data buffers and attached contracts remain unsupported.
 Unclosed statements and unsupported return shapes cannot pass.
@@ -714,6 +715,10 @@ Each accepts two fresh official and Nanoda pairs and rejects all seven artifact 
 Both kernels also reject the invalid Arena theorem.
 `runs/issues-riscv-current-cli-evidence/summary.json` records reports and checker identities.
 Branch and loop captures remain explicit non-proof results.
+
+`runs/issues-riscv-current-20261106` retains a fresh capture and admission set.
+The scalar admission passes with two kernel pairs and twelve rejected controls, and its offline replay passes from the retained capture.
+The branch capture of 68 bytes and the loop capture of 72 bytes report `unsupported`, not a proof.
 
 Original Basis admissions remain historical records.
 Their missing original generator revisions do not identify this separately generated current model.

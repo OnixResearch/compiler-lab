@@ -6,6 +6,7 @@
 - Add C++, Zig 0.14, Go, Java, OCaml, Haskell, and JavaScript comparison lanes with retained sources and tool selections.
 - Add Rust, C, C++, and Zig selection through `native`. Extend `all` to every compiler and runtime lane.
 - Preserve compiler versions, executable identities, source hashes, build output, execution output, and exact mismatch indices.
+- Report a RISC-V capture outside the retained 52-byte scalar claim as unsupported, with both lengths named.
 
 - Add C-family compiler matrices for Clang, GCC, TinyCC, and Zig drivers in campaigns, replay, and benchmarks.
 - Supply the language tools through Nix. Add native CI controls and full integer, branch, and loop boundary suites.

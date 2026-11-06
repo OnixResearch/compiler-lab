@@ -13,6 +13,9 @@ use std::process::Command;
 
 const TOOLCHAIN: &str = "leanprover/lean4:v4.29.0";
 const CLAIM_TEMPLATE: &str = include_str!("current/CaptureTheorem.lean");
+/// The retained Sail theorem is specialized to one captured scalar artifact.
+/// Its length, instruction count, and retired-register step are fixed values.
+const CLAIM_ARTIFACT_BYTES: usize = 52;
 
 const SETUP_FILES: &[(&str, &str, bool)] = &[
     (
@@ -120,6 +123,7 @@ pub fn error_outcome(error: &anyhow::Error) -> Outcome {
         return match failure {
             SourceFailure::Unsupported => Outcome::Unsupported,
             SourceFailure::IncompleteBound => Outcome::Unverified,
+            SourceFailure::OutOfClaimScope { .. } => Outcome::Unsupported,
         };
     }
     Outcome::from_error(error)
@@ -502,6 +506,9 @@ fn write(session: &Session, relative: &str, text: &str) -> Result<()> {
 enum SourceFailure {
     Unsupported,
     IncompleteBound,
+    OutOfClaimScope {
+        bytes: usize,
+    },
 }
 
 impl std::fmt::Display for SourceFailure {
@@ -509,6 +516,12 @@ impl std::fmt::Display for SourceFailure {
         formatter.write_str(match self {
             Self::Unsupported => "The current scalar proof needs four-byte instructions, no buffers or attached contract, and a final RISC-V return",
             Self::IncompleteBound => "The machine execution bound is incomplete",
+            Self::OutOfClaimScope { bytes } => {
+                return write!(
+                    formatter,
+                    "The retained Sail theorem covers one {CLAIM_ARTIFACT_BYTES}-byte scalar artifact. This capture has {bytes} bytes"
+                );
+            }
         })
     }
 }
@@ -549,6 +562,9 @@ fn source_inner(
         || bytes[bytes.len() - 4..] != [0x67, 0x80, 0, 0]
     {
         return Err(SourceFailure::Unsupported.into());
+    }
+    if bytes.len() != CLAIM_ARTIFACT_BYTES {
+        return Err(SourceFailure::OutOfClaimScope { bytes: bytes.len() }.into());
     }
     if bytes.len() / 4 > max_steps as usize {
         return Err(SourceFailure::IncompleteBound.into());
@@ -618,6 +634,23 @@ mod tests {
                 .downcast_ref::<SourceFailure>(),
             Some(SourceFailure::Unsupported)
         ));
+    }
+
+    #[test]
+    fn captures_outside_the_retained_scalar_claim_are_out_of_scope() {
+        let scalar = serde_json::from_str(include_str!("../assembly_proof/scalar.json")).unwrap();
+        let capture = super::super::capture(&scalar, "speed", 0x8000_0000, 4096).unwrap();
+        assert!(source(&capture, false).is_ok());
+        let branch = serde_json::from_str(include_str!("../assembly_proof/branch.json")).unwrap();
+        let wider = super::super::capture(&branch, "speed", 0x8000_0000, 4096).unwrap();
+        assert_ne!(wider.artifact.bytes.len(), CLAIM_ARTIFACT_BYTES);
+        let error = source(&wider, false).unwrap_err();
+        assert!(matches!(
+            error.downcast_ref::<SourceFailure>(),
+            Some(SourceFailure::OutOfClaimScope { .. })
+        ));
+        assert_eq!(error_outcome(&error), Outcome::Unsupported);
+        assert!(format!("{error:#}").contains("covers one 52-byte scalar artifact"));
     }
 
     #[test]
