@@ -1943,6 +1943,91 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
 
     #[test]
     #[cfg(unix)]
+    fn java_baseline_and_optimized_match_the_model() {
+        for case in [c_fixture(), compiler_lab::case::generate(17, 4)] {
+            let root = tempfile::tempdir().unwrap();
+            let config = RunConfig {
+                lane: Lane::Java,
+                timeout_ms: 120_000,
+                ..RunConfig::default()
+            };
+            let report = evaluate(&case, &config, root.path(), &mut None).unwrap();
+            let outcomes = report
+                .observations
+                .iter()
+                .map(|observation| (observation.backend.as_str(), observation.outcome))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                outcomes,
+                [
+                    ("java-interpreted", Outcome::Pass),
+                    ("java-default", Outcome::Pass)
+                ]
+            );
+            for observation in &report.observations {
+                assert_eq!(observation.values, Some(case.expected()));
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn java_malformed_output_and_absent_tools_reject_values() {
+        let root = tempfile::tempdir().unwrap();
+        let compiler = wrapper(
+            root.path(),
+            r#"output=
+previous=
+for argument in "$@"; do
+    if [ "$previous" = "-d" ]; then output="$argument"; fi
+    previous="$argument"
+done
+printf 'public class Case { public static void main(String[] arguments) { System.out.println("not a number"); } }\n' > "${output%/*}/Case.java"
+exec javac -d "$output" "${output%/*}/Case.java""#,
+        );
+        let config = RunConfig {
+            lane: Lane::Java,
+            javac: compiler.clone(),
+            timeout_ms: 120_000,
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert_eq!(report.observations.len(), 1);
+        let observation = &report.observations[0];
+        assert_eq!(observation.backend, "java-interpreted");
+        assert_eq!(observation.phase, "execute");
+        assert_eq!(observation.outcome, Outcome::InvalidOutput);
+        assert!(observation.values.is_none());
+        assert_eq!(
+            observation.process.as_ref().unwrap().status,
+            ProcessStatus::Success
+        );
+        let absent_compiler = root.path().join("absent-javac");
+        let config = RunConfig {
+            lane: Lane::Java,
+            javac: absent_compiler.to_str().unwrap().to_owned(),
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert_eq!(report.observations.len(), 1);
+        assert_eq!(report.observations[0].phase, "launch");
+        assert_eq!(report.observations[0].outcome, Outcome::Unavailable);
+        let absent_runtime = root.path().join("absent-java");
+        let config = RunConfig {
+            lane: Lane::Java,
+            java: absent_runtime.to_str().unwrap().to_owned(),
+            timeout_ms: 120_000,
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert_eq!(report.observations.len(), 1);
+        assert_eq!(report.observations[0].phase, "launch");
+        assert_eq!(report.observations[0].outcome, Outcome::Unavailable);
+        assert!(report.observations[0].process.is_none());
+    }
+
+    #[test]
+    #[cfg(unix)]
     fn go_baseline_and_optimized_match_the_model() {
         for case in [c_fixture(), compiler_lab::case::generate(13, 4)] {
             let root = tempfile::tempdir().unwrap();
