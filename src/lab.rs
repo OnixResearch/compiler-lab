@@ -2490,6 +2490,76 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
 
     #[test]
     #[cfg(unix)]
+    fn c_lane_does_not_reuse_a_stale_executable_for_the_next_optimization() {
+        let root = tempfile::tempdir().unwrap();
+        let compiler = wrapper(
+            root.path(),
+            "output=\noptimization=\nprevious=\nfor argument in \"$@\"; do\n    if [ \"$previous\" = \"-o\" ]; then output=\"$argument\"; fi\n    case \"$argument\" in -O*) optimization=\"$argument\" ;; esac\n    previous=\"$argument\"\ndone\nif [ \"$optimization\" = \"-O2\" ]; then exit 0; fi\nexec cc \"$@\"",
+        );
+        let config = RunConfig {
+            lane: Lane::C,
+            c_compiler: compiler,
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        let outcomes = report
+            .observations
+            .iter()
+            .map(|observation| (observation.backend.as_str(), observation.outcome))
+            .collect::<Vec<_>>();
+        assert_eq!(outcomes, [("c-o0", Outcome::Pass), ("c-o2", Outcome::CompilerFailure)]);
+        assert!(report.observations[0].values.is_some());
+        let second = &report.observations[1];
+        assert_eq!(second.phase, "artifact");
+        assert!(second.values.is_none());
+        assert!(second.compile_process.is_none());
+        assert!(second.note.contains("without an eligible artifact"));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn repeated_c_invocations_in_one_workspace_need_their_own_artifact() {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join("count"), "").unwrap();
+        let compiler = wrapper(
+            root.path(),
+            "output=\nprevious=\nfor argument in \"$@\"; do\n    if [ \"$previous\" = \"-o\" ]; then output=\"$argument\"; fi\n    previous=\"$argument\"\ndone\ncounter=\"${0%/*}/count\"\ncalls=$(wc -l < \"$counter\")\nprintf 'call\\n' >> \"$counter\"\nif [ \"$calls\" -gt 0 ]; then exit 0; fi\nexec cc \"$@\"",
+        );
+        let case = c_fixture();
+        let first = c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
+        assert_eq!(first.outcome, Outcome::Pass);
+        let second = c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
+        assert_eq!(second.phase, "artifact");
+        assert_eq!(second.outcome, Outcome::CompilerFailure);
+        assert!(second.values.is_none());
+        assert!(second.compile_process.is_none());
+        assert!(second.note.contains("without an eligible artifact"));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn zero_exit_without_an_artifact_in_an_empty_location_is_not_success() {
+        let root = tempfile::tempdir().unwrap();
+        let compiler = wrapper(root.path(), "exit 0");
+        let config = RunConfig {
+            lane: Lane::C,
+            c_compiler: compiler,
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert_eq!(report.observations.len(), 1);
+        let observation = &report.observations[0];
+        assert_eq!(observation.phase, "artifact");
+        assert_eq!(observation.outcome, Outcome::CompilerFailure);
+        assert!(observation.values.is_none());
+        assert_eq!(
+            observation.process.as_ref().unwrap().status,
+            ProcessStatus::Success
+        );
+    }
+
+    #[test]
+    #[cfg(unix)]
     fn c_execution_timeout_retains_build_and_runtime_evidence() {
         let root = tempfile::tempdir().unwrap();
         fs::write(
