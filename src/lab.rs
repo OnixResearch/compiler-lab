@@ -1866,6 +1866,83 @@ mod tests {
 
     #[test]
     #[cfg(unix)]
+    fn zig_debug_and_release_safe_match_the_model() {
+        for case in [c_fixture(), compiler_lab::case::generate(7, 4)] {
+            let root = tempfile::tempdir().unwrap();
+            let config = RunConfig {
+                lane: Lane::Zig,
+                timeout_ms: 120_000,
+                ..RunConfig::default()
+            };
+            let report = evaluate(&case, &config, root.path(), &mut None).unwrap();
+            let outcomes = report
+                .observations
+                .iter()
+                .map(|observation| (observation.backend.as_str(), observation.outcome))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                outcomes,
+                [
+                    ("zig-Debug", Outcome::Pass),
+                    ("zig-ReleaseSafe", Outcome::Pass)
+                ]
+            );
+            for observation in &report.observations {
+                assert_eq!(observation.values, Some(case.expected()));
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn zig_malformed_output_and_absent_tool_reject_values() {
+        let root = tempfile::tempdir().unwrap();
+        let compiler = wrapper(
+            root.path(),
+            r#"output=
+for argument in "$@"; do
+    case "$argument" in
+        -femit-bin=*) output="${argument#-femit-bin=}" ;;
+    esac
+done
+printf '#include <stdio.h>\nint main(void) { fputs("not a number", stdout); return 0; }\n' > "$0.bad.c"
+exec cc -std=c11 "$0.bad.c" -o "$output""#,
+        );
+        let config = RunConfig {
+            lane: Lane::Zig,
+            zig_compiler: compiler.clone(),
+            timeout_ms: 120_000,
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert_eq!(report.observations.len(), 1);
+        let observation = &report.observations[0];
+        assert_eq!(observation.backend, "zig-Debug");
+        assert_eq!(observation.phase, "execute");
+        assert_eq!(observation.outcome, Outcome::InvalidOutput);
+        assert!(observation.values.is_none());
+        assert_eq!(
+            observation.process.as_ref().unwrap().status,
+            ProcessStatus::Success
+        );
+        let absent = root.path().join("absent-zig");
+        let config = RunConfig {
+            lane: Lane::Zig,
+            zig_compiler: absent.to_str().unwrap().to_owned(),
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert_eq!(report.observations.len(), 1);
+        let observation = &report.observations[0];
+        assert_eq!(observation.backend, "zig-Debug");
+        assert_eq!(observation.phase, "launch");
+        assert_eq!(observation.outcome, Outcome::Unavailable);
+        assert!(observation.values.is_none());
+        assert!(observation.process.is_none());
+    }
+
+    #[test]
+    #[cfg(unix)]
     fn language_compiler_failures_retain_selected_tool_evidence() {
         for (lane, language) in [
             (Lane::Zig, Language::Zig),
@@ -2142,32 +2219,37 @@ mod tests {
     fn identical_c_artifacts_remain_valid_and_cpp_matches_the_model() {
         let root = tempfile::tempdir().unwrap();
         let compiler = wrapper(root.path(), "exec cc \"$@\" -O0");
-        let case = c_fixture();
-        let first =
-            c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
-        assert_eq!(first.values, Some(case.expected()));
-        let binary = root
-            .path()
-            .join("c")
-            .join(format!("{:016x}", case.seed))
-            .join("selected/program");
-        let first_bytes = fs::read(&binary).unwrap();
-        let second =
-            c_observation(root.path(), &case, &compiler, 2, Duration::from_secs(30)).unwrap();
-        assert_eq!(second.outcome, Outcome::Pass);
-        assert_eq!(second.values, Some(case.expected()));
-        assert_eq!(fs::read(&binary).unwrap(), first_bytes);
-        for optimization in [0, 2] {
-            let cpp = cpp_observation(
-                root.path(),
-                &case,
-                "c++",
-                optimization,
-                Duration::from_secs(30),
-            )
-            .unwrap();
-            assert_eq!(cpp.outcome, Outcome::Pass);
-            assert_eq!(cpp.values, Some(case.expected()));
+        for case in [c_fixture(), compiler_lab::case::generate(11, 4)] {
+            let first =
+                c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
+            assert_eq!(first.values, Some(case.expected()));
+            let binary = root
+                .path()
+                .join("c")
+                .join(format!("{:016x}", case.seed))
+                .join("selected/program");
+            let first_bytes = fs::read(&binary).unwrap();
+            let second =
+                c_observation(root.path(), &case, &compiler, 2, Duration::from_secs(30)).unwrap();
+            assert_eq!(second.outcome, Outcome::Pass);
+            assert_eq!(second.values, Some(case.expected()));
+            assert_eq!(fs::read(&binary).unwrap(), first_bytes);
+            let mut values = Vec::new();
+            for optimization in [0, 2] {
+                let cpp = cpp_observation(
+                    root.path(),
+                    &case,
+                    "c++",
+                    optimization,
+                    Duration::from_secs(30),
+                )
+                .unwrap();
+                assert_eq!(cpp.outcome, Outcome::Pass);
+                assert_eq!(cpp.values, Some(case.expected()));
+                values.push(cpp.values.unwrap());
+            }
+            assert_eq!(values[0], values[1]);
+            assert_eq!(values[0], first.values.unwrap());
         }
     }
 
