@@ -440,6 +440,65 @@ mod tests {
 
     #[test]
     #[cfg(unix)]
+    fn extraction_lanes_reject_malformed_native_output() {
+        use crate::lab::tests::{c_fixture, wrapper};
+
+        for (lane, check, extract, native, setting) in [
+            (
+                Lane::Rocq,
+                "rocq-check",
+                "rocq-extract-ocaml",
+                "rocq-native-ocaml-classic",
+                "ocaml_compiler",
+            ),
+            (
+                Lane::Fstar,
+                "fstar-check",
+                "fstar-extract-ocaml",
+                "fstar-native-ocaml-classic",
+                "ocaml_compiler",
+            ),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let compiler = wrapper(
+                root.path(),
+                r#"output=
+previous=
+for argument in "$@"; do
+    if [ "$previous" = "-o" ]; then output="$argument"; fi
+    previous="$argument"
+done
+printf '#include <stdio.h>\nint main(void) { fputs("not a number", stdout); return 0; }\n' > "${output%/*}/bad.c"
+exec cc -std=c11 "${output%/*}/bad.c" -o "$output""#,
+            );
+            assert_eq!(setting, "ocaml_compiler");
+            let config = RunConfig {
+                lane,
+                ocaml_compiler: compiler,
+                timeout_ms: 120_000,
+                ..RunConfig::default()
+            };
+            let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+            let outcomes = report
+                .observations
+                .iter()
+                .map(|observation| (observation.backend.as_str(), observation.outcome))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                outcomes,
+                [
+                    (check, Outcome::Pass),
+                    (extract, Outcome::Pass),
+                    (native, Outcome::InvalidOutput)
+                ]
+            );
+            assert!(report.observations[2].values.is_none());
+            assert_eq!(report.observations[2].phase, "execute");
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
     fn bend_malformed_generated_output_never_matches_the_model() {
         use crate::lab::tests::{c_fixture, wrapper};
 
