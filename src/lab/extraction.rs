@@ -440,6 +440,47 @@ mod tests {
 
     #[test]
     #[cfg(unix)]
+    fn bend_malformed_generated_output_never_matches_the_model() {
+        use crate::lab::tests::{c_fixture, wrapper};
+
+        let root = tempfile::tempdir().unwrap();
+        let compiler = wrapper(
+            root.path(),
+            r#"generated=
+previous=
+for argument in "$@"; do
+    if [ "$previous" = "-o" ]; then generated="$argument"; fi
+    previous="$argument"
+done
+if [ -z "$generated" ]; then exit 0; fi
+printf '#include <stdio.h>\nint main(void) { fputs("not a number", stdout); return 0; }\n' > "$generated"
+exit 0"#,
+        );
+        let config = RunConfig {
+            lane: Lane::Bend,
+            bend_compiler: compiler,
+            timeout_ms: 120_000,
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        let outcomes = report
+            .observations
+            .iter()
+            .map(|observation| (observation.backend.as_str(), observation.outcome))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            outcomes,
+            [
+                ("bend-typecheck", Outcome::Pass),
+                ("bend-extract-c", Outcome::Pass),
+                ("bend-native-c-O0", Outcome::InvalidOutput)
+            ]
+        );
+        assert!(report.observations[2].values.is_none());
+    }
+
+    #[test]
+    #[cfg(unix)]
     fn extraction_frontend_timeouts_keep_phase_and_tool_identity() {
         use crate::lab::tests::{assert_failed_process, c_fixture, wrapper};
 
