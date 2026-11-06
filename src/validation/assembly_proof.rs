@@ -27,7 +27,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const HOL: &str = "d30e8239887b2348a063f82232a864de1cc2df15";
-const MODEL: &str = "330672965f9ee29eaa27df14c484806d7b8ef0bc";
+const MODEL: &str = if cfg!(target_arch = "aarch64") {
+    "5e2c9de8192c93396847692f7626d8d8ecee958c"
+} else {
+    "330672965f9ee29eaa27df14c484806d7b8ef0bc"
+};
 const CLAIM: &str = "universal-lab-eval-result-termination-abi-event-memory-v2";
 const SEMANTICS: &str = include_str!("assembly_proof/lab_eval.ml");
 
@@ -95,7 +99,7 @@ struct ResultEntry {
     machine_proof: &'static str,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct Control {
     name: String,
     rejected: bool,
@@ -374,6 +378,8 @@ fn identity(bundle: &Bundle) -> Result<String> {
     hash.update(serde_json::to_vec(bundle)?);
     hash.update(driver::TEMPLATE.as_bytes());
     hash.update(driver::STANDARD_PROOF.as_bytes());
+    hash.update(driver::STOCK_DECODE_ADMISSION.as_bytes());
+    hash.update(driver::ARM_MEMORY_SUPPORT.as_bytes());
     hash.update(specification::expression(&bundle.case).as_bytes());
     hash.update(specification::checks(&bundle.case).as_bytes());
     hash.update(specification::case_term(&bundle.case).as_bytes());
@@ -472,6 +478,30 @@ fn render(bundle: &Bundle, control: KernelControl) -> Result<String> {
         if is_x86(bundle) { 1048584 } else { 1048576 },
     )
     .replace("@@ARTIFACT_PROOF@@", &machine_proof)
+    .replace(
+        "@@MEMORY_SUPPORT@@",
+        if is_x86(bundle) {
+            "needs \"x86/proofs/consttime.ml\";;"
+        } else {
+            driver::ARM_MEMORY_SUPPORT
+        },
+    )
+    .replace(
+        "@@STOCK_DECODE_ADMISSION@@",
+        if is_x86(bundle) {
+            ""
+        } else {
+            driver::STOCK_DECODE_ADMISSION
+        },
+    )
+    .replace(
+        "@@STOCK_DECODE_AUDIT@@",
+        if is_x86(bundle) {
+            ""
+        } else {
+            "else if not lab_stock_decode_audit then failwith \"Missing stock decode admission audit\""
+        },
+    )
     .replace(
         "@@JUMP_TABLE_DECODE@@",
         &jump_tables::decode_probe(&bundle.artifact),
@@ -628,6 +658,18 @@ fn check(
             &format!("{directory}/{round}"),
             KernelControl::None,
         )?;
+        if !is_x86(bundle) {
+            let path = session
+                .root
+                .join(directory)
+                .join(round)
+                .join("stock-decode-admission.json");
+            result.controls = if path.is_file() {
+                read_json(&path, 1024 * 1024)?
+            } else {
+                stock_decode_controls("", &result.identity)
+            };
+        }
         result.kernel_runs += 1;
         if result.first_attempt_outcome.is_none() {
             result.first_attempt_outcome = Some(outcome);
@@ -962,6 +1004,16 @@ fn kernel(
             "The kernel process evidence is truncated.".into(),
         ));
     }
+    let decode_controls = if is_x86(bundle) {
+        Vec::new()
+    } else {
+        let controls = stock_decode_controls(&output, &identity(bundle)?);
+        session.write(
+            &format!("{directory}/stock-decode-admission.json"),
+            &controls,
+        )?;
+        controls
+    };
     let composed_invariant = loop_composition::supports(bundle);
     let failure = kernel_failure(&output);
     if failure == Some("Unexpected kernel axiom") {
@@ -1091,6 +1143,7 @@ fn kernel(
     let contract_marker = format!("COMPILER_LAB_CONTRACT_ACCEPT:{proof_identity}");
     let accepted = accepted
         && (bundle.contract.is_none() || output.lines().any(|line| line == contract_marker));
+    let accepted = accepted && decode_controls.iter().all(|control| control.rejected);
 
     Ok(if accepted {
         (
@@ -1103,6 +1156,54 @@ fn kernel(
             "The process exited without the exact kernel acceptance marker.".into(),
         )
     })
+}
+
+fn stock_decode_controls(output: &str, identity: &str) -> Vec<Control> {
+    let baseline = format!("COMPILER_LAB_STOCK_DECODE_BASELINE:{identity}");
+    let audit = format!("COMPILER_LAB_STOCK_DECODE_AUDIT:{identity}");
+    let completed =
+        output.lines().any(|line| line == baseline) && output.lines().any(|line| line == audit);
+    [
+        (
+            "swapped-rn-rm",
+            "decode-conclusion-mismatch",
+            "The stock theorem exchanges Rn and Rm: 0x9ac109c2 decodes as arm_UDIV X2 X14 X1.",
+        ),
+        (
+            "sdiv-variant",
+            "decode-conclusion-mismatch",
+            "The stock decoder proves NONE for the SDIV variant 0x9ace0c22.",
+        ),
+        (
+            "different-instruction-word",
+            "decode-conclusion-mismatch",
+            "The stock theorem uses a different instruction word: 0x9ace0823 decodes as arm_UDIV X3 X1 X14.",
+        ),
+        (
+            "open-hypothesis",
+            "open-hypothesis",
+            "The exact UDIV decode theorem has the open hypothesis T.",
+        ),
+    ]
+    .into_iter()
+    .map(|(name, reason, candidate)| {
+        let marker = format!("COMPILER_LAB_STOCK_DECODE_REJECT:{identity}:{name}:{reason}");
+        let rejected = completed && output.lines().any(|line| line == marker);
+        Control {
+            name: format!("stock-decode-admission-{name}"),
+            rejected,
+            detail: if rejected {
+                format!(
+                    "{candidate} The same exact closed admission check rejects it with {reason} after the proved baseline."
+                )
+            } else {
+                format!(
+                    "The stock decode admission audit lacks exact baseline, rejection, or completion evidence for {name}."
+                )
+            },
+        }
+    })
+    .collect()
 }
 
 fn kernel_failure(output: &str) -> Option<&str> {
@@ -1192,6 +1293,51 @@ mod tests {
     use super::*;
     use crate::evaluator::Step;
     use crate::integer::Op;
+
+    #[test]
+    fn stock_decode_marker_gate_requires_exact_complete_audit() {
+        let controls = [
+            ("swapped-rn-rm", "decode-conclusion-mismatch"),
+            ("sdiv-variant", "decode-conclusion-mismatch"),
+            ("different-instruction-word", "decode-conclusion-mismatch"),
+            ("open-hypothesis", "open-hypothesis"),
+        ];
+        let mut output = String::from("COMPILER_LAB_STOCK_DECODE_BASELINE:identity\n");
+        for (name, reason) in controls {
+            output.push_str(&format!(
+                "COMPILER_LAB_STOCK_DECODE_REJECT:identity:{name}:{reason}\n"
+            ));
+        }
+        assert!(
+            stock_decode_controls(&output, "identity")
+                .iter()
+                .all(|control| !control.rejected)
+        );
+        output.push_str("COMPILER_LAB_STOCK_DECODE_AUDIT:identity\n");
+        assert!(
+            stock_decode_controls(&output, "identity")
+                .iter()
+                .all(|control| control.rejected)
+        );
+        assert!(
+            stock_decode_controls(&output, "other-identity")
+                .iter()
+                .all(|control| !control.rejected)
+        );
+        let wrong_reason = output.replace(
+            "open-hypothesis:open-hypothesis",
+            "open-hypothesis:decode-conclusion-mismatch",
+        );
+        let controls = stock_decode_controls(&wrong_reason, "identity");
+        assert!(controls[..3].iter().all(|control| control.rejected));
+        assert!(!controls[3].rejected);
+        let no_baseline = output.replace("COMPILER_LAB_STOCK_DECODE_BASELINE:identity\n", "");
+        assert!(
+            stock_decode_controls(&no_baseline, "identity")
+                .iter()
+                .all(|control| !control.rejected)
+        );
+    }
 
     fn bundle() -> Bundle {
         Bundle {

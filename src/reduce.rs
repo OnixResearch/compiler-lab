@@ -4,6 +4,7 @@ use compiler_lab::{
     case::Case,
     evaluator::{Condition, Step},
     process::{ProcessOutput, ProcessStatus},
+    source_backend::{C_DRIVER_NAMES, C_ZIG_DRIVER},
 };
 use serde::Serialize;
 use std::{fs, path::Path};
@@ -33,6 +34,18 @@ fn reference_names(config: &RunConfig) -> Vec<String> {
     if config.lane.includes_wasm() {
         names.push("wasm-cranelift".to_owned());
     }
+    if config.lane.includes_c() {
+        names.push("c-o0".to_owned());
+        if config.compiler_matrix {
+            names.extend(
+                C_DRIVER_NAMES
+                    .iter()
+                    .copied()
+                    .chain(std::iter::once(C_ZIG_DRIVER))
+                    .map(|name| format!("c-{name}-o0")),
+            );
+        }
+    }
     names
 }
 
@@ -50,6 +63,13 @@ fn process(observation: &Observation) -> Option<&ProcessOutput> {
 fn compiler_verified(observation: &Observation) -> bool {
     if observation.backend.starts_with("clif-") || observation.backend.starts_with("wasm-") {
         observation.phase == "compile_and_execute" && observation.process.is_some()
+    } else if observation.backend.starts_with("c-") {
+        observation.phase == "execute"
+            && matches!(observation.outcome, Outcome::Pass | Outcome::Mismatch)
+            && observation.compile_process.as_ref().is_some_and(|build| {
+                build.status == ProcessStatus::Success && build.exit_code == Some(0)
+            })
+            && observation.process.is_some()
     } else {
         observation
             .rust_run
@@ -155,6 +175,15 @@ fn identity(observation: &Observation, references: &[String]) -> Option<FailureI
     if references.contains(&observation.backend) || !compiler_verified(observation) {
         return None;
     }
+    if observation.backend.starts_with("c-")
+        && observation.backend.strip_suffix("-o2").is_none_or(|prefix| {
+            !references
+                .iter()
+                .any(|name| name.strip_suffix("-o0") == Some(prefix))
+        })
+    {
+        return None;
+    }
     let output = process(observation)?;
     let diagnostic = match observation.outcome {
         Outcome::Mismatch if output.status == ProcessStatus::Success => None,
@@ -226,7 +255,7 @@ fn reproduces(
             identity(item, &target.references).as_ref() == Some(target)
                 && (item.outcome != Outcome::Mismatch
                     || item.values.as_ref().is_some_and(|values| {
-                        values.len() == case.inputs.len() && *values != report.expected
+                        values.len() == report.expected.len() && *values != report.expected
                     }))
         })
 }
@@ -1200,5 +1229,100 @@ mod tests {
         saved.observations.push(stopped);
         assert!(!supported(&original, &config, &saved));
         assert!(!reproduces(&original, &config, &saved, &target));
+    }
+
+    fn c_report(case: &Case) -> CaseReport {
+        let mut report = report(case, true);
+        for (observation, backend) in report
+            .observations
+            .iter_mut()
+            .zip(["c-o0", "c-o2"])
+        {
+            observation.backend = backend.to_owned();
+            observation.phase = "execute".to_owned();
+            observation.compile_process = observation.process.clone();
+        }
+        report
+    }
+
+    #[test]
+    fn c_mismatches_need_a_model_matched_baseline_and_both_builds() {
+        let original = case();
+        let config = RunConfig {
+            lane: Lane::C,
+            ..RunConfig::default()
+        };
+        let saved = c_report(&original);
+        let target = select_failure(&original, &config, &saved).unwrap();
+        assert_eq!(target.backend, "c-o2");
+        assert_eq!(target.references, ["c-o0"]);
+        assert!(reproduces(&original, &config, &saved, &target));
+        let mut changed = c_report(&original);
+        changed.expected[0] ^= 1;
+        assert!(!supported(&original, &config, &changed));
+        for index in 0..2 {
+            let mut changed = c_report(&original);
+            changed.observations[index].compile_process = None;
+            assert!(!supported(&original, &config, &changed));
+            for status in [ProcessStatus::Failure, ProcessStatus::Timeout] {
+                let mut changed = c_report(&original);
+                changed.observations[index]
+                    .compile_process
+                    .as_mut()
+                    .unwrap()
+                    .status = status;
+                assert!(!supported(&original, &config, &changed));
+            }
+        }
+        let mut changed = saved;
+        changed.observations[0].outcome = Outcome::OracleDisagreement;
+        changed.observations[0].values.as_mut().unwrap()[0] ^= 1;
+        assert!(!supported(&original, &config, &changed));
+    }
+
+    #[test]
+    fn c_matrix_mismatches_cannot_use_another_compilers_baseline() {
+        let original = case();
+        let config = RunConfig {
+            lane: Lane::C,
+            compiler_matrix: true,
+            ..RunConfig::default()
+        };
+        let mut saved = c_report(&original);
+        saved.observations[1].backend = "c-gcc-o2".to_owned();
+        for backend in ["c-clang-o0", "c-gcc-o0", "c-tcc-o0", "c-zig-cc-o0"] {
+            let mut reference = observation(backend, original.expected(), Outcome::Pass);
+            reference.phase = "execute".to_owned();
+            reference.compile_process = reference.process.clone();
+            saved.observations.push(reference);
+        }
+        assert!(supported(&original, &config, &saved));
+        saved
+            .observations
+            .iter_mut()
+            .find(|observation| observation.backend == "c-gcc-o0")
+            .unwrap()
+            .values
+            .as_mut()
+            .unwrap()[0] ^= 1;
+        assert!(!supported(&original, &config, &saved));
+    }
+
+    #[test]
+    fn buffer_mismatch_reproduction_checks_every_output_word() {
+        let mut original = case();
+        original.buffers = Some(compiler_lab::case::Buffers {
+            input: vec![7],
+            output_len: 1,
+        });
+        original.steps = vec![Step::Load { index: 0 }, Step::Store { index: 0 }];
+        original.validate().unwrap();
+        let config = RunConfig::default();
+        let saved = report(&original, true);
+        let target = select_failure(&original, &config, &saved).unwrap();
+        assert!(reproduces(&original, &config, &saved, &target));
+        let mut truncated = saved;
+        truncated.observations[1].values.as_mut().unwrap().pop();
+        assert!(!reproduces(&original, &config, &truncated, &target));
     }
 }

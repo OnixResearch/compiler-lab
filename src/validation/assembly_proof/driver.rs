@@ -2,7 +2,7 @@ pub const TEMPLATE: &str = r#"
 let lab_initial_axioms = axioms();;
 needs "arm/proofs/base.ml";;
 @@JUMP_TABLE_DECODE@@
-needs "arm/proofs/consttime.ml";;
+@@MEMORY_SUPPORT@@
 loadt (Filename.concat
   (Filename.dirname (Sys.getenv "COMPILER_LAB_CERTIFICATE")) "lab_eval.ml");;
 
@@ -36,6 +36,8 @@ let lab_same_axioms () =
 
 @@AXIOM_CONTROL@@
 let _ = if not (lab_same_axioms()) then failwith "Unexpected kernel axiom";;
+
+@@STOCK_DECODE_ADMISSION@@
 
 let lab_mc = new_definition `lab_mc:byte list = @@BYTES@@`;;
 let lab_case = new_definition `lab_case:lab_program = @@CASE@@`;;
@@ -112,9 +114,9 @@ let lab_trace asl =
   let value = rhs (concl (snd
     (find (fun (_,th) -> lab_component_read "events" (concl th)) asl))) in
   let rec prefix value =
-    if value = `e:uarch_event list` then `[]:uarch_event list`
+    if value = `e:armevent list` then `[]:armevent list`
     else if is_binary "APPEND" value &&
-      rand value = `e:uarch_event list` then lhand value
+      rand value = `e:armevent list` then lhand value
     else let a,b = dest_cons value in mk_cons a (prefix b) in
   prefix value;;
 
@@ -122,6 +124,29 @@ let lab_mask_rules = map
   (fun k -> CONV_RULE NUM_REDUCE_CONV
     (ISPECL [`y:int64`; mk_small_numeral k] VAL_WORD_AND_MASK_WORD))
   (0--6);;
+
+let LAB_WORD_MSUB_DIV = prove
+ (`!w:int64. !n.
+    word_sub w (word_mul (word (val w DIV n)) (word n)) =
+    word (val w MOD n)`,
+  REPEAT GEN_TAC THEN ASM_CASES_TAC `n = 0` THEN
+  ASM_REWRITE_TAC[DIV_ZERO; MOD_ZERO; WORD_MUL_0; WORD_SUB_0; WORD_VAL] THEN
+  MP_TAC(SPECL [`val(w:int64)`; `n:num`] DIVISION) THEN
+  ASM_REWRITE_TAC[] THEN
+  DISCH_THEN(fun th -> MP_TAC(AP_TERM `word:num->int64` (CONJUNCT1 th))) THEN
+  REWRITE_TAC[WORD_ADD; WORD_MUL; WORD_VAL] THEN
+  MATCH_ACCEPT_TAC(WORD_RULE
+    `!a b c:int64. a = word_add b c ==> word_sub a b = c`));;
+
+let LAB_VAL_WORD_MOD = prove
+ (`!w:int64. !n. val(word (val w MOD n):int64) = val w MOD n`,
+  REPEAT GEN_TAC THEN REWRITE_TAC[VAL_WORD] THEN
+  MATCH_MP_TAC MOD_LT THEN TRANS_TAC LET_TRANS `val(w:int64)` THEN
+  REWRITE_TAC[MOD_LE; VAL_BOUND]);;
+
+let lab_normalization_rules =
+  [IWORD_INT_SUB; IWORD_INT_MUL; IWORD_IVAL; GSYM WORD_IWORD;
+   LAB_WORD_MSUB_DIV; LAB_VAL_WORD_MOD] @ lab_mask_rules;;
 
 let lab_add_bounds ((asl,w) as goal) =
   let terms = itlist (fun (_,th) acc ->
@@ -134,8 +159,8 @@ let lab_add_bounds ((asl,w) as goal) =
   MAP_EVERY ASSUME_TAC ranges goal;;
 
 let lab_normalize =
-  RULE_ASSUM_TAC(REWRITE_RULE lab_mask_rules) THEN
-  ASM_REWRITE_TAC lab_mask_rules THEN
+  RULE_ASSUM_TAC(REWRITE_RULE lab_normalization_rules) THEN
+  ASM_REWRITE_TAC lab_normalization_rules THEN
   lab_add_bounds THEN TRY(ASM_ARITH_TAC);;
 
 let lab_rotation_rule =
@@ -272,6 +297,7 @@ let lab_run fuel index =
 
 let _ =
   if hyp lab_theorem <> [] then failwith "Unexpected theorem hypothesis"
+  @@STOCK_DECODE_AUDIT@@
   else if not (aconv (concl lab_theorem) lab_statement) then
     failwith "Changed theorem claim"
   else if not (lab_same_axioms()) then failwith "Unexpected kernel axiom"
@@ -295,4 +321,78 @@ let lab_generic_theorem = prove(lab_machine_statement,
 let lab_eval_generic_theorem =
   REWRITE_RULE[lab_spec_equivalence] lab_generic_theorem;;
 let lab_theorem = SPEC `@@ADDRESS@@:num` lab_eval_generic_theorem;;
+"#;
+
+pub const STOCK_DECODE_ADMISSION: &str = r#"
+let lab_stock_decode_statement =
+  `decode (word 0x9ace0822) = SOME (arm_UDIV X2 X1 X14)`;;
+
+let lab_stock_decode_admission th =
+  if hyp th <> [] then Some "open-hypothesis"
+  else if aconv (concl th) lab_stock_decode_statement then None
+  else Some "decode-conclusion-mismatch";;
+
+let lab_stock_decode_audit =
+  let baseline = DECODE_CONV `decode (word 0x9ace0822)` in
+  print_thm baseline;
+  if lab_stock_decode_admission baseline <> None then
+    failwith "Stock decode baseline admission failed";
+  Printf.printf "\nCOMPILER_LAB_STOCK_DECODE_BASELINE:@@IDENTITY@@\n%!";
+  let reject name expected hypotheses reason th =
+    print_thm th;
+    if not (aconv (concl th) expected) ||
+       not (hyp th = hypotheses) then
+      failwith ("Stock decode control theorem mismatch: " ^ name);
+    if lab_stock_decode_admission th <> Some reason then
+      failwith ("Stock decode admission control failed: " ^ name);
+    Printf.printf "\nCOMPILER_LAB_STOCK_DECODE_REJECT:@@IDENTITY@@:%s:%s\n%!"
+      name reason in
+  reject "swapped-rn-rm"
+    `decode (word 0x9ac109c2) = SOME (arm_UDIV X2 X14 X1)`
+    [] "decode-conclusion-mismatch"
+    (DECODE_CONV `decode (word 0x9ac109c2)`);
+  reject "sdiv-variant"
+    `decode (word 0x9ace0c22) = NONE`
+    [] "decode-conclusion-mismatch"
+    ((GEN_REWRITE_CONV I [decode] THENC BITMATCH_SEQ_CONV)
+      `decode (word 0x9ace0c22)`);
+  reject "different-instruction-word"
+    `decode (word 0x9ace0823) = SOME (arm_UDIV X3 X1 X14)`
+    [] "decode-conclusion-mismatch"
+    (DECODE_CONV `decode (word 0x9ace0823)`);
+  reject "open-hypothesis" lab_stock_decode_statement
+    [`T`] "open-hypothesis" (ADD_ASSUM `T` baseline);
+  Printf.printf "\nCOMPILER_LAB_STOCK_DECODE_AUDIT:@@IDENTITY@@\n%!";
+  true;;
+"#;
+
+// The event predicate follows the upstream 64-bit memory-bound definition.
+// The selected ARM model supplies its own event type and instruction semantics.
+pub const ARM_MEMORY_SUPPORT: &str = r#"
+(*
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0 OR ISC OR MIT-0
+ *
+ * Adapted from s2n-bignum 330672965f9ee29eaa27df14c484806d7b8ef0bc:
+ * common/safety.ml and common/consttime.ml.
+ * The event type is armevent. The ISA definitions remain unchanged.
+ *)
+let memaccess_inbounds_def = new_definition
+ `memaccess_inbounds (e2:armevent list)
+                    (readable_ranges:(int64#num)list)
+                    (writable_ranges:(int64#num)list) <=>
+    ALL (\e. match e with
+      | EventLoad (adr,sz) ->
+          EX (\range. contained_modulo (2 EXP 64)
+              (val adr,sz) (val (FST range),SND range)) readable_ranges
+      | EventStore (adr,sz) ->
+          EX (\range. contained_modulo (2 EXP 64)
+              (val adr,sz) (val (FST range),SND range)) writable_ranges
+      | _ -> true) e2`;;
+let DISCHARGE_CONCRETE_MEMACCESS_INBOUNDS_TAC =
+  REWRITE_TAC[MESON[APPEND] `APPEND ([]:A list) [] = []`] THEN
+  REWRITE_TAC[memaccess_inbounds_def;ALL;EX] THEN
+  REPEAT CONJ_TAC THEN
+  TRY(REPEAT ((DISJ1_TAC THEN CONTAINED_TAC) ORELSE DISJ2_TAC ORELSE
+              CONTAINED_TAC) THEN NO_TAC);;
 "#;

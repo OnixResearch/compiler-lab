@@ -79,6 +79,8 @@ A missing compiler produces `unavailable`.
 Compile and execution failures remain campaign observations.
 Before each compiler invocation, the runner invalidates its owned output file.
 A zero-exit build without an eligible artifact reports `compiler_failure` at phase `artifact`.
+An eligible artifact has the executable bit and a complete ELF or Mach-O header.
+A truncated header or an unknown format fails this check, even when the executable bit is set.
 The runner does not execute an older output, even for the same optimization mode.
 
 Use `--compiler-matrix` with `c`, `cpp`, `native`, or `all` to add independent C-family driver requests.

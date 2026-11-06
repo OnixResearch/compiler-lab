@@ -115,10 +115,15 @@ The last two categories are empty for this experiment.
 A model result cannot replace a native schedule.
 
 The output retains commands, full child environments, process groups, logs, snapshots, cache files, fault receipts, product bytes, and a hash inventory.
-The extension removes inherited cache and loader variables before it applies its private configuration.
-The environment can contain local paths or credentials from the caller.
-Keep the evidence local and review it before any separate distribution decision.
+The child environment inherits only `PATH`.
+The extension sets private home and temporary directories, fixed locale values, and its owned cache and fault settings.
+
+Earlier evidence can contain caller credentials. Keep it private and unchanged.
+Review all evidence before a separate distribution decision.
 No command in this extension publishes evidence.
+
+`runs/issues-cache-private-environment-20261106/report.json` records all nine native observations and six detected controls after this environment restriction.
+The separate process test checks that a parent credential does not enter child state or command evidence.
 
 Every revision records actual `--print-stats` counters and arithmetic deltas.
 No-op and revert admission needs at least one native cache hit.

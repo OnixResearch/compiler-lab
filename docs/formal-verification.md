@@ -105,7 +105,11 @@ nix develop --command cargo build --locked
   --out runs/assembly-proof-scalar
 ```
 
-HOL Light uses `d30e8239887b2348a063f82232a864de1cc2df15`. The s2n model uses `330672965f9ee29eaa27df14c484806d7b8ef0bc`.
+HOL Light uses `d30e8239887b2348a063f82232a864de1cc2df15`.
+
+The AArch64 model uses owner-authorized s2n PR 277 head `5e2c9de8192c93396847692f7626d8d8ecee958c`.
+The x86 model retains `330672965f9ee29eaa27df14c484806d7b8ef0bc`.
+
 The setup pins Nixpkgs to `f205b5574fd0cb7da5b702a2da51507b7f4fdd1b`.
 
 ### Exact claim
@@ -230,16 +234,39 @@ A separate stock-kernel check proves the `TC` characteristic theorem with zero h
 It does not establish the imported closure interpretation or admit UDIV.
 
 [s2n-bignum PR 277](https://github.com/awslabs/s2n-bignum/pull/277) head `5e2c9de` proves the exact UDIV decode in the stock kernel.
-Its unmodified patch does not apply to the current pin.
-Route A needs source admission and complete artifact proofs for a new pin.
+The owner selects route A and authorizes that unmerged head as the AArch64 model.
+The selection preserves the `ensures arm` claim.
 
-Route B needs article replay in the artifact session and a proved numeric register/PC correspondence.
-It also changes the `ensures arm` claim.
-The owner must select the route before a model or claim change.
+The PR was closed without merge because UDIV is not constant time.
+This lane makes no hardware timing claim.
 
-All four native statement controls fail their gate.
-Imported controls remain blocked, not rejected.
-Loop-none remains `unverified` because the pinned decoder lacks reachable UDIV.
+The selected model uses `armevent` and lacks the newer event-bound proof helpers.
+The lane instantiates the upstream memory-bound predicate on that event type.
+
+It adds no ISA definition, type alias, or alternative step relation.
+The x86 model pin stays unchanged.
+
+The proof driver converts signed multiply-subtract expressions with upstream word rules.
+It proves quotient-remainder identities for every 64-bit word and every natural divisor.
+These rules expose the bounded loop count without changes to the ISA.
+
+Route B remains an unselected alternative.
+It needs article replay in the artifact session and a proved numeric register/PC correspondence.
+It would also change the `ensures arm` claim.
+
+The stock-kernel audit rejects swapped source registers, SDIV, a changed instruction word, and an open hypothesis.
+Both fresh artifact checks need its exact baseline and completion markers.
+Loop-none passes the unchanged artifact claim with two fresh kernels and all 32 controls.
+Route B controls remain blocked by the failed imported baseline.
+
+The [route A proof record](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/assembly-route-a-20261106/result.json) retains captured bytes, canonical scripts, process output, and archive hashes.
+Restore `loops.tar.gz` in a new directory.
+Use `--recheck <directory>/capsule/artifact-0` with the authenticated setup.
+The archive replay passes two fresh kernels and all 32 controls without case compilation.
+Replay needs the pinned Nix checker closure.
+
+The archives also retain earlier timeouts and failed proof attempts.
+Those records do not count as accepted artifacts.
 
 ### Invariants, contracts, and external tactics
 
@@ -258,9 +285,11 @@ Timeouts and open obligations alone do not count as invariant rejection.
 Production loop limits remain unchanged.
 Unsupported shapes retain explicit non-proof results.
 
-The [24-loop fixture](../src/validation/assembly_proof/loop-24-over-4096.json) passes admission and separate offline replay with machine fuel 4096.
-The same artifact executes 5307 model instructions for `x = 1, y = 31`.
-Each phase uses two fresh kernels and rejects all 29 controls.
+The [24-loop fixture](../src/validation/assembly_proof/loop-24-over-4096.json) passes retained-certificate admission with machine fuel 4096.
+The selected-model run uses the existing 1800-second CI kernel limit.
+It completes two fresh kernels and rejects all 33 controls.
+The earlier 600-second run remains a timeout, not a proof rejection.
+Earlier-model evidence records 5307 model instructions for `x = 1, y = 31`.
 
 A case can contain `contract.precondition`, `contract.predicate`, and parsed proof actions.
 The kernel proves the property about `lab_eval`.
@@ -314,9 +343,22 @@ Use `branch.json` or `loop.json` for control-flow fixtures. Without `--case`, `-
 
 Scalar fixtures reside in [operations](../src/validation/assembly_proof/operations/).
 Comparison fixtures reside in [conditions](../src/validation/assembly_proof/conditions/).
-The [workflow](../.github/workflows/assembly-proof.yml) covers ten scalar, three branch, and one limit-one loop fixture across three modes.
-The pinned `none` loop artifact uses UDIV and must remain `unverified`.
-The model lacks UDIV and SDIV semantics. Reachable unsupported instructions prevent acceptance.
+The [workflow](../.github/workflows/assembly-proof.yml) covers ten scalar operations, three branch conditions, signed boundary inputs, and limit-one loops across three modes.
+
+The selected-model [matrix index](../runs/issue51-route-a-matrix-20261106/index.json) completes all 42 fixture and mode slots.
+Each slot binds one capsule identity, two fresh kernel runs, and 32 rejected controls.
+The index records 84 kernel runs and 1344 rejected controls.
+The arithmetic and branch agents kept separate indices. This index adds them unchanged.
+
+Two `shr` rows use separate capsule checks.
+The indexed commands reached the 3600-second shell deadline.
+Those checks reuse the exact retained artifact without case compilation.
+An interrupted attempt without a CLI report does not count.
+
+The selected AArch64 model defines UDIV for the `none` loop artifact.
+The canonical check proves that artifact, not only its decode.
+
+Reachable unsupported instructions still prevent acceptance.
 
 Each accepted artifact needs two fresh kernel executions and all rejection controls.
 Controls cover stale bytes, stale specifications, changed claims, unexpected axioms, wrong results, unsupported instructions, incomplete bounds, and changed or absent evidence.
@@ -352,7 +394,7 @@ The result does not establish universal compiler correctness.
 
 The [assessment](../src/validation/assembly_proof/assessment.json) records Islaris, Sail, and HOL alternatives and limits.
 The [HOL license](https://github.com/jrh13/hol-light/blob/d30e8239887b2348a063f82232a864de1cc2df15/LICENSE) uses two-clause BSD terms. Some files use separate terms.
-The [s2n license](https://github.com/awslabs/s2n-bignum/blob/330672965f9ee29eaa27df14c484806d7b8ef0bc/LICENSE) offers `Apache-2.0 OR ISC OR MIT-0`.
+The [s2n license](https://github.com/awslabs/s2n-bignum/blob/5e2c9de8192c93396847692f7626d8d8ecee958c/LICENSE) offers `Apache-2.0 OR ISC OR MIT-0`.
 Archives retain upstream notices and licenses.
 
 ## x86-64 artifact proofs

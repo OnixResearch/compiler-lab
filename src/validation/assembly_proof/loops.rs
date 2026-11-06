@@ -68,7 +68,7 @@ pub(super) fn proof(bundle: &Bundle, control: KernelControl) -> Option<String> {
 
 const TEMPLATE: &str = r#"
 let lab_loop_jumps = new_recursive_definition num_RECURSION
- `(lab_loop_jumps pc 0 = ([]:uarch_event list)) /\
+ `(lab_loop_jumps pc 0 = ([]:armevent list)) /\
   (lab_loop_jumps pc (SUC i) =
     CONS (EventJump (word(pc + 40),word(pc + 4)))
       (CONS (EventJump (word(pc + 12),word(pc + 28))) (lab_loop_jumps pc i)))`;;

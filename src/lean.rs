@@ -6,7 +6,7 @@ use crate::{
 };
 use std::fmt::Write;
 
-pub const TOOLCHAIN: &str = "leanprover/lean4:v4.33.0";
+pub const TOOLCHAIN: &str = "leanprover/lean4:v4.33.1";
 pub const LIMITATION: &str =
     "Kernel agreement on concrete inputs does not verify the Lean compiler.";
 
@@ -234,7 +234,7 @@ mod tests {
     use crate::case::{Buffers, SCHEMA, generate};
 
     #[test]
-    #[ignore = "Needs the local Lean 4.33.0 toolchain and a C compiler"]
+    #[ignore = "Needs the local Lean 4.33.1 toolchain and a C compiler"]
     fn real_modes_and_emitter_fault() {
         use crate::{
             process::{ProcessStatus, run_command},

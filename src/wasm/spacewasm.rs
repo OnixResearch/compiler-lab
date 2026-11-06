@@ -141,20 +141,7 @@ pub(super) fn run(case: &Case, bytes: &[u8]) -> Result<Vec<u64>> {
                     })?;
             }
         }
-        engine
-            .invoke(function, &[Value::I64(a as i64), Value::I64(b as i64)])
-            .map_err(|error| {
-                anyhow::anyhow!("spacewasm input {input} invocation failed: {error:?}")
-            })?;
-        match Interpreter.run(builder.pages(), &mut engine, fuel) {
-            InterpreterResult::Finished => {}
-            result => return Err(ExecutionFailure { input, result }.into()),
-        }
-        let Some(Value::I64(value)) = engine.result.map(|result| result.to_value(ValType::I64))
-        else {
-            bail!("spacewasm input {input} did not return one i64 value");
-        };
-        values.push(value as u64);
+        values.push(execute(&builder, &mut engine, function, input, [a, b], fuel)?);
         if let (Some(buffers), Some(memory)) = (&case.buffers, &memory) {
             for index in 0..buffers.output_len {
                 let word = memory
@@ -167,6 +154,30 @@ pub(super) fn run(case: &Case, bytes: &[u8]) -> Result<Vec<u64>> {
         }
     }
     Ok(values)
+}
+
+fn execute(
+    builder: &CodeBuilder,
+    engine: &mut Engine,
+    function: WasmRef,
+    input: usize,
+    arguments: [u64; 2],
+    fuel: usize,
+) -> Result<u64> {
+    engine
+        .invoke(
+            function,
+            &[Value::I64(arguments[0] as i64), Value::I64(arguments[1] as i64)],
+        )
+        .map_err(|error| anyhow::anyhow!("spacewasm input {input} invocation failed: {error:?}"))?;
+    match Interpreter.run(builder.pages(), engine, fuel) {
+        InterpreterResult::Finished => {}
+        result => return Err(ExecutionFailure { input, result }.into()),
+    };
+    let Some(Value::I64(value)) = engine.result.map(|result| result.to_value(ValType::I64)) else {
+        bail!("spacewasm input {input} did not return one i64 value");
+    };
+    Ok(value as u64)
 }
 
 #[cfg(test)]
@@ -295,6 +306,66 @@ mod tests {
             assert_eq!(failure.input, 0);
             assert_eq!(failure.result, expected);
         }
+    }
+
+    #[test]
+    fn paused_host_execution_does_not_return_a_partial_value() -> Result<()> {
+        use ::spacewasm::{HostFunction, HostFunctionBreak, HostModule};
+        use std::ops::ControlFlow;
+        use wasm_encoder::{EntityType, ImportSection};
+
+        let _guard = INTERPRETER_LOCK
+            .lock()
+            .map_err(|_| anyhow::anyhow!("spacewasm allocator lock failed"))?;
+        let hosts = ::spacewasm::vec![HostModule {
+            name: "host".into(),
+            globals: ::spacewasm::vec![],
+            functions: ::spacewasm::vec![HostFunction::new(
+                "pause",
+                "".into(),
+                "I".into(),
+                |_, _| ControlFlow::Break(HostFunctionBreak::Pause),
+            )],
+            memory: ::spacewasm::Vec::zero(),
+            table: ::spacewasm::Vec::zero(),
+        }];
+        let mut types = TypeSection::new();
+        types.ty().function([], [wasm_encoder::ValType::I64]);
+        types.ty().function([wasm_encoder::ValType::I64; 2], [wasm_encoder::ValType::I64]);
+        let mut imports = ImportSection::new();
+        imports.import("host", "pause", EntityType::Function(0));
+        let mut functions = FunctionSection::new();
+        functions.function(1);
+        let mut function = Function::new([]);
+        function.instruction(&Instruction::Call(0));
+        function.instruction(&Instruction::End);
+        let mut code = CodeSection::new();
+        code.function(&function);
+        let mut bytes = wasm_encoder::Module::new();
+        bytes.section(&types);
+        bytes.section(&imports);
+        bytes.section(&functions);
+        bytes.section(&code);
+        let bytes = bytes.finish();
+        let mut builder = CodeBuilder::new(CompilerOptions {
+            allow_memory_grow: false,
+            max_backpatch_iterations: None,
+            max_code_pages: bytes.len().div_ceil(64).max(1),
+        }).unwrap();
+        let mut engine = Engine::new(256, 1, hosts).unwrap();
+        let allocator = Rc::new(RustSystemAllocator).unwrap().into_wasm_memory_allocator();
+        let module = Module::new::<64, 128>(
+            "case", &mut BorrowedStream(Some(&bytes)), &mut engine.store,
+            &mut builder, allocator,
+        ).unwrap();
+        let module = engine.push_module(module).unwrap();
+        let error = execute(&builder, &mut engine, WasmRef { module, index: 0 }, 7, [0, 0], 1024)
+            .unwrap_err();
+        let failure = error.downcast_ref::<ExecutionFailure>().unwrap();
+        assert_eq!(failure.input, 7);
+        assert_eq!(failure.result, InterpreterResult::Pause);
+        assert!(engine.result.is_none());
+        Ok(())
     }
 
     #[test]

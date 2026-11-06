@@ -10,6 +10,7 @@
 - Add C-family compiler matrices for Clang, GCC, TinyCC, and Zig drivers in campaigns, replay, and benchmarks.
 - Supply the language tools through Nix. Add native CI controls and full integer, branch, and loop boundary suites.
 - Reject successful compiler invocations without an eligible current artifact. Cover repeated optimization modes and byte-identical valid builds.
+- Reject build outputs with an incomplete ELF or Mach-O header, even when the executable bit is set.
 - Preserve missing tools, compiler failures, execution failures, timeouts, and invalid output as distinct observations.
 - Accept Linux ARM CPU identification fields in benchmark metadata when the kernel omits a model name.
 - Supply the Linux Swift dispatch library through the pinned shell runtime path.
@@ -59,7 +60,10 @@
 - Certify twenty public evaluator Tau steps with a plugin-free kernel check. Retain the next single-transition memory stop and unproved numeric result.
 - Import twenty original ARM8 prefix dependency packets without new axioms. Preserve the open conditional stack-write proof and artifact limits.
 - Close the conditional ARM8 stack-update proof and import twenty-five prefix dependency packets. Preserve the next bound-proof memory stop and artifact limits.
-- Record exact UDIV exports, stock-reader refusals, and the pending model-route decision. Preserve loop-none as unverified.
+- Record exact UDIV exports and stock-reader refusals. Select the owner-authorized s2n PR head without changes to the artifact claim.
+- Prove the `none` UDIV loop with universal inputs and two fresh kernels. Preserve every rejection control and the artifact claim.
+- Check invariant loops and both memory-bound counterexamples under the selected model. Preserve explicit jump-table decoder refusals.
+- Complete all 42 selected-model fixture and mode slots with two fresh kernels and 32 rejected controls per slot. Preserve interrupted command records.
 
 - Define fixed HOL case semantics and universal specification equalities, with retained evaluator sample checks.
 - Register upstream integer conversions for finite HOL checks. Add signed comparison boundary evidence without changes to case semantics.
@@ -108,6 +112,7 @@
 
 - Add a pinned ccache fault and recovery extension with real publication failures, process interruption, private-state cancellation, and fresh-build comparisons.
 - Match publication faults through the actual result header. Support libc rename and Darwin libc++ filesystem rename.
+- Restrict cache-recovery child environments to the command path and owned settings. Exclude inherited credentials from new process evidence.
 
 - Add optional native Linux relibc validation with host-libc references, generated integer cases, concrete C-library probes, and exact rejection controls.
 - Add a pinned static relibc sysroot with allocator and Rust identities, source hashes, generated headers, startup objects, and license notices.

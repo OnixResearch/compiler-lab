@@ -103,7 +103,7 @@ pub(super) fn proof(bundle: &Bundle, control: KernelControl) -> Option<String> {
     let n = blocks.len();
     let mut text = COMMON.to_owned();
     writeln!(text, "let lab_composed_result_0 = new_definition `lab_composed_result_0 (x:int64) (y:int64) = x`;;").unwrap();
-    writeln!(text, "let lab_composed_events_0 = new_definition `lab_composed_events_0 (pc:num) (y:int64) = ([]:uarch_event list)`;;").unwrap();
+    writeln!(text, "let lab_composed_events_0 = new_definition `lab_composed_events_0 (pc:num) (y:int64) = ([]:armevent list)`;;").unwrap();
     writeln!(text, "let LAB_COMPOSED_EVENTS_0_SAFE = prove (`!pc y rr wr. memaccess_inbounds (lab_composed_events_0 pc y) rr wr`, REWRITE_TAC[lab_composed_events_0;memaccess_inbounds_def;ALL]);;").unwrap();
     for (j, b) in blocks.iter().enumerate() {
         let next = j + 1;
@@ -155,7 +155,7 @@ pub(super) fn proof(bundle: &Bundle, control: KernelControl) -> Option<String> {
 
 const COMMON: &str = r#"
 let lab_composed_jumps = new_recursive_definition num_RECURSION
- `(lab_composed_jumps pc lab_h lab_b lab_t 0 = ([]:uarch_event list)) /\
+ `(lab_composed_jumps pc lab_h lab_b lab_t 0 = ([]:armevent list)) /\
   (lab_composed_jumps pc lab_h lab_b lab_t (SUC i) =
    CONS (EventJump (word(pc + lab_t),word(pc + lab_h)))
     (CONS (EventJump (word(pc + lab_h + 8),word(pc + lab_b)))

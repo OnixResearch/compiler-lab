@@ -439,6 +439,47 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(unix)]
+    fn extraction_frontend_timeouts_keep_phase_and_tool_identity() {
+        use crate::lab::tests::{assert_failed_process, c_fixture, wrapper};
+
+        for (lane, backend) in [
+            (Lane::Bend, "bend-typecheck"),
+            (Lane::Rocq, "rocq-check"),
+            (Lane::Fstar, "fstar-check"),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let compiler = wrapper(
+                root.path(),
+                "printf 'selected tool control\\n' >&2\nexec sleep 60",
+            );
+            let mut config = RunConfig {
+                lane,
+                timeout_ms: 1_000,
+                ..RunConfig::default()
+            };
+            match lane {
+                Lane::Bend => config.bend_compiler = compiler.clone(),
+                Lane::Rocq => config.rocq_compiler = compiler.clone(),
+                Lane::Fstar => config.fstar_compiler = compiler.clone(),
+                _ => unreachable!(),
+            }
+            let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+            assert_eq!(report.observations.len(), 1);
+            let observation = &report.observations[0];
+            assert_failed_process(
+                observation,
+                backend,
+                "verify",
+                Outcome::Timeout,
+                ProcessStatus::Timeout,
+            );
+            assert!(observation.note.contains(&compiler));
+            assert!(observation.compile_process.is_none());
+        }
+    }
+
+    #[test]
     fn native_extraction_failures_keep_their_phase_and_reject_values() {
         let directory = tempfile::tempdir().unwrap();
         let source = directory.path().join("control.c");
@@ -485,6 +526,25 @@ mod tests {
             assert_eq!(observation.outcome, outcome, "{}", observation.note);
             assert_eq!(observation.phase, phase);
             assert!(observation.values.is_none());
+            assert_eq!(observation.backend, "control");
+            let process = observation.process.as_ref().unwrap();
+            let expected_status = match outcome {
+                Outcome::CompilerFailure | Outcome::ExecutionFailure => ProcessStatus::Failure,
+                Outcome::Timeout => ProcessStatus::Timeout,
+                _ => ProcessStatus::Success,
+            };
+            assert_eq!(process.status, expected_status);
+            assert!(observation.note.contains("cc"));
+            if phase == "compile" {
+                assert!(observation.compile_process.is_none());
+                assert!(!process.stderr.is_empty());
+            } else {
+                assert_eq!(
+                    observation.compile_process.as_ref().unwrap().status,
+                    ProcessStatus::Success
+                );
+                assert!(observation.note.contains(binary.to_str().unwrap()));
+            }
         }
     }
 }

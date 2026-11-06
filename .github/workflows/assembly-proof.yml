@@ -83,6 +83,7 @@ jobs:
         include:
           - { id: loop-speed, case: loop.json, optimization: speed, max_steps: 4096 }
           - { id: loop-size, case: loop.json, optimization: speed_and_size, max_steps: 4096 }
+          - { id: loop-none, case: loop.json, optimization: none, max_steps: 4096 }
           - { id: invariant-31, case: loop-invariant.json, optimization: speed, max_steps: 8 }
           - { id: invariant-24-loops, case: loop-24-over-4096.json, optimization: speed, max_steps: 4096 }
     env:
@@ -124,56 +125,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  unsupported-loop-none:
-    name: UDIV non-proof classification (not an artifact proof)
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: cachix/install-nix-action@v31
-      - name: Build the native compiler lane
-        run: nix develop --command cargo build --locked
-      - name: Prepare the pinned ISA model and kernel
-        run: |
-          set -euo pipefail
-          mkdir -p runs/assembly-setup
-          python3 nix/setup-assembly-proof.py --out .tools/assembly-proof-prepared 2>&1 | tee runs/assembly-setup/setup.log
-      - name: Demand an explicit unsupported-instruction non-proof outcome
-        run: |
-          set -euo pipefail
-          status=0
-          ./target/debug/compiler-lab validate assembly-proof \
-            --proofs-root .tools/assembly-proof-prepared \
-            --case src/validation/assembly_proof/loop.json --optimization none \
-            --check-lifecycle --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
-            --out runs/assembly-loop-none || status=$?
-          test "$status" -eq 1
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          root = Path("runs/assembly-loop-none")
-          report = json.loads((root / "report.json").read_text())
-          assert report["passed"] is False and report["outcome"] == "unverified"
-          assert len(report["results"]) == 1
-          result = report["results"][0]
-          assert result["optimization"] == "none" and result["outcome"] == "unverified"
-          assert result["kernel_runs"] == 1 and result["controls"] == []
-          records = [p for p in (root / "commands").glob("*/process.json")
-                     if p.parent.name.endswith("-artifact-0_initial")]
-          assert len(records) == 1
-          process = json.loads(records[0].read_text())
-          assert process["status"] == "failure" and process["exit_code"] == 3
-          assert "COMPILER_LAB_KERNEL_ACCEPT:" not in (root / "artifact-0/initial/kernel.stdout").read_text()
-          print("Unsupported reachable instruction remains unverified. No artifact proof was accepted.")
-          PY
-      - name: Retain non-proof evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: assembly-loop-none-unverified-${{ github.run_attempt }}
-          path: runs/assembly-*
-          if-no-files-found: warn
-          retention-days: 14
 
   x86-semantic:
     name: Universal x86 artifact proof (${{ matrix.fixture }})

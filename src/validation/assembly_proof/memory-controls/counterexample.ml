@@ -42,7 +42,7 @@ let lab_invalid_range_conv facts tm =
   else failwith "Not a concrete invalid access range";;
 let lab_counterexample_finish asl =
   lab_finish asl THEN
-  REWRITE_TAC[MEMACCESS_INBOUNDS_64;ALL;EX;FST;SND] THEN
+  REWRITE_TAC[memaccess_inbounds_def;DIMINDEX_64;ALL;EX;FST;SND] THEN
   CONV_TAC(TOP_DEPTH_CONV
     (CHANGED_CONV WORD_REDUCE_CONV ORELSEC
      CHANGED_CONV NUM_REDUCE_CONV ORELSEC lab_invalid_range_conv (map snd asl))) THEN

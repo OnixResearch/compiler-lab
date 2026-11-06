@@ -1,3 +1,6 @@
+#[path = "admission.rs"]
+mod admission;
+
 use super::{Capture, PINS, sha256, specification};
 use crate::validation::{Outcome, Session, process_passed};
 use anyhow::{Context, Result, ensure};
@@ -271,13 +274,7 @@ pub fn check(
                 &format!("{relative}/independent-replay"),
             )?;
             if replay["outcome"] != "accepted" {
-                let outcome = match replay["outcome"].as_str() {
-                    Some("timeout") => Outcome::Timeout,
-                    Some("storage-limit") => Outcome::StorageLimit,
-                    Some("unavailable") => Outcome::Unavailable,
-                    _ => Outcome::Unverified,
-                };
-                return Ok(json!({"outcome": outcome, "kernel_runs": index,
+                return Ok(json!({"outcome": replay_outcome(&replay), "kernel_runs": index,
                     "identity": identity, "replay": replay, "controls": [],
                     "detail": "The official and independent kernels did not both accept the artifact theorem."}));
             }
@@ -292,7 +289,7 @@ pub fn check(
         ] {
             let altered = if name == "changed_bytes" {
                 let mut bytes = capture.artifact.bytes.clone();
-                bytes[..4].fill(0);
+                bytes[2] ^= 1;
                 Some(bytes)
             } else {
                 None
@@ -325,29 +322,13 @@ pub fn check(
                 .env_remove("LEAN_TOOLCHAIN")
                 .args(["-j1", "-s400000", "-o", "Artifact.olean", "Artifact.lean"]);
             let process = session.run("riscv-sail-invalid-theorem", &mut command)?;
-            // A timeout or storage stop does not establish control rejection.
-            let rejected = proof_rejected(&process);
-            controls.push(json!({"name": name, "rejected": rejected, "process": process}));
+            // An open obligation blocks admission. It is not a kernel refutation.
+            let rejected = obligation_failed(&process);
+            controls.push(json!({"name": name, "rejected": rejected, "process": process,
+                "layer": "theorem_elaboration", "outcome": nonproof(&process),
+                "kernel_refutation": false}));
         }
-        for name in ["missing_return", "incomplete_bound"] {
-            let altered = if name == "missing_return" {
-                let mut bytes = capture.artifact.bytes.clone();
-                let last = bytes.len() - 4;
-                bytes[last..].fill(0);
-                Some(bytes)
-            } else {
-                None
-            };
-            let bytes = altered.as_deref().unwrap_or(&capture.artifact.bytes);
-            let max_steps = if name == "incomplete_bound" {
-                0
-            } else {
-                capture.max_steps
-            };
-            let rejected = source_inner(capture, bytes, max_steps, false).is_err();
-            controls.push(json!({"name": name, "rejected": rejected,
-                "layer": "canonical_obligation", "outcome": "unverified"}));
-        }
+        controls.extend(shape_controls(session, capture, directory)?);
         let relative = format!("{directory}/control-unexpected-axiom");
         let project = session.root.join(&relative);
         fs::create_dir_all(&project)?;
@@ -385,19 +366,26 @@ pub fn check(
                 &format!("{relative}/replay"),
             )?
         } else {
-            json!({"outcome": "unavailable", "process": process})
+            json!({"outcome": nonproof(&process), "process": process})
         };
         let rejected = axiom_replay["detail"].as_str().is_some_and(|detail| {
             detail.starts_with("The exported closure uses an unapproved axiom:")
                 && detail.contains("compilerLabUnexpected")
         });
         controls.push(
-            json!({"name": "unexpected_axiom", "rejected": rejected, "replay": axiom_replay}),
+            json!({"name": "unexpected_axiom", "rejected": rejected,
+                "outcome": axiom_replay["outcome"], "layer": "axiom_audit",
+                "kernel_refutation": false, "replay": axiom_replay}),
         );
-        let passed = controls.iter().all(|control| control["rejected"] == true);
+        let bundle = admission::retain(session, &root, capture, directory)?;
+        controls.extend(admission::controls(session, &bundle, capture, &positive_source, directory)?);
+        let admitted = admission::admit(&bundle, capture, &positive_source, &controls);
+        let outcome = replay_outcome(&admitted);
+        let passed = outcome == Outcome::Pass;
         Ok(
-            json!({"outcome": if passed { Outcome::Pass } else { Outcome::Unverified },
+            json!({"outcome": outcome,
             "kernel_runs": 2, "identity": identity, "replays": replays, "controls": controls,
+            "admission": admitted,
             "model": "current-sail-riscv-archsem-v2", "toolchain": TOOLCHAIN,
             "proof_bundle": root.join("source"),
             "model_identity": serde_json::from_slice::<Value>(&fs::read(root.join("model-identities.json"))?)?,
@@ -405,7 +393,7 @@ pub fn check(
                 "max_steps": capture.max_steps, "branch_policy": "actual_sail_try_step",
                 "data_memory": false},
             "detail": if passed { "Two fresh official and independent kernel runs accepted the exact Sail artifact theorem. Every required control rejected." }
-                else { "The theorem passed replay, but a required rejection control did not reject." }}),
+                else { "The theorem passed replay, but the artifact manifest or a required control blocked admission." }}),
         )
     })();
     let value = match work {
@@ -420,7 +408,7 @@ pub fn check(
     Ok(value)
 }
 
-fn proof_rejected(process: &crate::process::ProcessOutput) -> bool {
+fn obligation_failed(process: &crate::process::ProcessOutput) -> bool {
     process.status == crate::process::ProcessStatus::Failure
         && process.exit_code.is_some_and(|code| code != 0)
         && [
@@ -432,6 +420,65 @@ fn proof_rejected(process: &crate::process::ProcessOutput) -> bool {
         ]
         .iter()
         .any(|message| process.stdout.contains(message))
+}
+
+fn replay_outcome(replay: &Value) -> Outcome {
+    match replay["outcome"].as_str() {
+        Some("accepted") => Outcome::Pass,
+        Some("timeout") => Outcome::Timeout,
+        Some("storage-limit" | "storage_limit") => Outcome::StorageLimit,
+        Some("unavailable") => Outcome::Unavailable,
+        Some("unsupported") => Outcome::Unsupported,
+        _ => Outcome::Unverified,
+    }
+}
+
+fn controls_outcome(controls: &[Value]) -> Outcome {
+    if controls.iter().all(|control| control["rejected"] == true) {
+        return Outcome::Pass;
+    }
+    [Outcome::Timeout, Outcome::StorageLimit, Outcome::Unavailable, Outcome::Unsupported]
+        .into_iter()
+        .find(|outcome| controls.iter().any(|control| control["rejected"] != true && replay_outcome(control) == *outcome))
+        .unwrap_or(Outcome::Unverified)
+}
+
+fn shape_controls(session: &Session, capture: &Capture, directory: &str) -> Result<Vec<Value>> {
+    let mut controls = Vec::new();
+    for name in ["missing_return", "incomplete_bound", "unsupported_instruction"] {
+        let mut altered: Capture = serde_json::from_value(serde_json::to_value(capture)?)?;
+        match name {
+            "missing_return" => {
+                let last = altered.artifact.bytes.len() - 4;
+                altered.artifact.bytes[last..].fill(0);
+            }
+            "unsupported_instruction" => {
+                // A compressed instruction is outside the current four-byte proof scope.
+                altered.artifact.bytes[0..4].copy_from_slice(&[0x01, 0x00, 0x13, 0x00]);
+            }
+            _ => altered.max_steps = 0,
+        }
+        altered.code_and_constants_sha256 = sha256(&altered.artifact.bytes);
+        let relative = format!("{directory}/control-{name}/capture.json");
+        session.write(&relative, &altered)?;
+        let altered: Capture = serde_json::from_slice(&fs::read(session.root.join(&relative))?)?;
+        let result = source(&altered, false);
+        let (outcome, rejected, detail) = match result {
+            Err(error) => {
+                let expected = matches!(
+                    (name, error.downcast_ref::<SourceFailure>()),
+                    ("incomplete_bound", Some(SourceFailure::IncompleteBound))
+                        | ("missing_return" | "unsupported_instruction", Some(SourceFailure::Unsupported))
+                );
+                (error_outcome(&error), expected, format!("{error:#}"))
+            }
+            Ok(_) => (Outcome::Unverified, false, "The altered artifact formed a claim".to_owned()),
+        };
+        controls.push(json!({"name": name, "rejected": rejected, "outcome": outcome,
+            "layer": "claim_admission", "capture": relative, "detail": detail,
+            "kernel_refutation": false}));
+    }
+    Ok(controls)
 }
 
 fn nonproof(process: &crate::process::ProcessOutput) -> Outcome {
@@ -496,6 +543,9 @@ fn source_inner(
     }
     if bytes.len() < 8
         || !bytes.len().is_multiple_of(4)
+        || bytes.chunks_exact(4).any(|instruction| {
+            instruction[0] & 0b11 != 0b11 || instruction[0] & 0b1_1111 == 0b1_1111
+        })
         || bytes[bytes.len() - 4..] != [0x67, 0x80, 0, 0]
     {
         return Err(SourceFailure::Unsupported.into());
@@ -568,5 +618,68 @@ mod tests {
                 .downcast_ref::<SourceFailure>(),
             Some(SourceFailure::Unsupported)
         ));
+    }
+
+    #[test]
+    fn altered_artifact_controls_block_the_actual_claim_path() {
+        let case = serde_json::from_str(include_str!("../assembly_proof/scalar.json")).unwrap();
+        let capture = super::super::capture(&case, "speed", 0x8000_0000, 4096).unwrap();
+        let work = tempfile::tempdir().unwrap();
+        let session = crate::validation::CommonOptions {
+            out: work.path().join("controls"),
+            toolchain: "lean".to_owned(),
+            timeout_ms: 1000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }.session().unwrap();
+        let controls = shape_controls(&session, &capture, "scalar").unwrap();
+        assert_eq!(controls.len(), 3);
+        for control in &controls {
+            assert_eq!(control["rejected"], true, "{control}");
+            assert_eq!(control["kernel_refutation"], false);
+            let retained: Capture = serde_json::from_slice(
+                &fs::read(session.root.join(control["capture"].as_str().unwrap())).unwrap()
+            ).unwrap();
+            assert!(source(&retained, false).is_err());
+            assert_eq!(retained.code_and_constants_sha256, sha256(&retained.artifact.bytes));
+        }
+        assert_eq!(controls[0]["outcome"], "unsupported");
+        assert_eq!(controls[1]["outcome"], "unverified");
+        assert_eq!(controls[2]["outcome"], "unsupported");
+    }
+
+    #[test]
+    fn control_timeouts_and_nonproof_outcomes_cannot_pass() {
+        for (name, expected) in [
+            ("accepted", Outcome::Unverified),
+            ("unverified", Outcome::Unverified),
+            ("unsupported", Outcome::Unsupported),
+            ("timeout", Outcome::Timeout),
+            ("storage-limit", Outcome::StorageLimit),
+            ("unavailable", Outcome::Unavailable),
+        ] {
+            assert_eq!(controls_outcome(&[json!({"rejected":false, "outcome":name})]), expected);
+        }
+        assert_eq!(controls_outcome(&[json!({"rejected":true, "outcome":"unverified"})]), Outcome::Pass);
+    }
+
+    #[test]
+    fn an_open_obligation_is_not_a_kernel_refutation() {
+        let process = crate::process::ProcessOutput {
+            status: crate::process::ProcessStatus::Failure,
+            exit_code: Some(1),
+            stdout: "error: unsolved goals".to_owned(),
+            stderr: String::new(),
+            elapsed_ms: 1,
+        };
+        assert!(obligation_failed(&process));
+        assert_eq!(nonproof(&process), Outcome::Unverified);
+        let timeout = crate::process::ProcessOutput {
+            status: crate::process::ProcessStatus::Timeout,
+            ..process
+        };
+        assert!(!obligation_failed(&timeout));
+        assert_eq!(nonproof(&timeout), Outcome::Timeout);
     }
 }

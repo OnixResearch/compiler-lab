@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare pinned HOL Light and the established s2n AArch64 model.
+"""Prepare pinned HOL Light and the selected s2n AArch64 model.
 
 This command prepares tools. It does not prove compiler output.
 Use a new output directory. The command preserves upstream source notices.
@@ -9,6 +9,7 @@ import argparse
 import base64
 import hashlib
 import json
+import platform
 from pathlib import Path, PurePosixPath
 import subprocess
 import tarfile
@@ -16,10 +17,16 @@ import tarfile
 
 NIXPKGS = "f205b5574fd0cb7da5b702a2da51507b7f4fdd1b"
 HOL = "d30e8239887b2348a063f82232a864de1cc2df15"
-MODEL = "330672965f9ee29eaa27df14c484806d7b8ef0bc"
+MODEL, MODEL_ARCHIVE_SRI = (
+    ("5e2c9de8192c93396847692f7626d8d8ecee958c",
+     "sha256-i8lPYiG8qAJ2Rfs7/F2UNxUURfGvmb17xvUKxnJ9NiU=")
+    if platform.machine().lower() in ("aarch64", "arm64")
+    else ("330672965f9ee29eaa27df14c484806d7b8ef0bc",
+          "sha256-ZPEAPhhIFJgi6cu7H2Ap4PnrqdOCg/x98xfXLwjjm10=")
+)
 SOURCES = [
     ("jrh13/hol-light", HOL, "sha256-WIUEOM9AtgZi14kRtE4ez0BsDgDv1xpxP7zpAgUx/6Q="),
-    ("awslabs/s2n-bignum", MODEL, "sha256-ZPEAPhhIFJgi6cu7H2Ap4PnrqdOCg/x98xfXLwjjm10="),
+    ("awslabs/s2n-bignum", MODEL, MODEL_ARCHIVE_SRI),
 ]
 CHECKER_SOURCE = (Path(__file__).resolve().parent.parent
                   / "src/validation/assembly_proof/checker.rs")

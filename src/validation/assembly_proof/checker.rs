@@ -6,12 +6,17 @@ let
     hash = "sha256-WIUEOM9AtgZi14kRtE4ez0BsDgDv1xpxP7zpAgUx/6Q=";
   };
   model = pkgs.fetchurl {
-    url = "https://codeload.github.com/awslabs/s2n-bignum/tar.gz/330672965f9ee29eaa27df14c484806d7b8ef0bc";
-    hash = "sha256-ZPEAPhhIFJgi6cu7H2Ap4PnrqdOCg/x98xfXLwjjm10=";
+    url = if pkgs.stdenv.hostPlatform.isAarch64 then
+      "https://codeload.github.com/awslabs/s2n-bignum/tar.gz/5e2c9de8192c93396847692f7626d8d8ecee958c"
+    else "https://codeload.github.com/awslabs/s2n-bignum/tar.gz/330672965f9ee29eaa27df14c484806d7b8ef0bc";
+    hash = if pkgs.stdenv.hostPlatform.isAarch64 then
+      "sha256-i8lPYiG8qAJ2Rfs7/F2UNxUURfGvmb17xvUKxnJ9NiU="
+    else "sha256-ZPEAPhhIFJgi6cu7H2Ap4PnrqdOCg/x98xfXLwjjm10=";
   };
 in pkgs.stdenv.mkDerivation {
   pname = "compiler-lab-aarch64-kernel";
-  version = "d30e8239-33067296-2";
+  version = if pkgs.stdenv.hostPlatform.isAarch64 then
+    "d30e8239-5e2c9de8-1" else "d30e8239-33067296-2";
   dontUnpack = true;
   strictDeps = true;
   dontStrip = true;

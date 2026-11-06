@@ -70,6 +70,27 @@ def fixture(root):
 
 
 class CacheRecoveryTests(unittest.TestCase):
+    def test_child_process_and_evidence_exclude_parent_credentials(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.dict(os.environ, {
+                "GITHUB_TOKEN": "synthetic-parent-secret",
+                "CCACHE_DIR": "/unowned-cache",
+                "DYLD_INSERT_LIBRARIES": "/unowned-library",
+            }):
+                session = cache.Session(root, configuration())
+                record = session.execute("private-environment", [
+                    sys.executable, "-c",
+                    "import json, os\nprint(json.dumps(dict(os.environ)))",
+                ])
+            child = json.loads(record["stdout"])
+            for name in ("GITHUB_TOKEN", "CCACHE_DIR", "DYLD_INSERT_LIBRARIES"):
+                self.assertNotIn(name, child)
+                self.assertNotIn(name, record["environment"])
+            self.assertEqual(child["HOME"], str(root / "home"))
+            self.assertEqual(child["TMPDIR"], str(root / "tmp"))
+            self.assertNotIn("synthetic-parent-secret", json.dumps(record))
+
     def test_product_admission_needs_all_processes_and_matching_output(self):
         product = {"status": "pass", "object_sha256": "a" * 64, "stdout": "1111\n"}
         self.assertTrue(cache.compare([product] * 3, 1111))

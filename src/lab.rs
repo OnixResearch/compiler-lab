@@ -982,7 +982,23 @@ fn c_family_observation(
         execution.current_dir(&directory);
         let run = match run_command(&mut execution, timeout) {
             Ok(process) => process,
-            Err(error) => return Ok(error_observation(&backend, error)),
+            Err(error) => {
+                #[cfg(unix)]
+                let malformed = error.chain().any(|source| {
+                    source
+                        .downcast_ref::<std::io::Error>()
+                        .is_some_and(|error| error.raw_os_error() == Some(libc::ENOEXEC))
+                });
+                let mut failure = error_observation(&backend, error);
+                #[cfg(unix)]
+                if malformed {
+                    failure.outcome = Outcome::ExecutionFailure;
+                }
+                failure.phase = "execute".to_owned();
+                failure.note = format!("{note}\n{}", failure.note);
+                failure.compile_process = Some(compiled);
+                return Ok(failure);
+            }
         };
         outcome = process_outcome(&run, false);
         let values = if outcome == Outcome::Pass {
@@ -1657,10 +1673,26 @@ mod tests {
             c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
         assert_eq!(failed.outcome, Outcome::CompilerFailure);
         assert_eq!(failed.phase, "compile");
+        assert_eq!(failed.backend, "c-o0");
+        assert!(failed.values.is_none());
+        assert!(failed.note.contains(&compiler));
+        assert_eq!(
+            failed.process.as_ref().unwrap().status,
+            ProcessStatus::Failure
+        );
+        assert!(!failed.process.as_ref().unwrap().stderr.is_empty());
         let compiler = wrapper(root.path(), "exec sleep 60");
         let timeout =
             c_observation(root.path(), &case, &compiler, 0, Duration::from_millis(10)).unwrap();
         assert_eq!(timeout.outcome, Outcome::Timeout);
+        assert_eq!(timeout.backend, "c-o0");
+        assert_eq!(timeout.phase, "compile");
+        assert!(timeout.values.is_none());
+        assert!(timeout.note.contains(&compiler));
+        assert_eq!(
+            timeout.process.as_ref().unwrap().status,
+            ProcessStatus::Timeout
+        );
         let absent = c_observation(
             root.path(),
             &case,
@@ -1670,6 +1702,9 @@ mod tests {
         )
         .unwrap();
         assert_eq!(absent.outcome, Outcome::Unavailable);
+        assert_eq!(absent.phase, "launch");
+        assert!(absent.values.is_none());
+        assert!(absent.process.is_none());
         for (source, outcome) in [
             (
                 "#include <stdio.h>\nint main(void) { puts(\"invalid\"); return 0; }\n",
@@ -1690,6 +1725,9 @@ mod tests {
                 c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
             assert_eq!(result.outcome, outcome);
             assert_eq!(result.phase, "execute");
+            assert_eq!(result.backend, "c-o0");
+            assert!(result.values.is_none());
+            assert!(result.process.is_some());
             assert_eq!(
                 result.compile_process.unwrap().status,
                 ProcessStatus::Success
@@ -1697,7 +1735,7 @@ mod tests {
         }
     }
 
-    fn c_fixture() -> Case {
+    pub(super) fn c_fixture() -> Case {
         Case {
             buffers: None,
             contract: None,
@@ -1712,13 +1750,333 @@ mod tests {
     }
 
     #[cfg(unix)]
-    fn wrapper(root: &Path, body: &str) -> String {
+    pub(super) fn wrapper(root: &Path, body: &str) -> String {
         use std::os::unix::fs::PermissionsExt;
         let path = root.join("compiler.sh");
         let shell = compiler_lab::validation::find_tool("sh").unwrap();
         fs::write(&path, format!("#!{}\n{body}\n", shell.display())).unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
         path.to_str().unwrap().to_owned()
+    }
+
+    #[cfg(unix)]
+    pub(super) fn assert_failed_process(
+        observation: &Observation,
+        backend: &str,
+        phase: &str,
+        outcome: Outcome,
+        status: ProcessStatus,
+    ) {
+        assert_eq!(observation.backend, backend);
+        assert_eq!(observation.phase, phase);
+        assert_eq!(observation.outcome, outcome, "{}", observation.note);
+        assert!(observation.values.is_none());
+        let process = observation.process.as_ref().unwrap();
+        assert_eq!(process.status, status);
+        assert!(process.stderr.contains("selected tool control"));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn cpp_compiler_failure_timeout_and_absent_tool_reject_values() {
+        for (body, outcome, status) in [
+            (
+                "printf 'selected tool control\\n' >&2\nexit 29",
+                Outcome::CompilerFailure,
+                ProcessStatus::Failure,
+            ),
+            (
+                "printf 'selected tool control\\n' >&2\nexec sleep 60",
+                Outcome::Timeout,
+                ProcessStatus::Timeout,
+            ),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let compiler = wrapper(root.path(), body);
+            let config = RunConfig {
+                lane: Lane::Cpp,
+                cpp_compiler: compiler.clone(),
+                timeout_ms: 1_000,
+                ..RunConfig::default()
+            };
+            let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+            assert_eq!(report.observations.len(), 1);
+            let observation = &report.observations[0];
+            assert_failed_process(observation, "cpp-o0", "compile", outcome, status);
+            assert!(observation.note.contains(&compiler));
+            assert!(observation.compile_process.is_none());
+        }
+        let root = tempfile::tempdir().unwrap();
+        let compiler = root.path().join("absent-cpp");
+        let config = RunConfig {
+            lane: Lane::Cpp,
+            cpp_compiler: compiler.to_str().unwrap().to_owned(),
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert_eq!(report.observations.len(), 1);
+        let observation = &report.observations[0];
+        assert_eq!(observation.backend, "cpp-o0");
+        assert_eq!(observation.phase, "launch");
+        assert_eq!(observation.outcome, Outcome::Unavailable);
+        assert!(observation.values.is_none());
+        assert!(observation.process.is_none());
+        assert!(observation.compile_process.is_none());
+        assert!(observation.note.contains(compiler.to_str().unwrap()));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn cpp_execution_failure_and_timeout_keep_compiler_evidence() {
+        for (body, outcome, status) in [
+            (
+                "#include <stdio.h>\nint main(void) { fputs(\"selected tool control\\n\", stderr); return 17; }\n",
+                Outcome::ExecutionFailure,
+                ProcessStatus::Failure,
+            ),
+            (
+                "#include <stdio.h>\nint main(void) { fputs(\"selected tool control\\n\", stderr); fflush(stderr); for (;;) {} }\n",
+                Outcome::Timeout,
+                ProcessStatus::Timeout,
+            ),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            fs::write(root.path().join("replacement.cpp"), body).unwrap();
+            let compiler = wrapper(
+                root.path(),
+                "output=\nprevious=\nfor argument in \"$@\"; do\n    if [ \"$previous\" = \"-o\" ]; then output=\"$argument\"; fi\n    previous=\"$argument\"\ndone\nexec c++ \"${0%/*}/replacement.cpp\" -o \"$output\"",
+            );
+            let config = RunConfig {
+                lane: Lane::Cpp,
+                cpp_compiler: compiler.clone(),
+                timeout_ms: 2_000,
+                ..RunConfig::default()
+            };
+            let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+            assert_eq!(report.observations.len(), 1);
+            let observation = &report.observations[0];
+            assert_failed_process(observation, "cpp-o0", "execute", outcome, status);
+            assert_eq!(
+                observation.compile_process.as_ref().unwrap().status,
+                ProcessStatus::Success
+            );
+            assert!(observation.note.contains(&compiler));
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn language_compiler_failures_retain_selected_tool_evidence() {
+        for (lane, language) in [
+            (Lane::Zig, Language::Zig),
+            (Lane::Go, Language::Go),
+            (Lane::Java, Language::Java),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let compiler = wrapper(
+                root.path(),
+                "printf 'selected tool control\\n' >&2\nexit 29",
+            );
+            let mut config = RunConfig {
+                lane,
+                ..RunConfig::default()
+            };
+            match language {
+                Language::Zig => config.zig_compiler = compiler.clone(),
+                Language::Go => config.go_compiler = compiler.clone(),
+                Language::Java => config.javac = compiler.clone(),
+                _ => unreachable!(),
+            }
+            let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+            assert_eq!(report.observations.len(), 1);
+            let observation = &report.observations[0];
+            assert_failed_process(
+                observation,
+                language.backend(false),
+                "compile",
+                Outcome::CompilerFailure,
+                ProcessStatus::Failure,
+            );
+            assert_eq!(observation.process.as_ref().unwrap().exit_code, Some(29));
+            assert!(observation.compile_process.is_none());
+            assert!(observation.note.contains(&compiler));
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn language_compiler_timeouts_retain_selected_tool_evidence() {
+        for (lane, language) in [
+            (Lane::Go, Language::Go),
+            (Lane::Java, Language::Java),
+            (Lane::Ocaml, Language::Ocaml),
+            (Lane::Haskell, Language::Haskell),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let compiler = wrapper(
+                root.path(),
+                "printf 'selected tool control\\n' >&2\nexec sleep 60",
+            );
+            let mut config = RunConfig {
+                lane,
+                timeout_ms: 1_000,
+                ..RunConfig::default()
+            };
+            match language {
+                Language::Go => config.go_compiler = compiler.clone(),
+                Language::Java => config.javac = compiler.clone(),
+                Language::Ocaml => config.ocaml_compiler = compiler.clone(),
+                Language::Haskell => config.haskell_compiler = compiler.clone(),
+                _ => unreachable!(),
+            }
+            let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+            assert_eq!(report.observations.len(), 1);
+            let observation = &report.observations[0];
+            assert_failed_process(
+                observation,
+                language.backend(false),
+                "compile",
+                Outcome::Timeout,
+                ProcessStatus::Timeout,
+            );
+            assert!(observation.compile_process.is_none());
+            assert!(observation.note.contains(&compiler));
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn javascript_runtime_failure_and_timeout_reject_values() {
+        for (source, outcome, status) in [
+            (
+                "process.stderr.write('selected tool control\\n'); throw new Error('runtime control');",
+                Outcome::ExecutionFailure,
+                ProcessStatus::Failure,
+            ),
+            (
+                "process.stderr.write('selected tool control\\n'); for (;;) {}",
+                Outcome::Timeout,
+                ProcessStatus::Timeout,
+            ),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let language = Language::Javascript;
+            fs::write(root.path().join(language.source_name()), source).unwrap();
+            let config = RunConfig {
+                timeout_ms: 1_000,
+                ..RunConfig::default()
+            };
+            let observation =
+                source_observation(root.path(), 1, &config, language, false).unwrap();
+            assert_failed_process(
+                &observation,
+                "javascript-node",
+                "execute",
+                outcome,
+                status,
+            );
+            assert!(observation.compile_process.is_none());
+            assert!(observation.note.contains("Runtime command:"));
+            assert!(observation.note.contains(&config.node));
+            assert!(!observation.note.contains("Compiler command:"));
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn c_artifact_failures_retain_build_evidence_without_execution() {
+        for body in [
+            "exit 0",
+            "output=\nprevious=\nfor argument in \"$@\"; do\n    if [ \"$previous\" = \"-o\" ]; then output=\"$argument\"; fi\n    previous=\"$argument\"\ndone\n: > \"$output\"\nchmod +x \"$output\"",
+            "output=\nprevious=\nfor argument in \"$@\"; do\n    if [ \"$previous\" = \"-o\" ]; then output=\"$argument\"; fi\n    previous=\"$argument\"\ndone\nprintf 'not executable\\n' > \"$output\"\nchmod 644 \"$output\"",
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let compiler = wrapper(root.path(), body);
+            let config = RunConfig {
+                lane: Lane::C,
+                c_compiler: compiler.clone(),
+                ..RunConfig::default()
+            };
+            let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+            assert_eq!(report.observations.len(), 1);
+            let observation = &report.observations[0];
+            assert_eq!(observation.backend, "c-o0");
+            assert_eq!(observation.phase, "artifact");
+            assert_eq!(observation.outcome, Outcome::CompilerFailure);
+            assert!(observation.values.is_none());
+            assert_eq!(
+                observation.process.as_ref().unwrap().status,
+                ProcessStatus::Success
+            );
+            assert!(observation.compile_process.is_none());
+            assert!(observation.note.contains(&compiler));
+            assert!(observation.note.contains("without an eligible artifact"));
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn c_malformed_executable_is_not_an_eligible_artifact() {
+        let root = tempfile::tempdir().unwrap();
+        let compiler = wrapper(
+            root.path(),
+            "output=\nprevious=\nfor argument in \"$@\"; do\n    if [ \"$previous\" = \"-o\" ]; then output=\"$argument\"; fi\n    previous=\"$argument\"\ndone\nprintf '\\177ELF\\001\\002\\003\\004' > \"$output\"\nchmod +x \"$output\"",
+        );
+        let config = RunConfig {
+            lane: Lane::C,
+            c_compiler: compiler.clone(),
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert_eq!(report.observations.len(), 1);
+        let observation = &report.observations[0];
+        assert_eq!(observation.backend, "c-o0");
+        assert_eq!(observation.phase, "artifact");
+        assert_eq!(observation.outcome, Outcome::CompilerFailure);
+        assert!(observation.values.is_none());
+        assert_eq!(
+            observation.process.as_ref().unwrap().status,
+            ProcessStatus::Success
+        );
+        assert!(observation.compile_process.is_none());
+        assert!(observation.note.contains(&compiler));
+        assert!(observation.note.contains("without an eligible artifact"));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn c_execution_timeout_retains_build_and_runtime_evidence() {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(
+            root.path().join("replacement.c"),
+            "#include <stdio.h>\nint main(void) { fputs(\"selected tool control\\n\", stderr); fflush(stderr); for (;;) {} }\n",
+        )
+        .unwrap();
+        let compiler = wrapper(
+            root.path(),
+            "output=\nprevious=\nfor argument in \"$@\"; do\n    if [ \"$previous\" = \"-o\" ]; then output=\"$argument\"; fi\n    previous=\"$argument\"\ndone\nexec cc \"${0%/*}/replacement.c\" -o \"$output\"",
+        );
+        let config = RunConfig {
+            lane: Lane::C,
+            c_compiler: compiler.clone(),
+            timeout_ms: 2_000,
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert_eq!(report.observations.len(), 1);
+        let observation = &report.observations[0];
+        assert_failed_process(
+            observation,
+            "c-o0",
+            "execute",
+            Outcome::Timeout,
+            ProcessStatus::Timeout,
+        );
+        assert_eq!(
+            observation.compile_process.as_ref().unwrap().status,
+            ProcessStatus::Success
+        );
+        assert!(observation.note.contains(&compiler));
     }
 
     #[test]

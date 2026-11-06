@@ -3,6 +3,9 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::process::Command;
 
+pub const C_DRIVER_NAMES: &[&str] = &["clang", "gcc", "tcc"];
+pub const C_ZIG_DRIVER: &str = "zig-cc";
+
 pub fn executable_artifact(path: &Path) -> bool {
     let Ok(metadata) = std::fs::metadata(path) else {
         return false;
@@ -13,11 +16,71 @@ pub fn executable_artifact(path: &Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        metadata.permissions().mode() & 0o111 != 0
+        if metadata.permissions().mode() & 0o111 == 0 {
+            return false;
+        }
+        executable_format(path)
     }
     #[cfg(not(unix))]
     {
         true
+    }
+}
+
+/// Check the leading bytes of a native executable artifact.
+#[cfg(unix)]
+fn executable_format(path: &Path) -> bool {
+    use std::io::Read;
+    let Ok(metadata) = std::fs::metadata(path) else {
+        return false;
+    };
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut header = [0u8; 64];
+    let mut read = 0;
+    while read < header.len() {
+        match file.read(&mut header[read..]) {
+            Ok(0) => break,
+            Ok(count) => read += count,
+            Err(_) => return false,
+        }
+    }
+    if read < 8 {
+        return false;
+    }
+    let length = metadata.len();
+    match header[..4] {
+        [0x7f, b'E', b'L', b'F'] => {
+            // A truncated ELF header has no usable entry point or segments.
+            let header_size = match header[4] {
+                1 => 52,
+                2 => 64,
+                _ => return false,
+            };
+            if read < header_size || length < header_size as u64 {
+                return false;
+            }
+            let little_endian = match header[5] {
+                1 => true,
+                2 => false,
+                _ => return false,
+            };
+            if header[6] != 1 {
+                return false;
+            }
+            let kind = if little_endian {
+                u16::from_le_bytes([header[16], header[17]])
+            } else {
+                u16::from_be_bytes([header[16], header[17]])
+            };
+            matches!(kind, 1..=4)
+        }
+        // Thin little- and big-endian Mach-O images need a complete header.
+        [0xce, 0xfa, 0xed, 0xfe] | [0xcf, 0xfa, 0xed, 0xfe] => length >= 28,
+        [0xfe, 0xed, 0xfa, 0xce] | [0xfe, 0xed, 0xfa, 0xcf] => length >= 28,
+        [0xca, 0xfe, 0xba, 0xbe] => length >= 8,
+        _ => false,
     }
 }
 
@@ -264,7 +327,7 @@ pub fn c_compilers(program: &str, cpp: bool, matrix: bool, zig: &str) -> Vec<CCo
         for name in if cpp {
             &["clang++", "g++"][..]
         } else {
-            &["clang", "gcc", "tcc"][..]
+            C_DRIVER_NAMES
         } {
             result.push(CCompiler {
                 name: (*name).to_owned(),
@@ -273,7 +336,7 @@ pub fn c_compilers(program: &str, cpp: bool, matrix: bool, zig: &str) -> Vec<CCo
             });
         }
         result.push(CCompiler {
-            name: if cpp { "zig-cpp" } else { "zig-cc" }.to_owned(),
+            name: if cpp { "zig-cpp" } else { C_ZIG_DRIVER }.to_owned(),
             program: zig.to_owned(),
             arguments: vec![if cpp { "c++" } else { "cc" }.to_owned()],
         });

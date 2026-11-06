@@ -1,6 +1,8 @@
 //! Gate Lean claims on official replay, an independent kernel, and invalid controls.
 
 mod generated;
+mod controls;
+use controls::*;
 pub use generated::check_generated;
 
 #[cfg(test)]
@@ -18,8 +20,6 @@ use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const CONTROL: &str = include_str!("lean_recheck/ArenaInvalid.lean");
-const CONTROL_SHA256: &str = "5dd7bd55ac2241c0b79f3e671114fcea059d4f7754d06dad658a1e380bbdc268";
 const ALLOWED: [&str; 3] = ["propext", "Classical.choice", "Quot.sound"];
 
 #[derive(Deserialize)]
@@ -36,6 +36,15 @@ struct Profile {
     leanchecker: Tool,
     exporter: Tool,
     nanoda: Tool,
+    official_export: Tool,
+    replay_lean: Tool,
+    replay_toolchain: String,
+    replay_distribution: Value,
+    producer_runtime: Vec<Tool>,
+    replay_runtime: Vec<Tool>,
+    official_adapter_sha256: String,
+    official_exporter_revision: String,
+    controls_directory: PathBuf,
     format: String,
 }
 
@@ -112,7 +121,7 @@ fn check_inner(
     let bytes = fs::read(&manifest).context("The independent Lean checker profiles are absent")?;
     let profiles: Profiles = serde_json::from_slice(&bytes)?;
     ensure!(
-        profiles.schema == 1,
+        profiles.schema == 2,
         "Unsupported Lean checker profile schema"
     );
     let toolchain = fs::read_to_string(project.join("lean-toolchain"))?;
@@ -120,21 +129,7 @@ fn check_inner(
         .profiles
         .get(toolchain.trim())
         .context("No checker profile supports this exact Lean toolchain")?;
-    for tool in [
-        &profile.lean,
-        &profile.leanchecker,
-        &profile.exporter,
-        &profile.nanoda,
-    ] {
-        ensure!(
-            tool.path.is_absolute() && !tool.source_revision.is_empty(),
-            "Incomplete checker identity"
-        );
-        ensure!(
-            sha256(&tool.path)? == tool.sha256,
-            "A pinned Lean checker binary changed"
-        );
-    }
+    authenticate_profile(profile, toolchain.trim())?;
     let root = session.root.join(directory);
     fs::create_dir_all(&root)?;
     let root = root.canonicalize()?;
@@ -154,41 +149,9 @@ fn check_inner(
             module_artifacts.insert(path.clone(), sha256(&path)?);
         }
     }
-    ensure!(
-        format!("{:x}", Sha256::digest(CONTROL.as_bytes())) == CONTROL_SHA256,
-        "The pinned Arena control source changed"
-    );
-    fs::write(root.join("ArenaInvalid.lean"), CONTROL)?;
-    let mut compile = pinned_command(profile, &profile.lean.path, &root, paths)?;
-    compile.args(["-o", "ArenaInvalid.olean", "ArenaInvalid.lean"]);
-    let control_compile = session.run("lean-recheck-control-compile", &mut compile)?;
-    if !process_passed(&control_compile) {
-        return Ok(
-            json!({"schema":1,"outcome":process_outcome(&control_compile),"stage":"control-compile","process":control_compile}),
-        );
-    }
-    let mut export = pinned_command(profile, &profile.exporter.path, &root, paths)?;
-    export.args(["ArenaInvalid", "--", "natAddLitBad"]);
-    let invalid = root.join("invalid.ndjson");
-    let output = session.run_to_file("lean-recheck-control-export", &mut export, &invalid)?;
-    if !process_passed(&output) {
-        return Ok(
-            json!({"schema":1,"outcome":process_outcome(&output),"stage":"control-export","process":output}),
-        );
-    }
-    inspect_export(&invalid, &["natAddLitBad".into()], &profile.format, false)?;
-    let mut official_control = pinned_command(profile, &profile.leanchecker.path, &root, paths)?;
-    official_control.args(["--fresh", "--verbose", "ArenaInvalid"]);
-    let official_control = measured(
-        session,
-        "lean-recheck-official-control",
-        official_control,
-        "official",
-        true,
-    )?;
-    let independent_control = nanoda(session, profile, &root, paths, &invalid, "control", true)?;
-    let controls_passed =
-        official_control["verdict"] == "rejected" && independent_control["verdict"] == "rejected";
+    let (control, controls, control_verdicts) = invalid_controls(session, profile, &root, paths)?;
+    let controls_passed = !control_verdicts.is_empty()
+        && control_verdicts.iter().all(|pair| pair == &["rejected", "rejected"]);
     let mut export = pinned_command(profile, &profile.exporter.path, &project, paths)?;
     export.arg(module).arg("--").args(declarations);
     let artifact = root.join("accepted.ndjson");
@@ -196,41 +159,37 @@ fn check_inner(
     if !process_passed(&output) {
         return Ok(
             json!({"schema":1,"outcome":process_outcome(&output),"stage":"proof-export","process":output,
-            "controls":[official_control,independent_control],"controls_passed":controls_passed}),
+            "control":control,"controls":controls,"controls_passed":controls_passed,"accepted":false}),
         );
     }
     let closure = inspect_export(&artifact, declarations, &profile.format, true)?;
-    let mut official = pinned_command(profile, &profile.leanchecker.path, &project, paths)?;
-    official.args(["--fresh", "--verbose", module]);
-    let official = measured(
-        session,
-        "lean-recheck-official-proof",
-        official,
-        "official",
-        false,
-    )?;
-    let independent = nanoda(session, profile, &root, paths, &artifact, "proof", false)?;
+    let artifact_sha256 = sha256(&artifact)?;
+    let official = official_export(session, profile, &root, paths, &artifact, "proof", false)
+        .unwrap_or_else(|error| checker_error("official-export", false, error));
+    let mut producer_replay = pinned_command(profile, &profile.leanchecker.path, &project, paths)?;
+    producer_replay.args(["--fresh", "--verbose", module]);
+    let producer_replay = measured(
+        session, "lean-recheck-producer-proof", producer_replay, "official", false,
+    ).unwrap_or_else(|error| checker_error("official", false, error));
+    let independent = nanoda(session, profile, &root, paths, &artifact, "proof", false)
+        .unwrap_or_else(|error| checker_error("nanoda", false, error));
     let verdicts = [
         official["verdict"].as_str().unwrap_or("error"),
         independent["verdict"].as_str().unwrap_or("error"),
     ];
-    let control_verdicts = [
-        official_control["verdict"].as_str().unwrap_or("error"),
-        independent_control["verdict"].as_str().unwrap_or("error"),
-    ];
-    let (outcome, disagreement) = recheck_outcome(verdicts, control_verdicts);
-    // Detect checker replacement during a run before any positive verdict escapes.
-    for tool in [
-        &profile.lean,
-        &profile.leanchecker,
-        &profile.exporter,
-        &profile.nanoda,
-    ] {
-        ensure!(
-            sha256(&tool.path)? == tool.sha256,
-            "A pinned Lean checker changed during replay"
-        );
+    let pairs = control_verdicts.iter().map(|pair| [pair[0].as_str(), pair[1].as_str()]).collect::<Vec<_>>();
+    let (mut outcome, mut disagreement) = recheck_outcome(verdicts, &pairs);
+    let producer_verdict = producer_replay["verdict"].as_str().unwrap_or("error");
+    disagreement |= (producer_verdict == "rejected" && verdicts.contains(&"accepted"))
+        || (producer_verdict == "accepted" && verdicts.contains(&"rejected"));
+    if disagreement {
+        outcome = "checker-disagreement";
+    } else if outcome == "accepted" && producer_verdict != "accepted" {
+        outcome = "producer-replay-failure";
     }
+    // Detect checker or runtime replacement before a positive verdict escapes.
+    authenticate_profile(profile, toolchain.trim())?;
+    ensure!(sha256(&artifact)? == artifact_sha256, "The accepted export changed during replay");
     for (path, digest) in &module_artifacts {
         ensure!(
             sha256(path)? == *digest,
@@ -242,12 +201,14 @@ fn check_inner(
         "toolchain":toolchain.trim(),"module":module,"declarations":declarations,
         "profile_sha256":format!("{:x}",Sha256::digest(&bytes)),
         "module_artifacts":module_artifacts,
-        "identities":{"lean":profile.lean,"official":profile.leanchecker,"exporter":profile.exporter,"independent":profile.nanoda},
+        "replay_toolchain":profile.replay_toolchain,"producer_soundness":producer_soundness(toolchain.trim()),
+        "replay_distribution":profile.replay_distribution,
+        "identities":{"lean":profile.lean,"official":profile.official_export,"exporter":profile.exporter,"independent":profile.nanoda,
+            "producer_replay":profile.leanchecker,"replay_lean":profile.replay_lean,
+            "producer_runtime":profile.producer_runtime,"replay_runtime":profile.replay_runtime},
         "export":{"path":artifact,"sha256":sha256(&artifact)?,"closure":closure},
-        "control":{"source":"https://github.com/leanprover/lean-kernel-arena/blob/ba6d8fe075c933c5b4cbfe64fb18d7987ca183e3/tests/other/nat-lit-add-bad.lean",
-            "source_sha256":"437bc04ce78f39c05ad102304a6f972361ec69f59ba65db29eb04069fd11d2d0",
-            "retained_source_sha256":CONTROL_SHA256,"source_change":"Remove comments only","export_sha256":sha256(&invalid)?},
-        "controls_passed":controls_passed,"controls":[official_control,independent_control],"checkers":[official,independent]}),
+        "control":control,"controls_passed":controls_passed,"controls":controls,
+        "producer_replay":producer_replay,"checkers":[official,independent]}),
     )
 }
 
@@ -351,7 +312,7 @@ fn measured(
             None
         }
     });
-    let verdict = if verdict == "accepted" && memory.is_none() {
+    let verdict = if matches!(verdict, "accepted" | "rejected") && memory.is_none() {
         "error"
     } else {
         verdict
@@ -373,14 +334,29 @@ fn checker_verdict(implementation: &str, result: &ProcessOutput) -> &'static str
                 && line.ends_with(" declarations with no errors")
                 && !line.starts_with("Checked 0 ")
         })
+    } else if implementation == "official-export" {
+        result.stdout.lines().any(|line| {
+            line.starts_with("COMPILER_LAB_KERNEL_ACCEPTED: ")
+                && line.ends_with(" declarations")
+                && !line.starts_with("COMPILER_LAB_KERNEL_ACCEPTED: 0 ")
+        })
     } else {
         result.stdout.contains("replaying ") && result.stdout.contains(" with --fresh")
     };
     let rejected = result.exit_code.is_some_and(|code| code != 0)
         && if implementation == "nanoda" {
-            result
-                .stderr
-                .contains("assertion failed: self.def_eq(u, v)")
+            [
+                "assertion failed: self.def_eq(u, v)",
+                "assertion failed: !ctx.has_nested_pfx(ctor_data.info.ty, nested_pfx)",
+                "ensur_sort could not produce a sort",
+                "expected a sort",
+                "infer_sort_of could not infer a sort",
+                "Invalid projection:",
+                "infer_proj prop",
+                "non-positive occurrence",
+            ].iter().any(|message| result.stderr.contains(message))
+        } else if implementation == "official-export" {
+            result.stderr.lines().any(|line| line.starts_with("COMPILER_LAB_KERNEL_REJECTED: "))
         } else {
             lower.contains("type mismatch") && lower.contains("kernel")
         };
@@ -397,12 +373,12 @@ fn checker_verdict(implementation: &str, result: &ProcessOutput) -> &'static str
     }
 }
 
-fn recheck_outcome(verdicts: [&str; 2], controls: [&str; 2]) -> (&'static str, bool) {
+fn recheck_outcome(verdicts: [&str; 2], controls: &[[&str; 2]]) -> (&'static str, bool) {
     let disagreement = (verdicts.contains(&"accepted") && verdicts.contains(&"rejected"))
-        || (controls.contains(&"accepted") && controls.contains(&"rejected"));
+        || controls.iter().any(|pair| pair.contains(&"accepted") && pair.contains(&"rejected"));
     let outcome = if disagreement {
         "checker-disagreement"
-    } else if controls != ["rejected", "rejected"] {
+    } else if controls.len() != CONTROL_COUNT || controls.iter().any(|pair| pair != &["rejected", "rejected"]) {
         "invalid-control-failure"
     } else if verdicts == ["accepted", "accepted"] {
         "accepted"

@@ -78,8 +78,16 @@ pub(super) fn prepare(root: &Path, session: &mut Session) -> Result<Tools> {
         (
             "awslabs/s2n-bignum",
             MODEL,
-            "64f1003e1848149822e9cbbb1f6029e0f9eba9d38283fc7df317d72f08e39b5d",
-            "sha256-ZPEAPhhIFJgi6cu7H2Ap4PnrqdOCg/x98xfXLwjjm10=",
+            if cfg!(target_arch = "aarch64") {
+                "8bc94f6221bca8027645fb3bfc5d9437151445f1af99bd7bc6f50ac6727d3625"
+            } else {
+                "64f1003e1848149822e9cbbb1f6029e0f9eba9d38283fc7df317d72f08e39b5d"
+            },
+            if cfg!(target_arch = "aarch64") {
+                "sha256-i8lPYiG8qAJ2Rfs7/F2UNxUURfGvmb17xvUKxnJ9NiU="
+            } else {
+                "sha256-ZPEAPhhIFJgi6cu7H2Ap4PnrqdOCg/x98xfXLwjjm10="
+            },
         ),
     ] {
         let source = setup

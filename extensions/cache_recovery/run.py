@@ -85,8 +85,7 @@ class Session:
         self.namespace = "compiler-lab-" + uuid.uuid4().hex
         for name in ("commands", "work", "snapshots", "cache", "unrelated-cache", "faults", "tools", "tmp", "home"):
             (root / name).mkdir()
-        self.environment = {key: value for key, value in os.environ.items()
-                            if not key.startswith(("CCACHE_", "LAB_FAULT_", "DYLD_", "LD_"))}
+        self.environment = {"PATH": os.environ.get("PATH", os.defpath)}
         self.environment.update({"LANG": "C", "LC_ALL": "C", "HOME": str(root / "home"),
                                  "TMPDIR": str(root / "tmp")})
         self.base_environment = dict(self.environment)

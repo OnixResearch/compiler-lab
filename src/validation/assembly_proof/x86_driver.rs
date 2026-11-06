@@ -9,7 +9,7 @@ pub(super) fn template() -> String {
         .expect("The common driver has a concrete statement");
     format!("{prefix}{STATEMENT}\nlet lab_statement ={suffix}")
         .replace("arm/proofs/base.ml", "x86/proofs/base.ml")
-        .replace("arm/proofs/consttime.ml", "x86/proofs/consttime.ml")
+        .replace("armevent", "uarch_event")
         .replace("ARM_MK_EXEC_RULE", "X86_MK_EXEC_RULE")
         .replace("ARM_SINGLE_STEP_TAC", "X86_SINGLE_STEP_TAC")
         .replace("lab_component_read \"PC\"", "lab_component_read \"RIP\"")
