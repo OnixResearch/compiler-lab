@@ -648,6 +648,11 @@ These parameters do not prove SIMD behavior.
 The module guard rejects SIMD before proof admission.
 Setup success alone is not a case theorem.
 
+The scalar, branch, and loop cases in `src/validation/wasm_proof` each admit their exact module theorem under two fresh Rocq 9.1.1 kernels.
+Each report rejects its eight invalid controls: changed byte, changed specification, wrong result, changed claim, unexpected axiom, unsupported instruction, unsupported SIMD, and an incomplete proof.
+An absent proof closure reports `unavailable`, and a buffer case reports `unsupported`.
+`runs/issues-wasm-current-20261106` retains these reports and an offline replay of the retained scalar bytes.
+
 ## Exact RISC-V artifacts
 
 `riscv-proof` captures Cranelift RISC-V bytes without host execution.
