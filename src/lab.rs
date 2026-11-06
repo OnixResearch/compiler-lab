@@ -1943,6 +1943,93 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
 
     #[test]
     #[cfg(unix)]
+    fn swift_and_ocaml_baseline_and_optimized_match_the_model() {
+        for (lane, backends) in [
+            (Lane::Swift, ["swift-Onone", "swift-O"]),
+            (Lane::Ocaml, ["ocaml-classic", "ocaml-O3"]),
+        ] {
+            for case in [c_fixture(), compiler_lab::case::generate(23, 4)] {
+                let root = tempfile::tempdir().unwrap();
+                let config = RunConfig {
+                    lane,
+                    timeout_ms: 120_000,
+                    ..RunConfig::default()
+                };
+                let report = evaluate(&case, &config, root.path(), &mut None).unwrap();
+                let outcomes = report
+                    .observations
+                    .iter()
+                    .map(|observation| (observation.backend.as_str(), observation.outcome))
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    outcomes,
+                    [(backends[0], Outcome::Pass), (backends[1], Outcome::Pass)]
+                );
+                for observation in &report.observations {
+                    assert_eq!(observation.values, Some(case.expected()));
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn swift_and_ocaml_malformed_output_and_absent_tool_reject_values() {
+        for (lane, backend, setting) in [
+            (Lane::Swift, "swift-Onone", "absent-swiftc"),
+            (Lane::Ocaml, "ocaml-classic", "absent-ocamlopt"),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let compiler = wrapper(
+                root.path(),
+                r#"output=
+previous=
+for argument in "$@"; do
+    if [ "$previous" = "-o" ]; then output="$argument"; fi
+    previous="$argument"
+done
+printf '#include <stdio.h>\nint main(void) { fputs("not a number", stdout); return 0; }\n' > "${output%/*}/bad.c"
+exec cc -std=c11 "${output%/*}/bad.c" -o "$output""#,
+            );
+            let mut config = RunConfig {
+                lane,
+                timeout_ms: 120_000,
+                ..RunConfig::default()
+            };
+            match lane {
+                Lane::Swift => config.swift_compiler = compiler.clone(),
+                Lane::Ocaml => config.ocaml_compiler = compiler.clone(),
+                _ => unreachable!(),
+            }
+            let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+            assert_eq!(report.observations.len(), 1);
+            let observation = &report.observations[0];
+            assert_eq!(observation.backend, backend);
+            assert_eq!(observation.phase, "execute");
+            assert_eq!(observation.outcome, Outcome::InvalidOutput);
+            assert!(observation.values.is_none());
+            let absent = root.path().join(setting);
+            let mut config = RunConfig {
+                lane,
+                timeout_ms: 120_000,
+                ..RunConfig::default()
+            };
+            match lane {
+                Lane::Swift => config.swift_compiler = absent.to_str().unwrap().to_owned(),
+                Lane::Ocaml => config.ocaml_compiler = absent.to_str().unwrap().to_owned(),
+                _ => unreachable!(),
+            }
+            let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+            assert_eq!(report.observations.len(), 1);
+            assert_eq!(report.observations[0].backend, backend);
+            assert_eq!(report.observations[0].phase, "launch");
+            assert_eq!(report.observations[0].outcome, Outcome::Unavailable);
+            assert!(report.observations[0].process.is_none());
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
     fn java_baseline_and_optimized_match_the_model() {
         for case in [c_fixture(), compiler_lab::case::generate(17, 4)] {
             let root = tempfile::tempdir().unwrap();
