@@ -222,6 +222,83 @@ def main():
             raise RuntimeError("The compilation prompt contains buffer input values")
     results.append({"name": "buffer-corpus", "command": corpus_command,
                     "exit_code": corpus_process.returncode, "outcome": corpus_report["outcome"]})
+    def export_comparison(name, attempts, calls):
+        command = [binary, "dataset", "--out", str(root / name), "--min-free-mib", "0",
+                   "--case", str(fixtures / "scalar.json"),
+                   "--attempt-budget", str(attempts), "--feedback-budget", str(calls)]
+        process = subprocess.run(command, check=False, text=True, capture_output=True)
+        report = json.loads((root / name / "report.json").read_text())
+        if process.returncode != 0 or report["outcome"] != "pass":
+            raise RuntimeError(f"{name}: comparison export failed")
+        record_path = root / name / report["records"][0]["record"]
+        record = json.loads(record_path.read_text())
+        directory = record_path.parent
+        feedback = json.loads((directory / "feedback.json").read_text())
+        scored = json.loads((directory / "evaluator/scored.json").read_text())
+        public_pairs = {tuple(pair) for case in feedback for pair in case["inputs"]}
+        if any(tuple(pair) in public_pairs for case in scored for pair in case["inputs"]):
+            raise RuntimeError("The public and scored inputs overlap")
+        visible = json.dumps({"prompt": record["prompt"], "feedback": feedback})
+        for case in scored:
+            for pair in case["inputs"]:
+                if any(str(word) in visible for word in pair):
+                    raise RuntimeError("The prompt or feedback discloses a scored input")
+        results.append({"name": name, "command": command, "exit_code": process.returncode,
+                        "outcome": report["outcome"]})
+        return directory, feedback, scored
+
+    overfit, feedback_cases, scored_cases = export_comparison("overfit-export", 1, 1)
+    overfit_args = ["--comparison", str(overfit), "--assembly", str(fixtures / "feedback-only.s")]
+    feedback_report = invoke("overfit-feedback", "pass", overfit_args + ["--feedback"])
+    if feedback_report["scored_set"]["outcome"] != "not_scored" or feedback_report["feedback_calls"] != 1:
+        raise RuntimeError("The feedback report contains a score or a false call count")
+    snapshot = json.loads((root / "overfit-feedback/comparison-run.json").read_text())
+    if snapshot["scored"] is not None:
+        raise RuntimeError("The intermediate snapshot retains scored inputs")
+    for path in (root / "overfit-feedback").rglob("*"):
+        if path.is_file() and path.suffix in (".json", ".c", ".s", ".txt"):
+            text = path.read_text()
+            for case in scored_cases:
+                for pair in case["inputs"]:
+                    if any(str(word) in text for word in pair):
+                        raise RuntimeError(f"Feedback evidence discloses a scored input: {path}")
+    overfit_score = invoke("overfit-final", "failure", overfit_args)
+    if overfit_score["feedback_set"]["agreement"] is not True or overfit_score["scored_set"]["agreement"] is not False:
+        raise RuntimeError("The overfit control does not separate feedback and score agreement")
+    invoke("overfit-intermediate-replay", "pass", ["--replay", str(root / "overfit-feedback")])
+    invoke("overfit-final-replay", "failure", ["--replay", str(root / "overfit-final")])
+
+    private_score, _, _ = export_comparison("private-score-export", 1, 1)
+    private_args = ["--comparison", str(private_score), "--assembly", str(fixtures / "scored-only.s")]
+    invoke("private-score-feedback", "failure", private_args + ["--feedback"])
+    scored_only = invoke("private-score-final", "pass", private_args)
+    if scored_only["feedback_set"]["agreement"] is not False or scored_only["scored_set"]["agreement"] is not True:
+        raise RuntimeError("Public feedback changed the private-set score")
+    invoke("private-score-final-replay", "pass", ["--replay", str(root / "private-score-final")])
+
+    repair, _, _ = export_comparison("comparison-export", 2, 2)
+    base = ["--comparison", str(repair)]
+    first = invoke("comparison-first", "failure", base + [
+        "--assembly", str(fixtures / "wrong-result.s"), "--feedback"])
+    final_feedback = invoke("comparison-feedback", "pass", base + [
+        "--assembly", str(fixtures / "scalar.s"), "--feedback"])
+    final = invoke("comparison-final", "pass", base + ["--assembly", str(fixtures / "scalar.s")])
+    if first["feedback_calls"] != 1 or final_feedback["feedback_calls"] != 2 or final["feedback_calls"] != 2:
+        raise RuntimeError("The report does not retain actual feedback call counts")
+    if final["attempts"] != 2 or final["first_attempt"]["agreement"] is not False or final["scored_set"]["agreement"] is not True:
+        raise RuntimeError("The first and final outcomes are not separate")
+    if not (root / "comparison-final/submission-1.s").is_file() or not (root / "comparison-final/submission-2.s").is_file():
+        raise RuntimeError("An intermediate candidate is absent")
+    invoke("comparison-first-replay", "failure", ["--replay", str(root / "comparison-first")])
+    invoke("comparison-final-replay", "pass", ["--replay", str(root / "comparison-final")])
+    repeat_command = [binary, "native-candidate", "--out", str(root / "repeated-score"),
+                      "--comparison", str(repair), "--assembly", str(fixtures / "scalar.s"),
+                      "--min-free-mib", "0"]
+    repeated = subprocess.run(repeat_command, check=False, text=True, capture_output=True)
+    if repeated.returncode == 0:
+        raise RuntimeError("A repeated scored-set check did not reject")
+    results.append({"name": "repeated-score", "command": repeat_command,
+                    "exit_code": repeated.returncode, "outcome": "rejected"})
     (root / "smoke-results.json").write_text(json.dumps({"schema": 1, "results": results,
         "fresh_proof_exercised": bool(proof_args)}, indent=2) + "\n")
 

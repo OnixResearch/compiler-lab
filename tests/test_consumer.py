@@ -132,6 +132,36 @@ class EvidenceContractTests(unittest.TestCase):
             report["failed_cases"] = 1
             self.assertEqual(consume.campaign(report), "non_success")
 
+    def test_feedback_agreement_is_not_scored_agreement(self):
+        passed = {"outcome": "pass", "agreement": True,
+                  "results": [{"outcome": "pass", "agreement": True}]}
+        report = {
+            "schema": 1, "kind": "native_candidate_comparison",
+            "comparison_identity": "a" * 64, "feedback_identity": "b" * 64,
+            "scored_identity": "c" * 64, "attempt_budget": 2, "attempts": 1,
+            "feedback_budget": 1, "feedback_calls": 1, "feedback_set": passed,
+            "first_attempt": {"outcome": "not_scored"}, "scored_set": {"outcome": "not_scored"},
+            "outcome": "pass",
+        }
+        self.assertEqual(consume.native_comparison(report), "feedback_only")
+        report["scored_set"] = {"outcome": "failure", "agreement": False}
+        report["first_attempt"] = {"outcome": "failure", "agreement": False}
+        report["outcome"] = "failure"
+        self.assertEqual(consume.native_comparison(report), "non_success")
+        report["outcome"] = "pass"
+        with self.assertRaises(consume.EvidenceError):
+            consume.native_comparison(report)
+        report["outcome"] = "failure"
+        report["feedback_calls"] = 2
+        with self.assertRaises(consume.EvidenceError):
+            consume.native_comparison(report)
+        report["feedback_calls"] = 1
+        report["feedback_set"] = {"outcome": "failure", "agreement": False}
+        report["first_attempt"] = passed
+        report["scored_set"] = passed
+        report["outcome"] = "pass"
+        self.assertEqual(consume.native_comparison(report), "pass")
+
 
 if __name__ == "__main__":
     unittest.main()

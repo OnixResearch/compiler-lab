@@ -155,6 +155,8 @@ It does not claim a javac O0/O2 optimization comparison.
 | [`src/benchmark.rs`](../src/benchmark.rs) | Repeatable component and compiler measurements |
 | [`src/validation/`](../src/validation/) | Compiler checks, protocol models, and external proof adapters |
 | [`src/validation/relibc.rs`](../src/validation/relibc.rs), [`nix/relibc.nix`](../nix/relibc.nix) | Pinned Linux sysroot and concrete C-library checks. |
+| [`src/dataset/partition.rs`](../src/dataset/partition.rs) | Public feedback inputs, private entropy-derived inputs, and frozen comparison identities. |
+| [`src/native_candidate/comparison.rs`](../src/native_candidate/comparison.rs) | Budgeted feedback submissions, final-only scoring, retained sources, and model-free replay. |
 | [`nix/`](../nix/), [`.github/workflows/`](../.github/workflows/) | Pinned setup, packages, and CI workflows |
 
 ## Execution boundaries
@@ -189,6 +191,24 @@ The coverage cache uses content identities, filesystem locks, checksums, and ato
 Runs retain independent executable and mapping copies.
 Cache reuse therefore does not replace preserved evidence with a mutable shared artifact.
 See [coverage cache details](coverage.md#reuse-instrumented-builds).
+
+Native-candidate comparisons use two disjoint input records.
+The feedback record retains all original case inputs, including public boundary pairs and switch-label inputs.
+The scored record uses operating-system entropy, not the case seed or a prompt-derived seed.
+Both identities bind complete case variants, scalar input order, and buffer state.
+The evaluator checks expected values directly. It ignores external correctness claims.
+
+The export declares attempt and feedback-call budgets before the first submission.
+A private ledger binds the policy identity and retains every submitted source and external metadata.
+Each feedback call checks only the feedback record and consumes one attempt.
+The final command freezes the last submission before either first-attempt or final scored execution.
+The ledger rejects another final command. Replay creates new evidence from retained inputs without a generator.
+
+Only final scoring can request proof admission.
+Feedback outcomes, first-attempt scores, final scores, and feedback-call counts remain separate.
+Public-input agreement does not count as held-out agreement.
+Private files need a separate generator filesystem boundary.
+Owner-only evaluator permissions do not isolate processes with the same account.
 
 `runs/`, `.tools/`, `.devenv/`, and build products are local state.
 [`.gitignore`](../.gitignore) excludes them from the source repository.

@@ -40,9 +40,9 @@ enum Commands {
     },
     /// Measure component and compiler latency with repeatable workloads.
     Benchmark(benchmark::Options),
-    /// Export canonical cases and exact teacher artifacts.
+    /// Export teacher artifacts and disjoint feedback and scored inputs.
     Dataset(compiler_lab::dataset::Options),
-    /// Evaluate retained external native assembly in isolation.
+    /// Check feedback or score retained external assembly in isolation.
     NativeCandidate(compiler_lab::native_candidate::Options),
     #[command(name = "__benchmark-worker", hide = true)]
     BenchmarkWorker(benchmark::WorkerOptions),

@@ -1,4 +1,5 @@
 //! External assembly evaluation. No teacher compiler can replace a candidate.
+mod comparison;
 mod inspect;
 mod isolation;
 mod runner;
@@ -39,12 +40,18 @@ pub enum Isolation {
 pub struct Options {
     #[command(flatten)]
     pub common: CommonOptions,
-    #[arg(long, required_unless_present = "replay", conflicts_with = "replay")]
+    #[arg(long, required_unless_present_any = ["replay", "comparison"], conflicts_with_all = ["replay", "comparison"])]
     pub case: Option<PathBuf>,
     #[arg(long, required_unless_present = "replay", conflicts_with = "replay")]
     pub assembly: Option<PathBuf>,
     #[arg(long)]
     pub replay: Option<PathBuf>,
+    /// Export directory with a frozen comparison policy.
+    #[arg(long, conflicts_with = "replay")]
+    pub comparison: Option<PathBuf>,
+    /// Return evaluator feedback without scored inputs.
+    #[arg(long, requires = "comparison")]
+    pub feedback: bool,
     #[arg(long, value_enum, default_value = "darwin")]
     pub isolation: Isolation,
     #[arg(long, default_value = "probe:x")]
@@ -162,6 +169,18 @@ fn isolated(
 }
 
 pub fn run(options: Options) -> Result<bool> {
+    if options.comparison.is_some()
+        || options
+            .replay
+            .as_ref()
+            .is_some_and(|root| root.join("comparison-run.json").is_file())
+    {
+        return comparison::run(options);
+    }
+    run_single(options)
+}
+
+fn run_single(options: Options) -> Result<bool> {
     let started = Instant::now();
     let mut session = options.common.session()?;
     session.write("candidate-options.json", &options)?;

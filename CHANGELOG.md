@@ -19,6 +19,10 @@
 - Add a standard-library Python consumer with real CLIF, unavailable-tool, replay, and benchmark smoke paths.
 - Add consumer controls for partial reports, missing evidence, unsupported schemas, and values above JavaScript's exact-number limit.
 
+- Export separate public feedback and private score inputs with independent entropy, fixed budgets, and stable identities.
+- Add feedback-only candidate checks, final-only scoring, retained submissions, and model-free replay.
+- Keep first-attempt outcomes, feedback calls, private-set scores, and optional artifact-proof admission separate.
+
 - Add a pinned spacewasm interpreter strategy for exact emitted Core Wasm bytes.
 - Record engine identities and interpreter categories. Reject fuel exhaustion, traps, invalid modules, and wrong result types without another engine.
 - Keep missing interpreter features explicit. Preserve the Rust allocator and serial access to the interpreter allocator interface.
@@ -54,6 +58,8 @@
 - Match the public FP32 logit-softcap arithmetic in the bounded trainer. Retain strict reference checks and the separate held-out assembly failure.
 - Certify twenty public evaluator Tau steps with a plugin-free kernel check. Retain the next single-transition memory stop and unproved numeric result.
 - Import twenty original ARM8 prefix dependency packets without new axioms. Preserve the open conditional stack-write proof and artifact limits.
+- Close the conditional ARM8 stack-update proof and import twenty-five prefix dependency packets. Preserve the next bound-proof memory stop and artifact limits.
+- Record exact UDIV exports, stock-reader refusals, and the pending model-route decision. Preserve loop-none as unverified.
 
 - Define fixed HOL case semantics and universal specification equalities, with retained evaluator sample checks.
 - Register upstream integer conversions for finite HOL checks. Add signed comparison boundary evidence without changes to case semantics.

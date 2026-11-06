@@ -494,10 +494,12 @@ Use [benchmark baseline comparisons](benchmarking.md#compare-a-baseline) for per
 
 ## Dataset export and native candidates
 
-`dataset` writes canonical case programs, teacher artifacts, checker-only inputs, and deterministic structural splits.
+`dataset` writes canonical programs, teacher artifacts, public feedback inputs, private scored inputs, and deterministic structural splits.
 Semantic identities include the ordered operations and exact constants.
 Cases with the same structure stay in one split.
-Compilation prompts exclude seeds, sample input/output vectors, and teacher assembly.
+Compilation prompts exclude seeds, sample vectors, and teacher assembly.
+The feedback set retains all original boundary pairs and switch-label inputs.
+Agreement on these public inputs never counts as held-out agreement.
 
 ```sh
 ./target/debug/compiler-lab dataset \
@@ -532,6 +534,105 @@ Unsupported instructions and incomplete proofs remain non-proof outcomes.
 Reports retain the first attempt, generation metadata, raw process evidence, compilation latency, exact bytes, and native observations.
 Buffered prompts state lengths and pointer roles, not checker-only buffer values.
 Observe the return word and all output words after every call.
+
+
+### Compare feedback with a first attempt
+
+Declare the attempt budget and feedback-call budget at export.
+The export gets 128 private pairs per case variant from operating-system entropy.
+The prompt, case seed, and feedback inputs cannot determine this stream.
+`comparison.json` freezes the policy and both input identities.
+`feedback.json` contains public cases. `evaluator/scored.json` contains private cases.
+
+Give the external generator only the compilation prompt and `feedback.json`.
+Do not give it the export directory, `checker.json`, evaluator files, final reports, or final replay bundles.
+The evaluator directory uses owner-only permissions. This does not isolate two processes with the same account.
+Use a separate account or filesystem boundary for an untrusted generator.
+
+This example uses retained assembly fixtures instead of a model:
+
+```sh
+./target/debug/compiler-lab dataset \
+  --case src/native_candidate/fixtures/scalar.json \
+  --attempt-budget 2 --feedback-budget 2 --out runs/feedback-export
+COMPARISON=$(python3 - <<'PY'
+import json
+from pathlib import Path
+root = Path("runs/feedback-export")
+entry = json.loads((root / "report.json").read_text())["records"][0]
+print((root / entry["record"]).parent)
+PY
+)
+./target/debug/compiler-lab native-candidate \
+  --comparison "$COMPARISON" --feedback \
+  --assembly src/native_candidate/fixtures/wrong-result.s \
+  --out runs/feedback-first
+```
+
+The first command succeeds. The feedback control exits with status 1.
+Its report contains evaluator counterexamples from feedback inputs only.
+It neither reads the scored input record nor requests proof admission.
+A generator-supplied expected result never supplies evidence.
+
+Submit the correct fixture, then freeze it as the final candidate:
+
+```sh
+./target/debug/compiler-lab native-candidate \
+  --comparison "$COMPARISON" --feedback \
+  --assembly src/native_candidate/fixtures/scalar.s \
+  --out runs/feedback-second
+./target/debug/compiler-lab native-candidate \
+  --comparison "$COMPARISON" \
+  --assembly src/native_candidate/fixtures/scalar.s \
+  --out runs/feedback-final
+./target/debug/compiler-lab native-candidate \
+  --replay runs/feedback-first --out runs/feedback-first-replay
+./target/debug/compiler-lab native-candidate \
+  --replay runs/feedback-final --out runs/feedback-final-replay
+```
+
+The first replay retains the expected failure.
+The final report scores the first and final candidates separately, after the final selection.
+It retains both sources and records two actual feedback calls.
+Each feedback submission consumes one attempt, even if its source repeats.
+Final submission can reuse only the last source without another attempt.
+
+Another final check against this comparison rejects. Replay remains available without a model call.
+Add `--proofs-root` to final scoring and final replay for fresh proof admission on the final candidate.
+First-attempt scores and feedback checks do not request proofs.
+Final selected-input agreement does not establish universal correctness.
+
+Use a separate export for the overfit control:
+
+```sh
+./target/debug/compiler-lab dataset \
+  --case src/native_candidate/fixtures/scalar.json \
+  --attempt-budget 1 --feedback-budget 1 --out runs/overfit-export
+OVERFIT=$(python3 - <<'PY'
+import json
+from pathlib import Path
+root = Path("runs/overfit-export")
+entry = json.loads((root / "report.json").read_text())["records"][0]
+print((root / entry["record"]).parent)
+PY
+)
+./target/debug/compiler-lab native-candidate \
+  --comparison "$OVERFIT" --feedback \
+  --assembly src/native_candidate/fixtures/feedback-only.s \
+  --out runs/overfit-feedback
+./target/debug/compiler-lab native-candidate \
+  --comparison "$OVERFIT" \
+  --assembly src/native_candidate/fixtures/feedback-only.s \
+  --out runs/overfit-final
+./target/debug/compiler-lab native-candidate \
+  --replay runs/overfit-feedback --out runs/overfit-feedback-replay
+./target/debug/compiler-lab native-candidate \
+  --replay runs/overfit-final --out runs/overfit-final-replay
+```
+
+The feedback check and intermediate replay pass.
+The final scored-set check and final replay exit with status 1.
+The [native smoke driver](../nix/native-candidate-smoke.py) executes both comparisons, disclosure checks, controls, and intermediate and final replay.
 
 The separate learned-model consumer keeps weights, trainers, sampler policy, and experiment results outside this repository.
 An inference result does not establish trainer support.

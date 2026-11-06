@@ -16,6 +16,7 @@ Keep the complete output directory when a result needs reproduction.
 - [Exit codes](#exit-codes).
 - [Triage a failure](#triage-a-failure).
 - [Validation and proof reports](#validation-and-proof-reports).
+- [Native feedback and score reports](#native-feedback-and-score-reports).
 - [Share evidence](#share-evidence).
 
 ## Campaign reports
@@ -142,6 +143,53 @@ Preserve exact compiler and tool artifacts separately when reproduction needs hi
 Rust command archives and workspace snapshots can reside outside the small failure bundle, under the complete campaign output.
 Keep the complete output directory when those records matter.
 A bundle alone does not guarantee that external daemon, GCC, proof, or private-source prerequisites remain available.
+
+## Native feedback and score reports
+
+Comparison reports use schema 1 and kind `native_candidate_comparison`.
+They are separate from ordinary case reports and ordinary single-attempt native reports.
+`comparison_identity` binds the policy, budgets, and input identities.
+`feedback_identity` and `scored_identity` bind the two complete, ordered input records.
+
+| Field | Meaning |
+| --- | --- |
+| `attempt_budget`, `attempts` | Declared limit and retained candidate submissions |
+| `feedback_budget`, `feedback_calls` | Declared limit and actual external feedback checks |
+| `feedback_set` | Feedback agreement for the current candidate |
+| `first_attempt` | First candidate agreement on the private set after final selection |
+| `scored_set` | Final candidate agreement on the private set |
+| `final_submission` | Frozen final candidate index, with indices that start at one |
+| `proof_admission` | Final-candidate-only proof policy |
+
+Feedback reports state `not_scored` for both private-set outcomes.
+Do not count a feedback pass as held-out agreement.
+Final reports retain first-attempt failure even when the final candidate passes.
+Final feedback evaluation does not count as an external feedback call.
+The proof result can reject final admission even when selected outputs agree.
+Final scoring uses only the private set. Feedback agreement remains a separate result.
+
+`comparison-run.json` retains policy, submitted sources, external metadata, and input records needed for replay.
+Intermediate snapshots contain no scored inputs.
+Final snapshots and child score bundles contain private inputs and evaluator counterexamples.
+Do not return those files to a generator before the comparison ends.
+Each child bundle retains the existing isolation, process, output-buffer, artifact, and proof evidence.
+Preserve the complete comparison directory for replay without a model call.
+
+The [consumer example](../examples/consume.py) distinguishes a feedback pass from a scored pass:
+
+```sh
+python3 examples/consume.py inspect native-comparison runs/feedback-first/report.json
+python3 examples/consume.py inspect native-comparison runs/feedback-final/report.json
+```
+
+The first command reports `non_success` for the wrong-result control.
+A successful feedback-only report produces `feedback_only`, not `pass`.
+
+The [smoke record](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/continuation-verification-20261105E.json) retains the executed comparisons and their source identities.
+It includes an overfit rejection and replay without model calls.
+The optional final-proof check reaches its deadline after both fresh kernel checks.
+That result does not establish complete proof admission.
+
 
 ## External consumer fields
 

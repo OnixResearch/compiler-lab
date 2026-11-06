@@ -139,6 +139,36 @@ def benchmark(value):
     return "pass" if passed else "non_success"
 
 
+def native_comparison(value):
+    schema(value, "native comparison")
+    require(value.get("kind") == "native_candidate_comparison", "The comparison family differs")
+    for budget, count in [("attempt_budget", "attempts"), ("feedback_budget", "feedback_calls")]:
+        require(type(value.get(budget)) is int and type(value.get(count)) is int
+                and 0 <= value[count] <= value[budget], "The comparison count exceeds its budget")
+    require(value["attempts"] > 0, "The comparison contains no candidate")
+    for name in ["comparison_identity", "feedback_identity", "scored_identity"]:
+        require(isinstance(value.get(name), str) and len(value[name]) == 64,
+                "An input or policy identity is absent")
+    for name in ["feedback_set", "first_attempt", "scored_set"]:
+        result = value.get(name)
+        require(isinstance(result, dict), "A separate comparison outcome is absent")
+        require(result.get("outcome") in ("pass", "failure", "not_scored"),
+                "The comparison outcome is invalid")
+        if result["outcome"] == "pass":
+            require(result.get("agreement") is True, "A pass lacks input agreement")
+            rows = result.get("results")
+            require(isinstance(rows, list) and rows, "A pass lacks retained child results")
+            require(all(row.get("outcome") == "pass" and row.get("agreement") is True
+                        for row in rows), "Child results conflict with the pass")
+    if value["scored_set"]["outcome"] == "not_scored":
+        require(value["first_attempt"]["outcome"] == "not_scored",
+                "Feedback discloses a first-attempt score")
+        return "feedback_only" if value["feedback_set"]["outcome"] == "pass" else "non_success"
+    passed = value["scored_set"]["outcome"] == "pass"
+    require((value.get("outcome") == "pass") == passed, "The final outcome conflicts with its sets")
+    return "pass" if passed else "non_success"
+
+
 SOURCES = {
     "clif": ["case.clif"], "rust": ["case.rs"], "c": ["case.c"],
     "cpp": ["case.cpp"], "zig": ["case.zig"], "go": ["case.go"],
@@ -191,7 +221,8 @@ def bundle(root):
 def inspect(family, path):
     if family == "bundle":
         return bundle(path)
-    readers = {"campaign": campaign, "case": case_report, "benchmark": benchmark}
+    readers = {"campaign": campaign, "case": case_report, "benchmark": benchmark,
+               "native-comparison": native_comparison}
     require(family in readers, "The report family is unsupported")
     return readers[family](load(path))
 
@@ -236,7 +267,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     reader = commands.add_parser("inspect")
-    reader.add_argument("family", choices=["campaign", "case", "benchmark", "bundle"])
+    reader.add_argument("family", choices=["campaign", "case", "benchmark", "bundle", "native-comparison"])
     reader.add_argument("path", type=Path)
     runner = commands.add_parser("smoke")
     runner.add_argument("--lab", type=Path, required=True)
@@ -248,7 +279,7 @@ def main():
             return 0
         outcome = inspect(args.family, args.path)
         print(json.dumps({"family": args.family, "outcome": outcome}))
-        return 0 if outcome in ("pass", "generated") else 1
+        return 0 if outcome in ("pass", "generated", "feedback_only") else 1
     except (EvidenceError, OSError, subprocess.TimeoutExpired) as error:
         parser.exit(2, f"Evidence error: {error}\n")
 

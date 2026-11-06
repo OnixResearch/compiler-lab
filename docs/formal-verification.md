@@ -178,6 +178,15 @@ It discharges 36,996 dependency occurrences and preserves the exact ambient thre
 The import uses the original list type and constructors, not an assumed host-type correspondence.
 The first acceptance covers decoding only.
 
+These imports use [gilith/hol-light f3f1319](https://github.com/gilith/hol-light/blob/f3f131963f2298b4d65ee5fead6e986a4a14237a/fusion.ml).
+Artifact certificates use [jrh13/hol-light d30e823](https://github.com/jrh13/hol-light/blob/d30e8239887b2348a063f82232a864de1cc2df15/fusion.ml).
+
+Theorem values do not cross these sessions.
+The artifact lane uses the same kernel binary for both fresh acceptance rounds, not two implementations of the logic.
+
+The imported HOL4 FCP word type differs from the s2n word type.
+A register and PC correspondence needs a proof that relates their numeric values.
+
 A later [independent import](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-execution-import-20261104.json) checks conditional instruction execution for all three retained encodings.
 The reader discharges 49,536 dependency occurrences and preserves the exact three-axiom baseline.
 Each path has zero open hypotheses. All explicit instruction-state premises remain.
@@ -192,10 +201,12 @@ It composes the direct-branch and bounded-index dispatch paths under explicit or
 
 The earlier normalized import accepts nine more source roots, then reaches 8 GiB at the `w2w`-to-FCP conversion.
 
-A [later ordered import](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-prefix-continuation-20261105D.json) accepts twenty prefix dependency packets, including word conversion and two conditional memory equations.
-The kernel preserves the same three-axiom baseline.
-The conditional `write'SP` source equation remains unproved.
-Independent prefix import and complete dispatch composition remain unproved. These results do not establish semantic rejection.
+The [ordered continuation](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-prefix-continuation-20261105E.json) closes the conditional `write'SP` equation.
+It accepts twenty-five prefix dependency packets and ten index-support theorems with the same three-axiom baseline.
+
+The original bound theorem then reaches the 8 GiB sampled memory limit.
+Independent prefix import and complete dispatch composition remain unproved.
+These results do not establish semantic rejection.
 
 
 The artifact-state, memory-event, ABI, return, and `lab_eval` connections remain unproved.
@@ -203,6 +214,32 @@ The artifact-state, memory-event, ABI, return, and `lab_eval` connections remain
 The [original HOL4 runtime query](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-state-interface-20261104.json) reports no event-list field in `arm8_state`.
 Its `Mem` function returns a word and state. Its `Run` and `Next` functions return state.
 The retained artifact theorem separately needs an event list and `memaccess_inbounds`.
+
+### UDIV model routes
+
+The [UDIV route record](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-udiv-20261105/result.json) retains the exact `0x9ace0822` decode and unsigned execution export from HOL4.
+Both native theorems have zero hypotheses and retain the `DISK_THM` provenance.
+The logging reader stops at a dimension dependency.
+
+The stock-kernel reader port compiles and proves the raw-zero induction prerequisite.
+Its prelude discharges 35 dependencies, then stops at the imported transitive-closure prerequisite.
+The three axioms stay unchanged.
+The prelude gate prevents UDIV replay.
+
+A separate stock-kernel check proves the `TC` characteristic theorem with zero hypotheses.
+It does not establish the imported closure interpretation or admit UDIV.
+
+[s2n-bignum PR 277](https://github.com/awslabs/s2n-bignum/pull/277) head `5e2c9de` proves the exact UDIV decode in the stock kernel.
+Its unmodified patch does not apply to the current pin.
+Route A needs source admission and complete artifact proofs for a new pin.
+
+Route B needs article replay in the artifact session and a proved numeric register/PC correspondence.
+It also changes the `ensures arm` claim.
+The owner must select the route before a model or claim change.
+
+All four native statement controls fail their gate.
+Imported controls remain blocked, not rejected.
+Loop-none remains `unverified` because the pinned decoder lacks reachable UDIV.
 
 ### Invariants, contracts, and external tactics
 

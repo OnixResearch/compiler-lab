@@ -116,6 +116,39 @@
       "trap_boundary": "The model excludes system-level exceptions. Saved scalar theorems quantify over every model state under the retained valid-call preconditions. Hardware and operating-system fault behavior remain outside the claim.",
       "independent_recheck": "A fresh kernel can replay a retained proof script without compiler execution. A theorem print cannot establish this result.",
       "remaining_obligation": "Keep unsupported division unverified. The current matrix and independent certificate checks completed for every retained fixture/mode slot."
+    },
+    {
+      "name": "HOL4 L3 ARM8 via OpenTheory",
+      "revision": "9783a49979c94c401ff8c0e51b2eefae7ea95ae3",
+      "opentheory_revision": "7a51b621eacd1bfa75600dac3827f1a1f6a89978",
+      "reader": "Import.read_article from gilith/hol-light f3f131963f2298b4d65ee5fead6e986a4a14237a",
+      "logging_kernel_revision": "f3f131963f2298b4d65ee5fead6e986a4a14237a",
+      "artifact_kernel_revision": "d30e8239887b2348a063f82232a864de1cc2df15",
+      "artifact_model_revision": "330672965f9ee29eaa27df14c484806d7b8ef0bc",
+      "sources": [
+        "https://github.com/HOL-Theorem-Prover/HOL/blob/9783a49979c94c401ff8c0e51b2eefae7ea95ae3/examples/l3-machine-code/arm8/model/arm8Script.sml",
+        "https://github.com/gilith/hol-light/blob/f3f131963f2298b4d65ee5fead6e986a4a14237a/opentheory/src/import.ml",
+        "https://github.com/brittonr/compiler-lab/issues/51#issuecomment-6672939378"
+      ],
+      "model_coverage": ["UDIV", "SDIV", "BR", "LDRSW", "CSDB"],
+      "import_gates": "Each admitted theorem must have zero hypotheses. Primitive replay must leave the three permitted axioms unchanged.",
+      "permitted_axioms": ["Infinity", "Hilbert choice", "Function eta"],
+      "existing_evidence_boundary": "The BR, LDRSW, and CSDB imports use the logging fork. Those theorem values are not available in the artifact kernel.",
+      "udiv_native_export": "HOL4 derives the exact 0x9ace0822 decode and unsigned Division execution path. Both have zero hypotheses.",
+      "udiv_logging_import": "Required replay stops at article line 282212. The dimension dependency reaches solve_goal: Too deep. The three-axiom set stays unchanged.",
+      "udiv_artifact_import": "The stock reader and context compile. The induction repair passes. The prelude discharges 35 dependencies, then fails on the transitive-closure prerequisite.",
+      "udiv_artifact_prelude_failure": "closed-seeded-manifest-source-closure.art:16273 has no imported transitive_closure definition metadata. The context reports solve_goal: Too deep. The prelude gate prevents UDIV replay.",
+      "udiv_artifact_axioms": "The latest prelude attempt leaves the three axioms unchanged. No imported UDIV theorem passes admission.",
+      "stock_logical_prerequisites": "Separate stock-kernel checks prove the raw-zero induction sequent and the TC characteristic theorem. Both have zero hypotheses and preserve three axioms.",
+      "stock_closure_limit": "The small TC result does not import UDIV or establish the transitive_closure interpretation. The imported closure prerequisite remains unproved.",
+      "type_boundary": "Imported HOL4 FCP words and s2n words remain different types. No interpretation equates them. A register and PC correspondence requires a proof.",
+      "memory_boundary": "The ARM8 state has no event list. An earlier prefix import reaches the w2w-to-FCP memory limit. The current original-bound import reaches 8 GiB.",
+      "claim_boundary": "Imported facts do not extend the pinned arm step relation. Artifact-state, memory-event, ABI, return, and lab_eval connections remain unproved.",
+      "control_boundary": "The native HOL4 source gate rejects the four altered statements or open hypothesis. Imported controls remain blocked by the required import failure.",
+      "route_a": "PR 277 head 5e2c9de8192c93396847692f7626d8d8ecee958c proves the exact UDIV decode in the stock kernel. Its patch does not apply unchanged to the pin.",
+      "route_decision": "The owner must select route A or route B. No model pin, step relation, or claim changes here.",
+      "remaining_obligation": "Loop-none remains unverified because the pinned decoder lacks reachable UDIV. Full artifact admission and imported rejection controls do not pass.",
+      "assessment_evidence": "https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/hol4-arm8-udiv-20261105/result.json"
     }
   ],
   "claims_established_for_admitted_artifacts": [

@@ -16,6 +16,7 @@ For adapter-specific options, use the topic guide and the selected command's `--
 - [Nested validation commands](#nested-validation-commands).
 - [Replay configuration](#replay-configuration).
 - [Machine-readable evidence](#machine-readable-evidence).
+- [Native feedback and score options](#native-feedback-and-score-options).
 
 ## Inspect command help
 
@@ -158,6 +159,30 @@ Check `schema` and the recorded tool versions before you interpret a report.
 The name `report.json` does not identify one universal report format.
 Keep integer values exact when you read or rewrite case data.
 See [integer precision](results.md#integer-precision), [outcomes](results.md#outcomes), and [exit codes](results.md#exit-codes).
+
+## Native feedback and score options
+
+`dataset --case PATH --out DIR` exports an ordinary teacher corpus and a comparison policy per semantic record.
+`--attempt-budget N` defaults to 1. `--feedback-budget N` defaults to 0.
+The comparison policy and input identities appear in `comparison.json`.
+The feedback record stays public. Keep `evaluator/scored.json` and the comparison ledger private.
+
+`native-candidate --case PATH --assembly PATH --out DIR` retains the ordinary single-attempt workflow.
+It checks the case inputs, not an independently held-out set.
+`--comparison DIR` selects one exported semantic-record directory instead of `--case`.
+Add `--feedback` for a feedback-only check.
+Without `--feedback`, the command freezes the final candidate and scores the first and final candidates.
+Supply `--assembly PATH` for both stages.
+
+Each feedback submission consumes an attempt and one feedback call.
+Final submission can reuse the last source. A different final source consumes another attempt.
+The ledger rejects exhausted budgets, changed policies, and another final command.
+`--replay DIR` rechecks a retained intermediate or final bundle without a model call.
+Replay does not authorize another candidate selection against the original scored set.
+
+`--proofs-root PATH` applies to final scoring, not feedback.
+See the [complete feedback scenarios](workflows.md#compare-feedback-with-a-first-attempt) and [report fields](results.md#native-feedback-and-score-reports).
+
 
 ## External compatibility profile
 

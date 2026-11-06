@@ -1,4 +1,5 @@
 //! Teacher corpus records and canonical scalar and bounded-buffer identities.
+pub mod partition;
 use crate::case::Case;
 use crate::engine::NativeProgram;
 use crate::validation::CommonOptions;
@@ -22,6 +23,10 @@ pub struct Options {
     pub optimization: String,
     #[arg(long, default_value_t = 5, value_parser = clap::value_parser!(u64).range(2..))]
     pub eval_modulus: u64,
+    #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=1000))]
+    pub attempt_budget: u32,
+    #[arg(long, default_value_t = 0)]
+    pub feedback_budget: u32,
 }
 
 pub fn digest(bytes: &[u8]) -> String {
@@ -176,6 +181,23 @@ pub fn run(options: Options) -> Result<bool> {
                 checker["teacher_actual"] = json!(actual);
             }
             session.write(&format!("{directory}/checker.json"), &checkers)?;
+            let mut feedback_cases = Vec::new();
+            for checker in &checkers {
+                feedback_cases.push(Case {
+                    schema: case.schema,
+                    seed: serde::Deserialize::deserialize(&checker["seed"])?,
+                    inputs: serde::Deserialize::deserialize(&checker["inputs"])?,
+                    steps: case.steps.clone(),
+                    buffers: serde::Deserialize::deserialize(&checker["buffers"])?,
+                    contract: case.contract.clone(),
+                });
+            }
+            let input_export = partition::Partition::create(
+                feedback_cases,
+                options.attempt_budget,
+                options.feedback_budget,
+            )?;
+            input_export.write(&session.root.join(&directory))?;
             ensure!(
                 agreement,
                 "The teacher result differs from the independent evaluator"
@@ -201,6 +223,10 @@ pub fn run(options: Options) -> Result<bool> {
                 "assembly_format": "Exact finalized code and constants in assembler byte directives",
                 "checker": "checker.json",
                 "checker_sha256": file_digest(&session.root.join(&directory).join("checker.json"))?,
+                "comparison": "comparison.json", "feedback": "feedback.json",
+                "feedback_identity": input_export.partition.feedback_identity,
+                "scored_identity": input_export.partition.scored_identity,
+                "comparison_identity": input_export.partition.identity()?,
                 "native_artifact_sha256": file_digest(&session.root.join(&directory).join("artifact.json"))?,
                 "correctness_oracle": "independent case evaluator"});
             session.write(&format!("{directory}/record.json"), &record)?;

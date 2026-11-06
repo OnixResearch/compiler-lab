@@ -312,7 +312,7 @@ jobs:
           set -euo pipefail
           mkdir -p runs/assembly-setup
           python3 nix/setup-assembly-proof.py --out .tools/assembly-proof-prepared 2>&1 | tee runs/assembly-setup/setup.log
-      - name: Check retained native artifacts and output-read non-admission
+      - name: Check native proofs, memory controls, and disjoint feedback
         run: |
           nix develop --command python3 nix/native-candidate-smoke.py \
             --binary target/debug/compiler-lab \
