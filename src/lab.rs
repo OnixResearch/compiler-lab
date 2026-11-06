@@ -1943,6 +1943,129 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
 
     #[test]
     #[cfg(unix)]
+    fn haskell_baseline_and_optimized_match_the_model() {
+        for case in [c_fixture(), compiler_lab::case::generate(29, 4)] {
+            let root = tempfile::tempdir().unwrap();
+            let config = RunConfig {
+                lane: Lane::Haskell,
+                timeout_ms: 120_000,
+                ..RunConfig::default()
+            };
+            let report = evaluate(&case, &config, root.path(), &mut None).unwrap();
+            let outcomes = report
+                .observations
+                .iter()
+                .map(|observation| (observation.backend.as_str(), observation.outcome))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                outcomes,
+                [("haskell-O0", Outcome::Pass), ("haskell-O2", Outcome::Pass)]
+            );
+            for observation in &report.observations {
+                assert_eq!(observation.values, Some(case.expected()));
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn haskell_malformed_output_and_absent_tool_reject_values() {
+        let root = tempfile::tempdir().unwrap();
+        let compiler = wrapper(
+            root.path(),
+            r#"output=
+previous=
+for argument in "$@"; do
+    if [ "$previous" = "-o" ]; then output="$argument"; fi
+    previous="$argument"
+done
+printf '#include <stdio.h>\nint main(void) { fputs("not a number", stdout); return 0; }\n' > "${output%/*}/bad.c"
+exec cc -std=c11 "${output%/*}/bad.c" -o "$output""#,
+        );
+        let config = RunConfig {
+            lane: Lane::Haskell,
+            haskell_compiler: compiler.clone(),
+            timeout_ms: 120_000,
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert_eq!(report.observations.len(), 1);
+        let observation = &report.observations[0];
+        assert_eq!(observation.backend, "haskell-O0");
+        assert_eq!(observation.phase, "execute");
+        assert_eq!(observation.outcome, Outcome::InvalidOutput);
+        assert!(observation.values.is_none());
+        let absent = root.path().join("absent-ghc");
+        let config = RunConfig {
+            lane: Lane::Haskell,
+            haskell_compiler: absent.to_str().unwrap().to_owned(),
+            ..RunConfig::default()
+        };
+        let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
+        assert_eq!(report.observations.len(), 1);
+        assert_eq!(report.observations[0].phase, "launch");
+        assert_eq!(report.observations[0].outcome, Outcome::Unavailable);
+        assert!(report.observations[0].process.is_none());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn javascript_bigint_output_matches_the_model() {
+        for case in [c_fixture(), compiler_lab::case::generate(37, 4)] {
+            let root = tempfile::tempdir().unwrap();
+            fs::write(
+                root.path().join(Language::Javascript.source_name()),
+                Language::Javascript.source(&case),
+            )
+            .unwrap();
+            let config = RunConfig {
+                timeout_ms: 120_000,
+                ..RunConfig::default()
+            };
+            let observation =
+                source_observation(root.path(), case.output_word_count(), &config, Language::Javascript, false)
+                    .unwrap();
+            assert_eq!(observation.backend, "javascript-node");
+            assert_eq!(observation.outcome, Outcome::Pass);
+            assert_eq!(observation.values, Some(case.expected()));
+            assert!(observation.compile_process.is_none());
+            assert_eq!(observation.phase, "execute");
+        }
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn javascript_malformed_output_and_absent_runtime_reject_values() {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(
+            root.path().join(Language::Javascript.source_name()),
+            "console.log('not a number');\n",
+        )
+        .unwrap();
+        let config = RunConfig {
+            timeout_ms: 120_000,
+            ..RunConfig::default()
+        };
+        let observation =
+            source_observation(root.path(), 1, &config, Language::Javascript, false).unwrap();
+        assert_eq!(observation.phase, "execute");
+        assert_eq!(observation.outcome, Outcome::InvalidOutput);
+        assert!(observation.values.is_none());
+        let absent = root.path().join("absent-node");
+        let config = RunConfig {
+            node: absent.to_str().unwrap().to_owned(),
+            timeout_ms: 120_000,
+            ..RunConfig::default()
+        };
+        let observation =
+            source_observation(root.path(), 1, &config, Language::Javascript, false).unwrap();
+        assert_eq!(observation.phase, "launch");
+        assert_eq!(observation.outcome, Outcome::Unavailable);
+        assert!(observation.process.is_none());
+    }
+
+    #[test]
+    #[cfg(unix)]
     fn swift_and_ocaml_baseline_and_optimized_match_the_model() {
         for (lane, backends) in [
             (Lane::Swift, ["swift-Onone", "swift-O"]),
