@@ -350,6 +350,9 @@ Each slot binds one capsule identity, two fresh kernel runs, and 32 rejected con
 The index records 84 kernel runs and 1344 rejected controls.
 The arithmetic and branch agents kept separate indices. This index adds them unchanged.
 
+The [published matrix archive](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/assembly-route-a-20261106/matrix-manifest.json) retains the reports, command records, and capsule inputs.
+Raw kernel transcripts stay local. The manifest keeps their digests.
+
 Two `shr` rows use separate capsule checks.
 The indexed commands reached the 3600-second shell deadline.
 Those checks reuse the exact retained artifact without case compilation.
