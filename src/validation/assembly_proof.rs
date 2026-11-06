@@ -254,9 +254,13 @@ pub fn check_external(
     max_steps: u64,
     directory: &str,
     contract: Option<&Path>,
+    supplement: Option<&Path>,
 ) -> Result<serde_json::Value> {
     case.validate()?;
     let tools = prepare(proofs_root, session)?;
+    let supplement: Option<admission::Supplement> = supplement
+        .map(|path| read_json(path, 1024 * 1024))
+        .transpose()?;
     let bundle = Bundle {
         schema: 2,
         claim: CLAIM.into(),
@@ -266,7 +270,7 @@ pub fn check_external(
         semantics_sha256: semantics_hash(),
         checker_identity: tools.identity.clone(),
         contract: select_contract(case, contract)?,
-        supplement: None,
+        supplement,
     };
     validate(&bundle)?;
     Ok(serde_json::to_value(check(

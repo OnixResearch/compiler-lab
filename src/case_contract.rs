@@ -33,4 +33,8 @@ pub enum Tactic {
     Conj,
     Induct,
     Cases { term: String },
+    /// Discharge one concrete containment obligation over the model ranges.
+    Contained,
+    /// Discharge every concrete memory-access containment obligation.
+    DischargeMemoryInbounds,
 }

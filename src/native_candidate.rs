@@ -64,6 +64,9 @@ pub struct Options {
     pub proofs_root: Option<PathBuf>,
     #[arg(long, default_value_t = 4096, value_parser = clap::value_parser!(u64).range(1..=1000000))]
     pub max_steps: u64,
+    /// Untrusted, parsed tactic supplement that the external generator proposes.
+    #[arg(long)]
+    pub supplement: Option<PathBuf>,
     /// External generation metadata. No correctness claim is trusted.
     #[arg(long)]
     pub metadata: Option<PathBuf>,
@@ -505,6 +508,7 @@ fn evaluate(session: &mut Session, options: &Options, report: &mut Value) -> Res
             options.max_steps,
             "external-proof",
             None,
+            options.supplement.as_deref(),
         );
         report["timings_ms"]["proof"] = json!(proof_start.elapsed().as_secs_f64() * 1000.0);
         report["proof"] = proof?;

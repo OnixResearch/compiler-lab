@@ -309,6 +309,19 @@ It retains the result without that supplement separately.
 Acceptance still needs two fresh kernels, the unchanged axiom set, and every rejection control.
 Offline replay checks the same evidence and makes no model call.
 
+The declared tactic vocabulary also names `contained` and `discharge_memory_inbounds`.
+They run only the reviewed `CONTAINED_TAC` and `DISCHARGE_CONCRETE_MEMACCESS_INBOUNDS_TAC` scripts.
+An external generator reaches the lane through `native-candidate --supplement FILE`, and through `validate assembly-proof --supplement FILE`.
+The generator stays untrusted. The kernels, the axiom audit, the claim comparison, and the controls form the acceptance boundary.
+
+`runs/issues-supplement-current-20261106` retains a fresh set.
+An external scalar artifact reports four structured remaining goals, each with its stage, case, artifact hash, checker identity, assumptions, and goal term.
+A `machine-final` `contained` proposal does not close those goals.
+The goals require a memory-range change and not another tactic, so they stay unproved.
+The `buffers` case with the same proposal passes with two fresh kernels and all 32 controls.
+The controls reject the extra-axiom, changed-claim, changed-specification, and OCaml-escape proposals.
+Its offline replay passes from the retained supplement without an emitter or model call.
+
 ### Buffer memory claim
 
 Buffered calls add separate input and output pointers in X2 and X3.

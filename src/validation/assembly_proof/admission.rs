@@ -185,6 +185,8 @@ pub(super) fn sequence(proof: &[Tactic]) -> String {
             Tactic::WordArithmetic => "WORD_ARITH_TAC".into(),
             Tactic::Arithmetic => "ARITH_TAC".into(),
             Tactic::AsmArithmetic => "ASM_ARITH_TAC".into(),
+            Tactic::Contained => "CONTAINED_TAC".into(),
+            Tactic::DischargeMemoryInbounds => "DISCHARGE_CONCRETE_MEMACCESS_INBOUNDS_TAC".into(),
             Tactic::Reduce => {
                 "(CONV_TAC (WORD_REDUCE_CONV THENC NUM_REDUCE_CONV) THEN REWRITE_TAC[])".into()
             }
@@ -234,6 +236,27 @@ mod tests {
             assert!(term(text).is_err());
         }
         assert!(term("\\x y r:int64. bit 0 r <=> ~(bit 0 x <=> bit 0 y)").is_ok());
+    }
+
+    #[test]
+    fn containment_tactics_are_the_only_memory_vocabulary() {
+        for (name, expected) in [
+            (
+                serde_json::json!({"tactic": "contained"}),
+                "CONTAINED_TAC",
+            ),
+            (
+                serde_json::json!({"tactic": "discharge_memory_inbounds"}),
+                "DISCHARGE_CONCRETE_MEMACCESS_INBOUNDS_TAC",
+            ),
+        ] {
+            let tactic: Tactic = serde_json::from_value(name).unwrap();
+            assert_eq!(sequence(&[tactic]), expected);
+        }
+        for tactic in ["contained", "contained_tac", "discharge_memory_inbounds_tac"] {
+            let parsed = serde_json::from_value::<Tactic>(serde_json::json!({"tactic": tactic}));
+            assert_eq!(parsed.is_ok(), tactic == "contained", "{tactic}");
+        }
     }
 
     #[test]

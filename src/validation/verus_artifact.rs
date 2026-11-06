@@ -151,6 +151,7 @@ fn capture(session: &mut Session, options: &Options) -> Result<Value> {
         options.max_steps,
         "hol",
         contract.as_deref(),
+        None,
     )?;
     session.write("hol-result.json", &hol)?;
     ensure!(
@@ -196,6 +197,7 @@ fn capture(session: &mut Session, options: &Options) -> Result<Value> {
         wrong_artifact,
         options.max_steps,
         "controls/different-source/hol",
+        None,
         None,
     )?;
     let wrong_bytes_rejected = hol_rejected(&wrong_hol);
