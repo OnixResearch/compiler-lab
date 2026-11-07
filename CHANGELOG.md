@@ -5,6 +5,7 @@
 - Prove a concrete buffer witness for the alignment and disjointness premises.
 - Reject a contradictory buffer witness and a claim that is one byte short.
 - Record the spacewasm interpreter lane and its fresh campaign evidence.
+- Record the Aeneas Rust-to-Lean stage and its fresh pipeline evidence.
 
 - Define C and C++ wrapping arithmetic, masked shifts, signed ordering, and arithmetic right shift with portable unsigned helpers.
 - Add C++, Zig 0.14, Go, Java, OCaml, Haskell, and JavaScript comparison lanes with retained sources and tool selections.

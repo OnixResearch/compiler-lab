@@ -452,6 +452,20 @@ The [HOL license](https://github.com/jrh13/hol-light/blob/d30e8239887b2348a063f8
 The [s2n license](https://github.com/awslabs/s2n-bignum/blob/5e2c9de8192c93396847692f7626d8d8ecee958c/LICENSE) offers `Apache-2.0 OR ISC OR MIT-0`.
 Archives retain upstream notices and licenses.
 
+## Aeneas Rust to Lean stage
+
+`validate pipeline --aeneas PATH` translates the same Charon LLBC that Eurydice consumes into Lean with Aeneas.
+It then evaluates the translated `compiler_lab_probe` on every case input in two ways.
+The `aeneas-lean-eval` backend uses Lean's evaluator.
+The `aeneas-lean-kernel` backend proves a kernel-checked equality with the case expectation for each input.
+Reports record the Aeneas version and BLAKE3, the Lean and Lake BLAKE3 values, the generated Lean hash, and the extraction stages.
+An extraction failure reports `unsupported` and stays separate from a value mismatch.
+Fresh evidence is in `runs/issues-aeneas-current-20261106`.
+The seeded case passes with `aeneas ab34bd2` and Lean 4.35.0, and every input matches the case expectation on both backends, the rustc build, and the two Eurydice C builds.
+The deliberately wrong kernel expectation is rejected, so the kernel observation is live.
+`runs/issues-aeneas-missing-current-20261106` shows that an absent Aeneas binary reports `unavailable`, while the rustc and Eurydice observations still match.
+Agreement on concrete inputs is not a proof that the translation is correct.
+
 ## Wasm interpreter lane
 
 The Wasm lane selects three engines: the Wasmtime `cranelift` and `winch` code generators and the spacewasm interpreter.
