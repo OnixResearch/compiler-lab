@@ -254,6 +254,35 @@ It disables one Verilator lexer rewrite that fails on Darwin 26 hosts.
 `verilog_mixed_signed_ternary_mutation_produces_a_mismatch` shows that an emitter that mixes `>>>` inside an unsigned ternary context produces different words.
 Malformed output reports `invalid_output`, an elaborator failure reports `compiler_failure`, a simulation failure reports `execution_failure`, and a deadline reports `timeout`.
 
+## Datalog differential lane
+
+```sh
+./target/debug/compiler-lab run \
+  --lane datalog --cases 3 --size 4 --seed 54 \
+  --timeout-ms 900000 --out runs/datalog
+```
+
+The lane writes one stratified program `case.dl`.
+Every operation is an unsigned functor expression, so the engine evaluates the same bits as the model.
+Signed comparison flips the sign bit, and an arithmetic right shift fills the high bits with two explicit rules.
+Each loop becomes a recursive relation over `j`, and each switch becomes one rule per label plus a default rule.
+The result relation is an unordered set of tuples, so the lane reads `result.csv` itself.
+It needs exactly one tuple for every in-range key and no tuple outside the range.
+Duplicate, missing, extra, or malformed tuples report `invalid_output`.
+
+Two modes run the same program.
+`datalog-souffle-interpreter` evaluates with `souffle -D`.
+`datalog-souffle-compiled` builds a native executable with `souffle -o`, then runs it.
+The report keeps the Souffle version and word size, and the C++ compiler that the verbose build shows.
+A domain probe writes `18446744073709551615` and reads it back before any case runs.
+A 32-bit engine reports `unavailable`, because it cannot hold a model word.
+Use `--souffle` to select the engine path.
+A missing engine reports `unavailable`, a parse failure reports `execution_failure`, a failed build reports `compiler_failure`, and a deadline reports `timeout`.
+
+The [pinned tool file](../nix/souffle.nix) turns on `SOUFFLE_DOMAIN_64BIT`, and the stock nixpkgs build keeps it off.
+`cargo test --locked --test source_languages -- --ignored datalog_preserves_integer_branch_and_loop_boundaries` covers every operation, the shift boundaries, the switch shapes, and the buffer cases in both modes.
+
+
 The source-language boundary suite covers every operation, all masked shift counts, branch signedness, zero loops, maximum loops, and seeded compositions.
 Run it with `cargo test --locked --test source_languages -- --ignored` in the pinned shell.
 

@@ -4,6 +4,7 @@ pub mod case_contract;
 pub mod codegen;
 pub mod coverage_map;
 pub mod coverage_runtime;
+pub mod datalog;
 pub mod dataset;
 pub mod engine;
 pub mod evaluator;

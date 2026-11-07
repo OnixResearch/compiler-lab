@@ -12,6 +12,7 @@
 - Record the multiway switch shape corpus and its lane coverage.
 - Record the jump-table refusal and admission-control evidence.
 - Add the Verilog differential lane with Icarus and Verilator backends.
+- Add the Datalog lane on Souffle with an interpreted and a compiled mode, and refuse a 32-bit engine.
 
 - Define C and C++ wrapping arithmetic, masked shifts, signed ordering, and arithmetic right shift with portable unsigned helpers.
 - Add C++, Zig 0.14, Go, Java, OCaml, Haskell, and JavaScript comparison lanes with retained sources and tool selections.

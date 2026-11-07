@@ -276,6 +276,9 @@ struct RunOptions {
     /// Select the Verilator translator for the Verilog lane.
     #[arg(long, default_value = "verilator")]
     verilator: String,
+    /// Select the Souffle engine for the Datalog lane.
+    #[arg(long, default_value = "souffle")]
+    souffle: String,
     #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
     timeout_ms: u64,
 }
@@ -465,6 +468,7 @@ fn execute(cli: Cli) -> Result<bool> {
                 iverilog: options.iverilog,
                 vvp: options.vvp,
                 verilator: options.verilator,
+                souffle: options.souffle,
                 timeout_ms: options.timeout_ms,
             };
             let out = out.unwrap_or_else(|| lab::default_output("run"));

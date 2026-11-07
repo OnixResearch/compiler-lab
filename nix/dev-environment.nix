@@ -34,6 +34,7 @@ in
     (import ./bend.nix { inherit pkgs; })
     (import ./verilog.nix { inherit pkgs; }).iverilog
     (import ./verilog.nix { inherit pkgs; }).verilator
+    (import ./souffle.nix { inherit pkgs; }).souffle
   ]
   # <!-- ste-disable-next-line semicolon -->
   ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.tinycc ];

@@ -21,6 +21,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+mod datalog;
 mod extraction;
 mod lean;
 mod verilog;
@@ -45,6 +46,7 @@ pub enum Lane {
     Fstar,
     Lean,
     Verilog,
+    Datalog,
     Both,
     Native,
     Wasm,
@@ -123,6 +125,10 @@ impl Lane {
     pub(crate) fn includes_verilog(self) -> bool {
         matches!(self, Self::Verilog | Self::All)
     }
+
+    pub(crate) fn includes_datalog(self) -> bool {
+        matches!(self, Self::Datalog | Self::All)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -179,6 +185,8 @@ pub struct RunConfig {
     pub vvp: String,
     #[serde(default = "default_verilator")]
     pub verilator: String,
+    #[serde(default = "default_souffle")]
+    pub souffle: String,
     pub toolchain: String,
     pub timeout_ms: u64,
 }
@@ -189,6 +197,10 @@ fn default_c_compiler() -> String {
 
 fn default_cpp_compiler() -> String {
     "c++".to_owned()
+}
+
+fn default_souffle() -> String {
+    "souffle".to_owned()
 }
 
 fn default_iverilog() -> String {
@@ -297,6 +309,7 @@ impl Default for RunConfig {
             iverilog: default_iverilog(),
             vvp: default_vvp(),
             verilator: default_verilator(),
+            souffle: default_souffle(),
             toolchain: "1.99.0".to_owned(),
             timeout_ms: 10_000,
         }
@@ -1342,6 +1355,9 @@ pub(crate) fn evaluate(
     if config.lane.includes_verilog() {
         observations.extend(verilog::run(case, config, work, &expected)?);
     }
+    if config.lane.includes_datalog() {
+        observations.extend(datalog::run(case, config, work, &expected)?);
+    }
     if config.lane.includes_wasm() {
         let bytes = wasm::encode(case)?;
         let module_path = work.join("case.wasm");
@@ -1591,6 +1607,17 @@ fn tool_identities(config: &RunConfig) -> BTreeMap<String, serde_json::Value> {
             ("vvp", &config.vvp, &["-V"][..]),
             ("verilator", &config.verilator, &["--version"][..]),
             ("verilog-cxx", &config.cpp_compiler, &["--version"][..]),
+        ] {
+            tools.insert(
+                name.to_owned(),
+                compiler_lab::source_backend::tool_identity(program, arguments, timeout),
+            );
+        }
+    }
+    if config.lane.includes_datalog() {
+        for (name, program, arguments) in [
+            ("souffle", &config.souffle, &["--version"][..]),
+            ("datalog-cxx", &config.cpp_compiler, &["--version"][..]),
         ] {
             tools.insert(
                 name.to_owned(),

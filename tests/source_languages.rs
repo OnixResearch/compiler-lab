@@ -411,6 +411,97 @@ fn verilog_mixed_signed_ternary_mutation_produces_a_mismatch() {
 }
 
 #[test]
+#[ignore = "Needs a 64-bit Souffle on PATH"]
+fn datalog_preserves_integer_branch_and_loop_boundaries() {
+    let directory = tempfile::tempdir().unwrap();
+    let program = directory.path().join(compiler_lab::datalog::PROGRAM_FILE);
+    let souffle = std::env::var("SOUFFLE").unwrap_or_else(|_| "souffle".to_owned());
+    for case in boundary_cases() {
+        fs::write(&program, compiler_lab::datalog::source(&case)).unwrap();
+        let expected = case.expected();
+        let stride = case.output_stride();
+        let read = |output: &std::path::Path| -> Vec<u64> {
+            let text = fs::read_to_string(output.join("result.csv")).unwrap();
+            let mut rows = vec![None; expected.len()];
+            for line in text.lines().filter(|line| !line.trim().is_empty()) {
+                let fields: Vec<_> = line.split('\t').collect();
+                assert_eq!(fields.len(), 3, "seed {}: {line}", case.seed);
+                let i: u64 = fields[0].trim().parse().unwrap();
+                let w: u64 = fields[1].trim().parse().unwrap();
+                let v: u64 = fields[2].trim().parse().unwrap();
+                assert!(i < case.inputs.len() as u64 && w < stride as u64);
+                let slot = &mut rows[(i as usize) * stride + (w as usize)];
+                assert!(slot.is_none(), "seed {}: duplicate tuple", case.seed);
+                *slot = Some(v);
+            }
+            rows.into_iter()
+                .map(|value| value.unwrap_or_else(|| panic!("seed {}: missing tuple", case.seed)))
+                .collect()
+        };
+
+        fs::create_dir_all(directory.path().join("interpreted")).unwrap();
+        fs::create_dir_all(directory.path().join("compiled")).unwrap();
+        let interpretation = run_command(
+            std::process::Command::new(&souffle)
+                .current_dir(directory.path())
+                .args(["-D", "interpreted"])
+                .arg(&program),
+            Duration::from_secs(600),
+        )
+        .unwrap();
+        assert_eq!(
+            interpretation.status,
+            ProcessStatus::Success,
+            "interpreted seed {}: {}",
+            case.seed,
+            interpretation.stderr
+        );
+        assert_eq!(
+            read(&directory.path().join("interpreted")),
+            expected,
+            "interpreted seed {}",
+            case.seed
+        );
+
+        let synthesis = run_command(
+            std::process::Command::new(&souffle)
+                .current_dir(directory.path())
+                .args(["-o", "program"])
+                .arg(&program),
+            Duration::from_secs(600),
+        )
+        .unwrap();
+        assert_eq!(
+            synthesis.status,
+            ProcessStatus::Success,
+            "compiled seed {}: {}",
+            case.seed,
+            synthesis.stderr
+        );
+        let execution = run_command(
+            std::process::Command::new(directory.path().join("program"))
+                .current_dir(directory.path())
+                .args(["-D", "compiled"]),
+            Duration::from_secs(600),
+        )
+        .unwrap();
+        assert_eq!(
+            execution.status,
+            ProcessStatus::Success,
+            "compiled seed {}: {}",
+            case.seed,
+            execution.stderr
+        );
+        assert_eq!(
+            read(&directory.path().join("compiled")),
+            expected,
+            "compiled seed {}",
+            case.seed
+        );
+    }
+}
+
+#[test]
 #[ignore = "Needs swiftc on PATH"]
 fn swift_preserves_integer_branch_and_loop_boundaries() {
     check_language(Language::Swift, "swiftc", "");
