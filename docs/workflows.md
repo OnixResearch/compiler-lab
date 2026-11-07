@@ -162,7 +162,7 @@ Compiler benchmarks still select only Cranelift and Winch.
 
 ## Lean kernel and compiler comparison
 
-The optional `lean` lane uses Lean 4.33 without changes to the statement-audit or repair toolchains.
+The optional `lean` lane uses Lean 4.33.1 without changes to the statement-audit or repair toolchains.
 Select `--lean-compiler`, `--lake`, `--leanc`, and `--c-compiler` for explicit executable paths.
 The source uses `UInt64`, masked shifts, explicit signed helpers, and structurally bounded loops.
 
@@ -174,7 +174,9 @@ The source uses `UInt64`, masked shifts, explicit signed helpers, and structural
 
 The lane separates `lean-kernel`, `lean-interp`, `lean-native-O0`, and `lean-native-O2`.
 Kernel checks use ordinary proof reduction, not `native_decide`.
-Official replay and Nanoda must accept the declarations and reject the invalid Arena control.
+Official replay and Nanoda must accept the declarations and reject each required invalid control.
+The invalid controls include the Arena test and the published bug-hunt proofs for lean4 PR 14576, PR 14613, PR 14616, PR 14806, and PR 14807.
+Nanoda accepted the PR 14807 bogus proof on Lean 4.33.0, so a gate of the official kernel plus Nanoda alone cannot accept that proof on that pin.
 
 Each execution compares with both the kernel values and the independent model.
 Mismatch evidence names the stage, scalar input index, output word index, and both values.

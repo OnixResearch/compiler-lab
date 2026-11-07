@@ -13,7 +13,7 @@ See [validation](validation.md) for compiler protocols, lifecycle controls, and 
 
 `ecosystem` drives external runners and encodes no proofs.
 `verdicts` runs Vermilion `scripts/run_differential.py` for Verus and Lean comparisons and records runner identity and exit code.
-The Lean lane needs Lean `4.33.0`, Lake, and built Vermilion.
+The Lean lane needs Lean `4.33.1`, Lake, and built Vermilion.
 Its pinned Mathlib cache uses about 8 GiB.
 
 This setup targets Apple Silicon macOS.
@@ -27,8 +27,8 @@ curl -fL -o elan.tar.gz \
   https://github.com/leanprover/elan/releases/latest/download/elan-aarch64-apple-darwin.tar.gz
 tar -xzf elan.tar.gz -C "$HOME/.elan/bin"
 "$HOME/.elan/bin/elan-init" -y
-"$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.0
-"$HOME/.elan/bin/elan" default leanprover/lean4:v4.33.0
+"$HOME/.elan/bin/elan" toolchain install leanprover/lean4:v4.33.1
+"$HOME/.elan/bin/elan" default leanprover/lean4:v4.33.1
 git clone https://github.com/ilyasergey/vermilion.git
 (cd vermilion && PATH="$HOME/.elan/bin:$HOME/.cargo/bin:$PATH" ./scripts/build.sh)
 export PATH="$HOME/.elan/bin:$HOME/.cargo/bin:$PATH"

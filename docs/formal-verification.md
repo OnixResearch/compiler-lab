@@ -678,7 +678,29 @@ Relevant input or loaded-artifact changes invalidate the result.
 The [pilot guide](../tests/fixtures/statement-audit/guide.json) supplies input schemas, reviews, continuation commands, licenses, and historical receipts.
 Use fresh output to assess the current checker.
 
-The Lean kernel, pinned auditor, Mathlib, isolated build, and trusted formal references remain trusted.
+Two independent Lean checkers, the official export replay and Nanoda, must accept each Lean result that compiler-lab marks as accepted.
+The checkers, the pinned auditor, Mathlib, the isolated build, and trusted formal references remain trusted.
+No single Lean kernel is a trusted component on its own.
+The gate exports each accepted closure and replays it with both checkers, and each checker records its identity, verdict, time, and peak memory.
+A positive verdict from both checkers is necessary for acceptance.
+Checker disagreement sets `checker-disagreement` and blocks acceptance, separately from `proof-failure`.
+Every run must also reject the same invalid controls with both checkers, so a checker that accepts a bogus proof cannot pass.
+The invalid controls cover the Arena test and the published bug-hunt proofs for lean4 PR 14576, PR 14613, PR 14616, PR 14806, and PR 14807.
+Fresh evidence is in `runs/issues-46-statement-current-20261106` for a statement-audit fixture and `runs/issues-46-repair-current-20261106` for a repair corpus case.
+Both closures and the repair proof are accepted by the official export replay and by Nanoda, with no disagreement, and both checkers reject every required invalid control.
+
+Each lane records its pinned Lean toolchain and the kernel soundness fixes that the pin lacks:
+
+| Lane | Pin | Missing fixes |
+|---|---|---|
+| statement-audit | `v4.30.0-rc1` | PR 14576, PR 14577, and all of v4.33.0 and v4.33.1 |
+| RISC-V current proofs | `v4.29.0` | PR 14576, PR 14577, and all of v4.33.0 and v4.33.1 |
+| Vermilion repair | `v4.33.0` | PR 14807, PR 14843, PR 14806, and the v4.33.1 GMP and runtime fixes |
+| Lean comparison lane | `v4.33.1` | None of these |
+| Aeneas | `v4.35.0` | None of these |
+
+SemantEq and Sail keep `v4.30.0-rc1` and `v4.29.0` because their pinned libraries need those toolchains.
+The Vermilion checkout pins `v4.33.0`, so repair evidence is marked as below `v4.33.1`.
 Equivalence proves neither natural-language intent, source execution, machine code, termination, ABI preservation, nor memory safety.
 SemantEq, Lean, and Mathlib retain Apache-2.0 notices.
 
