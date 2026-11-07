@@ -279,6 +279,15 @@ struct RunOptions {
     /// Select the Souffle engine for the Datalog lane.
     #[arg(long, default_value = "souffle")]
     souffle: String,
+    /// Select SWI-Prolog for the Prolog lane.
+    #[arg(long, default_value = "swipl")]
+    swipl: String,
+    /// Select Scryer Prolog for the Prolog lane.
+    #[arg(long, default_value = "scryer-prolog")]
+    scryer: String,
+    /// Select Trealla Prolog for the Prolog lane.
+    #[arg(long, default_value = "tpl")]
+    tpl: String,
     #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
     timeout_ms: u64,
 }
@@ -469,6 +478,9 @@ fn execute(cli: Cli) -> Result<bool> {
                 vvp: options.vvp,
                 verilator: options.verilator,
                 souffle: options.souffle,
+                swipl: options.swipl,
+                scryer: options.scryer,
+                tpl: options.tpl,
                 timeout_ms: options.timeout_ms,
             };
             let out = out.unwrap_or_else(|| lab::default_output("run"));

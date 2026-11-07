@@ -502,6 +502,61 @@ fn datalog_preserves_integer_branch_and_loop_boundaries() {
 }
 
 #[test]
+#[ignore = "Needs SWI-Prolog, Scryer Prolog and Trealla on PATH"]
+fn prolog_preserves_integer_branch_and_loop_boundaries() {
+    let directory = tempfile::tempdir().unwrap();
+    let program = directory.path().join(compiler_lab::prolog::PROGRAM_FILE);
+    let swipl = std::env::var("SWIPL").unwrap_or_else(|_| "swipl".to_owned());
+    let scryer = std::env::var("SCRYER").unwrap_or_else(|_| "scryer-prolog".to_owned());
+    let tpl = std::env::var("TPL").unwrap_or_else(|_| "tpl".to_owned());
+    let engines = ["prolog-swi", "prolog-swi-O", "prolog-scryer", "prolog-trealla"];
+    for case in boundary_cases() {
+        fs::write(&program, compiler_lab::prolog::source(&case)).unwrap();
+        let expected = case.expected();
+        for backend in engines {
+            let mut command = match backend {
+                "prolog-scryer" => std::process::Command::new(&scryer),
+                "prolog-trealla" => std::process::Command::new(&tpl),
+                _ => std::process::Command::new(&swipl),
+            };
+            command.current_dir(directory.path());
+            match backend {
+                "prolog-swi" => {
+                    command.args(["-q", "-g", "main", "-t", "halt"]);
+                }
+                "prolog-swi-O" => {
+                    command.args(["-q", "-O", "-g", "main", "-t", "halt"]);
+                }
+                "prolog-scryer" => {
+                    command.args(["-f", "-g", "main,halt"]);
+                }
+                _ => {
+                    command.args(["-q", "-g", "main"]);
+                }
+            }
+            command.arg(&program);
+            let execution = run_command(&mut command, Duration::from_secs(120)).unwrap();
+            assert_eq!(
+                execution.status,
+                ProcessStatus::Success,
+                "{backend} seed {}: {}",
+                case.seed,
+                execution.stderr
+            );
+            let text: String = execution
+                .stdout
+                .lines()
+                .filter(|line| !line.trim_start().starts_with('%'))
+                .collect::<Vec<_>>()
+                .join("\n");
+            let actual =
+                compiler_lab::source_backend::parse_values(&text, expected.len()).unwrap();
+            assert_eq!(actual, expected, "{backend} seed {}", case.seed);
+        }
+    }
+}
+
+#[test]
 #[ignore = "Needs swiftc on PATH"]
 fn swift_preserves_integer_branch_and_loop_boundaries() {
     check_language(Language::Swift, "swiftc", "");

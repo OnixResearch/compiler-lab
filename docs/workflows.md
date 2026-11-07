@@ -283,6 +283,36 @@ The [pinned tool file](../nix/souffle.nix) turns on `SOUFFLE_DOMAIN_64BIT`, and 
 `cargo test --locked --test source_languages -- --ignored datalog_preserves_integer_branch_and_loop_boundaries` covers every operation, the shift boundaries, the switch shapes, and the buffer cases in both modes.
 
 
+## Prolog differential lane
+
+```sh
+./target/debug/compiler-lab run \
+  --lane prolog --cases 12 --size 6 --seed 55 \
+  --timeout-ms 600000 --out runs/prolog
+```
+
+The lane writes one program `case.pl`.
+Each operation uses an arithmetic functor.
+`xor(A, B)` stands in for the operator `xor`, because Scryer and Trealla have no such operator.
+Each loop is a tail-recursive predicate, and each switch is one clause of guarded `=:=` arms.
+A shift count and its complement stay in named variables.
+Head literals are not used as switch keys, because Scryer does not match a large head integer.
+A store list keeps one `Index-Word` pair per write, and a reader keeps the last write for each output index.
+The final word and every stored word print one per line.
+
+Four engine modes run the same program.
+`prolog-swi` runs `swipl -q`.
+`prolog-swi-O` adds the `-O` optimisation.
+`prolog-scryer` runs `scryer-prolog -f`.
+`prolog-trealla` runs `tpl -q`.
+The report keeps the version of every engine.
+Scryer prints a singleton warning on standard output, so the reader drops comment lines that start with `%`.
+A missing engine reports `unavailable`, a failing goal or exception reports `execution_failure`, bad text reports `invalid_output`, and a deadline reports `timeout`.
+Use `--swipl`, `--scryer` and `--tpl` to select the engine paths.
+
+The [pinned tool set](../nix/prolog.nix) adds all three engines.
+`cargo test --locked --test source_languages -- --ignored prolog_preserves_integer_branch_and_loop_boundaries` covers every operation, the shift boundaries, the switch shapes, and the buffer cases on all four modes.
+
 The source-language boundary suite covers every operation, all masked shift counts, branch signedness, zero loops, maximum loops, and seeded compositions.
 Run it with `cargo test --locked --test source_languages -- --ignored` in the pinned shell.
 

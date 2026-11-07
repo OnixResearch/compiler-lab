@@ -23,6 +23,7 @@ use std::{
 
 mod datalog;
 mod extraction;
+mod prolog;
 mod lean;
 mod verilog;
 
@@ -47,6 +48,7 @@ pub enum Lane {
     Lean,
     Verilog,
     Datalog,
+    Prolog,
     Both,
     Native,
     Wasm,
@@ -129,6 +131,10 @@ impl Lane {
     pub(crate) fn includes_datalog(self) -> bool {
         matches!(self, Self::Datalog | Self::All)
     }
+
+    pub(crate) fn includes_prolog(self) -> bool {
+        matches!(self, Self::Prolog | Self::All)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -187,6 +193,12 @@ pub struct RunConfig {
     pub verilator: String,
     #[serde(default = "default_souffle")]
     pub souffle: String,
+    #[serde(default = "default_swipl")]
+    pub swipl: String,
+    #[serde(default = "default_scryer")]
+    pub scryer: String,
+    #[serde(default = "default_tpl")]
+    pub tpl: String,
     pub toolchain: String,
     pub timeout_ms: u64,
 }
@@ -197,6 +209,18 @@ fn default_c_compiler() -> String {
 
 fn default_cpp_compiler() -> String {
     "c++".to_owned()
+}
+
+fn default_swipl() -> String {
+    "swipl".to_owned()
+}
+
+fn default_scryer() -> String {
+    "scryer-prolog".to_owned()
+}
+
+fn default_tpl() -> String {
+    "tpl".to_owned()
 }
 
 fn default_souffle() -> String {
@@ -310,6 +334,9 @@ impl Default for RunConfig {
             vvp: default_vvp(),
             verilator: default_verilator(),
             souffle: default_souffle(),
+            swipl: default_swipl(),
+            scryer: default_scryer(),
+            tpl: default_tpl(),
             toolchain: "1.99.0".to_owned(),
             timeout_ms: 10_000,
         }
@@ -1358,6 +1385,9 @@ pub(crate) fn evaluate(
     if config.lane.includes_datalog() {
         observations.extend(datalog::run(case, config, work, &expected)?);
     }
+    if config.lane.includes_prolog() {
+        observations.extend(prolog::run(case, config, work, &expected)?);
+    }
     if config.lane.includes_wasm() {
         let bytes = wasm::encode(case)?;
         let module_path = work.join("case.wasm");
@@ -1622,6 +1652,18 @@ fn tool_identities(config: &RunConfig) -> BTreeMap<String, serde_json::Value> {
             tools.insert(
                 name.to_owned(),
                 compiler_lab::source_backend::tool_identity(program, arguments, timeout),
+            );
+        }
+    }
+    if config.lane.includes_prolog() {
+        for (name, program) in [
+            ("swipl", &config.swipl),
+            ("scryer-prolog", &config.scryer),
+            ("tpl", &config.tpl),
+        ] {
+            tools.insert(
+                name.to_owned(),
+                compiler_lab::source_backend::tool_identity(program, &["--version"], timeout),
             );
         }
     }

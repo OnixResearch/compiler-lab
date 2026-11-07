@@ -35,6 +35,9 @@ in
     (import ./verilog.nix { inherit pkgs; }).iverilog
     (import ./verilog.nix { inherit pkgs; }).verilator
     (import ./souffle.nix { inherit pkgs; }).souffle
+    (import ./prolog.nix { inherit pkgs; }).swipl
+    (import ./prolog.nix { inherit pkgs; }).scryer
+    (import ./prolog.nix { inherit pkgs; }).trealla
   ]
   # <!-- ste-disable-next-line semicolon -->
   ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.tinycc ];

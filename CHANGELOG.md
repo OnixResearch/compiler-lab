@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add the Prolog differential lane with SWI-Prolog, Scryer Prolog and Trealla over one generated program.
+
 - Prove a concrete buffer witness for the alignment and disjointness premises.
 - Reject a contradictory buffer witness and a claim that is one byte short.
 - Record the spacewasm interpreter lane and its fresh campaign evidence.
