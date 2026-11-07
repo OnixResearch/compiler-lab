@@ -7,7 +7,8 @@ import pathlib
 import shutil
 import subprocess
 
-def memory_bound_control(root, role, prototype, proofs_root, template):
+def memory_bound_control(root, role, prototype, proofs_root, template, access_bytes=8,
+                        access_address=12296):
     artifact = json.loads((root / "native-artifact.json").read_text())
     bundle = json.loads((prototype / "bundle.json").read_text())
     prototype_identity = json.loads((prototype / "proof-identity.json").read_text())["identity"]
@@ -36,7 +37,8 @@ def memory_bound_control(root, role, prototype, proofs_root, template):
     suffix = template.read_text()
     for marker, value in {
         "@@ADDRESS@@": str(artifact["code_address"]), "@@SIZE@@": str(len(data)),
-        "@@WRITE@@": str(role == "write").lower(), "@@ROLE@@": role,
+        "@@WRITE@@": str(role in ("write", "byte-write")).lower(), "@@ROLE@@": role,
+        "@@ACCESS_BYTES@@": str(access_bytes), "@@ACCESS_ADDRESS@@": str(access_address),
     }.items():
         suffix = suffix.replace(marker, value)
     identity = hashlib.sha256((prefix + suffix).encode()).hexdigest()
@@ -69,7 +71,8 @@ def memory_bound_control(root, role, prototype, proofs_root, template):
         "semantics_sha256": hashlib.sha256((destination / "lab_eval.ml").read_bytes()).hexdigest(),
         "prototype_identity": prototype_identity, "proof_identity": identity,
         "checker_identity": bundle["checker_identity"],
-        "access_output_bytes": 8, "execution_output_bytes": 16 if role == "write" else 8,
+        "access_output_bytes": access_bytes,
+        "execution_output_bytes": 16 if role in ("write", "byte-write") else 8,
         "scope": "All scalar arguments for the fixed buffer state and witness addresses",
         "claim": "The exact artifact returns correct values but violates the original access bound",
     }
@@ -88,6 +91,9 @@ def main():
     parser.add_argument("--isolation", choices=["darwin", "apple-container"], default="darwin")
     parser.add_argument("--assembler", default="clang")
     parser.add_argument("--image", default="probe:x")
+    parser.add_argument("--memory-controls-only", action="store_true")
+    parser.add_argument("--prototype", type=pathlib.Path)
+    parser.add_argument("--memory-roles", default="read,write,byte-write")
     args = parser.parse_args()
     root = args.out.resolve()
     root.mkdir(parents=True, exist_ok=False)
@@ -117,6 +123,29 @@ def main():
         return ["--case", str(fixtures / f"{case}.json"), "--assembly", str(fixtures / f"{assembly}.s")]
 
     proof_args = ["--proofs-root", str(args.proofs_root.resolve())] if args.proofs_root else []
+    if args.memory_controls_only:
+        proof_fixtures = pathlib.Path(__file__).resolve().parents[1] / "src/validation/assembly_proof"
+        prototype = args.prototype.resolve()
+        for role, assembly, access_bytes, access_address in [
+            ("read", "read-outside-input", 8, 12296),
+            ("write", "write-outside-output", 8, 12296),
+            ("byte-write", "write-byte-outside-output", 8, 12289),
+        ]:
+            if role not in args.memory_roles.split(","):
+                continue
+            name = f"buffers-outside-{role}"
+            invoke(name, "crash", ["--case", str(proof_fixtures / "buffers.json"),
+                                  "--assembly", str(proof_fixtures / f"memory-controls/{assembly}.s")])
+            control = memory_bound_control(root / name, role, prototype,
+                                           args.proofs_root.resolve(),
+                                           proof_fixtures / "memory-controls/counterexample.ml",
+                                           access_bytes, access_address)
+            results.append({"name": f"memory-bound-{role}", **control})
+        (root / "smoke-results.json").write_text(
+            json.dumps({"schema": 1, "results": results, "fresh_proof_exercised": True}, indent=2) + "\n")
+        print(json.dumps([{"name": item["name"], "rejected": item.get("rejected", item.get("outcome"))}
+                          for item in results]))
+        return
     scalar = invoke("scalar", "pass", candidate("scalar", "scalar") + proof_args,
                     timeout_ms=1800000 if proof_args else 30000)
     if proof_args:
@@ -136,13 +165,20 @@ def main():
         if read_proof.get("outcome") != "unverified" or read_proof.get("kernel_runs", 0) < 1:
             raise RuntimeError("The output-buffer read lacks an evaluated non-proof result")
         prototype = root / "buffers-output-read/external-proof"
-        for role, assembly in [("read", "read-outside-input"), ("write", "write-outside-output")]:
+        for role, assembly, access_bytes, access_address in [
+            ("read", "read-outside-input", 8, 12296),
+            ("write", "write-outside-output", 8, 12296),
+            ("byte-write", "write-byte-outside-output", 8, 12289),
+        ]:
+            if role not in args.memory_roles.split(","):
+                continue
             name = f"buffers-outside-{role}"
             invoke(name, "crash", ["--case", str(proof_fixtures / "buffers.json"),
                                   "--assembly", str(proof_fixtures / f"memory-controls/{assembly}.s")])
             control = memory_bound_control(root / name, role, prototype,
                                            args.proofs_root.resolve(),
-                                           proof_fixtures / "memory-controls/counterexample.ml")
+                                           proof_fixtures / "memory-controls/counterexample.ml",
+                                           access_bytes, access_address)
             results.append({"name": f"memory-bound-{role}", **control})
     invoke("branch", "pass", candidate("branch", "branch"))
     invoke("loop", "pass", candidate("loop", "loop"))

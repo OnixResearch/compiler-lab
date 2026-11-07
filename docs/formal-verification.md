@@ -141,6 +141,22 @@ Kani's four-instruction and four-iteration bounds do not apply.
 
 The theorem quantifies over every initial model state under these retained call preconditions.
 
+### Buffer witness and memory controls
+
+A buffered certificate proves the address premises at one concrete layout as a separate witness.
+The witness fixes the code address, the stack pointer, both buffer addresses, and their lengths.
+It proves the alignment of both buffers and the disjointness of each pair of input, output, code, and stack ranges.
+The layout uses input address 4096, output address 8192, and stack window 0xFFF00000.
+`runs/issues-buffer-witness-current-20261106/buffers` retains this evidence.
+The fixture passes with two fresh kernels and 35 rejected controls.
+The `contradictory-buffer-witness` control places the output inside the stack window while the claim needs it outside.
+The kernel rejects that layout, so an unsatisfiable disjointness premise cannot pass the witness.
+The `one-byte-short-claim` control narrows the declared output range by one byte with the unchanged artifact.
+The kernel rejects it, so the write bound is byte-granular.
+`runs/issues-memory-write-current-20261106` retains fresh out-of-bounds read and write controls.
+An artifact that reads past the input buffer and one that writes one word past the output buffer are both rejected.
+A one-byte store control stays unverified. The pinned model cannot decide a partially overlapping store, and this lane adds no byte-level rule.
+
 ### Fixed semantics and specification checks
 
 The canonical certificate retains the fixed semantics, serialized case, source bounds, and both specification forms.

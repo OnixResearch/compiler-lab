@@ -302,6 +302,8 @@ let lab_run fuel index =
 
 @@ARTIFACT_PROOF@@
 
+@@BUFFER_WITNESS@@
+
 @@CONTRACT_COMPOSITION@@
 
 let _ =

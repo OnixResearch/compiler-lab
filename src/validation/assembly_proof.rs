@@ -426,6 +426,8 @@ enum KernelControl {
     WrongInvariant,
     FalseContract,
     SkipComposition,
+    ContradictoryBufferWitness,
+    NarrowedBufferClaim,
 }
 
 fn render(bundle: &Bundle, control: KernelControl) -> Result<String> {
@@ -483,8 +485,19 @@ fn render(bundle: &Bundle, control: KernelControl) -> Result<String> {
         template,
         &bundle.case,
         if is_x86(bundle) { 1048584 } else { 1048576 },
+        control,
     )
     .replace("@@ARTIFACT_PROOF@@", &machine_proof)
+    .replace(
+        "@@BUFFER_WITNESS@@",
+        &buffers::witness(
+            &bundle.case,
+            bundle.artifact.code_address,
+            bundle.artifact.bytes.len(),
+            if is_x86(bundle) { 1048584 } else { 1048576 },
+            control,
+        ),
+    )
     .replace(
         "@@MEMORY_SUPPORT@@",
         if is_x86(bundle) {
@@ -819,6 +832,33 @@ fn check(
             });
         }
     }
+    if bundle.case.buffers.is_some() {
+        let (outcome, detail) = kernel(
+            session,
+            tools,
+            bundle,
+            &format!("{directory}/contradictory-buffer-witness"),
+            KernelControl::ContradictoryBufferWitness,
+        )?;
+        result.controls.push(Control {
+            name: "contradictory-buffer-witness".into(),
+            rejected: outcome == Outcome::Fail
+                && detail.starts_with("COMPILER_LAB_BUFFER_WITNESS_REJECT:"),
+            detail,
+        });
+        let (outcome, detail) = kernel(
+            session,
+            tools,
+            bundle,
+            &format!("{directory}/one-byte-short-claim"),
+            KernelControl::NarrowedBufferClaim,
+        )?;
+        result.controls.push(Control {
+            name: "one-byte-short-claim".into(),
+            rejected: matches!(outcome, Outcome::Fail | Outcome::Unverified),
+            detail,
+        });
+    }
     for (name, proposal) in [
         (
             "supplement-extra-axiom",
@@ -1090,6 +1130,13 @@ fn kernel(
             return Ok((outcome, detail.into()));
         }
     }
+    if failure == Some("Buffer witness rejected") {
+        let detail = output
+            .lines()
+            .find(|line| line.starts_with("COMPILER_LAB_BUFFER_WITNESS_REJECT:"))
+            .unwrap_or("The buffer witness premises are unsatisfiable.");
+        return Ok((Outcome::Fail, detail.into()));
+    }
     if matches!(
         failure,
         Some("Loop invariant rejected" | "Contract composition mismatch" | "Changed theorem claim")
@@ -1170,6 +1217,13 @@ fn kernel(
                 line.strip_prefix("COMPILER_LAB_NONREFUTABLE_INVARIANT_CONTROL:")
                     == Some(proof_identity.as_str())
             }));
+    let witness_marker = format!(
+        "COMPILER_LAB_BUFFER_WITNESS_ACCEPT:{}:{}",
+        proof_identity,
+        buffers::witness_count(&bundle.case)
+    );
+    let accepted = accepted
+        && (bundle.case.buffers.is_none() || output.lines().any(|line| line == witness_marker));
     let contract_marker = format!("COMPILER_LAB_CONTRACT_ACCEPT:{proof_identity}");
     let accepted = accepted
         && (bundle.contract.is_none() || output.lines().any(|line| line == contract_marker));

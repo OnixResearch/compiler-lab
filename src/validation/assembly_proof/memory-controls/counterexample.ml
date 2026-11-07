@@ -15,6 +15,19 @@ let LAB_ACCESS_OUTSIDE_RANGE = prove
   SUBGOAL_THEN `b + j < n` ASSUME_TAC THEN TRY ASM_ARITH_TAC THEN
   UNDISCH_TAC `(a:num == b + j) (mod n)` THEN
   ASM_SIMP_TAC[CONG; MOD_LT] THEN ASM_ARITH_TAC);;
+let LAB_ACCESS_SPILL_OUTSIDE_RANGE = prove
+ (`!n a l b k.
+    0 < l /\ a + l <= n /\ b + k <= n /\ b < a /\ b + k < a + l
+    ==> ~contained_modulo n (a,l) (b,k)`,
+  REPEAT STRIP_TAC THEN
+  FIRST_ASSUM(MP_TAC o SPEC `l - 1` o REWRITE_RULE[contained_modulo]) THEN
+  SUBGOAL_THEN `l - 1 < l` ASSUME_TAC THEN TRY ASM_ARITH_TAC THEN
+  ASM_REWRITE_TAC[] THEN
+  DISCH_THEN(X_CHOOSE_THEN `j:num` STRIP_ASSUME_TAC) THEN
+  SUBGOAL_THEN `a + (l - 1) < n /\ b + j < n` ASSUME_TAC THEN
+  TRY ASM_ARITH_TAC THEN
+  UNDISCH_TAC `(a + (l - 1) == b + j) (mod n)` THEN
+  ASM_SIMP_TAC[CONG; MOD_LT] THEN ASM_ARITH_TAC);;
 let lab_invalid_range_conv facts tm =
   let head,args = strip_comb tm in
   if is_const head && fst(dest_const head) = "contained_modulo" && length args = 3
@@ -34,7 +47,17 @@ let lab_invalid_range_conv facts tm =
     let negative = TAC_PROOF((map (fun th -> "",th) facts,mk_neg reduced),
       SUBGOAL_THEN bound ASSUME_TAC THEN TRY ASM_ARITH_TAC THEN
       ASM_SIMP_TAC[MOD_LT] THEN
-      MATCH_MP_TAC LAB_ACCESS_OUTSIDE_RANGE THEN
+      (let spill = try
+         let _,parameters = strip_comb reduced in
+         let a,l = dest_pair(el 1 parameters)
+         and b,k = dest_pair(el 2 parameters) in
+         let a = dest_small_numeral a and l = dest_small_numeral l
+         and b = dest_small_numeral b and k = dest_small_numeral k in
+         b < a && b + k < a + l
+       with Failure _ -> false in
+       if spill
+       then MATCH_MP_TAC LAB_ACCESS_SPILL_OUTSIDE_RANGE
+       else MATCH_MP_TAC LAB_ACCESS_OUTSIDE_RANGE) THEN
       CONV_TAC NUM_REDUCE_CONV THEN ASM_ARITH_TAC) in
     TRANS normalized (EQF_INTRO negative)
   with Failure detail ->
@@ -66,7 +89,7 @@ let lab_counterexample_statement =
     `word 12288:int64`,`outputpointer:int64`] in
   let pre,machine = dest_imp(vsubst replacements body) in
   let pre = if lab_counterexample_write then mk_conj
-   (`nonoverlapping (word 12296:int64,8) (word pc,@@SIZE@@) /\
+   (`nonoverlapping (word @@ACCESS_ADDRESS@@:int64,@@ACCESS_BYTES@@) (word pc,@@SIZE@@) /\
      nonoverlapping (word 12288:int64,16) (word pc,@@SIZE@@)`,pre)
    else pre in
   let pre = mk_conj(`8388608 <= pc /\ pc + @@SIZE@@ <= 2 EXP 64`,pre) in

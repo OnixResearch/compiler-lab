@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Prove a concrete buffer witness for the alignment and disjointness premises.
+- Reject a contradictory buffer witness and a claim that is one byte short.
+
 - Define C and C++ wrapping arithmetic, masked shifts, signed ordering, and arithmetic right shift with portable unsigned helpers.
 - Add C++, Zig 0.14, Go, Java, OCaml, Haskell, and JavaScript comparison lanes with retained sources and tool selections.
 - Add Rust, C, C++, and Zig selection through `native`. Extend `all` to every compiler and runtime lane.
