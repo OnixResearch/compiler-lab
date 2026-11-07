@@ -627,7 +627,7 @@ Wall time and peak memory on this host:
 
 | Checker | Work | Wall time | Peak memory |
 | --- | --- | ---: | ---: |
-| Stateright | `validate repair-protocol`, 86 cases | 1.8 s | 14 MiB |
+| Stateright | `validate repair-protocol`, 36 cases | 1.8 s | 14 MiB |
 | Stateright | `validate cache-protocol`, 10 cases | 1.8 s | 14 MiB |
 | Veil | repair acceptance model check and temporal check | 24 s | 1.4 GiB |
 | Veil | cache decision model checks and temporal check | 23 s | 1.4 GiB |
