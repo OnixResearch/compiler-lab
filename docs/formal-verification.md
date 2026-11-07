@@ -145,6 +145,10 @@ The other uses `lab_iter` and the exact input-dependent iteration count.
 
 The fixed `LAB_SCAN_SATURATED` theorem links the forms.
 Each stored input also receives a kernel computation against the Rust evaluator result.
+Each stored input also receives a closed `lab_spec` value theorem.
+The theorem unfolds `lab_spec` and the unrolled loop definitions, then reduces the word expression.
+A mismatch names the input index, the proven goal, and the kernel failure.
+This check is finite. It covers only the stored input pairs, and it does not prove that the two forms agree on all inputs.
 Controls change the semantics, specifications, and expected samples.
 These checks do not prove the Rust evaluator itself correct.
 
@@ -313,6 +317,11 @@ The declared tactic vocabulary also names `contained` and `discharge_memory_inbo
 They run only the reviewed `CONTAINED_TAC` and `DISCHARGE_CONCRETE_MEMACCESS_INBOUNDS_TAC` scripts.
 An external generator reaches the lane through `native-candidate --supplement FILE`, and through `validate assembly-proof --supplement FILE`.
 The generator stays untrusted. The kernels, the axiom audit, the claim comparison, and the controls form the acceptance boundary.
+
+`runs/issues-spec-check-current-20261106` retains the scalar, branch, and loop passes.
+Each pass has two fresh kernels, 33 or 34 rejected controls, and one closed `lab_spec` value theorem per stored input.
+A changed specification reports the differing input, for example `lab_spec (word 0) (word 0) = word 0`.
+The scalar offline replay passes from the retained certificate.
 
 `runs/issues-supplement-current-20261106` retains a fresh set.
 An external scalar artifact reports four structured remaining goals, each with its stage, case, artifact hash, checker identity, assumptions, and goal term.

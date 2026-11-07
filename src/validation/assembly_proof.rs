@@ -420,6 +420,7 @@ enum KernelControl {
     None,
     ExtraAxiom,
     WrongSpecification,
+    ChangedSpecificationSample,
     WrongEvaluatorSample,
     WrongRecursiveSpecification,
     WrongInvariant,
@@ -436,10 +437,9 @@ fn render(bundle: &Bundle, control: KernelControl) -> Result<String> {
         .collect::<Vec<_>>()
         .join(";");
     let specification = specification::expression(&bundle.case);
-    let specification = if matches!(control, KernelControl::WrongSpecification) {
-        format!("word_xor ({specification}) (word 1)")
-    } else {
-        specification
+    let specification = match control {
+        KernelControl::WrongSpecification => format!("word_xor ({specification}) (word 1)"),
+        _ => specification,
     };
     let recursive = specification::recursive_expression(&bundle.case);
     let recursive = if matches!(control, KernelControl::WrongRecursiveSpecification) {
@@ -569,6 +569,14 @@ fn render(bundle: &Bundle, control: KernelControl) -> Result<String> {
         &specification::loop_definitions(&bundle.case),
     )
     .replace("@@SPEC@@", &specification)
+    .replace("@@SPEC_SAMPLE_RULES@@", &specification::sample_rules(&bundle.case))
+    .replace(
+        "@@SPEC_SAMPLE_THEOREMS@@",
+        &specification::sample_theorems(
+            &bundle.case,
+            matches!(control, KernelControl::ChangedSpecificationSample),
+        ),
+    )
     .replace("@@CHECKS@@", &checks)
     .replace("@@ADDRESS@@", &bundle.artifact.code_address.to_string())
     .replace("@@SIZE@@", &bundle.artifact.bytes.len().to_string())
@@ -736,7 +744,22 @@ fn check(
     )?;
     result.controls.push(Control {
         name: "wrong-specification".into(),
-        rejected: outcome == Outcome::Fail && detail.contains("COMPILER_LAB_EQUIVALENCE_REJECT:"),
+        rejected: outcome == Outcome::Fail
+            && (detail.contains("COMPILER_LAB_SPEC_VALUE_MISMATCH:")
+                || detail.contains("COMPILER_LAB_EQUIVALENCE_REJECT:")),
+        detail,
+    });
+    let (outcome, detail) = kernel(
+        session,
+        tools,
+        bundle,
+        &format!("{directory}/changed-specification-sample"),
+        KernelControl::ChangedSpecificationSample,
+    )?;
+    result.controls.push(Control {
+        name: "changed-specification-sample".into(),
+        rejected: outcome == Outcome::Fail
+            && detail.contains("COMPILER_LAB_SPEC_VALUE_MISMATCH:"),
         detail,
     });
     for (name, control, marker) in [
@@ -1037,6 +1060,13 @@ fn kernel(
             .lines()
             .find(|line| line.starts_with("COMPILER_LAB_SPEC_MISMATCH:"))
             .unwrap_or("The case specification differs from the evaluator.");
+        return Ok((Outcome::Fail, detail.into()));
+    }
+    if failure == Some("Specification value mismatch") {
+        let detail = output
+            .lines()
+            .find(|line| line.starts_with("COMPILER_LAB_SPEC_VALUE_MISMATCH:"))
+            .unwrap_or("The specification value differs from the evaluator.");
         return Ok((Outcome::Fail, detail.into()));
     }
     for (message, marker, outcome) in [
