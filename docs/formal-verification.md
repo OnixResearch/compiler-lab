@@ -289,6 +289,10 @@ Timeouts and open obligations alone do not count as invariant rejection.
 Production loop limits remain unchanged.
 Unsupported shapes retain explicit non-proof results.
 
+`runs/issues-invariant-current-20261106/loop-24` retains a fresh invariant admission.
+It passes with machine fuel 4096, two fresh kernels, and 34 rejected controls.
+The controls reject a wrong loop invariant, a non-equivalent recursive specification, a changed specification, and a changed sample.
+
 The [24-loop fixture](../src/validation/assembly_proof/loop-24-over-4096.json) passes retained-certificate admission with machine fuel 4096.
 The selected-model run uses the existing 1800-second CI kernel limit.
 It completes two fresh kernels and rejects all 33 controls.
