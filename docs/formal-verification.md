@@ -146,8 +146,8 @@ The other uses `lab_iter` and the exact input-dependent iteration count.
 The fixed `LAB_SCAN_SATURATED` theorem links the forms.
 Each stored input also receives a kernel computation against the Rust evaluator result.
 Each stored input also receives a closed `lab_spec` value theorem.
-The theorem unfolds `lab_spec` and the unrolled loop definitions, then reduces the word expression.
-A mismatch names the input index, the proven goal, and the kernel failure.
+The kernel rewrites the retained case sample through the proved all-input equivalence `lab_spec = lab_eval lab_case`.
+The value theorem has no hypotheses, and a changed sample names the differing input index.
 This check is finite. It covers only the stored input pairs, and it does not prove that the two forms agree on all inputs.
 Controls change the semantics, specifications, and expected samples.
 These checks do not prove the Rust evaluator itself correct.

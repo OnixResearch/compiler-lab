@@ -177,24 +177,6 @@ let lab_word_rules =
    REWRITE_RULE[DIMINDEX_64] (ISPEC `y:int64` WORD_ROL_ROR_GEN)];;
 
 
-let lab_spec_sample_theorems =
-  map (fun (index,goal) ->
-    let th =
-      try prove (goal,
-        REWRITE_TAC([@@SPEC_SAMPLE_RULES@@;LET_DEF;LET_END_DEF] @ lab_word_rules) THEN
-        CONV_TAC NUM_REDUCE_CONV THEN ASM_SIMP_TAC lab_word_rules THEN
-        CONV_TAC WORD_REDUCE_CONV THEN CONV_TAC NUM_REDUCE_CONV THEN
-        CONV_TAC WORD_REDUCE_CONV)
-      with Failure detail ->
-        Printf.printf "\nCOMPILER_LAB_SPEC_VALUE_MISMATCH:%d:%s:%s\n%!"
-          index (string_of_term goal) detail;
-        failwith "Specification value mismatch" in
-    if hyp th <> [] then failwith "Unexpected specification sample hypothesis";
-    Printf.printf "\nCOMPILER_LAB_SPEC_VALUE_THEOREM:%d\n%!" index;
-    th) @@SPEC_SAMPLE_THEOREMS@@;;
-let _ = Printf.printf "\nCOMPILER_LAB_SPEC_VALUE_ACCEPT:@@IDENTITY@@:%d\n%!"
-  (length lab_spec_sample_theorems);;
-
 let lab_spec_equivalence =
   try prove (`!x y:int64. lab_spec x y = lab_eval lab_case x y`,
     REWRITE_TAC ([lab_spec;lab_case] @ lab_equivalence_rules @ lab_loop_equivalence_rules) THEN
@@ -204,6 +186,15 @@ let lab_spec_equivalence =
   with Failure detail ->
     Printf.printf "\nCOMPILER_LAB_EQUIVALENCE_REJECT:%s\n%!" detail;
     failwith "Case specification equivalence failed";;
+
+let lab_spec_value_theorems =
+  mapi (fun index th ->
+    let value = REWRITE_RULE[GSYM lab_spec_equivalence] th in
+    if hyp value <> [] then failwith "Unexpected specification value hypothesis";
+    Printf.printf "\nCOMPILER_LAB_SPEC_VALUE_THEOREM:%d\n%!" index;
+    print_thm value; value) lab_sample_theorems;;
+let _ = Printf.printf "\nCOMPILER_LAB_SPEC_VALUE_ACCEPT:@@IDENTITY@@:%d\n%!"
+  (length lab_spec_value_theorems);;
 
 let lab_recursive_equivalence =
   try prove (`!x y:int64. lab_recursive_spec x y = lab_eval lab_case x y`,

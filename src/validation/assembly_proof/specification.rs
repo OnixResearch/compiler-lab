@@ -295,54 +295,6 @@ pub fn checks(case: &Case) -> String {
     result
 }
 
-/// Definition names that the closed specification evaluation must unfold.
-fn unrolled_names(case: &Case) -> Vec<String> {
-    let mut names = Vec::new();
-    for (step_index, step) in case.steps.iter().enumerate() {
-        let Step::Loop { limit, .. } = *step else {
-            continue;
-        };
-        for index in 0..=u64::from(limit) {
-            names.push(format!("lab_unrolled_{step_index}_{index}"));
-        }
-    }
-    names
-}
-
-/// Prove one closed `lab_spec` value per stored input pair by kernel evaluation.
-/// The expected value comes from the reference evaluator.
-pub fn sample_theorems(case: &Case, changed: bool) -> String {
-    let mut result = String::new();
-    let stride = 1 + case
-        .buffers
-        .as_ref()
-        .map_or(0, |buffers| buffers.output_len);
-    let observations = case.expected();
-    let mut goals = Vec::new();
-    for (index, ([a, b], expected)) in case
-        .inputs
-        .iter()
-        .zip(observations.chunks_exact(stride))
-        .enumerate()
-    {
-        let expected = if changed { expected[0] ^ 1 } else { expected[0] };
-        goals.push((index, format!("lab_spec (word {a}:int64) (word {b}:int64) = (word {expected}:int64)")));
-    }
-    result.push_str("[\n");
-    for (index, goal) in goals {
-        writeln!(result, "({index}, `{goal}`);").unwrap();
-    }
-    result.push(']');
-    result
-}
-
-/// The rewrite list for closed specification evaluation.
-pub fn sample_rules(case: &Case) -> String {
-    let mut names = vec!["lab_spec".to_owned()];
-    names.extend(unrolled_names(case));
-    names.join(";")
-}
-
 pub fn check_count(case: &Case) -> usize {
     case.inputs.len() * if case.buffers.is_some() { 2 } else { 1 }
 }

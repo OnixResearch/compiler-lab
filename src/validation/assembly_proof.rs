@@ -448,7 +448,10 @@ fn render(bundle: &Bundle, control: KernelControl) -> Result<String> {
         recursive
     };
     let checks = specification::checks(&bundle.case);
-    let checks = if matches!(control, KernelControl::WrongEvaluatorSample) {
+    let checks = if matches!(
+        control,
+        KernelControl::WrongEvaluatorSample | KernelControl::ChangedSpecificationSample
+    ) {
         let expected = bundle.case.expected()[0];
         checks.replacen(
             &format!("`word {expected}:int64`"),
@@ -569,14 +572,6 @@ fn render(bundle: &Bundle, control: KernelControl) -> Result<String> {
         &specification::loop_definitions(&bundle.case),
     )
     .replace("@@SPEC@@", &specification)
-    .replace("@@SPEC_SAMPLE_RULES@@", &specification::sample_rules(&bundle.case))
-    .replace(
-        "@@SPEC_SAMPLE_THEOREMS@@",
-        &specification::sample_theorems(
-            &bundle.case,
-            matches!(control, KernelControl::ChangedSpecificationSample),
-        ),
-    )
     .replace("@@CHECKS@@", &checks)
     .replace("@@ADDRESS@@", &bundle.artifact.code_address.to_string())
     .replace("@@SIZE@@", &bundle.artifact.bytes.len().to_string())
@@ -759,7 +754,8 @@ fn check(
     result.controls.push(Control {
         name: "changed-specification-sample".into(),
         rejected: outcome == Outcome::Fail
-            && detail.contains("COMPILER_LAB_SPEC_VALUE_MISMATCH:"),
+            && (detail.contains("COMPILER_LAB_SPEC_MISMATCH:")
+                || detail.contains("COMPILER_LAB_SPEC_VALUE_MISMATCH:")),
         detail,
     });
     for (name, control, marker) in [
