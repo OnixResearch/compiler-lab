@@ -492,6 +492,11 @@ HOL independently proves the exact bytes against fixed `lab_eval`.
 The XOR fixture also has a HOL source-property theorem and an artifact composition theorem.
 The general link between the Verus specification and `lab_eval` remains reviewed, not proved.
 The report names this boundary as `semantics_link`.
+Fresh evidence is in `runs/issues-verus-artifact-current-20261106`.
+The XOR fixture passes with the retained Verus result and the HOL proof of the exact object bytes.
+The three controls reject a Verus-rejected source, bytes from a different source, and a Verus specification that disagrees with `lab_eval`.
+The replay passes without rustc or Verus.
+The evidence ties the source, erased source, object, function bytes, and HOL theorem hashes to one bundle.
 
 Attached contracts support the exact XOR parity, unsigned result range, and false predicates with the existing true precondition.
 Other predicates or preconditions fail before source emission.
