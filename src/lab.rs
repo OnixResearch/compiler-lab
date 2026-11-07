@@ -23,6 +23,7 @@ use std::{
 
 mod extraction;
 mod lean;
+mod verilog;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ValueEnum)]
 #[serde(rename_all = "snake_case")]
@@ -43,6 +44,7 @@ pub enum Lane {
     Rocq,
     Fstar,
     Lean,
+    Verilog,
     Both,
     Native,
     Wasm,
@@ -117,6 +119,10 @@ impl Lane {
     pub(crate) fn includes_lean(self) -> bool {
         matches!(self, Self::Lean | Self::All)
     }
+
+    pub(crate) fn includes_verilog(self) -> bool {
+        matches!(self, Self::Verilog | Self::All)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -167,6 +173,12 @@ pub struct RunConfig {
     pub lake: String,
     #[serde(default = "default_leanc")]
     pub leanc: String,
+    #[serde(default = "default_iverilog")]
+    pub iverilog: String,
+    #[serde(default = "default_vvp")]
+    pub vvp: String,
+    #[serde(default = "default_verilator")]
+    pub verilator: String,
     pub toolchain: String,
     pub timeout_ms: u64,
 }
@@ -177,6 +189,18 @@ fn default_c_compiler() -> String {
 
 fn default_cpp_compiler() -> String {
     "c++".to_owned()
+}
+
+fn default_iverilog() -> String {
+    "iverilog".to_owned()
+}
+
+fn default_vvp() -> String {
+    "vvp".to_owned()
+}
+
+fn default_verilator() -> String {
+    "verilator".to_owned()
 }
 
 fn default_zig_compiler() -> String {
@@ -270,6 +294,9 @@ impl Default for RunConfig {
             lean_compiler: default_lean_compiler(),
             lake: default_lake(),
             leanc: default_leanc(),
+            iverilog: default_iverilog(),
+            vvp: default_vvp(),
+            verilator: default_verilator(),
             toolchain: "1.99.0".to_owned(),
             timeout_ms: 10_000,
         }
@@ -1312,6 +1339,9 @@ pub(crate) fn evaluate(
     if config.lane.includes_lean() {
         observations.extend(lean::run(case, config, work, &expected)?);
     }
+    if config.lane.includes_verilog() {
+        observations.extend(verilog::run(case, config, work, &expected)?);
+    }
     if config.lane.includes_wasm() {
         let bytes = wasm::encode(case)?;
         let module_path = work.join("case.wasm");
@@ -1552,6 +1582,19 @@ fn tool_identities(config: &RunConfig) -> BTreeMap<String, serde_json::Value> {
             tools.insert(
                 name.to_owned(),
                 compiler_lab::source_backend::tool_identity(program, &["--version"], timeout),
+            );
+        }
+    }
+    if config.lane.includes_verilog() {
+        for (name, program, arguments) in [
+            ("iverilog", &config.iverilog, &["-V"][..]),
+            ("vvp", &config.vvp, &["-V"][..]),
+            ("verilator", &config.verilator, &["--version"][..]),
+            ("verilog-cxx", &config.cpp_compiler, &["--version"][..]),
+        ] {
+            tools.insert(
+                name.to_owned(),
+                compiler_lab::source_backend::tool_identity(program, arguments, timeout),
             );
         }
     }

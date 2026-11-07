@@ -25,5 +25,6 @@ pub mod storage;
 pub mod swift;
 pub mod switch;
 pub mod validation;
+pub mod verilog;
 pub mod wasm;
 pub mod zig;

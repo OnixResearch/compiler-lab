@@ -267,6 +267,15 @@ struct RunOptions {
     /// Select the Lean C driver for native compilation.
     #[arg(long, default_value = "leanc")]
     leanc: String,
+    /// Select the Icarus Verilog compiler for the Verilog lane.
+    #[arg(long, default_value = "iverilog")]
+    iverilog: String,
+    /// Select the Icarus Verilog runtime for the Verilog lane.
+    #[arg(long, default_value = "vvp")]
+    vvp: String,
+    /// Select the Verilator translator for the Verilog lane.
+    #[arg(long, default_value = "verilator")]
+    verilator: String,
     #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
     timeout_ms: u64,
 }
@@ -453,6 +462,9 @@ fn execute(cli: Cli) -> Result<bool> {
                 lean_compiler: options.lean_compiler,
                 lake: options.lake,
                 leanc: options.leanc,
+                iverilog: options.iverilog,
+                vvp: options.vvp,
+                verilator: options.verilator,
                 timeout_ms: options.timeout_ms,
             };
             let out = out.unwrap_or_else(|| lab::default_output("run"));

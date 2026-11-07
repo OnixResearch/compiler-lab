@@ -260,6 +260,157 @@ fn rust_switch_corpus_matches_the_evaluator_at_both_optimization_levels() {
 }
 
 #[test]
+#[ignore = "Needs iverilog, vvp and verilator on PATH"]
+fn verilog_preserves_integer_branch_and_loop_boundaries() {
+    let directory = tempfile::tempdir().unwrap();
+    let module = directory.path().join(compiler_lab::verilog::MODULE_FILE);
+    let testbench = directory.path().join(compiler_lab::verilog::TESTBENCH_FILE);
+    let verilator = std::env::var("VERILATOR").unwrap_or_else(|_| "verilator".to_owned());
+    for case in boundary_cases() {
+        fs::write(&module, compiler_lab::verilog::module(&case)).unwrap();
+        fs::write(&testbench, compiler_lab::verilog::testbench(&case)).unwrap();
+        let expected = case.expected();
+        let word_count = case.output_word_count();
+
+        let compilation = run_command(
+            std::process::Command::new("iverilog")
+                .arg("-g2012")
+                .arg("-o")
+                .arg(directory.path().join("case.vvp"))
+                .arg(&module)
+                .arg(&testbench),
+            Duration::from_secs(120),
+        )
+        .unwrap();
+        assert_eq!(
+            compilation.status,
+            ProcessStatus::Success,
+            "icarus seed {}: {}",
+            case.seed,
+            compilation.stderr
+        );
+        let execution = run_command(
+            std::process::Command::new("vvp")
+                .current_dir(directory.path())
+                .arg("case.vvp"),
+            Duration::from_secs(120),
+        )
+        .unwrap();
+        assert_eq!(
+            execution.status,
+            ProcessStatus::Success,
+            "icarus seed {}: {}",
+            case.seed,
+            execution.stderr
+        );
+        let actual = compiler_lab::source_backend::parse_values(&execution.stdout, word_count)
+            .unwrap_or_else(|error| {
+                panic!("icarus seed {}: {error:#}", case.seed);
+            });
+        assert_eq!(actual, expected, "icarus seed {}", case.seed);
+
+        for optimization in ["-O0", "-O3"] {
+            let build = run_command(
+                std::process::Command::new(&verilator)
+                    .current_dir(directory.path())
+                    .args(["--binary", optimization, "--top-module", "testbench"])
+                    .arg(&module)
+                    .arg(&testbench),
+                Duration::from_secs(600),
+            )
+            .unwrap();
+            assert_eq!(
+                build.status,
+                ProcessStatus::Success,
+                "verilator {optimization} seed {}: {}",
+                case.seed,
+                build.stderr
+            );
+            let execution = run_command(
+                std::process::Command::new(directory.path().join("obj_dir").join("Vtestbench"))
+                    .arg("+verilator+quiet"),
+                Duration::from_secs(120),
+            )
+            .unwrap();
+            assert_eq!(
+                execution.status,
+                ProcessStatus::Success,
+                "verilator {optimization} seed {}: {}",
+                case.seed,
+                execution.stderr
+            );
+            let actual =
+                compiler_lab::source_backend::parse_values(&execution.stdout, word_count)
+                    .unwrap_or_else(|error| {
+                        panic!("verilator {optimization} seed {}: {error:#}", case.seed);
+                    });
+            assert_eq!(actual, expected, "verilator {optimization} seed {}", case.seed);
+        }
+    }
+}
+
+#[test]
+#[ignore = "Needs iverilog and vvp on PATH"]
+fn verilog_mixed_signed_ternary_mutation_produces_a_mismatch() {
+    let case = Case {
+        schema: SCHEMA,
+        seed: 104,
+        inputs: vec![[u64::MAX, 1], [u64::MAX, 63], [1 << 63, 7], [0, 63]],
+        steps: vec![Step::Scalar {
+            op: Op::SignedShr,
+            immediate: 0,
+        }],
+        buffers: None,
+        contract: None,
+    };
+    let mutated = compiler_lab::verilog::module(&case)
+        .replace(
+            "x = ashr64(x, rhs);",
+            "x = (x[63]) ? ((x >>> rhs) + x - x) : ((x >>> rhs) + x - x);",
+        );
+    assert!(mutated.contains(">>>"), "the mutation must reach the module");
+    let directory = tempfile::tempdir().unwrap();
+    let module = directory.path().join(compiler_lab::verilog::MODULE_FILE);
+    let testbench = directory.path().join(compiler_lab::verilog::TESTBENCH_FILE);
+    fs::write(&module, mutated).unwrap();
+    fs::write(&testbench, compiler_lab::verilog::testbench(&case)).unwrap();
+    let compilation = run_command(
+        std::process::Command::new("iverilog")
+            .arg("-g2012")
+            .arg("-o")
+            .arg(directory.path().join("case.vvp"))
+            .arg(&module)
+            .arg(&testbench),
+        Duration::from_secs(120),
+    )
+    .unwrap();
+    assert_eq!(
+        compilation.status,
+        ProcessStatus::Success,
+        "{}",
+        compilation.stderr
+    );
+    let execution = run_command(
+        std::process::Command::new("vvp")
+            .current_dir(directory.path())
+            .arg("case.vvp"),
+        Duration::from_secs(120),
+    )
+    .unwrap();
+    assert_eq!(execution.status, ProcessStatus::Success);
+    let actual = compiler_lab::source_backend::parse_values(
+        &execution.stdout,
+        case.output_word_count(),
+    )
+    .unwrap();
+    assert_ne!(
+        actual,
+        case.expected(),
+        "an unsigned ternary context must turn the arithmetic shift into a logical shift"
+    );
+}
+
+#[test]
 #[ignore = "Needs swiftc on PATH"]
 fn swift_preserves_integer_branch_and_loop_boundaries() {
     check_language(Language::Swift, "swiftc", "");

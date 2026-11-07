@@ -32,6 +32,8 @@ in
     pkgs.gcc
     pkgs.llvmPackages.clang
     (import ./bend.nix { inherit pkgs; })
+    (import ./verilog.nix { inherit pkgs; }).iverilog
+    (import ./verilog.nix { inherit pkgs; }).verilator
   ]
   # <!-- ste-disable-next-line semicolon -->
   ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.tinycc ];

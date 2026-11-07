@@ -225,6 +225,35 @@ Java uses the same javac bytecode under interpreter-only and default JVM executi
 These are runtime modes, not javac optimization levels.
 JavaScript executes once under Node.js and reports no native O0/O2 claim.
 
+## Verilog differential lane
+
+```sh
+./target/debug/compiler-lab run \
+  --lane verilog --cases 3 --size 4 --seed 53 \
+  --timeout-ms 900000 --out runs/verilog
+```
+
+The lane emits one combinational module `generated.v` and one `testbench.v`.
+Every constant has an explicit `64'h` size, and every shift count masks to 63.
+`$signed` appears only inside a self-contained helper that takes and returns plain 64-bit vectors.
+The testbench prints the result and every output word in the format that the shared parser accepts.
+The bundle keeps those two names, and the Rocq `case.v` never collides with them.
+
+Three backends run the same source.
+`verilog-icarus` elaborates with `iverilog -g2012` and executes `case.vvp` with `vvp`.
+`verilog-verilator-O0` and `verilog-verilator-O3` build a native executable with `verilator --binary`, and the model optimization is separate from the C++ build.
+The report names Icarus, `vvp`, Verilator, and the C++ compiler, with paths, BLAKE3 values, and versions.
+It also keeps Verilator's generated C++ under `obj_dir`.
+The runtime banner is suppressed with `+verilator+quiet`, so only case words reach the parser.
+Use `--iverilog`, `--vvp`, and `--verilator` to select executable paths.
+A missing tool reports `unavailable`, and no backend substitutes another simulator.
+
+The [pinned tool file](../nix/verilog.nix) supplies Icarus Verilog 13.0 and Verilator 5.048.
+It disables one Verilator lexer rewrite that fails on Darwin 26 hosts.
+`cargo test --locked --test source_languages -- --ignored verilog_preserves_integer_branch_and_loop_boundaries` covers every operation, the shift boundaries, the switch shapes, and the buffer cases on all three backends.
+`verilog_mixed_signed_ternary_mutation_produces_a_mismatch` shows that an emitter that mixes `>>>` inside an unsigned ternary context produces different words.
+Malformed output reports `invalid_output`, an elaborator failure reports `compiler_failure`, a simulation failure reports `execution_failure`, and a deadline reports `timeout`.
+
 The source-language boundary suite covers every operation, all masked shift counts, branch signedness, zero loops, maximum loops, and seeded compositions.
 Run it with `cargo test --locked --test source_languages -- --ignored` in the pinned shell.
 
