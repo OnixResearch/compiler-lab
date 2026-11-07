@@ -306,6 +306,12 @@ Earlier-model evidence records 5307 model instructions for `x = 1, y = 31`.
 A case can contain `contract.precondition`, `contract.predicate`, and parsed proof actions.
 The kernel proves the property about `lab_eval`.
 A fixed composition rule transfers it to the exact artifact theorem without removal of its execution or memory assumptions.
+The composed theorem therefore depends on the fixed `lab_eval` semantics from the previous section and on the same machine-model trust boundary as the artifact theorem.
+`runs/issues-contract-current-20261106` retains fresh range and parity contracts.
+Each passes with two fresh kernels and 35 rejected controls.
+The controls reject a false contract with a named failing proof and reject a contract proof that skips the composition.
+The parity contract uses the reviewed `BIT_WORD_XOR_ALT` and `BIT_WORD_0` rewrite proposal.
+The range contract replay passes from the retained proof script and composition.
 
 See the [range](../src/validation/assembly_proof/contracts/scalar-case.json) and [parity](../src/validation/assembly_proof/contracts/xor-case.json) examples.
 `--supplement FILE` accepts bounded JSON tactic actions and proved lemmas, not arbitrary OCaml.
