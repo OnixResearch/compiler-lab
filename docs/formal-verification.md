@@ -452,6 +452,22 @@ The [HOL license](https://github.com/jrh13/hol-light/blob/d30e8239887b2348a063f8
 The [s2n license](https://github.com/awslabs/s2n-bignum/blob/5e2c9de8192c93396847692f7626d8d8ecee958c/LICENSE) offers `Apache-2.0 OR ISC OR MIT-0`.
 Archives retain upstream notices and licenses.
 
+## Lean compiler and kernel lane
+
+The `lean` lane emits each case as a Lean 4 file over `UInt64` and evaluates it in three ways.
+`lean-kernel` proves one theorem per input by ordinary kernel reduction, with no `native_decide`.
+`lean-interp` runs the same file through `lean --run`.
+`lean-native-O0` and `lean-native-O2` compile it with `leanc` and run the executable.
+The lane pins Lean 4.33.1 and records the `lean`, `lake`, `leanc`, and C compiler identities.
+Each stage reports its outcome against the model, and a mismatch names the stage, the input index, the word index, and the expected and observed values.
+Interpreter or native disagreement with the kernel result is a Lean compiler finding.
+Fresh evidence is in `runs/issues-lean-current-20261106` with three seeded cases, all four stages passing.
+`runs/issues-lean-boundary-current-20261106` shows kernel reduction agreeing with the model at `0`, `1`, the sign bit, and `u64::MAX` for shift amounts `0`, `63`, `64`, `127`, and `u64::MAX`.
+The same run shows that the kernel rejects an unmasked shift and an output-only fault, so the kernel stage is live.
+`runs/issues-lean-missing-current-20261106` shows that an absent Lean toolchain reports `unavailable` for every stage.
+The lane does not emit a Lasm Wasm stage, because Lasm publishes no ABI for this probe and no archive to pin.
+Kernel agreement on concrete inputs does not verify the Lean compiler.
+
 ## Aeneas Rust to Lean stage
 
 `validate pipeline --aeneas PATH` translates the same Charon LLBC that Eurydice consumes into Lean with Aeneas.

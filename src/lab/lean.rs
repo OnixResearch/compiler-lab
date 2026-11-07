@@ -189,6 +189,11 @@ pub(super) fn run(
         let mut version = command(tool, &directory, cc);
         version.arg("--version");
         let mut identity = stage(name, "identity", &mut version, &directory, timeout)?;
+        let pinned = emitter::TOOLCHAIN
+            .rsplit(':')
+            .next()
+            .unwrap_or_default()
+            .trim_start_matches('v');
         if name == "lean"
             && identity.outcome == Outcome::Pass
             && !identity
@@ -196,12 +201,12 @@ pub(super) fn run(
                 .as_ref()
                 .unwrap()
                 .stdout
-                .contains("version 4.33.0")
+                .contains(&format!("version {pinned}"))
         {
             identity.outcome = Outcome::Unverified;
-            identity
-                .note
-                .push_str("\nUnsupported Lean version. This lane needs Lean 4.33.0.");
+            identity.note.push_str(&format!(
+                "\nUnsupported Lean version. This lane needs Lean {pinned}."
+            ));
         }
         if identity.outcome == Outcome::CompilerFailure
             || identity.outcome == Outcome::ExecutionFailure
