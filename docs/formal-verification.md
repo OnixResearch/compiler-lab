@@ -867,6 +867,18 @@ The exporter must preserve the selected declaration closure.
 Its exporter source revision is `caccfbebbc99077962b3321125b2375bb3fa22db`.
 An exporter from another Lean version can reject compiled modules with `incompatible header`.
 
+## Switch lowering coverage
+
+`Step::Switch` selects one exact label arm or the default. Saved cases allow at most 32 arms.
+The fixed shape corpus in `src/switch.rs` follows the Xoranath GCC article and keeps its labels, stride, outlier, block, and bit-test shapes.
+`cargo test --locked --test source_languages -- --ignored` runs the C family, Rust at O0 and O2, Swift, and Kotlin emitters over the whole corpus, and each emitted program agrees with `Case::expected()`. The C, Rust, Swift, and Kotlin switch runs pass on this host.
+`cargo test --locked --lib` covers the CLIF execution modes and all three Wasm strategies over the same corpus.
+The Kani harness `switch_selection` proves the exact-label and default rule under the suite bounds. Fresh evidence is in `runs/issues-kani-switch-current-20261106`, where the whole harness set passes.
+`runs/switch-guided-current-20261106` retains one generated case at seed 48 that covers 12014 new Cranelift region entries.
+That coverage reaches both the `br_table` region of `cranelift-frontend-0.137.0/src/switch.rs` and the AArch64 `JTSequence` lines of `src/isa/aarch64/inst/emit.rs`.
+The lane records which lowering a backend chose only through this coverage, not by disassembly.
+The x64 `JmpTableSeq` code is not reached on this host.
+
 ## LLVM translation validation
 
 `llvm-translation` compares real rustc and C probe IR at O0 and O2 through Alive2.

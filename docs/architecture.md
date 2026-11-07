@@ -69,6 +69,8 @@ Generated switch cases place label and adjacent-value inputs before normal scala
 Every fourth seed selects a switch as its first instruction. Seed 48 selects the compact shape.
 
 CLIF uses `cranelift_frontend::Switch`. Rust and C use native match and switch constructs.
+Swift and Kotlin emit their own `switch` and `when` constructs.
+Both `generated` and `mutated` cases use these switch shapes.
 Wasm uses `br_table` for spans of at most 256 values, with an unsigned 64-bit range check before index conversion.
 Wider spans use exact 64-bit comparisons. This prevents truncated indices from selecting a wrong arm.
 
