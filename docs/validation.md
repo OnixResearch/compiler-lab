@@ -551,6 +551,109 @@ Contract checks, hashes, verdicts, assumption audits, Rust, Stateright fingerpri
 The final checker identity audit stays active.
 See [proof workflows](proof-workflows.md) for repair execution.
 
+### Veil 2.0 cross-check
+
+The three finite protocol models above also exist as Veil 2.0 transition systems.
+Veil is a Lean 4 framework with an explicit-state model checker, a temporal model
+checker, and an invariant synthesizer.
+It is a second checker built on separate foundations, not a replacement.
+The lane is opt-in, and the report keeps Stateright as the trusted checker.
+
+```sh
+python3 nix/setup-veil.py --evidence runs/veil-protocol-cross-check
+```
+
+The setup command pins `verse-lab/veil` at
+`57447722e7f25f06c75cff8735d10d41697afc14`, and it pins Lean 4.35.0.
+It fails closed when the checkout revision, `lean-toolchain`, or Lake manifest
+drift from the pins.
+The models live in [`validation/veil`](../validation/veil).
+Each Veil action is named after one Stateright `Action` variant, and the
+guards, the ranks, and the bounds follow the Stateright model.
+The verdict and phase sorts are Veil enums, and the actor and key sorts are
+`Fin` instances that carry the Stateright bounds.
+Two theory functions supply the identities that Stateright derives from
+indexes, `populatedIdentity` and `actorIndex`.
+
+| Stateright property | Model | Veil clause |
+| --- | --- | --- |
+| `AcceptedRequiresFrozenClaims` | Repair acceptance | `safety [AcceptedRequiresFrozenClaims]` |
+| `AcceptedRequiresExecutablePolicy` | Repair acceptance | `safety [AcceptedRequiresExecutablePolicy]` |
+| `AcceptedRequiresCandidateIdentity` | Repair acceptance | `safety [AcceptedRequiresCandidateIdentity]` |
+| `AcceptedRequiresBothVerifiers` | Repair acceptance | `safety [AcceptedRequiresBothVerifiers]` |
+| `AcceptedRequiresAssumptionAudit` | Repair acceptance | `safety [AcceptedRequiresAssumptionAudit]` |
+| `EventuallyDecides` | Repair acceptance | `temporal [EventuallyDecides]` |
+| `SuccessfulResultMatchesInputs` | Cache decision | `safety [SuccessfulResultMatchesInputs]` |
+| `SuccessRequiresBuildOrValidReuse` | Cache decision | `safety [SuccessRequiresBuildOrValidReuse]` |
+| `SuccessRequiresArtifactIdentity` | Cache decision | `safety [SuccessRequiresArtifactIdentity]` |
+| `SuccessRequiresCurrentEpoch` | Cache decision | `safety [SuccessRequiresCurrentEpoch]` |
+| `SuccessRequiresRuntimeComparison` | Cache decision | `safety [SuccessRequiresRuntimeComparison]` |
+| `FailedBuildCannotPublish` | Cache decision | `safety [FailedBuildCannotPublish]` |
+| `EventuallyReports` | Cache decision | `temporal [EventuallyReports]` |
+| `no partial entry reaches a reader` | Concurrent BuildCache | `safety [NoPartialEntryReachesReader]` |
+| `copied binary and mapping identities agree` | Concurrent BuildCache | `safety [CopiedIdentitiesAgree]` |
+| `eviction cannot interrupt a protected copy` | Concurrent BuildCache | `safety [ProtectedCopyNotInterrupted]` |
+| `interruption cannot publish an unsealed entry` | Concurrent BuildCache | `safety [UnsealedEntryNotPublished]` |
+| `bounded operations complete after at most one interruption per actor` | Concurrent BuildCache | `temporal [BoundedRoundsComplete]` |
+
+Every temporal property needs a fairness assumption, because the temporal
+checker also explores runs that take no enabled action.
+The repair model assumes weak fairness of `reject`, and the other two models
+assume weak fairness of `nextRequest` and `releaseLocks`.
+Each non-complete state enables one of those actions, so the assumption matches
+the Stateright `eventually` property.
+
+Distinct-state counts on this host, with the default bounds:
+
+| Model | Stateright | Veil | Verdict agreement |
+| --- | ---: | ---: | --- |
+| Repair acceptance | 1280 | 1280 | pass, both |
+| Repair acceptance, unsafe control | 1675 | 1675 | all five safety clauses fail |
+| Cache decision, executable | 583 | 583 | pass, both |
+| Cache decision, library | 548 | 548 | pass, both |
+| Cache decision, stale control | 635 | 635 | `SuccessfulResultMatchesInputs` fails |
+| Concurrent BuildCache, two actors and two keys | 7628 | 7628 | pass, both |
+| Concurrent BuildCache, two actors and three keys | 35549 | 35549 | pass, both |
+| Concurrent BuildCache, three actors and two keys | 270354 | 270354 | pass, both |
+| Concurrent BuildCache, unsealed control | 10296 | 10296 | `UnsealedEntryNotPublished` fails |
+
+The unsafe repair acceptance control is the mutation in both checkers.
+Stateright reports `AcceptedRequiresFrozenClaims` after two steps, and Veil
+reports all five clauses after the same `init`, `accept` steps.
+The other controls change one configuration value each, and both checkers
+reject the result.
+
+Wall time and peak memory on this host:
+
+| Checker | Work | Wall time | Peak memory |
+| --- | --- | ---: | ---: |
+| Stateright | `validate repair-protocol`, 86 cases | 1.8 s | 14 MiB |
+| Stateright | `validate cache-protocol`, 10 cases | 1.8 s | 14 MiB |
+| Veil | repair acceptance model check and temporal check | 24 s | 1.4 GiB |
+| Veil | cache decision model checks and temporal check | 23 s | 1.4 GiB |
+| Veil | concurrent model checks and temporal check | 31 s | 1.5 GiB |
+
+The Veil numbers include Lean elaboration of the model, and the Stateright
+numbers do not include a Rust build.
+The 2 to 20 times speed claim in the Veil 2.0 announcement is about Veil
+against TLC, and this lane does not check it.
+
+The proof commands run in `RepairAcceptanceProof.lean`.
+`#check_invariants` proves the five safety clauses inductive under the safe
+acceptance configuration, with 55 SMT goals trusted.
+`#updr` stops with a pipeline limitation: IC3 cannot translate the enum sorts.
+That result is unsupported, not a counterexample.
+
+Limitations:
+
+- Veil's background native compile of a temporal check panics after it prints
+  the verdict, so the lane records a nonzero exit code for that check.
+  The verdict line stays in the report.
+- The models are hand translations. Agreement is evidence for the selected
+  bounds, not a proof about Veil or Stateright.
+- The lane does not replace Stateright and does not change any trust,
+  verdict, or replay semantics above.
+
 ## Targets
 
 | Mode | Evidence and needs |
