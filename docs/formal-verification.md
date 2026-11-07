@@ -989,7 +989,7 @@ At `--smt-timeout-ms 120000` the registered scalar case reports `correct` with a
 `runs/issues-llvm-tv-fault-current-20261106` shows that the injected masked-shift fault reports `incorrect` on both lanes, with a counterexample at inputs `[4, 0]` that reproduces natively: the reference and the O0 build return `562949953421312`, and the O2 build returns `0`.
 `runs/issues-llvm-tv-loop-current-20261106` shows that a bounded loop reports `bounded_only` on the C lane and an unreproduced counterexample on the rustc lane, and that the run does not pass.
 A small default timeout reports `timeout` and never `correct`.
-Issue 47 stays open for phase two because no kernel-visible Lean LLVM operational definition covers the captured loop class.
+Phase two remains unmet, because no kernel-visible Lean LLVM operational definition covers the captured loop class. Issue 47 therefore closes as not planned, with phase one recorded.
 The exact numeric claim, optimizer refinement, and Lean acceptance remain unproved.
 
 A [staged continuation](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/vellvm-public-evaluator-20261105-stages-b622/result.json) certifies twenty consumed Tau steps, with 19980 of the fixed 20000 observation fuel remaining.
