@@ -121,6 +121,10 @@ External relocations receive rejection. Normal native execution does not copy ex
 The fixed `lab_eval.ml` file defines word operations, signed order, branches, switches, bounded loops, buffers, and final rotation/XOR.
 Every kernel proves the generated specifications equal to `lab_eval CASE` for all scalar inputs.
 The artifact theorem states its result against that fixed definition.
+`lab_eval` is the trusted case semantics. The per-case specification text is no longer trusted.
+The evidence pins `lab_eval` by its SHA-256 and compares the retained file byte for byte.
+The link to the Rust evaluator remains a source review plus the sampled checks. No kernel proof binds the evaluator itself.
+A changed `lab_eval` file, a changed case term, or a changed specification is rejected by the controls.
 
 Kani's four-instruction and four-iteration bounds do not apply.
 
