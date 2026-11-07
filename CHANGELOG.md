@@ -10,6 +10,7 @@
 - Gate Lean acceptance on the official export replay and Nanoda, and record each lane pin.
 - Record the fresh LLVM translation-validation phase-one evidence.
 - Record the multiway switch shape corpus and its lane coverage.
+- Record the jump-table refusal and admission-control evidence.
 
 - Define C and C++ wrapping arithmetic, masked shifts, signed ordering, and arithmetic right shift with portable unsigned helpers.
 - Add C++, Zig 0.14, Go, Java, OCaml, Haskell, and JavaScript comparison lanes with retained sources and tool selections.

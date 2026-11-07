@@ -187,6 +187,9 @@ Dense and sparse captures receive the same refusal in `none`, `speed`, and `spee
 The decoder stops at byte 28 for dense tables and byte 36 for sparse tables.
 The lane does not add local instruction semantics.
 Byte-binding controls do not establish a dispatch proof when the baseline decoder rejects the artifact.
+The named-refusal tests pass: `instruction_masks_do_not_confuse_ret_and_br_or_ldr_and_ldrsw` and `named_reason_needs_exact_upstream_none_marker_and_decode_failure`.
+Three admission controls change a table entry, one clamp bound, and the table identity in turn. Each change fails the certificate check before any proof starts, so no tampered table reaches the decoder.
+Issue 49 therefore closes as not planned. No pinned model decodes the captured `BR` and scaled-UXTW `LDRSW` sequence, so no dense or sparse table case is proved.
 
 Later source review found extended-address load patches, but no compatible HOL Light dispatch model.
 One x86 correction rejects indirect jumps rather than define correct absolute targets.
