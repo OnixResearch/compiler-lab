@@ -237,6 +237,10 @@ pub(super) fn run(
             let mut executed = stage(backend, "execute", &mut execute, &directory, timeout)?;
             executed.compile_process = compiled.compile_process.take();
             executed.note.push_str(&format!("\n{}", compiled.note));
+            write_json(
+                &directory.join(format!("{backend}-execute.json")),
+                &executed,
+            )?;
             compiled = executed;
         }
         if backend == "chicken-O3-fixnum" {
