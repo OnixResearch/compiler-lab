@@ -983,6 +983,13 @@ An [earlier bounded reduction check](https://github.com/brittonr/compiler-lab/bl
 Fresh Rocq compilation and independent checking accept that prefix.
 The pinned Rocq build disables native computation.
 Staged lazy reduction and two boolean-projection methods reach their separate memory stops below 2 GiB.
+
+Fresh phase-one evidence is in `runs/issues-llvm-tv-current-20261106`.
+At `--smt-timeout-ms 120000` the registered scalar case reports `correct` with a universal domain for both the rustc and the C lane, and the report records the Alive2, Clang, rustc, and LLVM identities.
+`runs/issues-llvm-tv-fault-current-20261106` shows that the injected masked-shift fault reports `incorrect` on both lanes, with a counterexample at inputs `[4, 0]` that reproduces natively: the reference and the O0 build return `562949953421312`, and the O2 build returns `0`.
+`runs/issues-llvm-tv-loop-current-20261106` shows that a bounded loop reports `bounded_only` on the C lane and an unreproduced counterexample on the rustc lane, and that the run does not pass.
+A small default timeout reports `timeout` and never `correct`.
+Issue 47 stays open for phase two because no kernel-visible Lean LLVM operational definition covers the captured loop class.
 The exact numeric claim, optimizer refinement, and Lean acceptance remain unproved.
 
 A [staged continuation](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/vellvm-public-evaluator-20261105-stages-b622/result.json) certifies twenty consumed Tau steps, with 19980 of the fixed 20000 observation fuel remaining.
