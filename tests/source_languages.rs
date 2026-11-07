@@ -557,6 +557,70 @@ fn prolog_preserves_integer_branch_and_loop_boundaries() {
 }
 
 #[test]
+#[ignore = "Needs csi and csc on PATH"]
+fn chicken_preserves_integer_branch_and_loop_boundaries() {
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join(compiler_lab::chicken::PROGRAM_FILE);
+    let csi = std::env::var("CSI").unwrap_or_else(|_| "csi".to_owned());
+    let csc = std::env::var("CSC").unwrap_or_else(|_| "csc".to_owned());
+    for case in boundary_cases() {
+        fs::write(&source, compiler_lab::chicken::source(&case)).unwrap();
+        let expected = case.expected();
+        let mut interpreted = std::process::Command::new(&csi);
+        interpreted
+            .current_dir(directory.path())
+            .args(["-s", compiler_lab::chicken::PROGRAM_FILE]);
+        let execution = run_command(&mut interpreted, Duration::from_secs(120)).unwrap();
+        assert_eq!(
+            execution.status,
+            ProcessStatus::Success,
+            "chicken-csi seed {}: {}",
+            case.seed,
+            execution.stderr
+        );
+        let actual =
+            compiler_lab::source_backend::parse_values(&execution.stdout, expected.len()).unwrap();
+        assert_eq!(actual, expected, "chicken-csi seed {}", case.seed);
+        for optimization in ["-O0", "-O3"] {
+            let binary = directory
+                .path()
+                .join(format!("program{}", optimization.trim_start_matches('-')));
+            let mut build = std::process::Command::new(&csc);
+            build
+                .current_dir(directory.path())
+                .arg(optimization)
+                .arg(&source)
+                .arg("-o")
+                .arg(&binary);
+            let compiled = run_command(&mut build, Duration::from_secs(120)).unwrap();
+            assert_eq!(
+                compiled.status,
+                ProcessStatus::Success,
+                "csc {optimization} seed {}: {}",
+                case.seed,
+                compiled.stderr
+            );
+            let mut run = std::process::Command::new(&binary);
+            run.current_dir(directory.path());
+            let execution = run_command(&mut run, Duration::from_secs(120)).unwrap();
+            assert_eq!(
+                execution.status,
+                ProcessStatus::Success,
+                "csc {optimization} seed {}: {}",
+                case.seed,
+                execution.stderr
+            );
+            let actual = compiler_lab::source_backend::parse_values(
+                &execution.stdout,
+                expected.len(),
+            )
+            .unwrap();
+            assert_eq!(actual, expected, "csc {optimization} seed {}", case.seed);
+        }
+    }
+}
+
+#[test]
 #[ignore = "Needs swiftc on PATH"]
 fn swift_preserves_integer_branch_and_loop_boundaries() {
     check_language(Language::Swift, "swiftc", "");

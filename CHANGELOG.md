@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add the CHICKEN Scheme differential lane with `csi`, `csc -O0` and `csc -O3`, plus a `-fixnum-arithmetic` fault control.
 - Add the Prolog differential lane with SWI-Prolog, Scryer Prolog and Trealla over one generated program.
 
 - Prove a concrete buffer witness for the alignment and disjointness premises.

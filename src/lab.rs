@@ -21,6 +21,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+mod chicken;
 mod datalog;
 mod extraction;
 mod prolog;
@@ -48,6 +49,7 @@ pub enum Lane {
     Lean,
     Verilog,
     Datalog,
+    Chicken,
     Prolog,
     Both,
     Native,
@@ -135,6 +137,10 @@ impl Lane {
     pub(crate) fn includes_prolog(self) -> bool {
         matches!(self, Self::Prolog | Self::All)
     }
+
+    pub(crate) fn includes_chicken(self) -> bool {
+        matches!(self, Self::Chicken | Self::All)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -199,6 +205,12 @@ pub struct RunConfig {
     pub scryer: String,
     #[serde(default = "default_tpl")]
     pub tpl: String,
+    #[serde(default = "default_csc")]
+    pub csc: String,
+    #[serde(default = "default_csi")]
+    pub csi: String,
+    #[serde(default)]
+    pub chicken_inject_fixnum_arithmetic: bool,
     pub toolchain: String,
     pub timeout_ms: u64,
 }
@@ -217,6 +229,14 @@ fn default_swipl() -> String {
 
 fn default_scryer() -> String {
     "scryer-prolog".to_owned()
+}
+
+fn default_csc() -> String {
+    "csc".to_owned()
+}
+
+fn default_csi() -> String {
+    "csi".to_owned()
 }
 
 fn default_tpl() -> String {
@@ -337,6 +357,9 @@ impl Default for RunConfig {
             swipl: default_swipl(),
             scryer: default_scryer(),
             tpl: default_tpl(),
+            csc: default_csc(),
+            csi: default_csi(),
+            chicken_inject_fixnum_arithmetic: false,
             toolchain: "1.99.0".to_owned(),
             timeout_ms: 10_000,
         }
@@ -1388,6 +1411,9 @@ pub(crate) fn evaluate(
     if config.lane.includes_prolog() {
         observations.extend(prolog::run(case, config, work, &expected)?);
     }
+    if config.lane.includes_chicken() {
+        observations.extend(chicken::run(case, config, work, &expected)?);
+    }
     if config.lane.includes_wasm() {
         let bytes = wasm::encode(case)?;
         let module_path = work.join("case.wasm");
@@ -1652,6 +1678,17 @@ fn tool_identities(config: &RunConfig) -> BTreeMap<String, serde_json::Value> {
             tools.insert(
                 name.to_owned(),
                 compiler_lab::source_backend::tool_identity(program, arguments, timeout),
+            );
+        }
+    }
+    if config.lane.includes_chicken() {
+        for (name, program, args) in [
+            ("csc", &config.csc, vec!["-version"]),
+            ("csi", &config.csi, vec!["-version"]),
+        ] {
+            tools.insert(
+                name.to_owned(),
+                compiler_lab::source_backend::tool_identity(program, &args, timeout),
             );
         }
     }

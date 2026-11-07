@@ -288,6 +288,15 @@ struct RunOptions {
     /// Select Trealla Prolog for the Prolog lane.
     #[arg(long, default_value = "tpl")]
     tpl: String,
+    /// Select the CHICKEN compiler for the CHICKEN lane.
+    #[arg(long, default_value = "csc")]
+    csc: String,
+    /// Select the CHICKEN interpreter for the CHICKEN lane.
+    #[arg(long, default_value = "csi")]
+    csi: String,
+    /// Add a -fixnum-arithmetic CHICKEN build as a fault control.
+    #[arg(long)]
+    chicken_inject_fixnum_arithmetic: bool,
     #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
     timeout_ms: u64,
 }
@@ -481,6 +490,9 @@ fn execute(cli: Cli) -> Result<bool> {
                 swipl: options.swipl,
                 scryer: options.scryer,
                 tpl: options.tpl,
+                csc: options.csc,
+                csi: options.csi,
+                chicken_inject_fixnum_arithmetic: options.chicken_inject_fixnum_arithmetic,
                 timeout_ms: options.timeout_ms,
             };
             let out = out.unwrap_or_else(|| lab::default_output("run"));

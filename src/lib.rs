@@ -5,6 +5,7 @@ pub mod codegen;
 pub mod coverage_map;
 pub mod coverage_runtime;
 pub mod datalog;
+pub mod chicken;
 pub mod dataset;
 pub mod prolog;
 pub mod engine;

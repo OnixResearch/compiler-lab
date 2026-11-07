@@ -313,6 +313,37 @@ Use `--swipl`, `--scryer-prolog` and `--tpl` to select the engine paths.
 The [pinned tool set](../nix/prolog.nix) adds all three engines.
 `cargo test --locked --test source_languages -- --ignored prolog_preserves_integer_branch_and_loop_boundaries` covers every operation, the shift boundaries, the switch shapes, and the buffer cases on all four modes.
 
+## CHICKEN differential lane
+
+```sh
+./target/debug/compiler-lab run \
+  --lane chicken --cases 12 --size 6 --seed 56 \
+  --timeout-ms 900000 --out runs/chicken
+```
+
+The lane writes one program `case.scm`.
+Every result passes through `bitwise-and` with a 64-bit mask, and every shift count passes through `bitwise-and` with 63.
+A 64-bit constant comes from four 16-bit limbs, so no literal leaves the fixnum range.
+An arithmetic right shift converts the value to signed and then divides with floor rounding.
+CHICKEN masks a negative shift count, so the emitter divides instead of shifting right.
+Each loop is a named `let`, and each switch is a `cond` with `=` arms.
+`Load` and `Store` use a vector that each call clears.
+
+Three paths run the same program.
+`chicken-csi` runs `csi -s case.scm` and needs no C stage.
+`chicken-O0` and `chicken-O3` run `csc` at that optimisation level and keep the generated C source with `-k`.
+The report keeps the CHICKEN version, the C compiler command that `csc -dry-run` shows, and the hash of each artifact.
+A missing tool reports `unavailable`, a failed translate reports `compiler_failure`, a failed run reports `execution_failure`, bad text reports `invalid_output`, and a deadline reports `timeout`.
+Use `--csc` and `--csi` to select the tools.
+
+`--chicken-inject-fixnum-arithmetic` adds a fourth backend `chicken-O3-fixnum` with `-fixnum-arithmetic`.
+That flag assumes small-integer arguments, so this backend must disagree with the model.
+Its words print as signed decimals, so the lane reads them as signed 64-bit words.
+The other three backends keep the oracle comparison.
+
+The [pinned tool file](../nix/chicken.nix) adds CHICKEN to the dev shell.
+`cargo test --locked --test source_languages -- --ignored chicken_preserves_integer_branch_and_loop_boundaries` covers every operation, the shift boundaries, the switch shapes, and the buffer cases on all three paths.
+
 The source-language boundary suite covers every operation, all masked shift counts, branch signedness, zero loops, maximum loops, and seeded compositions.
 Run it with `cargo test --locked --test source_languages -- --ignored` in the pinned shell.
 

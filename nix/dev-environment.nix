@@ -38,6 +38,7 @@ in
     (import ./prolog.nix { inherit pkgs; }).swipl
     (import ./prolog.nix { inherit pkgs; }).scryer
     (import ./prolog.nix { inherit pkgs; }).trealla
+    (import ./chicken.nix { inherit pkgs; }).chicken
   ]
   # <!-- ste-disable-next-line semicolon -->
   ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.tinycc ];
