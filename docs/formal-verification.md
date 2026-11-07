@@ -452,6 +452,18 @@ The [HOL license](https://github.com/jrh13/hol-light/blob/d30e8239887b2348a063f8
 The [s2n license](https://github.com/awslabs/s2n-bignum/blob/5e2c9de8192c93396847692f7626d8d8ecee958c/LICENSE) offers `Apache-2.0 OR ISC OR MIT-0`.
 Archives retain upstream notices and licenses.
 
+## Wasm interpreter lane
+
+The Wasm lane selects three engines: the Wasmtime `cranelift` and `winch` code generators and the spacewasm interpreter.
+spacewasm is pinned at `778a37dd52c37af1a12179f9f7c4aa296c2e60c6` and runs the same emitted module through its own decoder, validator, and fixed-width IR.
+The report records the engine, that pin, the strategy, and `interpreter_execution`.
+Fresh evidence is in `runs/issues-spacewasm-current-20261106`.
+Four generated cases pass under all three engines.
+Only `Finished` with one `i64` result counts as success.
+`OutOfFuel`, `Trap`, `Pause`, and decode or validation failures report a failure and never fall back to another engine.
+An absent spacewasm build reports `unavailable` and selects no substitute engine.
+This lane shows interpreter execution only. It makes no compiler, artifact, or proof claim.
+
 ## x86-64 artifact proofs
 
 The same command also captures native Linux x86-64 artifacts under the System V ABI.
