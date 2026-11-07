@@ -308,7 +308,7 @@ Four engine modes run the same program.
 The report keeps the version of every engine.
 Scryer prints a singleton warning on standard output, so the reader drops comment lines that start with `%`.
 A missing engine reports `unavailable`, a failing goal or exception reports `execution_failure`, bad text reports `invalid_output`, and a deadline reports `timeout`.
-Use `--swipl`, `--scryer` and `--tpl` to select the engine paths.
+Use `--swipl`, `--scryer-prolog` and `--tpl` to select the engine paths.
 
 The [pinned tool set](../nix/prolog.nix) adds all three engines.
 `cargo test --locked --test source_languages -- --ignored prolog_preserves_integer_branch_and_loop_boundaries` covers every operation, the shift boundaries, the switch shapes, and the buffer cases on all four modes.

@@ -283,7 +283,7 @@ struct RunOptions {
     #[arg(long, default_value = "swipl")]
     swipl: String,
     /// Select Scryer Prolog for the Prolog lane.
-    #[arg(long, default_value = "scryer-prolog")]
+    #[arg(long = "scryer-prolog", default_value = "scryer-prolog")]
     scryer: String,
     /// Select Trealla Prolog for the Prolog lane.
     #[arg(long, default_value = "tpl")]
