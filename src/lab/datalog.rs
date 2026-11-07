@@ -148,7 +148,7 @@ fn cxx_probe(config: &RunConfig, directory: &Path, timeout: Duration) -> Option<
     write_json(&probe.join("process.json"), &process).ok()?;
     fs::remove_file(probe.join("probe-program")).ok();
     process
-        .stdout
+        .stderr
         .lines()
         .find_map(|line| {
             let line = line.trim();
@@ -194,12 +194,18 @@ pub(super) fn run(
     write_json(&directory.join("case.json"), case)?;
     write_json(&directory.join("expected.json"), &expected)?;
     let cxx = cxx_probe(config, &directory, timeout);
+    let souffle = compiler_lab::source_backend::tool_identity(
+        &config.souffle,
+        &["--version"],
+        timeout,
+    );
+    let domain_width = souffle["version"]["stdout"]
+        .as_str()
+        .and_then(|text| text.lines().find_map(|line| line.trim().strip_prefix("Word size: ")))
+        .map(str::to_owned);
     let tools = serde_json::json!({
-        "souffle": compiler_lab::source_backend::tool_identity(
-            &config.souffle,
-            &["--version"],
-            timeout,
-        ),
+        "souffle": souffle,
+        "souffle-domain": domain_width,
         "souffle-cxx": cxx.as_deref().map(|program| {
             compiler_lab::source_backend::tool_identity(program, &["--version"], timeout)
         }),
