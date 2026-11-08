@@ -628,6 +628,45 @@ mod tests {
         );
     }
 
+    /// The lane table names the Bend candidates.
+    #[test]
+    fn the_bend_lane_holds_its_documented_candidates() {
+        let text = workflows();
+        assert!(
+            text.contains("| `bend` | Model | Generated C at O0 and O2 |"),
+            "The lane table keeps the Bend row"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let output = std::process::Command::new(&binary)
+            .args([
+                "run", "--lane", "bend", "--cases", "1", "--size", "3", "--out",
+            ])
+            .arg(root.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(0), "The Bend lane passes");
+        let raw = std::fs::read(root.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("The report decodes");
+        let observations = report["results"][0]["observations"]
+            .as_array()
+            .expect("The observations exist");
+        let backends: Vec<&str> = observations
+            .iter()
+            .filter_map(|observation| observation["backend"].as_str())
+            .collect();
+        assert_eq!(
+            backends,
+            [
+                "bend-typecheck",
+                "bend-extract-c",
+                "bend-native-c-O0",
+                "bend-native-c-O2"
+            ]
+        );
+    }
+
     /// The results guide names the generated bundle files.
     #[test]
     fn a_generated_bundle_holds_the_documented_files() {
