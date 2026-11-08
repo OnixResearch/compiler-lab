@@ -78,7 +78,12 @@ struct Snapshot {
 
 impl Originals {
     pub fn load(manifest: &Path, destination: &Path) -> Result<Self> {
-        let bytes = fs::read(manifest).with_context(|| format!("Read {}", manifest.display()))?;
+        let bytes = fs::read(manifest).with_context(|| {
+            format!(
+                "The original-obligation manifest is absent at {}",
+                manifest.display()
+            )
+        })?;
         let input: Manifest =
             serde_json::from_slice(&bytes).context("Decode original obligations")?;
         ensure!(
