@@ -358,6 +358,80 @@ mod tests {
         );
     }
 
+    /// The documented failure control keeps one unavailable observation and replay.
+    #[test]
+    fn the_documented_failure_control_keeps_an_unavailable_observation() {
+        let directory = tempfile::tempdir().expect("A temporary directory");
+        // The path arrives at run time, because this file is a module of the binary itself.
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let binary = std::path::PathBuf::from(binary);
+        assert!(
+            binary.exists(),
+            "Build the CLI before this test, because it drives {binary:?}"
+        );
+        let campaign = directory.path().join("campaign");
+        let run = std::process::Command::new(&binary)
+            .args([
+                "run",
+                "--lane",
+                "c",
+                "--c-compiler",
+                directory.path().join("missing-cc").to_str().unwrap(),
+                "--cases",
+                "1",
+                "--seed",
+                "1",
+                "--size",
+                "3",
+                "--out",
+                campaign.to_str().unwrap(),
+            ])
+            .output()
+            .expect("The run command starts");
+        assert_eq!(run.status.code(), Some(1), "The control run returns 1");
+        let report: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(campaign.join("campaign.json")).unwrap())
+                .unwrap();
+        let observations = report["results"][0]["observations"].as_array().unwrap();
+        assert!(
+            observations
+                .iter()
+                .any(|observation| observation["outcome"] == "unavailable"),
+            "The control records an unavailable observation"
+        );
+        assert!(
+            !observations
+                .iter()
+                .any(|observation| observation["backend"] == "c-o2"),
+            "No O2 candidate runs without a valid O0 reference"
+        );
+        let replay = directory.path().join("replay");
+        let status = std::process::Command::new(&binary)
+            .args([
+                "replay",
+                campaign
+                    .join("failures/case-000000-seed-1")
+                    .to_str()
+                    .unwrap(),
+                "--out",
+                replay.to_str().unwrap(),
+            ])
+            .status()
+            .expect("The replay command starts");
+        assert_eq!(status.code(), Some(1), "The replay returns 1");
+        let replayed: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(replay.join("report.json")).unwrap()).unwrap();
+        assert!(
+            replayed["observations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|observation| observation["outcome"] == "unavailable"),
+            "The replay keeps the unavailable outcome"
+        );
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");

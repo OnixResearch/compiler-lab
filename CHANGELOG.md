@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the documented failure control, including its replay, from the built CLI.
 - Say that `both`, `native`, and `all` select combinations of the README lanes.
 - Fail lane tool verification when the script and the manifest declare different binaries.
 - Test that the reference Rust backend values match the CLI.
