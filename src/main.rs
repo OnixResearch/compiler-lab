@@ -209,7 +209,7 @@ struct RunOptions {
     rust_backend: Vec<RustCandidate>,
     #[command(flatten)]
     codegen: CodegenOptions,
-    #[arg(long, default_value = "1.99.0")]
+    #[arg(long, default_value = compiler_lab::PINNED_RUST)]
     toolchain: String,
     /// Select the C compiler for the C lane.
     #[arg(long, default_value = "cc")]
@@ -310,7 +310,7 @@ struct ProbeOptions {
     seed: u64,
     #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(3..=256))]
     size: u32,
-    #[arg(long, default_value = "1.99.0")]
+    #[arg(long, default_value = compiler_lab::PINNED_RUST)]
     toolchain: String,
     #[arg(long, default_value_t = 300000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
     timeout_ms: u64,

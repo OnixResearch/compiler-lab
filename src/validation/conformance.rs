@@ -230,7 +230,7 @@ fn validate_options(options: &Options) -> Result<()> {
             );
             if options.mode == Mode::Daemon {
                 ensure!(
-                    options.common.toolchain == "1.99.0",
+                    options.common.toolchain == crate::PINNED_RUST,
                     "Daemon conformance needs Rust 1.99.0"
                 );
                 ensure!(

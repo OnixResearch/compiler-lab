@@ -31,3 +31,19 @@ pub mod validation;
 pub mod verilog;
 pub mod wasm;
 pub mod zig;
+
+/// The Rust release that every lane and protocol pins.
+pub const PINNED_RUST: &str = "1.99.0";
+
+#[cfg(test)]
+mod pinned_rust_tests {
+    /// The toolchain file selects the release that the lanes pin in code.
+    #[test]
+    fn toolchain_file_matches_the_pin() {
+        let file = include_str!("../rust-toolchain.toml");
+        assert!(
+            file.contains(&format!("channel = \"{}\"", super::PINNED_RUST)),
+            "rust-toolchain.toml must select the pinned Rust release"
+        );
+    }
+}

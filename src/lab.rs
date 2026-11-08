@@ -360,7 +360,7 @@ impl Default for RunConfig {
             csc: default_csc(),
             csi: default_csi(),
             chicken_inject_fixnum_arithmetic: false,
-            toolchain: "1.99.0".to_owned(),
+            toolchain: compiler_lab::PINNED_RUST.to_owned(),
             timeout_ms: 10_000,
         }
     }

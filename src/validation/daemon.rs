@@ -90,7 +90,7 @@ impl IsolatedDaemon {
             toolchain
                 .version
                 .lines()
-                .any(|line| line.starts_with("rustc 1.99.0 ")),
+                .any(|line| line.starts_with(&format!("rustc {} ", crate::PINNED_RUST))),
             "Daemon protocol needs Rust 1.99.0"
         );
         let mut command = Command::new(&toolchain.cargo);
@@ -129,7 +129,7 @@ impl IsolatedDaemon {
             .env("TMPDIR", self.root.join("tmp"))
             .env("XDG_CACHE_HOME", self.root.join("cache"))
             .env("XDG_RUNTIME_DIR", &self.home)
-            .env("RUSTUP_TOOLCHAIN", "1.99.0")
+            .env("RUSTUP_TOOLCHAIN", crate::PINNED_RUST)
             .env("RUSTC", &toolchain.rustc)
             .env("RUSTC_WRAPPER", "")
             .env("RUSTC_WORKSPACE_WRAPPER", "")
