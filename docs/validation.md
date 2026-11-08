@@ -193,9 +193,12 @@ Use a failure bundle from your own campaign:
 
 ```sh
 ./target/debug/compiler-lab validate regression \
-  --bundle runs/validation-source-fuzz/failures/trial-000000 \
+  --bundle runs/validation-source-fuzz/trials/000000 \
   --out runs/validation-regression
 ```
+
+The trial must hold a selected failure.
+A passing trial reports `The source trial has no selected failure`.
 
 `--control` identifies intentional faults or diagnostic-panic controls.
 Standalone `--source` needs `--failure-kind` and an exact `--diagnostic` marker.
