@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Say that Clif candidates run only after a reference produces values.
 - Say that the documentation job needs no Nix shell.
 - Run the documentation checks on documentation changes. No workflow covered `docs/`.
 - Reject a missing or malformed case count before a lane rerun starts.
