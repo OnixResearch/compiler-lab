@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the note that an `unverified` observation carries.
 - Consolidate the four numeric bound tests into one table with a shared parse helper.
 - Test the documented case-count bounds where the count stays affordable.
 - Test the documented generated-size bounds at both ends.
