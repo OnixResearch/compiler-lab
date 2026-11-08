@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document `--manifest-path`, the guided cache limits, and the self-test option set in the CLI reference.
 - Test that every `run` option appears in the CLI reference.
 - Test the documented CHICKEN fixnum fault control, which must disagree with the model.
 - Raise the tight test deadlines, so a loaded machine cannot report a startup timeout as a missing output line.

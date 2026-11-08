@@ -138,6 +138,10 @@ Do not assume every workflow command accepts the same limits.
 Storage options are available on `coverage`, `guided`, `self-test`, `benchmark`, `dataset`, `native-candidate`, and validation checks.
 `run`, `generate`, `replay`, and `reduce` do not expose those storage options.
 See [storage controls](workflows.md#control-run-storage) for defaults, byte-count rules, and cleanup behavior.
+
+`coverage`, `guided`, and `self-test` accept `--manifest-path PATH`, which defaults to `Cargo.toml`.
+`guided` also accepts `--build-cache`, `--max-cache-mib`, and `--max-reduction-evaluations`.
+See [compiler coverage](coverage.md) for the cache and reduction limits.
 Process and storage limits do not create a security sandbox.
 
 ## Nested validation commands
