@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fail lane tool verification when the script and the manifest declare different binaries.
 - Test that the reference Rust backend values match the CLI.
 - Test that every flag in the CLI reference exists in the command tree.
 - Test that the lane table and the `--lane` values agree in both directions.

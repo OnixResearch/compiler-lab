@@ -31,6 +31,18 @@ class VersionLineTest(unittest.TestCase):
         self.assertEqual(self.tools.version_line(text), "build 7")
 
 
+class DeclaredBinariesTest(unittest.TestCase):
+    def setUp(self):
+        self.tools = load()
+
+    def test_two_tools_are_data_only(self):
+        declared = self.tools.TOOLS
+        self.assertEqual(len(declared), 27)
+        data_only = sorted(name for name, binaries in declared.items() if not binaries)
+        # Zarith and the Rocq standard library carry data, not executables.
+        self.assertEqual(data_only, ["rocq-stdlib", "zarith"])
+
+
 class VersionIdentityTest(unittest.TestCase):
     def setUp(self):
         self.tools = load()

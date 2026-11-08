@@ -191,6 +191,12 @@ def verify():
         if resolved != entry["out_link"]:
             drift.append(f"{name}: manifest says {entry['out_link']}, live path is {resolved}")
             continue
+        declared = set(TOOLS.get(name, ()))
+        recorded = set(entry["binaries"])
+        if declared != recorded:
+            drift.append(
+                f"{name}: the script declares {sorted(declared)}, the manifest records {sorted(recorded)}"
+            )
         for binary, record in entry["binaries"].items():
             live = identity(out_link, binary)
             if live["version"] != record["version"]:
