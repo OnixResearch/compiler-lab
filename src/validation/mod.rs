@@ -213,6 +213,7 @@ impl CommonOptions {
             limits,
             sequence: 0,
             lifecycle_checker: None,
+            archives: BTreeMap::new(),
         };
         if self.check_lifecycle {
             session.lifecycle_checker = Some(lifecycle::runtime_identity(&session)?);
@@ -229,6 +230,7 @@ pub struct Session {
     limits: StorageLimits,
     sequence: u64,
     lifecycle_checker: Option<lifecycle::RuntimeIdentity>,
+    archives: BTreeMap<String, String>,
 }
 
 #[derive(Serialize)]
@@ -276,7 +278,14 @@ impl Session {
                 environment_blake3,
             },
         )?;
+        self.archives.insert(label.to_owned(), relative);
         Ok(archive)
+    }
+
+    /// Return the archive directory for the last command with this label.
+    pub fn archive(&self, label: &str) -> Option<PathBuf> {
+        let relative = self.archives.get(label)?;
+        Some(self.root.join(relative))
     }
 
     pub fn run(&mut self, label: &str, command: &mut Command) -> Result<ProcessOutput> {

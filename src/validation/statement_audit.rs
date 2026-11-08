@@ -505,21 +505,21 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
             _ => false,
         };
         let evidence_path = format!("cases/{}/evidence.json", case.id);
-        let command_path = format!(
-            "commands/{:06}-statement-audit-{}/command.json",
-            results.len(),
-            case.id
-        );
-        let process_path = format!(
-            "commands/{:06}-statement-audit-{}/process.json",
-            results.len(),
-            case.id
-        );
+        let archive = session
+            .archive(&format!("statement-audit-{}", case.id))
+            .with_context(|| {
+                format!(
+                    "The statement-audit command archive for {} is absent",
+                    case.id
+                )
+            })?;
+        let command_path = archive.join("command.json");
+        let process_path = archive.join("process.json");
         session.write(&evidence_path, &json!({
             "schema":1, "input_blake3":input,
             "request":{"path":relative,"blake3":hash_file(&session.root.join(&relative))?},
-            "command":{"path":command_path,"blake3":hash_file(&session.root.join(&command_path))?},
-            "process":{"path":process_path,"blake3":hash_file(&session.root.join(&process_path))?},
+            "command":{"path":command_path,"blake3":hash_file(&command_path)?},
+            "process":{"path":process_path,"blake3":hash_file(&process_path)?},
             "native":{"path":result.evidence,"blake3":result.evidence_blake3},
             "modules_blake3":session.root.join(format!("cases/{}/modules.json", case.id)).is_file()
                 .then(|| hash_file(&session.root.join(format!("cases/{}/modules.json", case.id)))).transpose()?,
