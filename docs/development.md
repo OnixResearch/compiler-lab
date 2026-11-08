@@ -127,6 +127,12 @@ python3 nix/setup-lane-tools.py
 The command runs `nix build --out-link .tools/lane-tools/<name> .#laneTools.<name>` for 27 tools.
 That flake output stays outside `packages`, because flake checks need every package to be one derivation.
 It writes `.tools/lane-tools/manifest.json` with each resolved path and version.
+Verify that the out-links and the manifest still agree, for example after a flake update:
+
+```sh
+python3 nix/setup-lane-tools.py --verify
+```
+
 Then rerun every differential lane from pinned tools only:
 
 ```sh

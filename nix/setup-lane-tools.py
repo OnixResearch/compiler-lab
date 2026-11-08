@@ -11,6 +11,7 @@ This command gives every tool an out-link, so the closure survives collection,
 and records the resolved path and version of each binary in one manifest.
 """
 
+import argparse
 import json
 from pathlib import Path
 import subprocess
@@ -118,11 +119,21 @@ def command(args, capture=False, merge_stderr=True):
     )
 
 
+def host_system():
+    """The host system identifier that the laneTools output uses as its first key."""
+    return command(
+        ["nix", "eval", "--raw", "--impure", "--expr", "builtins.currentSystem"],
+        capture=True,
+        merge_stderr=False,
+    ).stdout.strip()
+
+
 def declared_names():
     """Read the tool names from nix/lane-tools.nix, so this table cannot drift."""
     # nix writes warnings on stderr, so keep the streams apart to read the JSON.
+    host = host_system()
     result = command(
-        ["nix", "eval", "--json", ".#laneTools", "--apply", "builtins.attrNames"],
+        ["nix", "eval", "--json", "--apply", "builtins.attrNames", f".#laneTools.{host}"],
         capture=True,
         merge_stderr=False,
     )
@@ -131,7 +142,7 @@ def declared_names():
 
 def build(name):
     out_link = STATE / name
-    command(["nix", "build", "--out-link", out_link, f".#laneTools.{name}"])
+    command(["nix", "build", "--out-link", out_link, f".#laneTools.{host_system()}.{name}"])
     return out_link.resolve()
 
 
@@ -146,18 +157,50 @@ def identity(out_link, binary):
     flags = VERSION_FLAGS.get(binary, ["--version"])
     try:
         result = command([path, *flags], capture=True)
-        record["version"] = version_line(result.stdout or "", binary)
+        record["version"] = version_line(result.stdout or "", binary).replace(str(path), binary)
         record["version_exit_status"] = result.returncode
     except subprocess.CalledProcessError as error:
         if binary in ACCEPT_NONZERO and error.stdout:
-            record["version"] = version_line(error.stdout, binary)
+            record["version"] = version_line(error.stdout, binary).replace(str(path), binary)
             record["version_exit_status"] = error.returncode
         else:
             record["version"] = f"version probe failed: {error}"
     return record
 
 
+def verify():
+    """Compare the live out-links with the manifest, and fail on any drift."""
+    if not MANIFEST.exists():
+        raise SystemExit(f"No manifest at {MANIFEST}. Run this script without --verify first.")
+    saved = json.loads(MANIFEST.read_text())
+    drift = []
+    for name, entry in saved["tools"].items():
+        out_link = STATE / name
+        if not out_link.exists():
+            drift.append(f"{name}: the out-link is gone")
+            continue
+        resolved = str(out_link.resolve())
+        if resolved != entry["out_link"]:
+            drift.append(f"{name}: manifest says {entry['out_link']}, live path is {resolved}")
+            continue
+        for binary, record in entry["binaries"].items():
+            live = identity(out_link, binary)
+            if live["version"] != record["version"]:
+                drift.append(
+                    f"{name}/{binary}: manifest says {record['version']}, live version is {live['version']}"
+                )
+    if drift:
+        raise SystemExit("Lane tool drift:\n" + "\n".join(drift))
+    print(f"Verified {len(saved['tools'])} pinned lane tools, with no drift")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--verify", action="store_true", help="compare the out-links with the manifest")
+    arguments = parser.parse_args()
+    if arguments.verify:
+        verify()
+        return
     declared = declared_names()
     known = sorted(TOOLS)
     if declared != known:
