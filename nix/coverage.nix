@@ -8,6 +8,8 @@
 let
   host = stdenv.hostPlatform.rust.rustcTarget;
   llvmTools = "${toolchain}/lib/rustlib/${host}/bin";
+  # The parity check pins this version, because source regions can differ between versions.
+  expectedCargoLlvmCov = "0.8.5";
 in
 package.overrideAttrs (previous: {
   pname = "compiler-lab-coverage-parity";
@@ -20,6 +22,11 @@ package.overrideAttrs (previous: {
   buildPhase = ''
     runHook preBuild
     set -o pipefail
+    actual="$(cargo llvm-cov --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
+    if [ "$actual" != "${expectedCargoLlvmCov}" ]; then
+      echo "cargo-llvm-cov is $actual, but the parity check pins ${expectedCargoLlvmCov}" >&2
+      exit 1
+    fi
     export CARGO_LLVM_COV_TARGET_DIR="$TMPDIR/coverage-target"
     export CARGO_LLVM_COV_SETUP=no
     export CARGO_PROFILE_DEV_DEBUG=0
