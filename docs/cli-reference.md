@@ -76,6 +76,16 @@ Other commands can use the same option names with different defaults.
 | `--swift-compiler` | `swiftc` | Swift compiler program name or path |
 | `--kotlin-compiler` | `kotlinc` | Kotlin/JVM compiler program name or path |
 | `--java` | `java` | Java executable for Java and Kotlin/JVM execution |
+| `--iverilog` | `iverilog` | Icarus Verilog program path for the Verilog lane |
+| `--vvp` | `vvp` | Icarus runtime program path for the Verilog lane |
+| `--verilator` | `verilator` | Verilator program path for the Verilog lane |
+| `--souffle` | `souffle` | Souffle engine path for the Datalog lane |
+| `--swipl` | `swipl` | SWI-Prolog program path for the Prolog lane |
+| `--scryer-prolog` | `scryer-prolog` | Scryer Prolog program path for the Prolog lane |
+| `--tpl` | `tpl` | Trealla Prolog program path for the Prolog lane |
+| `--csc` | `csc` | CHICKEN compiler program path for the CHICKEN lane |
+| `--csi` | `csi` | CHICKEN interpreter program path for the CHICKEN lane |
+| `--chicken-inject-fixnum-arithmetic` | Disabled | Add a `csc -fixnum-arithmetic` fault control backend |
 <!-- ste-enable paragraph-length sentence-length -->
 
 

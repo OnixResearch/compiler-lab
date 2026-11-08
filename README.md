@@ -101,6 +101,10 @@ It is an environment-failure test, not evidence of a compiler defect.
 | `rocq` | Rocq checks, normalized integers, and extracted OCaml with classic rules and `-O3` |
 | `fstar` | F* verification, OCaml extraction, and native classic/O3 execution |
 | `lean` | Lean 4.33 kernel checks, interpreter execution, and native O0/O2 compilation. |
+| `verilog` | One module and testbench through Icarus Verilog, and Verilator at O0 and O3 |
+| `datalog` | One stratified Souffle program, interpreted and compiled natively |
+| `prolog` | One program through SWI-Prolog, Scryer Prolog, and Trealla, with an SWI `-O` mode |
+| `chicken` | One CHICKEN Scheme program through `csi`, `csc -O0`, and `csc -O3`, with a fixnum fault control |
 <!-- ste-enable paragraph-length sentence-length -->
 
 `clif` is the default.
