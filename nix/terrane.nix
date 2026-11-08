@@ -34,11 +34,9 @@ let
       wrapProgram "$out/bin/rustc" --prefix LIBRARY_PATH : "${pkgs.libiconv}/lib"
     '';
   };
-  # Fetch the package expression on its own, so evaluation needs no built source tree.
-  verusNix = pkgs.fetchurl {
-    url = pins.verus_nix_url;
-    sha256 = pins.verus_nix_sha256;
-  };
+  # The crate keeps the upstream package expression, so evaluation needs no store path.
+  # `pins.json` holds its SHA-256, and a test compares the two.
+  verusNix = ../src/validation/terrane/verus.nix;
   verus = pkgs.callPackage verusNix {
     rustToolchain = pkgs.rust-bin.stable."1.99.1".default;
   };

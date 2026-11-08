@@ -218,6 +218,28 @@ fn directory_inventory(
 mod tests {
     use super::*;
 
+    /// The vendored package expression must match the digest that `pins.json` records.
+    #[test]
+    fn vendored_verus_expression_matches_its_pin() {
+        let pins: serde_json::Value =
+            serde_json::from_str(include_str!("pins.json")).expect("The pins parse");
+        let pinned = pins["verus_nix_sha256"]
+            .as_str()
+            .expect("The pins hold the expression digest");
+        let vendored = sha2::Sha256::digest(include_bytes!("verus.nix"));
+        assert_eq!(
+            format!("{vendored:x}"),
+            pinned,
+            "The vendored Verus expression differs from its pin"
+        );
+        assert!(
+            pins["verus_nix_url"].as_str().is_some_and(
+                |url| url.contains(&pins["source_revision"].as_str().unwrap_or_default())
+            ),
+            "The expression pin names the pinned revision"
+        );
+    }
+
     #[test]
     fn source_inventory_accepts_git_archive_metadata_without_a_source_file() {
         let root = tempfile::tempdir().unwrap();

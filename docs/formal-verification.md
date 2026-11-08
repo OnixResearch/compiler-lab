@@ -575,7 +575,8 @@ This lane does not verify rustc, Verus, Vermilion, or a universal cross-prover b
 
 The optional `terrane` lane changes no default compiler lane and imports no proof authority from Terrane.
 [Pins](../src/validation/terrane/pins.json) select revision `4848e701cc72788bcf8370e5ee6b0d02517f1500` and the archive SHA-256.
-A second pin holds the upstream `nix/verus.nix` SHA-256, so evaluation reads that expression without a built source tree.
+The crate vendors the upstream `nix/verus.nix`, and a second pin holds its SHA-256.
+A unit test compares the two, so evaluation reads that expression without a store path.
 Verus is `0.2026.10.18.7d82994`, commit `7d829946231d6413a398f6e4160cdfe951261dad`.
 Runtime builds use `nightly-2026-10-14`, Rust commit `822182db4c4a1827256881d8c7aa685f0bcf2b11`, and pinned native tools.
 Supported verifier hosts are Apple Silicon macOS, Intel macOS, and x86-64 Linux.
