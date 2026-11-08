@@ -8,7 +8,11 @@ mod tests {
     /// Each documented default must match the default that the run command parses.
     #[test]
     fn documented_defaults_match_the_run_command() {
-        let documented = documented_defaults(include_str!("../docs/cli-reference.md"));
+        // Read at run time. An `include_str!` here would enter the build-input copy set.
+        let reference =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
+        let text = std::fs::read_to_string(reference).expect("The CLI reference reads");
+        let documented = documented_defaults(&text);
         assert!(
             documented.len() > 20,
             "The reference table lists the options"
