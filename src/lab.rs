@@ -1914,10 +1914,23 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
 }
 
 pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
-    let case: Case = serde_json::from_slice(&fs::read(bundle.join("case.json"))?)
-        .context("Read the case schema")?;
-    let config: RunConfig = serde_json::from_slice(&fs::read(bundle.join("config.json"))?)
-        .context("Read the replay configuration")?;
+    let case_path = bundle.join("case.json");
+    let case_bytes = fs::read(&case_path).with_context(|| {
+        format!(
+            "The replay bundle needs case.json at {}",
+            case_path.display()
+        )
+    })?;
+    let case: Case = serde_json::from_slice(&case_bytes).context("Read the case schema")?;
+    let config_path = bundle.join("config.json");
+    let config_bytes = fs::read(&config_path).with_context(|| {
+        format!(
+            "The replay bundle needs config.json at {}",
+            config_path.display()
+        )
+    })?;
+    let config: RunConfig =
+        serde_json::from_slice(&config_bytes).context("Read the replay configuration")?;
     case.validate()?;
     config.validate()?;
     reserve_directory(out)?;

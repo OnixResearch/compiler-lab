@@ -479,6 +479,8 @@ CASE_DIR="$(mktemp -d "$PWD/runs/case.XXXXXX")"
 ```
 
 `generate` creates a CLIF-lane bundle without execution.
+`replay` needs a case bundle, not a campaign directory.
+The error names an absent `case.json` or `config.json` at the selected path.
 `replay` executes the saved configuration and records current compiler identities in a separate directory.
 It leaves the original bundle unchanged.
 Failure bundles retain the lane, toolchain, compiler paths, Rust candidates, GCC paths, and timeout.

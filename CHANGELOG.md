@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the missing bundle files when replay cannot start.
 - Document the daemon mode O2 and unwind limit.
 - Document the conformance fixture default.
 - Document the coverage summary keys.
