@@ -990,7 +990,9 @@ fn export_passed(
 pub fn run(options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
     if let Some(path) = &options.predicate {
-        let predicate: Predicate = serde_json::from_slice(&fs::read(path)?)?;
+        let bytes = fs::read(path)
+            .with_context(|| format!("Cannot read the regression predicate {}", path.display()))?;
+        let predicate: Predicate = serde_json::from_slice(&bytes)?;
         ensure!(
             predicate.schema == 1 && !predicate.diagnostic.trim().is_empty(),
             "Invalid predicate schema or diagnostic"

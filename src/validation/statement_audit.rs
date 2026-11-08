@@ -243,11 +243,14 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
         .proofs
         .as_ref()
         .map(|path| -> Result<Supplied> {
+            let metadata = fs::metadata(path)
+                .with_context(|| format!("The supplied proofs are absent at {}", path.display()))?;
             ensure!(
-                fs::metadata(path)?.len() <= 1024 * 1024,
+                metadata.len() <= 1024 * 1024,
                 "The supplied proofs exceed the input limit"
             );
-            let bytes = fs::read(path)?;
+            let bytes = fs::read(path)
+                .with_context(|| format!("Cannot read the supplied proofs {}", path.display()))?;
             session.write(
                 "supplied-proofs.json",
                 &serde_json::from_slice::<Value>(&bytes)?,
