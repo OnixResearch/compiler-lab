@@ -785,6 +785,7 @@ An absent proof closure reports `unavailable`, and a buffer case reports `unsupp
 ## Exact RISC-V artifacts
 
 `riscv-proof` captures Cranelift RISC-V bytes without host execution.
+`--max-steps` bounds generated-model steps for the artifact theorem and defaults to `4096`.
 The default proof lane uses the current Sail-generated ArchSem V2 model, not the historical Basis model.
 The [source pins](../src/validation/riscv_proof/pins.json) identify these revisions:
 
