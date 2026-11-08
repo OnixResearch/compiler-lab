@@ -665,7 +665,7 @@ Limitations:
 | Mode | Evidence and needs |
 | --- | --- |
 | `compile-only` | Artifact and compiler output only |
-| `native` | Direct host execution |
+| `native` | Direct host execution. Set `--target` to the host triple |
 | `wasmtime` | Explicit Cranelift and Winch execution |
 | `emulator` | External `--runner` and runner arguments |
 | `ssh` | Dedicated `--endpoint` with `--isolated-endpoint` |
