@@ -48,6 +48,7 @@ Read the report and each stage before you interpret a process exit.
 | `2` | Invalid arguments or a command error |
 
 A missing optional tool produces `unavailable`.
+A tool that exists but cannot start also produces `unavailable`, with the start failure in the report.
 The command does not substitute another tool.
 An `unverified` result does not establish a compiler defect.
 Inspect archived stdout, stderr, identities, timeout records, and storage records.

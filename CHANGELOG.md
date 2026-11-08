@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep an `unavailable` report when the pipeline cannot start the Charon binary.
 - Say that the implementation-repair option belongs to the ExVerus program.
 - Test the relibc promise that its case, size, and seed defaults match `run`.
 - Say what `--check-lifecycle` does for the memory check.

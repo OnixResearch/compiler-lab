@@ -123,7 +123,20 @@ pub fn run(options: Options) -> Result<bool> {
             return Ok(false);
         }
     };
-    let charon_version = tools::version(&mut session, "charon", &charon)?;
+    let charon_version = match tools::version(&mut session, "charon", &charon) {
+        Ok(version) => version,
+        Err(error) => {
+            session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "outcome": Outcome::Unavailable,
+                    "errors": [format!("{error:#}")],
+                }),
+                false,
+            )?;
+            return Ok(false);
+        }
+    };
     ensure!(
         snapshots::supported_charon(&charon_version),
         "The Charon version {} is not supported",
@@ -560,6 +573,45 @@ mod tests {
         let probe = case.to_rust_probe(ENTRY);
         assert!(probe.contains("pub extern \"C\" fn compiler_lab_probe"));
         assert!(probe.contains("rotate_left(17)"));
+    }
+
+    #[test]
+    fn an_unstartable_charon_binary_keeps_an_unavailable_report() {
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let binary = root.path().join("not-executable");
+        std::fs::write(&binary, "not a program\n").expect("The fake binary writes");
+        let out = root.path().join("out");
+        let options = Options {
+            common: super::super::CommonOptions {
+                out: out.clone(),
+                toolchain: crate::PINNED_RUST.to_owned(),
+                timeout_ms: 5_000,
+                max_storage_mib: 2048,
+                min_free_mib: 0,
+                check_lifecycle: false,
+            },
+            cases: 1,
+            seed: 1,
+            size: 8,
+            charon: Some(binary.clone()),
+            eurydice: Some(binary),
+            glue_header: None,
+            c_compiler: "cc".to_owned(),
+            aeneas: None,
+            aeneas_project: None,
+            aeneas_lake: None,
+        };
+        let passed = run(options).expect("The check records its outcome");
+        assert!(!passed, "A tool that cannot start is not a pass");
+        let report = std::fs::read_to_string(out.join("report.json")).expect("The report reads");
+        assert!(
+            report.contains("\"unavailable\""),
+            "The report keeps the outcome"
+        );
+        assert!(
+            report.contains("cannot start command"),
+            "The report names the start failure"
+        );
     }
 
     #[test]
