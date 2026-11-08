@@ -506,7 +506,7 @@ Each accepted change must preserve the backend, phase, failure type, and valid r
 
 The output retains `original/`, a replay bundle, `reduction.json`, and `work/` scratch directories.
 The report records `evaluations`, `accepted_reductions`, `attempts`, and `final_evaluation`.
-The evaluation limit includes reproduction checks.
+The evaluation limit defaults to `128` and accepts `1` through `10000`.
 A limit of one only rechecks the original case.
 A complete search establishes a local minimum for the listed transformations, not a global minimum.
 

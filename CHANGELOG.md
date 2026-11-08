@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- State the reduction evaluation default and its accepted range.
 - Say that the `gcc` development shell exists only on Linux hosts.
 - Test the documented input count of a generated case.
 - Name the baseline report path and its file rule in the benchmark error.
