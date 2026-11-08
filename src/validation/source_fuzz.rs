@@ -367,13 +367,26 @@ fn digest(source: &str) -> String {
 
 fn load_manifest(path: Option<&Path>) -> Result<(Manifest, PathBuf)> {
     let (text, base) = if let Some(path) = path {
+        let metadata = fs::symlink_metadata(path).with_context(|| {
+            format!("The source corpus manifest is absent at {}", path.display())
+        })?;
         ensure!(
-            !fs::symlink_metadata(path)?.file_type().is_symlink(),
+            !metadata.file_type().is_symlink(),
             "A manifest must not be a symbolic link"
         );
         (
-            fs::read_to_string(path)?,
-            path.parent().unwrap_or(Path::new(".")).canonicalize()?,
+            fs::read_to_string(path).with_context(|| {
+                format!("Cannot read the source corpus manifest {}", path.display())
+            })?,
+            path.parent()
+                .unwrap_or(Path::new("."))
+                .canonicalize()
+                .with_context(|| {
+                    format!(
+                        "Cannot resolve the manifest directory for {}",
+                        path.display()
+                    )
+                })?,
         )
     } else {
         (

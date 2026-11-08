@@ -260,6 +260,7 @@ Each failure has an explicit contract, such as an ICE marker or assertion.
 A campaign writes each trial under `trials/<six-digit index>`.
 A passing trial holds no selected failure.
 
+A campaign also names an absent source corpus manifest in its error.
 `source-fuzz replay --bundle` compiles an exact trial artifact under its original contract.
 An absent bundle is an invalid argument, and the error names its path.
 Place common options, including `--out`, before `campaign` or `replay`.
