@@ -572,6 +572,26 @@ mod tests {
     }
 
     /// Return the CLI reference text.
+    /// The guides promise 116 input pairs in an ordinary generated case.
+    #[test]
+    fn an_ordinary_case_holds_the_documented_input_count() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("Generated cases use 116 input pairs."),
+            "The guide keeps the documented count"
+        );
+        let case = compiler_lab::case::generate(1, 24);
+        assert_eq!(case.inputs.len(), 116, "The generated case count");
+        let switch = compiler_lab::case::generate(4, 24);
+        assert!(
+            switch.inputs.len() <= 128 && switch.inputs.len() > 116,
+            "Switch boundaries stay within the documented 128 pairs"
+        );
+    }
+
     /// Compiletest-only options need the compiletest mode.
     #[test]
     fn compiletest_options_need_the_compiletest_mode() {
