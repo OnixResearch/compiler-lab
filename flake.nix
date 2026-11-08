@@ -42,11 +42,13 @@
           terrane = import ./nix/terrane.nix { inherit pkgs; };
           relibc = import ./nix/relibc.nix { inherit pkgs; };
           package = pkgs.callPackage ./nix/package.nix { inherit (environment) toolchain; };
+          laneTools = import ./nix/lane-tools.nix { inherit pkgs; };
         in
         {
           compiler-lab = package;
           default = package;
           codegen-toolchain = codegen.toolchain;
+          lane-tools = laneTools.named;
           validation-toolchain = validation.toolchain;
           terrane-rust = terrane.rust;
         }

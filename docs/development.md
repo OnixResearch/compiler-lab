@@ -114,6 +114,28 @@ Use `x86_64-linux` for the other supported native target.
 The check builds the pinned static sysroot and exercises the installed CLI with lifecycle traces.
 Read the [relibc contract](validation.md#relibc) for its source identities, controls, and evidence limits.
 
+## Pin the lane tools
+
+A lane reads its tool from PATH, and nix garbage-collects a store path that no GC root holds.
+One collected CHICKEN path stopped a ready lane run during issue 56.
+Pin every lane tool once:
+
+```sh
+python3 nix/setup-lane-tools.py
+```
+
+The command runs `nix build --out-link .tools/lane-tools/<name>` for 27 tools.
+It writes `.tools/lane-tools/manifest.json` with each resolved path and version.
+Then rerun every differential lane from pinned tools only:
+
+```sh
+nix/rerun-lanes.sh 3
+```
+
+That script builds its PATH from the out-links, so it needs no dev shell.
+It runs the `verilog`, `datalog`, `prolog`, and `chicken` lanes into `runs/lanes-rerun-<stamp>`.
+The Lean toolchain arrives through elan instead, so this pin does not cover it.
+
 ## Understand CI coverage
 
 | Workflow | Scope |

@@ -313,6 +313,9 @@ Use `--swipl`, `--scryer-prolog` and `--tpl` to select the engine paths.
 The [pinned tool set](../nix/prolog.nix) adds all three engines.
 `cargo test --locked --test source_languages -- --ignored prolog_preserves_integer_branch_and_loop_boundaries` covers every operation, the shift boundaries, the switch shapes, and the buffer cases on all four modes.
 
+All four differential lanes run from pinned tools with `nix/rerun-lanes.sh`.
+See [pin the lane tools](development.md#pin-the-lane-tools) for the manifest.
+
 ## CHICKEN differential lane
 
 ```sh
