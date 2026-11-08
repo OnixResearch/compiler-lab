@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Remove the Verus stage list that the new table repeats.
 - List the Verus VIR stages that snapshots and provenance accept.
 - Name the two cost advisor statuses and the crossover record.
 - Show how to lint a workflow edit with actionlint, and record that both workflows pass.
