@@ -39,5 +39,5 @@ let
   };
 in
 {
-  inherit rust verus;
+  inherit rust source verus;
 }

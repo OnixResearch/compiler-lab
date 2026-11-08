@@ -49,6 +49,9 @@
           codegen-toolchain = codegen.toolchain;
           validation-toolchain = validation.toolchain;
           terrane-rust = terrane.rust;
+          # The Verus package imports its own Nix file from this extracted source.
+          # Exposing the source lets a reader realize it, so evaluation needs no build.
+          terrane-source = terrane.source;
         }
         // pkgs.lib.optionalAttrs (system != "aarch64-linux") {
           terrane-verus = terrane.verus;
