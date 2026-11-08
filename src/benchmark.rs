@@ -936,6 +936,18 @@ pub fn run(options: Options) -> Result<bool> {
             || options.wasm_instance_policy == InstancePolicy::RetainedInstance,
         "The instance policy needs an invocation count"
     );
+    if let Some(invocations) = options.wasm_invocations {
+        // A partial cycle would compare unequal invocation counts.
+        for &size in &options.sizes {
+            for &seed in &options.seeds {
+                let pairs = generate(seed, size as usize).inputs.len();
+                ensure!(
+                    (invocations as usize).is_multiple_of(pairs),
+                    "The invocation count must contain complete input cycles. {invocations} does not divide the {pairs} input pairs of size {size} seed {seed}"
+                );
+            }
+        }
+    }
     let codegen = options.codegen.clone().config()?;
     let configuration = serde_json::json!({
         "group": options.group, "lane": options.lane, "sizes": options.sizes,
