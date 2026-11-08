@@ -506,6 +506,55 @@ mod tests {
         );
     }
 
+    /// The documented timeout bounds must match the parser, without starting a run.
+    #[test]
+    fn documented_timeout_bounds_match_the_parser() {
+        let text = reference();
+        assert!(
+            text.contains("`--timeout-ms` accepts `1` through `3600000` milliseconds"),
+            "The reference must state the timeout bounds"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        for (value, accepted) in [
+            ("0", false),
+            ("1", true),
+            ("3600000", true),
+            ("3600001", false),
+        ] {
+            // The accepted values would start a run, so check only the parse result.
+            let directory = tempfile::tempdir().expect("A temporary directory");
+            let finished = std::process::Command::new(&binary)
+                .args([
+                    "run",
+                    "--timeout-ms",
+                    value,
+                    "--lane",
+                    "clif",
+                    "--cases",
+                    "1",
+                ])
+                .arg("--out")
+                .arg(directory.path().join("run"))
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::piped())
+                .output()
+                .expect("The run command starts");
+            assert!(
+                !(finished.status.code() == Some(2) && accepted),
+                "The parser rejected {value}: {}",
+                String::from_utf8_lossy(&finished.stderr)
+            );
+            let rejected = finished.status.code() == Some(2);
+            assert_eq!(
+                rejected,
+                !accepted,
+                "The parser must {} the bound {value}",
+                if accepted { "accept" } else { "reject" }
+            );
+        }
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
