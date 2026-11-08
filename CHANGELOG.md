@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Say that the combined release check also validates documentation links.
 - Cover nested Nix packages in the local format check, not only the top glob.
 - Fail the include scan test when it sees no crate assets.
 - Fail the timeout table test when a command row goes missing.
