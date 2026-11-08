@@ -23,7 +23,8 @@ in
       set -euo pipefail
       ${environment.shellHook}
       cargo fmt --all -- --check
-      nixfmt --check flake.nix devenv.nix nix/*.nix
+      # A recursive list covers nested packages that the shell glob would skip.
+      nixfmt --check flake.nix devenv.nix $(find nix -name '*.nix' | sort)
       cargo clippy --locked --all-targets -- -D warnings
       cargo test --locked
       python3 nix/check-docs.py
