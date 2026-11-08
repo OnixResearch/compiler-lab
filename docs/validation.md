@@ -165,6 +165,7 @@ An absent prerequisite reports `unavailable` with a setup hint.
 
 Fixtures cover aggregates, enums, generics, trait objects, closures, function pointers, moves, constants, cross-crate generics, and unwinding.
 The check compares stdout and exit status at optimization levels 0 and 2.
+Without `--fixture`, the command runs all ten fixtures at both levels.
 
 ```sh
 ./target/debug/compiler-lab validate conformance \

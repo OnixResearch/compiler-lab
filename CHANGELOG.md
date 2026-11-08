@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the conformance fixture default.
 - Document the coverage summary keys.
 - Name each failing Terrane stage in the report detail.
 - Document that the TinyCC driver runs at O0 only.
