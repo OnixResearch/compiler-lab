@@ -9,5 +9,9 @@ rec {
   swipl = pkgs.swi-prolog;
   scryer = pkgs.scryer-prolog;
   trealla = pkgs.trealla;
-  tools = [ swipl scryer trealla ];
+  tools = [
+    swipl
+    scryer
+    trealla
+  ];
 }

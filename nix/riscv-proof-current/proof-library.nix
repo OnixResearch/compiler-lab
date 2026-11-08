@@ -1,6 +1,9 @@
 { pinsFile, proofsDir }:
 let
-  pinSource = builtins.path { path = pinsFile; name = "compiler-lab-riscv-pins.json"; };
+  pinSource = builtins.path {
+    path = pinsFile;
+    name = "compiler-lab-riscv-pins.json";
+  };
   pins = builtins.fromJSON (builtins.readFile pinSource);
   key = "NixOS/nixpkgs/${pins.nixpkgs.revision}";
   pkgs = import (builtins.fetchTree {
@@ -9,14 +12,15 @@ let
     repo = "nixpkgs";
     rev = pins.nixpkgs.revision;
     narHash = pins.source_nar_hashes.${key};
-  }) {};
+  }) { };
   model = import ./default.nix { inherit pinsFile; };
   proofs = builtins.path {
     path = proofsDir;
     name = "compiler-lab-riscv-current-proofs";
     filter = path: type: builtins.baseNameOf path != ".lake";
   };
-in pkgs.stdenv.mkDerivation {
+in
+pkgs.stdenv.mkDerivation {
   pname = "compiler-lab-riscv-current-proof-library";
   version = pins.sail_riscv.revision;
   src = proofs;

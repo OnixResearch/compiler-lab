@@ -1,17 +1,32 @@
-{ pinsFile ? ./pins.json }:
+{
+  pinsFile ? ./pins.json,
+}:
 let
-  pinSource = builtins.path { path = pinsFile; name = "compiler-lab-riscv-pins.json"; };
+  pinSource = builtins.path {
+    path = pinsFile;
+    name = "compiler-lab-riscv-pins.json";
+  };
   pins = builtins.fromJSON (builtins.readFile pinSource);
-  source = owner: repo: revision:
-    let key = "${owner}/${repo}/${revision}";
-    in builtins.fetchTree ({
-      type = "github";
-      inherit owner repo;
-      rev = revision;
-    } // (if builtins.hasAttr key pins.source_nar_hashes
-      then { narHash = pins.source_nar_hashes.${key}; } else {}));
+  source =
+    owner: repo: revision:
+    let
+      key = "${owner}/${repo}/${revision}";
+    in
+    builtins.fetchTree (
+      {
+        type = "github";
+        inherit owner repo;
+        rev = revision;
+      }
+      // (
+        if builtins.hasAttr key pins.source_nar_hashes then
+          { narHash = pins.source_nar_hashes.${key}; }
+        else
+          { }
+      )
+    );
   nixpkgsSource = source "NixOS" "nixpkgs" pins.nixpkgs.revision;
-  pkgs = import nixpkgsSource {};
+  pkgs = import nixpkgsSource { };
   sailSource = source "rems-project" "sail" pins.sail.revision;
   riscvSource = source "riscv" "sail-riscv" pins.sail_riscv.revision;
   librarySource = source "rems-project" "lean-sail" pins.sail_library.revision;
@@ -19,13 +34,15 @@ let
   sail = pkgs.ocamlPackages.sail.overrideAttrs (_: {
     version = pins.sail.version;
     src = sailSource;
-    patches = [];
+    patches = [ ];
     doCheck = false;
   });
   lean = (pkgs.lean4.override { enableMimalloc = false; }).overrideAttrs (_: {
     version = "4.29.0";
-    src = leanSource // { tag = pins.lean.revision; };
-    patches = [];
+    src = leanSource // {
+      tag = pins.lean.revision;
+    };
+    patches = [ ];
     doCheck = false;
   });
   sailLibrary = pkgs.stdenv.mkDerivation {
@@ -53,35 +70,44 @@ let
     project(CompilerLabRiscvConfig NONE)
     add_subdirectory(${riscvSource}/config config)
   '';
-  identities = pkgs.writeText "model-identities.json" (builtins.toJSON {
-    schema = 1;
-    inherit pins;
-    sources = {
-      nixpkgs = toString nixpkgsSource;
-      sail = toString sailSource;
-      sail_riscv = toString riscvSource;
-      sail_library = toString librarySource;
-      lean = toString leanSource;
-    };
-    tools = {
-      sail = toString sail;
-      lean = toString lean;
-      sail_library = toString sailLibrary;
-      z3 = toString pkgs.z3;
-      cmake = toString pkgs.cmake;
-      python = toString pkgs.python3;
-    };
-    model = "Lean_RV64D_executable";
-    root_module = "LeanRV64DExecutable";
-    library_relative_path = "model/.lake/build/lib/lean";
-    sail_library_lean_path = "${sailLibrary}/.lake/build/lib/lean";
-    compiler_policy = "Direct Lean, one process and one worker per module, in dependency order.";
-  });
-in pkgs.stdenv.mkDerivation {
+  identities = pkgs.writeText "model-identities.json" (
+    builtins.toJSON {
+      schema = 1;
+      inherit pins;
+      sources = {
+        nixpkgs = toString nixpkgsSource;
+        sail = toString sailSource;
+        sail_riscv = toString riscvSource;
+        sail_library = toString librarySource;
+        lean = toString leanSource;
+      };
+      tools = {
+        sail = toString sail;
+        lean = toString lean;
+        sail_library = toString sailLibrary;
+        z3 = toString pkgs.z3;
+        cmake = toString pkgs.cmake;
+        python = toString pkgs.python3;
+      };
+      model = "Lean_RV64D_executable";
+      root_module = "LeanRV64DExecutable";
+      library_relative_path = "model/.lake/build/lib/lean";
+      sail_library_lean_path = "${sailLibrary}/.lake/build/lib/lean";
+      compiler_policy = "Direct Lean, one process and one worker per module, in dependency order.";
+    }
+  );
+in
+pkgs.stdenv.mkDerivation {
   pname = "compiler-lab-riscv-current-canonical";
   version = pins.sail_riscv.revision;
   src = riscvSource;
-  nativeBuildInputs = [ sail lean pkgs.cmake pkgs.z3 pkgs.python3 ];
+  nativeBuildInputs = [
+    sail
+    lean
+    pkgs.cmake
+    pkgs.z3
+    pkgs.python3
+  ];
   dontConfigure = true;
   dontStrip = true;
   buildPhase = ''

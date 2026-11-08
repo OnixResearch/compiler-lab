@@ -13,5 +13,8 @@ rec {
       sed -i 's/if platform.system() == "Darwin":/if False:/' src/flexfix
     '';
   });
-  tools = [ iverilog verilator ];
+  tools = [
+    iverilog
+    verilator
+  ];
 }

@@ -133,6 +133,16 @@
           codegen = import ./nix/codegen.nix { inherit pkgs; };
           validation = import ./nix/validation.nix { inherit pkgs; };
           package = self.packages.${system}.default;
+          # Every top-level nix file is a format check subject, so a new lane file joins the gate.
+          laneFiles = pkgs.lib.concatStringsSep " " (
+            map (name: "${./nix}/${name}") (
+              builtins.attrNames (
+                pkgs.lib.filterAttrs (name: type: type == "regular" && pkgs.lib.hasSuffix ".nix" name) (
+                  builtins.readDir ./nix
+                )
+              )
+            )
+          );
         in
         {
           inherit package;
@@ -234,9 +244,7 @@
               }
               ''
                 cargo fmt --manifest-path ${package.src}/Cargo.toml --all -- --check
-                nixfmt --check ${./flake.nix} ${./devenv.nix} \
-                  ${./nix/dev-environment.nix} ${./nix/package.nix} ${./nix/codegen.nix} \
-                  ${./nix/coverage.nix} ${./nix/validation.nix} ${./nix/relibc.nix}
+                nixfmt --check ${./flake.nix} ${./devenv.nix} ${laneFiles}
                 touch "$out"
               '';
         }
