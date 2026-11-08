@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Say that CI builds the package and runs its sandbox tests.
 - Build the native package in CI, so the sandbox library tests run there.
 - Say where a fuzz campaign writes each trial.
 - Point the regression example at the `trials/` directory that a fuzz campaign writes.
