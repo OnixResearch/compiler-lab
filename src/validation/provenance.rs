@@ -285,10 +285,28 @@ fn records(
     cargo: &str,
     mutation_target_dir: Option<&Path>,
 ) -> Result<bool> {
-    let verus = tools::locate(verus, "verus").context("Locate Verus")?;
-    let charon = tools::locate(charon, "charon").context("Locate Charon")?;
-    let verus_version = snapshots::parse_verus_version(&tools::version(session, "verus", &verus)?)?;
-    let charon_version = tools::version(session, "charon", &charon)?;
+    let resolved = (|| -> Result<(std::path::PathBuf, std::path::PathBuf, String, String)> {
+        let verus = tools::locate(verus, "verus").context("Locate Verus")?;
+        let charon = tools::locate(charon, "charon").context("Locate Charon")?;
+        let verus_version =
+            snapshots::parse_verus_version(&tools::version(session, "verus", &verus)?)?;
+        let charon_version = tools::version(session, "charon", &charon)?;
+        Ok((verus, charon, verus_version, charon_version))
+    })();
+    let (verus, charon, verus_version, charon_version) = match resolved {
+        Ok(tools) => tools,
+        Err(error) => {
+            session.finish(
+                &serde_json::json!({
+                    "schema": SCHEMA,
+                    "outcome": Outcome::Unavailable,
+                    "error": format!("{error:#}"),
+                }),
+                false,
+            )?;
+            return Ok(false);
+        }
+    };
     ensure!(
         snapshots::supported_charon(&charon_version),
         "The Charon version {} is not supported",
@@ -451,6 +469,26 @@ fn attrib(
     cargo: &str,
     mutation_target_dir: Option<&Path>,
 ) -> Result<bool> {
+    for (verus, charon) in [(before_verus, before_charon), (after_verus, after_charon)] {
+        let probe = (|| -> Result<()> {
+            let verus = tools::locate(Some(verus), "verus").context("Locate Verus")?;
+            let charon = tools::locate(Some(charon), "charon").context("Locate Charon")?;
+            tools::version(session, "verus", &verus)?;
+            tools::version(session, "charon", &charon)?;
+            Ok(())
+        })();
+        if let Err(error) = probe {
+            session.finish(
+                &serde_json::json!({
+                    "schema": SCHEMA,
+                    "outcome": Outcome::Unavailable,
+                    "error": format!("{error:#}"),
+                }),
+                false,
+            )?;
+            return Ok(false);
+        }
+    }
     let before = build_record(
         session,
         corpus,
@@ -1031,6 +1069,42 @@ fn render_markdown(report: &AttributionReport) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unstartable_tool_keeps_an_unavailable_record() {
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let binary = root.path().join("not-executable");
+        std::fs::write(&binary, "not a program\n").expect("The fake binary writes");
+        let out = root.path().join("out");
+        let options = Options {
+            common: CommonOptions {
+                out: out.clone(),
+                toolchain: crate::PINNED_RUST.to_owned(),
+                timeout_ms: 5_000,
+                max_storage_mib: 2048,
+                min_free_mib: 0,
+                check_lifecycle: false,
+            },
+            action: Action::Records {
+                corpus: root.path().to_path_buf(),
+                verus: Some(binary.clone()),
+                charon: Some(binary),
+                stage: StageChoice::Vir,
+                vstd: false,
+                limit: 4,
+                spec_project: None,
+                cargo: "cargo".to_owned(),
+                mutation_target_dir: None,
+            },
+        };
+        let passed = run(options).expect("The check records its outcome");
+        assert!(!passed, "A tool that cannot start is not a pass");
+        let report = std::fs::read_to_string(out.join("report.json")).expect("The report reads");
+        assert!(
+            report.contains("\"unavailable\""),
+            "The report keeps the outcome"
+        );
+    }
 
     fn layer(hash: &str) -> Layer {
         Layer {
