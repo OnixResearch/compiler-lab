@@ -250,6 +250,7 @@ The external example rejects these unsupported families rather than reuse campai
 
 These labels describe differential case observations.
 Validation and proof families use more specific labels under their own report contracts.
+`unsupported` is one such label, and it names a family that refuses the host or the input form.
 
 | Outcome | Meaning |
 | --- | --- |

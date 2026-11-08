@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Define `unsupported` beside the differential observation labels.
 - Test that an absent proof closure reports `unavailable` in both proof lanes.
 - Keep an `unavailable` record when the provenance checks cannot start a tool.
 - Keep an `unavailable` report when the pipeline cannot start the Charon binary.
