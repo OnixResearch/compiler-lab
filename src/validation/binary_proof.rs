@@ -107,6 +107,7 @@ impl std::fmt::Display for Rejected {
 impl std::error::Error for Rejected {}
 
 pub fn run(options: Options) -> Result<bool> {
+    validate_options(&options)?;
     let mut session = options.common.session()?;
     session.write(
         "request.json",
@@ -158,16 +159,22 @@ pub fn run(options: Options) -> Result<bool> {
     session.finish(&report, report.outcome == Outcome::Pass)
 }
 
+/// Reject an absent source option before the run starts, so the exit code is a usage error.
+fn validate_options(options: &Options) -> Result<()> {
+    // Clap rejects both options together, so only the absent pair needs a check here.
+    ensure!(
+        options.fetch || options.proofs_root.is_some(),
+        "Use --fetch or --proofs-root"
+    );
+    Ok(())
+}
+
 fn check(
     options: &Options,
     session: &mut Session,
     pins: &Pins,
     report: &mut Report,
 ) -> Result<Outcome> {
-    ensure!(
-        options.fetch || options.proofs_root.is_some(),
-        "Use --fetch or --proofs-root"
-    );
     write_bytes(session, "pins.json", PINS.as_bytes())?;
     write_bytes(session, "check.py", include_bytes!("binary_proof/check.py"))?;
     if let Some(binary) = &options.binary {
@@ -399,6 +406,21 @@ fn write_bytes(session: &Session, name: &str, content: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_absent_source_option_is_a_usage_error() {
+        use clap::Parser;
+        #[derive(Parser)]
+        struct Cli {
+            #[command(flatten)]
+            options: Options,
+        }
+        let absent = Cli::parse_from(["binary-proof", "--out", "evidence"]);
+        let error = validate_options(&absent.options).expect_err("The absent pair fails");
+        assert!(error.to_string().contains("Use --fetch or --proofs-root"));
+        let fetched = Cli::parse_from(["binary-proof", "--out", "evidence", "--fetch"]);
+        validate_options(&fetched.options).expect("One source option passes");
+    }
 
     #[test]
     fn changed_content_is_rejected() {

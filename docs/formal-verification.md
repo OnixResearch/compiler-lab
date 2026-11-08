@@ -727,6 +727,8 @@ container image pull --platform linux/amd64 \
 ```
 
 Replace `path/to/container` with the executable. Docker is available through `--runtime docker`.
+Supply exactly one of `--fetch` or `--proofs-root`.
+An absent pair exits `2` before the run starts.
 Use `--proofs-root` instead of `--fetch` to reuse the pinned source bundle.
 Use `--binary` for a local copy that matches the pinned 132-byte ELF identity.
 The CLI does not accept an arbitrary checker-command option.
