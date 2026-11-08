@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the documented case-count bounds where the count stays affordable.
 - Test the documented generated-size bounds at both ends.
 - Test the documented seed bounds, including the largest unsigned value.
 - Test the documented timeout bounds against the parser.

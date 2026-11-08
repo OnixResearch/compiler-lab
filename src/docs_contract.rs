@@ -620,6 +620,43 @@ mod tests {
         }
     }
 
+    /// The documented case range must reject both ends and accept the lowest count.
+    #[test]
+    fn documented_case_bounds_match_the_parser() {
+        let text = reference();
+        assert!(
+            text.contains("`1` through `100000` generated cases"),
+            "The reference must state the case range"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        // The largest accepted count would run 100000 cases, so this test omits it.
+        for (value, rejected) in [("0", true), ("1", false), ("100001", true)] {
+            let directory = tempfile::tempdir().expect("A temporary directory");
+            let status = std::process::Command::new(&binary)
+                .args([
+                    "run",
+                    "--cases",
+                    value,
+                    "--lane",
+                    "clif",
+                    "--timeout-ms",
+                    "1",
+                ])
+                .arg("--out")
+                .arg(directory.path().join("run"))
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .expect("The run command starts");
+            assert_eq!(
+                status.code() == Some(2),
+                rejected,
+                "The parser disagrees on {value} cases"
+            );
+        }
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
