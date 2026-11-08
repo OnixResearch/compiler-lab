@@ -572,6 +572,33 @@ mod tests {
     }
 
     /// Return the CLI reference text.
+    /// The storage guide splits the command set in two.
+    #[test]
+    fn the_storage_option_split_matches_the_guide() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("Ordinary `run`, `generate`, `replay`, and `reduce` commands do not expose these options."),
+            "The guide keeps the storage split"
+        );
+        let mut command = crate::Cli::command();
+        let guarded: [&str; 5] = ["guided", "coverage", "self-test", "benchmark", "dataset"];
+        let ordinary: [&str; 4] = ["run", "generate", "replay", "reduce"];
+        for (names, expected) in [(guarded.as_slice(), true), (ordinary.as_slice(), false)] {
+            for name in names {
+                let sub = command
+                    .find_subcommand_mut(name)
+                    .unwrap_or_else(|| panic!("The {name} subcommand exists"));
+                let has = sub
+                    .get_arguments()
+                    .any(|argument| argument.get_long() == Some("max-storage-mib"));
+                assert_eq!(has, expected, "{name} storage option presence");
+            }
+        }
+    }
+
     /// The guides promise 116 input pairs in an ordinary generated case.
     #[test]
     fn an_ordinary_case_holds_the_documented_input_count() {

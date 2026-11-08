@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the documented split between guarded and ordinary storage options.
 - State the reduction evaluation default and its accepted range.
 - Say that the `gcc` development shell exists only on Linux hosts.
 - Test the documented input count of a generated case.
