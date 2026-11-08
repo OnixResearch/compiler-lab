@@ -123,6 +123,13 @@ fn validate_capture(capture: &Capture) -> Result<()> {
 }
 
 pub fn run(options: Options) -> Result<bool> {
+    if let Some(path) = &options.case {
+        ensure!(
+            path.is_file(),
+            "The case JSON does not exist at {}",
+            path.display()
+        );
+    }
     let mut session = options.common.session()?;
     session.write("pins.json", &serde_json::from_str::<Value>(PINS)?)?;
     session.write(

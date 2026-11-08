@@ -120,6 +120,20 @@ struct Report {
 }
 
 pub fn run(options: Options) -> Result<bool> {
+    if let Some(path) = &options.case {
+        ensure!(
+            path.is_file(),
+            "The case JSON does not exist at {}",
+            path.display()
+        );
+    }
+    if let Some(path) = &options.contract {
+        ensure!(
+            path.is_file(),
+            "The contract JSON does not exist at {}",
+            path.display()
+        );
+    }
     if let Some(supplement) = &options.supplement {
         ensure!(
             supplement.is_file(),
