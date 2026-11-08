@@ -499,7 +499,7 @@ The reducer first reproduces the selected failure.
 It removes input rows and step chunks, then simplifies constants, branches, and loops.
 Each accepted change must preserve the backend, phase, failure type, and valid reference results.
 
-The output retains `original/`, a replay bundle, and `reduction.json`.
+The output retains `original/`, a replay bundle, `reduction.json`, and `work/` scratch directories.
 The report records evaluations, accepted changes, diagnostics, and final reproduction.
 The evaluation limit includes reproduction checks.
 A limit of one only rechecks the original case.
