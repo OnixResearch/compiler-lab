@@ -572,6 +572,51 @@ mod tests {
     }
 
     /// Return the CLI reference text.
+    /// The formal guide says an absent proof closure reports `unavailable`.
+    #[test]
+    fn an_absent_proof_closure_reports_unavailable() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/formal-verification.md"),
+        )
+        .expect("The formal guide reads");
+        assert!(
+            text.contains("An absent proof closure reports `unavailable`"),
+            "The guide must keep the absent-closure rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        assert!(
+            std::path::Path::new(&binary).exists(),
+            "The CLI binary exists at {binary}"
+        );
+        for check in ["wasm-proof", "assembly-proof"] {
+            let root = tempfile::tempdir().expect("A temporary directory");
+            let out = root.path().join("out");
+            let status = std::process::Command::new(&binary)
+                .args([
+                    "validate",
+                    check,
+                    "--proofs-root",
+                    "/definitely/absent-proof-root",
+                    "--out",
+                ])
+                .arg(&out)
+                .status()
+                .expect("The check runs");
+            assert_eq!(
+                status.code(),
+                Some(1),
+                "{check} must fail, not reject arguments"
+            );
+            let report = std::fs::read_to_string(out.join("report.json"))
+                .unwrap_or_else(|_| panic!("{check} keeps its report"));
+            assert!(
+                report.contains("\"unavailable\""),
+                "{check} reports unavailable"
+            );
+        }
+    }
+
     /// The CI coverage table must name every workflow file.
     #[test]
     fn the_ci_table_lists_every_workflow() {
