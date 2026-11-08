@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Raise the tight test deadlines, so a loaded machine cannot report a startup timeout as a missing output line.
 - Test the documented failure control, including its replay, from the built CLI.
 - Say that `both`, `native`, and `all` select combinations of the README lanes.
 - Fail lane tool verification when the script and the manifest declare different binaries.

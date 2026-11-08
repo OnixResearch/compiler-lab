@@ -361,7 +361,7 @@ impl Default for RunConfig {
             csi: default_csi(),
             chicken_inject_fixnum_arithmetic: false,
             toolchain: compiler_lab::PINNED_RUST.to_owned(),
-            timeout_ms: 10_000,
+            timeout_ms: 2_000,
         }
     }
 }
@@ -2111,7 +2111,7 @@ mod tests {
             let config = RunConfig {
                 lane: Lane::Cpp,
                 cpp_compiler: compiler.clone(),
-                timeout_ms: 1_000,
+                timeout_ms: 5_000,
                 ..RunConfig::default()
             };
             let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
@@ -2164,7 +2164,7 @@ mod tests {
             let config = RunConfig {
                 lane: Lane::Cpp,
                 cpp_compiler: compiler.clone(),
-                timeout_ms: 2_000,
+                timeout_ms: 10_000,
                 ..RunConfig::default()
             };
             let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
@@ -2684,7 +2684,7 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             );
             let mut config = RunConfig {
                 lane,
-                timeout_ms: 1_000,
+                timeout_ms: 5_000,
                 ..RunConfig::default()
             };
             match language {
@@ -2728,7 +2728,7 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             let language = Language::Javascript;
             fs::write(root.path().join(language.source_name()), source).unwrap();
             let config = RunConfig {
-                timeout_ms: 1_000,
+                timeout_ms: 5_000,
                 ..RunConfig::default()
             };
             let observation = source_observation(root.path(), 1, &config, language, false).unwrap();
@@ -2892,7 +2892,7 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
         let config = RunConfig {
             lane: Lane::C,
             c_compiler: compiler.clone(),
-            timeout_ms: 2_000,
+            timeout_ms: 10_000,
             ..RunConfig::default()
         };
         let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();

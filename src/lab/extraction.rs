@@ -555,7 +555,7 @@ exit 0"#,
             );
             let mut config = RunConfig {
                 lane,
-                timeout_ms: 1_000,
+                timeout_ms: 5_000,
                 ..RunConfig::default()
             };
             match lane {
