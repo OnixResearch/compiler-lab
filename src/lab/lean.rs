@@ -108,29 +108,20 @@ pub(super) fn run(
     let lake = &config.lake;
     let leanc = &config.leanc;
     let cc = &config.c_compiler;
-    fs::write(
-        directory.join("lean-toolchain"),
-        format!("{}\n", emitter::TOOLCHAIN),
+    let toolchain = format!("{}\n", emitter::TOOLCHAIN);
+    let theorems = emitter::theorems(case, 0..case.inputs.len());
+    let probe = emitter::probe(case);
+    lane_records(
+        &directory,
+        case,
+        expected,
+        &[
+            ("lean-toolchain", &toolchain),
+            ("case.lean", &emitter::source(case)),
+            ("Kernel.lean", &theorems),
+            ("probe.lean", &probe),
+        ],
     )?;
-    fs::write(directory.join("case.lean"), emitter::source(case))?;
-    fs::write(
-        directory.join("Kernel.lean"),
-        emitter::theorems(case, 0..case.inputs.len()),
-    )?;
-    fs::write(directory.join("probe.lean"), emitter::probe(case))?;
-    let mut source_identities = BTreeMap::new();
-    for name in ["case.lean", "Kernel.lean", "probe.lean", "lean-toolchain"] {
-        source_identities.insert(
-            name,
-            compiler_lab::validation::hash_file(&directory.join(name))?,
-        );
-    }
-    write_json(
-        &directory.join("source-identities.json"),
-        &source_identities,
-    )?;
-    write_json(&directory.join("case.json"), case)?;
-    write_json(&directory.join("expected.json"), &expected)?;
     let mut prerequisites = Vec::new();
     for (name, tool) in [
         ("lean", lean.as_str()),
