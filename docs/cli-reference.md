@@ -189,6 +189,7 @@ The feedback record stays public. Keep `evaluator/scored.json` and the compariso
 `dataset` writes `evaluator/scored.json` with mode `0600`.
 
 `native-candidate --case PATH --assembly PATH --out DIR` retains the ordinary single-attempt workflow.
+An absent `--case` or `--assembly` file is an invalid argument with exit `2`. The message names the path.
 It checks the case inputs, not an independently held-out set.
 `--comparison DIR` selects one exported semantic-record directory instead of `--case`.
 Add `--feedback` for a feedback-only check.
