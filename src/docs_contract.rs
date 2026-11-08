@@ -13,10 +13,13 @@ mod tests {
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
         let text = std::fs::read_to_string(reference).expect("The CLI reference reads");
         let documented = documented_defaults(&text);
-        assert!(
-            documented.len() > 20,
-            "The reference table lists the options"
-        );
+        // Name a few rows so a parse failure cannot pass through a length check.
+        for flag in ["--cases", "--size", "--lane", "--toolchain", "--leanc"] {
+            assert!(
+                documented.contains_key(flag),
+                "The reference table must list {flag}"
+            );
+        }
         let command = crate::Cli::command();
         let run = command
             .get_subcommands()
