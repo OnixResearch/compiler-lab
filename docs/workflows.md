@@ -178,6 +178,7 @@ The source uses `UInt64`, masked shifts, explicit signed helpers, and structural
 ```
 
 The lane separates `lean-kernel`, `lean-interp`, `lean-native-O0`, and `lean-native-O2`.
+Without the prepared Lean setup, all four report `unavailable` with a prerequisite note.
 Kernel checks use ordinary proof reduction, not `native_decide`.
 Official replay and Nanoda must accept the declarations and reject each required invalid control.
 The invalid controls include the Arena test and the published bug-hunt proofs for lean4 PR 14576, PR 14613, PR 14616, PR 14806, and PR 14807.

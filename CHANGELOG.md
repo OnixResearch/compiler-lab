@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- State what the four Lean backends report without their setup.
 - State the build-system source default.
 - Reject an absent MIR source before the check runs.
 - Test the documented fields of a guided storage stop.
