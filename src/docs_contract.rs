@@ -628,6 +628,37 @@ mod tests {
         );
     }
 
+    /// An unreadable dataset case file names its path.
+    #[test]
+    fn an_unreadable_dataset_case_names_its_path() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The CLI guide reads");
+        assert!(
+            text.contains("An absent or unreadable case file is an invalid argument with exit `2`"),
+            "The guide keeps the dataset case rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let output = std::process::Command::new(&binary)
+            .args(["dataset", "--case", "/definitely/absent", "--out"])
+            .arg(root.path().join("out"))
+            .output()
+            .expect("The export starts");
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "The case is an invalid argument"
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Cannot read the case file /definitely/absent"),
+            "The error names the path: {stderr}"
+        );
+    }
+
     /// A lane without C or C++ rejects the compiler matrix.
     #[test]
     fn a_matrix_needs_a_c_lane() {
