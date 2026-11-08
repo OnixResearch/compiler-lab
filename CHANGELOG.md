@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject emulator runner arguments without exactly one `{binary}` placeholder.
 - State what the four Lean backends report without their setup.
 - State the build-system source default.
 - Reject an absent MIR source before the check runs.

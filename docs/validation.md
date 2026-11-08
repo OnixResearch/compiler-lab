@@ -688,6 +688,7 @@ An absent mode rejects its own options before the run starts.
 For example, `--runner` needs `--mode emulator` and `--endpoint` needs `--mode ssh`.
 Each `--runner-arg` supplies one argument.
 Emulator mode needs exactly one argument equal to `{binary}`.
+A missing or repeated `{binary}` argument is an invalid argument with exit `2`.
 SSH mode rejects shared endpoints.
 
 `--ssh`, `--scp`, `--ssh-arg`, and `--scp-arg` select transport tools and arguments.

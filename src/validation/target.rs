@@ -509,6 +509,17 @@ fn validate_options(options: &Options) -> Result<()> {
             "--runner and --runner-arg need --mode emulator"
         );
     }
+    if options.mode == Mode::Emulator {
+        ensure!(
+            options
+                .runner_arg
+                .iter()
+                .filter(|arg| arg.as_str() == "{binary}")
+                .count()
+                == 1,
+            "Emulator mode needs one runner argument equal to {{binary}}"
+        );
+    }
     if options.mode != Mode::Ssh {
         ensure!(
             options.endpoint.is_none() && !options.isolated_endpoint,
