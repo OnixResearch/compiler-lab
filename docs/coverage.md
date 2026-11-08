@@ -81,6 +81,7 @@ It does not accept arbitrary Rust or CLIF source.
 | --- | --- |
 | `guided.json` | Schema 5 trial records, parentage, gains, acceptance results, costs, and storage state |
 | `corpus/` | Successful replay bundles that add source entries |
+| `trials/` | Temporary trial work. A completed campaign leaves those trials in `corpus/` or `failures/` |
 | `failures/` | Failed cases and supported automatic reductions under `reduced/` |
 | `region-entries.json` | Union of accepted source entries |
 | `instrumentation/` | Preserved binary, mapping data, build identity, and preparation evidence |
