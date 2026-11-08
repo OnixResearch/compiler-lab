@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the before and after Charon binary when churn capture is unavailable.
 - Test the 64 KiB trace bound on the lifecycle check.
 - List the Rocq extraction script in the replay bundle table.
 - Test the documented split between guarded and ordinary storage options.

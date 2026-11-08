@@ -988,11 +988,20 @@ fn churn(
     let (before_binary, after_binary) = match binaries {
         [Ok(before), Ok(after)] => (before, after),
         [before, after] => {
-            let errors = [before.err(), after.err()]
-                .into_iter()
-                .flatten()
-                .map(|error| format!("{error:#}"))
-                .collect::<Vec<_>>();
+            let errors = [
+                ("before", before.is_err(), before_charon),
+                ("after", after.is_err(), after_charon),
+            ]
+            .into_iter()
+            .filter_map(|(stage, failed, path)| {
+                failed.then(|| {
+                    format!(
+                        "The {stage} Charon binary is absent or not a file at {}",
+                        path.display()
+                    )
+                })
+            })
+            .collect::<Vec<_>>();
             session.finish(
                 &serde_json::json!({
                     "schema": SCHEMA,
