@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the four documented campaign counts by name, so a rename fails.
 - Say that the combined release check also validates documentation links.
 - Cover nested Nix packages in the local format check, not only the top glob.
 - Fail the include scan test when it sees no crate assets.
