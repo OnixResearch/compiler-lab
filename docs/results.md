@@ -36,7 +36,7 @@ Compare requested and completed counts before you treat the campaign as complete
 | `seed`, `size` | Initial seed and generated instruction count |
 | `requested_cases`, `completed_cases` | Requested workload and recorded progress |
 | `passed_cases`, `failed_cases` | Completed case classifications |
-| `failure_groups` | Bundle names grouped by backend, outcome, phase, and exit code |
+| `failure_groups` | Bundle names grouped under a 16-character digest of backend, outcome, phase, and exit codes |
 | `results` | Ordered per-case reports |
 
 The campaign advances the seed for each case with unsigned wrap semantics.
