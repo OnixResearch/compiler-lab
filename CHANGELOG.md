@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fail the include scan test when it sees no crate assets.
 - Fail the timeout table test when a command row goes missing.
 - Test the Wasm invocation cycle rule directly, beside the CLI rejection.
 - Reject Wasm invocation counts that do not divide the case input pairs, as the docs promise.
