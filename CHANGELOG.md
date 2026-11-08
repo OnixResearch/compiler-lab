@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Point the regression example at the `trials/` directory that a fuzz campaign writes.
 - List every command that accepts storage limits, including `benchmark`, `dataset`, and `native-candidate`.
 - Read the CLI reference once in each contract test.
 - Name the `trials/` directory in the guided output table.
