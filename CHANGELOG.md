@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare the documented timeout defaults with each command in a test.
 - Document the Lean tool options that the CLI reference table omitted.
 - Compare the documented option defaults with the parsed `run` command in a test.
 - Fail a test when an `include_str!` asset lies outside the build-input copy set.
