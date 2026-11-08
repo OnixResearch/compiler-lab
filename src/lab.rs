@@ -504,6 +504,25 @@ fn lane_directory(work: &Path, lane: &str, seed: u64) -> Result<PathBuf> {
     }
 }
 
+/// Write the emitted sources, their identities, and the case and expected records.
+fn lane_records(
+    directory: &Path,
+    case: &Case,
+    expected: &[u64],
+    sources: &[(&str, &str)],
+) -> Result<()> {
+    let mut identities = BTreeMap::new();
+    for (name, text) in sources {
+        let path = directory.join(name);
+        fs::write(&path, text)?;
+        identities.insert(*name, compiler_lab::validation::hash_file(&path)?);
+    }
+    write_json(&directory.join("source-identities.json"), &identities)?;
+    write_json(&directory.join("case.json"), case)?;
+    write_json(&directory.join("expected.json"), &expected)?;
+    Ok(())
+}
+
 /// Reject a build that produced no current artifact, and record its hash.
 fn artifact(observation: &mut Observation, path: &Path) -> Result<bool> {
     if observation.outcome != Outcome::Pass {

@@ -143,18 +143,12 @@ pub(super) fn run(
     );
     let directory = lane_directory(work, "datalog", case.seed)?;
     let timeout = Duration::from_millis(config.timeout_ms);
-    let program = emitter::source(case);
-    fs::write(directory.join(emitter::PROGRAM_FILE), &program)?;
-    write_json(
-        &directory.join("source-identities.json"),
-        &serde_json::json!({
-            emitter::PROGRAM_FILE: compiler_lab::validation::hash_file(
-                &directory.join(emitter::PROGRAM_FILE)
-            )?,
-        }),
+    lane_records(
+        &directory,
+        case,
+        expected,
+        &[(emitter::PROGRAM_FILE, &emitter::source(case))],
     )?;
-    write_json(&directory.join("case.json"), case)?;
-    write_json(&directory.join("expected.json"), &expected)?;
     let cxx = cxx_probe(config, &directory, timeout);
     let souffle =
         compiler_lab::source_backend::tool_identity(&config.souffle, &["--version"], timeout);

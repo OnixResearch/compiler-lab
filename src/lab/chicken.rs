@@ -85,17 +85,12 @@ pub(super) fn run(
     );
     let directory = lane_directory(work, "chicken", case.seed)?;
     let timeout = Duration::from_millis(config.timeout_ms);
-    fs::write(directory.join(emitter::PROGRAM_FILE), emitter::source(case))?;
-    write_json(
-        &directory.join("source-identities.json"),
-        &serde_json::json!({
-            emitter::PROGRAM_FILE: compiler_lab::validation::hash_file(
-                &directory.join(emitter::PROGRAM_FILE)
-            )?,
-        }),
+    lane_records(
+        &directory,
+        case,
+        expected,
+        &[(emitter::PROGRAM_FILE, &emitter::source(case))],
     )?;
-    write_json(&directory.join("case.json"), case)?;
-    write_json(&directory.join("expected.json"), &expected)?;
     // One dry run per optimization level serves both the tool record and the notes.
     let c_compilers = [
         (

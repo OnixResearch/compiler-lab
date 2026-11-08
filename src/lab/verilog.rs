@@ -33,21 +33,15 @@ pub(super) fn run(
     let timeout = Duration::from_millis(config.timeout_ms);
     let module = emitter::module(case);
     let testbench = emitter::testbench(case);
-    fs::write(directory.join(emitter::MODULE_FILE), &module)?;
-    fs::write(directory.join(emitter::TESTBENCH_FILE), &testbench)?;
-    let mut source_identities = BTreeMap::new();
-    for name in [emitter::MODULE_FILE, emitter::TESTBENCH_FILE] {
-        source_identities.insert(
-            name,
-            compiler_lab::validation::hash_file(&directory.join(name))?,
-        );
-    }
-    write_json(
-        &directory.join("source-identities.json"),
-        &source_identities,
+    lane_records(
+        &directory,
+        case,
+        expected,
+        &[
+            (emitter::MODULE_FILE, &module),
+            (emitter::TESTBENCH_FILE, &testbench),
+        ],
     )?;
-    write_json(&directory.join("case.json"), case)?;
-    write_json(&directory.join("expected.json"), &expected)?;
     let tools = serde_json::json!({
         "iverilog": compiler_lab::source_backend::tool_identity(
             &config.iverilog,
