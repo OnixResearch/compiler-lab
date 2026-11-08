@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the `trials/` directory in the guided output table.
 - Say that a failed Clif or Wasm worker names its reason in the note.
 - Run the CLI contract tests when only documentation changes.
 - Name the reference rows that the test needs instead of counting length.
