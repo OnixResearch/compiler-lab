@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Give the development shell a home directory and a Go build cache, so the Go lane compiles there.
 - Make the coverage parity check instrument `cranelift-frontend`, which its own assertion needs.
 - Pin every lane tool as a GC root, and rerun the lanes and the boundary suite from the pins.
 - Build the Nix package again: its source set lacked six files that `include_str!` needs.

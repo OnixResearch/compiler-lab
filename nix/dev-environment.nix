@@ -52,6 +52,11 @@ in
     export RUSTUP_AUTO_INSTALL=0
     export RUSTC_WRAPPER=""
     export RUSTC_WORKSPACE_WRAPPER=""
+    # Go needs a build cache, and it locates that cache through HOME.
+    export HOME="''${HOME:-''${COMPILER_LAB_STATE:-$PWD/.devenv/state}/home}"
+    export GOCACHE="''${GOCACHE:-''${COMPILER_LAB_STATE:-$PWD/.devenv/state}/go-build}"
+    export GOPATH="''${GOPATH:-''${COMPILER_LAB_STATE:-$PWD/.devenv/state}/go}"
+    mkdir -p "$HOME" "$GOCACHE" "$GOPATH"
     export CARGO_BUILD_RUSTC_WRAPPER=""
     export CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=""
     export PATH="${pkgs.rustup}/bin:${toolchain}/bin:$PATH:$PWD/.tools/bin"
