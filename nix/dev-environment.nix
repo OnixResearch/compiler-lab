@@ -53,7 +53,10 @@ in
     export RUSTC_WRAPPER=""
     export RUSTC_WORKSPACE_WRAPPER=""
     # Go needs a build cache, and it locates that cache through HOME.
-    export HOME="''${HOME:-''${COMPILER_LAB_STATE:-$PWD/.devenv/state}/home}"
+    # A Nix build sandbox sets HOME to the unwritable /homeless-shelter, so it needs a fallback too.
+    if [ -z "''${HOME:-}" ] || [ "$HOME" = /homeless-shelter ]; then
+      export HOME="''${COMPILER_LAB_STATE:-$PWD/.devenv/state}/home"
+    fi
     export GOCACHE="''${GOCACHE:-''${COMPILER_LAB_STATE:-$PWD/.devenv/state}/go-build}"
     export GOPATH="''${GOPATH:-''${COMPILER_LAB_STATE:-$PWD/.devenv/state}/go}"
     mkdir -p "$HOME" "$GOCACHE" "$GOPATH"
