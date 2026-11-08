@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject an absent candidate case or assembly file before any run.
 - Reject an absent case or contract file before any proof run.
 - Reject an absent tactic supplement before any candidate or proof run.
 - Report `unavailable` when a native candidate replay lacks its proof closure.

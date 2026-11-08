@@ -663,6 +663,7 @@ Ordinary process and storage limits alone do not authorize candidate execution.
 Replay checks retained source and artifact identities without another model call.
 Add `--proofs-root` for fresh exact-artifact admission. An absent proof closure reports `unavailable`.
 `--supplement` needs `--proofs-root` and an existing file.
+An absent case or assembly file is an invalid argument, and the command reports exit `2`.
 `--supplement` needs `--proofs-root` and an existing file.
 A proof-enabled result needs two fresh kernels and every rejection control.
 Unsupported instructions and incomplete proofs remain non-proof outcomes.

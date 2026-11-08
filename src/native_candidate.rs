@@ -179,6 +179,15 @@ pub fn run(options: Options) -> Result<bool> {
             supplement.display()
         );
     }
+    for (label, path) in [("case", &options.case), ("assembly", &options.assembly)] {
+        if let Some(path) = path {
+            ensure!(
+                path.is_file(),
+                "The candidate {label} does not exist at {}",
+                path.display()
+            );
+        }
+    }
     if options.comparison.is_some()
         || options
             .replay
