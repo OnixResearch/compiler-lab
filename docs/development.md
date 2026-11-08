@@ -134,6 +134,13 @@ nix/rerun-lanes.sh 3
 
 That script builds its PATH from the out-links, so it needs no dev shell.
 It runs the `verilog`, `datalog`, `prolog`, and `chicken` lanes into `runs/lanes-rerun-<stamp>`.
+Run the language boundary suite the same way:
+
+```sh
+nix/rerun-boundary.sh
+```
+
+That suite covers 103 boundary cases on 18 language paths and takes about 18 minutes.
 The Lean toolchain arrives through elan instead, so this pin does not cover it.
 
 ## Understand CI coverage
