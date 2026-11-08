@@ -122,13 +122,9 @@ pub(super) fn run(
     compare(&mut csi, expected, true, case.output_stride());
     observations.push(csi);
 
-    let mut builds = vec![
-        ("chicken-O0", "-O0"),
-        ("chicken-O3", "-O3"),
-        ("chicken-O3-fixnum", "-O3"),
-    ];
-    if !config.chicken_inject_fixnum_arithmetic {
-        builds.pop();
+    let mut builds = vec![("chicken-O0", "-O0"), ("chicken-O3", "-O3")];
+    if config.chicken_inject_fixnum_arithmetic {
+        builds.push(("chicken-O3-fixnum", "-O3"));
     }
     for (backend, optimization) in builds {
         let mut build = Command::new(&config.csc);
