@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hold the dated nightly in one constant, and reuse the pinned Lean toolchain constant.
 - Compare the documented timeout defaults with each command in a test.
 - Document the Lean tool options that the CLI reference table omitted.
 - Compare the documented option defaults with the parsed `run` command in a test.
