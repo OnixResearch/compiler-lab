@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fail the timeout table test when a command row goes missing.
 - Test the Wasm invocation cycle rule directly, beside the CLI rejection.
 - Reject Wasm invocation counts that do not divide the case input pairs, as the docs promise.
 - Say which interval holds component latency in benchmark rows.
