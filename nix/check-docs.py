@@ -4,6 +4,7 @@ Run: python3 nix/check-docs.py
 
 The command fails on a missing relative link or anchor.
 It also checks research-branch evidence links against the local git ref, when that ref exists.
+Every shell block must also parse, so a stale command cannot ship.
 """
 
 import pathlib
@@ -40,6 +41,24 @@ def research_tree():
     return set(result.stdout.split())
 
 
+SHELL_BLOCK = re.compile(r"^```sh\n(.*?)^```$", re.S | re.M)
+
+
+def shell_problems(document, text):
+    """Return one problem for each shell block that bash cannot parse."""
+    problems = []
+    for block in SHELL_BLOCK.findall(text):
+        result = subprocess.run(
+            ["bash", "-n", "/dev/stdin"], input=block, capture_output=True, text=True
+        )
+        if result.returncode != 0:
+            first = block.strip().split("\n")[0][:60]
+            problems.append(
+                f"{document.relative_to(ROOT)}: shell block does not parse: {first}"
+            )
+    return problems
+
+
 def main():
     problems = []
     tree = research_tree()
@@ -57,6 +76,7 @@ def main():
                 continue
             if anchor and anchor[1:] not in slugs(path.read_text()):
                 problems.append(f"{document.relative_to(ROOT)}: missing anchor {target}{anchor}")
+        problems.extend(shell_problems(document, text))
         for match in EXTERNAL.finditer(text):
             if tree is None:
                 continue
