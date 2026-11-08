@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Say that the `gcc` development shell exists only on Linux hosts.
 - Test the documented input count of a generated case.
 - Name the baseline report path and its file rule in the benchmark error.
 - Name the chosen setup file when the build-system check cannot read it.
