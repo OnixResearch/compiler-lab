@@ -139,6 +139,7 @@ The advisor gives no recommendation when evidence is absent, configurations diff
 The executed 1160-call and 2320-call experiments cover both instance policies and cache scenarios.
 The measured ranges contradict the linear model in the inspected comparisons.
 Their result is `model_not_supported`, with no recommended compiler.
+The status is `model_supported` only when every comparison agrees, and `crossover.status` then carries the measured range.
 This result does not establish a production crossover or a speed increase.
 
 ## Interpret cache states
