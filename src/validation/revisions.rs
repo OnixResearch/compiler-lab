@@ -16,6 +16,9 @@ use std::time::{Duration, Instant};
 mod observer;
 pub use observer::Control as ObserverControl;
 
+/// Revision reports carry this schema. `docs/validation.md` states the number.
+const REPORT_SCHEMA: u32 = 2;
+
 #[derive(clap::Args, Debug, Clone)]
 pub struct Options {
     #[command(flatten)]
@@ -165,7 +168,7 @@ pub fn run(options: Options) -> Result<bool> {
         }
     };
     session.finish(&serde_json::json!({
-        "schema": 2, "kind": "revisions", "passed": passed, "outcome": outcome,
+        "schema": REPORT_SCHEMA, "kind": "revisions", "passed": passed, "outcome": outcome,
         "error": error, "observations": observations, "cache_protocol": cache_protocol,
         "observer": observer,
         "compilers": compilers, "history": "sequence.json", "reference": "non-incremental observations",
