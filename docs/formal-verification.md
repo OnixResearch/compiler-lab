@@ -664,6 +664,7 @@ They establish neither human approval nor source intent. Translator-generated re
 
 Acceptance needs both equivalence directions under the fixed strict profile.
 The driver supports restricted search and external pure proof expressions through `--proofs`.
+An absent `--proofs` file is an invalid argument with exit `2`. The error names the path.
 Logical rearrangement needs explicit terms because fixed search does not satisfy its reference-use check.
 Unapproved declarations, assumptions, imports, instances, helpers, and executable commands receive refusal.
 Allowed transitive axioms are `propext`, `Classical.choice`, and `Quot.sound`.
