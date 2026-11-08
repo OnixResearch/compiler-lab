@@ -81,8 +81,6 @@ pub fn source(case: &Case) -> String {
          (define mask (+ (word 65535 65535 65535 65535) (vector-ref zeroes 0)))\n\
          (define sign-bit (arithmetic-shift 1 (vector-ref shifts 0)))\n\
          (define two-words (arithmetic-shift 1 (vector-ref shifts 1)))\n\n\
-         (define (printable value)\n\
-         \x20 (if (negative? value) value value))\n\
          (define (u64 value) (bitwise-and value mask))\n\
          (define (s64 value) (if (>= value sign-bit) (- value two-words) value))\n\
          (define (floor-div numerator divisor)\n\
@@ -206,9 +204,9 @@ pub fn source(case: &Case) -> String {
     out.push_str(
         "(define (print-run start y)\n\
          \x20 (let-values (((result output) (generated start y)))\n\
-         \x20   (display (printable result)) (newline)\n\
+         \x20   (display result) (newline)\n\
          \x20   (do ((index 0 (+ index 1))) ((>= index (vector-length output)))\n\
-         \x20     (display (printable (vector-ref output index))) (newline))))\n\
+         \x20     (display (vector-ref output index)) (newline))))\n\
          (do ((rest (vector->list inputs) (cdr rest))) ((null? rest))\n\
          \x20 (print-run (car (car rest)) (cadr (car rest))))\n\
          (exit 0)\n",
@@ -273,6 +271,98 @@ mod tests {
         assert!(source.contains("(bitwise-and value mask)"));
         assert!(source.contains("(cond"));
         assert!(!source.contains("case "));
+    }
+
+    /// The boundary corpus exercises every step shape, including a zero limit and a full buffer.
+    fn corpus() -> Vec<Case> {
+        let mut cases: Vec<Case> = crate::switch::corpus()
+            .into_iter()
+            .map(|(_, case)| case)
+            .collect();
+        for seed in 1..12 {
+            cases.push(crate::case::generate(seed, 12));
+        }
+        cases.push(Case {
+            schema: SCHEMA,
+            seed: 501,
+            inputs: vec![[0, 0], [u64::MAX, u64::MAX]],
+            steps: vec![
+                Step::Loop {
+                    limit: 32,
+                    op: Op::RotateLeft,
+                    immediate: u64::MAX,
+                },
+                Step::Store { index: 15 },
+                Step::Load { index: 15 },
+                Step::Scalar {
+                    op: Op::SignedShr,
+                    immediate: 63,
+                },
+            ],
+            buffers: Some(Buffers {
+                input: (0..16).map(|index| (1_u64 << 63) | index).collect(),
+                output_len: 16,
+            }),
+            contract: None,
+        });
+        cases
+    }
+
+    /// Count parentheses with the comment lines removed, since Scheme has no strings here.
+    fn balance(text: &str) -> i64 {
+        text.lines()
+            .filter(|line| !line.trim_start().starts_with(';'))
+            .map(|line| line.matches('(').count() as i64 - line.matches(')').count() as i64)
+            .sum()
+    }
+
+    #[test]
+    fn emitted_program_is_balanced_over_the_whole_corpus() {
+        for case in corpus() {
+            let source = source(&case);
+            assert_eq!(balance(&source), 0, "seed {}: unbalanced forms", case.seed);
+            assert_eq!(
+                source.matches("(define (generated start y)").count(),
+                1,
+                "seed {}: one generator only",
+                case.seed
+            );
+            assert_eq!(
+                source.matches("(define (print-run start y)").count(),
+                1,
+                "seed {}: one printer only",
+                case.seed
+            );
+            // One accumulator binding may span lines, but it must close before the next one starts.
+            let mut group = String::new();
+            let mut groups = Vec::new();
+            for line in source.lines() {
+                let trimmed = line.trim_start();
+                let starts_binding = trimmed.starts_with("(x") || trimmed.starts_with("(result ");
+                if starts_binding && !group.trim().is_empty() {
+                    groups.push(std::mem::take(&mut group));
+                }
+                if trimmed.starts_with("(values") || trimmed.starts_with("(result ") {
+                    continue;
+                }
+                if starts_binding || !group.trim().is_empty() {
+                    group.push_str(line);
+                    group.push('\n');
+                }
+            }
+            if !group.trim().is_empty() {
+                groups.push(group);
+            }
+
+            for group in groups {
+                assert_eq!(
+                    balance(&group),
+                    0,
+                    "seed {}: one binding does not close before the next one starts:\n{group}",
+                    case.seed
+                );
+            }
+        }
     }
 
     #[test]

@@ -247,7 +247,7 @@ pub fn source(case: &Case) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::case::SCHEMA;
+    use crate::case::{Buffers, SCHEMA};
     use crate::evaluator::Step;
 
     fn sample() -> Case {
@@ -298,6 +298,80 @@ mod tests {
             );
         }
         assert!(!source.contains("-> (X0 - "));
+    }
+
+    /// The corpus exercises every step shape, including a zero limit and a full buffer.
+    fn corpus() -> Vec<Case> {
+        let mut cases: Vec<Case> = crate::switch::corpus()
+            .into_iter()
+            .map(|(_, case)| case)
+            .collect();
+        for seed in 1..12 {
+            cases.push(crate::case::generate(seed, 12));
+        }
+        cases.push(Case {
+            schema: SCHEMA,
+            seed: 601,
+            inputs: vec![[0, 0], [u64::MAX, u64::MAX]],
+            steps: vec![
+                Step::Loop {
+                    limit: 32,
+                    op: Op::RotateLeft,
+                    immediate: u64::MAX,
+                },
+                Step::Store { index: 15 },
+                Step::Load { index: 15 },
+                Step::Scalar {
+                    op: Op::SignedShr,
+                    immediate: 63,
+                },
+            ],
+            buffers: Some(Buffers {
+                input: (0..16).map(|index| (1_u64 << 63) | index).collect(),
+                output_len: 16,
+            }),
+            contract: None,
+        });
+        cases
+    }
+
+    /// Each goal of the generator ends with a comma, so one clause body stays one sentence.
+    #[test]
+    fn emitted_generator_keeps_one_comma_per_goal() {
+        for case in corpus() {
+            let source = source(&case);
+            let mut body = source
+                .lines()
+                .skip_while(|line| !line.starts_with("generated("))
+                .skip(1);
+            let mut goals = 0;
+            for line in body.by_ref() {
+                let trimmed = line.trim_start();
+                if trimmed.starts_with("S = ") {
+                    break;
+                }
+                if trimmed.is_empty() {
+                    continue;
+                }
+                goals += 1;
+                if trimmed.starts_with("S0 = []") {
+                    assert!(trimmed.ends_with(','), "seed {}: {trimmed}", case.seed);
+                    continue;
+                }
+                assert!(
+                    trimmed.ends_with(','),
+                    "seed {}: a goal lacks its comma: {trimmed}",
+                    case.seed
+                );
+            }
+            assert!(goals > 0, "seed {}: no goals", case.seed);
+            assert_eq!(
+                source.matches("main :-").count(),
+                1,
+                "seed {}: one entry point only",
+                case.seed
+            );
+        }
     }
 
     #[test]
