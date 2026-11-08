@@ -102,17 +102,7 @@ pub(super) fn run(
         expected == case.expected(),
         "Lean expected values differ from the model"
     );
-    let seed_directory = work.join("lean").join(format!("{:016x}", case.seed));
-    fs::create_dir_all(&seed_directory)?;
-    let mut attempt = 0_u64;
-    let directory = loop {
-        let path = seed_directory.join(format!("attempt-{attempt}"));
-        match fs::create_dir(&path) {
-            Ok(()) => break fs::canonicalize(path)?,
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => attempt += 1,
-            Err(error) => return Err(error.into()),
-        }
-    };
+    let directory = lane_directory(work, "lean", case.seed)?;
     let timeout = Duration::from_millis(config.timeout_ms);
     let lean = &config.lean_compiler;
     let lake = &config.lake;

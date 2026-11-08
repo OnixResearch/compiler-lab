@@ -489,6 +489,21 @@ fn stage(
     Ok(observation)
 }
 
+/// Make one fresh directory for this case, and never reuse an earlier attempt.
+fn lane_directory(work: &Path, lane: &str, seed: u64) -> Result<PathBuf> {
+    let seed_directory = work.join(lane).join(format!("{seed:016x}"));
+    fs::create_dir_all(&seed_directory)?;
+    let mut attempt = 0_u64;
+    loop {
+        let path = seed_directory.join(format!("attempt-{attempt}"));
+        match fs::create_dir(&path) {
+            Ok(()) => return Ok(fs::canonicalize(path)?),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => attempt += 1,
+            Err(error) => return Err(error.into()),
+        }
+    }
+}
+
 /// Reject a build that produced no current artifact, and record its hash.
 fn artifact(observation: &mut Observation, path: &Path) -> Result<bool> {
     if observation.outcome != Outcome::Pass {
