@@ -178,6 +178,9 @@ Cold samples also retain complete worker wall time.
 Warm worker wall time describes the complete batch, not each sample.
 Warm-up samples remain in the report but do not enter latency distributions or throughput.
 
+Component workloads report their latency in the `execution` interval.
+The other intervals stay zero for those rows.
+
 Distributions include minimum, p50, p90, p99, maximum, and mean latency per work unit.
 Failed or incomplete workloads receive no successful latency distribution.
 Inspect outcomes before you compare numeric results.
