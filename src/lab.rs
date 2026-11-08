@@ -409,6 +409,10 @@ impl RunConfig {
             "Rust candidates need a Rust lane"
         );
         ensure!(
+            !self.compiler_matrix || self.lane.includes_c() || self.lane.includes_cpp(),
+            "The compiler matrix needs a C or C++ lane"
+        );
+        ensure!(
             self.daemons
                 .iter()
                 .all(|backend| matches!(backend, RustBackend::RaJit | RustBackend::Rustd)),

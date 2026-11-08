@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject the compiler matrix on a lane without C or C++.
 - Test the Bend lane candidate set.
 - Document the stable snapshot capture detail.
 - Keep the docs contract tests independent of free disk space.

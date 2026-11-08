@@ -62,7 +62,7 @@ Other commands can use the same option names with different defaults.
 | `--toolchain` | `1.99.0` | Rust toolchain for the Rust lane |
 | `--c-compiler` | `cc` | C compiler program name or path |
 | `--cpp-compiler` | `c++` | C++ compiler program name or path |
-| `--compiler-matrix` | Disabled | Add Clang, GCC, TinyCC, and Zig C drivers. The C++ lane adds Clang, GCC, and Zig drivers |
+| `--compiler-matrix` | Disabled | Add Clang, GCC, TinyCC, and Zig C drivers. The C++ lane adds Clang, GCC, and Zig drivers. A lane without C or C++ rejects the option |
 | `--zig-compiler` | `zig` | Zig 0.14 compiler program name or path |
 | `--go-compiler` | `go` | Go compiler program name or path |
 | `--javac` | `javac` | Java compiler program name or path |
