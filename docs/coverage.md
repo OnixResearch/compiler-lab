@@ -19,12 +19,13 @@ Run commands from the repository root after the [development build](getting-star
 
 ## Prepare coverage tools
 
-The Nix development shells supply `cargo-llvm-cov`.
+The Nix development shells supply `cargo-llvm-cov` 0.8.5, the version that the parity check verifies.
+Use the same version outside Nix, or the source regions can differ.
 The selected Rust toolchain includes `llvm-tools-preview`.
 Outside Nix, install the coverage tool locally and add its executable directory to `PATH`:
 
 ```sh
-cargo install cargo-llvm-cov --version 0.9.1 --locked --root .tools
+cargo install cargo-llvm-cov --version 0.8.5 --locked --root .tools
 export PATH="$PWD/.tools/bin:$PATH"
 cargo fetch --locked
 cargo build --locked
