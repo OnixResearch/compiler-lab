@@ -108,6 +108,13 @@ def version_line(text, binary=""):
     return text.strip()[:200]
 
 
+def version_identity(line, store_name):
+    """Add the store name when the probe printed no digit, so drift stays detectable."""
+    if any(character.isdigit() for character in line):
+        return line
+    return f"{line} (store {store_name})"
+
+
 def command(args, capture=False, merge_stderr=True):
     return subprocess.run(
         [str(arg) for arg in args],
@@ -165,9 +172,7 @@ def identity(out_link, binary):
             record["version_exit_status"] = error.returncode
         else:
             record["version"] = f"version probe failed: {error}"
-    # A probe without any digit cannot detect a version change, so add the store name.
-    if not any(character.isdigit() for character in record["version"]):
-        record["version"] = f"{record['version']} (store {out_link.resolve().name})"
+    record["version"] = version_identity(record["version"], out_link.resolve().name)
     return record
 
 

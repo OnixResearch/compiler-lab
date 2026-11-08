@@ -27,6 +27,7 @@ in
       nixfmt --check flake.nix devenv.nix $(find nix -name '*.nix' | sort)
       cargo clippy --locked --all-targets -- -D warnings
       cargo test --locked
+      python3 -m unittest discover -s tests -p "test_*.py"
       python3 nix/check-docs.py
     '';
   };
