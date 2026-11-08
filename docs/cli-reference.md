@@ -173,6 +173,7 @@ See [integer precision](results.md#integer-precision), [outcomes](results.md#out
 ## Native feedback and score options
 
 `dataset --case PATH --out DIR` exports an ordinary teacher corpus and a comparison policy per semantic record.
+`PATH` is one case JSON file, such as the `case.json` of a generated bundle, not the bundle itself.
 `--attempt-budget N` defaults to 1. `--feedback-budget N` defaults to 0.
 The comparison policy and input identities appear in `comparison.json`.
 The feedback record stays public. Keep `evaluator/scored.json` and the comparison ledger private.
