@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Assert that a failed campaign observation records its reason.
 - Name the worker failure reason when a Clif or Wasm worker exits nonzero.
 - Test the four documented campaign counts by name, so a rename fails.
 - Say that the combined release check also validates documentation links.
