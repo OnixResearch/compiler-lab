@@ -99,6 +99,7 @@ Preserve input order because it binds numeric results to input pairs.
 The expected vector is not another candidate compiler.
 
 Read the note and phase with the outcome.
+A failed Clif or Wasm worker names its last output line or its status in the note.
 Inspect process status, exit code, stdout, stderr, elapsed time, and compiler records when present.
 An ordinary Cargo success does not establish daemon execution.
 A matching reference must also satisfy its integer-model check.
