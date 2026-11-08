@@ -245,6 +245,15 @@ pub fn run(options: Options) -> Result<bool> {
     }
     session.finish(&report, report.outcome == Outcome::Pass)
 }
+/// The optional inputs of one external check.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ExternalOptions<'a> {
+    /// A claim contract file.
+    pub contract: Option<&'a Path>,
+    /// An address-premise supplement file.
+    pub supplement: Option<&'a Path>,
+}
+
 /// Check supplied final bytes. This function does not replace a compiler.
 pub fn check_external(
     session: &mut Session,
@@ -253,12 +262,12 @@ pub fn check_external(
     artifact: NativeArtifact,
     max_steps: u64,
     directory: &str,
-    contract: Option<&Path>,
-    supplement: Option<&Path>,
+    options: ExternalOptions<'_>,
 ) -> Result<serde_json::Value> {
     case.validate()?;
     let tools = prepare(proofs_root, session)?;
-    let supplement: Option<admission::Supplement> = supplement
+    let supplement: Option<admission::Supplement> = options
+        .supplement
         .map(|path| read_json(path, 1024 * 1024))
         .transpose()?;
     let bundle = Bundle {
@@ -269,7 +278,7 @@ pub fn check_external(
         max_steps,
         semantics_sha256: semantics_hash(),
         checker_identity: tools.identity.clone(),
-        contract: select_contract(case, contract)?,
+        contract: select_contract(case, options.contract)?,
         supplement,
     };
     validate(&bundle)?;

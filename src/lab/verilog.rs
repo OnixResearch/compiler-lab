@@ -157,7 +157,7 @@ pub(super) fn run(
                 phase: "elaborate".to_owned(),
                 outcome: process_outcome(&process, true),
                 values: None,
-                note: format!("Icarus elaborated the emitted module and testbench."),
+                note: "Icarus elaborated the emitted module and testbench.".to_owned(),
                 process: None,
                 compile_process: Some(process),
                 rust_run: None,
@@ -206,10 +206,11 @@ pub(super) fn run(
             execute.current_dir(&directory).arg("+verilator+quiet");
             let mut executed = stage(backend, "execute", &mut execute, &directory, timeout)?;
             executed.compile_process = observation.compile_process.take();
+            executed.note.push_str(&observation.note);
             executed.note.push_str(&format!(
-                "\n{}\n{}",
-                observation.note,
-                format!("Verilator translates the source to C++ and builds a native executable. Model optimization {optimization} is separate from the C++ compiler. The runtime banner is suppressed by +verilator+quiet so only case words reach the parser.")
+                "\nVerilator translates the source to C++ and builds a native executable. \
+                 Model optimization {optimization} is separate from the C++ compiler. \
+                 The runtime banner is suppressed by +verilator+quiet so only case words reach the parser."
             ));
             parse(&mut executed, word_count);
             observation = executed;

@@ -150,8 +150,10 @@ fn capture(session: &mut Session, options: &Options) -> Result<Value> {
         artifact,
         options.max_steps,
         "hol",
-        contract.as_deref(),
-        None,
+        assembly_proof::ExternalOptions {
+            contract: contract.as_deref(),
+            supplement: None,
+        },
     )?;
     session.write("hol-result.json", &hol)?;
     ensure!(
@@ -197,8 +199,7 @@ fn capture(session: &mut Session, options: &Options) -> Result<Value> {
         wrong_artifact,
         options.max_steps,
         "controls/different-source/hol",
-        None,
-        None,
+        assembly_proof::ExternalOptions::default(),
     )?;
     let wrong_bytes_rejected = hol_rejected(&wrong_hol);
     controls.push(json!({"name": "bytes-from-different-source", "rejected": wrong_bytes_rejected, "hol": wrong_hol}));

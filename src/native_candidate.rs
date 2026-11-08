@@ -507,8 +507,10 @@ fn evaluate(session: &mut Session, options: &Options, report: &mut Value) -> Res
             artifact,
             options.max_steps,
             "external-proof",
-            None,
-            options.supplement.as_deref(),
+            crate::validation::assembly_proof::ExternalOptions {
+                contract: None,
+                supplement: options.supplement.as_deref(),
+            },
         );
         report["timings_ms"]["proof"] = json!(proof_start.elapsed().as_secs_f64() * 1000.0);
         report["proof"] = proof?;

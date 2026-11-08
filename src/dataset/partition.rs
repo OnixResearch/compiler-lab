@@ -67,7 +67,7 @@ impl Partition {
             let mut seen = BTreeSet::new();
             while private.inputs.len() < MAX_INPUTS {
                 entropy.read_exact(&mut entropy_bytes)?;
-                for bytes in entropy_bytes.chunks_exact(16) {
+                for bytes in entropy_bytes.as_chunks::<16>().0 {
                     let pair = [
                         u64::from_le_bytes(bytes[..8].try_into()?),
                         u64::from_le_bytes(bytes[8..].try_into()?),

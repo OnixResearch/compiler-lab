@@ -582,7 +582,7 @@ fn source_inner(
     }
     if bytes.len() < 8
         || !bytes.len().is_multiple_of(4)
-        || bytes.chunks_exact(4).any(|instruction| {
+        || bytes.as_chunks::<4>().0.iter().any(|instruction| {
             instruction[0] & 0b11 != 0b11 || instruction[0] & 0b1_1111 == 0b1_1111
         })
         || bytes[bytes.len() - 4..] != [0x67, 0x80, 0, 0]

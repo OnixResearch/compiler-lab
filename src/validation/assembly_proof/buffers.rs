@@ -86,7 +86,6 @@ pub(super) fn render(
 pub(super) const WITNESS_INPUT_ADDRESS: u64 = 4096;
 pub(super) const WITNESS_OUTPUT_ADDRESS: u64 = 8192;
 pub(super) const WITNESS_STACK_ADDRESS: u64 = 0xFFF0_0000;
-const WITNESS_STACK_BYTES: usize = 1_048_576;
 
 /// The address premises of a buffered claim, instantiated at one concrete layout.
 /// The artifact theorem keeps its pointers symbolic, so this witness shows that the

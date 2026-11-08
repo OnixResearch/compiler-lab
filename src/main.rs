@@ -39,7 +39,7 @@ enum Commands {
         check: Box<compiler_lab::validation::Checks>,
     },
     /// Measure component and compiler latency with repeatable workloads.
-    Benchmark(benchmark::Options),
+    Benchmark(Box<benchmark::Options>),
     /// Export teacher artifacts and disjoint feedback and scored inputs.
     Dataset(compiler_lab::dataset::Options),
     /// Check feedback or score retained external assembly in isolation.
@@ -58,7 +58,7 @@ enum Commands {
     /// Compare compiler results and preserve failures.
     Run {
         #[command(flatten)]
-        options: RunOptions,
+        options: Box<RunOptions>,
         #[arg(long)]
         out: Option<PathBuf>,
     },
@@ -417,7 +417,7 @@ fn selected_backends(candidates: Vec<RustCandidate>) -> (Vec<RustBackend>, Vec<R
 fn execute(cli: Cli) -> Result<bool> {
     match cli.command {
         Commands::Validate { check } => compiler_lab::validation::execute(*check),
-        Commands::Benchmark(options) => benchmark::run(options),
+        Commands::Benchmark(options) => benchmark::run(*options),
         Commands::Dataset(options) => compiler_lab::dataset::run(options),
         Commands::NativeCandidate(options) => compiler_lab::native_candidate::run(options),
         Commands::BenchmarkWorker(options) => benchmark::worker(options),
@@ -452,6 +452,7 @@ fn execute(cli: Cli) -> Result<bool> {
             Ok(true)
         }
         Commands::Run { options, out } => {
+            let options = *options;
             ensure!(
                 options.lane.includes_rust() || options.rust_backend.is_empty(),
                 "--rust-backend needs a Rust lane"
