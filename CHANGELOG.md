@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject target options that the selected mode cannot use, before the run starts.
 - Reject an absent `--fetch` or `--proofs-root` before a binary proof run, with exit 2.
 - Run the CLI unit suite in the native protocol workflow, with the two instrumented builds skipped.
 - Run the extension Python suites in the native protocol workflow.

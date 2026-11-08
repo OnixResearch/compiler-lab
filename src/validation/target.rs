@@ -2,7 +2,7 @@ use super::{
     CommonOptions, Compiler, CompilerOptions, Outcome, Session, find_tool, hash_file,
     process_passed,
 };
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, ValueEnum};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -159,6 +159,7 @@ impl Report {
 }
 
 pub fn run(options: Options) -> Result<bool> {
+    validate_options(&options)?;
     let mut session = options.common.session()?;
     let mut report = Report {
         schema: 1,
@@ -500,6 +501,32 @@ fn executable(path: &Path) -> Result<PathBuf> {
     }
 }
 
+/// Reject options that the selected mode would otherwise ignore.
+fn validate_options(options: &Options) -> Result<()> {
+    if options.mode != Mode::Emulator {
+        ensure!(
+            options.runner.is_none() && options.runner_arg.is_empty(),
+            "--runner and --runner-arg need --mode emulator"
+        );
+    }
+    if options.mode != Mode::Ssh {
+        ensure!(
+            options.endpoint.is_none() && !options.isolated_endpoint,
+            "--endpoint and --isolated-endpoint need --mode ssh"
+        );
+        ensure!(
+            options.ssh == std::path::Path::new("ssh")
+                && options.scp == std::path::Path::new("scp"),
+            "--ssh and --scp need --mode ssh"
+        );
+        ensure!(
+            options.ssh_arg.is_empty() && options.scp_arg.is_empty(),
+            "--ssh-arg and --scp-arg need --mode ssh"
+        );
+    }
+    Ok(())
+}
+
 fn valid_endpoint(endpoint: &str) -> bool {
     !endpoint.is_empty()
         && !endpoint.starts_with('-')
@@ -801,6 +828,35 @@ mod tests {
         assert!(
             validate_mode(Mode::Native, "aarch64-apple-darwin", "aarch64-apple-darwin").is_ok()
         );
+    }
+
+    #[test]
+    fn mode_specific_options_need_their_mode() {
+        use clap::Parser;
+        #[derive(Parser)]
+        struct Cli {
+            #[command(flatten)]
+            options: Options,
+        }
+        let emulator_option =
+            Cli::parse_from(["target", "--out", "evidence", "--runner-arg", "{binary}"]);
+        assert!(validate_options(&emulator_option.options).is_err());
+        let ssh_option = Cli::parse_from(["target", "--out", "evidence", "--endpoint", "host"]);
+        assert!(validate_options(&ssh_option.options).is_err());
+        let plain = Cli::parse_from(["target", "--out", "evidence"]);
+        validate_options(&plain.options).expect("A plain run needs no mode option");
+        let emulator = Cli::parse_from([
+            "target",
+            "--out",
+            "evidence",
+            "--mode",
+            "emulator",
+            "--runner",
+            "bin/runner",
+            "--runner-arg",
+            "{binary}",
+        ]);
+        validate_options(&emulator.options).expect("Emulator options match their mode");
     }
 
     #[test]

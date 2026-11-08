@@ -678,6 +678,8 @@ nix develop .#validation --command ./target/debug/compiler-lab validate target \
 
 Prepare the target sysroot and runner first.
 `--sysroot` and `--linker` select explicit artifacts.
+An absent mode rejects its own options before the run starts.
+For example, `--runner` needs `--mode emulator` and `--endpoint` needs `--mode ssh`.
 Each `--runner-arg` supplies one argument.
 Emulator mode needs exactly one argument equal to `{binary}`.
 SSH mode rejects shared endpoints.
