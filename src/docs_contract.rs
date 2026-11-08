@@ -250,7 +250,7 @@ mod tests {
             "clif", "rust", "verilog", "datalog", "prolog", "chicken", "lean", "all",
         ] {
             assert!(
-                documented.contains(&expected.to_owned()),
+                documented.contains(expected),
                 "The lane table must list {expected}"
             );
         }
