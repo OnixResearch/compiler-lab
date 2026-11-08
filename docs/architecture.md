@@ -157,7 +157,12 @@ It does not claim a javac O0/O2 optimization comparison.
 | [`src/benchmark.rs`](../src/benchmark.rs) | Repeatable component and compiler measurements |
 | [`src/validation/`](../src/validation/) | Compiler checks, protocol models, and external proof adapters |
 | [`src/validation/relibc.rs`](../src/validation/relibc.rs), [`nix/relibc.nix`](../nix/relibc.nix) | Pinned Linux sysroot and concrete C-library checks. |
-| [`src/dataset/partition.rs`](../src/dataset/partition.rs) | Public feedback inputs, private entropy-derived inputs, and frozen comparison identities. |
+| [`src/dataset.rs`](../src/dataset.rs), [`src/dataset/partition.rs`](../src/dataset/partition.rs) | Teacher corpus records plus public feedback, private entropy-derived, and frozen comparison inputs. |
+| [`src/build_inputs.rs`](../src/build_inputs.rs) | Copies the crate inputs that self-test and coverage fixtures need. |
+| [`src/case_contract.rs`](../src/case_contract.rs) | Strict case contract JSON. |
+| [`src/panic_probe.rs`](../src/panic_probe.rs) | Panic scenarios for self-comparison. |
+| [`src/self_probe.rs`](../src/self_probe.rs) | Self-comparison probe and native comparison staging. |
+| [`src/docs_contract.rs`](../src/docs_contract.rs) | Tests that the guides and the command tree agree. |
 | [`src/native_candidate/comparison.rs`](../src/native_candidate/comparison.rs) | Budgeted feedback submissions, final-only scoring, retained sources, and model-free replay. |
 | [`nix/`](../nix/), [`.github/workflows/`](../.github/workflows/) | Pinned setup, packages, and CI workflows |
 

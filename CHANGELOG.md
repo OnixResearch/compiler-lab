@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- List the build-input, case-contract, probe, and docs-contract modules in the source map.
 - Define `unsupported` beside the differential observation labels.
 - Test that an absent proof closure reports `unavailable` in both proof lanes.
 - Keep an `unavailable` record when the provenance checks cannot start a tool.
