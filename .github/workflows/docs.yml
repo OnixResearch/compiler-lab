@@ -34,3 +34,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check links, anchors, and shell blocks
         run: python3 nix/check-docs.py
+      - uses: cachix/install-nix-action@v31
+      - name: Check the documented CLI contracts
+        # A table edit is the change that these tests guard.
+        run: |
+          nix develop --command cargo test --locked --bin compiler-lab documented_
