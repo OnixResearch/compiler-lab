@@ -19,6 +19,18 @@ pub enum ProcessStatus {
     StorageLimit,
 }
 
+impl ProcessStatus {
+    /// Name the status for report details.
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Success => "success",
+            Self::Failure => "failure",
+            Self::Timeout => "timeout",
+            Self::StorageLimit => "storage_limit",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProcessOutput {
     pub status: ProcessStatus,

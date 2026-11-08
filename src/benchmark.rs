@@ -698,21 +698,24 @@ fn metadata(
     let revision = session.run("benchmark-revision", &mut revision)?;
     ensure!(
         revision.status == ProcessStatus::Success,
-        "The source commit is unavailable"
+        "The source commit probe failed with status: {}",
+        revision.status.label()
     );
     let mut dirty = Command::new("git");
     dirty.args(["status", "--porcelain", "--untracked-files=normal"]);
     let dirty = session.run("benchmark-source-state", &mut dirty)?;
     ensure!(
         dirty.status == ProcessStatus::Success,
-        "The source state is unavailable"
+        "The source state probe failed with status: {}",
+        dirty.status.label()
     );
     let mut platform = Command::new("uname");
     platform.args(["-srv"]);
     let platform = session.run("benchmark-platform", &mut platform)?;
     ensure!(
         platform.status == ProcessStatus::Success,
-        "The host version is unavailable"
+        "The host version probe failed with status: {}",
+        platform.status.label()
     );
     let cpu = if cfg!(target_os = "macos") {
         let mut cpu = Command::new("sysctl");
@@ -720,7 +723,8 @@ fn metadata(
         let cpu = session.run("benchmark-cpu", &mut cpu)?;
         ensure!(
             cpu.status == ProcessStatus::Success,
-            "The CPU identity is unavailable"
+            "The CPU identity probe failed with status: {}",
+            cpu.status.label()
         );
         cpu.stdout.trim().to_owned()
     } else {

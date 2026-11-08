@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the probe status when benchmark metadata fails.
 - Check benchmark storage before the git probes.
 - Document that a lane ignores compiler options for other languages.
 - Reject the compiler matrix on a lane without C or C++.
