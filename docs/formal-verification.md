@@ -464,7 +464,7 @@ The `lean` lane emits each case as a Lean 4 file over `UInt64` and evaluates it 
 The lane pins Lean 4.33.1 and records the `lean`, `lake`, `leanc`, and C compiler identities.
 Each stage reports its outcome against the model, and a mismatch names the stage, the input index, the word index, and the expected and observed values.
 Interpreter or native disagreement with the kernel result is a Lean compiler finding.
-Fresh evidence is in `runs/issues-lean-current-20261106` with three seeded cases, all four stages passing.
+A retained run named `issues-lean-current-20261106` holds three seeded cases with all four stages passing. Runs live under gitignored local state.
 `runs/issues-lean-boundary-current-20261106` shows kernel reduction agreeing with the model at `0`, `1`, the sign bit, and `u64::MAX` for shift amounts `0`, `63`, `64`, `127`, and `u64::MAX`.
 The same run shows that the kernel rejects an unmasked shift and an output-only fault, so the kernel stage is live.
 `runs/issues-lean-missing-current-20261106` shows that an absent Lean toolchain reports `unavailable` for every stage.
@@ -479,7 +479,7 @@ The `aeneas-lean-eval` backend uses Lean's evaluator.
 The `aeneas-lean-kernel` backend proves a kernel-checked equality with the case expectation for each input.
 Reports record the Aeneas version and BLAKE3, the Lean and Lake BLAKE3 values, the generated Lean hash, and the extraction stages.
 An extraction failure reports `unsupported` and stays separate from a value mismatch.
-Fresh evidence is in `runs/issues-aeneas-current-20261106`.
+A retained run named `issues-aeneas-current-20261106` holds that evidence. Runs live under gitignored local state.
 The seeded case passes with `aeneas ab34bd2` and Lean 4.35.0, and every input matches the case expectation on both backends, the rustc build, and the two Eurydice C builds.
 The deliberately wrong kernel expectation is rejected, so the kernel observation is live.
 `runs/issues-aeneas-missing-current-20261106` shows that an absent Aeneas binary reports `unavailable`, while the rustc and Eurydice observations still match.
@@ -490,7 +490,7 @@ Agreement on concrete inputs is not a proof that the translation is correct.
 The Wasm lane selects three engines: the Wasmtime `cranelift` and `winch` code generators and the spacewasm interpreter.
 spacewasm is pinned at `778a37dd52c37af1a12179f9f7c4aa296c2e60c6` and runs the same emitted module through its own decoder, validator, and fixed-width IR.
 The report records the engine, that pin, the strategy, and `interpreter_execution`.
-Fresh evidence is in `runs/issues-spacewasm-current-20261106`.
+A retained run named `issues-spacewasm-current-20261106` holds that evidence. Runs live under gitignored local state.
 Four generated cases pass under all three engines.
 Only `Finished` with one `i64` result counts as success.
 `OutOfFuel`, `Trap`, `Pause`, and decode or validation failures report a failure and never fall back to another engine.
@@ -553,7 +553,7 @@ HOL independently proves the exact bytes against fixed `lab_eval`.
 The XOR fixture also has a HOL source-property theorem and an artifact composition theorem.
 The general link between the Verus specification and `lab_eval` remains reviewed, not proved.
 The report names this boundary as `semantics_link`.
-Fresh evidence is in `runs/issues-verus-artifact-current-20261106`.
+A retained run named `issues-verus-artifact-current-20261106` holds that evidence. Runs live under gitignored local state.
 The XOR fixture passes with the retained Verus result and the HOL proof of the exact object bytes.
 The three controls reject a Verus-rejected source, bytes from a different source, and a Verus specification that disagrees with `lab_eval`.
 The replay passes without rustc or Verus.
@@ -690,7 +690,7 @@ A positive verdict from both checkers is necessary for acceptance.
 Checker disagreement sets `checker-disagreement` and blocks acceptance, separately from `proof-failure`.
 Every run must also reject the same invalid controls with both checkers, so a checker that accepts a bogus proof cannot pass.
 The invalid controls cover the Arena test and the published bug-hunt proofs for lean4 PR 14576, PR 14613, PR 14616, PR 14806, and PR 14807.
-Fresh evidence is in `runs/issues-46-statement-current-20261106` for a statement-audit fixture and `runs/issues-46-repair-current-20261106` for a repair corpus case.
+A retained run named `issues-46-statement-current-20261106` covers a statement-audit fixture, and `issues-46-repair-current-20261106` covers a repair corpus case.
 Both closures and the repair proof are accepted by the official export replay and by Nanoda, with no disagreement, and both checkers reject every required invalid control.
 
 Each lane records its pinned Lean toolchain and the kernel soundness fixes that the pin lacks:
@@ -877,7 +877,7 @@ An exporter from another Lean version can reject compiled modules with `incompat
 The fixed shape corpus in `src/switch.rs` follows the Xoranath GCC article and keeps its labels, stride, outlier, block, and bit-test shapes.
 `cargo test --locked --test source_languages -- --ignored` runs the C family, Rust at O0 and O2, Swift, and Kotlin emitters over the whole corpus, and each emitted program agrees with `Case::expected()`. The C, Rust, Swift, and Kotlin switch runs pass on this host.
 `cargo test --locked --lib` covers the CLIF execution modes and all three Wasm strategies over the same corpus.
-The Kani harness `switch_selection` proves the exact-label and default rule under the suite bounds. Fresh evidence is in `runs/issues-kani-switch-current-20261106`, where the whole harness set passes.
+The Kani harness `switch_selection` proves the exact-label and default rule under the suite bounds. A retained run named `issues-kani-switch-current-20261106` shows the whole harness set passing.
 `runs/switch-guided-current-20261106` retains one generated case at seed 48 that covers 12014 new Cranelift region entries.
 That coverage reaches both the `br_table` region of `cranelift-frontend-0.137.0/src/switch.rs` and the AArch64 `JTSequence` lines of `src/isa/aarch64/inst/emit.rs`.
 The lane records which lowering a backend chose only through this coverage, not by disassembly.
@@ -1000,7 +1000,7 @@ Fresh Rocq compilation and independent checking accept that prefix.
 The pinned Rocq build disables native computation.
 Staged lazy reduction and two boolean-projection methods reach their separate memory stops below 2 GiB.
 
-Fresh phase-one evidence is in `runs/issues-llvm-tv-current-20261106`.
+A retained run named `issues-llvm-tv-current-20261106` holds the phase-one evidence.
 At `--smt-timeout-ms 120000` the registered scalar case reports `correct` with a universal domain for both the rustc and the C lane, and the report records the Alive2, Clang, rustc, and LLVM identities.
 `runs/issues-llvm-tv-fault-current-20261106` shows that the injected masked-shift fault reports `incorrect` on both lanes, with a counterexample at inputs `[4, 0]` that reproduces natively: the reference and the O0 build return `562949953421312`, and the O2 build returns `0`.
 `runs/issues-llvm-tv-loop-current-20261106` shows that a bounded loop reports `bounded_only` on the C lane and an unreproduced counterexample on the rustc lane, and that the run does not pass.
