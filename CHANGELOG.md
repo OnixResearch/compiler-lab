@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Lint every workflow with the documented actionlint command.
 - Name the before and after Verus binary when Verus churn capture is unavailable.
 - Name the before and after Charon binary when churn capture is unavailable.
 - Test the 64 KiB trace bound on the lifecycle check.

@@ -171,7 +171,7 @@ The Lean toolchain arrives through elan instead, so this pin does not cover it.
 | [Statement audits](../.github/workflows/statement-audit.yml) | Isolated formal statement comparisons and pilot controls |
 | [Documentation checks](../.github/workflows/docs.yml) | Links, anchors, shell blocks, and the CLI contract tests after a documentation change |
 
-Lint a workflow edit with `nix run nixpkgs#actionlint -- .github/workflows/docs.yml`.
+Lint workflow edits with `nix run nixpkgs#actionlint -- .github/workflows/*.yml`.
 
 Protocol, assembly, and statement-audit artifacts remain available for fourteen days.
 Benchmark artifacts remain available for thirty days.
