@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- List the case observation phases, and name the exact meaning of the `artifact` and `launch` phases.
 - Say what a storage stop reports in its message.
 - Say that CI builds the package and runs its sandbox tests.
 - Build the native package in CI, so the sandbox library tests run there.
