@@ -198,6 +198,7 @@ Use a failure bundle from your own campaign:
   --out runs/validation-regression
 ```
 
+An absent bundle is an invalid argument, and the error names its path.
 The trial must hold a selected failure.
 A passing trial reports `The source trial has no selected failure`.
 

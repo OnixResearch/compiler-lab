@@ -1017,7 +1017,12 @@ pub fn run(options: Options) -> Result<bool> {
     let mut toolchain = options.common.toolchain.clone();
     let mut supported_standalone = true;
     let predicate = if let Some(bundle) = &options.bundle {
-        let bundle = fs::canonicalize(bundle)?;
+        let bundle = fs::canonicalize(bundle).with_context(|| {
+            format!(
+                "The regression bundle does not exist at {}",
+                bundle.display()
+            )
+        })?;
         ensure!(
             !session.root.starts_with(&bundle),
             "The output must not reside inside the input bundle"

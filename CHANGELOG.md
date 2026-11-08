@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the path when a regression bundle is absent.
 - Name the path when a source-fuzz replay bundle is absent.
 - Reject an absent candidate case or assembly file before any run.
 - Reject an absent case or contract file before any proof run.
