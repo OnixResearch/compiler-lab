@@ -55,6 +55,11 @@ Use `native` for Rust, C, C++, and Zig. Use `all` for every compiler and runtime
 | `wasm` | Integer model | Wasmtime Cranelift, Winch, and the spacewasm interpreter |
 | `swift` | Swift at `-Onone`, checked against the integer model | The same source at `-O` |
 | `kotlin` | Kotlin/JVM with `-Xno-optimize` | Default Kotlin/JVM bytecode optimization |
+| `verilog` | Integer model | Icarus Verilog and Verilator |
+| `datalog` | Integer model | Souffle |
+| `prolog` | Integer model | SWI-Prolog, Scryer Prolog, and Trealla Prolog |
+| `chicken` | Integer model | CHICKEN Scheme |
+| `lean` | Integer model | Lean kernel, interpreter, and native O0 and O2 |
 | `all` | All references | All lanes |
 <!-- ste-enable paragraph-length sentence-length -->
 

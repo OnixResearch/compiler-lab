@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add the `verilog`, `datalog`, `prolog`, `chicken`, and `lean` lanes to the lane table, which `all` already ran.
 - Name the literal default of the build-system source option, and check the other documented defaults.
 - Pin the documented source-fuzz defaults to the campaign defaults.
 - Say that native target mode needs `--target` set to the host triple.
