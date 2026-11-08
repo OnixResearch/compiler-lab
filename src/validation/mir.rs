@@ -252,6 +252,13 @@ pub fn run(options: Options) -> Result<bool> {
             .is_none_or(|filter| !filter.trim().is_empty()),
         "The MIR dump filter must not be empty"
     );
+    if let Some(source) = &options.source {
+        ensure!(
+            source.is_file(),
+            "The MIR source does not exist at {}",
+            source.display()
+        );
+    }
     let mut session = options.common.session()?;
     let request = serde_json::json!({
         "out": options.common.out,

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject an absent MIR source before the check runs.
 - Test the documented fields of a guided storage stop.
 - Describe the failure-group key as a sixteen-character digest.
 - State the exit code for an incompatible benchmark baseline.
