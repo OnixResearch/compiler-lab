@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- List every file that a failure bundle holds, including the proof-lane sources and drivers.
 - State the nightly requirement before the snapshot capture examples.
 - Name the command that owns the build cache options in the coverage docs.
 - Hold the dated nightly in one constant, and reuse the pinned Lean toolchain constant.
