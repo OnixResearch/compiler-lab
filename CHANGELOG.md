@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the command that owns the build cache options in the coverage docs.
 - Hold the dated nightly in one constant, and reuse the pinned Lean toolchain constant.
 - Compare the documented timeout defaults with each command in a test.
 - Document the Lean tool options that the CLI reference table omitted.
