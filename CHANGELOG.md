@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- List every command that accepts storage limits, including `benchmark`, `dataset`, and `native-candidate`.
 - Read the CLI reference once in each contract test.
 - Name the `trials/` directory in the guided output table.
 - Say that a failed Clif or Wasm worker names its reason in the note.
