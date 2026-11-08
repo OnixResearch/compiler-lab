@@ -190,6 +190,53 @@ mod tests {
         }
     }
 
+    /// The source-fuzz defaults in the validation guide must match the campaign.
+    #[test]
+    fn documented_source_fuzz_defaults_match_the_campaign() {
+        let text = validation();
+        let documented = documented_source_fuzz(&text);
+        for flag in ["--trials", "--seed", "--max-source-bytes", "--reduce-steps"] {
+            assert!(
+                documented.contains_key(flag),
+                "The guide must name the default of {flag}"
+            );
+        }
+        let command = crate::Cli::command();
+        let campaign = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "validate")
+            .and_then(|sub| {
+                sub.get_subcommands()
+                    .find(|sub| sub.get_name() == "source-fuzz")
+            })
+            .and_then(|sub| {
+                sub.get_subcommands()
+                    .find(|sub| sub.get_name() == "campaign")
+            })
+            .expect("The source-fuzz campaign exists");
+        let mut mismatches = Vec::new();
+        for (flag, value) in documented {
+            let Some(argument) = campaign
+                .get_arguments()
+                .find(|argument| argument.get_long() == Some(flag.trim_start_matches("--")))
+            else {
+                mismatches.push(format!("{flag}: the campaign does not expose it"));
+                continue;
+            };
+            let Some(actual) = argument.get_default_values().first() else {
+                mismatches.push(format!("{flag}: the campaign has no default"));
+                continue;
+            };
+            if actual.to_string_lossy().replace('_', "") != value {
+                mismatches.push(format!("{flag}: docs {value}, cli {actual:?}"));
+            }
+        }
+        assert!(
+            mismatches.is_empty(),
+            "Documented source-fuzz defaults differ from the CLI: {mismatches:?}"
+        );
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
@@ -204,6 +251,38 @@ mod tests {
     fn workflows() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md");
         std::fs::read_to_string(path).expect("The workflow guide reads")
+    }
+
+    fn documented_source_fuzz(text: &str) -> BTreeMap<String, String> {
+        let mut found = BTreeMap::new();
+        for line in text.lines() {
+            let mut rest = line;
+            // One line can name several flags, so walk each "defaults to" phrase.
+            while let Some((before, after)) = rest.split_once("defaults to ") {
+                let trimmed = after.trim_start_matches('`');
+                let value: String = trimmed
+                    .chars()
+                    .take_while(|character| character.is_ascii_digit() || *character == ',')
+                    .filter(|character| *character != ',')
+                    .collect();
+                // A prose default such as "zero" must match the numeric CLI default.
+                let value = if value.is_empty() && trimmed.starts_with("zero") {
+                    "0".to_owned()
+                } else {
+                    value
+                };
+                if let Some(open) = before.rfind("`--") {
+                    // Take the text up to the closing backtick, because prose can follow it.
+                    let tail = &before[open + 1..];
+                    let flag = tail.split('`').next().unwrap_or_default().trim();
+                    if flag.starts_with("--") && !flag.contains(' ') && !value.is_empty() {
+                        found.insert(flag.to_owned(), value);
+                    }
+                }
+                rest = after;
+            }
+        }
+        found
     }
 
     fn documented_storage(text: &str) -> BTreeMap<String, String> {

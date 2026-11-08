@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Pin the documented source-fuzz defaults to the campaign defaults.
 - Say that native target mode needs `--target` set to the host triple.
 - Reject target options that the selected mode cannot use, before the run starts.
 - Reject an absent `--fetch` or `--proofs-root` before a binary proof run, with exit 2.
