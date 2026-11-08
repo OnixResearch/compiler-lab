@@ -151,7 +151,7 @@ Run the language boundary suite the same way:
 nix/rerun-boundary.sh
 ```
 
-That suite covers 103 boundary cases on 18 language paths and takes about 18 minutes.
+That suite holds 18 language boundary tests and takes about 18 minutes.
 The Lean toolchain arrives through elan instead, so this pin does not cover it.
 
 ## Understand CI coverage
