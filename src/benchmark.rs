@@ -878,6 +878,20 @@ fn metadata(
     })
 }
 
+/// A partial input cycle would compare unequal invocation counts.
+fn check_invocation_cycles(sizes: &[u32], seeds: &[u64], invocations: u32) -> Result<()> {
+    for &size in sizes {
+        for &seed in seeds {
+            let pairs = generate(seed, size as usize).inputs.len();
+            ensure!(
+                (invocations as usize).is_multiple_of(pairs),
+                "The invocation count must contain complete input cycles. {invocations} does not divide the {pairs} input pairs of size {size} seed {seed}"
+            );
+        }
+    }
+    Ok(())
+}
+
 pub fn run(options: Options) -> Result<bool> {
     ensure!(
         !options.sizes.is_empty() && options.sizes.iter().all(|size| (3..=256).contains(size)),
@@ -937,16 +951,7 @@ pub fn run(options: Options) -> Result<bool> {
         "The instance policy needs an invocation count"
     );
     if let Some(invocations) = options.wasm_invocations {
-        // A partial cycle would compare unequal invocation counts.
-        for &size in &options.sizes {
-            for &seed in &options.seeds {
-                let pairs = generate(seed, size as usize).inputs.len();
-                ensure!(
-                    (invocations as usize).is_multiple_of(pairs),
-                    "The invocation count must contain complete input cycles. {invocations} does not divide the {pairs} input pairs of size {size} seed {seed}"
-                );
-            }
-        }
+        check_invocation_cycles(&options.sizes, &options.seeds, invocations)?;
     }
     let codegen = options.codegen.clone().config()?;
     let configuration = serde_json::json!({
@@ -1987,6 +1992,15 @@ mod tests {
         );
         assert!(linux_cpu_identity("processor: 0\nCPU implementer: 0x61\n").is_err());
         assert!(linux_cpu_identity("processor: 0\nmodel name:\n").is_err());
+    }
+
+    #[test]
+    fn invocation_counts_must_cover_complete_input_cycles() {
+        let pairs = generate(1, 3).inputs.len();
+        assert!(check_invocation_cycles(&[3], &[1], pairs as u32).is_ok());
+        assert!(check_invocation_cycles(&[3], &[1], 2 * pairs as u32).is_ok());
+        let error = check_invocation_cycles(&[3], &[1], 3).unwrap_err();
+        assert!(format!("{error:#}").contains("complete input cycles"));
     }
 
     #[test]
