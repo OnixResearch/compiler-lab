@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the stable snapshot capture detail.
 - Keep the docs contract tests independent of free disk space.
 - Add the free space symptom to the setup table.
 - Record the coverage storage stop counts in storage.json.
