@@ -227,6 +227,7 @@ See [compiler validation](validation.md), [build systems](build-systems.md), and
 | A Rust build fails while linking with lane-tool arguments | Remove lane tool directories from `PATH`. Start the development shell again. |
 | Darwin reports `install_name_tool` not found | Check `xcrun -f install_name_tool`. Point `DEVELOPER_DIR` at a tool set that has the tool. |
 | A storage limit stops the command | Inspect the report and [storage limits](workflows.md#control-run-storage). Preserve the original evidence. |
+| A storage stop names a small `available` value | Free disk space, or lower `--min-free-mib` to a value for this host. |
 | An optional check is `unsupported` | Inspect its platform and proof limits. Do not treat the result as a pass. |
 
 For compiler defect reports, preserve the complete bundle and its recorded tool identities.
