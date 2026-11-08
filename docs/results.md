@@ -254,6 +254,8 @@ Validation and proof families use more specific labels under their own report co
 
 These observations are not confirmed upstream compiler defects.
 A failed reference prevents a reliable candidate comparison.
+The Clif candidates therefore run only when the reference produced values.
+Such a case record then holds one observation, not four.
 Unavailable tools, absent backend markers, and resource stops must remain distinct from semantic disagreement.
 See [lane references](workflows.md#compare-compiler-results) and [trust limits](architecture.md#claims-and-limits).
 
