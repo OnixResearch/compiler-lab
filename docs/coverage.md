@@ -170,6 +170,18 @@ A corrupt entry causes a real rebuild, not a substitute result.
 Application hashes use BLAKE3.
 LLVM name references retain MD5 because LLVM defines that format.
 
+Two real-build tests cover that cache.
+They stay ignored by default, because each performs instrumented compilation.
+Run them with the LLVM tools of the selected toolchain:
+
+```sh
+TOOLS="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/host: //p')/bin"
+LLVM_COV="$TOOLS/llvm-cov" LLVM_PROFDATA="$TOOLS/llvm-profdata" \
+  cargo test --locked --bin compiler-lab -- --ignored
+```
+
+The pair takes about five minutes.
+
 ## Read campaign costs
 
 `timing.json` separates generation, replay, feedback decode, region evaluation, feedback writes, report writes, and complete command time.

@@ -513,6 +513,21 @@ mod tests {
             fs::copy(original.join(name), project.join(name)).unwrap();
         }
         copy_sources(&original.join("src"), &project.join("src"));
+        // The crate reads fixtures under tests and six assets under nix, so the fixture needs them.
+        copy_sources(&original.join("tests"), &project.join("tests"));
+        fs::create_dir(project.join("nix")).unwrap();
+        for name in [
+            "setup-riscv-proof.py",
+            "wasm-proof.nix",
+            "riscv-proof-current",
+        ] {
+            let path = original.join("nix").join(name);
+            if path.is_dir() {
+                copy_sources(&path, &project.join("nix").join(name));
+            } else {
+                fs::copy(&path, project.join("nix").join(name)).unwrap();
+            }
+        }
         if original.join(".tools").exists() {
             std::os::unix::fs::symlink(original.join(".tools"), project.join(".tools")).unwrap();
         }
@@ -723,7 +738,11 @@ mod tests {
         let result = InstrumentedCompiler::prepare(&manifest, &out, &budget, &settings);
         complete.store(true, Ordering::Release);
         assert!(writer.join().unwrap());
-        assert!(result.is_err(), "A changed-input build must fail");
+        let error = format!("{:#}", result.err().expect("the build must fail"));
+        assert!(
+            error.contains("Instrumented build inputs changed"),
+            "A changed-input build must fail on the changed inputs, not on {error}"
+        );
         let after: Value =
             serde_json::from_reader(File::open(out.join("changed-build-inputs.json")).unwrap())
                 .unwrap();
