@@ -20,7 +20,10 @@ declare -A SEEDS=(
 )
 BINARY="$ROOT/target/debug/compiler-lab"
 
-if [ ! -f "$STATE/manifest.json" ]; then
+if [ -f "$STATE/manifest.json" ]; then
+    # A drift between the out-links and the manifest would spoil the evidence.
+    python3 "$ROOT/nix/setup-lane-tools.py" --verify
+else
     python3 "$ROOT/nix/setup-lane-tools.py"
 fi
 # Always build, so a rerun never measures the binary from before an edit.

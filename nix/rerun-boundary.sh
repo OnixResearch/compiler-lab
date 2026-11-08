@@ -8,7 +8,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STATE="$ROOT/.tools/lane-tools"
 
-if [ ! -f "$STATE/manifest.json" ]; then
+if [ -f "$STATE/manifest.json" ]; then
+    # A drift between the out-links and the manifest would spoil the evidence.
+    python3 "$ROOT/nix/setup-lane-tools.py" --verify
+else
     python3 "$ROOT/nix/setup-lane-tools.py"
 fi
 
