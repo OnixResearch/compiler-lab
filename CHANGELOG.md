@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Run the CLI contract tests when only documentation changes.
 - Name the reference rows that the test needs instead of counting length.
 - Say that Clif candidates run only after a reference produces values.
 - Say that the documentation job needs no Nix shell.
