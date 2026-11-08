@@ -25,6 +25,10 @@ rustPlatform.buildRustPackage {
       ../rust-toolchain.toml
       ../src
       ../tests
+      # These files enter the binary through include_str!, so the source needs them.
+      ../nix/setup-riscv-proof.py
+      ../nix/riscv-proof-current
+      ../nix/wasm-proof.nix
     ];
   };
   cargoLock = {
@@ -35,7 +39,9 @@ rustPlatform.buildRustPackage {
     # <!-- ste-disable-next-line semicolon -->
   };
   nativeBuildInputs = [ git ];
-  doCheck = true;
+  # Eleven language tests need tools that the build sandbox does not carry, such as java and node.
+  # The devenv `lab:check` task and CI run `cargo test` outside the sandbox instead.
+  doCheck = false;
 
   postPatch = ''
     substituteInPlace src/process.rs \
