@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the default step bound for the Wasm proof lane.
 - Name the default proof search limit for the assembly lane.
 - Name the exact reduction report fields.
 - Name the dataset report kind and schema.

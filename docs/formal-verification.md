@@ -770,6 +770,7 @@ Replay uses retained module bytes without the emitter.
 Buffers and contracts remain unsupported in this proof lane.
 Ordinary Wasm execution supports buffers separately.
 The upstream binary decoder remains trusted.
+`--max-steps` bounds the upstream proof-producing interpreter and defaults to `256`.
 
 The report lists its four logical axioms and five opaque SIMD parameters.
 These parameters do not prove SIMD behavior.
