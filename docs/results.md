@@ -128,11 +128,14 @@ Do not round values before replay, comparison, or hashing.
 | `case.v`, `case.fst`, `case.lean` | Rocq, F*, and Lean source |
 | `case.bend` | Bend source |
 | `DriverRocq.ml`, `DriverFstar.ml` | Extracted OCaml drivers for the Rocq and F* lanes |
-| `config.json` | Configuration schema 1, lane, tools, compiler matrix, Rust candidates, and timeout |
+| `config.json` | Configuration schema 1, lane, tools, compiler matrix, timeout, and Rust candidates |
 | `tools.json` | Captured external tool identities. A lane without external tools records an empty object |
 | `report.json` | Execution observations, when execution occurs |
 <!-- ste-enable paragraph-length sentence-length -->
 
+
+The `daemons` array in `config.json` records selected Rust candidates such as `ra_jit`.
+Replay reads it, so a candidate survives the bundle.
 
 `generate` creates inputs and configuration without execution.
 Its bundles select the CLIF lane and contain no execution report.
