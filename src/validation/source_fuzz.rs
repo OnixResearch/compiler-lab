@@ -1079,7 +1079,12 @@ fn replay(
     bundle: &Path,
     reduce_steps: u32,
 ) -> Result<bool> {
-    let root = bundle.canonicalize()?;
+    let root = bundle.canonicalize().with_context(|| {
+        format!(
+            "The source-fuzz bundle does not exist at {}",
+            bundle.display()
+        )
+    })?;
     let record = contained_file(&root, Path::new("trial.json"))?;
     let original: Trial = serde_json::from_slice(&fs::read(record)?)?;
     ensure!(

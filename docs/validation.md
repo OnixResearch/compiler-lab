@@ -260,6 +260,7 @@ A campaign writes each trial under `trials/<six-digit index>`.
 A passing trial holds no selected failure.
 
 `source-fuzz replay --bundle` compiles an exact trial artifact under its original contract.
+An absent bundle is an invalid argument, and the error names its path.
 Place common options, including `--out`, before `campaign` or `replay`.
 Replay rejects changed source, failure kinds, or markers.
 It needs the same compiler, arguments, environment, and dependency content.
