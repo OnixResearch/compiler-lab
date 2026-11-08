@@ -684,6 +684,9 @@ Emulator and runtime evidence do not establish native hardware behavior.
 
 ## Snapshots
 
+Capture runs need an installed dated nightly.
+The stable default cannot pass `-Z` flags, and the command then reports `unverified`.
+
 ```sh
 ./target/debug/compiler-lab validate snapshots \
   --toolchain nightly-2026-10-19 --out runs/snapshot-mir \
