@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the Lean tool options that the CLI reference table omitted.
 - Compare the documented option defaults with the parsed `run` command in a test.
 - Fail a test when an `include_str!` asset lies outside the build-input copy set.
 - Hold the pinned Rust release in one constant, and fail a test when `rust-toolchain.toml` diverges.
