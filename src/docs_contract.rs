@@ -237,6 +237,52 @@ mod tests {
         );
     }
 
+    /// Every lane that the CLI accepts must have a table row, and every row must parse.
+    #[test]
+    fn the_lane_table_lists_every_lane() {
+        let text = workflows();
+        let documented = documented_lanes(&text);
+        assert!(
+            documented.len() > 15,
+            "The table needs every lane, saw {documented:?}"
+        );
+        for expected in [
+            "clif", "rust", "verilog", "datalog", "prolog", "chicken", "lean", "all",
+        ] {
+            assert!(
+                documented.contains(&expected.to_owned()),
+                "The lane table must list {expected}"
+            );
+        }
+        let command = crate::Cli::command();
+        let argument = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "run")
+            .and_then(|sub| {
+                sub.get_arguments()
+                    .find(|argument| argument.get_long() == Some("lane"))
+            })
+            .expect("The run command exposes --lane");
+        let accepted: Vec<String> = argument
+            .get_possible_values()
+            .into_iter()
+            .map(|value| value.get_name().to_owned())
+            .collect();
+        let mut missing: Vec<&String> = accepted
+            .iter()
+            .filter(|lane| !documented.contains(*lane))
+            .collect();
+        let unknown: Vec<&String> = documented
+            .iter()
+            .filter(|lane| !accepted.contains(*lane))
+            .collect();
+        missing.sort();
+        assert!(
+            missing.is_empty() && unknown.is_empty(),
+            "The lane table and the CLI differ: missing {missing:?}, unknown {unknown:?}"
+        );
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
@@ -251,6 +297,32 @@ mod tests {
     fn workflows() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md");
         std::fs::read_to_string(path).expect("The workflow guide reads")
+    }
+
+    fn documented_lanes(text: &str) -> std::collections::BTreeSet<String> {
+        let mut found = std::collections::BTreeSet::new();
+        // Other tables share the document, so start only after the lane header.
+        let Some(header) = text.find("| Lane | Reference | Candidates |") else {
+            return found;
+        };
+        for line in text[header..].lines().skip(2) {
+            if !line.starts_with('|') {
+                break;
+            }
+            let mut fields = line.split('|').map(str::trim);
+            let _ = fields.next();
+            let Some(name) = fields.next() else { continue };
+            let Some(name) = name
+                .strip_prefix('`')
+                .and_then(|name| name.strip_suffix('`'))
+            else {
+                continue;
+            };
+            if !name.is_empty() && !name.contains(' ') {
+                found.insert(name.to_owned());
+            }
+        }
+        found
     }
 
     fn documented_source_fuzz(text: &str) -> BTreeMap<String, String> {
