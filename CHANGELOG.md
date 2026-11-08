@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the relibc promise that its case, size, and seed defaults match `run`.
 - Say what `--check-lifecycle` does for the memory check.
 - Test that the CI coverage table names every workflow file.
 - Name every workflow that keeps artifacts for fourteen days.

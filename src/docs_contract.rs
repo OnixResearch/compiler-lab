@@ -604,6 +604,41 @@ mod tests {
         );
     }
 
+    /// The relibc guide promises that its case, size, and seed defaults match `run`.
+    #[test]
+    fn relibc_shares_the_run_defaults() {
+        let text = validation();
+        assert!(
+            text.contains("Case count, size, and seed defaults and bounds match `run`."),
+            "The relibc section must keep the shared-defaults sentence"
+        );
+        let command = crate::Cli::command();
+        let run = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "run")
+            .expect("The run subcommand exists");
+        let relibc = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "validate")
+            .and_then(|sub| sub.get_subcommands().find(|sub| sub.get_name() == "relibc"))
+            .expect("The relibc check exists");
+        for long in ["cases", "size", "seed"] {
+            let default = |sub: &clap::Command| {
+                sub.get_arguments()
+                    .find(|argument| argument.get_long() == Some(long))
+                    .and_then(|argument| argument.get_default_values().first().cloned())
+                    .map(|value| value.to_string_lossy().into_owned())
+            };
+            let expected = default(run);
+            assert!(expected.is_some(), "run exposes --{long}");
+            assert_eq!(
+                default(relibc),
+                expected,
+                "relibc must share the run --{long} default"
+            );
+        }
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
