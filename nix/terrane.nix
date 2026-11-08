@@ -34,7 +34,12 @@ let
       wrapProgram "$out/bin/rustc" --prefix LIBRARY_PATH : "${pkgs.libiconv}/lib"
     '';
   };
-  verus = pkgs.callPackage "${source}/nix/verus.nix" {
+  # Fetch the package expression on its own, so evaluation needs no built source tree.
+  verusNix = pkgs.fetchurl {
+    url = pins.verus_nix_url;
+    sha256 = pins.verus_nix_sha256;
+  };
+  verus = pkgs.callPackage verusNix {
     rustToolchain = pkgs.rust-bin.stable."1.99.1".default;
   };
 in
