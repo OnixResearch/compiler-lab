@@ -572,6 +572,38 @@ mod tests {
     }
 
     /// Return the CLI reference text.
+    /// The CI coverage table must name every workflow file.
+    #[test]
+    fn the_ci_table_lists_every_workflow() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/development.md"),
+        )
+        .expect("The development guide reads");
+        let workflows = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".github/workflows");
+        let mut missing = Vec::new();
+        for entry in std::fs::read_dir(&workflows).expect("The workflow directory reads") {
+            let path = entry.expect("A directory entry").path();
+            let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            if !name.ends_with(".yml") {
+                continue;
+            }
+            if !text.contains(name) {
+                missing.push(name.to_owned());
+            }
+        }
+        missing.sort();
+        assert!(
+            missing.is_empty(),
+            "The CI table omits workflows: {missing:?}"
+        );
+        assert!(
+            text.contains("protocols.yml") && text.contains("docs.yml"),
+            "The table must name the protocol and documentation workflows"
+        );
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
