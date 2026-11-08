@@ -9,6 +9,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STATE="$ROOT/.tools/lane-tools"
 CASES="${1:-3}"
+case "$CASES" in
+    '' | *[!0-9]*)
+        echo "Usage: nix/rerun-lanes.sh [cases]" >&2
+        echo "The case count must be a positive integer. Got: $CASES" >&2
+        exit 2
+        ;;
+esac
+if [ "$CASES" -lt 1 ]; then
+    echo "Usage: nix/rerun-lanes.sh [cases]" >&2
+    echo "The case count must be at least one. Got: $CASES" >&2
+    exit 2
+fi
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="$ROOT/runs/lanes-rerun-$STAMP"
 # One entry per lane and its first seed.
