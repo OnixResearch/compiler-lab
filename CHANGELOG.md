@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Say that a failed Clif or Wasm worker names its reason in the note.
 - Run the CLI contract tests when only documentation changes.
 - Name the reference rows that the test needs instead of counting length.
 - Say that Clif candidates run only after a reference produces values.
