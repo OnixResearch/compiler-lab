@@ -225,8 +225,12 @@ fn execute(
 
 fn load_manifest(options: &Options, session: &Session) -> Result<(Manifest, PathBuf)> {
     if let Some(path) = &options.manifest {
-        let path = fs::canonicalize(path).context("Cannot resolve the corpus manifest")?;
-        let bytes = fs::read(&path)?;
+        let requested = path.clone();
+        let path = fs::canonicalize(path).with_context(|| {
+            format!("Cannot resolve the corpus manifest {}", requested.display())
+        })?;
+        let bytes = fs::read(&path)
+            .with_context(|| format!("Cannot read the corpus manifest {}", path.display()))?;
         fs::write(session.root.join("input-manifest.json"), &bytes)?;
         let manifest =
             serde_json::from_slice(&bytes).context("Cannot parse the corpus manifest")?;

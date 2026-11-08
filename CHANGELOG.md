@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the manifest path when the corpus check cannot read it.
 - Reject `--python` outside compiletest conformance mode.
 - Name the path when a regression bundle is absent.
 - Name the path when a source-fuzz replay bundle is absent.
