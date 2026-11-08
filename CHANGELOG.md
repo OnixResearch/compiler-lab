@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Parse every documented shell block in the docs check, so a stale command fails the build.
 - Vendor the upstream Verus expression, so `nix flake check --no-build` needs no realized store path.
 - Copy build inputs through one helper, so a new `include_str!` asset reaches every fixture.
 - Make the two instrumented-build cache tests compile again: their fixture lacked the `include_str!` assets.
