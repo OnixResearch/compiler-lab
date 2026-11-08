@@ -129,7 +129,7 @@ Do not round values before replay, comparison, or hashing.
 | `case.bend` | Bend source |
 | `DriverRocq.ml`, `DriverFstar.ml` | Extracted OCaml drivers for the Rocq and F* lanes |
 | `config.json` | Configuration schema 1, lane, tools, compiler matrix, Rust candidates, and timeout |
-| `tools.json` | Captured external tool identities, when tools are selected |
+| `tools.json` | Captured external tool identities. A lane without external tools records an empty object |
 | `report.json` | Execution observations, when execution occurs |
 <!-- ste-enable paragraph-length sentence-length -->
 
