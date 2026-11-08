@@ -205,6 +205,17 @@ pub fn run(options: Options) -> Result<bool> {
     session.finish(&report, report.passed)
 }
 
+/// Name a failed command and keep its first stderr line.
+fn process_detail(label: &str, output: &crate::process::ProcessOutput) -> String {
+    let line = output
+        .stderr
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("no diagnostic");
+    format!("{label}: {line}")
+}
+
 fn source_line(marker: &str) -> u32 {
     SOURCE
         .lines()
@@ -230,7 +241,11 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         version: format!("{}{}", version.stdout, version.stderr),
     });
     if !process_passed(&version) {
-        return Ok(Outcome::from_process(&version));
+        report.detail = Some(process_detail(
+            "The debugger version probe failed",
+            &version,
+        ));
+        return Ok(Outcome::Unavailable);
     }
     let compiler = Compiler::resolve(session, &options.common.toolchain, &options.compiler)?;
     let target = options
@@ -263,6 +278,10 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     }
     let output = session.run("debugger-compile", &mut compile)?;
     if !process_passed(&output) {
+        report.detail = Some(process_detail(
+            "The debugger fixture compile failed",
+            &output,
+        ));
         return Ok(Outcome::from_process(&output));
     }
     report.fixture.executable_blake3 = Some(hash_file(&report.fixture.executable)?);
@@ -304,6 +323,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             .arg(&commands),
     )?;
     if !process_passed(&output) {
+        report.detail = Some(process_detail("The LLDB inspection failed", &output));
         return Ok(Outcome::from_process(&output));
     }
     let raw = match fs::read(&result) {

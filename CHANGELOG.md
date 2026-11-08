@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Report an unusable debugger as `unavailable` with the probe detail.
 - Reject SSH mode without an isolated and safe endpoint.
 - Reject emulator runner arguments without exactly one `{binary}` placeholder.
 - State what the four Lean backends report without their setup.
