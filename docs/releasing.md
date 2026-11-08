@@ -43,7 +43,7 @@ devenv tasks run lab:smoke
 ```
 
 The first command checks native protocols, format, Clippy, and Rust tests.
-The second executes a four-case comparison across all six compiler lanes.
+The second executes a four-case comparison across the native Rust, C, C++, and Zig lanes.
 See [development checks](development.md#run-project-checks) for individual commands and installed package checks.
 
 Execute the changed CLI paths and inspect their reports.
@@ -75,7 +75,7 @@ nix build .#compiler-lab --no-link --dry-run
 ```
 
 A dry run shows planned work, not installed package verification.
-After setup, build with the pinned Rust toolchain, lockfile, and declared package tests.
+After setup, build with the pinned Rust toolchain, lockfile, and source fileset.
 The recipe leaves an existing `result` link unchanged:
 
 ```sh

@@ -65,7 +65,7 @@ Model counterexamples need not reproduce concrete arithmetic. Deliberate counter
 
 The loop proof and omitted-iteration control use unwind bound six.
 The switch and both program proofs use unwind bound 34.
-The insufficient-unwind control uses one. Other harnesses use two.
+Every other harness uses unwind bound two.
 
 Rotation, signed-branch, and omitted-iteration controls must produce counterexamples and concrete playback code.
 The insufficient-unwind control must remain `unverified`.

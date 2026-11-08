@@ -65,7 +65,7 @@ You can also execute the package directly:
 nix run . -- run --lane clif --cases 4
 ```
 
-Package builds vendor dependencies from the lockfile and execute the package tests.
+Package builds vendor dependencies from the lockfile and skip the package tests.
 The package source excludes local tools, caches, and run artifacts.
 
 ## Build with devenv
@@ -116,7 +116,7 @@ Offline mode does not install missing compiler components or external validation
 
 ## Run a first comparison
 
-After the development build, create a unique parent directory and execute all six lanes.
+After the development build, create a unique parent directory and execute all twenty-one lanes.
 
 ```sh
 mkdir -p runs

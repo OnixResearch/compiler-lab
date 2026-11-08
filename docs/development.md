@@ -28,9 +28,9 @@ devenv tasks run lab:smoke
 | Command | Scope |
 | --- | --- |
 | `devenv tasks run lab:check` | Native protocols, Rust and Nix format checks, Clippy, and Rust tests |
-| `devenv tasks run lab:smoke` | Four cases across every compiler and runtime lane. |
+| `devenv tasks run lab:smoke` | Four cases across the native Rust, C, C++, and Zig lanes. |
 | `devenv tasks run lab:protocols` | Lifecycle, repair protocol, cache protocol, and real revision checks with lifecycle traces |
-| `devenv test` | Rust tests, native protocols, and an all-lane smoke run |
+| `devenv test` | Rust tests, native protocols, and a native smoke run |
 
 `lab:check` depends on `lab:protocols`.
 The protocol script builds the CLI with an explicit `target` directory.

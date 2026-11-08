@@ -506,7 +506,7 @@ nix run . -- validate isolation --out runs/isolation --min-free-mib 64
 
 macOS prevents nested sandbox creation during Nix builds.
 Installed controls test kernel restrictions outside that sandbox.
-The package retains other unit tests and `doCheck = true`.
+The package skips its own tests, because eleven of them need tools that the build sandbox lacks.
 Checker and generator policies stay unchanged.
 
 Controls check frozen-file and trusted-tool write rejection, case output, generator results, and private temporary files.
