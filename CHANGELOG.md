@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the revision report schema instead of an inline number.
 - List every file that a failure bundle holds, including the proof-lane sources and drivers.
 - State the nightly requirement before the snapshot capture examples.
 - Name the command that owns the build cache options in the coverage docs.
