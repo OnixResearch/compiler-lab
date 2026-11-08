@@ -1924,6 +1924,26 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
 mod tests {
     use super::*;
 
+    /// The documented Python snippet indexes these four counts by name.
+    #[test]
+    fn a_campaign_report_holds_the_documented_case_counts() {
+        let root = tempfile::tempdir().unwrap();
+        let out = root.path().join("campaign");
+        let config = RunConfig {
+            lane: Lane::Clif,
+            ..RunConfig::default()
+        };
+        // The run outcome does not matter here. Only the recorded keys must remain.
+        campaign(&out, 1, 1, 3, config).unwrap();
+        let text = fs::read_to_string(out.join("campaign.json")).unwrap();
+        let report: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(report["requested_cases"], 1);
+        assert_eq!(report["completed_cases"], 1);
+        let passed = report["passed_cases"].as_u64().unwrap();
+        let failed = report["failed_cases"].as_u64().unwrap();
+        assert_eq!(passed + failed, 1, "The outcome counts stay complete");
+    }
+
     #[test]
     #[cfg(unix)]
     fn compiler_execution_timeout_and_output_failures_remain_distinct() {
