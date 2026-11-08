@@ -164,14 +164,12 @@ fn validate_manifest(manifest: &Path) -> Result<()> {
     Ok(())
 }
 
-fn snapshot(manifest: &Path, destination: &Path, out: &Path) -> Result<()> {
+fn snapshot(manifest: &Path, destination: &Path) -> Result<()> {
     let root = manifest
         .parent()
         .context("The manifest has no parent directory")?;
     // The probe needs every asset that the crate reads, not only Rust source.
-    crate::build_inputs::copy(root, destination)?;
-    let _ = out;
-    Ok(())
+    crate::build_inputs::copy(root, destination)
 }
 
 fn error_outcome(error: &anyhow::Error) -> Outcome {
@@ -564,7 +562,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings<'_>) -> Result<bool> 
             request.opt_level
         ))
     };
-    if let Err(error) = snapshot(&config.manifest, &config.source, &out) {
+    if let Err(error) = snapshot(&config.manifest, &config.source) {
         let mut results: Vec<_> = requests
             .iter()
             .enumerate()
