@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the pipeline outcome for missing tools.
 - Reword the MIR input message to name the path.
 - Document the unavailable cg-gcc prerequisite outcome.
 - Document the unavailable verdicts outcome for an absent root.

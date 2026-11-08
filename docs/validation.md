@@ -35,6 +35,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `assembly-proof`, `wasm-proof`, `riscv-proof`, `verus-artifact` | See [formal verification](formal-verification.md). |
 | `binary-proof`, `statement-audit`, `llvm-translation` | See [formal verification](formal-verification.md). |
 | `ecosystem`, `pipeline`, `provenance`, `oracle-matrix`, `repair` | See [proof workflows](proof-workflows.md). |
+| `pipeline` without Charon, Eurydice, or a C compiler | `unavailable` with one error per missing tool |
 
 ## Reports
 
