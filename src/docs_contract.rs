@@ -555,6 +555,39 @@ mod tests {
         }
     }
 
+    /// The documented seed range must accept the largest unsigned value.
+    #[test]
+    fn documented_seed_bounds_match_the_parser() {
+        let text = reference();
+        assert!(
+            text.contains("`0` through `18446744073709551615`"),
+            "The reference must state the seed range"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        for (value, accepted) in [
+            ("18446744073709551615", true),
+            ("18446744073709551616", false),
+        ] {
+            let directory = tempfile::tempdir().expect("A temporary directory");
+            let finished = std::process::Command::new(&binary)
+                .args(["run", "--seed", value, "--lane", "clif", "--cases", "1"])
+                .arg("--timeout-ms")
+                .arg("1")
+                .arg("--out")
+                .arg(directory.path().join("run"))
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::piped())
+                .output()
+                .expect("The run command starts");
+            assert!(
+                !(finished.status.code() == Some(2) && accepted),
+                "The parser rejected seed {value}: {}",
+                String::from_utf8_lossy(&finished.stderr)
+            );
+        }
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");

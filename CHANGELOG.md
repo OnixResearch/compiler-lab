@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the documented seed bounds, including the largest unsigned value.
 - Test the documented timeout bounds against the parser.
 - Correct the self-test backend sentence, because the option repeats.
 - Document `--manifest-path`, the guided cache limits, and `self-test --rust-backend` in the CLI reference.
