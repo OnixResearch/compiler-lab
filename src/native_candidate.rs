@@ -499,6 +499,17 @@ fn evaluate(session: &mut Session, options: &Options, report: &mut Value) -> Res
     compare(&case, &output.stdout, report)?;
     report["agreement"] = json!(true);
     if let Some(root) = &options.proofs_root {
+        ensure!(
+            root.is_dir(),
+            stop(
+                "unavailable",
+                if root.exists() {
+                    "The fresh proof closure path is not a directory"
+                } else {
+                    "The fresh proof closure directory is absent"
+                }
+            )
+        );
         let proof_start = Instant::now();
         let proof = crate::validation::assembly_proof::check_external(
             session,

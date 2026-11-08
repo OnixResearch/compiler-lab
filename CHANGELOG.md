@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Report `unavailable` when a native candidate replay lacks its proof closure.
 - Name the report fields that a native candidate keeps.
 - Give the private scored record owner-only permissions, as the guide describes.
 - Link the spacewasm module in the source map and test every source directory.
