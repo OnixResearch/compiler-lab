@@ -606,6 +606,8 @@ mod tests {
                 "debugger",
                 "--debugger",
                 "/definitely/absent",
+                "--min-free-mib",
+                "64",
                 "--out",
             ])
             .arg(root.path().join("out"))
@@ -780,7 +782,7 @@ mod tests {
         let status = std::process::Command::new(&binary)
             .args(["validate", "lifecycle", "--trace"])
             .arg(&trace)
-            .arg("--out")
+            .args(["--min-free-mib", "64", "--out"])
             .arg(root.path().join("out"))
             .status()
             .expect("The check runs");
@@ -968,6 +970,8 @@ mod tests {
                     check,
                     "--proofs-root",
                     "/definitely/absent-proof-root",
+                    "--min-free-mib",
+                    "64",
                     "--out",
                 ])
                 .arg(&out)
