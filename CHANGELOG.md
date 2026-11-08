@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Run the documentation checks on documentation changes. No workflow covered `docs/`.
 - Reject a missing or malformed case count before a lane rerun starts.
 - Assert that a failed campaign observation records its reason.
 - Name the worker failure reason when a Clif or Wasm worker exits nonzero.
