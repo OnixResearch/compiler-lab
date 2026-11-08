@@ -122,7 +122,7 @@ def declared_names():
     """Read the tool names from nix/lane-tools.nix, so this table cannot drift."""
     # nix writes warnings on stderr, so keep the streams apart to read the JSON.
     result = command(
-        ["nix", "eval", "--json", ".#lane-tools", "--apply", "builtins.attrNames"],
+        ["nix", "eval", "--json", ".#laneTools", "--apply", "builtins.attrNames"],
         capture=True,
         merge_stderr=False,
     )
@@ -131,7 +131,7 @@ def declared_names():
 
 def build(name):
     out_link = STATE / name
-    command(["nix", "build", "--out-link", out_link, f".#lane-tools.{name}"])
+    command(["nix", "build", "--out-link", out_link, f".#laneTools.{name}"])
     return out_link.resolve()
 
 

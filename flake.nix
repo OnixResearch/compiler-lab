@@ -42,13 +42,11 @@
           terrane = import ./nix/terrane.nix { inherit pkgs; };
           relibc = import ./nix/relibc.nix { inherit pkgs; };
           package = pkgs.callPackage ./nix/package.nix { inherit (environment) toolchain; };
-          laneTools = import ./nix/lane-tools.nix { inherit pkgs; };
         in
         {
           compiler-lab = package;
           default = package;
           codegen-toolchain = codegen.toolchain;
-          lane-tools = laneTools.named;
           validation-toolchain = validation.toolchain;
           terrane-rust = terrane.rust;
         }
@@ -61,6 +59,12 @@
           gcc-sysroot = codegen.gccSysroot;
           relibc = relibc.sysroot;
         }
+      );
+
+      # One derivation per lane tool, so `nix build --out-link` can pin each closure.
+      # This output stays outside `packages`, because flake checks need every package to be one derivation.
+      laneTools = forAllSystems (
+        system: (import ./nix/lane-tools.nix { pkgs = packagesFor system; }).named
       );
 
       apps = forAllSystems (system: {
