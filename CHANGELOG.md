@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the unavailable outcome for a missing debugger.
 - Report an unusable debugger as `unavailable` with the probe detail.
 - Reject SSH mode without an isolated and safe endpoint.
 - Reject emulator runner arguments without exactly one `{binary}` placeholder.
