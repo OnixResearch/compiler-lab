@@ -165,6 +165,9 @@ def identity(out_link, binary):
             record["version_exit_status"] = error.returncode
         else:
             record["version"] = f"version probe failed: {error}"
+    # A probe without any digit cannot detect a version change, so add the store name.
+    if not any(character.isdigit() for character in record["version"]):
+        record["version"] = f"{record['version']} (store {out_link.resolve().name})"
     return record
 
 
