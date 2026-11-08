@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Say that `config.json` records Rust candidates in its `daemons` array.
 - Describe the empty `tools.json` record that a lane without external tools writes.
 - Name the revision report schema instead of an inline number.
 - List every file that a failure bundle holds, including the proof-lane sources and drivers.
