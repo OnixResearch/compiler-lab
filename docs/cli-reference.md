@@ -186,6 +186,7 @@ An absent or unreadable case file is an invalid argument with exit `2`. The mess
 `--attempt-budget N` defaults to 1. `--feedback-budget N` defaults to 0.
 The comparison policy and input identities appear in `comparison.json`.
 The feedback record stays public. Keep `evaluator/scored.json` and the comparison ledger private.
+`dataset` writes `evaluator/scored.json` with mode `0600`.
 
 `native-candidate --case PATH --assembly PATH --out DIR` retains the ordinary single-attempt workflow.
 It checks the case inputs, not an independently held-out set.

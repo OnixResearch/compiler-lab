@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the scored learner file mode.
 - Name the path when a translation case file is unreadable.
 - Name the path when a dataset case file is unreadable.
 - Name the path when a revision sequence is absent.
