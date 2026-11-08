@@ -141,7 +141,9 @@ pub fn run(options: Options) -> Result<bool> {
         &serde_json::from_str::<Value>(PHASE_TWO)?,
     )?;
     let cases = if let Some(path) = &options.case {
-        let case: Case = serde_json::from_slice(&fs::read(path)?)?;
+        let bytes = fs::read(path)
+            .with_context(|| format!("Cannot read the translation case {}", path.display()))?;
+        let case: Case = serde_json::from_slice(&bytes)?;
         case.validate()?;
         vec![case]
     } else {

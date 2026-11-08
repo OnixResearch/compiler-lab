@@ -1347,7 +1347,12 @@ fn output_values(process: &ProcessOutput, expected: &[u64]) -> Result<()> {
 }
 
 pub fn worker(options: WorkerOptions) -> Result<bool> {
-    let bytes = fs::read(&options.request)?;
+    let bytes = fs::read(&options.request).with_context(|| {
+        format!(
+            "Cannot read the worker request {}",
+            options.request.display()
+        )
+    })?;
     ensure!(
         bytes.len() <= 1024 * 1024,
         "The worker request exceeds 1 MiB"
