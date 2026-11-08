@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject a missing or malformed case count before a lane rerun starts.
 - Assert that a failed campaign observation records its reason.
 - Name the worker failure reason when a Clif or Wasm worker exits nonzero.
 - Test the four documented campaign counts by name, so a rename fails.
