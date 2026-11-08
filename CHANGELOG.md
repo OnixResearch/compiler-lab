@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the generated bundle file set.
 - Document the generated bundle file set.
 - Document the native candidate input rule.
 - Document the benchmark component cache state.

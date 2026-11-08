@@ -626,6 +626,39 @@ mod tests {
         );
     }
 
+    /// The results guide names the generated bundle files.
+    #[test]
+    fn a_generated_bundle_holds_the_documented_files() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/results.md"),
+        )
+        .expect("The results guide reads");
+        assert!(
+            text.contains("A generated bundle has no `tools.json` or `report.json`"),
+            "The guide keeps the generated bundle rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let bundle = root.path().join("original");
+        let output = std::process::Command::new(&binary)
+            .args(["generate", "--seed", "1", "--size", "3", "--out"])
+            .arg(&bundle)
+            .output()
+            .expect("The generate command starts");
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "Generate needs a fresh directory"
+        );
+        for name in ["case.json", "config.json", "case.rs", "case.wasm"] {
+            assert!(bundle.join(name).is_file(), "The bundle needs {name}");
+        }
+        for name in ["report.json", "tools.json"] {
+            assert!(!bundle.join(name).exists(), "The bundle has no {name}");
+        }
+    }
+
     /// A storage stop keeps its documented fields.
     #[test]
     fn a_storage_stop_keeps_its_documented_fields() {
