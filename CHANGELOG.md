@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare the documented option defaults with the parsed `run` command in a test.
 - Fail a test when an `include_str!` asset lies outside the build-input copy set.
 - Hold the pinned Rust release in one constant, and fail a test when `rust-toolchain.toml` diverges.
 - Parse every documented shell block in the docs check, so a stale command fails the build.
