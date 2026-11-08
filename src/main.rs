@@ -1,4 +1,5 @@
 mod benchmark;
+mod build_inputs;
 mod coverage;
 mod coverage_cache;
 mod guided;

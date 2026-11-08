@@ -164,72 +164,13 @@ fn validate_manifest(manifest: &Path) -> Result<()> {
     Ok(())
 }
 
-fn snapshot_directory(root: &Path, directory: &Path, destination: &Path, out: &Path) -> Result<()> {
-    let mut entries = fs::read_dir(directory)
-        .with_context(|| format!("Read source directory {}", directory.display()))?
-        .collect::<std::io::Result<Vec<_>>>()?;
-    entries.sort_by_key(|entry| entry.file_name());
-    for entry in entries {
-        let name = entry.file_name();
-        if ["target", ".tools", ".devenv", "runs", ".git"]
-            .iter()
-            .any(|excluded| name == *excluded)
-        {
-            continue;
-        }
-        let path = entry.path();
-        if path == out {
-            continue;
-        }
-        let file_type = entry.file_type()?;
-        let relative = path.strip_prefix(root)?;
-        let target = destination.join(relative);
-        ensure!(
-            !file_type.is_symlink(),
-            "Source links are not supported: {}",
-            path.display()
-        );
-        if file_type.is_dir() {
-            snapshot_directory(root, &path, destination, out)?;
-        } else {
-            // The crate reads JSON, ML, Nix, and Python assets through include_str! and
-            // include_bytes!, so a probe needs every regular file and not only Rust source.
-            if let Some(parent) = target.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            fs::copy(&path, &target).with_context(|| format!("Copy source {}", path.display()))?;
-        }
-    }
-    Ok(())
-}
-
 fn snapshot(manifest: &Path, destination: &Path, out: &Path) -> Result<()> {
     let root = manifest
         .parent()
         .context("The manifest has no parent directory")?;
-    fs::create_dir(destination)?;
-    fs::copy(manifest, destination.join("Cargo.toml"))?;
-    for name in ["Cargo.lock", "rust-toolchain.toml"] {
-        fs::copy(root.join(name), destination.join(name))
-            .with_context(|| format!("Copy {name}"))?;
-    }
-    snapshot_directory(root, &root.join("src"), destination, out)?;
-    // The crate also reads fixtures under tests and six files under nix.
-    snapshot_directory(root, &root.join("tests"), destination, out)?;
-    fs::create_dir_all(destination.join("nix"))?;
-    for name in [
-        "setup-riscv-proof.py",
-        "wasm-proof.nix",
-        "riscv-proof-current",
-    ] {
-        let path = root.join("nix").join(name);
-        if path.is_dir() {
-            snapshot_directory(root, &path, destination, out)?;
-        } else {
-            fs::copy(&path, destination.join("nix").join(name))
-                .with_context(|| format!("Copy nix/{name}"))?;
-        }
-    }
+    // The probe needs every asset that the crate reads, not only Rust source.
+    crate::build_inputs::copy(root, destination)?;
+    let _ = out;
     Ok(())
 }
 

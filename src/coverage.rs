@@ -508,26 +508,7 @@ mod tests {
     fn real_build_fixture(root: &Path) -> (PathBuf, CacheSettings) {
         let original = Path::new(env!("CARGO_MANIFEST_DIR"));
         let project = root.join("project");
-        fs::create_dir(&project).unwrap();
-        for name in ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"] {
-            fs::copy(original.join(name), project.join(name)).unwrap();
-        }
-        copy_sources(&original.join("src"), &project.join("src"));
-        // The crate reads fixtures under tests and six assets under nix, so the fixture needs them.
-        copy_sources(&original.join("tests"), &project.join("tests"));
-        fs::create_dir(project.join("nix")).unwrap();
-        for name in [
-            "setup-riscv-proof.py",
-            "wasm-proof.nix",
-            "riscv-proof-current",
-        ] {
-            let path = original.join("nix").join(name);
-            if path.is_dir() {
-                copy_sources(&path, &project.join("nix").join(name));
-            } else {
-                fs::copy(&path, project.join("nix").join(name)).unwrap();
-            }
-        }
+        crate::build_inputs::copy(original, &project).unwrap();
         if original.join(".tools").exists() {
             std::os::unix::fs::symlink(original.join(".tools"), project.join(".tools")).unwrap();
         }
