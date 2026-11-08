@@ -42,8 +42,9 @@ pub struct Options {
     /// Exclude a specific test path through bootstrap --skip.
     #[arg(long)]
     pub exclude: Vec<PathBuf>,
-    #[arg(long, default_value = "python3")]
-    pub python: PathBuf,
+    /// Select the Python that runs the upstream bootstrap harness.
+    #[arg(long)]
+    pub python: Option<PathBuf>,
     /// Select an external FileCheck executable for bootstrap.
     #[arg(long)]
     pub llvm_filecheck: Option<PathBuf>,
@@ -225,7 +226,8 @@ fn validate_options(options: &Options) -> Result<()> {
                     && options.suite_filter.is_empty()
                     && options.exclude.is_empty()
                     && options.llvm_config.is_none()
-                    && options.llvm_filecheck.is_none(),
+                    && options.llvm_filecheck.is_none()
+                    && options.python.is_none(),
                 "Compiletest settings need --mode compiletest"
             );
             if options.mode == Mode::Daemon {
@@ -937,15 +939,10 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
     }
     session.write("upstream-source-origins.json", &origins)?;
     let compiler = Compiler::resolve(session, &options.common.toolchain, &options.compiler)?;
-    let python = if options.python.components().count() == 1 {
-        find_tool(
-            options
-                .python
-                .to_str()
-                .context("The Python name must use UTF-8")?,
-        )?
-    } else {
-        options.python.canonicalize()?
+    let python = match options.python.as_deref() {
+        Some(path) if path.components().count() > 1 => path.canonicalize()?,
+        Some(path) => find_tool(path.to_str().context("The Python name must use UTF-8")?)?,
+        None => find_tool("python3")?,
     };
     let mut results = Vec::new();
     for optimization in [0, 2] {

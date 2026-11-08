@@ -244,7 +244,7 @@ fn execute_check(
             rust_revision: None,
             suite_filter: Vec::new(),
             exclude: Vec::new(),
-            python: PathBuf::from("python3"),
+            python: None,
             llvm_filecheck: None,
             llvm_config: None,
             daemon: super::conformance::DaemonSelection::RaJit,

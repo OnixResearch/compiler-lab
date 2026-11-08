@@ -180,7 +180,7 @@ Prepare a clean Rust checkout with the exact commit and necessary submodules:
   --timeout-ms 1800000 --out runs/validation-compiletest
 ```
 
-`--llvm-config` and `--llvm-filecheck` select external LLVM tools.
+`--python`, `--llvm-config`, and `--llvm-filecheck` belong to `--mode compiletest`. Other modes reject them.
 Bootstrap can download its pinned CI LLVM archive.
 On macOS, bootstrap sets `DYLD_LIBRARY_PATH` to stage0 compiler libraries.
 The C compiler must match stage0 LLVM.
