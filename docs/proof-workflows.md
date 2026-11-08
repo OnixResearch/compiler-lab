@@ -179,7 +179,7 @@ The cross-version column and summary record differences between two Verus binari
 `matrix.json` and `matrix.md` contain results.
 `runtime-evidence.json` retains inputs, clause witnesses, property failures, and upstream counterexamples.
 Records bind contracts, sources, dependencies, executables, and tools.
-Missing evidence remains explicit.
+Missing evidence remains explicit, and an absent replay artifact names its path.
 
 ```sh
 ./target/debug/compiler-lab validate oracle-matrix \

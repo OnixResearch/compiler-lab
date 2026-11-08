@@ -134,9 +134,10 @@ pub(super) fn capture(
 }
 
 pub(super) fn run(session: &mut Session, options: &Options, path: &Path) -> Result<bool> {
-    let artifact: Artifact =
-        serde_json::from_slice(&fs::read(path).context("Read the runtime replay artifact")?)
-            .context("Decode the runtime replay artifact")?;
+    let bytes = fs::read(path)
+        .with_context(|| format!("Read the runtime replay artifact {}", path.display()))?;
+    let artifact: Artifact = serde_json::from_slice(&bytes)
+        .with_context(|| format!("Decode the runtime replay artifact {}", path.display()))?;
     artifact.validate()?;
     let expected_id = options
         .witness
