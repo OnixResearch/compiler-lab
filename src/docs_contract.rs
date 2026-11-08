@@ -1,4 +1,7 @@
-//! Compare the documented option defaults with the parsed command.
+//! Compare the documented defaults with the command that clap parses.
+//!
+//! The tests read `docs/cli-reference.md` at run time. An `include_str!` there would
+//! enter the build-input copy set, and the fixtures copy `src` without `docs`.
 
 #[cfg(test)]
 mod tests {
@@ -8,10 +11,7 @@ mod tests {
     /// Each documented default must match the default that the run command parses.
     #[test]
     fn documented_defaults_match_the_run_command() {
-        // Read at run time. An `include_str!` here would enter the build-input copy set.
-        let reference =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
-        let text = std::fs::read_to_string(reference).expect("The CLI reference reads");
+        let text = reference();
         let documented = documented_defaults(&text);
         // Name a few rows so a parse failure cannot pass through a length check.
         for flag in ["--cases", "--size", "--lane", "--toolchain", "--leanc"] {
@@ -49,9 +49,7 @@ mod tests {
     /// The timeout table must match each command that exposes the option.
     #[test]
     fn documented_timeout_defaults_match_the_commands() {
-        let reference =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
-        let text = std::fs::read_to_string(reference).expect("The CLI reference reads");
+        let text = reference();
         let documented = documented_timeouts(&text);
         // A silent parse failure would make this test pass, so name every expected command.
         let covered: Vec<&str> = documented
@@ -89,6 +87,12 @@ mod tests {
             mismatches.is_empty(),
             "Documented timeouts differ from the CLI: {mismatches:?}"
         );
+    }
+
+    /// Return the CLI reference text.
+    fn reference() -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
+        std::fs::read_to_string(path).expect("The CLI reference reads")
     }
 
     fn documented_timeouts(text: &str) -> Vec<(Vec<&'static str>, String)> {
