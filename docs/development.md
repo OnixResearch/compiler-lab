@@ -48,7 +48,7 @@ bash nix/protocols.sh
 python3 nix/check-docs.py
 ```
 
-`nix/check-docs.py` fails on a missing relative link, a missing anchor, or a missing research-branch evidence file.
+`nix/check-docs.py` fails on a missing relative link, a missing anchor, a missing research-branch evidence file, or a shell block that bash cannot parse.
 
 The `format` flake check is stricter: it formats every `*.nix` file under `nix/`, so a new file joins it without an edit.
 
