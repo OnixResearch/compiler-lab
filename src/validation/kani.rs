@@ -439,6 +439,14 @@ fn prepare(
     identities: &mut BTreeMap<String, Identity>,
     bundle: &mut Option<serde_json::Value>,
 ) -> Result<Ready> {
+    if let Some(path) = &options.kani_bundle {
+        let metadata = fs::symlink_metadata(path)
+            .with_context(|| format!("The Kani release archive is absent at {}", path.display()))?;
+        ensure!(
+            metadata.is_file(),
+            "The Kani release archive is not a regular file"
+        );
+    }
     let driver = tools::locate(options.kani.as_deref(), "kani")?.canonicalize()?;
     let bin = driver
         .parent()

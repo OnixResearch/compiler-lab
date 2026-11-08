@@ -30,7 +30,8 @@ cargo build --locked
 
 Setup downloads the pinned release into `.tools/kani`, with separate Cargo and Rustup state.
 It records `.tools/kani/identity.json`. The lane compares installed files with the pinned SHA-256 archive before proofs.
-Use `--kani-bundle` for an explicit archive. [Pins](../src/validation/kani/pins.json) define platform identities.
+Use `--kani-bundle` for an explicit archive.
+An absent archive reports `unavailable` and names the path. [Pins](../src/validation/kani/pins.json) define platform identities.
 
 ### Claims and gates
 
