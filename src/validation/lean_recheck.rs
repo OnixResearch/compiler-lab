@@ -1,7 +1,7 @@
 //! Gate Lean claims on official replay, an independent kernel, and invalid controls.
 
-mod generated;
 mod controls;
+mod generated;
 use controls::*;
 pub use generated::check_generated;
 
@@ -151,7 +151,9 @@ fn check_inner(
     }
     let (control, controls, control_verdicts) = invalid_controls(session, profile, &root, paths)?;
     let controls_passed = !control_verdicts.is_empty()
-        && control_verdicts.iter().all(|pair| pair == &["rejected", "rejected"]);
+        && control_verdicts
+            .iter()
+            .all(|pair| pair == &["rejected", "rejected"]);
     let mut export = pinned_command(profile, &profile.exporter.path, &project, paths)?;
     export.arg(module).arg("--").args(declarations);
     let artifact = root.join("accepted.ndjson");
@@ -169,15 +171,23 @@ fn check_inner(
     let mut producer_replay = pinned_command(profile, &profile.leanchecker.path, &project, paths)?;
     producer_replay.args(["--fresh", "--verbose", module]);
     let producer_replay = measured(
-        session, "lean-recheck-producer-proof", producer_replay, "official", false,
-    ).unwrap_or_else(|error| checker_error("official", false, error));
+        session,
+        "lean-recheck-producer-proof",
+        producer_replay,
+        "official",
+        false,
+    )
+    .unwrap_or_else(|error| checker_error("official", false, error));
     let independent = nanoda(session, profile, &root, paths, &artifact, "proof", false)
         .unwrap_or_else(|error| checker_error("nanoda", false, error));
     let verdicts = [
         official["verdict"].as_str().unwrap_or("error"),
         independent["verdict"].as_str().unwrap_or("error"),
     ];
-    let pairs = control_verdicts.iter().map(|pair| [pair[0].as_str(), pair[1].as_str()]).collect::<Vec<_>>();
+    let pairs = control_verdicts
+        .iter()
+        .map(|pair| [pair[0].as_str(), pair[1].as_str()])
+        .collect::<Vec<_>>();
     let (mut outcome, mut disagreement) = recheck_outcome(verdicts, &pairs);
     let producer_verdict = producer_replay["verdict"].as_str().unwrap_or("error");
     disagreement |= (producer_verdict == "rejected" && verdicts.contains(&"accepted"))
@@ -189,7 +199,10 @@ fn check_inner(
     }
     // Detect checker or runtime replacement before a positive verdict escapes.
     authenticate_profile(profile, toolchain.trim())?;
-    ensure!(sha256(&artifact)? == artifact_sha256, "The accepted export changed during replay");
+    ensure!(
+        sha256(&artifact)? == artifact_sha256,
+        "The accepted export changed during replay"
+    );
     for (path, digest) in &module_artifacts {
         ensure!(
             sha256(path)? == *digest,
@@ -356,9 +369,14 @@ fn checker_verdict(implementation: &str, result: &ProcessOutput) -> &'static str
                 "infer_proj prop",
                 "non-positive occurrence",
                 "Error: export file declares unpermitted axiom",
-            ].iter().any(|message| result.stderr.contains(message))
+            ]
+            .iter()
+            .any(|message| result.stderr.contains(message))
         } else if implementation == "official-export" {
-            result.stderr.lines().any(|line| line.starts_with("COMPILER_LAB_KERNEL_REJECTED: "))
+            result
+                .stderr
+                .lines()
+                .any(|line| line.starts_with("COMPILER_LAB_KERNEL_REJECTED: "))
         } else {
             lower.contains("type mismatch") && lower.contains("kernel")
         };
@@ -377,10 +395,16 @@ fn checker_verdict(implementation: &str, result: &ProcessOutput) -> &'static str
 
 fn recheck_outcome(verdicts: [&str; 2], controls: &[[&str; 2]]) -> (&'static str, bool) {
     let disagreement = (verdicts.contains(&"accepted") && verdicts.contains(&"rejected"))
-        || controls.iter().any(|pair| pair.contains(&"accepted") && pair.contains(&"rejected"));
+        || controls
+            .iter()
+            .any(|pair| pair.contains(&"accepted") && pair.contains(&"rejected"));
     let outcome = if disagreement {
         "checker-disagreement"
-    } else if controls.len() != CONTROL_COUNT || controls.iter().any(|pair| pair != &["rejected", "rejected"]) {
+    } else if controls.len() != CONTROL_COUNT
+        || controls
+            .iter()
+            .any(|pair| pair != &["rejected", "rejected"])
+    {
         "invalid-control-failure"
     } else if verdicts == ["accepted", "accepted"] {
         "accepted"

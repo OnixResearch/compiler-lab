@@ -339,12 +339,15 @@ fn verilog_preserves_integer_branch_and_loop_boundaries() {
                 case.seed,
                 execution.stderr
             );
-            let actual =
-                compiler_lab::source_backend::parse_values(&execution.stdout, word_count)
-                    .unwrap_or_else(|error| {
-                        panic!("verilator {optimization} seed {}: {error:#}", case.seed);
-                    });
-            assert_eq!(actual, expected, "verilator {optimization} seed {}", case.seed);
+            let actual = compiler_lab::source_backend::parse_values(&execution.stdout, word_count)
+                .unwrap_or_else(|error| {
+                    panic!("verilator {optimization} seed {}: {error:#}", case.seed);
+                });
+            assert_eq!(
+                actual, expected,
+                "verilator {optimization} seed {}",
+                case.seed
+            );
         }
     }
 }
@@ -363,12 +366,14 @@ fn verilog_mixed_signed_ternary_mutation_produces_a_mismatch() {
         buffers: None,
         contract: None,
     };
-    let mutated = compiler_lab::verilog::module(&case)
-        .replace(
-            "x = ashr64(x, rhs);",
-            "x = (x[63]) ? ((x >>> rhs) + x - x) : ((x >>> rhs) + x - x);",
-        );
-    assert!(mutated.contains(">>>"), "the mutation must reach the module");
+    let mutated = compiler_lab::verilog::module(&case).replace(
+        "x = ashr64(x, rhs);",
+        "x = (x[63]) ? ((x >>> rhs) + x - x) : ((x >>> rhs) + x - x);",
+    );
+    assert!(
+        mutated.contains(">>>"),
+        "the mutation must reach the module"
+    );
     let directory = tempfile::tempdir().unwrap();
     let module = directory.path().join(compiler_lab::verilog::MODULE_FILE);
     let testbench = directory.path().join(compiler_lab::verilog::TESTBENCH_FILE);
@@ -398,11 +403,9 @@ fn verilog_mixed_signed_ternary_mutation_produces_a_mismatch() {
     )
     .unwrap();
     assert_eq!(execution.status, ProcessStatus::Success);
-    let actual = compiler_lab::source_backend::parse_values(
-        &execution.stdout,
-        case.output_word_count(),
-    )
-    .unwrap();
+    let actual =
+        compiler_lab::source_backend::parse_values(&execution.stdout, case.output_word_count())
+            .unwrap();
     assert_ne!(
         actual,
         case.expected(),
@@ -509,7 +512,12 @@ fn prolog_preserves_integer_branch_and_loop_boundaries() {
     let swipl = std::env::var("SWIPL").unwrap_or_else(|_| "swipl".to_owned());
     let scryer = std::env::var("SCRYER").unwrap_or_else(|_| "scryer-prolog".to_owned());
     let tpl = std::env::var("TPL").unwrap_or_else(|_| "tpl".to_owned());
-    let engines = ["prolog-swi", "prolog-swi-O", "prolog-scryer", "prolog-trealla"];
+    let engines = [
+        "prolog-swi",
+        "prolog-swi-O",
+        "prolog-scryer",
+        "prolog-trealla",
+    ];
     for case in boundary_cases() {
         fs::write(&program, compiler_lab::prolog::source(&case)).unwrap();
         let expected = case.expected();
@@ -549,8 +557,7 @@ fn prolog_preserves_integer_branch_and_loop_boundaries() {
                 .filter(|line| !line.trim_start().starts_with('%'))
                 .collect::<Vec<_>>()
                 .join("\n");
-            let actual =
-                compiler_lab::source_backend::parse_values(&text, expected.len()).unwrap();
+            let actual = compiler_lab::source_backend::parse_values(&text, expected.len()).unwrap();
             assert_eq!(actual, expected, "{backend} seed {}", case.seed);
         }
     }
@@ -610,11 +617,9 @@ fn chicken_preserves_integer_branch_and_loop_boundaries() {
                 case.seed,
                 execution.stderr
             );
-            let actual = compiler_lab::source_backend::parse_values(
-                &execution.stdout,
-                expected.len(),
-            )
-            .unwrap();
+            let actual =
+                compiler_lab::source_backend::parse_values(&execution.stdout, expected.len())
+                    .unwrap();
             assert_eq!(actual, expected, "csc {optimization} seed {}", case.seed);
         }
     }

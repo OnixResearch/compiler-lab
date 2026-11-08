@@ -87,7 +87,10 @@ pub fn module(case: &Case) -> String {
             ports.push(format!("    input [63:0] {}", port_name("buf_in_", index)));
         }
         for index in 0..buffers.output_len {
-            ports.push(format!("    output reg [63:0] {}", port_name("buf_out_", index)));
+            ports.push(format!(
+                "    output reg [63:0] {}",
+                port_name("buf_out_", index)
+            ));
         }
     }
     ports.push("    output reg [63:0] result".to_owned());
@@ -99,7 +102,9 @@ pub fn module(case: &Case) -> String {
     source.push_str(
         "reg [63:0] x;\nreg [63:0] rhs;\nreg [63:0] next;\nreg [63:0] count;\nreg [63:0] index;\n\n",
     );
-    source.push_str("always @* begin\n    x = x_in;\n    rhs = 64'd0;\n    next = 64'd0;\n    count = 64'd0;\n");
+    source.push_str(
+        "always @* begin\n    x = x_in;\n    rhs = 64'd0;\n    next = 64'd0;\n    count = 64'd0;\n",
+    );
     if let Some(buffers) = &case.buffers {
         for index in 0..buffers.output_len {
             writeln!(source, "    {} = 64'd0;", port_name("buf_out_", index)).unwrap();
@@ -135,10 +140,7 @@ pub fn module(case: &Case) -> String {
                 writeln!(source, "        x = {};", op(else_op, "x", "rhs")).unwrap();
                 source.push_str("    end\n");
             }
-            Step::Switch {
-                ref cases,
-                default,
-            } => {
+            Step::Switch { ref cases, default } => {
                 source.push_str("    case (x)\n");
                 for &(label, operation, immediate) in cases {
                     writeln!(source, "        {}: begin", literal(label)).unwrap();
@@ -188,12 +190,10 @@ pub fn module(case: &Case) -> String {
 
 /// Emit the testbench that prints the result and then every output word.
 pub fn testbench(case: &Case) -> String {
-    case.validate().expect("Verilog testbench needs a valid case");
+    case.validate()
+        .expect("Verilog testbench needs a valid case");
     let buffers = case.buffers.as_ref();
-    let mut declarations = vec![
-        "reg [63:0] x_in;".to_owned(),
-        "reg [63:0] y_in;".to_owned(),
-    ];
+    let mut declarations = vec!["reg [63:0] x_in;".to_owned(), "reg [63:0] y_in;".to_owned()];
     let mut ports = vec![".x_in(x_in)".to_owned(), ".y_in(y_in)".to_owned()];
     if let Some(buffers) = buffers {
         for index in 0..buffers.input.len() {
@@ -303,7 +303,9 @@ mod tests {
         assert!(module.contains("ashr64(x, rhs)"));
         assert!(module.contains("signed_less64(x, next)"));
         assert!(module.contains("case (x)"));
-        assert!(module.contains("for (index = 0; index < 64'h0000000000000004; index = index + 1)"));
+        assert!(
+            module.contains("for (index = 0; index < 64'h0000000000000004; index = index + 1)")
+        );
     }
 
     #[test]

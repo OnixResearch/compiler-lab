@@ -121,7 +121,12 @@ fn parse(observation: &mut Observation, word_count: usize) {
 }
 
 /// The C compiler command and its flags that `csc` would run for one level.
-fn c_compiler_command(csc: &str, optimization: &str, directory: &Path, timeout: Duration) -> String {
+fn c_compiler_command(
+    csc: &str,
+    optimization: &str,
+    directory: &Path,
+    timeout: Duration,
+) -> String {
     let mut command = Command::new(csc);
     command
         .current_dir(directory)
@@ -132,7 +137,7 @@ fn c_compiler_command(csc: &str, optimization: &str, directory: &Path, timeout: 
         Ok(process) => process
             .stdout
             .lines()
-            .find(|line| line.contains(" -c ")) 
+            .find(|line| line.contains(" -c "))
             .unwrap_or_default()
             .to_owned(),
         Err(error) => format!("unavailable: {error:#}"),
@@ -189,7 +194,13 @@ pub(super) fn run(
     interpreted
         .current_dir(&directory)
         .args(["-s", emitter::PROGRAM_FILE]);
-    let mut csi = stage("chicken-csi", "execute", &mut interpreted, &directory, timeout)?;
+    let mut csi = stage(
+        "chicken-csi",
+        "execute",
+        &mut interpreted,
+        &directory,
+        timeout,
+    )?;
     parse(&mut csi, word_count);
     compare(&mut csi, expected, true, case.output_stride());
     observations.push(csi);

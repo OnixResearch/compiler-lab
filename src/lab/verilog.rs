@@ -170,22 +170,22 @@ pub(super) fn run(
     if icarus.outcome == Outcome::Pass || icarus.outcome == Outcome::Mismatch {
         let mut execute = Command::new(&config.vvp);
         execute.current_dir(&directory).arg("case.vvp");
-        let mut executed = stage("verilog-icarus", "execute", &mut execute, &directory, timeout)?;
+        let mut executed = stage(
+            "verilog-icarus",
+            "execute",
+            &mut execute,
+            &directory,
+            timeout,
+        )?;
         executed.compile_process = icarus.compile_process.take();
         executed.note.push_str(&format!(
             "\n{}\n{}",
-            icarus.note,
-            "Icarus runs the emitted source as an event-driven interpreter."
+            icarus.note, "Icarus runs the emitted source as an event-driven interpreter."
         ));
         parse(&mut executed, word_count);
         icarus = executed;
     }
-    compare(
-        &mut icarus,
-        expected,
-        true,
-        case.output_stride(),
-    );
+    compare(&mut icarus, expected, true, case.output_stride());
     observations.push(icarus);
 
     for (backend, optimization) in [
@@ -214,12 +214,7 @@ pub(super) fn run(
             parse(&mut executed, word_count);
             observation = executed;
         }
-        compare(
-            &mut observation,
-            expected,
-            true,
-            case.output_stride(),
-        );
+        compare(&mut observation, expected, true, case.output_stride());
         observations.push(observation);
     }
     Ok(observations)

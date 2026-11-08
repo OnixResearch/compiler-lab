@@ -176,11 +176,14 @@ fn identity(observation: &Observation, references: &[String]) -> Option<FailureI
         return None;
     }
     if observation.backend.starts_with("c-")
-        && observation.backend.strip_suffix("-o2").is_none_or(|prefix| {
-            !references
-                .iter()
-                .any(|name| name.strip_suffix("-o0") == Some(prefix))
-        })
+        && observation
+            .backend
+            .strip_suffix("-o2")
+            .is_none_or(|prefix| {
+                !references
+                    .iter()
+                    .any(|name| name.strip_suffix("-o0") == Some(prefix))
+            })
     {
         return None;
     }
@@ -1233,11 +1236,7 @@ mod tests {
 
     fn c_report(case: &Case) -> CaseReport {
         let mut report = report(case, true);
-        for (observation, backend) in report
-            .observations
-            .iter_mut()
-            .zip(["c-o0", "c-o2"])
-        {
+        for (observation, backend) in report.observations.iter_mut().zip(["c-o0", "c-o2"]) {
             observation.backend = backend.to_owned();
             observation.phase = "execute".to_owned();
             observation.compile_process = observation.process.clone();

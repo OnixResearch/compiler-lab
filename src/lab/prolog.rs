@@ -138,7 +138,12 @@ pub(super) fn run(
         (
             "prolog-trealla",
             &config.tpl,
-            vec!["-q".to_owned(), "-g".to_owned(), "main".to_owned(), emitter::PROGRAM_FILE.to_owned()],
+            vec![
+                "-q".to_owned(),
+                "-g".to_owned(),
+                "main".to_owned(),
+                emitter::PROGRAM_FILE.to_owned(),
+            ],
         ),
     ] {
         let mut command = Command::new(program);

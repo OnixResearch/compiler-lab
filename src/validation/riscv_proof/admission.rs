@@ -10,16 +10,36 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 fn tool_records(evidence: &Value) -> Result<impl Iterator<Item = &Value>> {
-    let identities = evidence["identities"].as_object().context("The checker identities are absent")?;
-    for name in ["lean", "official", "exporter", "independent", "producer_replay", "replay_lean"] {
-        ensure!(identities.get(name).is_some_and(Value::is_object), "A checker identity is absent: {name}");
+    let identities = evidence["identities"]
+        .as_object()
+        .context("The checker identities are absent")?;
+    for name in [
+        "lean",
+        "official",
+        "exporter",
+        "independent",
+        "producer_replay",
+        "replay_lean",
+    ] {
+        ensure!(
+            identities.get(name).is_some_and(Value::is_object),
+            "A checker identity is absent: {name}"
+        );
     }
     for name in ["producer_runtime", "replay_runtime"] {
-        ensure!(identities.get(name).and_then(Value::as_array).is_some_and(|files| !files.is_empty()),
-            "The runtime identities are absent: {name}");
+        ensure!(
+            identities
+                .get(name)
+                .and_then(Value::as_array)
+                .is_some_and(|files| !files.is_empty()),
+            "The runtime identities are absent: {name}"
+        );
     }
     Ok(identities.values().flat_map(|identity| {
-        identity.as_array().map(Vec::as_slice).unwrap_or_else(|| std::slice::from_ref(identity))
+        identity
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_else(|| std::slice::from_ref(identity))
     }))
 }
 
@@ -85,17 +105,37 @@ pub(super) fn retain(
         bundle.model_identity.clone(),
     ];
     for index in 0..2 {
-        let project = session.root.join(format!("{directory}/kernel-{index}")).canonicalize()?;
+        let project = session
+            .root
+            .join(format!("{directory}/kernel-{index}"))
+            .canonicalize()?;
         let evidence = project.join("independent-replay/recheck.json");
         let replay: Value = read_json(&evidence)?;
-        ensure!(replay["outcome"] == "accepted", "The replay is not accepted");
-        files.extend([project.join("Artifact.lean"), project.join("lean-toolchain"), evidence.clone()]);
-        for path in replay["module_artifacts"].as_object().context("The module identities are absent")?.keys() {
+        ensure!(
+            replay["outcome"] == "accepted",
+            "The replay is not accepted"
+        );
+        files.extend([
+            project.join("Artifact.lean"),
+            project.join("lean-toolchain"),
+            evidence.clone(),
+        ]);
+        for path in replay["module_artifacts"]
+            .as_object()
+            .context("The module identities are absent")?
+            .keys()
+        {
             files.push(PathBuf::from(path));
         }
-        files.push(PathBuf::from(replay["export"]["path"].as_str().context("The export path is absent")?));
+        files.push(PathBuf::from(
+            replay["export"]["path"]
+                .as_str()
+                .context("The export path is absent")?,
+        ));
         for tool in tool_records(&replay)? {
-            files.push(PathBuf::from(tool["path"].as_str().context("A checker path is absent")?));
+            files.push(PathBuf::from(
+                tool["path"].as_str().context("A checker path is absent")?,
+            ));
         }
         bundle.replays.push(Replay { project, evidence });
     }
@@ -116,71 +156,132 @@ struct Block {
 }
 
 fn block(reason: &'static str, detail: impl ToString) -> Block {
-    Block { outcome: "unverified", reason, detail: detail.to_string() }
+    Block {
+        outcome: "unverified",
+        reason,
+        detail: detail.to_string(),
+    }
 }
 
 fn check_file(bundle: &Bundle, path: &Path) -> std::result::Result<(), Block> {
-    let expected = bundle.files.get(path).ok_or_else(|| block("stale_evidence", format!("No identity binds {}", path.display())))?;
+    let expected = bundle.files.get(path).ok_or_else(|| {
+        block(
+            "stale_evidence",
+            format!("No identity binds {}", path.display()),
+        )
+    })?;
     let actual = file_hash(path).map_err(|error| {
-        let missing = error.downcast_ref::<std::io::Error>().is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound);
-        block(if missing { "missing_file" } else { "unreadable_file" }, format!("{}: {error:#}", path.display()))
+        let missing = error
+            .downcast_ref::<std::io::Error>()
+            .is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound);
+        block(
+            if missing {
+                "missing_file"
+            } else {
+                "unreadable_file"
+            },
+            format!("{}: {error:#}", path.display()),
+        )
     })?;
     if actual != *expected {
-        return Err(block("altered_file", format!("The file identity differs: {}", path.display())));
+        return Err(block(
+            "altered_file",
+            format!("The file identity differs: {}", path.display()),
+        ));
     }
     Ok(())
 }
 
 fn bound_hash(bundle: &Bundle, path: &Path, expected: &str) -> std::result::Result<(), Block> {
     if bundle.files.get(path).map(String::as_str) != Some(expected) {
-        return Err(block("stale_evidence", format!("The evidence identity differs: {}", path.display())));
+        return Err(block(
+            "stale_evidence",
+            format!("The evidence identity differs: {}", path.display()),
+        ));
     }
     Ok(())
 }
 
-fn check_bundle(bundle: &Bundle, capture: &Capture, source: &str) -> std::result::Result<(), Block> {
-    if bundle.schema != 1 || bundle.claim != super::super::CLAIM || capture.claim != super::super::CLAIM {
+fn check_bundle(
+    bundle: &Bundle,
+    capture: &Capture,
+    source: &str,
+) -> std::result::Result<(), Block> {
+    if bundle.schema != 1
+        || bundle.claim != super::super::CLAIM
+        || capture.claim != super::super::CLAIM
+    {
         return Err(block("changed_claim", "The exact-artifact claim differs"));
     }
-    let identity = sha256(&serde_json::to_vec(capture).map_err(|error| block("invalid_capture", error))?);
+    let identity =
+        sha256(&serde_json::to_vec(capture).map_err(|error| block("invalid_capture", error))?);
     if bundle.capture_identity != identity {
-        return Err(block("stale_evidence", "The replay evidence binds another capture"));
+        return Err(block(
+            "stale_evidence",
+            "The replay evidence binds another capture",
+        ));
     }
     if bundle.replays.len() != 2 || bundle.replays[0].project == bundle.replays[1].project {
-        return Err(block("stale_evidence", "Two distinct fresh replay projects are required"));
+        return Err(block(
+            "stale_evidence",
+            "Two distinct fresh replay projects are required",
+        ));
     }
     // Check the claim sources first. Controls must not scan large exports unnecessarily.
     for replay in &bundle.replays {
         let path = replay.project.join("Artifact.lean");
         check_file(bundle, &path)?;
         bound_hash(bundle, &path, &sha256(source.as_bytes()))?;
-        bound_hash(bundle, &replay.project.join("lean-toolchain"), &sha256(TOOLCHAIN.as_bytes()))?;
+        bound_hash(
+            bundle,
+            &replay.project.join("lean-toolchain"),
+            &sha256(TOOLCHAIN.as_bytes()),
+        )?;
         if replay.evidence != replay.project.join("independent-replay/recheck.json") {
-            return Err(block("stale_evidence", "The replay evidence belongs to another project"));
+            return Err(block(
+                "stale_evidence",
+                "The replay evidence belongs to another project",
+            ));
         }
     }
     for path in bundle.files.keys() {
         check_file(bundle, path)?;
     }
-    let retained: Capture = read_json(&bundle.capture).map_err(|error| block("invalid_capture", error))?;
-    let retained_identity = sha256(&serde_json::to_vec(&retained).map_err(|error| block("invalid_capture", error))?);
+    let retained: Capture =
+        read_json(&bundle.capture).map_err(|error| block("invalid_capture", error))?;
+    let retained_identity =
+        sha256(&serde_json::to_vec(&retained).map_err(|error| block("invalid_capture", error))?);
     if retained_identity != identity {
-        return Err(block("stale_evidence", "The retained capture differs from the admission candidate"));
+        return Err(block(
+            "stale_evidence",
+            "The retained capture differs from the admission candidate",
+        ));
     }
     for path in [&bundle.capture, &bundle.model_pins, &bundle.model_identity] {
         if !bundle.files.contains_key(path) {
-            return Err(block("stale_evidence", "A capture or model identity is absent"));
+            return Err(block(
+                "stale_evidence",
+                "A capture or model identity is absent",
+            ));
         }
     }
-    let pins: Value = read_json(&bundle.model_pins).map_err(|error| block("invalid_model_identity", error))?;
-    if pins != serde_json::from_str::<Value>(PINS).map_err(|error| block("invalid_model_identity", error))? {
+    let pins: Value =
+        read_json(&bundle.model_pins).map_err(|error| block("invalid_model_identity", error))?;
+    if pins
+        != serde_json::from_str::<Value>(PINS)
+            .map_err(|error| block("invalid_model_identity", error))?
+    {
         return Err(block("stale_evidence", "The generated model pins differ"));
     }
     let mut declarations = vec!["CompilerLabCurrent.captured_correct".to_owned()];
-    declarations.extend((0..capture.case.inputs.len()).map(|index| format!("CompilerLabCurrent.evaluator_sample_{index}")));
+    declarations.extend(
+        (0..capture.case.inputs.len())
+            .map(|index| format!("CompilerLabCurrent.evaluator_sample_{index}")),
+    );
     for replay in &bundle.replays {
         check_file(bundle, &replay.evidence)?;
-        let evidence: Value = read_json(&replay.evidence).map_err(|error| block("invalid_replay", error))?;
+        let evidence: Value =
+            read_json(&replay.evidence).map_err(|error| block("invalid_replay", error))?;
         if evidence["outcome"] != "accepted" || evidence["accepted"] != true {
             let outcome = match evidence["outcome"].as_str() {
                 Some("timeout") => "timeout",
@@ -189,32 +290,76 @@ fn check_bundle(bundle: &Bundle, capture: &Capture, source: &str) -> std::result
                 Some("unsupported") => "unsupported",
                 _ => "unverified",
             };
-            return Err(Block { outcome, reason: "replay_nonproof", detail: "The replay did not accept the exact claim".to_owned() });
+            return Err(Block {
+                outcome,
+                reason: "replay_nonproof",
+                detail: "The replay did not accept the exact claim".to_owned(),
+            });
         }
         if evidence["controls_passed"] != true || evidence["checker_disagreement"] != false {
-            return Err(block("replay_nonproof", "The replay controls or checker agreement do not permit admission"));
+            return Err(block(
+                "replay_nonproof",
+                "The replay controls or checker agreement do not permit admission",
+            ));
         }
-        if evidence["module"] != "Artifact" || evidence["declarations"] != json!(declarations) || evidence["toolchain"] != TOOLCHAIN {
-            return Err(block("stale_evidence", "The replay claim or toolchain differs"));
+        if evidence["module"] != "Artifact"
+            || evidence["declarations"] != json!(declarations)
+            || evidence["toolchain"] != TOOLCHAIN
+        {
+            return Err(block(
+                "stale_evidence",
+                "The replay claim or toolchain differs",
+            ));
         }
-        let artifacts = evidence["module_artifacts"].as_object().ok_or_else(|| block("stale_evidence", "The replay module identities are absent"))?;
+        let artifacts = evidence["module_artifacts"]
+            .as_object()
+            .ok_or_else(|| block("stale_evidence", "The replay module identities are absent"))?;
         let module = replay.project.join("Artifact.olean");
-        if !artifacts.contains_key(module.to_str().ok_or_else(|| block("invalid_replay", "The module path is not UTF-8"))?) {
-            return Err(block("stale_evidence", "The replay binds another compiled module"));
+        if !artifacts.contains_key(
+            module
+                .to_str()
+                .ok_or_else(|| block("invalid_replay", "The module path is not UTF-8"))?,
+        ) {
+            return Err(block(
+                "stale_evidence",
+                "The replay binds another compiled module",
+            ));
         }
         for (path, digest) in artifacts {
-            bound_hash(bundle, Path::new(path), digest.as_str().ok_or_else(|| block("invalid_replay", "A module digest is invalid"))?)?;
+            bound_hash(
+                bundle,
+                Path::new(path),
+                digest
+                    .as_str()
+                    .ok_or_else(|| block("invalid_replay", "A module digest is invalid"))?,
+            )?;
         }
         let export = replay.project.join("independent-replay/accepted.ndjson");
         if evidence["export"]["path"].as_str() != export.to_str() {
-            return Err(block("stale_evidence", "The replay binds another exported closure"));
+            return Err(block(
+                "stale_evidence",
+                "The replay binds another exported closure",
+            ));
         }
-        bound_hash(bundle, &export, evidence["export"]["sha256"].as_str().ok_or_else(|| block("invalid_replay", "The export digest is absent"))?)?;
+        bound_hash(
+            bundle,
+            &export,
+            evidence["export"]["sha256"]
+                .as_str()
+                .ok_or_else(|| block("invalid_replay", "The export digest is absent"))?,
+        )?;
         for tool in tool_records(&evidence).map_err(|error| block("invalid_replay", error))? {
-            let path = tool["path"].as_str().ok_or_else(|| block("invalid_replay", "A checker path is absent"))?;
-            let digest = tool["sha256"].as_str().ok_or_else(|| block("invalid_replay", "A checker digest is absent"))?;
+            let path = tool["path"]
+                .as_str()
+                .ok_or_else(|| block("invalid_replay", "A checker path is absent"))?;
+            let digest = tool["sha256"]
+                .as_str()
+                .ok_or_else(|| block("invalid_replay", "A checker digest is absent"))?;
             if tool["source_revision"].as_str().is_none_or(str::is_empty) {
-                return Err(block("invalid_replay", "A checker source identity is absent"));
+                return Err(block(
+                    "invalid_replay",
+                    "A checker source identity is absent",
+                ));
             }
             bound_hash(bundle, Path::new(path), digest)?;
         }
@@ -224,12 +369,24 @@ fn check_bundle(bundle: &Bundle, capture: &Capture, source: &str) -> std::result
 
 fn check_controls(controls: &[Value]) -> std::result::Result<(), Block> {
     for name in [
-        "changed_bytes", "wrong_result", "changed_specification", "wrong_evaluator_sample",
-        "missing_return", "incomplete_bound", "unsupported_instruction", "unexpected_axiom",
-        "changed_claim", "stale_evidence", "altered_file", "missing_file",
+        "changed_bytes",
+        "wrong_result",
+        "changed_specification",
+        "wrong_evaluator_sample",
+        "missing_return",
+        "incomplete_bound",
+        "unsupported_instruction",
+        "unexpected_axiom",
+        "changed_claim",
+        "stale_evidence",
+        "altered_file",
+        "missing_file",
     ] {
         if !controls.iter().any(|control| control["name"] == name) {
-            return Err(block("missing_control", format!("The required control is absent: {name}")));
+            return Err(block(
+                "missing_control",
+                format!("The required control is absent: {name}"),
+            ));
         }
     }
     let outcome = super::controls_outcome(controls);
@@ -241,14 +398,18 @@ fn check_controls(controls: &[Value]) -> std::result::Result<(), Block> {
             crate::validation::Outcome::Unsupported => "unsupported",
             _ => "unverified",
         };
-        return Err(Block { outcome, reason: "control_nonproof",
-            detail: "A required control did not block admission for its expected reason".to_owned() });
+        return Err(Block {
+            outcome,
+            reason: "control_nonproof",
+            detail: "A required control did not block admission for its expected reason".to_owned(),
+        });
     }
     Ok(())
 }
 
 pub(super) fn admit(path: &Path, capture: &Capture, source: &str, controls: &[Value]) -> Value {
-    let result = read_json::<Bundle>(path).map_err(|error| block("invalid_bundle", error))
+    let result = read_json::<Bundle>(path)
+        .map_err(|error| block("invalid_bundle", error))
         .and_then(|bundle| check_bundle(&bundle, capture, source))
         .and_then(|()| check_controls(controls));
     match result {
@@ -267,7 +428,12 @@ pub(super) fn controls(
 ) -> Result<Vec<Value>> {
     let original: Bundle = read_json(path)?;
     let mut controls = Vec::new();
-    for name in ["changed_claim", "stale_evidence", "altered_file", "missing_file"] {
+    for name in [
+        "changed_claim",
+        "stale_evidence",
+        "altered_file",
+        "missing_file",
+    ] {
         let mut bundle = original.clone();
         let relative = format!("{directory}/control-{name}");
         if name == "changed_claim" {
@@ -283,11 +449,18 @@ pub(super) fn controls(
             fs::create_dir_all(&project)?;
             let project = project.canonicalize()?;
             let new_source = project.join("Artifact.lean");
-            let digest = bundle.files.remove(&old_source).context("The claim source identity is absent")?;
+            let digest = bundle
+                .files
+                .remove(&old_source)
+                .context("The claim source identity is absent")?;
             bundle.files.insert(new_source, digest);
             bundle.replays[0].project = project;
             if name == "altered_file" {
-                super::write(session, &format!("{relative}/Artifact.lean"), &format!("{source}\n-- The control changes the retained source.\n"))?;
+                super::write(
+                    session,
+                    &format!("{relative}/Artifact.lean"),
+                    &format!("{source}\n-- The control changes the retained source.\n"),
+                )?;
             }
         }
         let relative = format!("{relative}/bundle.json");
@@ -314,10 +487,14 @@ mod tests {
         let work = tempfile::tempdir().unwrap();
         let path = work.path().join("bundle.json");
         let mut bundle = Bundle {
-            schema: 1, claim: capture.claim.clone(),
+            schema: 1,
+            claim: capture.claim.clone(),
             capture_identity: sha256(&serde_json::to_vec(&capture).unwrap()),
-            capture: work.path().join("capture.json"), model_pins: work.path().join("pins.json"),
-            model_identity: work.path().join("model-identities.json"), replays: vec![], files: BTreeMap::new(),
+            capture: work.path().join("capture.json"),
+            model_pins: work.path().join("pins.json"),
+            model_identity: work.path().join("model-identities.json"),
+            replays: vec![],
+            files: BTreeMap::new(),
         };
         fs::write(&path, serde_json::to_vec(&bundle).unwrap()).unwrap();
         assert_eq!(admit(&path, &capture, "", &[])["reason"], "stale_evidence");
@@ -326,7 +503,8 @@ mod tests {
         assert_eq!(admit(&path, &capture, "", &[])["reason"], "changed_claim");
         bundle.claim = capture.claim.clone();
         fs::write(&path, serde_json::to_vec(&bundle).unwrap()).unwrap();
-        let mut altered: Capture = serde_json::from_slice(&serde_json::to_vec(&capture).unwrap()).unwrap();
+        let mut altered: Capture =
+            serde_json::from_slice(&serde_json::to_vec(&capture).unwrap()).unwrap();
         altered.max_steps -= 1;
         assert_eq!(admit(&path, &altered, "", &[])["reason"], "stale_evidence");
         altered.max_steps = capture.max_steps;
@@ -348,12 +526,22 @@ mod tests {
         let text = super::super::source(&capture, false).unwrap();
         fs::write(&source, &text).unwrap();
         let bundle = Bundle {
-            schema: 1, claim: capture.claim.clone(),
+            schema: 1,
+            claim: capture.claim.clone(),
             capture_identity: sha256(&serde_json::to_vec(&capture).unwrap()),
-            capture: work.path().join("capture.json"), model_pins: work.path().join("pins.json"),
+            capture: work.path().join("capture.json"),
+            model_pins: work.path().join("pins.json"),
             model_identity: work.path().join("model-identities.json"),
-            replays: vec![Replay { evidence: first.join("independent-replay/recheck.json"), project: first },
-                Replay { evidence: second.join("independent-replay/recheck.json"), project: second }],
+            replays: vec![
+                Replay {
+                    evidence: first.join("independent-replay/recheck.json"),
+                    project: first,
+                },
+                Replay {
+                    evidence: second.join("independent-replay/recheck.json"),
+                    project: second,
+                },
+            ],
             files: BTreeMap::from([(source.clone(), file_hash(&source).unwrap())]),
         };
         let path = work.path().join("bundle.json");

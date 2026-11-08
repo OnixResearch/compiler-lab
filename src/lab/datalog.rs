@@ -76,18 +76,19 @@ fn read_result(directory: &Path, inputs: usize, stride: usize) -> Result<Vec<u64
             "The result relation holds the out-of-range tuple {key:?}"
         );
         if let Some(previous) = values.insert(key, value) {
-            bail!(
-                "The result relation holds two values for {key:?}: {previous} and {value}"
-            );
+            bail!("The result relation holds two values for {key:?}: {previous} and {value}");
         }
     }
     let mut ordered = Vec::with_capacity(inputs * stride);
     for index in 0..inputs as u64 {
         for word in 0..stride as u64 {
             let key = (index, word);
-            ordered.push(values.get(&key).copied().with_context(|| {
-                format!("The result relation has no tuple for {key:?}")
-            })?);
+            ordered.push(
+                values
+                    .get(&key)
+                    .copied()
+                    .with_context(|| format!("The result relation has no tuple for {key:?}"))?,
+            );
         }
     }
     Ok(ordered)
@@ -112,7 +113,10 @@ fn domain_probe(config: &RunConfig, directory: &Path, timeout: Duration) -> Resu
         format!(".decl w(x: unsigned)\nw({}).\n.output w\n", u64::MAX),
     )?;
     let mut command = Command::new(&config.souffle);
-    command.current_dir(&probe).args(["-D", "."]).arg("probe.dl");
+    command
+        .current_dir(&probe)
+        .args(["-D", "."])
+        .arg("probe.dl");
     let process = match run_command(&mut command, timeout) {
         Ok(process) => process,
         Err(error) => return Ok(Probe::Failed(format!("{error:#}"))),
@@ -138,7 +142,11 @@ fn domain_probe(config: &RunConfig, directory: &Path, timeout: Duration) -> Resu
 fn cxx_probe(config: &RunConfig, directory: &Path, timeout: Duration) -> Option<String> {
     let probe = directory.join("cxx-probe");
     fs::create_dir_all(&probe).ok()?;
-    fs::write(probe.join("probe.dl"), ".decl w(x: unsigned)\nw(1).\n.output w\n").ok()?;
+    fs::write(
+        probe.join("probe.dl"),
+        ".decl w(x: unsigned)\nw(1).\n.output w\n",
+    )
+    .ok()?;
     let mut command = Command::new(&config.souffle);
     command
         .current_dir(&probe)
@@ -147,14 +155,11 @@ fn cxx_probe(config: &RunConfig, directory: &Path, timeout: Duration) -> Option<
     let process = run_command(&mut command, timeout).ok()?;
     write_json(&probe.join("process.json"), &process).ok()?;
     fs::remove_file(probe.join("probe-program")).ok();
-    process
-        .stderr
-        .lines()
-        .find_map(|line| {
-            let line = line.trim();
-            let rest = line.strip_prefix('"')?;
-            Some(rest.split('"').next()?.to_owned())
-        })
+    process.stderr.lines().find_map(|line| {
+        let line = line.trim();
+        let rest = line.strip_prefix('"')?;
+        Some(rest.split('"').next()?.to_owned())
+    })
 }
 
 /// Run the Datalog lane over one case.
@@ -194,14 +199,14 @@ pub(super) fn run(
     write_json(&directory.join("case.json"), case)?;
     write_json(&directory.join("expected.json"), &expected)?;
     let cxx = cxx_probe(config, &directory, timeout);
-    let souffle = compiler_lab::source_backend::tool_identity(
-        &config.souffle,
-        &["--version"],
-        timeout,
-    );
+    let souffle =
+        compiler_lab::source_backend::tool_identity(&config.souffle, &["--version"], timeout);
     let domain_width = souffle["version"]["stdout"]
         .as_str()
-        .and_then(|text| text.lines().find_map(|line| line.trim().strip_prefix("Word size: ")))
+        .and_then(|text| {
+            text.lines()
+                .find_map(|line| line.trim().strip_prefix("Word size: "))
+        })
         .map(str::to_owned);
     let tools = serde_json::json!({
         "souffle": souffle,
@@ -278,12 +283,7 @@ pub(super) fn run(
             }
         }
     }
-    compare(
-        &mut observation,
-        expected,
-        true,
-        case.output_stride(),
-    );
+    compare(&mut observation, expected, true, case.output_stride());
     observations.push(observation);
 
     let compiled_output = directory.join("compiled-out");
@@ -313,8 +313,7 @@ pub(super) fn run(
         executed.compile_process = observation.compile_process.take();
         executed.note.push_str(&format!(
             "\n{}\n{}",
-            observation.note,
-            "The compiled mode runs Souffle's synthesized C++ build."
+            observation.note, "The compiled mode runs Souffle's synthesized C++ build."
         ));
         if executed.outcome == Outcome::Pass {
             match read_result(&compiled_output, case.inputs.len(), case.output_stride()) {
@@ -327,12 +326,7 @@ pub(super) fn run(
         }
         observation = executed;
     }
-    compare(
-        &mut observation,
-        expected,
-        true,
-        case.output_stride(),
-    );
+    compare(&mut observation, expected, true, case.output_stride());
     observations.push(observation);
     Ok(observations)
 }

@@ -68,7 +68,11 @@ fn invalid_control_needs_the_expected_kernel_error() {
         "assertion failed: self.which_valid_ind_app(st, ctor_type_cursor).is_some()",
     ] {
         let independent = output(ProcessStatus::Failure, Some(1), "", message);
-        assert_eq!(checker_verdict("nanoda", &independent), "rejected", "{message}");
+        assert_eq!(
+            checker_verdict("nanoda", &independent),
+            "rejected",
+            "{message}"
+        );
     }
 }
 
@@ -82,7 +86,6 @@ fn timeout_does_not_become_a_rejection() {
     );
     assert_eq!(checker_verdict("nanoda", &result), "timeout");
 }
-
 
 #[test]
 fn export_identity_needs_the_requested_theorem() {
@@ -151,7 +154,10 @@ fn every_control_needs_both_kernel_rejections() {
             for failure in ["accepted", "error", "timeout", "storage-limit"] {
                 let mut controls = complete.clone();
                 controls[control][checker] = failure;
-                assert_ne!(recheck_outcome(["accepted", "accepted"], &controls).0, "accepted");
+                assert_ne!(
+                    recheck_outcome(["accepted", "accepted"], &controls).0,
+                    "accepted"
+                );
             }
         }
     }
@@ -167,8 +173,14 @@ fn every_control_needs_both_kernel_rejections() {
 fn a_correct_declaration_still_needs_both_kernels() {
     let controls = vec![["rejected", "rejected"]; CONTROL_COUNT];
     for missing in ["error", "timeout", "storage-limit", "rejected"] {
-        assert_ne!(recheck_outcome(["accepted", missing], &controls).0, "accepted");
-        assert_ne!(recheck_outcome([missing, "accepted"], &controls).0, "accepted");
+        assert_ne!(
+            recheck_outcome(["accepted", missing], &controls).0,
+            "accepted"
+        );
+        assert_ne!(
+            recheck_outcome([missing, "accepted"], &controls).0,
+            "accepted"
+        );
     }
 }
 
@@ -177,14 +189,25 @@ fn published_controls_include_both_pr14807_exploits() {
     let lock: Value = serde_json::from_str(LOCK).unwrap();
     let controls = lock["controls"].as_array().unwrap();
     assert_eq!(controls.len(), CONTROL_COUNT);
-    for id in ["lean-pr14576", "lean-pr14613", "lean-pr14616-const", "lean-pr14616-proj",
-        "lean-pr14806-rec", "lean-pr14806-proj", "lean-pr14807-proj", "lean-pr14807-rec"] {
+    for id in [
+        "lean-pr14576",
+        "lean-pr14613",
+        "lean-pr14616-const",
+        "lean-pr14616-proj",
+        "lean-pr14806-rec",
+        "lean-pr14806-proj",
+        "lean-pr14807-proj",
+        "lean-pr14807-rec",
+    ] {
         let control = controls.iter().find(|control| control["id"] == id).unwrap();
         assert_eq!(control["source_sha256"].as_str().unwrap().len(), 64);
         assert_eq!(control["export_sha256"].as_str().unwrap().len(), 64);
     }
     assert_eq!(
-        controls.iter().find(|control| control["id"] == "lean-pr14807-proj").unwrap()["export_sha256"],
+        controls
+            .iter()
+            .find(|control| control["id"] == "lean-pr14807-proj")
+            .unwrap()["export_sha256"],
         "1c9d8a266c198b7d4a1cfbe3fffd2de2d2b75e603fb3cedfa5d5309f7b295b9d"
     );
 }
@@ -193,20 +216,36 @@ fn published_controls_include_both_pr14807_exploits() {
 fn official_export_parse_errors_are_not_kernel_rejections() {
     let parse_error = output(ProcessStatus::Failure, Some(1), "", "Expr.const invalid");
     assert_eq!(checker_verdict("official-export", &parse_error), "error");
-    let rejected = output(ProcessStatus::Failure, Some(1), "",
-        "COMPILER_LAB_KERNEL_REJECTED: (kernel) type expected");
+    let rejected = output(
+        ProcessStatus::Failure,
+        Some(1),
+        "",
+        "COMPILER_LAB_KERNEL_REJECTED: (kernel) type expected",
+    );
     assert_eq!(checker_verdict("official-export", &rejected), "rejected");
-    let accepted = output(ProcessStatus::Success, Some(0),
-        "COMPILER_LAB_KERNEL_ACCEPTED: 17 declarations", "");
+    let accepted = output(
+        ProcessStatus::Success,
+        Some(0),
+        "COMPILER_LAB_KERNEL_ACCEPTED: 17 declarations",
+        "",
+    );
     assert_eq!(checker_verdict("official-export", &accepted), "accepted");
 }
 
 #[test]
 fn old_producer_constraints_do_not_claim_fixed_producer_kernels() {
-    for toolchain in ["leanprover/lean4:v4.29.0", "leanprover/lean4:v4.30.0-rc1",
-        "leanprover/lean4:v4.33.0"] {
+    for toolchain in [
+        "leanprover/lean4:v4.29.0",
+        "leanprover/lean4:v4.30.0-rc1",
+        "leanprover/lean4:v4.33.0",
+    ] {
         let evidence = producer_soundness(toolchain);
-        assert!(evidence["missing_fixes"].as_array().unwrap().contains(&json!(14807)));
+        assert!(
+            evidence["missing_fixes"]
+                .as_array()
+                .unwrap()
+                .contains(&json!(14807))
+        );
         assert_eq!(evidence["replay_toolchain"], "leanprover/lean4:v4.33.1");
         assert_eq!(evidence["replay_missing_fixes"], json!([]));
     }
@@ -227,7 +266,11 @@ fn real_profile_export_compatibility() {
     let project = work.join("project");
     fs::create_dir(&project).unwrap();
     fs::write(project.join("lean-toolchain"), format!("{toolchain}\n")).unwrap();
-    fs::write(project.join("KernelSmoke.lean"), "theorem kernelSmoke : True := True.intro\n").unwrap();
+    fs::write(
+        project.join("KernelSmoke.lean"),
+        "theorem kernelSmoke : True := True.intro\n",
+    )
+    .unwrap();
     let paths = project.to_str().unwrap();
     let mut session = CommonOptions {
         out: work.join("compile"),
@@ -236,15 +279,28 @@ fn real_profile_export_compatibility() {
         max_storage_mib: 8192,
         min_free_mib: 0,
         check_lifecycle: false,
-    }.session().unwrap();
+    }
+    .session()
+    .unwrap();
     let mut compile = pinned_command(profile, &profile.lean.path, &project, paths).unwrap();
     compile.args(["-o", "KernelSmoke.olean", "KernelSmoke.lean"]);
-    assert!(process_passed(&session.run("profile-smoke-compile", &mut compile).unwrap()));
+    assert!(process_passed(
+        &session.run("profile-smoke-compile", &mut compile).unwrap()
+    ));
     let evidence = check_standalone(
-        &project, paths, "KernelSmoke", &["kernelSmoke".into()], &work.join("replay"), 600_000,
-    ).unwrap();
+        &project,
+        paths,
+        "KernelSmoke",
+        &["kernelSmoke".into()],
+        &work.join("replay"),
+        600_000,
+    )
+    .unwrap();
     println!("{}", serde_json::to_string_pretty(&evidence).unwrap());
-    assert_eq!(evidence["controls"].as_array().unwrap().len(), CONTROL_COUNT * 2);
+    assert_eq!(
+        evidence["controls"].as_array().unwrap().len(),
+        CONTROL_COUNT * 2
+    );
     assert_eq!(evidence["controls_passed"], true);
     assert_eq!(evidence["accepted"], true);
     assert_eq!(evidence["checkers"].as_array().unwrap().len(), 2);

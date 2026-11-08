@@ -278,9 +278,11 @@ pub fn check(
                 &format!("{relative}/independent-replay"),
             )?;
             if replay["outcome"] != "accepted" {
-                return Ok(json!({"outcome": replay_outcome(&replay), "kernel_runs": index,
+                return Ok(
+                    json!({"outcome": replay_outcome(&replay), "kernel_runs": index,
                     "identity": identity, "replay": replay, "controls": [],
-                    "detail": "The official and independent kernels did not both accept the artifact theorem."}));
+                    "detail": "The official and independent kernels did not both accept the artifact theorem."}),
+                );
             }
             replays.push(replay);
         }
@@ -328,9 +330,11 @@ pub fn check(
             let process = session.run("riscv-sail-invalid-theorem", &mut command)?;
             // An open obligation blocks admission. It is not a kernel refutation.
             let rejected = obligation_failed(&process);
-            controls.push(json!({"name": name, "rejected": rejected, "process": process,
+            controls.push(
+                json!({"name": name, "rejected": rejected, "process": process,
                 "layer": "theorem_elaboration", "outcome": nonproof(&process),
-                "kernel_refutation": false}));
+                "kernel_refutation": false}),
+            );
         }
         controls.extend(shape_controls(session, capture, directory)?);
         let relative = format!("{directory}/control-unexpected-axiom");
@@ -376,18 +380,21 @@ pub fn check(
             detail.starts_with("The exported closure uses an unapproved axiom:")
                 && detail.contains("compilerLabUnexpected")
         });
-        controls.push(
-            json!({"name": "unexpected_axiom", "rejected": rejected,
+        controls.push(json!({"name": "unexpected_axiom", "rejected": rejected,
                 "outcome": axiom_replay["outcome"], "layer": "axiom_audit",
-                "kernel_refutation": false, "replay": axiom_replay}),
-        );
+                "kernel_refutation": false, "replay": axiom_replay}));
         let bundle = admission::retain(session, &root, capture, directory)?;
-        controls.extend(admission::controls(session, &bundle, capture, &positive_source, directory)?);
+        controls.extend(admission::controls(
+            session,
+            &bundle,
+            capture,
+            &positive_source,
+            directory,
+        )?);
         let admitted = admission::admit(&bundle, capture, &positive_source, &controls);
         let outcome = replay_outcome(&admitted);
         let passed = outcome == Outcome::Pass;
-        Ok(
-            json!({"outcome": outcome,
+        Ok(json!({"outcome": outcome,
             "kernel_runs": 2, "identity": identity, "replays": replays, "controls": controls,
             "admission": admitted,
             "model": "current-sail-riscv-archsem-v2", "toolchain": TOOLCHAIN,
@@ -397,8 +404,7 @@ pub fn check(
                 "max_steps": capture.max_steps, "branch_policy": "actual_sail_try_step",
                 "data_memory": false},
             "detail": if passed { "Two fresh official and independent kernel runs accepted the exact Sail artifact theorem. Every required control rejected." }
-                else { "The theorem passed replay, but the artifact manifest or a required control blocked admission." }}),
-        )
+                else { "The theorem passed replay, but the artifact manifest or a required control blocked admission." }}))
     })();
     let value = match work {
         Ok(value) => value,
@@ -441,15 +447,28 @@ fn controls_outcome(controls: &[Value]) -> Outcome {
     if controls.iter().all(|control| control["rejected"] == true) {
         return Outcome::Pass;
     }
-    [Outcome::Timeout, Outcome::StorageLimit, Outcome::Unavailable, Outcome::Unsupported]
-        .into_iter()
-        .find(|outcome| controls.iter().any(|control| control["rejected"] != true && replay_outcome(control) == *outcome))
-        .unwrap_or(Outcome::Unverified)
+    [
+        Outcome::Timeout,
+        Outcome::StorageLimit,
+        Outcome::Unavailable,
+        Outcome::Unsupported,
+    ]
+    .into_iter()
+    .find(|outcome| {
+        controls
+            .iter()
+            .any(|control| control["rejected"] != true && replay_outcome(control) == *outcome)
+    })
+    .unwrap_or(Outcome::Unverified)
 }
 
 fn shape_controls(session: &Session, capture: &Capture, directory: &str) -> Result<Vec<Value>> {
     let mut controls = Vec::new();
-    for name in ["missing_return", "incomplete_bound", "unsupported_instruction"] {
+    for name in [
+        "missing_return",
+        "incomplete_bound",
+        "unsupported_instruction",
+    ] {
         let mut altered: Capture = serde_json::from_value(serde_json::to_value(capture)?)?;
         match name {
             "missing_return" => {
@@ -472,15 +491,24 @@ fn shape_controls(session: &Session, capture: &Capture, directory: &str) -> Resu
                 let expected = matches!(
                     (name, error.downcast_ref::<SourceFailure>()),
                     ("incomplete_bound", Some(SourceFailure::IncompleteBound))
-                        | ("missing_return" | "unsupported_instruction", Some(SourceFailure::Unsupported))
+                        | (
+                            "missing_return" | "unsupported_instruction",
+                            Some(SourceFailure::Unsupported)
+                        )
                 );
                 (error_outcome(&error), expected, format!("{error:#}"))
             }
-            Ok(_) => (Outcome::Unverified, false, "The altered artifact formed a claim".to_owned()),
+            Ok(_) => (
+                Outcome::Unverified,
+                false,
+                "The altered artifact formed a claim".to_owned(),
+            ),
         };
-        controls.push(json!({"name": name, "rejected": rejected, "outcome": outcome,
+        controls.push(
+            json!({"name": name, "rejected": rejected, "outcome": outcome,
             "layer": "claim_admission", "capture": relative, "detail": detail,
-            "kernel_refutation": false}));
+            "kernel_refutation": false}),
+        );
     }
     Ok(controls)
 }
@@ -506,9 +534,7 @@ fn write(session: &Session, relative: &str, text: &str) -> Result<()> {
 enum SourceFailure {
     Unsupported,
     IncompleteBound,
-    OutOfClaimScope {
-        bytes: usize,
-    },
+    OutOfClaimScope { bytes: usize },
 }
 
 impl std::fmt::Display for SourceFailure {
@@ -665,17 +691,23 @@ mod tests {
             max_storage_mib: 64,
             min_free_mib: 0,
             check_lifecycle: false,
-        }.session().unwrap();
+        }
+        .session()
+        .unwrap();
         let controls = shape_controls(&session, &capture, "scalar").unwrap();
         assert_eq!(controls.len(), 3);
         for control in &controls {
             assert_eq!(control["rejected"], true, "{control}");
             assert_eq!(control["kernel_refutation"], false);
             let retained: Capture = serde_json::from_slice(
-                &fs::read(session.root.join(control["capture"].as_str().unwrap())).unwrap()
-            ).unwrap();
+                &fs::read(session.root.join(control["capture"].as_str().unwrap())).unwrap(),
+            )
+            .unwrap();
             assert!(source(&retained, false).is_err());
-            assert_eq!(retained.code_and_constants_sha256, sha256(&retained.artifact.bytes));
+            assert_eq!(
+                retained.code_and_constants_sha256,
+                sha256(&retained.artifact.bytes)
+            );
         }
         assert_eq!(controls[0]["outcome"], "unsupported");
         assert_eq!(controls[1]["outcome"], "unverified");
@@ -692,9 +724,15 @@ mod tests {
             ("storage-limit", Outcome::StorageLimit),
             ("unavailable", Outcome::Unavailable),
         ] {
-            assert_eq!(controls_outcome(&[json!({"rejected":false, "outcome":name})]), expected);
+            assert_eq!(
+                controls_outcome(&[json!({"rejected":false, "outcome":name})]),
+                expected
+            );
         }
-        assert_eq!(controls_outcome(&[json!({"rejected":true, "outcome":"unverified"})]), Outcome::Pass);
+        assert_eq!(
+            controls_outcome(&[json!({"rejected":true, "outcome":"unverified"})]),
+            Outcome::Pass
+        );
     }
 
     #[test]

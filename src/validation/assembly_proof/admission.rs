@@ -241,10 +241,7 @@ mod tests {
     #[test]
     fn containment_tactics_are_the_only_memory_vocabulary() {
         for (name, expected) in [
-            (
-                serde_json::json!({"tactic": "contained"}),
-                "CONTAINED_TAC",
-            ),
+            (serde_json::json!({"tactic": "contained"}), "CONTAINED_TAC"),
             (
                 serde_json::json!({"tactic": "discharge_memory_inbounds"}),
                 "DISCHARGE_CONCRETE_MEMACCESS_INBOUNDS_TAC",
@@ -253,7 +250,11 @@ mod tests {
             let tactic: Tactic = serde_json::from_value(name).unwrap();
             assert_eq!(sequence(&[tactic]), expected);
         }
-        for tactic in ["contained", "contained_tac", "discharge_memory_inbounds_tac"] {
+        for tactic in [
+            "contained",
+            "contained_tac",
+            "discharge_memory_inbounds_tac",
+        ] {
             let parsed = serde_json::from_value::<Tactic>(serde_json::json!({"tactic": tactic}));
             assert_eq!(parsed.is_ok(), tactic == "contained", "{tactic}");
         }

@@ -17,12 +17,24 @@ fn true_precondition() -> String {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "tactic", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Tactic {
-    Rewrite { rules: Vec<String> },
-    AsmRewrite { rules: Vec<String> },
-    Simp { rules: Vec<String> },
-    AsmSimp { rules: Vec<String> },
-    Meson { rules: Vec<String> },
-    AsmMeson { rules: Vec<String> },
+    Rewrite {
+        rules: Vec<String>,
+    },
+    AsmRewrite {
+        rules: Vec<String>,
+    },
+    Simp {
+        rules: Vec<String>,
+    },
+    AsmSimp {
+        rules: Vec<String>,
+    },
+    Meson {
+        rules: Vec<String>,
+    },
+    AsmMeson {
+        rules: Vec<String>,
+    },
     WordBitwise,
     WordArithmetic,
     Arithmetic,
@@ -32,7 +44,9 @@ pub enum Tactic {
     Strip,
     Conj,
     Induct,
-    Cases { term: String },
+    Cases {
+        term: String,
+    },
     /// Discharge one concrete containment obligation over the model ranges.
     Contained,
     /// Discharge every concrete memory-access containment obligation.

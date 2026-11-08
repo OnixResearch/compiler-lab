@@ -44,9 +44,7 @@ fn comparison(condition: Condition, left: &str, right: &str) -> String {
     match condition {
         Condition::Equal => format!("{left} = {right}"),
         Condition::UnsignedLess => format!("{left} < {right}"),
-        Condition::SignedLess => format!(
-            "({left} bxor {SIGN_BIT}) < ({right} bxor {SIGN_BIT})"
-        ),
+        Condition::SignedLess => format!("({left} bxor {SIGN_BIT}) < ({right} bxor {SIGN_BIT})"),
     }
 }
 
@@ -54,9 +52,7 @@ fn opposite(condition: Condition, left: &str, right: &str) -> String {
     match condition {
         Condition::Equal => format!("{left} != {right}"),
         Condition::UnsignedLess => format!("{left} >= {right}"),
-        Condition::SignedLess => format!(
-            "({left} bxor {SIGN_BIT}) >= ({right} bxor {SIGN_BIT})"
-        ),
+        Condition::SignedLess => format!("({left} bxor {SIGN_BIT}) >= ({right} bxor {SIGN_BIT})"),
     }
 }
 
@@ -85,12 +81,7 @@ fn transform(out: &mut String, op: Op, head: &dyn Fn(&str) -> String, body: &str
         }
         Op::RotateLeft => {
             // Rotation replaces the accumulator with its own rotated word.
-            writeln!(
-                out,
-                "{} :- {body}, (rhs band {SHIFT_MASK}) = 0.",
-                head("x")
-            )
-            .unwrap();
+            writeln!(out, "{} :- {body}, (rhs band {SHIFT_MASK}) = 0.", head("x")).unwrap();
             writeln!(
                 out,
                 "{} :- {body}, s = (rhs band {SHIFT_MASK}), s != 0.",
@@ -123,14 +114,21 @@ pub fn source(case: &Case) -> String {
     for (index, step) in case.steps.iter().enumerate() {
         match *step {
             Step::Loop { .. } => {
-                writeln!(out, ".decl loop_{index}(i: unsigned, j: unsigned, x: unsigned)").unwrap();
+                writeln!(
+                    out,
+                    ".decl loop_{index}(i: unsigned, j: unsigned, x: unsigned)"
+                )
+                .unwrap();
             }
             Step::Switch { .. } => {
                 writeln!(out, ".decl label_{index}(x: unsigned)").unwrap();
             }
             Step::Store { .. } => {
-                writeln!(out, ".decl store_{index}(i: unsigned, idx: unsigned, v: unsigned)")
-                    .unwrap();
+                writeln!(
+                    out,
+                    ".decl store_{index}(i: unsigned, idx: unsigned, v: unsigned)"
+                )
+                .unwrap();
             }
             _ => {}
         }

@@ -24,8 +24,8 @@ use std::{
 mod chicken;
 mod datalog;
 mod extraction;
-mod prolog;
 mod lean;
+mod prolog;
 mod verilog;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ValueEnum)]
@@ -2171,9 +2171,14 @@ exec cc -std=c11 "${output%/*}/bad.c" -o "$output""#,
                 timeout_ms: 120_000,
                 ..RunConfig::default()
             };
-            let observation =
-                source_observation(root.path(), case.output_word_count(), &config, Language::Javascript, false)
-                    .unwrap();
+            let observation = source_observation(
+                root.path(),
+                case.output_word_count(),
+                &config,
+                Language::Javascript,
+                false,
+            )
+            .unwrap();
             assert_eq!(observation.backend, "javascript-node");
             assert_eq!(observation.outcome, Outcome::Pass);
             assert_eq!(observation.values, Some(case.expected()));
@@ -2560,15 +2565,8 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
                 timeout_ms: 1_000,
                 ..RunConfig::default()
             };
-            let observation =
-                source_observation(root.path(), 1, &config, language, false).unwrap();
-            assert_failed_process(
-                &observation,
-                "javascript-node",
-                "execute",
-                outcome,
-                status,
-            );
+            let observation = source_observation(root.path(), 1, &config, language, false).unwrap();
+            assert_failed_process(&observation, "javascript-node", "execute", outcome, status);
             assert!(observation.compile_process.is_none());
             assert!(observation.note.contains("Runtime command:"));
             assert!(observation.note.contains(&config.node));
@@ -2656,7 +2654,10 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             .iter()
             .map(|observation| (observation.backend.as_str(), observation.outcome))
             .collect::<Vec<_>>();
-        assert_eq!(outcomes, [("c-o0", Outcome::Pass), ("c-o2", Outcome::CompilerFailure)]);
+        assert_eq!(
+            outcomes,
+            [("c-o0", Outcome::Pass), ("c-o2", Outcome::CompilerFailure)]
+        );
         assert!(report.observations[0].values.is_some());
         let second = &report.observations[1];
         assert_eq!(second.phase, "artifact");
@@ -2675,9 +2676,11 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             "output=\nprevious=\nfor argument in \"$@\"; do\n    if [ \"$previous\" = \"-o\" ]; then output=\"$argument\"; fi\n    previous=\"$argument\"\ndone\ncounter=\"${0%/*}/count\"\ncalls=$(wc -l < \"$counter\")\nprintf 'call\\n' >> \"$counter\"\nif [ \"$calls\" -gt 0 ]; then exit 0; fi\nexec cc \"$@\"",
         );
         let case = c_fixture();
-        let first = c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
+        let first =
+            c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
         assert_eq!(first.outcome, Outcome::Pass);
-        let second = c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
+        let second =
+            c_observation(root.path(), &case, &compiler, 0, Duration::from_secs(30)).unwrap();
         assert_eq!(second.phase, "artifact");
         assert_eq!(second.outcome, Outcome::CompilerFailure);
         assert!(second.values.is_none());

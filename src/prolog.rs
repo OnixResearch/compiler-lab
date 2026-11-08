@@ -111,8 +111,7 @@ pub fn source(case: &Case) -> String {
             writeln!(out, "switch_{index}(X, Y, R) :-").unwrap();
             let mut arms = Vec::new();
             for &(label, op, immediate) in cases {
-                let body =
-                    switch_clause_body(op, "X", "Y", immediate, "R", &format!("c{index}"));
+                let body = switch_clause_body(op, "X", "Y", immediate, "R", &format!("c{index}"));
                 arms.push(format!("X =:= {} -> ({})", literal(label), body.join(", ")));
             }
             let body =
@@ -121,7 +120,12 @@ pub fn source(case: &Case) -> String {
             writeln!(out, "    ({}).", arms.join(" ; ")).unwrap();
             out.push('\n');
         }
-        if let Step::Loop { limit, op, immediate } = step {
+        if let Step::Loop {
+            limit,
+            op,
+            immediate,
+        } = step
+        {
             let body = transform(*op, "X", "Rhs", "X1", &format!("l{index}"));
             writeln!(
                 out,
@@ -147,7 +151,9 @@ pub fn source(case: &Case) -> String {
     out.push_str("%% stored_last(+List, +Index, -Value) keeps the last write for one index.\n");
     out.push_str("stored_last(List, Index, V) :- stored_last(List, Index, 0, V).\n");
     out.push_str("stored_last([], _, V, V).\n");
-    out.push_str("stored_last([Index-Value|Rest], Index, _, V) :- !, stored_last(Rest, Index, Value, V).\n");
+    out.push_str(
+        "stored_last([Index-Value|Rest], Index, _, V) :- !, stored_last(Rest, Index, Value, V).\n",
+    );
     out.push_str("stored_last([_|Rest], Index, Acc, V) :- stored_last(Rest, Index, Acc, V).\n\n");
 
     out.push_str("%% generated(+InputIndex, +X0, +Y, -Result, -StoreList)\n");
@@ -160,7 +166,13 @@ pub fn source(case: &Case) -> String {
         let next = format!("X{}", index + 1);
         match *step {
             Step::Scalar { op, immediate } => {
-                let body = transform(op, &accumulator, &right_operand("Y", immediate), &next, &format!("{index}"));
+                let body = transform(
+                    op,
+                    &accumulator,
+                    &right_operand("Y", immediate),
+                    &next,
+                    &format!("{index}"),
+                );
                 writeln!(out, "    {},", body.join(", ")).unwrap();
             }
             Step::Branch {
@@ -216,7 +228,10 @@ pub fn source(case: &Case) -> String {
     out.push_str("    input(_, X0, Y),\n");
     out.push_str("    once(generated(_, X0, Y, R, S)),\n");
     out.push_str("    format(\"~d~n\", [R]),\n");
-    let output_len = case.buffers.as_ref().map_or(0, |buffers| buffers.output_len);
+    let output_len = case
+        .buffers
+        .as_ref()
+        .map_or(0, |buffers| buffers.output_len);
     for word in 0..output_len {
         writeln!(
             out,

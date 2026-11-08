@@ -179,7 +179,10 @@ pub fn source(case: &Case) -> String {
                 op,
                 immediate,
             } => {
-                let rhs = format!("(u64 (bitwise-xor (bitwise-xor y {}) index))", literal(immediate));
+                let rhs = format!(
+                    "(u64 (bitwise-xor (bitwise-xor y {}) index))",
+                    literal(immediate)
+                );
                 writeln!(
                     out,
                     "\n        ({next} (let loop ((index 0) (value {current}))\n\
@@ -277,7 +280,10 @@ mod tests {
         let source = source(&sample());
         assert!(source.contains("(floor-div (s64 value) (expt 2 amount))"));
         assert!(source.contains("(quotient value (expt 2 shift))"));
-        for line in source.lines().filter(|line| line.contains("arithmetic-shift")) {
+        for line in source
+            .lines()
+            .filter(|line| line.contains("arithmetic-shift"))
+        {
             assert!(
                 !line.contains("(- amount)"),
                 "a negative shift count reaches CHICKEN: {line}"
