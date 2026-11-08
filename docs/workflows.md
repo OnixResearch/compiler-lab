@@ -527,7 +527,8 @@ The default self-test compares compiler-lab builds at rustc O0 and O2:
 ```
 
 Add `--rust-backend ra-jit` or `--rust-backend rustd` after [daemon setup](#compiler-daemons) to include those candidates.
-The command preserves manifests, the lockfile, the toolchain file, and Rust sources under `source/`.
+The command preserves manifests, the lockfile, the toolchain file, `src/`, `tests/`, and three `nix/` assets under `source/`.
+The probe compiles without debug info, so the storage limit admits the crate.
 Each compiler builds that snapshot in a separate target directory.
 Each resulting binary executes the same deterministic probe.
 
