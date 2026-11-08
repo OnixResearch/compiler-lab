@@ -13,6 +13,7 @@ See [validation](validation.md) for compiler protocols, lifecycle controls, and 
 
 `ecosystem` drives external runners and encodes no proofs.
 `verdicts` runs Vermilion `scripts/run_differential.py` for Verus and Lean comparisons and records runner identity and exit code.
+An absent `--vermilion-root` reports `unavailable`. The detail names the expected script path.
 The Lean lane needs Lean `4.33.1`, Lake, and built Vermilion.
 Its pinned Mathlib cache uses about 8 GiB.
 
