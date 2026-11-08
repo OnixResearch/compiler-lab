@@ -68,3 +68,58 @@ fn copy_tree(original: &Path, destination: &Path) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every `include_str!` and `include_bytes!` path must lie inside the copied set.
+    #[test]
+    fn every_included_asset_lies_inside_the_copy_set() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut missing = Vec::new();
+        for source in rust_sources(&root.join("src")) {
+            let text = fs::read_to_string(&source).unwrap();
+            let parent = source.parent().unwrap();
+            for marker in ["include_str!(\"", "include_bytes!(\""] {
+                for (start, _) in text.match_indices(marker) {
+                    let rest = &text[start + marker.len()..];
+                    let name = &rest[..rest.find('"').expect("The include closes its path")];
+                    // Resolve `..` first. A lexical path such as `src/../docs` would name `src`.
+                    let resolved = parent.join(name).canonicalize().unwrap();
+                    let relative = resolved.strip_prefix(root).unwrap_or(&resolved);
+                    if !inside(&relative.to_string_lossy()) {
+                        missing.push(relative.display().to_string());
+                    }
+                }
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "These assets are not in the copy set: {missing:?}"
+        );
+    }
+
+    fn inside(relative: &str) -> bool {
+        FILES
+            .iter()
+            .chain(ASSETS.iter())
+            .any(|name| relative == *name || relative.starts_with(&format!("{name}/")))
+            || ["src/", "tests/"]
+                .iter()
+                .any(|name| relative.starts_with(name))
+    }
+
+    fn rust_sources(directory: &Path) -> Vec<PathBuf> {
+        let mut found = Vec::new();
+        for entry in fs::read_dir(directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                found.extend(rust_sources(&path));
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                found.push(path);
+            }
+        }
+        found
+    }
+}
