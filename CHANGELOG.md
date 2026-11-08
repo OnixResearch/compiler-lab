@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document that a lane ignores compiler options for other languages.
 - Reject the compiler matrix on a lane without C or C++.
 - Test the Bend lane candidate set.
 - Document the stable snapshot capture detail.

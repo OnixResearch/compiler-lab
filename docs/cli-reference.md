@@ -105,6 +105,9 @@ See [benchmark workloads](benchmarking.md) for sizes, seeds, cache states, and s
 See [compiler lanes](workflows.md#compare-compiler-results) for reference executions, candidates, and C implementation assumptions.
 Use [timeouts and storage](#timeouts-and-storage) for process limits.
 
+A lane that does not run a selected language ignores that language's compiler option.
+`config.json` still records the supplied value.
+
 ## Optional Rust candidates
 
 `run --rust-backend` accepts `ra-jit`, `rustd`, `cg-clif`, or `cg-gcc`.
