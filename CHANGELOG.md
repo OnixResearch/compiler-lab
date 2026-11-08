@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the documented generated-size bounds at both ends.
 - Test the documented seed bounds, including the largest unsigned value.
 - Test the documented timeout bounds against the parser.
 - Correct the self-test backend sentence, because the option repeats.

@@ -588,6 +588,38 @@ mod tests {
         }
     }
 
+    /// The documented size range must match the parser at both ends.
+    #[test]
+    fn documented_size_bounds_match_the_parser() {
+        let text = reference();
+        assert!(
+            text.contains("`3` through `256` generated instructions"),
+            "The reference must state the size range"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let parse = |value: &str| {
+            let directory = tempfile::tempdir().expect("A temporary directory");
+            std::process::Command::new(&binary)
+                .args(["run", "--size", value, "--cases", "1", "--timeout-ms", "1"])
+                .arg("--out")
+                .arg(directory.path().join("run"))
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .expect("The run command starts")
+                .code()
+        };
+        // A rejected size parses to exit 2 before any case runs.
+        for (value, rejected) in [("2", true), ("3", false), ("256", false), ("257", true)] {
+            assert_eq!(
+                parse(value) == Some(2),
+                rejected,
+                "The parser disagrees on size {value}"
+            );
+        }
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
