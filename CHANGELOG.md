@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test that a recorded command archive is readable by its label.
 - Record statement-audit evidence paths from the command archive that the session wrote.
 - Test every documented campaign field against a real Clif campaign.
 - Name the path when an oracle-matrix replay artifact is absent.

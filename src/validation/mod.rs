@@ -873,6 +873,25 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_recorded_command_archive_is_readable() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut session = session(directory.path(), 1024 * 1024);
+        session
+            .run("probe", &mut Command::new("/usr/bin/true"))
+            .unwrap();
+        let archive = session.archive("probe").expect("The archive is recorded");
+        assert!(
+            archive.join("command.json").is_file(),
+            "The command record exists"
+        );
+        assert!(
+            archive.join("process.json").is_file(),
+            "The process record exists"
+        );
+        assert_eq!(session.archive("absent-label"), None);
+    }
+
     #[cfg(unix)]
     #[test]
     fn lifecycle_check_preserves_spawn_errors_as_incomplete_evidence() {
