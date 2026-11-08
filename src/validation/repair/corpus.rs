@@ -289,7 +289,12 @@ pub(super) fn run(session: &mut Session, options: Options) -> Result<bool> {
 }
 
 fn load(session: &Session, manifest: &Path, exverus: Option<&Path>) -> Result<Inputs> {
-    let bytes = fs::read(manifest).with_context(|| format!("Read {}", manifest.display()))?;
+    let bytes = fs::read(manifest).with_context(|| {
+        format!(
+            "The fixed repair manifest is absent at {}",
+            manifest.display()
+        )
+    })?;
     let manifest_blake3 = super::super::repair_contract::digest(&bytes);
     let manifest_data: Manifest =
         serde_json::from_slice(&bytes).context("Decode the repair corpus")?;

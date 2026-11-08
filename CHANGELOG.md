@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the absent fixed repair manifest path.
 - Name the absent Kani release archive path.
 - Test the dataset case path error.
 - Name the incompatible baseline reasons in the report detail.

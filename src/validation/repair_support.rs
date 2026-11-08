@@ -56,7 +56,12 @@ pub(super) struct SupportEvidence {
 /// Call this function before checker identity capture and any Lean build.
 /// The caller supplies an isolated workspace with writable local build outputs.
 pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
-    let root = fs::canonicalize(checker_root).context("Resolve the isolated checker workspace")?;
+    let root = fs::canonicalize(checker_root).with_context(|| {
+        format!(
+            "The isolated checker workspace is absent at {}",
+            checker_root.display()
+        )
+    })?;
     let obligations_path = writable_path(&root, OBLIGATIONS_PATH)?;
     let obligations = fs::read_to_string(&obligations_path)
         .context("Read the Vermilion obligations import root")?;

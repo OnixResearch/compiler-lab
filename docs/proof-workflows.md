@@ -83,6 +83,7 @@ Concrete agreement is not a translation-correctness proof.
 `provenance` links function fingerprints across Verus VIR and Charon LLBC and encodes no proofs.
 Provide a corpus and both frontend binaries.
 An absent binary reports `unavailable` with exit `1`. The error names its path.
+An absent repair manifest is an invalid argument with exit `2`. The error names its path.
 
 ```sh
 ./target/debug/compiler-lab validate provenance \

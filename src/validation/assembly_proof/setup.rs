@@ -44,7 +44,7 @@ pub(super) struct Tools {
 pub(super) fn prepare(root: &Path, session: &mut Session) -> Result<Tools> {
     let root = root
         .canonicalize()
-        .context("Resolve the pinned proof setup")?;
+        .with_context(|| format!("The pinned proof setup is absent at {}", root.display()))?;
     let setup: Setup = read_json(&root.join("setup.json"), 1024 * 1024)?;
     ensure!(
         setup.schema == 2 && !setup.proof_accepted,
