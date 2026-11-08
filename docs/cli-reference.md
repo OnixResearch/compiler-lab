@@ -72,6 +72,9 @@ Other commands can use the same option names with different defaults.
 | `--bend-compiler` | `bend` | Bend frontend path. Generated C uses `--c-compiler`. |
 | `--rocq-compiler` | `coqc` | Rocq compiler program name or path |
 | `--fstar-compiler` | `fstar.exe` | F* frontend program name or path |
+| `--lean-compiler` | `lean` | Lean frontend program name or path |
+| `--lake` | `lake` | Lake driver for Lean projects |
+| `--leanc` | `leanc` | Lean C compiler driver |
 | `--ocamlfind` | `ocamlfind` | Package driver for extracted OCaml and Zarith |
 | `--swift-compiler` | `swiftc` | Swift compiler program name or path |
 | `--kotlin-compiler` | `kotlinc` | Kotlin/JVM compiler program name or path |
