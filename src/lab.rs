@@ -925,6 +925,10 @@ fn worker(
     } else {
         None
     };
+    // A worker failure without a reason reads as an unknown defect, so name the last error line.
+    if outcome != Outcome::Pass && note.is_empty() {
+        note = process_reason(&process);
+    }
     Ok(Observation {
         backend,
         phase: "compile_and_execute".to_owned(),
@@ -949,6 +953,19 @@ pub(crate) struct WasmWorkerReport {
     pub(crate) host_os: String,
     pub(crate) host_arch: String,
     pub(crate) values: Vec<u64>,
+}
+
+/// Return the last non-empty stderr line, then the last stdout line, or an exit description.
+fn process_reason(process: &ProcessOutput) -> String {
+    for text in [&process.stderr, &process.stdout] {
+        if let Some(line) = text.lines().rev().find(|line| !line.trim().is_empty()) {
+            return format!("Worker reported: {}", line.trim());
+        }
+    }
+    format!(
+        "Worker produced no output with status {status:?}",
+        status = process.status
+    )
 }
 
 fn wasm_worker(
@@ -1020,6 +1037,9 @@ fn wasm_worker(
                 note = format!("Decode the Wasm worker result: {error}");
             }
         }
+    } else if note.is_empty() {
+        // A worker failure without a reason reads as an unknown defect.
+        note = process_reason(&process);
     }
     Observation {
         backend,
