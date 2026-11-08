@@ -34,7 +34,7 @@ Start with a reader path, then use the topic references for exact prerequisites 
 | [Formal verification](formal-verification.md) | Kani, AArch64 artifact proofs, Terrane, statement audits, and static RISC-V proofs |
 | [External proof workflows](proof-workflows.md) | Verus, Vermilion, translation, provenance, mutant matrices, proof repair, and the fixed corpus |
 | [Architecture](architecture.md) | Case semantics, source map, process boundaries, evidence identity, and limits |
-| [Development](development.md) | Checks, CI scope, change requirements, and external inputs |
+| [Development](development.md) | Checks, pinned lane tools, CI scope, change requirements, and external inputs |
 | [Handoff and releases](releasing.md) | Native package checks, source and binary delivery, identities, archives, license requirements, and distribution limits |
 
 ## Choose the correct evidence
