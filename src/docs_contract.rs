@@ -572,6 +572,34 @@ mod tests {
     }
 
     /// Return the CLI reference text.
+    /// The source map must name every root module.
+    #[test]
+    fn the_source_map_names_every_module() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/architecture.md"),
+        )
+        .expect("The architecture guide reads");
+        let mut missing = Vec::new();
+        let modules = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        for entry in std::fs::read_dir(&modules).expect("The source directory reads") {
+            let path = entry.expect("A directory entry").path();
+            let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            if !name.ends_with(".rs") {
+                continue;
+            }
+            if !text.contains(name) {
+                missing.push(name.to_owned());
+            }
+        }
+        missing.sort();
+        assert!(
+            missing.is_empty(),
+            "The source map omits modules: {missing:?}"
+        );
+    }
+
     /// The formal guide says an absent proof closure reports `unavailable`.
     #[test]
     fn an_absent_proof_closure_reports_unavailable() {

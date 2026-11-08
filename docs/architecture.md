@@ -148,7 +148,9 @@ It does not claim a javac O0/O2 optimization comparison.
 | [`src/lab.rs`](../src/lab.rs) | Campaigns, observations, bundles, and replay |
 | [`src/rust_backend.rs`](../src/rust_backend.rs), [`src/codegen.rs`](../src/codegen.rs) | Rust compiler, daemon, and codegen integration |
 | [`src/source_backend.rs`](../src/source_backend.rs) | Shared external commands, strict output parsing, and C-family compiler selections. |
-| Language emitter modules under [`src/`](../src/) | Bend, Rocq, F*, Zig, Go, Java, OCaml, Haskell, JavaScript, Swift, and Kotlin source. |
+| [`src/bend.rs`](../src/bend.rs), [`src/rocq.rs`](../src/rocq.rs), [`src/fstar.rs`](../src/fstar.rs), [`src/zig.rs`](../src/zig.rs), [`src/go.rs`](../src/go.rs), [`src/java.rs`](../src/java.rs), [`src/ocaml.rs`](../src/ocaml.rs), [`src/haskell.rs`](../src/haskell.rs), [`src/javascript.rs`](../src/javascript.rs), [`src/swift.rs`](../src/swift.rs), [`src/kotlin.rs`](../src/kotlin.rs), [`src/verilog.rs`](../src/verilog.rs), [`src/datalog.rs`](../src/datalog.rs), [`src/prolog.rs`](../src/prolog.rs), [`src/chicken.rs`](../src/chicken.rs), [`src/lean.rs`](../src/lean.rs) | Language emitter source. |
+| [`src/lib.rs`](../src/lib.rs) | Shared library root. |
+| [`src/native_candidate.rs`](../src/native_candidate.rs) | External assembly evaluation and inspection modules. |
 | [`src/lab/extraction.rs`](../src/lab/extraction.rs) | Frontend checks, extraction artifacts, and native comparisons. |
 | [`src/process.rs`](../src/process.rs), [`src/storage.rs`](../src/storage.rs) | Process deadlines, output capture, and storage guards |
 | [`src/coverage.rs`](../src/coverage.rs), [`src/guided.rs`](../src/guided.rs) | Fixed coverage and guided selection |
