@@ -108,6 +108,8 @@ Read the note and phase with the outcome.
 | `interpret` | The Wasm interpreter ran the module |
 | `artifact` | The compiler exited without an eligible artifact |
 | `launch` | A process did not start. An absent tool gives `unavailable`, otherwise `harness_error` |
+
+A Rust observation reports phase `execute` and keeps its build record under `rust_run`.
 A failed Clif or Wasm worker names its last output line or its status in the note.
 Inspect process status, exit code, stdout, stderr, elapsed time, and compiler records when present.
 An ordinary Cargo success does not establish daemon execution.
