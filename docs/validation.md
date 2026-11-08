@@ -721,7 +721,6 @@ Verus capture uses `--no-verify` and reads one VIR stage:
 ```
 
 Supply your own Verus `probe.rs`.
-Stages are `vir`, `simple`, `poly`, and `sst`.
 An absent stage returns `unverified`.
 `--vstd` retains the standard library.
 Otherwise, capture adds `--no-vstd`.
