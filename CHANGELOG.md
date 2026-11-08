@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Copy build inputs through one helper, so a new `include_str!` asset reaches every fixture.
 - Make the two instrumented-build cache tests compile again: their fixture lacked the `include_str!` assets.
 - Make `self-test` compile its probe again: the snapshot lacked every `include_str!` asset.
 - Skip debug info in probe builds, so the default storage limit admits the crate.
