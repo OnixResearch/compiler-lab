@@ -215,6 +215,7 @@ Proof-only repair is the default.
 Before ExVerus starts, the checker freezes contracts, specification definitions, original assertions, and caller harnesses.
 Lynette compares executable code.
 `--allow-implementation-repair` allows executable changes only with a frozen harness.
+This option belongs to the ExVerus program, not to `compiler-lab validate`.
 Contracts, specification definitions, and original assertions must remain unchanged.
 
 Assertion checks preserve scope and previous statements and use the original harness.
