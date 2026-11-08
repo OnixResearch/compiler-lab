@@ -572,6 +572,32 @@ mod tests {
     }
 
     /// Return the CLI reference text.
+    /// Compiletest-only options need the compiletest mode.
+    #[test]
+    fn compiletest_options_need_the_compiletest_mode() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let root = tempfile::tempdir().expect("A temporary directory");
+        for option in ["--python", "--llvm-config", "--llvm-filecheck"] {
+            let status = std::process::Command::new(&binary)
+                .args([
+                    "validate",
+                    "conformance",
+                    option,
+                    "/definitely/absent",
+                    "--out",
+                ])
+                .arg(root.path().join("out"))
+                .status()
+                .expect("The check runs");
+            assert_eq!(
+                status.code(),
+                Some(2),
+                "{option} must be an invalid argument"
+            );
+        }
+    }
+
     /// A tactic supplement cannot stand alone, and it must name a real file.
     #[test]
     fn the_tactic_supplement_needs_a_proofs_root() {

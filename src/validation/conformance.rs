@@ -1441,7 +1441,7 @@ mod tests {
             rust_revision: Some("0000000000000000000000000000000000000000".into()),
             suite_filter: vec![PathBuf::from("tests/ui/example.rs")],
             exclude: Vec::new(),
-            python: PathBuf::from("python3"),
+            python: None,
             llvm_filecheck: None,
             llvm_config: None,
             daemon: DaemonSelection::RaJit,
