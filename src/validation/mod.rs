@@ -874,6 +874,18 @@ mod tests {
     }
 
     #[test]
+    fn hash_file_matches_the_published_blake3() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("fixture.txt");
+        std::fs::write(&path, "compiler-lab\n").unwrap();
+        assert_eq!(
+            hash_file(&path).unwrap(),
+            "8b7746e57dbc8bfa3918742e8fead7b630684e1e46210c0fff293bd22df42ff7",
+            "The BLAKE3 digest of the fixture"
+        );
+    }
+
+    #[test]
     fn a_recorded_command_archive_is_readable() {
         let directory = tempfile::tempdir().unwrap();
         let mut session = session(directory.path(), 1024 * 1024);
