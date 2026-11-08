@@ -648,10 +648,24 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         max_evaluations != 0,
         "The evaluation limit must be positive"
     );
-    let case_bytes = fs::read(bundle.join("case.json")).context("Read the saved case")?;
-    let config_bytes =
-        fs::read(bundle.join("config.json")).context("Read the saved configuration")?;
-    let report_bytes = fs::read(bundle.join("report.json")).context("Read the saved report")?;
+    let case_bytes = fs::read(bundle.join("case.json")).with_context(|| {
+        format!(
+            "The reduction bundle needs case.json at {}",
+            bundle.join("case.json").display()
+        )
+    })?;
+    let config_bytes = fs::read(bundle.join("config.json")).with_context(|| {
+        format!(
+            "The reduction bundle needs config.json at {}",
+            bundle.join("config.json").display()
+        )
+    })?;
+    let report_bytes = fs::read(bundle.join("report.json")).with_context(|| {
+        format!(
+            "The reduction bundle needs report.json at {}",
+            bundle.join("report.json").display()
+        )
+    })?;
     let case: Case = serde_json::from_slice(&case_bytes).context("Read the case schema")?;
     let config: RunConfig =
         serde_json::from_slice(&config_bytes).context("Read the configuration schema")?;

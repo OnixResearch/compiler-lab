@@ -492,6 +492,7 @@ Preserve the complete campaign output when reproduction needs workspace snapshot
 ## Reduce a failed case
 
 Select an actual bundle from your campaign's `failures/` directory.
+The reduction bundle needs `case.json`, `config.json`, and `report.json`. The error names an absent file.
 For a failure at case zero with seed one:
 
 ```sh
