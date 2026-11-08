@@ -184,23 +184,20 @@ fn snapshot_directory(root: &Path, directory: &Path, destination: &Path, out: &P
         let file_type = entry.file_type()?;
         let relative = path.strip_prefix(root)?;
         let target = destination.join(relative);
+        ensure!(
+            !file_type.is_symlink(),
+            "Source links are not supported: {}",
+            path.display()
+        );
         if file_type.is_dir() {
             snapshot_directory(root, &path, destination, out)?;
-        } else if path.extension().is_some_and(|extension| extension == "rs") {
-            ensure!(
-                !file_type.is_symlink(),
-                "Source links are not supported: {}",
-                path.display()
-            );
+        } else {
+            // The crate reads JSON, ML, Nix, and Python assets through include_str! and
+            // include_bytes!, so a probe needs every regular file and not only Rust source.
             if let Some(parent) = target.parent() {
                 fs::create_dir_all(parent)?;
             }
             fs::copy(&path, &target).with_context(|| format!("Copy source {}", path.display()))?;
-        } else if file_type.is_symlink() && fs::metadata(&path)?.is_dir() {
-            anyhow::bail!(
-                "Source directory links are not supported: {}",
-                path.display()
-            );
         }
     }
     Ok(())
@@ -216,7 +213,24 @@ fn snapshot(manifest: &Path, destination: &Path, out: &Path) -> Result<()> {
         fs::copy(root.join(name), destination.join(name))
             .with_context(|| format!("Copy {name}"))?;
     }
-    snapshot_directory(root, &root.join("src"), destination, out)
+    snapshot_directory(root, &root.join("src"), destination, out)?;
+    // The crate also reads fixtures under tests and six files under nix.
+    snapshot_directory(root, &root.join("tests"), destination, out)?;
+    fs::create_dir_all(destination.join("nix"))?;
+    for name in [
+        "setup-riscv-proof.py",
+        "wasm-proof.nix",
+        "riscv-proof-current",
+    ] {
+        let path = root.join("nix").join(name);
+        if path.is_dir() {
+            snapshot_directory(root, &path, destination, out)?;
+        } else {
+            fs::copy(&path, destination.join("nix").join(name))
+                .with_context(|| format!("Copy nix/{name}"))?;
+        }
+    }
+    Ok(())
 }
 
 fn error_outcome(error: &anyhow::Error) -> Outcome {
