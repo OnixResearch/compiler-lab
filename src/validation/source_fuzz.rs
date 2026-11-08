@@ -33,7 +33,7 @@ pub enum Action {
         /// A schema-1 JSON manifest. The default selects the built-in corpus.
         #[arg(long)]
         manifest: Option<PathBuf>,
-        #[arg(long, default_value = "1.99.0")]
+        #[arg(long, default_value = crate::PINNED_RUST)]
         reference_toolchain: String,
         #[arg(long, default_value_t = 100)]
         trials: u32,

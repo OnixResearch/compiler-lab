@@ -167,7 +167,7 @@ pub fn execute(check: Checks) -> Result<bool> {
 pub struct CommonOptions {
     #[arg(long)]
     pub out: PathBuf,
-    #[arg(long, default_value = "1.99.0")]
+    #[arg(long, default_value = crate::PINNED_RUST)]
     pub toolchain: String,
     #[arg(long, default_value_t = 30000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
     pub timeout_ms: u64,

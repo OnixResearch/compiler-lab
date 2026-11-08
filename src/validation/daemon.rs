@@ -91,7 +91,7 @@ impl IsolatedDaemon {
                 .version
                 .lines()
                 .any(|line| line.starts_with(&format!("rustc {} ", crate::PINNED_RUST))),
-            "Daemon protocol needs Rust 1.99.0"
+            "Daemon protocol needs the pinned Rust release"
         );
         let mut command = Command::new(&toolchain.cargo);
         command.env_clear();
