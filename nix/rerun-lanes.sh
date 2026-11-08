@@ -17,9 +17,8 @@ BINARY="$ROOT/target/debug/compiler-lab"
 if [ ! -f "$STATE/manifest.json" ]; then
     python3 "$ROOT/nix/setup-lane-tools.py"
 fi
-if [ ! -x "$BINARY" ]; then
-    cargo build --locked --manifest-path "$ROOT/Cargo.toml"
-fi
+# Always build, so a rerun never measures the binary from before an edit.
+cargo build --locked --manifest-path "$ROOT/Cargo.toml"
 
 PINNED_PATH=""
 for link in "$STATE"/*/; do

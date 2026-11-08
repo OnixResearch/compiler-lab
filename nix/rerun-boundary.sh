@@ -30,4 +30,6 @@ for tool in swiftc kotlinc java javac zig go ocamlopt coqc fstar.exe ghc node gc
     esac
 done
 
+# Always build, so a rerun never measures the binary from before an edit.
+cargo build --locked --manifest-path "$ROOT/Cargo.toml"
 cargo test --locked --test source_languages -- --ignored "$@"
