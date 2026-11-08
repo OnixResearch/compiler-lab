@@ -225,6 +225,7 @@ See [compiler validation](validation.md), [build systems](build-systems.md), and
 | Daemon result is `unverified` | Inspect backend markers and command archives. An ordinary Cargo build does not prove daemon execution. |
 | A cold compiler build exceeds its deadline | Increase `--timeout-ms` within the command's accepted range. |
 | A Rust build fails while linking with lane-tool arguments | Remove lane tool directories from `PATH`. Start the development shell again. |
+| Darwin reports `install_name_tool` not found | Check `xcrun -f install_name_tool`. Point `DEVELOPER_DIR` at a tool set that has the tool. |
 | A storage limit stops the command | Inspect the report and [storage limits](workflows.md#control-run-storage). Preserve the original evidence. |
 | An optional check is `unsupported` | Inspect its platform and proof limits. Do not treat the result as a pass. |
 
