@@ -628,6 +628,40 @@ mod tests {
         );
     }
 
+    /// A lane without C or C++ rejects the compiler matrix.
+    #[test]
+    fn a_matrix_needs_a_c_lane() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The CLI guide reads");
+        assert!(
+            text.contains("A lane without C or C++ rejects the option"),
+            "The guide keeps the matrix lane rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let output = std::process::Command::new(&binary)
+            .args([
+                "run",
+                "--lane",
+                "go",
+                "--compiler-matrix",
+                "--cases",
+                "1",
+                "--out",
+            ])
+            .arg(root.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(2), "The lane rejects the option");
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("needs a C or C++ lane"),
+            "The error names the rule"
+        );
+    }
+
     /// The lane table names the Bend candidates.
     #[test]
     fn the_bend_lane_holds_its_documented_candidates() {
