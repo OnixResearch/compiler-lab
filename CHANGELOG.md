@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the dataset report kind and schema.
 - Name the kind that an ordinary native run report carries.
 - Say which drivers the compiler matrix adds to the C and C++ lanes.
 - Name the note that an `unverified` observation carries.

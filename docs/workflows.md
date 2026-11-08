@@ -627,6 +627,7 @@ Use [benchmark baseline comparisons](benchmarking.md#compare-a-baseline) for per
 
 ## Dataset export and native candidates
 
+`dataset` writes `report.json` with kind `teacher_corpus` and schema 1.
 `dataset` writes canonical programs, teacher artifacts, public feedback inputs, private scored inputs, and deterministic structural splits.
 Semantic identities include the ordered operations and exact constants.
 Cases with the same structure stay in one split.
