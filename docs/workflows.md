@@ -505,7 +505,7 @@ It removes input rows and step chunks, then simplifies constants, branches, and 
 Each accepted change must preserve the backend, phase, failure type, and valid reference results.
 
 The output retains `original/`, a replay bundle, `reduction.json`, and `work/` scratch directories.
-The report records evaluations, accepted changes, diagnostics, and final reproduction.
+The report records `evaluations`, `accepted_reductions`, `attempts`, and `final_evaluation`.
 The evaluation limit includes reproduction checks.
 A limit of one only rechecks the original case.
 A complete search establishes a local minimum for the listed transformations, not a global minimum.
