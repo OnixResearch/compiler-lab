@@ -151,6 +151,7 @@ The `daemons` array in `config.json` records selected Rust candidates such as `r
 Replay reads it, so a candidate survives the bundle.
 
 `generate` creates inputs and configuration without execution.
+A generated bundle has no `tools.json` or `report.json`. Replay writes both.
 Its bundles select the CLIF lane and contain no execution report.
 Failure bundles preserve the configuration that produced the observation.
 
