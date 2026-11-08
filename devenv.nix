@@ -26,6 +26,7 @@ in
       nixfmt --check flake.nix devenv.nix nix/*.nix
       cargo clippy --locked --all-targets -- -D warnings
       cargo test --locked
+      python3 nix/check-docs.py
     '';
   };
 

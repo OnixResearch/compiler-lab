@@ -400,7 +400,7 @@ Scalar fixtures reside in [operations](../src/validation/assembly_proof/operatio
 Comparison fixtures reside in [conditions](../src/validation/assembly_proof/conditions/).
 The [workflow](../.github/workflows/assembly-proof.yml) covers ten scalar operations, three branch conditions, signed boundary inputs, and limit-one loops across three modes.
 
-The selected-model [matrix index](../runs/issue51-route-a-matrix-20261106/index.json) completes all 42 fixture and mode slots.
+The selected-model matrix index named `issue51-route-a-matrix-20261106` completes all 42 fixture and mode slots.
 Each slot binds one capsule identity, two fresh kernel runs, and 32 rejected controls.
 The index records 84 kernel runs and 1344 rejected controls.
 The arithmetic and branch agents kept separate indices. This index adds them unchanged.
