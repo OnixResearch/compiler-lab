@@ -999,6 +999,10 @@ pub fn run(options: Options) -> Result<bool> {
             Ok(comparison) => {
                 if !comparison.compatible {
                     report.outcome = Outcome::Unverified;
+                    report.detail = format!(
+                        "The baseline comparison is incompatible: {}",
+                        comparison.reasons.join(", ")
+                    );
                 }
                 report.comparison = Some(comparison);
             }

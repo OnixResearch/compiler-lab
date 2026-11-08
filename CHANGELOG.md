@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the incompatible baseline reasons in the report detail.
 - Test the compiler matrix lane rule.
 - Name the probe status when benchmark metadata fails.
 - Check benchmark storage before the git probes.
