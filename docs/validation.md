@@ -365,6 +365,7 @@ BLAKE3 hashes bind trace, command, process result, and compiled checker identity
 
 `lifecycle/checker.json` retains source snapshots and executable identity.
 Runtime traces use schema 1 with at most 256 events.
+An absent revision sequence names its path in the report.
 Invalid terminal traces cause harness errors.
 Spawn and OS errors retain their classification and an explicit incomplete trace.
 A valid trace cannot convert failure, timeout, or storage stop into success.

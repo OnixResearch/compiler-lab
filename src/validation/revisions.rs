@@ -193,12 +193,14 @@ fn campaign(
     observer: &mut observer::Report,
 ) -> Result<bool> {
     let sequence = if let Some(path) = &options.sequence {
-        let metadata = fs::symlink_metadata(path)?;
+        let metadata = fs::symlink_metadata(path)
+            .with_context(|| format!("The revision sequence is absent at {}", path.display()))?;
         ensure!(
             metadata.is_file() && !metadata.file_type().is_symlink(),
             "Sequence must be a regular file"
         );
-        let bytes = fs::read(path)?;
+        let bytes = fs::read(path)
+            .with_context(|| format!("Cannot read the revision sequence {}", path.display()))?;
         session.write(
             "source-origin.json",
             &serde_json::json!({"path": path, "blake3": blake3::hash(&bytes).to_hex().to_string()}),

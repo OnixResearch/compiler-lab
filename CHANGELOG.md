@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the path when a revision sequence is absent.
 - Add the Darwin linker tool symptom to the setup table.
 - Skip the fixnum control when the host linker tool is unusable.
 - Add the lane-tool `PATH` symptom to the setup table.
