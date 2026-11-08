@@ -16,33 +16,6 @@ fn read_values(stdout: &str, expected_len: usize) -> Result<Vec<u64>> {
     compiler_lab::source_backend::parse_values(&text, expected_len)
 }
 
-fn stage(
-    backend: &str,
-    command: &mut Command,
-    directory: &Path,
-    timeout: Duration,
-) -> Result<Observation> {
-    let note = format!("Command: {command:?}");
-    let observation = match run_command(command, timeout) {
-        Ok(process) => Observation {
-            backend: backend.to_owned(),
-            phase: "execute".to_owned(),
-            outcome: process_outcome(&process, false),
-            values: None,
-            note,
-            process: Some(process),
-            compile_process: None,
-            rust_run: None,
-        },
-        Err(error) => error_observation(backend, error),
-    };
-    write_json(
-        &directory.join(format!("{backend}-execute.json")),
-        &observation,
-    )?;
-    Ok(observation)
-}
-
 /// Run the Prolog lane over one case.
 pub(super) fn run(
     case: &Case,
@@ -148,7 +121,7 @@ pub(super) fn run(
     ] {
         let mut command = Command::new(program);
         command.current_dir(&directory).args(&arguments);
-        let mut observation = stage(backend, &mut command, &directory, timeout)?;
+        let mut observation = stage(backend, "execute", &mut command, &directory, timeout)?;
         if observation.outcome == Outcome::Pass {
             let stdout = observation
                 .process

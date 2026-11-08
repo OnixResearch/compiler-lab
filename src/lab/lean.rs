@@ -10,39 +10,6 @@ fn command(program: &str, directory: &Path, cc: &str) -> Command {
     command
 }
 
-fn stage(
-    backend: &str,
-    phase: &str,
-    command: &mut Command,
-    directory: &Path,
-    timeout: Duration,
-) -> Result<Observation> {
-    let note = format!("Command: {command:?}\n{}", emitter::LIMITATION);
-    let observation = match run_command(command, timeout) {
-        Ok(process) => Observation {
-            backend: backend.to_owned(),
-            phase: phase.to_owned(),
-            outcome: process_outcome(&process, phase != "execute"),
-            values: None,
-            note,
-            process: Some(process),
-            compile_process: None,
-            rust_run: None,
-        },
-        Err(error) => {
-            let mut observation = error_observation(backend, error);
-            observation.phase = phase.to_owned();
-            observation.note = format!("{note}\n{}", observation.note);
-            observation
-        }
-    };
-    write_json(
-        &directory.join(format!("{backend}-{phase}.json")),
-        &observation,
-    )?;
-    Ok(observation)
-}
-
 fn blocked(backend: &str, prerequisite: &Observation) -> Observation {
     Observation {
         backend: backend.to_owned(),
@@ -57,26 +24,6 @@ fn blocked(backend: &str, prerequisite: &Observation) -> Observation {
         compile_process: None,
         rust_run: None,
     }
-}
-
-fn artifact(observation: &mut Observation, path: &Path) -> Result<bool> {
-    if observation.outcome != Outcome::Pass {
-        return Ok(false);
-    }
-    if !fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file() && metadata.len() > 0) {
-        observation.outcome = Outcome::CompilerFailure;
-        observation.phase = "artifact".to_owned();
-        observation
-            .note
-            .push_str("\nThe compiler did not produce the current artifact.");
-        return Ok(false);
-    }
-    observation.note.push_str(&format!(
-        "\nArtifact: {}\nBLAKE3: {}",
-        path.display(),
-        compiler_lab::validation::hash_file(path)?
-    ));
-    Ok(true)
 }
 
 fn compare_values(
@@ -126,6 +73,21 @@ fn parse(observation: &mut Observation, input_count: usize) {
             observation.note.push_str(&format!("\n{error:#}"));
         }
     }
+}
+
+/// Run one Lean stage and add the lane limitation to its note.
+fn lean_stage(
+    backend: &str,
+    phase: &str,
+    command: &mut Command,
+    directory: &Path,
+    timeout: Duration,
+) -> Result<Observation> {
+    let mut observation = stage(backend, phase, command, directory, timeout)?;
+    observation
+        .note
+        .insert_str(0, &format!("{}\n", emitter::LIMITATION));
+    Ok(observation)
 }
 
 /// Run a separate Lean lane with ordinary kernel, interpreter, and native stages.
@@ -188,7 +150,7 @@ pub(super) fn run(
     ] {
         let mut version = command(tool, &directory, cc);
         version.arg("--version");
-        let mut identity = stage(name, "identity", &mut version, &directory, timeout)?;
+        let mut identity = lean_stage(name, "identity", &mut version, &directory, timeout)?;
         let pinned = emitter::TOOLCHAIN
             .rsplit(':')
             .next()
@@ -220,7 +182,7 @@ pub(super) fn run(
     }
     let mut prefix_command = command(lean, &directory, cc);
     prefix_command.arg("--print-prefix");
-    let prefix = stage(
+    let prefix = lean_stage(
         "lean-prefix",
         "identity",
         &mut prefix_command,
@@ -254,7 +216,7 @@ pub(super) fn run(
         }
         let mut compile = command(lean, &directory, cc);
         compile.args(["-o", "Kernel.olean", "Kernel.lean"]);
-        let mut kernel = stage(
+        let mut kernel = lean_stage(
             "lean-kernel",
             "elaborate",
             &mut compile,
@@ -300,7 +262,8 @@ pub(super) fn run(
                     fs::write(directory.join(&filename), source)?;
                     let mut check = command(lean, &directory, cc);
                     check.arg(&filename);
-                    let diagnostic = stage("lean-kernel", &phase, &mut check, &directory, timeout)?;
+                    let diagnostic =
+                        lean_stage("lean-kernel", &phase, &mut check, &directory, timeout)?;
                     if diagnostic.outcome != Outcome::Pass {
                         let expected = expected[index * case.output_stride() + word];
                         kernel.note.push_str(&format!("\nKernel admission failed at input index {index}, word index {word} (0 is return), model expected {expected}. See lean-kernel-{phase}.json."));
@@ -324,7 +287,7 @@ pub(super) fn run(
         observations.push(kernel);
         let mut interpret = command(lean, &directory, cc);
         interpret.args(["--run", "case.lean"]);
-        let mut interpreter = stage(
+        let mut interpreter = lean_stage(
             "lean-interp",
             "execute",
             &mut interpret,
@@ -344,7 +307,7 @@ pub(super) fn run(
         invalidate_artifact(&c_file)?;
         let mut emit_c = command(lean, &directory, cc);
         emit_c.args(["-c", "case.c", "case.lean"]);
-        let mut c_stage = stage("lean-c", "compile", &mut emit_c, &directory, timeout)?;
+        let mut c_stage = lean_stage("lean-c", "compile", &mut emit_c, &directory, timeout)?;
         let c_ready = artifact(&mut c_stage, &c_file)?;
         write_json(&directory.join("c-artifact.json"), &c_stage)?;
         for optimization in [0, 2] {
@@ -375,7 +338,7 @@ pub(super) fn run(
                 .arg("case.c")
                 .arg("-o")
                 .arg(&binary);
-            let mut native = stage(&backend, "compile", &mut compile, &directory, timeout)?;
+            let mut native = lean_stage(&backend, "compile", &mut compile, &directory, timeout)?;
             if artifact(&mut native, &binary)? && executable_artifact(&binary) {
                 let compiled = native.process.take();
                 let compile_note = native.note;
@@ -386,7 +349,7 @@ pub(super) fn run(
                     &directory,
                     cc,
                 );
-                native = stage(&backend, "execute", &mut execute, &directory, timeout)?;
+                native = lean_stage(&backend, "execute", &mut execute, &directory, timeout)?;
                 native.compile_process = compiled;
                 native.note.push_str(&format!(
                     "\n{compile_note}\nC source BLAKE3: {}",
@@ -411,7 +374,7 @@ pub(super) fn run(
     if let Some(lasm) = std::env::var_os("COMPILER_LAB_LEAN_LASM") {
         let mut identity = Command::new(lasm);
         identity.current_dir(&directory).arg("--version");
-        let mut optional = stage(
+        let mut optional = lean_stage(
             "lean-lasm-wasm",
             "identity",
             &mut identity,

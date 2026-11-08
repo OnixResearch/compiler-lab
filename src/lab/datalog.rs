@@ -8,39 +8,6 @@ use super::*;
 use anyhow::bail;
 use compiler_lab::datalog as emitter;
 
-fn stage(
-    backend: &str,
-    phase: &str,
-    command: &mut Command,
-    directory: &Path,
-    timeout: Duration,
-) -> Result<Observation> {
-    let note = format!("Command: {command:?}");
-    let observation = match run_command(command, timeout) {
-        Ok(process) => Observation {
-            backend: backend.to_owned(),
-            phase: phase.to_owned(),
-            outcome: process_outcome(&process, phase != "execute"),
-            values: None,
-            note,
-            process: Some(process),
-            compile_process: None,
-            rust_run: None,
-        },
-        Err(error) => {
-            let mut observation = error_observation(backend, error);
-            observation.phase = phase.to_owned();
-            observation.note = format!("{note}\n{}", observation.note);
-            observation
-        }
-    };
-    write_json(
-        &directory.join(format!("{backend}-{phase}.json")),
-        &observation,
-    )?;
-    Ok(observation)
-}
-
 /// Read the unordered `result` relation and order it by `Case::expected()`.
 ///
 /// Exactly one tuple must exist for every `(i, w)` key in range, and none outside it.

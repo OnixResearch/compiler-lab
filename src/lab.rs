@@ -453,6 +453,84 @@ pub(crate) struct Observation {
     pub(crate) rust_run: Option<RustRun>,
 }
 
+/// Run one process for a lane and keep its report beside the case.
+///
+/// The Verilog, Datalog, CHICKEN and Lean lanes share this stage.
+fn stage(
+    backend: &str,
+    phase: &str,
+    command: &mut Command,
+    directory: &Path,
+    timeout: Duration,
+) -> Result<Observation> {
+    let note = format!("Command: {command:?}");
+    let observation = match run_command(command, timeout) {
+        Ok(process) => Observation {
+            backend: backend.to_owned(),
+            phase: phase.to_owned(),
+            outcome: process_outcome(&process, phase != "execute"),
+            values: None,
+            note,
+            process: Some(process),
+            compile_process: None,
+            rust_run: None,
+        },
+        Err(error) => {
+            let mut observation = error_observation(backend, error);
+            observation.phase = phase.to_owned();
+            observation.note = format!("{note}\n{}", observation.note);
+            observation
+        }
+    };
+    write_json(
+        &directory.join(format!("{backend}-{phase}.json")),
+        &observation,
+    )?;
+    Ok(observation)
+}
+
+/// Reject a build that produced no current artifact, and record its hash.
+fn artifact(observation: &mut Observation, path: &Path) -> Result<bool> {
+    if observation.outcome != Outcome::Pass {
+        return Ok(false);
+    }
+    if !fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_file() && metadata.len() > 0) {
+        observation.outcome = Outcome::CompilerFailure;
+        observation.phase = "artifact".to_owned();
+        observation
+            .note
+            .push_str("\nThe compiler did not produce the current artifact.");
+        return Ok(false);
+    }
+    observation.note.push_str(&format!(
+        "\nArtifact: {}\nBLAKE3: {}",
+        path.display(),
+        compiler_lab::validation::hash_file(path)?
+    ));
+    Ok(true)
+}
+
+/// Read one unsigned decimal word from each line of a finished execution.
+fn parse(observation: &mut Observation, word_count: usize) {
+    if observation.outcome != Outcome::Pass {
+        return;
+    }
+    match parse_values(
+        &observation
+            .process
+            .as_ref()
+            .expect("successful stage has process evidence")
+            .stdout,
+        word_count,
+    ) {
+        Ok(values) => observation.values = Some(values),
+        Err(error) => {
+            observation.outcome = Outcome::InvalidOutput;
+            observation.note.push_str(&format!("\n{error:#}"));
+        }
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct CaseReport {
     pub(crate) schema: u32,
