@@ -307,6 +307,57 @@ mod tests {
         );
     }
 
+    /// The reference and the CLI must agree on the Rust backend values.
+    #[test]
+    fn documented_rust_backends_match_the_cli() {
+        let text = reference();
+        let line = text
+            .lines()
+            .find(|line| line.contains("`run --rust-backend` accepts"))
+            .expect("The reference names the Rust backends");
+        let tail = line
+            .split_once("accepts")
+            .map(|(_, tail)| tail)
+            .expect("The sentence says accepts");
+        let documented: Vec<&str> = tail
+            .split('`')
+            .filter(|value| {
+                value
+                    .chars()
+                    .all(|character| character.is_ascii_lowercase() || character == '-')
+            })
+            .filter(|value| !value.is_empty())
+            .collect();
+        assert_eq!(
+            documented.len(),
+            4,
+            "The reference must name four Rust backends, saw {documented:?}"
+        );
+        let command = crate::Cli::command();
+        let argument = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "run")
+            .and_then(|sub| {
+                sub.get_arguments()
+                    .find(|argument| argument.get_long() == Some("rust-backend"))
+            })
+            .expect("The run command exposes --rust-backend");
+        let accepted: Vec<String> = argument
+            .get_possible_values()
+            .into_iter()
+            .map(|value| value.get_name().to_owned())
+            .collect();
+        let mut missing: Vec<&&str> = documented
+            .iter()
+            .filter(|value| !accepted.iter().any(|name| name == *value))
+            .collect();
+        missing.sort();
+        assert!(
+            missing.is_empty(),
+            "The reference names absent Rust backends: {missing:?}"
+        );
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
