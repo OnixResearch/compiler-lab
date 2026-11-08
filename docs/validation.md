@@ -733,6 +733,15 @@ See [proof workflows](proof-workflows.md) for Verus setup and proof operations.
 `snapshots diff --before path --after path` compares retained snapshots by function.
 `churn --corpus path --before-charon path --after-charon path` captures one corpus through two Charon binaries.
 `churn-verus` uses `--before-verus`, `--after-verus`, and one `--vir-stage` instead.
+
+| Stage | Source form |
+| --- | --- |
+| `vir` | Plain VIR and the default |
+| `simple` | VIR before simplification |
+| `poly` | Polymorphized VIR |
+| `sst` | The SST form used by verification condition generation |
+
+A stage selects matching `.vir` files by their `-simple`, `-poly`, or `-sst` suffix.
 Place `--out` before the action.
 Supply your own corpus and pinned tools.
 Both churn modes report every unstable function and retain the first difference.

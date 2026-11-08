@@ -93,6 +93,8 @@ Provide a corpus and both frontend binaries.
   --before-charon bin/charon-old --after-charon bin/charon-new
 ```
 
+`--stage` accepts `vir`, `simple`, `poly`, or `sst` and defaults to `vir`.
+
 `records` writes `provenance.json`.
 Attribution writes `before.json`, `after.json`, `attribution.json`, and `attribution.md`.
 
