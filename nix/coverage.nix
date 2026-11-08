@@ -34,12 +34,12 @@ package.overrideAttrs (previous: {
     unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS LLVM_PROFILE_FILE
 
     cargo llvm-cov run --locked --offline --bin compiler-lab --target ${lib.escapeShellArg host} \
-      --dep-coverage cranelift-codegen --json --skip-functions \
+      --dep-coverage cranelift-codegen,cranelift-frontend --json --skip-functions \
       --output-path "$COMPILER_LAB_COVERAGE_EVIDENCE/build-coverage.json" -- --version \
       2>&1 | tee "$COMPILER_LAB_COVERAGE_EVIDENCE/build.log"
     cargo llvm-cov test --locked --offline --no-clean --json --skip-functions \
       --output-path "$COMPILER_LAB_COVERAGE_EVIDENCE/test-coverage.json" \
-      --test coverage_parity --target ${lib.escapeShellArg host} --dep-coverage cranelift-codegen \
+      --test coverage_parity --target ${lib.escapeShellArg host} --dep-coverage cranelift-codegen,cranelift-frontend \
       -- --ignored --exact coverage_parity --test-threads=1 \
       2>&1 | tee "$COMPILER_LAB_COVERAGE_EVIDENCE/test.log"
     runHook postBuild
