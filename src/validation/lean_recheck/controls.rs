@@ -3,7 +3,7 @@ use super::*;
 pub(super) const LOCK: &str = include_str!("controls.json");
 pub(super) const CONTROL_COUNT: usize = 9;
 const ADAPTER: &str = include_str!("OfficialExport.lean");
-const REPLAY_TOOLCHAIN: &str = "leanprover/lean4:v4.33.1";
+const REPLAY_TOOLCHAIN: &str = crate::lean::TOOLCHAIN;
 const RELEASES: &str = include_str!("releases.json");
 const REPLAY_COMMIT: &str = "819816b2e0a3bf405af45ae5c7af2491d8f5bee6";
 const REPLAY_EXPORTER: &str = "15f6055e299ad5b89345e533cc2192f4cc00f659";
