@@ -41,11 +41,13 @@ For individual checks inside the development shell:
 
 ```sh
 cargo fmt --all -- --check
-nixfmt --check flake.nix devenv.nix nix/*.nix
+nixfmt --check flake.nix devenv.nix nix/*.nix nix/riscv-proof-current/*.nix
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 bash nix/protocols.sh
 ```
+
+The `format` flake check is stricter: it formats every `*.nix` file under `nix/`, so a new file joins it without an edit.
 
 Use `--offline` for Cargo checks only after dependency setup.
 To format Nix source explicitly:
