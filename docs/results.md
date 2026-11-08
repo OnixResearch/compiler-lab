@@ -140,6 +140,7 @@ Do not round values before replay, comparison, or hashing.
 | `case.v`, `case.fst`, `case.lean` | Rocq, F*, and Lean source |
 | `case.bend` | Bend source |
 | `DriverRocq.ml`, `DriverFstar.ml` | Extracted OCaml drivers for the Rocq and F* lanes |
+| `Extract.v` | Rocq extraction script for the OCaml driver |
 | `config.json` | Configuration schema 1, lane, tools, compiler matrix, timeout, and Rust candidates |
 | `tools.json` | Captured external tool identities. A lane without external tools records an empty object |
 | `report.json` | Execution observations, when execution occurs |
