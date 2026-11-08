@@ -150,10 +150,13 @@ impl Export {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&private, fs::Permissions::from_mode(0o700))?;
         }
-        fs::write(
-            private.join("scored.json"),
-            serde_json::to_vec_pretty(&self.scored)?,
-        )?;
+        let scored = private.join("scored.json");
+        fs::write(&scored, serde_json::to_vec_pretty(&self.scored)?)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&scored, fs::Permissions::from_mode(0o600))?;
+        }
         Ok(())
     }
 }

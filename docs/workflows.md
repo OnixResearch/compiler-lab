@@ -680,7 +680,7 @@ The prompt, case seed, and feedback inputs cannot determine this stream.
 
 Give the external generator only the compilation prompt and `feedback.json`.
 Do not give it the export directory, `checker.json`, evaluator files, final reports, or final replay bundles.
-The evaluator directory uses owner-only permissions. This does not isolate two processes with the same account.
+The evaluator directory and `scored.json` use owner-only permissions. This does not isolate two processes with the same account.
 Use a separate account or filesystem boundary for an untrusted generator.
 
 This example uses retained assembly fixtures instead of a model:

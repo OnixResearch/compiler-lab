@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Give the private scored record owner-only permissions, as the guide describes.
 - Link the spacewasm module in the source map and test every source directory.
 - Test that the source map names every root module.
 - List the build-input, case-contract, probe, and docs-contract modules in the source map.
