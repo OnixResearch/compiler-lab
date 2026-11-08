@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Record the coverage storage stop counts in storage.json.
 - Document the self test storage stop note.
 - Test the generated bundle file set.
 - Document the generated bundle file set.

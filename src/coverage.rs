@@ -104,6 +104,7 @@ pub fn collect(
     let out = fs::canonicalize(out)?;
     let budget = StorageBudget::new(&out, limits)?;
     let target = private_build_directory(&out)?;
+    let mut stop_note = None;
     let result = (|| -> Result<bool> {
         budget.check()?;
         let raw = out.join("coverage.json");
@@ -146,6 +147,13 @@ pub fn collect(
         write_json(&out.join("command.json"), &execution)?;
         if execution.status != ProcessStatus::Success {
             eprintln!("{}", execution.stderr);
+            if execution.status == ProcessStatus::StorageLimit {
+                let usage = budget.usage()?;
+                stop_note = Some(format!(
+                    "The coverage build stopped at a storage limit: used {} bytes, maximum {} bytes, available {} bytes, minimum {} bytes",
+                    usage.used_bytes, limits.max_bytes, usage.free_bytes, limits.min_free_bytes
+                ));
+            }
             return Ok(false);
         }
         let value: Value = serde_json::from_reader(BufReader::new(File::open(&raw)?))
@@ -178,7 +186,8 @@ pub fn collect(
                 .as_ref()
                 .err()
                 .map(|error| format!("{error:#}"))
-                .or_else(|| result.as_ref().err().map(|error| format!("{error:#}"))),
+                .or_else(|| result.as_ref().err().map(|error| format!("{error:#}")))
+                .or(stop_note.clone()),
         },
     )?;
     cleanup?;
