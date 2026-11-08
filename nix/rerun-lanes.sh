@@ -11,7 +11,13 @@ STATE="$ROOT/.tools/lane-tools"
 CASES="${1:-3}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="$ROOT/runs/lanes-rerun-$STAMP"
-LANES=(verilog datalog prolog chicken)
+# One entry per lane and its first seed.
+declare -A SEEDS=(
+    [verilog]=53
+    [datalog]=54
+    [prolog]=55
+    [chicken]=56
+)
 BINARY="$ROOT/target/debug/compiler-lab"
 
 if [ ! -f "$STATE/manifest.json" ]; then
@@ -39,13 +45,8 @@ for tool in iverilog vvp verilator souffle swipl scryer-prolog tpl csc csi make 
 done
 
 status=0
-for lane in "${LANES[@]}"; do
-    case "$lane" in
-        verilog) seed=53 ;;
-        datalog) seed=54 ;;
-        prolog) seed=55 ;;
-        chicken) seed=56 ;;
-    esac
+for lane in "${!SEEDS[@]}"; do
+    seed="${SEEDS[$lane]}"
     if "$BINARY" run --lane "$lane" --cases "$CASES" --size 4 --seed "$seed" \
         --timeout-ms 900000 --out "$OUT/$lane" >"$OUT/$lane.log" 2>&1; then
         printf '%s: pass\n' "$lane"
