@@ -109,8 +109,12 @@ fn campaign(
             == options.adapter.len(),
         "Adapter selections must be unique"
     );
-    let bytes = fs::read(&options.setup)
-        .context("Read setup.json. Run python3 nix/setup-build-system.py first")?;
+    let bytes = fs::read(&options.setup).with_context(|| {
+        format!(
+            "Read {}. Run python3 nix/setup-build-system.py first",
+            options.setup.display()
+        )
+    })?;
     let setup: Setup =
         serde_json::from_slice(&bytes).context("Read build-system setup schema 1")?;
     ensure!(setup.schema == 1, "Unsupported build-system setup schema");
