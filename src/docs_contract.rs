@@ -89,10 +89,81 @@ mod tests {
         );
     }
 
+    /// Each documented storage default must match every command that exposes the option.
+    #[test]
+    fn documented_storage_defaults_match_the_commands() {
+        let text = workflows();
+        let documented = documented_storage(&text);
+        // Name each row, because a silent parse failure would look like agreement.
+        for flag in ["--max-storage-mib", "--min-free-mib"] {
+            assert!(
+                documented.contains_key(flag),
+                "The storage table must list {flag}"
+            );
+        }
+        let command = crate::Cli::command();
+        let mut compared = 0;
+        let mut mismatches = Vec::new();
+        for (flag, value) in documented {
+            for sub in command.get_subcommands() {
+                let Some(argument) = sub
+                    .get_arguments()
+                    .find(|argument| argument.get_long() == Some(flag.trim_start_matches("--")))
+                else {
+                    continue;
+                };
+                let Some(actual) = argument.get_default_values().first() else {
+                    continue;
+                };
+                compared += 1;
+                if actual.to_string_lossy() != value {
+                    mismatches.push(format!(
+                        "{} {flag}: docs {value}, cli {actual:?}",
+                        sub.get_name()
+                    ));
+                }
+            }
+        }
+        assert!(
+            compared > 10,
+            "The storage options cover several commands, saw {compared}"
+        );
+        assert!(
+            mismatches.is_empty(),
+            "Documented storage defaults differ from the CLI: {mismatches:?}"
+        );
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
         std::fs::read_to_string(path).expect("The CLI reference reads")
+    }
+
+    fn workflows() -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md");
+        std::fs::read_to_string(path).expect("The workflow guide reads")
+    }
+
+    fn documented_storage(text: &str) -> BTreeMap<String, String> {
+        let mut found = BTreeMap::new();
+        for line in text.lines() {
+            let mut fields = line.split('|').map(str::trim);
+            let _ = fields.next();
+            let Some(flag) = fields.next() else { continue };
+            let Some(value) = fields.next() else { continue };
+            let flag = flag.trim_matches('`');
+            let value = value.trim_matches('`');
+            let Some(number) = value.split_whitespace().next() else {
+                continue;
+            };
+            // Only the two storage rows carry a byte count and a unit.
+            if flag.starts_with("--") && number.chars().all(|character| character.is_ascii_digit())
+            {
+                found.insert(flag.to_owned(), number.to_owned());
+            }
+        }
+        found
     }
 
     fn documented_timeouts(text: &str) -> Vec<(Vec<&'static str>, String)> {

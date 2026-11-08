@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a docs contract test for the storage defaults, which covers six commands.
 - Remove the Verus stage list that the new table repeats.
 - List the Verus VIR stages that snapshots and provenance accept.
 - Name the two cost advisor statuses and the crossover record.
