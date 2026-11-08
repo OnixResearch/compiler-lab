@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hold the pinned Rust release in one constant, and fail a test when `rust-toolchain.toml` diverges.
 - Parse every documented shell block in the docs check, so a stale command fails the build.
 - Vendor the upstream Verus expression, so `nix flake check --no-build` needs no realized store path.
 - Copy build inputs through one helper, so a new `include_str!` asset reaches every fixture.
