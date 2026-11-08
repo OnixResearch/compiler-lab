@@ -668,6 +668,8 @@ impl RustRunner {
             )
             .env("CARGO_TARGET_DIR", workspace.join("target"))
             .env("CARGO_INCREMENTAL", "0")
+            // The probe only executes the binary, so debug info would inflate the storage use.
+            .env("CARGO_PROFILE_DEV_DEBUG", "0")
             .env("CARGO_TERM_COLOR", "never");
         if matches!(backend, RustBackend::RaJit | RustBackend::Rustd) {
             command.arg(backend.name());
