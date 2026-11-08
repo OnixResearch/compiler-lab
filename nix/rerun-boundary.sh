@@ -35,4 +35,7 @@ done
 
 # Always build, so a rerun never measures the binary from before an edit.
 cargo build --locked --manifest-path "$ROOT/Cargo.toml"
+mkdir -p "$ROOT/runs"
+# Keep the resolved tool identities beside the reports that used them.
+cp "$STATE/manifest.json" "$ROOT/runs/boundary-manifest.json"
 cargo test --locked --test source_languages -- --ignored "$@"

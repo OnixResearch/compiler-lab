@@ -37,6 +37,8 @@ for link in "$STATE"/*/; do
 done
 export PATH="$PINNED_PATH:/usr/bin:/bin:/usr/sbin:/sbin"
 mkdir -p "$OUT"
+# Keep the resolved tool identities beside the reports that used them.
+cp "$STATE/manifest.json" "$OUT/manifest.json"
 
 # Every lane tool must resolve to a pinned out-link, or the run needs a dev shell.
 for tool in iverilog vvp verilator souffle swipl scryer-prolog tpl csc csi make python3; do

@@ -143,7 +143,8 @@ Then rerun every differential lane from pinned tools only:
 nix/rerun-lanes.sh 3
 ```
 
-That script builds its PATH from the out-links, so it needs no dev shell.
+That script verifies the pins, copies the manifest beside the reports, and builds its PATH from the out-links.
+It needs no dev shell.
 It runs the `verilog`, `datalog`, `prolog`, and `chicken` lanes into `runs/lanes-rerun-<stamp>`.
 Run the language boundary suite the same way:
 
