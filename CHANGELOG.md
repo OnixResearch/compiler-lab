@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Say that native target mode needs `--target` set to the host triple.
 - Reject target options that the selected mode cannot use, before the run starts.
 - Reject an absent `--fetch` or `--proofs-root` before a binary proof run, with exit 2.
 - Run the CLI unit suite in the native protocol workflow, with the two instrumented builds skipped.
