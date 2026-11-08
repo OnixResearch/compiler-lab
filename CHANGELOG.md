@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the 64 KiB trace bound on the lifecycle check.
 - List the Rocq extraction script in the replay bundle table.
 - Test the documented split between guarded and ordinary storage options.
 - State the reduction evaluation default and its accepted range.

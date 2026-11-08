@@ -572,6 +572,40 @@ mod tests {
     }
 
     /// Return the CLI reference text.
+    /// The lifecycle guide bounds an imported trace at 64 KiB.
+    #[test]
+    fn an_oversized_trace_is_rejected() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("at most 64 KiB and 128 events"),
+            "The guide keeps the trace bounds"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let trace = root.path().join("trace.json");
+        let mut bytes = String::from("{\"events\":[]}");
+        bytes.push_str(&" ".repeat(70 * 1024));
+        std::fs::write(&trace, bytes).expect("The oversized trace writes");
+        let status = std::process::Command::new(&binary)
+            .args(["validate", "lifecycle", "--trace"])
+            .arg(&trace)
+            .arg("--out")
+            .arg(root.path().join("out"))
+            .status()
+            .expect("The check runs");
+        assert_eq!(status.code(), Some(1), "An oversized trace is not a pass");
+        let report =
+            std::fs::read_to_string(root.path().join("out/report.json")).expect("The report reads");
+        assert!(
+            report.contains("The trace input exceeds 64 KiB"),
+            "The report names the size bound"
+        );
+    }
+
     /// The storage guide splits the command set in two.
     #[test]
     fn the_storage_option_split_matches_the_guide() {
