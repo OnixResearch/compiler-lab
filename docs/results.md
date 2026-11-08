@@ -125,6 +125,9 @@ Do not round values before replay, comparison, or hashing.
 | `case.ml`, `case.hs`, `case.js` | OCaml, Haskell, and JavaScript source |
 | `case.wasm` | Core WebAssembly module |
 | `case.swift`, `Case.kt` | Swift and Kotlin/JVM source |
+| `case.v`, `case.fst`, `case.lean` | Rocq, F*, and Lean source |
+| `case.bend` | Bend source |
+| `DriverRocq.ml`, `DriverFstar.ml` | Extracted OCaml drivers for the Rocq and F* lanes |
 | `config.json` | Configuration schema 1, lane, tools, compiler matrix, Rust candidates, and timeout |
 | `tools.json` | Captured external tool identities, when tools are selected |
 | `report.json` | Execution observations, when execution occurs |
