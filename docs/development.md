@@ -41,7 +41,7 @@ For individual checks inside the development shell:
 
 ```sh
 cargo fmt --all -- --check
-nixfmt --check flake.nix devenv.nix nix/*.nix nix/riscv-proof-current/*.nix
+nixfmt --check flake.nix devenv.nix $(find nix -name '*.nix' | sort)
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 bash nix/protocols.sh

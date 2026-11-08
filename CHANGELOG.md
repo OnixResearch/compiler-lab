@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Cover nested Nix packages in the local format check, not only the top glob.
 - Fail the include scan test when it sees no crate assets.
 - Fail the timeout table test when a command row goes missing.
 - Test the Wasm invocation cycle rule directly, beside the CLI rejection.
