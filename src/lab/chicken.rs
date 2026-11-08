@@ -96,11 +96,22 @@ pub(super) fn run(
     )?;
     write_json(&directory.join("case.json"), case)?;
     write_json(&directory.join("expected.json"), &expected)?;
+    // One dry run per optimization level serves both the tool record and the notes.
+    let c_compilers = [
+        (
+            "-O0",
+            c_compiler_command(&config.csc, "-O0", &directory, timeout),
+        ),
+        (
+            "-O3",
+            c_compiler_command(&config.csc, "-O3", &directory, timeout),
+        ),
+    ];
     let tools = serde_json::json!({
         "csc": compiler_lab::source_backend::tool_identity(&config.csc, &["-version"], timeout),
         "csi": compiler_lab::source_backend::tool_identity(&config.csi, &["-version"], timeout),
-        "c-compiler-O0": c_compiler_command(&config.csc, "-O0", &directory, timeout),
-        "c-compiler-O3": c_compiler_command(&config.csc, "-O3", &directory, timeout),
+        "c-compiler-O0": &c_compilers[0].1,
+        "c-compiler-O3": &c_compilers[1].1,
     });
     write_json(&directory.join("tools.json"), &tools)?;
 
@@ -137,10 +148,14 @@ pub(super) fn run(
             build.args(["-fixnum-arithmetic"]);
         }
         let mut compiled = stage(backend, "compile", &mut build, &directory, timeout)?;
-        compiled.note.push_str(&format!(
-            "\nC compiler command: {}",
-            c_compiler_command(&config.csc, optimization, &directory, timeout)
-        ));
+        let c_compiler = if optimization == "-O0" {
+            &c_compilers[0].1
+        } else {
+            &c_compilers[1].1
+        };
+        compiled
+            .note
+            .push_str(&format!("\nC compiler command: {c_compiler}"));
         let kept = directory.join(format!("{backend}-program.c"));
         if compiled.outcome == Outcome::Pass {
             match fs::symlink_metadata(&kept) {
