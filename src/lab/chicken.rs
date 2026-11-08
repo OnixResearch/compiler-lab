@@ -173,6 +173,17 @@ pub(super) fn run(
             parse(&mut compiled, word_count);
         }
         compare(&mut compiled, expected, true, case.output_stride());
+        if backend == "chicken-O3-fixnum" {
+            compiled.note.push_str(match compiled.outcome {
+                Outcome::OracleDisagreement => {
+                    "\nThis backend is the fault control, so the disagreement is its purpose."
+                }
+                Outcome::Pass => {
+                    "\nThis backend is the fault control, but it agreed with the model."
+                }
+                _ => "\nThis backend is the fault control.",
+            });
+        }
         observations.push(compiled);
     }
     Ok(observations)
