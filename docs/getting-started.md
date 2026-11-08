@@ -65,7 +65,7 @@ You can also execute the package directly:
 nix run . -- run --lane clif --cases 4
 ```
 
-Package builds vendor dependencies from the lockfile and skip the package tests.
+Package builds vendor dependencies from the lockfile and run the library tests.
 The package source excludes local tools, caches, and run artifacts.
 
 ## Build with devenv

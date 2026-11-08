@@ -39,9 +39,11 @@ rustPlatform.buildRustPackage {
     # <!-- ste-disable-next-line semicolon -->
   };
   nativeBuildInputs = [ git ];
-  # Eleven language tests need tools that the build sandbox does not carry, such as java and node.
-  # The devenv `lab:check` task and CI run `cargo test` outside the sandbox instead.
-  doCheck = false;
+  # A binary test needs compilers that the build sandbox does not carry, such as java and node.
+  # The library tests need no external tool, so the package still runs those.
+  checkPhase = ''
+    cargo test --locked --offline --lib
+  '';
 
   postPatch = ''
     substituteInPlace src/process.rs \

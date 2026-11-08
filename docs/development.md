@@ -81,9 +81,9 @@ python3 examples/consume.py smoke --lab ./target/debug/compiler-lab --out runs/c
 
 ## Check installed commands
 
-The flake checks include format checks, installed CLI checks, and coverage parity.
-The package itself skips its tests, because eleven tests need compilers that the build sandbox lacks.
-Run the tests through `devenv tasks run lab:check` or `cargo test`:
+The flake checks include format checks, installed CLI checks, coverage parity, and the library tests.
+The package runs `cargo test --lib`, because a binary test needs compilers that the build sandbox lacks.
+The binary tests run through `devenv tasks run lab:check` or `cargo test`:
 
 ```sh
 nix flake check

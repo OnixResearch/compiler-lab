@@ -6,6 +6,7 @@
 - Skip debug info in probe builds, so the default storage limit admits the crate.
 - Give the development shell a home directory and a Go build cache, so the Go lane compiles there.
 - Make the coverage parity check instrument `cranelift-frontend`, which its own assertion needs.
+- Run the library tests inside the Nix package, which needs no external compiler.
 - Pin every lane tool as a GC root, and rerun the lanes and the boundary suite from the pins.
 - Build the Nix package again: its source set lacked six files that `include_str!` needs.
 - Add the CHICKEN Scheme differential lane with `csi`, `csc -O0` and `csc -O3`, plus a `-fixnum-arithmetic` fault control.
