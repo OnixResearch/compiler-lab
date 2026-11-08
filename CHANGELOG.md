@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the process deadline that the build matrix passes on hosted stages.
 - Name the default generated-model step bound for the RISC-V proof lane.
 - Name the default step bound for the Wasm proof lane.
 - Name the default proof search limit for the assembly lane.

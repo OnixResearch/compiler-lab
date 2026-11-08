@@ -225,7 +225,7 @@ The matrix selects all seven adapters on Linux.
 Set `include_darwin` for manual runs, or `COMPILER_LAB_BUILD_SYSTEM_DARWIN=true` for verification-branch pushes.
 Darwin excludes Mantle realization.
 Unsupported Mantle hosts return `unavailable` with a non-success exit.
-Normal hosted stages use 30-minute deadlines.
+Normal hosted stages pass `--timeout-ms 1800000`, a 30-minute process deadline.
 Controlled timeout cases retain short deadlines.
 
 These procedures replace machine-specific campaign tables.
