@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Say that the documentation job needs no Nix shell.
 - Run the documentation checks on documentation changes. No workflow covered `docs/`.
 - Reject a missing or malformed case count before a lane rerun starts.
 - Assert that a failed campaign observation records its reason.
