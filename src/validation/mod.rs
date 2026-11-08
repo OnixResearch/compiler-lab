@@ -869,6 +869,7 @@ mod tests {
             limits,
             sequence: 0,
             lifecycle_checker: None,
+            archives: BTreeMap::new(),
         }
     }
 
