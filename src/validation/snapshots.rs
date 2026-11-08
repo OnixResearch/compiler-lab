@@ -993,13 +993,12 @@ fn churn(
                 ("after", after.is_err(), after_charon),
             ]
             .into_iter()
-            .filter_map(|(stage, failed, path)| {
-                failed.then(|| {
-                    format!(
-                        "The {stage} Charon binary is absent or not a file at {}",
-                        path.display()
-                    )
-                })
+            .filter(|(_, failed, _)| *failed)
+            .map(|(stage, _, path)| {
+                format!(
+                    "The {stage} Charon binary is absent or not a file at {}",
+                    path.display()
+                )
             })
             .collect::<Vec<_>>();
             session.finish(
