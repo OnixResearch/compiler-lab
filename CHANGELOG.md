@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject Wasm invocation counts that do not divide the case input pairs, as the docs promise.
 - Say which interval holds component latency in benchmark rows.
 - Name the `work/` directory that a reduction output also holds.
 - Say that `config.json` records Rust candidates in its `daemons` array.
