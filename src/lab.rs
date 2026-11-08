@@ -1962,6 +1962,20 @@ mod tests {
         let passed = report["passed_cases"].as_u64().unwrap();
         let failed = report["failed_cases"].as_u64().unwrap();
         assert_eq!(passed + failed, 1, "The outcome counts stay complete");
+        // A failed observation must carry its reason, so triage reads a cause.
+        if failed == 1 {
+            let failed_note = report["results"][0]["observations"]
+                .as_array()
+                .expect("The campaign lists observations")
+                .iter()
+                .filter(|observation| observation["outcome"] != "pass")
+                .all(|observation| {
+                    observation["note"]
+                        .as_str()
+                        .is_some_and(|note| !note.is_empty())
+                });
+            assert!(failed_note, "A failed observation records its reason");
+        }
     }
 
     #[test]
