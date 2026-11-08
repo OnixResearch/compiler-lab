@@ -35,6 +35,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  package:
+    # The sandbox build proves the fileset and the library tests, which a dev shell does not.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build the package with its library tests
+        run: nix build .#packages.default --no-link --print-out-paths
+
   protocols:
     strategy:
       fail-fast: false
