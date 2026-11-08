@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reword the MIR input message to name the path.
 - Document the unavailable cg-gcc prerequisite outcome.
 - Document the unavailable verdicts outcome for an absent root.
 - Name the path when an explicit frontend binary is absent.

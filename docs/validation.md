@@ -148,6 +148,7 @@ MIR emission and validation always use the rustc frontend.
 
 `--debug-toolchain` repeats checks with a linked debug-assertion compiler.
 It also needs a build record through `--debug-provenance`.
+An absent record reports `unavailable`. The detail names the path.
 
 `matrix` retains independent check reports and a shared summary in backend-specific directories.
 The default backend is rustc.

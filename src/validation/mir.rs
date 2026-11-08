@@ -361,7 +361,8 @@ fn input_file(path: &Path) -> Result<fs::File> {
         "Input paths must not contain parent components"
     );
     let absolute = std::path::absolute(path)?;
-    let file = open_input(&absolute).with_context(|| format!("Open input {}", path.display()))?;
+    let file = open_input(&absolute)
+        .with_context(|| format!("Cannot open the MIR input {}", path.display()))?;
     ensure!(file.metadata()?.is_file(), "Input must be a regular file");
     Ok(file)
 }
