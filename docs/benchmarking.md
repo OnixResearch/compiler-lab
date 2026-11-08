@@ -149,6 +149,7 @@ This result does not establish a production crossover or a speed increase.
 | --- | --- |
 | `cold` | New worker, tool setup, and private target directory for each sample |
 | `warm` | One worker and prepared state across warm-up and measured samples |
+| `not_applicable` | Component rows such as generation and emission, which take no worker cache |
 
 Both scenarios run by default.
 Use `--cache cold` or `--cache warm` to select one.
