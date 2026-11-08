@@ -520,6 +520,12 @@ fn validate_options(options: &Options) -> Result<()> {
             "Emulator mode needs one runner argument equal to {{binary}}"
         );
     }
+    if options.mode == Mode::Ssh {
+        ensure!(
+            options.isolated_endpoint && options.endpoint.as_deref().is_some_and(valid_endpoint),
+            "SSH mode needs --isolated-endpoint and a safe --endpoint host name"
+        );
+    }
     if options.mode != Mode::Ssh {
         ensure!(
             options.endpoint.is_none() && !options.isolated_endpoint,
@@ -582,16 +588,6 @@ fn prepare_runner(options: &Options, _session: &mut Session, report: &mut Report
             report.runner = Some(FileIdentity::read(&executable(runner)?)?);
         }
         Mode::Ssh => {
-            if !options.isolated_endpoint
-                || !options.endpoint.as_deref().is_some_and(valid_endpoint)
-            {
-                report.observe(
-                    "runner",
-                    Outcome::Unsupported,
-                    "SSH requires an isolated endpoint with a safe host name",
-                );
-                return Ok(false);
-            }
             // SSH and SCP retain their native argument vectors.
             for args in [&options.ssh_arg, &options.scp_arg] {
                 if args.iter().any(|arg| arg.contains('\0')) {

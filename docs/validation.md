@@ -690,6 +690,7 @@ Each `--runner-arg` supplies one argument.
 Emulator mode needs exactly one argument equal to `{binary}`.
 A missing or repeated `{binary}` argument is an invalid argument with exit `2`.
 SSH mode rejects shared endpoints.
+An absent or unsafe endpoint is an invalid argument with exit `2`.
 
 `--ssh`, `--scp`, `--ssh-arg`, and `--scp-arg` select transport tools and arguments.
 Do not supply a remote command through `--ssh-arg`.
