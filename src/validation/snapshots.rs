@@ -1056,11 +1056,19 @@ fn churn_verus(
     let (before_binary, after_binary) = match binaries {
         [Ok(before), Ok(after)] => (before, after),
         [before, after] => {
-            let errors = [before.err(), after.err()]
-                .into_iter()
-                .flatten()
-                .map(|error| format!("{error:#}"))
-                .collect::<Vec<_>>();
+            let errors = [
+                ("before", before.is_err(), before_verus),
+                ("after", after.is_err(), after_verus),
+            ]
+            .into_iter()
+            .filter(|(_, failed, _)| *failed)
+            .map(|(stage, _, path)| {
+                format!(
+                    "The {stage} Verus binary is absent or not a file at {}",
+                    path.display()
+                )
+            })
+            .collect::<Vec<_>>();
             session.finish(
                 &serde_json::json!({
                     "schema": SCHEMA,
