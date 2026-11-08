@@ -976,6 +976,7 @@ pub fn run(options: Options) -> Result<bool> {
         "warm_cache": "One worker retains prepared state. Rust retains Cargo targets. C, Swift, and Kotlin recompile. Kotlin uses a fresh interpreter-only JVM. Wasm retains its engine. CLIF recompiles.",
     });
     let mut session = options.common.session()?;
+    session.check_storage()?;
     session.write("request.json", &configuration)?;
     let mut report = metadata(&mut session, configuration, &options)?;
     let result = campaign(&options, &codegen, &mut session, &mut report);

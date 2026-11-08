@@ -582,6 +582,7 @@ Example bounded campaign:
 ```
 
 A storage stop reports the used bytes, the maximum, and the free space.
+`benchmark` checks storage before its git probes, so a stop keeps the counts.
 On `self-test`, each stopped result keeps those counts in its `note`.
 The maximum counts file lengths, not allocated disk blocks.
 Symbolic links do not add bytes from their targets.
