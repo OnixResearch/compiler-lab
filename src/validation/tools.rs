@@ -112,7 +112,12 @@ pub fn run(options: Options) -> Result<bool> {
 
 pub(crate) fn locate(explicit: Option<&Path>, name: &str) -> Result<PathBuf> {
     if let Some(path) = explicit {
-        ensure!(path.is_file(), "The {} binary does not exist", name);
+        ensure!(
+            path.is_file(),
+            "The {} binary does not exist at {}",
+            name,
+            path.display()
+        );
         return Ok(path.to_path_buf());
     }
     let path = env::var_os("PATH").context("PATH is empty")?;

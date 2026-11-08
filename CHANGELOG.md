@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the path when an explicit frontend binary is absent.
 - Document the scored learner file mode.
 - Name the path when a translation case file is unreadable.
 - Name the path when a dataset case file is unreadable.
