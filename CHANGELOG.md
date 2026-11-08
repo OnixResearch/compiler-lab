@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- List the Verus VIR stages that snapshots and provenance accept.
 - Name the two cost advisor statuses and the crossover record.
 - Show how to lint a workflow edit with actionlint, and record that both workflows pass.
 - Stop a changelog-only edit from starting the documentation job.
