@@ -35,6 +35,9 @@ pub mod zig;
 /// The Rust release that every lane and protocol pins.
 pub const PINNED_RUST: &str = "1.99.0";
 
+/// The dated nightly that MIR, internal assertions, and Miri need.
+pub const PINNED_NIGHTLY: &str = "nightly-2026-10-19";
+
 #[cfg(test)]
 mod pinned_rust_tests {
     /// The toolchain file selects the release that the lanes pin in code.

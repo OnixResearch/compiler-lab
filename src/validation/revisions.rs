@@ -973,7 +973,7 @@ pub fn builtin_sequence() -> Sequence {
 
 fn internal_assertions(session: &mut Session, name: &str) -> Result<bool> {
     ensure!(
-        name.starts_with("nightly-") && name.len() == "nightly-2026-10-19".len(),
+        name == crate::PINNED_NIGHTLY,
         "Internal assertions need an exact dated nightly"
     );
     let toolchain = Toolchain::resolve(session, name)?;

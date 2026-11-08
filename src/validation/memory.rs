@@ -36,7 +36,7 @@ pub struct Options {
     #[arg(long, value_enum, default_value = "miri")]
     pub detector: DetectorMode,
     /// Select an installed, date-pinned nightly toolchain.
-    #[arg(long, default_value = "nightly-2026-10-19")]
+    #[arg(long, default_value = crate::PINNED_NIGHTLY)]
     pub detector_toolchain: String,
     /// Use a prepared Miri sysroot without changes to its contents.
     #[arg(long)]
