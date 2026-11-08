@@ -204,6 +204,7 @@ nix develop --command ./target/release/compiler-lab benchmark \
 The comparison reports percentage changes in median total latency for matching workloads.
 A positive change means greater latency.
 Incompatible host, profile, or measurement settings prevent numeric comparison.
+Such a comparison stops with exit `1` and names the differing setting.
 New, missing, failed, and changed workloads remain explicit.
 
 ## CI and measurement limits

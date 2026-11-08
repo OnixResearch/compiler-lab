@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- State the exit code for an incompatible benchmark baseline.
 - Test the file hash against a published BLAKE3 digest.
 - Test that a recorded command archive is readable by its label.
 - Record statement-audit evidence paths from the command archive that the session wrote.
