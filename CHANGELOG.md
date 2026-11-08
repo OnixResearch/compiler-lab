@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the guided replay report path in its error.
 - Name the missing bundle files when reduction cannot start.
 - Name the missing bundle files when replay cannot start.
 - Document the daemon mode O2 and unwind limit.

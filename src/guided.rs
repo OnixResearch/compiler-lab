@@ -287,8 +287,12 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             let report_started = Instant::now();
             lab::write_json(&trial.join("execution.json"), &execution)?;
             let result = (|| -> Result<lab::CaseReport> {
-                let bytes = fs::read(result_path.join("report.json"))
-                    .context("Read the case replay report")?;
+                let bytes = fs::read(result_path.join("report.json")).with_context(|| {
+                    format!(
+                        "The guided replay needs report.json at {}",
+                        result_path.join("report.json").display()
+                    )
+                })?;
                 serde_json::from_slice(&bytes).context("Decode the case replay report")
             })();
             let (result, report_error) = match result {
