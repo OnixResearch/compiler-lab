@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Say which drivers the compiler matrix adds to the C and C++ lanes.
 - Name the note that an `unverified` observation carries.
 - Consolidate the four numeric bound tests into one table with a shared parse helper.
 - Test the documented case-count bounds where the count stays affordable.
