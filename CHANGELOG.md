@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Correct the self-test backend sentence, because the option repeats.
 - Document `--manifest-path`, the guided cache limits, and `self-test --rust-backend` in the CLI reference.
 - Test that every `run` option appears in the CLI reference.
 - Test the documented CHICKEN fixnum fault control, which must disagree with the model.
