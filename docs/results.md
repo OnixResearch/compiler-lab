@@ -99,6 +99,15 @@ Preserve input order because it binds numeric results to input pairs.
 The expected vector is not another candidate compiler.
 
 Read the note and phase with the outcome.
+
+| Phase | Meaning |
+| --- | --- |
+| `compile` | The compiler program ran |
+| `compile_and_execute` | One worker compiled and ran the case |
+| `execute` | A compiled program ran |
+| `interpret` | The Wasm interpreter ran the module |
+| `artifact` | Artifact checks ran without execution |
+| `launch` | The harness could not start the program cleanly |
 A failed Clif or Wasm worker names its last output line or its status in the note.
 Inspect process status, exit code, stdout, stderr, elapsed time, and compiler records when present.
 An ordinary Cargo success does not establish daemon execution.
