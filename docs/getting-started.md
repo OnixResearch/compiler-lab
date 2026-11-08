@@ -224,6 +224,7 @@ See [compiler validation](validation.md), [build systems](build-systems.md), and
 | Compiler result is `unavailable` | Install the requested tool and verify its selected path and toolchain. |
 | Daemon result is `unverified` | Inspect backend markers and command archives. An ordinary Cargo build does not prove daemon execution. |
 | A cold compiler build exceeds its deadline | Increase `--timeout-ms` within the command's accepted range. |
+| A Rust build fails while linking with lane-tool arguments | Remove lane tool directories from `PATH`. Start the development shell again. |
 | A storage limit stops the command | Inspect the report and [storage limits](workflows.md#control-run-storage). Preserve the original evidence. |
 | An optional check is `unsupported` | Inspect its platform and proof limits. Do not treat the result as a pass. |
 
