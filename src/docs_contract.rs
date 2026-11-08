@@ -283,6 +283,30 @@ mod tests {
         );
     }
 
+    /// Every flag in the reference must exist somewhere in the command tree.
+    #[test]
+    fn documented_flags_exist_in_the_command_tree() {
+        let text = reference();
+        let documented = documented_flags(&text);
+        assert!(
+            documented.len() > 30,
+            "The reference names many flags, saw {documented:?}"
+        );
+        let mut known = std::collections::BTreeSet::new();
+        collect_flags(&crate::Cli::command(), &mut known);
+        // Clap generates `--help` without an argument entry, so accept it directly.
+        known.insert("--help".to_owned());
+        // Nested options such as `--trials` belong to an action, so the tree supplies them.
+        let missing: Vec<&String> = documented
+            .iter()
+            .filter(|flag| !known.contains(*flag))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "The reference names absent flags: {missing:?}"
+        );
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
@@ -297,6 +321,33 @@ mod tests {
     fn workflows() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md");
         std::fs::read_to_string(path).expect("The workflow guide reads")
+    }
+
+    fn collect_flags(command: &clap::Command, found: &mut std::collections::BTreeSet<String>) {
+        for argument in command.get_arguments() {
+            if let Some(long) = argument.get_long() {
+                found.insert(format!("--{long}"));
+            }
+        }
+        for sub in command.get_subcommands() {
+            collect_flags(sub, found);
+        }
+    }
+
+    fn documented_flags(text: &str) -> std::collections::BTreeSet<String> {
+        let mut found = std::collections::BTreeSet::new();
+        for chunk in text.split('`') {
+            let Some(flag) = chunk.strip_prefix("--") else {
+                continue;
+            };
+            if flag
+                .chars()
+                .all(|character| character.is_ascii_lowercase() || character == '-')
+            {
+                found.insert(format!("--{flag}"));
+            }
+        }
+        found
     }
 
     fn documented_lanes(text: &str) -> std::collections::BTreeSet<String> {
