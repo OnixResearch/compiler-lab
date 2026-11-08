@@ -107,6 +107,7 @@ It is an environment-failure test, not evidence of a compiler defect.
 | `chicken` | One CHICKEN Scheme program through `csi`, `csc -O0`, and `csc -O3`, with a fixnum fault control |
 <!-- ste-enable paragraph-length sentence-length -->
 
+`both`, `native`, and `all` select combinations of those lanes.
 `clif` is the default.
 `both` selects Rust and CLIF.
 `native` selects Rust, C, C++, and Zig.
