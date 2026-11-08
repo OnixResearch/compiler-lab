@@ -234,7 +234,7 @@ mod tests {
         );
         assert!(
             pins["verus_nix_url"].as_str().is_some_and(
-                |url| url.contains(&pins["source_revision"].as_str().unwrap_or_default())
+                |url| url.contains(pins["source_revision"].as_str().unwrap_or_default())
             ),
             "The expression pin names the pinned revision"
         );
