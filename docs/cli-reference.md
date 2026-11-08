@@ -95,6 +95,7 @@ Other commands can use the same option names with different defaults.
 `generate`, `coverage`, `guided`, and `self-test` also accept `--seed` and `--size`.
 `coverage` and `guided` use the same case-count default and range as `run`.
 `self-test --cases` defaults to `8` and accepts `1` through `32`.
+`self-test --rust-backend` selects one Rust candidate for its self-probe comparison.
 
 `benchmark` uses workload lists instead of `--cases`.
 Its default lane is `all`.
