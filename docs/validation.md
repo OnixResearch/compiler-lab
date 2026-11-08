@@ -173,6 +173,7 @@ Without `--fixture`, the command runs all ten fixtures at both levels.
 ```
 
 `--mode daemon` uses a persistent server.
+That mode holds no proven O2 or unwind contract. It reports `unsupported` for those rows.
 `--mode compiletest` uses the upstream bootstrap harness and upstream expectations.
 Prepare a clean Rust checkout with the exact commit and necessary submodules:
 

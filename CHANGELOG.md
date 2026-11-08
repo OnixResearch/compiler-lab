@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the daemon mode O2 and unwind limit.
 - Document the conformance fixture default.
 - Document the coverage summary keys.
 - Name each failing Terrane stage in the report detail.
