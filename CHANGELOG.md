@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Build the native package in CI, so the sandbox library tests run there.
 - Say where a fuzz campaign writes each trial.
 - Point the regression example at the `trials/` directory that a fuzz campaign writes.
 - List every command that accepts storage limits, including `benchmark`, `dataset`, and `native-candidate`.
