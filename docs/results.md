@@ -307,7 +307,7 @@ Its campaign and replay return `1`, while the shell checks confirm that expected
 | `timeout` | Preserve the deadline and command evidence. Assess cold-build cost before a separate run with a different deadline. |
 | `storage_limit` | Inspect limits, usage, free space, and cleanup records. Do not classify the stop as a compiler defect. |
 | `unavailable` | Install the requested tool or correct its path. Do not substitute another compiler. |
-| `unverified` | Inspect backend-specific markers and daemon readiness. Matching numbers alone cannot establish backend execution. |
+| `unverified` | Inspect backend-specific markers and daemon readiness. Matching numbers alone cannot establish backend execution. The note then ends with `No evidence proves candidate compiler execution`. |
 | Invalid output or harness error | Inspect captured output and the command error before a semantic comparison. |
 
 If the original failure no longer reproduces, retain both reports and their tool identities.
