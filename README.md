@@ -117,6 +117,7 @@ Missing selected tools produce explicit non-success observations.
 C and C++ share unsigned wrapping arithmetic, shifts masked to 0 through 63, sign-bit ordering, and unsigned sign-fill helpers.
 They do not use implementation-defined signed shifts or out-of-range signed conversions.
 Use `--compiler-matrix` to add Clang, GCC, TinyCC, and Zig C-family drivers.
+TinyCC runs at O0 only.
 Compiler commands, source hashes, versions, and process results remain separate evidence.
 See [comparison workflows](docs/workflows.md) for references, backend setup, result classes, and timeouts.
 

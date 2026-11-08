@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document that the TinyCC driver runs at O0 only.
 - Document the pipeline outcome for missing tools.
 - Reword the MIR input message to name the path.
 - Document the unavailable cg-gcc prerequisite outcome.
