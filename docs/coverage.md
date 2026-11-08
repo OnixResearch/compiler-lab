@@ -50,6 +50,7 @@ The run retains raw LLVM coverage JSON, a compact summary, command evidence, and
 It removes its private `.build` directory after execution.
 Storage use and cleanup results remain in `storage.json`.
 
+`summary.json` holds `lines`, `regions`, and `functions` counts, with one `scope` line.
 The metric describes LLVM-instrumented Rust source regions.
 It does not measure ISLE rule coverage.
 The fixed campaign does not select future cases from feedback.
