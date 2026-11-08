@@ -78,6 +78,7 @@ mod tests {
     fn every_included_asset_lies_inside_the_copy_set() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut missing = Vec::new();
+        let mut scanned = 0_usize;
         for source in rust_sources(&root.join("src")) {
             let text = fs::read_to_string(&source).unwrap();
             let parent = source.parent().unwrap();
@@ -85,6 +86,7 @@ mod tests {
                 for (start, _) in text.match_indices(marker) {
                     let rest = &text[start + marker.len()..];
                     let name = &rest[..rest.find('"').expect("The include closes its path")];
+                    scanned += 1;
                     // Resolve `..` first. A lexical path such as `src/../docs` would name `src`.
                     let resolved = parent.join(name).canonicalize().unwrap();
                     let relative = resolved.strip_prefix(root).unwrap_or(&resolved);
@@ -94,6 +96,8 @@ mod tests {
                 }
             }
         }
+        // A scan that found nothing would pass, so assert that it saw the crate assets.
+        assert!(scanned > 100, "The include scan saw only {scanned} paths");
         assert!(
             missing.is_empty(),
             "These assets are not in the copy set: {missing:?}"
