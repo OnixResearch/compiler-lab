@@ -167,6 +167,7 @@ Reports keep each backend and optimization level separate.
 ## Read reports
 
 The output directory contains `report.json`, raw sample evidence, and command archives.
+Each `rows` entry holds its backend, seed, size, cache state, and four interval distributions.
 Reports include the commit identity, dirty state, executable hash, dependency lock hash, CPU, OS, toolchains, seeds, sizes, flags, and cache settings.
 On Linux ARM, CPU identification can use the kernel's implementer, architecture, variant, part, and revision fields instead of a model name.
 
