@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Say what `--check-lifecycle` does for the memory check.
 - Test that the CI coverage table names every workflow file.
 - Name every workflow that keeps artifacts for fourteen days.
 - Name the process deadline that the build matrix passes on hosted stages.

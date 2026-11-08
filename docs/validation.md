@@ -278,6 +278,7 @@ nix develop .#validation --command ./target/debug/compiler-lab validate memory \
   --out runs/validation-memory
 ```
 
+`--check-lifecycle` applies the finite lifecycle model to each captured command.
 `memory` checks validity before native compiler comparison.
 Miri defaults to `nightly-2026-10-19`.
 `--detector address` selects AddressSanitizer.
