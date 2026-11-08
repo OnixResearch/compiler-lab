@@ -394,7 +394,7 @@ Calls, heap allocation, and aliasing buffers remain unsupported.
 
 Default modes are `none`, `speed`, and `speed_and_size`, with separate results. `--optimization speed` selects one mode.
 Use `branch.json` or `loop.json` for control-flow fixtures. Without `--case`, `--seed` and `--size` select generated cases.
-`--max-steps` limits proof search, not the input domain. Incomplete execution bounds remain unverified.
+`--max-steps` limits proof search, not the input domain, and defaults to `4096`. Incomplete execution bounds remain unverified.
 
 Scalar fixtures reside in [operations](../src/validation/assembly_proof/operations/).
 Comparison fixtures reside in [conditions](../src/validation/assembly_proof/conditions/).

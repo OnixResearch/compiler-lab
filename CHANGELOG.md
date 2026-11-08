@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the default proof search limit for the assembly lane.
 - Name the exact reduction report fields.
 - Name the dataset report kind and schema.
 - Name the kind that an ordinary native run report carries.
