@@ -555,7 +555,7 @@ Self-test timing fields are not benchmark results.
 
 ## Control run storage
 
-`guided`, `coverage`, `self-test`, and validation commands accept storage limits.
+`guided`, `coverage`, `self-test`, `benchmark`, `dataset`, `native-candidate`, and validation commands accept storage limits.
 Ordinary `run`, `generate`, `replay`, and `reduce` commands do not expose these options.
 
 | Option | Default | Boundary |
