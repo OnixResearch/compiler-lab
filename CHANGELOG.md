@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Consolidate the four numeric bound tests into one table with a shared parse helper.
 - Test the documented case-count bounds where the count stays affordable.
 - Test the documented generated-size bounds at both ends.
 - Test the documented seed bounds, including the largest unsigned value.

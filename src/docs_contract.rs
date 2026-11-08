@@ -506,157 +506,72 @@ mod tests {
         );
     }
 
-    /// The documented timeout bounds must match the parser, without starting a run.
+    /// Every documented numeric range must agree with the parser's exit code.
     #[test]
-    fn documented_timeout_bounds_match_the_parser() {
+    fn documented_numeric_bounds_match_the_parser() {
         let text = reference();
-        assert!(
-            text.contains("`--timeout-ms` accepts `1` through `3600000` milliseconds"),
-            "The reference must state the timeout bounds"
-        );
-        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
-            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
-        for (value, accepted) in [
-            ("0", false),
-            ("1", true),
-            ("3600000", true),
-            ("3600001", false),
+        for sentence in [
+            "`--timeout-ms` accepts `1` through `3600000` milliseconds",
+            "`0` through `18446744073709551615`",
+            "`3` through `256` generated instructions",
+            "`1` through `100000` generated cases",
         ] {
-            // The accepted values would start a run, so check only the parse result.
-            let directory = tempfile::tempdir().expect("A temporary directory");
-            let finished = std::process::Command::new(&binary)
-                .args([
-                    "run",
-                    "--timeout-ms",
-                    value,
-                    "--lane",
-                    "clif",
-                    "--cases",
-                    "1",
-                ])
-                .arg("--out")
-                .arg(directory.path().join("run"))
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::piped())
-                .output()
-                .expect("The run command starts");
             assert!(
-                !(finished.status.code() == Some(2) && accepted),
-                "The parser rejected {value}: {}",
-                String::from_utf8_lossy(&finished.stderr)
+                text.contains(sentence),
+                "The reference must state {sentence}"
             );
+        }
+        // The accepted case maximum would run 100000 cases, so the table stops below it.
+        for (flag, value, rejected_expected) in [
+            ("--timeout-ms", "0", true),
+            ("--timeout-ms", "1", false),
+            ("--timeout-ms", "3600000", false),
+            ("--timeout-ms", "3600001", true),
+            ("--seed", "18446744073709551615", false),
+            ("--seed", "18446744073709551616", true),
+            ("--size", "2", true),
+            ("--size", "3", false),
+            ("--size", "256", false),
+            ("--size", "257", true),
+            ("--cases", "0", true),
+            ("--cases", "1", false),
+            ("--cases", "100001", true),
+        ] {
+            let finished = parse_run(flag, value);
             let rejected = finished.status.code() == Some(2);
             assert_eq!(
                 rejected,
-                !accepted,
-                "The parser must {} the bound {value}",
-                if accepted { "accept" } else { "reject" }
-            );
-        }
-    }
-
-    /// The documented seed range must accept the largest unsigned value.
-    #[test]
-    fn documented_seed_bounds_match_the_parser() {
-        let text = reference();
-        assert!(
-            text.contains("`0` through `18446744073709551615`"),
-            "The reference must state the seed range"
-        );
-        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
-            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
-        for (value, accepted) in [
-            ("18446744073709551615", true),
-            ("18446744073709551616", false),
-        ] {
-            let directory = tempfile::tempdir().expect("A temporary directory");
-            let finished = std::process::Command::new(&binary)
-                .args(["run", "--seed", value, "--lane", "clif", "--cases", "1"])
-                .arg("--timeout-ms")
-                .arg("1")
-                .arg("--out")
-                .arg(directory.path().join("run"))
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::piped())
-                .output()
-                .expect("The run command starts");
-            assert!(
-                !(finished.status.code() == Some(2) && accepted),
-                "The parser rejected seed {value}: {}",
+                rejected_expected,
+                "{flag} {value} parses unexpectedly: {}",
                 String::from_utf8_lossy(&finished.stderr)
             );
         }
     }
 
-    /// The documented size range must match the parser at both ends.
-    #[test]
-    fn documented_size_bounds_match_the_parser() {
-        let text = reference();
-        assert!(
-            text.contains("`3` through `256` generated instructions"),
-            "The reference must state the size range"
-        );
+    /// Run one `run` parse, with a one millisecond budget so accepted values stop fast.
+    fn parse_run(flag: &str, value: &str) -> std::process::Output {
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
-        let parse = |value: &str| {
-            let directory = tempfile::tempdir().expect("A temporary directory");
-            std::process::Command::new(&binary)
-                .args(["run", "--size", value, "--cases", "1", "--timeout-ms", "1"])
-                .arg("--out")
-                .arg(directory.path().join("run"))
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .expect("The run command starts")
-                .code()
-        };
-        // A rejected size parses to exit 2 before any case runs.
-        for (value, rejected) in [("2", true), ("3", false), ("256", false), ("257", true)] {
-            assert_eq!(
-                parse(value) == Some(2),
-                rejected,
-                "The parser disagrees on size {value}"
-            );
+        let directory = tempfile::tempdir().expect("A temporary directory");
+        let mut command = std::process::Command::new(&binary);
+        command.args(["run", flag, value, "--lane", "clif"]);
+        // Supply only the options that the row does not set.
+        if flag != "--cases" {
+            command.args(["--cases", "1"]);
         }
+        if flag != "--timeout-ms" {
+            command.args(["--timeout-ms", "1"]);
+        }
+        command
+            .arg("--out")
+            .arg(directory.path().join("run"))
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
+            .output()
+            .expect("The run command starts")
     }
 
-    /// The documented case range must reject both ends and accept the lowest count.
-    #[test]
-    fn documented_case_bounds_match_the_parser() {
-        let text = reference();
-        assert!(
-            text.contains("`1` through `100000` generated cases"),
-            "The reference must state the case range"
-        );
-        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
-            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
-        // The largest accepted count would run 100000 cases, so this test omits it.
-        for (value, rejected) in [("0", true), ("1", false), ("100001", true)] {
-            let directory = tempfile::tempdir().expect("A temporary directory");
-            let status = std::process::Command::new(&binary)
-                .args([
-                    "run",
-                    "--cases",
-                    value,
-                    "--lane",
-                    "clif",
-                    "--timeout-ms",
-                    "1",
-                ])
-                .arg("--out")
-                .arg(directory.path().join("run"))
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .expect("The run command starts");
-            assert_eq!(
-                status.code() == Some(2),
-                rejected,
-                "The parser disagrees on {value} cases"
-            );
-        }
-    }
-
+    /// Return the CLI reference text.
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
