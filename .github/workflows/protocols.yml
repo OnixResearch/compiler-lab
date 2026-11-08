@@ -67,9 +67,9 @@ jobs:
             --lane native --cases 2 --timeout-ms 120000 --out runs/protocols-native
       - name: Check language integer boundaries
         run: nix develop --command cargo test --locked --test source_languages -- --ignored
-      - name: Check the external evidence consumer
+      - name: Check the extension suites and the external evidence consumer
         run: |
-          nix develop --command python3 -m unittest discover -s tests -p test_consumer.py
+          nix develop --command python3 -m unittest discover -s tests -p "test_*.py"
           nix develop --command python3 examples/consume.py smoke \
             --lab ./target/debug/compiler-lab --out runs/protocols-consumer
       - name: Check larger actor bound

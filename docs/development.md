@@ -78,7 +78,7 @@ The suite also covers C and C++, every masked shift count, loop limits, and seed
 The external consumer checks use Python 3:
 
 ```sh
-python3 -m unittest discover -s tests -p test_consumer.py
+python3 -m unittest discover -s tests -p "test_*.py"
 python3 examples/consume.py smoke --lab ./target/debug/compiler-lab --out runs/consumer-check
 ```
 

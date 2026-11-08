@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Run the extension Python suites in the native protocol workflow.
 - Run every Python test file in `lab:check`, which no gate covered before.
 - Record the store name when a lane tool probe prints no digit, so version drift stays detectable.
 - Test that the repair acceptance table lists all six checked properties.
