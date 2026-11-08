@@ -1867,12 +1867,18 @@ fn worker_sample(
 }
 
 fn compare(current: &Report, path: &Path) -> Result<Comparison> {
-    let bytes = fs::read(path)?;
+    let bytes = fs::read(path).with_context(|| {
+        format!(
+            "Read the baseline report {}. Name its report.json file, not its directory",
+            path.display()
+        )
+    })?;
     ensure!(
         bytes.len() <= 128 * 1024 * 1024,
         "The baseline exceeds 128 MiB"
     );
-    let baseline: Report = serde_json::from_slice(&bytes)?;
+    let baseline: Report = serde_json::from_slice(&bytes)
+        .with_context(|| format!("Decode the baseline report {}", path.display()))?;
     ensure!(
         baseline.schema == SCHEMA && baseline.kind == "compiler-lab-benchmark",
         "The baseline schema is unsupported"

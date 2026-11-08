@@ -200,6 +200,7 @@ nix develop --command ./target/release/compiler-lab benchmark \
   --out runs/benchmark-candidate
 ```
 
+`--baseline` needs a `report.json` file, not its directory.
 The comparison reports percentage changes in median total latency for matching workloads.
 A positive change means greater latency.
 Incompatible host, profile, or measurement settings prevent numeric comparison.

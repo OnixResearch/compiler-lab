@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the baseline report path and its file rule in the benchmark error.
 - Name the chosen setup file when the build-system check cannot read it.
 - Name the path when a source corpus manifest is absent.
 - Name the manifest path when the corpus check cannot read it.
