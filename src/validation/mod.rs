@@ -484,6 +484,20 @@ impl Outcome {
         }
     }
 
+    /// Name the outcome for report details.
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Pass => "pass",
+            Self::Fail => "fail",
+            Self::Unavailable => "unavailable",
+            Self::Unsupported => "unsupported",
+            Self::Unverified => "unverified",
+            Self::Timeout => "timeout",
+            Self::StorageLimit => "storage_limit",
+            Self::HarnessError => "harness_error",
+        }
+    }
+
     pub fn from_error(error: &anyhow::Error) -> Self {
         if error.downcast_ref::<UnavailableTool>().is_some()
             || error

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name each failing Terrane stage in the report detail.
 - Document that the TinyCC driver runs at O0 only.
 - Document the pipeline outcome for missing tools.
 - Reword the MIR input message to name the path.

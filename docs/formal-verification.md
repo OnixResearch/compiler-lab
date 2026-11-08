@@ -609,6 +609,7 @@ Runtime inputs include boundary pairs and seeded operands. The default is four c
 The arithmetic crate contains seven upstream modules and an appended bridge. It retains legacy mutable-reference postcondition mode.
 The value-based bridge does not extend evaluator proof bounds or establish compiler correctness.
 Reports separate frontend acceptance, fresh proofs, and runtime agreement.
+A failing report names each missing stage in its detail, such as `runtime timeout`.
 Admission needs unchanged source, complete verifier output, exact named-function evidence, and named false-claim rejection.
 Arithmetic admission also needs runtime agreement.
 

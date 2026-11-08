@@ -229,7 +229,31 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     report.detail = if passed {
         "Fresh local proofs and concrete arithmetic comparisons passed. No upstream metadata established proof success.".into()
     } else {
-        "One or more required checks lack accepted evidence. Inspect the separate frontend, proof, control, and runtime results.".into()
+        let mut reasons = Vec::new();
+        if let Some(runtime) = &report.runtime
+            && runtime.outcome != Outcome::Pass
+        {
+            reasons.push(format!("runtime {}", runtime.outcome.label()));
+        }
+        if !control_passed {
+            reasons.push("no checker control rejection".to_owned());
+        }
+        for surface in report.surfaces.iter().filter(|surface| {
+            !surface.admitted
+                && (surface.frontend.outcome != Outcome::Pass
+                    || surface.proof.outcome != Outcome::Pass)
+        }) {
+            reasons.push(format!(
+                "{} frontend {}, proof {}",
+                surface.surface,
+                surface.frontend.outcome.label(),
+                surface.proof.outcome.label()
+            ));
+        }
+        if reasons.is_empty() {
+            reasons.push("no admitted surface".to_owned());
+        }
+        format!("Required evidence is absent: {}.", reasons.join(", "))
     };
     Ok(if passed {
         Outcome::Pass
