@@ -572,6 +572,59 @@ mod tests {
     }
 
     /// Return the CLI reference text.
+    /// The campaign guide names every report field.
+    #[test]
+    fn a_campaign_report_holds_every_documented_field() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/results.md"),
+        )
+        .expect("The results guide reads");
+        let documented = [
+            "schema",
+            "lab_version",
+            "cranelift_version",
+            "wasmtime_version",
+            "host_os",
+            "host_arch",
+            "config",
+            "tools",
+            "seed",
+            "size",
+            "requested_cases",
+            "completed_cases",
+            "passed_cases",
+            "failed_cases",
+            "failure_groups",
+            "results",
+        ];
+        for field in documented {
+            assert!(
+                text.contains(&format!("`{field}`")),
+                "The guide names the {field} field"
+            );
+        }
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let status = std::process::Command::new(&binary)
+            .args([
+                "run", "--lane", "clif", "--cases", "1", "--size", "3", "--out",
+            ])
+            .arg(root.path().join("out"))
+            .status()
+            .expect("The campaign runs");
+        assert_eq!(status.code(), Some(0), "The Clif campaign passes");
+        let raw = std::fs::read(root.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("The report decodes");
+        for field in documented {
+            assert!(report.get(field).is_some(), "The report holds {field}");
+        }
+        assert_eq!(report["requested_cases"], 1);
+        assert_eq!(report["completed_cases"], 1);
+        assert_eq!(report["passed_cases"], 1);
+        assert_eq!(report["failed_cases"], 0);
+    }
+
     /// The lifecycle guide bounds an imported trace at 64 KiB.
     #[test]
     fn an_oversized_trace_is_rejected() {

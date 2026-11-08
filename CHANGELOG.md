@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test every documented campaign field against a real Clif campaign.
 - Name the path when an oracle-matrix replay artifact is absent.
 - Lint every workflow with the documented actionlint command.
 - Name the before and after Verus binary when Verus churn capture is unavailable.
