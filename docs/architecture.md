@@ -145,6 +145,7 @@ It does not claim a javac O0/O2 optimization comparison.
 | [`src/case.rs`](../src/case.rs) | Case data, generation, validation, and text emission |
 | [`src/evaluator.rs`](../src/evaluator.rs), [`src/integer.rs`](../src/integer.rs) | Shared reference semantics |
 | [`src/engine.rs`](../src/engine.rs), [`src/wasm.rs`](../src/wasm.rs) | CLIF interpretation, native compilation, and Wasm execution |
+| [`src/wasm/spacewasm.rs`](../src/wasm/spacewasm.rs) | The pinned spacewasm interpreter path for standalone Wasm |
 | [`src/lab.rs`](../src/lab.rs) | Campaigns, observations, bundles, and replay |
 | [`src/rust_backend.rs`](../src/rust_backend.rs), [`src/codegen.rs`](../src/codegen.rs) | Rust compiler, daemon, and codegen integration |
 | [`src/source_backend.rs`](../src/source_backend.rs) | Shared external commands, strict output parsing, and C-family compiler selections. |

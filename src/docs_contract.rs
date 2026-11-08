@@ -593,6 +593,19 @@ mod tests {
                 missing.push(name.to_owned());
             }
         }
+        for entry in std::fs::read_dir(&modules).expect("The source directory reads") {
+            let path = entry.expect("A directory entry").path();
+            if !path.is_dir() {
+                continue;
+            }
+            let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+                continue;
+            };
+            let marker = format!("src/{name}/");
+            if !text.contains(&marker) {
+                missing.push(marker);
+            }
+        }
         missing.sort();
         assert!(
             missing.is_empty(),
