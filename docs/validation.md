@@ -157,6 +157,7 @@ The default selects all four.
 
 Duplicate backend or check selections cause rejection.
 cg-gcc needs `--gcc-backend`, `--gcc-sysroot`, and `--gcc-library`.
+An absent prerequisite reports `unavailable` with a setup hint.
 
 ### Semantic conformance
 
