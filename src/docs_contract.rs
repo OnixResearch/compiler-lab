@@ -432,6 +432,55 @@ mod tests {
         );
     }
 
+    /// The documented fixnum control must disagree with the model when CHICKEN exists.
+    #[test]
+    #[cfg(unix)]
+    fn the_documented_fixnum_control_disagrees_with_the_model() {
+        if compiler_lab::validation::find_tool("csc").is_err()
+            || compiler_lab::validation::find_tool("csi").is_err()
+        {
+            // A machine without CHICKEN cannot exercise the control at all.
+            return;
+        }
+        let directory = tempfile::tempdir().expect("A temporary directory");
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let output = std::process::Command::new(&binary)
+            .args([
+                "run",
+                "--lane",
+                "chicken",
+                "--cases",
+                "1",
+                "--size",
+                "6",
+                "--chicken-inject-fixnum-arithmetic",
+                "--out",
+                directory.path().join("chicken").to_str().unwrap(),
+            ])
+            .output()
+            .expect("The run command starts");
+        assert_eq!(output.status.code(), Some(1), "The control run returns 1");
+        let report: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(directory.path().join("chicken/campaign.json")).unwrap(),
+        )
+        .unwrap();
+        let observations = report["results"][0]["observations"].as_array().unwrap();
+        let control = observations
+            .iter()
+            .find(|observation| observation["backend"] == "chicken-O3-fixnum")
+            .expect("The control adds a fourth backend");
+        assert_eq!(control["outcome"], "oracle_disagreement");
+        assert_eq!(
+            observations
+                .iter()
+                .filter(|observation| observation["outcome"] == "pass")
+                .count(),
+            3,
+            "The other three backends keep the oracle comparison"
+        );
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
