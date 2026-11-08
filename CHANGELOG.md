@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test that the repair acceptance table lists all six checked properties.
 - Test the shared case-count default that the CLI reference promises.
 - Add a docs contract test for the storage defaults, which covers six commands.
 - Remove the Verus stage list that the new table repeats.

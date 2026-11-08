@@ -167,10 +167,38 @@ mod tests {
         }
     }
 
+    /// The repair acceptance table must list every checked property.
+    #[test]
+    fn repair_acceptance_table_lists_every_property() {
+        let text = validation();
+        assert!(
+            text.contains("### Repair acceptance protocol"),
+            "The repair section must stay in the validation guide"
+        );
+        for property in [
+            "AcceptedRequiresFrozenClaims",
+            "AcceptedRequiresExecutablePolicy",
+            "AcceptedRequiresCandidateIdentity",
+            "AcceptedRequiresBothVerifiers",
+            "AcceptedRequiresAssumptionAudit",
+            "EventuallyDecides",
+        ] {
+            assert!(
+                text.contains(&format!("| `{property}` |")),
+                "The acceptance table must list {property}"
+            );
+        }
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
         std::fs::read_to_string(path).expect("The CLI reference reads")
+    }
+
+    fn validation() -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md");
+        std::fs::read_to_string(path).expect("The validation guide reads")
     }
 
     fn workflows() -> String {
