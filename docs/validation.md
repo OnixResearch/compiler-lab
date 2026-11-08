@@ -255,6 +255,9 @@ Internal-feature seeds need `--include-internal`.
 Each failure has an explicit contract, such as an ICE marker or assertion.
 `--reduce-steps` bounds same-ICE reduction attempts and defaults to zero.
 
+A campaign writes each trial under `trials/<six-digit index>`.
+A passing trial holds no selected failure.
+
 `source-fuzz replay --bundle` compiles an exact trial artifact under its original contract.
 Place common options, including `--out`, before `campaign` or `replay`.
 Replay rejects changed source, failure kinds, or markers.
