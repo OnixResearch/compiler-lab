@@ -167,6 +167,7 @@ The Lean toolchain arrives through elan instead, so this pin does not cover it.
 | [Build systems](../.github/workflows/build-system.yml) | Optional adapter validation and retained native build evidence |
 | [Assembly proofs](../.github/workflows/assembly-proof.yml) | Finalized AArch64 artifacts and checker controls |
 | [Statement audits](../.github/workflows/statement-audit.yml) | Isolated formal statement comparisons and pilot controls |
+| [Documentation checks](../.github/workflows/docs.yml) | Links, anchors, and documented shell blocks after a documentation change |
 
 Protocol artifacts remain available for fourteen days.
 Benchmark artifacts remain available for thirty days.
