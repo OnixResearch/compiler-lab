@@ -30,6 +30,15 @@ done
 export PATH="$PINNED_PATH:/usr/bin:/bin:/usr/sbin:/sbin"
 mkdir -p "$OUT"
 
+# Every lane tool must resolve to a pinned out-link, or the run needs a dev shell.
+for tool in iverilog vvp verilator souffle swipl scryer-prolog tpl csc csi make python3; do
+    resolved="$(command -v "$tool" || true)"
+    case "$resolved" in
+        "$STATE"/*) ;;
+        *) printf '%s resolves outside the pinned tools: %s\n' "$tool" "${resolved:-absent}"; exit 1 ;;
+    esac
+done
+
 status=0
 for lane in "${LANES[@]}"; do
     case "$lane" in

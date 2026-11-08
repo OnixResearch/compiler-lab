@@ -107,15 +107,26 @@ def version_line(text, binary=""):
     return text.strip()[:200]
 
 
-def command(args, capture=False):
+def command(args, capture=False, merge_stderr=True):
     return subprocess.run(
         [str(arg) for arg in args],
         cwd=ROOT,
         check=True,
         text=True,
         stdout=subprocess.PIPE if capture else None,
-        stderr=subprocess.STDOUT if capture else None,
+        stderr=(subprocess.STDOUT if merge_stderr else None) if capture else None,
     )
+
+
+def declared_names():
+    """Read the tool names from nix/lane-tools.nix, so this table cannot drift."""
+    # nix writes warnings on stderr, so keep the streams apart to read the JSON.
+    result = command(
+        ["nix", "eval", "--json", ".#lane-tools", "--apply", "builtins.attrNames"],
+        capture=True,
+        merge_stderr=False,
+    )
+    return sorted(json.loads(result.stdout))
 
 
 def build(name):
@@ -147,6 +158,14 @@ def identity(out_link, binary):
 
 
 def main():
+    declared = declared_names()
+    known = sorted(TOOLS)
+    if declared != known:
+        raise SystemExit(
+            "nix/lane-tools.nix and this script disagree: "
+            f"only in nix: {sorted(set(declared) - set(known))}, "
+            f"only here: {sorted(set(known) - set(declared))}"
+        )
     STATE.mkdir(parents=True, exist_ok=True)
     manifest = {"schema": 1, "tools": {}}
     for name, binaries in TOOLS.items():
