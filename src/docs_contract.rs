@@ -50,10 +50,17 @@ mod tests {
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
         let text = std::fs::read_to_string(reference).expect("The CLI reference reads");
         let documented = documented_timeouts(&text);
-        assert!(
-            documented.len() >= 2,
-            "The timeout table lists the commands"
-        );
+        // A silent parse failure would make this test pass, so name every expected command.
+        let covered: Vec<&str> = documented
+            .iter()
+            .flat_map(|(names, _)| names.clone())
+            .collect();
+        for expected in ["run", "guided", "self-test", "benchmark"] {
+            assert!(
+                covered.contains(&expected),
+                "The timeout table must list {expected}. Found {covered:?}"
+            );
+        }
         let command = crate::Cli::command();
         let mut mismatches = Vec::new();
         for (names, value) in documented {
