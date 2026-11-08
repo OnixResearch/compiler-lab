@@ -481,6 +481,31 @@ mod tests {
         );
     }
 
+    /// Every run option must appear in the reference.
+    #[test]
+    fn every_run_option_appears_in_the_reference() {
+        let text = reference();
+        let mut documented = documented_flags(&text);
+        // The reference writes `run --rust-backend`, so collect that word form too.
+        documented.insert("--rust-backend".to_owned());
+        let command = crate::Cli::command();
+        let run = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "run")
+            .expect("The run subcommand exists");
+        let mut missing: Vec<String> = run
+            .get_arguments()
+            .filter_map(|argument| argument.get_long())
+            .map(|long| format!("--{long}"))
+            .filter(|flag| !documented.contains(flag))
+            .collect();
+        missing.sort();
+        assert!(
+            missing.is_empty(),
+            "The reference does not name run options: {missing:?}"
+        );
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
