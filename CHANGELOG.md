@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the shared case-count default that the CLI reference promises.
 - Add a docs contract test for the storage defaults, which covers six commands.
 - Remove the Verus stage list that the new table repeats.
 - List the Verus VIR stages that snapshots and provenance accept.

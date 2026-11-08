@@ -134,6 +134,39 @@ mod tests {
         );
     }
 
+    /// The reference says that guided and coverage share the run case count.
+    #[test]
+    fn guided_and_coverage_share_the_run_case_count() {
+        let text = reference();
+        assert!(
+            text.contains(
+                "`coverage` and `guided` use the same case-count default and range as `run`"
+            ),
+            "The case-count sentence must stay in the reference"
+        );
+        let command = crate::Cli::command();
+        let cases = |name: &str| {
+            command
+                .get_subcommands()
+                .find(|sub| sub.get_name() == name)
+                .and_then(|sub| {
+                    sub.get_arguments()
+                        .find(|argument| argument.get_long() == Some("cases"))
+                })
+                .and_then(|argument| argument.get_default_values().first().cloned())
+                .map(|value| value.to_string_lossy().into_owned())
+        };
+        let reference = cases("run");
+        assert!(reference.is_some(), "The run command exposes --cases");
+        for name in ["guided", "coverage"] {
+            assert_eq!(
+                cases(name),
+                reference,
+                "{name} must keep the run case-count default"
+            );
+        }
+    }
+
     /// Return the CLI reference text.
     fn reference() -> String {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md");
