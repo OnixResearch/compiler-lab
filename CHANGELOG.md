@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Show how to lint a workflow edit with actionlint, and record that both workflows pass.
 - Stop a changelog-only edit from starting the documentation job.
 - List the case observation phases, and name the exact meaning of the `artifact` and `launch` phases.
 - Say what a storage stop reports in its message.
