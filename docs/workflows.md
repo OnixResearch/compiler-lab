@@ -582,6 +582,7 @@ Example bounded campaign:
 ```
 
 A storage stop reports the used bytes, the maximum, and the free space.
+On `self-test`, each stopped result keeps those counts in its `note`.
 The maximum counts file lengths, not allocated disk blocks.
 Symbolic links do not add bytes from their targets.
 Global Cargo caches, Nix builds, and daemon stores remain outside the run-size count.

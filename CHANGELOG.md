@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the self test storage stop note.
 - Test the generated bundle file set.
 - Document the generated bundle file set.
 - Document the native candidate input rule.
