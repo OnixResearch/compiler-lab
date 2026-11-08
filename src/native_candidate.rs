@@ -65,7 +65,7 @@ pub struct Options {
     #[arg(long, default_value_t = 4096, value_parser = clap::value_parser!(u64).range(1..=1000000))]
     pub max_steps: u64,
     /// Untrusted, parsed tactic supplement that the external generator proposes.
-    #[arg(long)]
+    #[arg(long, requires = "proofs_root")]
     pub supplement: Option<PathBuf>,
     /// External generation metadata. No correctness claim is trusted.
     #[arg(long)]
@@ -172,6 +172,13 @@ fn isolated(
 }
 
 pub fn run(options: Options) -> Result<bool> {
+    if let Some(supplement) = &options.supplement {
+        ensure!(
+            supplement.is_file(),
+            "The tactic supplement does not exist at {}",
+            supplement.display()
+        );
+    }
     if options.comparison.is_some()
         || options
             .replay

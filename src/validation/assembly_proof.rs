@@ -120,6 +120,13 @@ struct Report {
 }
 
 pub fn run(options: Options) -> Result<bool> {
+    if let Some(supplement) = &options.supplement {
+        ensure!(
+            supplement.is_file(),
+            "The tactic supplement does not exist at {}",
+            supplement.display()
+        );
+    }
     let mut session = options.common.session()?;
     session.write(
         "proof-options.json",

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject an absent tactic supplement before any candidate or proof run.
 - Report `unavailable` when a native candidate replay lacks its proof closure.
 - Name the report fields that a native candidate keeps.
 - Give the private scored record owner-only permissions, as the guide describes.

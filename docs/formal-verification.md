@@ -334,6 +334,7 @@ The range contract replay passes from the retained proof script and composition.
 
 See the [range](../src/validation/assembly_proof/contracts/scalar-case.json) and [parity](../src/validation/assembly_proof/contracts/xor-case.json) examples.
 `--supplement FILE` accepts bounded JSON tactic actions and proved lemmas, not arbitrary OCaml.
+An absent supplement file is an invalid argument, and the lane reports exit `2` before any proof run.
 External metadata gives no proof authority.
 
 The grammar cannot add axioms, definitions, specifications, or claims.

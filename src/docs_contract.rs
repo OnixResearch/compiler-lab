@@ -572,6 +572,41 @@ mod tests {
     }
 
     /// Return the CLI reference text.
+    /// A tactic supplement cannot stand alone, and it must name a real file.
+    #[test]
+    fn the_tactic_supplement_needs_a_proofs_root() {
+        let mut command = crate::Cli::command();
+        let error = command
+            .try_get_matches_from_mut([
+                "compiler-lab",
+                "native-candidate",
+                "--case",
+                "case.json",
+                "--assembly",
+                "candidate.s",
+                "--isolation",
+                "darwin",
+                "--out",
+                "out",
+                "--supplement",
+                "supplement.json",
+            ])
+            .expect_err("A supplement without a proof root is rejected");
+        let message = error.to_string();
+        assert!(
+            message.contains("--proofs-root"),
+            "The rejection names --proofs-root: {message}"
+        );
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("`--supplement` needs `--proofs-root` and an existing file."),
+            "The guide states the supplement rule"
+        );
+    }
+
     /// The source map must name every root module.
     #[test]
     fn the_source_map_names_every_module() {
