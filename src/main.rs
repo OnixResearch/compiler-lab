@@ -2,6 +2,7 @@ mod benchmark;
 mod build_inputs;
 mod coverage;
 mod coverage_cache;
+mod docs_contract;
 mod guided;
 mod lab;
 mod panic_probe;
