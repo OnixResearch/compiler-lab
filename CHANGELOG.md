@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read the CLI reference once in each contract test.
 - Name the `trials/` directory in the guided output table.
 - Say that a failed Clif or Wasm worker names its reason in the note.
 - Run the CLI contract tests when only documentation changes.
