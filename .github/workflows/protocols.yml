@@ -65,6 +65,9 @@ jobs:
         run: |
           nix develop --command ./target/debug/compiler-lab run \
             --lane native --cases 2 --timeout-ms 120000 --out runs/protocols-native
+      - name: Check the CLI unit suite without the instrumented builds
+        # The two real-build tests need cargo-llvm-cov inputs that this job does not prepare.
+        run: nix develop --command cargo test --locked --bin compiler-lab -- --skip real_
       - name: Check language integer boundaries
         run: nix develop --command cargo test --locked --test source_languages -- --ignored
       - name: Check the extension suites and the external evidence consumer

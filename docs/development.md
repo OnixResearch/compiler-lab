@@ -164,7 +164,7 @@ The Lean toolchain arrives through elan instead, so this pin does not cover it.
 
 | Workflow | Scope |
 | --- | --- |
-| [Native protocols](../.github/workflows/protocols.yml) | Linux and Darwin protocol checks, with larger bounds and Miri on scheduled or manual runs. The same workflow builds the native package in the Nix sandbox |
+| [Native protocols](../.github/workflows/protocols.yml) | Linux and Darwin protocol checks, with larger bounds and Miri on scheduled or manual runs. It also runs the CLI unit suite and the Python suites. The same workflow builds the native package in the Nix sandbox |
 | [Benchmarks](../.github/workflows/benchmarks.yml) | Weekly or manual release measurements and raw reports |
 | [Build systems](../.github/workflows/build-system.yml) | Optional adapter validation and retained native build evidence |
 | [Assembly proofs](../.github/workflows/assembly-proof.yml) | Finalized AArch64 artifacts and checker controls |
