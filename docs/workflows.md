@@ -665,7 +665,7 @@ Add `--proofs-root` for fresh exact-artifact admission.
 A proof-enabled result needs two fresh kernels and every rejection control.
 Unsupported instructions and incomplete proofs remain non-proof outcomes.
 
-Reports retain the first attempt, generation metadata, raw process evidence, compilation latency, exact bytes, and native observations.
+Reports retain `attempt`, `generation_metadata_trusted`, `timings_ms`, `bytes_sha256`, and `observations`.
 Buffered prompts state lengths and pointer roles, not checker-only buffer values.
 Observe the return word and all output words after every call.
 
