@@ -436,16 +436,31 @@ mod tests {
     #[test]
     #[cfg(unix)]
     fn the_documented_fixnum_control_disagrees_with_the_model() {
+        let linker_tool = std::process::Command::new("install_name_tool").output();
+        let linker_tool_works = linker_tool
+            .is_ok_and(|output| !String::from_utf8_lossy(&output.stderr).contains("not found"));
         if compiler_lab::validation::find_tool("csc").is_err()
             || compiler_lab::validation::find_tool("csi").is_err()
+            || !linker_tool_works
         {
-            // A machine without CHICKEN cannot exercise the control at all.
+            // A machine without a usable CHICKEN toolchain cannot exercise the control.
             return;
         }
+        let pinned =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".tools/lane-tools/chicken/bin");
+        let path = match std::fs::read_dir(&pinned) {
+            Ok(_) => format!(
+                "{}:{}",
+                pinned.display(),
+                std::env::var("PATH").unwrap_or_default()
+            ),
+            Err(_) => std::env::var("PATH").unwrap_or_default(),
+        };
         let directory = tempfile::tempdir().expect("A temporary directory");
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
         let output = std::process::Command::new(&binary)
+            .env("PATH", path)
             .args([
                 "run",
                 "--lane",

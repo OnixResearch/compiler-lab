@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Skip the fixnum control when the host linker tool is unusable.
 - Add the lane-tool `PATH` symptom to the setup table.
 - Test the unavailable outcome for a missing debugger.
 - Report an unusable debugger as `unavailable` with the probe detail.
