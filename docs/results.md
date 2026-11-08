@@ -165,6 +165,7 @@ A bundle alone does not guarantee that external daemon, GCC, proof, or private-s
 ## Native feedback and score reports
 
 Comparison reports use schema 1 and kind `native_candidate_comparison`.
+An ordinary native run writes `report.json` with kind `native_candidate`.
 They are separate from ordinary case reports and ordinary single-attempt native reports.
 `comparison_identity` binds the policy, budgets, and input identities.
 `feedback_identity` and `scored_identity` bind the two complete, ordered input records.
