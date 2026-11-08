@@ -48,7 +48,7 @@ Select one adapter or a comma-separated list.
 Selections must be unique.
 `--phase` defaults to `validate`.
 `--setup` defaults to `.tools/build-system/setup.json`.
-`--source` defaults to the current compiler-lab checkout.
+`--source` defaults to `.`, the current directory.
 `--profile` accepts `dev` or `release` and defaults to `release`.
 
 Setup accepts `--min-free-gib` for an extra free-space guard.
