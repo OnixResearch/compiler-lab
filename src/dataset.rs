@@ -98,7 +98,8 @@ pub fn structural_group(case: &Case) -> Result<String> {
 }
 
 pub fn read_case(path: &Path) -> Result<Case> {
-    let bytes = fs::read(path)?;
+    let bytes =
+        fs::read(path).with_context(|| format!("Cannot read the case file {}", path.display()))?;
     ensure!(
         bytes.len() <= 1024 * 1024,
         "The case file exceeds the input limit"
