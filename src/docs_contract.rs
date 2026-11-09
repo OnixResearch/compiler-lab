@@ -1034,6 +1034,41 @@ mod tests {
         );
     }
 
+    /// An absent Kani archive reports unavailable with its path.
+    #[test]
+    fn an_absent_kani_archive_reports_unavailable_with_its_path() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/formal-verification.md"),
+        )
+        .expect("The formal guide reads");
+        assert!(
+            text.contains("An absent archive reports `unavailable` and names the path."),
+            "The guide names the absent rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "kani", "--min-free-mib", "0", "--kani-bundle"])
+            .args(["/definitely/absent.tar.gz", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "The report records a failure"
+        );
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(report["outcome"], "unavailable");
+        let detail = report["detail"].as_str().expect("The detail exists");
+        assert!(
+            detail.contains("/definitely/absent.tar.gz"),
+            "The detail names the path: {detail}"
+        );
+    }
+
     /// An unknown audit fixture names the remedy.
     #[test]
     fn an_unknown_audit_fixture_names_the_remedy() {

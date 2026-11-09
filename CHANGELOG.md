@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Guard the absent Kani archive rule.
 - Name the corpus manifest remedy for an unknown fixture.
 - Name the Verus case on an absent input.
 - Document the absent regression predicate rule.
