@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name absent memory and Terrane evidence paths.
 - Name absent WASM and RISC-V proof evidence paths.
 - Name the absent proof evidence path in the assembly proof lane.
 - Add the timeout hint to the Terrane runtime stop.

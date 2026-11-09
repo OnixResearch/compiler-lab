@@ -848,10 +848,12 @@ fn builtin_cases() -> Vec<Case> {
     cases
 }
 fn bounded_read(path: &Path) -> Result<String> {
-    let metadata = fs::metadata(path)?;
+    let metadata = fs::metadata(path)
+        .with_context(|| format!("The memory input is absent at {}", path.display()))?;
     ensure!(
         metadata.is_file() && metadata.len() <= 1024 * 1024,
-        "Input must be a regular file of at most one MiB"
+        "Input must be a regular file of at most one MiB: {}",
+        path.display()
     );
     fs::read_to_string(path).with_context(|| format!("Cannot read {}", path.display()))
 }

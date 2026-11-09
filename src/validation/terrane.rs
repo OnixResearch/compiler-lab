@@ -397,12 +397,14 @@ fn write_bytes(session: &Session, relative: &str, bytes: &[u8]) -> Result<Artifa
 
 fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    fs::File::open(path)?
+    fs::File::open(path)
+        .with_context(|| format!("The Terrane evidence is absent at {}", path.display()))?
         .take(limit + 1)
         .read_to_end(&mut bytes)?;
     ensure!(
         bytes.len() as u64 <= limit,
-        "The evidence file exceeds its size bound"
+        "The evidence file exceeds its size bound: {}",
+        path.display()
     );
     Ok(bytes)
 }
