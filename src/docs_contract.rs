@@ -939,6 +939,31 @@ mod tests {
         );
     }
 
+    /// A malformed corpus manifest names its file.
+    #[test]
+    fn a_malformed_corpus_manifest_names_its_file() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let manifest = work.path().join("manifest.json");
+        std::fs::write(&manifest, b"bad").expect("The manifest writes");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "source-fuzz", "--out"])
+            .arg(work.path().join("out"))
+            .args(["--min-free-mib", "64", "campaign", "--manifest"])
+            .arg(&manifest)
+            .args(["--trials", "1", "--seed", "1"])
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Invalid source corpus manifest at ")
+                && stderr.contains("manifest.json: "),
+            "The error names the file: {stderr}"
+        );
+    }
+
     /// A source trial link names the link and the remedy.
     #[test]
     fn a_source_trial_link_names_the_remedy() {

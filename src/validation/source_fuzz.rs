@@ -394,8 +394,12 @@ fn load_manifest(path: Option<&Path>) -> Result<(Manifest, PathBuf)> {
             PathBuf::new(),
         )
     };
-    let manifest: Manifest =
-        serde_json::from_str(&text).context("Invalid source corpus manifest")?;
+    let source = path.map_or_else(
+        || "the built-in corpus".to_owned(),
+        |path| path.display().to_string(),
+    );
+    let manifest: Manifest = serde_json::from_str(&text)
+        .with_context(|| format!("Invalid source corpus manifest at {source}"))?;
     ensure!(manifest.schema == 1, "Unsupported source corpus schema");
     ensure!(!manifest.seeds.is_empty(), "The source corpus is empty");
     Ok((manifest, base))
