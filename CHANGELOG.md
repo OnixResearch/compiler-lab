@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the source mutation defaults.
 - Document the replay link rule.
 - Name the corpus manifest link and its remedy.
 - Name the file when a corpus manifest does not decode.

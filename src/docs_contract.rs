@@ -939,6 +939,37 @@ mod tests {
         );
     }
 
+    /// The source mutation defaults match the guide.
+    #[test]
+    fn the_source_mutation_defaults_match_the_guide() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "source-fuzz", "--out"])
+            .arg("/definitely/absent")
+            .args(["campaign", "--help"])
+            .output()
+            .expect("The help starts");
+        let help = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            help.contains("[default: 262144]"),
+            "The bytes default holds"
+        );
+        assert!(help.contains("[default: 100]"), "The trial default holds");
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("`--max-source-bytes` defaults to 262,144."),
+            "The guide names the bytes default"
+        );
+        assert!(
+            text.contains("`--trials` defaults to 100 and `--seed` defaults to 1."),
+            "The guide names the trial defaults"
+        );
+    }
+
     /// A manifest link names the link and the remedy.
     #[test]
     fn a_manifest_link_names_the_remedy() {
