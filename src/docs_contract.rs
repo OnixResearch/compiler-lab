@@ -896,6 +896,32 @@ mod tests {
         );
     }
 
+    /// The workflow lane table names only accepted lane values.
+    #[test]
+    fn the_lane_table_names_only_accepted_lanes() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "bogus", "--out"])
+            .arg(std::env::temp_dir().join("unused-lane"))
+            .output()
+            .expect("The run starts");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let start = stderr.find("[possible values: ").expect("The values exist");
+        let end = stderr[start..].find(']').expect("The list ends") + start;
+        let accepted: Vec<&str> = stderr[start + 18..end].split(", ").collect();
+        for lane in &accepted {
+            assert!(
+                text.contains(&format!("| `{lane}` |")),
+                "The lane table names {lane}: {text:?}"
+            );
+        }
+    }
+
     /// The campaign table matches the run help defaults.
     #[test]
     fn the_campaign_table_matches_the_run_help_defaults() {

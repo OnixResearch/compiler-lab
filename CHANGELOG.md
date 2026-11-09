@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test that the lane table names every accepted lane.
 - Test the documented campaign defaults.
 - Test the documented storage defaults.
 - Test the documented timeout defaults.
