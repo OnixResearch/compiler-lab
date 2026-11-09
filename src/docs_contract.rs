@@ -1643,6 +1643,52 @@ mod tests {
         }
     }
 
+    /// An unsupported reduction names its cause.
+    #[test]
+    fn an_unsupported_reduction_names_its_cause() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("An unsupported failure prints `The original report has no supported compiler defect` and exits `1`."),
+            "The guide keeps the unsupported rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let run = std::process::Command::new(&binary)
+            .args(["run", "--lane", "clif", "--cases", "1", "--size", "256"])
+            .args(["--timeout-ms", "1", "--out"])
+            .arg(work.path().join("run"))
+            .output()
+            .expect("The run starts");
+        assert!(run.status.code().is_some_and(|code| code != 0), "It fails");
+        let reduce = std::process::Command::new(&binary)
+            .arg("reduce")
+            .arg(work.path().join("run/failures/case-000000-seed-1"))
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The reduction starts");
+        assert_eq!(reduce.status.code(), Some(1), "The reduction stops");
+        let stdout = String::from_utf8_lossy(&reduce.stdout);
+        assert!(
+            stdout.contains("The original report has no supported compiler defect"),
+            "The output names the cause: {stdout}"
+        );
+        let raw = std::fs::read(work.path().join("out/reduction.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        for field in [
+            "evaluations",
+            "accepted_reductions",
+            "attempts",
+            "final_evaluation",
+        ] {
+            assert!(report.get(field).is_some(), "The report keeps {field}");
+        }
+    }
+
     /// A generated bundle keeps the CLIF lane and a finite timeout.
     #[test]
     fn a_generated_bundle_keeps_the_clif_lane_and_timeout() {
