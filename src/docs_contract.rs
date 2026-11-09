@@ -918,6 +918,37 @@ mod tests {
         );
     }
 
+    /// An absent Vermilion root reports unavailable and names the script.
+    #[test]
+    fn an_absent_vermilion_root_names_the_script() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/proof-workflows.md"),
+        )
+        .expect("The proof workflow guide reads");
+        assert!(
+            text.contains("An absent `--vermilion-root` reports `unavailable`"),
+            "The guide keeps the Vermilion rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "ecosystem", "--out"])
+            .arg(work.path().join("out"))
+            .args(["verdicts", "--vermilion-root", "/definitely/absent"])
+            .output()
+            .expect("The ecosystem check runs");
+        assert_eq!(output.status.code(), Some(1), "It is not a pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(report["outcome"], "unavailable");
+        let detail = report["detail"].as_str().expect("The detail exists");
+        assert!(
+            detail.contains("/scripts/run_differential.py"),
+            "The detail names the script: {detail}"
+        );
+    }
+
     /// An absent debug record reports unavailable and names its path.
     #[test]
     fn an_absent_debug_record_names_its_path() {

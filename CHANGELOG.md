@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the absent Vermilion root rule.
 - Name the symbolic link in a refused MIR input path.
 - Allow a symbolic link directory in an input path.
 - Correct the absent candidate input rule and test it.
