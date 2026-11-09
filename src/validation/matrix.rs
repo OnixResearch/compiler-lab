@@ -39,7 +39,7 @@ pub struct Options {
     /// Select the checks. The default selects every check.
     #[arg(long, value_enum)]
     pub check: Vec<Check>,
-    /// Select fixed conformance fixtures. The default selects three fixtures.
+    /// Select fixed conformance fixtures. The default selects aggregates, enums, and generics.
     #[arg(long, value_enum)]
     pub fixture: Vec<Fixture>,
     #[arg(long)]

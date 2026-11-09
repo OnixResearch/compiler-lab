@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the default fixtures in the help text.
 - Name the default conformance fixtures.
 - Name the documentation check in the development table.
 - Name every step in the release check list.

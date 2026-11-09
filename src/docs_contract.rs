@@ -2269,7 +2269,7 @@ mod tests {
             .expect("The help starts");
         let help = String::from_utf8_lossy(&output.stdout);
         assert!(
-            help.contains("The default selects three fixtures"),
+            help.contains("The default selects aggregates, enums, and generics"),
             "The help states the default: {help}"
         );
     }
