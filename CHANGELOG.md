@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a lifecycle trace that is not a file.
 - Show the trace report on a failed assertion.
 - Correct the absent proof exit code.
 - Reject a dataset case directory.

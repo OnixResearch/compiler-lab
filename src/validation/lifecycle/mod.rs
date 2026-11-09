@@ -7,7 +7,7 @@ mod scenarios;
 
 use super::{CommonOptions, Outcome, Session, hash_file};
 use crate::process::{ProcessEvent, ProcessStatus, ProcessTrace};
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use clap::Args;
 use model::Config;
 use serde::{Deserialize, Serialize};
@@ -187,11 +187,15 @@ struct Report {
 
 pub fn run(options: Options) -> Result<bool> {
     for path in &options.trace {
+        if path.is_file() {
+            continue;
+        }
         ensure!(
-            path.is_file(),
-            "The lifecycle trace is absent at {}",
+            !path.exists(),
+            "The lifecycle trace is not a file at {}",
             path.display()
         );
+        bail!("The lifecycle trace is absent at {}", path.display());
     }
     let mut session = options.common.session()?;
     session.write("request.json", &options)?;

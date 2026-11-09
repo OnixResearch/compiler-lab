@@ -450,6 +450,7 @@ This example needs both named Rust toolchains and both [daemon installations](wo
 
 Stateright checks publication and reuse eligibility.
 An absent `--trace` file is an invalid argument, and the error names its path.
+A trace that is not a file is invalid too, and the error says it is not a file at that path.
 The same rule holds for the lifecycle and repair trace imports.
 The cache protocol report holds `cases`, `checker`, `assumptions`, and `concurrent_bounds`.
 Compilers and daemons retain cache operations.
