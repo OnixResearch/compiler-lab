@@ -1654,6 +1654,49 @@ mod tests {
         );
     }
 
+    /// The datalog lane names its Souffle backends.
+    #[test]
+    fn the_datalog_lane_names_its_backends() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("`datalog-souffle-interpreter` evaluates with `souffle -D`."),
+            "The guide keeps the interpreter rule"
+        );
+        assert!(
+            text.contains("`datalog-souffle-compiled` builds a native executable"),
+            "The guide keeps the compiled rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "datalog", "--cases", "1", "--size", "3"])
+            .args(["--timeout-ms", "900000", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(0), "The datalog lane passes");
+        let raw = std::fs::read(work.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let backends: Vec<&str> = report["results"][0]["observations"]
+            .as_array()
+            .expect("The observations exist")
+            .iter()
+            .map(|observation| {
+                observation["backend"]
+                    .as_str()
+                    .expect("A backend names itself")
+            })
+            .collect();
+        assert_eq!(
+            backends,
+            ["datalog-souffle-interpreter", "datalog-souffle-compiled"]
+        );
+    }
+
     /// The guided report keeps its top-level stop fields.
     #[test]
     fn the_guided_report_keeps_the_stop_fields() {
