@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the copied cache build record.
 - Name the zero JavaScript compilation interval.
 - Name the frontend observation phases.
 - Name the lanes affected by the Darwin shim symptom.

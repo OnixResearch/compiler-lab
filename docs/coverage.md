@@ -178,6 +178,7 @@ A corrupt entry causes a real rebuild, not a substitute result.
 
 `instrumentation/build-inputs.json` retains provenance and environment value hashes.
 `instrumentation/build-cache.json` records `hit`, `miss`, or `corrupt`, publication state, and executable identity.
+`instrumentation/build-cached.json` copies the cache build record into the run.
 Application hashes use BLAKE3.
 LLVM name references retain MD5 because LLVM defines that format.
 
