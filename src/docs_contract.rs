@@ -918,6 +918,45 @@ mod tests {
         );
     }
 
+    /// A missing tool reports unavailable and keeps its exact error.
+    #[test]
+    fn a_missing_tool_keeps_its_exact_error() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("Missing tools produce `unavailable` and exit 1."),
+            "The guide keeps the missing tool rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let absent = work.path().join("absent");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "tools", "--charon"])
+            .arg(&absent)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The probe runs");
+        assert_eq!(output.status.code(), Some(1), "It is not a pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(report["outcome"], "unavailable");
+        let tools = report["tools"].as_array().expect("The tools list exists");
+        let charon = tools
+            .iter()
+            .find(|tool| tool["name"] == "charon")
+            .expect("The Charon entry exists");
+        assert_eq!(charon["available"], false);
+        let error = charon["error"].as_str().expect("The entry keeps an error");
+        assert!(
+            error.contains(&absent.display().to_string()),
+            "The error names the path: {error}"
+        );
+    }
+
     /// An absent corpus manifest is an invalid argument that names the path.
     #[test]
     fn an_absent_corpus_manifest_is_an_invalid_argument() {
