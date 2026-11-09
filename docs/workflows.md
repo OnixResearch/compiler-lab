@@ -679,7 +679,7 @@ An absent case or assembly file is an invalid argument, and the command reports 
 A proof-enabled result needs two fresh kernels and every rejection control.
 Unsupported instructions and incomplete proofs remain non-proof outcomes.
 
-Reports retain `attempt`, `generation_metadata_trusted`, `timings_ms`, `bytes_sha256`, and `observations`.
+Reports retain `attempt`, `generation_metadata_trusted`, `timings_ms`, `assembly_sha256`, and `native_checks`.
 Buffered prompts state lengths and pointer roles, not checker-only buffer values.
 Observe the return word and all output words after every call.
 
