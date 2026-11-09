@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the regression report fields.
 - Name the passing trial field.
 - Remove a duplicated supplement sentence.
 - Name the generated bundle files.
