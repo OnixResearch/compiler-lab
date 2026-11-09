@@ -612,6 +612,7 @@ The value-based bridge does not extend evaluator proof bounds or establish compi
 Reports separate frontend acceptance, fresh proofs, and runtime agreement.
 A failing report names each missing stage in its detail, such as `runtime timeout`.
 A failing RISC-V report names the first failing artifact in its detail.
+An absent `verus-artifact` root reports `unavailable` and names the path.
 Admission needs unchanged source, complete verifier output, exact named-function evidence, and named false-claim rejection.
 Arithmetic admission also needs runtime agreement.
 

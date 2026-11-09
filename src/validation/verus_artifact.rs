@@ -66,13 +66,18 @@ pub fn run(options: Options) -> Result<bool> {
         Some(root) => replay(&mut session, &options, root),
         None => capture(&mut session, &options),
     };
-    let (passed, detail, evidence) = match work {
-        Ok(value) => (true, String::new(), value),
-        Err(error) => (false, format!("{error:#}"), Value::Null),
+    let (passed, detail, evidence, outcome) = match work {
+        Ok(value) => (true, String::new(), value, Outcome::Pass),
+        Err(error) => (
+            false,
+            format!("{error:#}"),
+            Value::Null,
+            Outcome::from_error(&error),
+        ),
     };
     session.finish(&json!({
         "schema": 1, "claim": CLAIM,
-        "outcome": if passed { Outcome::Pass } else { Outcome::Unverified },
+        "outcome": outcome,
         "detail": detail, "evidence": evidence,
         "semantics_link": "reviewed-not-proved",
         "proved": "Verus proves the source postcondition and the stored specification samples. HOL independently proves the exact object bytes against fixed lab_eval. The XOR fixture also has a HOL source-property theorem and an artifact composition theorem.",
@@ -93,11 +98,13 @@ fn capture(session: &mut Session, options: &Options) -> Result<Value> {
     if let Some(contract) = &sources.contract {
         session.write("contract.json", contract)?;
     }
-    let verus_root = options
+    let verus_root_path = options
         .verus_root
         .as_ref()
-        .context("The Verus root is absent")?
-        .canonicalize()?;
+        .context("The Verus root is absent")?;
+    let verus_root = verus_root_path
+        .canonicalize()
+        .with_context(|| format!("The Verus root is absent at {}", verus_root_path.display()))?;
     let (verus_program, verus_identity) = verus_identity(&verus_root)?;
     let rustc = std::path::absolute(tools::locate(options.rustc.as_deref(), "rustc")?)?;
     let output = session.run(
@@ -670,13 +677,14 @@ fn write_bytes(session: &Session, relative: &str, bytes: &[u8]) -> Result<()> {
 }
 
 fn limited_read(path: &Path, limit: u64) -> Result<Vec<u8>> {
-    let metadata = fs::symlink_metadata(path)?;
+    let metadata = fs::symlink_metadata(path)
+        .with_context(|| format!("The retained file is absent at {}", path.display()))?;
     ensure!(
         metadata.is_file() && !metadata.file_type().is_symlink() && metadata.len() <= limit,
         "The retained file is not a bounded regular file: {}",
         path.display()
     );
-    Ok(fs::read(path)?)
+    fs::read(path).with_context(|| format!("Cannot read the retained file {}", path.display()))
 }
 
 fn digest(bytes: &[u8]) -> String {
