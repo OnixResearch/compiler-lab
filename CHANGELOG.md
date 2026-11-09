@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Give the C++ failure test a longer deadline.
 - Reject each language compiler outside its lane.
 - Let the Kotlin lane select its Java runtime.
 - Reject Java tool paths outside the Java lane.

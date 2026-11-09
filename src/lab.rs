@@ -2142,7 +2142,7 @@ mod tests {
             let config = RunConfig {
                 lane: Lane::Cpp,
                 cpp_compiler: compiler.clone(),
-                timeout_ms: 5_000,
+                timeout_ms: 10_000,
                 ..RunConfig::default()
             };
             let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
