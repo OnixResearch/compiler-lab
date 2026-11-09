@@ -332,7 +332,7 @@ impl VerifierOptions {
     fn validate(&self) -> std::result::Result<(), String> {
         if !self.rust_verify.is_file() {
             return Err(format!(
-                "The Verus rust_verify binary does not exist at {}",
+                "The Verus rust_verify binary is not a file at {}",
                 self.rust_verify.display()
             ));
         }
