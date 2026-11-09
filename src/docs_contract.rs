@@ -1914,6 +1914,16 @@ mod tests {
             stderr.contains("The cache trace is absent at /definitely/absent.json"),
             "The error names the path: {stderr}"
         );
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains(
+                "An absent `--trace` file is an invalid argument, and the error names its path."
+            ),
+            "The guide names the trace rule"
+        );
     }
 
     /// The source-fuzz family owns its storage options.
