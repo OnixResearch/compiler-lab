@@ -2661,6 +2661,8 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             );
             let mut config = RunConfig {
                 lane,
+                // A loaded host must not turn a wrapper failure into a timeout.
+                timeout_ms: 120_000,
                 ..RunConfig::default()
             };
             match language {
@@ -2829,6 +2831,8 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
         let config = RunConfig {
             lane: Lane::C,
             c_compiler: compiler,
+            // A loaded host must not turn a disagreement into a timeout.
+            timeout_ms: 120_000,
             ..RunConfig::default()
         };
         let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
