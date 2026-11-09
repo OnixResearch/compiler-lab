@@ -148,7 +148,8 @@ pub(super) fn prepare(root: &Path, session: &mut Session) -> Result<Tools> {
         process_passed(&output) && !output_truncated(&output),
         "The authenticated checker derivation did not complete"
     );
-    let outputs: Vec<BuildOutput> = serde_json::from_str(&output.stdout)?;
+    let outputs: Vec<BuildOutput> = serde_json::from_str(&output.stdout)
+        .context("Decode the authenticated checker derivation output")?;
     ensure!(
         outputs.len() == 1 && outputs[0].outputs.len() == 1,
         "The checker output set differs"
