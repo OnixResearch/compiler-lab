@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the tool entry for a non-regular path.
 - Test the missing PATH tool remedy.
 - Test a directory tool path.
 - Name a tool path that is not a regular file.

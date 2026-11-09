@@ -788,6 +788,7 @@ The command probes all reused tools, not only the explicit Charon path.
 It probes Charon, Eurydice, Aeneas, Scylla, Verus, Lean, Lake, and Z3 binaries, plus the Vermilion checkout directory.
 Use corresponding lowercase options to select paths.
 Binary options otherwise search PATH.
+An explicit path that is not a regular file says so in its tool entry.
 Reports retain resolved paths, BLAKE3 hashes, versions, and exact missing-tool errors.
 
 Missing tools produce `unavailable` and exit 1.
