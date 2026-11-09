@@ -562,6 +562,7 @@ Earlier probe schemas cannot satisfy the current Wasm and panic acceptance rules
 Their reports list all three panic scenarios in `unsupported_panics`.
 Numeric success can set `numeric_accepted: true`, but the full request remains `unsupported`, with `passed: false` and exit code `1`.
 Self-test timing fields are not benchmark results.
+An absent Rust toolchain reports each request `unavailable` and fails the self-test with exit `1`.
 
 ## Control run storage
 

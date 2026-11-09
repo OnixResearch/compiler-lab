@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the absent self-test toolchain result.
 - Reject an unknown dataset optimization mode as an argument error.
 - Test the Wasm lane candidate set.
 - Document the determinism difference keys.
