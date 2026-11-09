@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the build source link in its error.
 - Name the source trial link and its remedy.
 - Name the file when a source trial does not decode.
 - Name the retained case when it does not decode.

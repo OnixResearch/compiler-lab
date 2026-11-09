@@ -252,7 +252,11 @@ fn identities(root: &Path, directory: &Path, output: &mut Vec<FileIdentity>) -> 
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
         let kind = entry.file_type()?;
-        ensure!(!kind.is_symlink(), "Source links are not supported");
+        ensure!(
+            !kind.is_symlink(),
+            "Source links are not supported. Replace the link at {} with the file",
+            entry.path().display()
+        );
         if kind.is_dir() {
             identities(root, &entry.path(), output)?;
         } else if kind.is_file() {
