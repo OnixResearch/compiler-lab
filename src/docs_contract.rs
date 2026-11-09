@@ -2258,9 +2258,7 @@ mod tests {
         )
         .expect("The validation guide reads");
         assert!(
-            text.contains(
-                "`--fixture` selects conformance fixtures, with three fixtures by default."
-            ),
+            text.contains("The default selects `aggregates`, `enums`, and `generics`."),
             "The guide keeps the fixture default"
         );
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")

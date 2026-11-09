@@ -159,7 +159,8 @@ An absent record reports `unavailable`. The detail names the path.
 The default backend is rustc.
 `--check` selects `revisions`, `mir`, `conformance`, or `corpus`.
 The default selects all four.
-`--fixture` selects conformance fixtures, with three fixtures by default.
+`--fixture` selects conformance fixtures.
+The default selects `aggregates`, `enums`, and `generics`.
 
 Duplicate backend or check selections cause rejection.
 cg-gcc needs `--gcc-backend`, `--gcc-sysroot`, and `--gcc-library`.
