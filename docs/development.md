@@ -174,6 +174,7 @@ The Lean toolchain arrives through elan instead, so this pin does not cover it.
 | [Documentation checks](../.github/workflows/docs.yml) | Links, anchors, shell blocks, and the CLI contract tests after a documentation change |
 
 Lint workflow edits with `nix run nixpkgs#actionlint -- .github/workflows/*.yml`.
+That run also lints the embedded shell blocks with ShellCheck.
 
 Protocol, assembly, and statement-audit artifacts remain available for fourteen days.
 Benchmark artifacts remain available for thirty days.
