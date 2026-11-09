@@ -48,7 +48,6 @@ Select one adapter or a comma-separated list.
 Selections must be unique.
 `--phase` defaults to `validate`.
 `--setup` defaults to `.tools/build-system/setup.json`.
-`--source` defaults to `.`.
 `--source` defaults to `.`, the current directory.
 `--profile` accepts `dev` or `release` and defaults to `release`.
 
