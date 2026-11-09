@@ -1802,6 +1802,34 @@ mod tests {
         );
     }
 
+    /// The cache protocol report keeps its four fields.
+    #[test]
+    fn the_cache_protocol_report_keeps_its_four_fields() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("The cache protocol report holds `cases`, `checker`, `assumptions`, and `concurrent_bounds`."),
+            "The guide names the fields beside the cache protocol"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "cache-protocol", "--timeout-ms", "120000"])
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(0), "The model passes");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        for field in ["cases", "checker", "assumptions", "concurrent_bounds"] {
+            assert!(report.get(field).is_some(), "The report holds {field}");
+        }
+    }
+
     /// The validation guide names the daemon tool directory default.
     #[test]
     fn the_validation_guide_names_the_daemon_tools_default() {

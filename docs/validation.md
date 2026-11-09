@@ -82,7 +82,6 @@ Both protocols need Rust `1.99.0`.
 `--daemon-tools` selects the daemon tool directory, with `.tools/bin` by default.
 Keep daemon paths short because Unix socket paths use fixed limits.
 Reports retain cache state, executable hashes, readiness, and cache protocol traces.
-The report holds `cases`, `checker`, `assumptions`, and `concurrent_bounds`.
 A stopped case writes its name into `detail`, for example `Case executable-model is incomplete`.
 
 `--alternate-toolchain` repeats the sequence with another compiler and the same retained target.
@@ -445,6 +444,7 @@ This example needs both named Rust toolchains and both [daemon installations](wo
 ```
 
 Stateright checks publication and reuse eligibility.
+The cache protocol report holds `cases`, `checker`, `assumptions`, and `concurrent_bounds`.
 Compilers and daemons retain cache operations.
 Each decision model has two request slots.
 Executable and library protocols receive separate checks.
