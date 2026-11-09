@@ -718,7 +718,12 @@ fn metadata(
         platform.status.label()
     );
     let cpu = if cfg!(target_os = "macos") {
-        let mut cpu = Command::new("sysctl");
+        // A restricted PATH still holds the system CPU probe at its fixed location.
+        let program = match Path::new("/usr/sbin/sysctl").exists() {
+            true => "/usr/sbin/sysctl",
+            false => "sysctl",
+        };
+        let mut cpu = Command::new(program);
         cpu.args(["-n", "machdep.cpu.brand_string"]);
         let cpu = session.run("benchmark-cpu", &mut cpu)?;
         ensure!(

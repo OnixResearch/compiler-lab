@@ -907,7 +907,7 @@ mod tests {
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
         let work = tempfile::tempdir().expect("The work area opens");
         let baseline = work.path().join("baseline");
-        let status = std::process::Command::new(&binary)
+        let output = std::process::Command::new(&binary)
             .args([
                 "benchmark",
                 "--lane",
@@ -919,9 +919,13 @@ mod tests {
             ])
             .args(["--seeds", "1", "--warmup", "1", "--samples", "2", "--out"])
             .arg(&baseline)
-            .status()
+            .output()
             .expect("The benchmark runs");
-        assert!(status.success(), "The baseline benchmark passes");
+        assert!(
+            output.status.success(),
+            "The baseline benchmark passes: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         let raw = std::fs::read(baseline.join("report.json")).expect("The report reads");
         let mut report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
         report["rows"] = serde_json::json!([]);
