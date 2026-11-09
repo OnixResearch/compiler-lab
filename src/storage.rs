@@ -473,6 +473,21 @@ mod tests {
     }
 
     #[test]
+    fn the_stop_text_names_each_byte_limit() {
+        let error = StorageLimitError {
+            usage: StorageUsage {
+                used_bytes: 236,
+                free_bytes: 3423051776,
+            },
+            limits: limits(2147483648, 104857600000000),
+        };
+        assert_eq!(
+            error.to_string(),
+            "Storage limit reached: used 236 bytes, maximum 2147483648 bytes, free 3423051776 bytes, minimum free 104857600000000 bytes"
+        );
+    }
+
+    #[test]
     fn exact_byte_boundaries_are_inclusive() {
         for (used_bytes, free_bytes, accepted) in [
             (10, 20, true),
