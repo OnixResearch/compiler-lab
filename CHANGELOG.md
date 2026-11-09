@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the proof evidence file in the raced size stop.
 - Check the baseline length before the read.
 - Hold the oversized baseline with a sparse file.
 - Name the oversized baseline file.

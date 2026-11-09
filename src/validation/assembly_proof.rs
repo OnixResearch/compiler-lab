@@ -1390,7 +1390,8 @@ fn read_limited(path: &Path, max: u64) -> Result<Vec<u8>> {
         .read_to_end(&mut bytes)?;
     ensure!(
         bytes.len() as u64 <= max,
-        "The evidence file exceeds its size limit"
+        "The evidence file exceeds its size limit: {}",
+        path.display()
     );
     Ok(bytes)
 }
