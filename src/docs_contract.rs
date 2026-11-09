@@ -1034,6 +1034,43 @@ mod tests {
         );
     }
 
+    /// A malformed revision sequence names its file.
+    #[test]
+    fn a_malformed_revision_sequence_names_its_file() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("A malformed revision sequence reports an error that names the file."),
+            "The guide names the decode rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let sequence = work.path().join("sequence.json");
+        std::fs::write(&sequence, b"x").expect("The file writes");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "revisions", "--min-free-mib", "0", "--sequence"])
+            .arg(&sequence)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "The report records a failure"
+        );
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let error = report["error"].as_str().expect("The error exists");
+        assert!(
+            error.contains("Decode the revision sequence at") && error.contains("sequence.json"),
+            "The error names the file: {error}"
+        );
+    }
+
     /// A repair trace directory is not a file.
     #[test]
     fn a_repair_trace_directory_is_not_a_file() {

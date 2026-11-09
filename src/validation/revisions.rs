@@ -206,7 +206,8 @@ fn campaign(
             "source-origin.json",
             &serde_json::json!({"path": path, "blake3": blake3::hash(&bytes).to_hex().to_string()}),
         )?;
-        serde_json::from_slice(&bytes).context("Decode revision sequence")?
+        serde_json::from_slice(&bytes)
+            .with_context(|| format!("Decode the revision sequence at {}", path.display()))?
     } else {
         builtin_sequence()
     };
