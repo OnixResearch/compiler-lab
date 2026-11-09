@@ -872,6 +872,21 @@ pub fn safe_relative(path: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use anyhow::Context;
+
+    #[test]
+    fn an_absent_wrapped_input_reports_unavailable() {
+        let error: anyhow::Error = std::fs::read("/definitely/absent/evidence.json")
+            .context("The evidence is absent")
+            .expect_err("The read fails");
+        assert_eq!(Outcome::from_error(&error), Outcome::Unavailable);
+    }
+
+    #[test]
+    fn another_failure_reports_a_harness_error() {
+        let error = anyhow::anyhow!("The evidence is malformed");
+        assert_eq!(Outcome::from_error(&error), Outcome::HarnessError);
+    }
 
     fn session(root: &Path, max_bytes: u64) -> Session {
         let limits = StorageLimits {
