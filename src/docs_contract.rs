@@ -1034,6 +1034,49 @@ mod tests {
         );
     }
 
+    /// An unknown audit fixture names the remedy.
+    #[test]
+    fn an_unknown_audit_fixture_names_the_remedy() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/formal-verification.md"),
+        )
+        .expect("The formal guide reads");
+        assert!(
+            text.contains(
+                "An unknown identifier reports `Unknown fixture` and names the manifest remedy."
+            ),
+            "The guide names the remedy"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args([
+                "validate",
+                "statement-audit",
+                "--min-free-mib",
+                "0",
+                "--case",
+                "nope",
+            ])
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The audit starts");
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "The report records a failure"
+        );
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let error = report["error"].as_str().expect("The error exists");
+        assert!(
+            error.contains("Unknown fixture: nope. Use a case identifier"),
+            "The error names the remedy: {error}"
+        );
+    }
+
     /// A malformed regression predicate names its file.
     #[test]
     fn a_malformed_regression_predicate_names_its_file() {

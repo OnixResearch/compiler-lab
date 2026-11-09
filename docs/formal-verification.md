@@ -650,6 +650,8 @@ nix develop .#statement-audit --command python3 nix/statement-audit-smoke.py \
   --out runs/statement-audit-pilot
 ```
 
+`--case` needs an identifier from the statement-audit corpus manifest.
+An unknown identifier reports `Unknown fixture` and names the manifest remedy.
 For selected positive fixtures:
 
 ```sh

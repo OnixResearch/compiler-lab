@@ -237,7 +237,10 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
         "Duplicate frozen fixture"
     );
     for id in &options.case {
-        ensure!(ids.contains(id.as_str()), "Unknown fixture: {id}");
+        ensure!(
+            ids.contains(id.as_str()),
+            "Unknown fixture: {id}. Use a case identifier from the statement-audit corpus manifest"
+        );
     }
     let supplied = options
         .proofs
