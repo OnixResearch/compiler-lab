@@ -17,7 +17,7 @@ mod x86_driver;
 use super::{CommonOptions, Outcome, Session, process_passed};
 use crate::case::{Case, generate};
 use crate::engine::{NativeArtifact, NativeProgram};
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use setup::{Tools, prepare};
 use sha2::{Digest, Sha256};
@@ -1376,12 +1376,18 @@ fn sha256_file(path: &Path) -> Result<String> {
 }
 
 fn read_limited(path: &Path, max: u64) -> Result<Vec<u8>> {
+    let metadata = fs::metadata(path)
+        .with_context(|| format!("The proof evidence is absent at {}", path.display()))?;
     ensure!(
-        fs::metadata(path)?.len() <= max,
-        "The evidence file exceeds its size limit"
+        metadata.len() <= max,
+        "The evidence file exceeds its size limit: {}",
+        path.display()
     );
     let mut bytes = Vec::new();
-    File::open(path)?.take(max + 1).read_to_end(&mut bytes)?;
+    File::open(path)
+        .with_context(|| format!("Cannot open the proof evidence at {}", path.display()))?
+        .take(max + 1)
+        .read_to_end(&mut bytes)?;
     ensure!(
         bytes.len() as u64 <= max,
         "The evidence file exceeds its size limit"
