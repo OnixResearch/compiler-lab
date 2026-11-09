@@ -270,7 +270,7 @@ Programs never execute and imported source never enters the native JIT.
 Dependencies must be prebuilt rlibs.
 The harness does not run Cargo or build scripts.
 
-`--max-source-bytes` defaults to 262,144.
+`--max-source-bytes` defaults to 262,144 and accepts `1` or more.
 `--trials` defaults to 100 and `--seed` defaults to 1.
 A campaign needs at least one trial, and a zero count is an invalid argument.
 Internal-feature seeds need `--include-internal`.

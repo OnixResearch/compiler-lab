@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the source size bound.
 - Document the campaign trial rule.
 - Document the reduce evaluation bound.
 - Document the dataset budget bounds.

@@ -1034,6 +1034,34 @@ mod tests {
         );
     }
 
+    /// The source size limit needs a positive bound.
+    #[test]
+    fn the_source_size_limit_needs_a_positive_bound() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("`--max-source-bytes` defaults to 262,144 and accepts `1` or more."),
+            "The guide names the source byte bound"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "source-fuzz", "--out"])
+            .arg(work.path().join("out"))
+            .args(["campaign", "--trials", "1", "--max-source-bytes", "0"])
+            .output()
+            .expect("The campaign starts");
+        assert_eq!(output.status.code(), Some(2), "The bound is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("The source size limit must exceed zero"),
+            "The error names the rule: {stderr}"
+        );
+    }
+
     /// A campaign needs at least one trial.
     #[test]
     fn a_campaign_needs_at_least_one_trial() {
