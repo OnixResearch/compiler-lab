@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Remove a duplicated supplement sentence.
 - Name the generated bundle files.
 - Complete the replay bundle file table.
 - Document the copied cache build record.
