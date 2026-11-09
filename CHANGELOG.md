@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the comparison row fields.
 - Test the revisions cache evidence.
 - Test the documented trace bounds.
 - Place the four model fields beside the cache protocol.

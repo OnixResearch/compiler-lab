@@ -1802,6 +1802,76 @@ mod tests {
         );
     }
 
+    /// A comparison row keeps the documented latency fields.
+    #[test]
+    fn a_comparison_row_keeps_the_documented_fields() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/benchmarking.md"),
+        )
+        .expect("The benchmark guide reads");
+        assert!(
+            text.contains("Each row keeps `key`, `baseline_p50_ns`, `current_p50_ns`, `percent_change`, and `outcome`."),
+            "The guide keeps the row fields"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let args = [
+            "benchmark",
+            "--lane",
+            "c",
+            "--group",
+            "components",
+            "--sizes",
+            "3",
+            "--seeds",
+            "1",
+            "--warmup",
+            "1",
+            "--samples",
+            "2",
+            "--min-free-mib",
+            "64",
+        ];
+        let first = std::process::Command::new(&binary)
+            .args(args)
+            .arg("--out")
+            .arg(work.path().join("baseline"))
+            .output()
+            .expect("The baseline starts");
+        assert_eq!(first.status.code(), Some(0), "The baseline passes");
+        let second = std::process::Command::new(&binary)
+            .args(args)
+            .arg("--baseline")
+            .arg(work.path().join("baseline/report.json"))
+            .arg("--out")
+            .arg(work.path().join("current"))
+            .output()
+            .expect("The comparison starts");
+        assert_eq!(second.status.code(), Some(0), "The comparison passes");
+        let raw = std::fs::read(work.path().join("current/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let rows = report["comparison"]["rows"]
+            .as_array()
+            .expect("The rows exist");
+        assert!(!rows.is_empty(), "The comparison keeps a row");
+        let row = &rows[0];
+        for field in [
+            "key",
+            "baseline_p50_ns",
+            "current_p50_ns",
+            "percent_change",
+            "outcome",
+        ] {
+            assert!(row.get(field).is_some(), "The row keeps {field}");
+        }
+        assert_eq!(row["outcome"], "compared");
+        assert!(
+            row["percent_change"].is_number(),
+            "The row keeps a numeric change"
+        );
+    }
+
     /// The revisions report keeps its cache evidence.
     #[test]
     fn the_revisions_report_keeps_its_cache_evidence() {
