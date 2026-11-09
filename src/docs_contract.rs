@@ -1870,6 +1870,29 @@ mod tests {
         );
     }
 
+    /// The source-fuzz family owns its storage options.
+    #[test]
+    fn the_source_fuzz_family_owns_its_storage_options() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The command reference reads");
+        assert!(
+            text.contains("`--max-storage-mib`, and `--min-free-mib` belong to the family"),
+            "The guide names the storage options"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "source-fuzz", "--help"])
+            .output()
+            .expect("The help starts");
+        let help = String::from_utf8_lossy(&output.stdout);
+        for option in ["--max-storage-mib", "--min-free-mib"] {
+            assert!(help.contains(option), "The family exposes {option}");
+        }
+    }
+
     /// Repeated Wasm calls name both needs.
     #[test]
     fn repeated_wasm_calls_name_both_needs() {

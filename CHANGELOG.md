@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the source-fuzz storage options.
 - Name both needs for repeated Wasm calls.
 - Test the concurrent actor and key ranges.
 - Pin the Wasm candidate phases.

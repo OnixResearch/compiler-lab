@@ -152,7 +152,7 @@ Process and storage limits do not create a security sandbox.
 ## Nested validation commands
 
 Place family options before the nested action.
-For `source-fuzz`, `--out`, `--toolchain`, and `--timeout-ms` belong to the family.
+For `source-fuzz`, `--out`, `--toolchain`, `--timeout-ms`, `--max-storage-mib`, and `--min-free-mib` belong to the family.
 `--trials` and `--seed` belong to its `campaign` action.
 
 ```sh
