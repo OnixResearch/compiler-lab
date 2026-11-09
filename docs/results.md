@@ -139,10 +139,13 @@ Do not round values before replay, comparison, or hashing.
 | `case.wasm` | Core WebAssembly module |
 | `case.swift`, `Case.kt` | Swift and Kotlin/JVM source |
 | `case.v`, `case.fst`, `case.lean` | Rocq, F*, and Lean source |
-| `case.bend`, `case.bend.c` | Bend source and its generated C |
-| `DriverRocq.ml`, `CaseRocq.ml`, `CaseRocq.mli` | The Rocq OCaml driver and extracted module |
+| `case.bend` | Bend source |
+| `case.bend.c` | Generated C, when the Bend frontend runs |
+| `DriverRocq.ml` | Rocq OCaml driver, when the Rocq lane runs |
+| `CaseRocq.ml`, `CaseRocq.mli` | Extracted Rocq module, when the Rocq lane runs |
 | `DriverFstar.ml` | Extracted OCaml driver for the F* lane |
-| `case.fst.checked`, `case.vo` | Checked F* and compiled Rocq outputs |
+| `case.fst.checked` | Checked F* output, when the F* lane runs |
+| `case.vo` | Compiled Rocq output, when the Rocq lane runs |
 | `Extract.v` | Rocq extraction script for the OCaml driver |
 | `config.json` | Configuration schema 1, lane, tools, compiler matrix, timeout, and Rust candidates |
 | `tools.json` | Captured external tool identities. A lane without external tools records an empty object |

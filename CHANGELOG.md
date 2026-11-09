@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Qualify lane outputs in the bundle table and test its files.
 - Test the saved bundle lane and timeout.
 - Test the documented benchmark starting sizes and seeds.
 - Test the documented benchmark defaults.

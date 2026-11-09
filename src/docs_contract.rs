@@ -918,6 +918,44 @@ mod tests {
         );
     }
 
+    /// The bundle table names every generated file.
+    #[test]
+    fn the_bundle_table_names_every_generated_file() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/results.md"),
+        )
+        .expect("The results guide reads");
+        let table = text
+            .split("## Replay bundles")
+            .nth(1)
+            .expect("The bundle table exists");
+        let table = table
+            .split("<!-- ste-enable")
+            .next()
+            .expect("The table ends");
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let out = work.path().join("bundle");
+        let output = std::process::Command::new(&binary)
+            .args(["generate", "--seed", "42", "--size", "24", "--out"])
+            .arg(&out)
+            .output()
+            .expect("The generation runs");
+        assert!(output.status.success(), "The bundle writes");
+        for entry in std::fs::read_dir(&out).expect("The bundle lists") {
+            let name = entry
+                .expect("The entry reads")
+                .file_name()
+                .to_string_lossy()
+                .into_owned();
+            assert!(
+                table.contains(&format!("`{name}`")),
+                "The bundle table names {name}"
+            );
+        }
+    }
+
     /// A generated bundle keeps the CLIF lane and a finite timeout.
     #[test]
     fn a_generated_bundle_keeps_the_clif_lane_and_timeout() {
