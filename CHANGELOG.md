@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the unsupported reduction message.
 - Name the regression report fields.
 - Name the passing trial field.
 - Remove a duplicated supplement sentence.
