@@ -204,6 +204,7 @@ nix develop --command ./target/release/compiler-lab benchmark \
 
 `--baseline` needs a `report.json` file, not its directory.
 The comparison reports percentage changes in median total latency for matching workloads.
+Each row keeps `key`, `baseline_p50_ns`, `current_p50_ns`, `percent_change`, and `outcome`.
 A positive change means greater latency.
 Incompatible host, profile, or measurement settings prevent numeric comparison.
 Such a comparison stops with exit `1` and names the differing setting.
