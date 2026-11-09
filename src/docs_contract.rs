@@ -1643,6 +1643,35 @@ mod tests {
         }
     }
 
+    /// A malformed replay case names its file.
+    #[test]
+    fn a_malformed_replay_case_names_its_file() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let bundle = work.path().join("bundle");
+        let generated = std::process::Command::new(&binary)
+            .args(["generate", "--seed", "1", "--size", "3", "--out"])
+            .arg(&bundle)
+            .output()
+            .expect("The generation runs");
+        assert_eq!(generated.status.code(), Some(0), "The bundle writes");
+        std::fs::write(bundle.join("case.json"), b"bad").expect("The case writes");
+        let output = std::process::Command::new(&binary)
+            .args(["replay"])
+            .arg(&bundle)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The replay starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Read the case schema at ") && stderr.contains("case.json: "),
+            "The error names the file: {stderr}"
+        );
+    }
+
     /// A malformed failure record names its file.
     #[test]
     fn a_malformed_failure_record_names_its_file() {

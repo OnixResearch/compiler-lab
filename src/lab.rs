@@ -1938,7 +1938,8 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
             case_path.display()
         )
     })?;
-    let case: Case = serde_json::from_slice(&case_bytes).context("Read the case schema")?;
+    let case: Case = serde_json::from_slice(&case_bytes)
+        .with_context(|| format!("Read the case schema at {}", case_path.display()))?;
     let config_path = bundle.join("config.json");
     let config_bytes = fs::read(&config_path).with_context(|| {
         format!(
@@ -1946,8 +1947,8 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
             config_path.display()
         )
     })?;
-    let config: RunConfig =
-        serde_json::from_slice(&config_bytes).context("Read the replay configuration")?;
+    let config: RunConfig = serde_json::from_slice(&config_bytes)
+        .with_context(|| format!("Read the replay configuration at {}", config_path.display()))?;
     case.validate()?;
     config.validate()?;
     reserve_directory(out)?;
