@@ -609,7 +609,7 @@ mod tests {
             "The report keeps the outcome"
         );
         assert!(
-            report.contains("cannot start command"),
+            report.contains("Cannot start the command"),
             "The report names the start failure"
         );
     }

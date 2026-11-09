@@ -365,9 +365,15 @@ mod unix {
             .stdout(stdout_file.map(Stdio::from).unwrap_or_else(Stdio::piped))
             .stderr(Stdio::piped());
         command.process_group(0);
-        let child = command
-            .spawn()
-            .with_context(|| format!("cannot start command {command:?}"))?;
+        let child = command.spawn().map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                anyhow::Error::new(error).context(format!(
+                    "Cannot start the command {command:?}. Add its program to PATH or name an explicit path"
+                ))
+            } else {
+                anyhow::Error::new(error).context(format!("Cannot start the command {command:?}"))
+            }
+        })?;
         let group = child.id() as libc::pid_t;
         let mut process = ProcessGroup {
             child,
