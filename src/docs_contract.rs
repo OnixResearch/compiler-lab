@@ -945,6 +945,51 @@ mod tests {
         );
     }
 
+    /// The Verilog lane holds its three documented backends.
+    #[test]
+    fn the_verilog_lane_holds_its_three_documented_backends() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains(
+                "`verilog-verilator-O0` and `verilog-verilator-O3` build a native executable with `verilator --binary`, and the model optimization is separate from the C++ build."
+            ),
+            "The guide names the Verilator backends"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "verilog", "--cases", "1", "--size", "3"])
+            .args(["--timeout-ms", "300000", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_ne!(
+            output.status.code(),
+            Some(2),
+            "The lane arguments are valid"
+        );
+        let raw = std::fs::read(work.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let backends: Vec<&str> = report["results"][0]["observations"]
+            .as_array()
+            .expect("The observations exist")
+            .iter()
+            .filter_map(|observation| observation["backend"].as_str())
+            .collect();
+        assert_eq!(
+            backends,
+            [
+                "verilog-icarus",
+                "verilog-verilator-O0",
+                "verilog-verilator-O3"
+            ]
+        );
+    }
+
     /// The Lean lane keeps its four documented backends when tools are absent.
     #[test]
     fn the_lean_lane_keeps_its_four_documented_backends() {

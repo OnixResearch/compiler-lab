@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the Verilog lane backend names.
 - Test the Lean lane backend names.
 - Name the Rocq lane backends in the guide.
 - Name the F* lane backends in the guide.
