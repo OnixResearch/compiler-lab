@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the OCaml lane rules.
 - Test the Java lane executions.
 - Give the extraction failure test a longer deadline.
 - Test the Go lane builds.
