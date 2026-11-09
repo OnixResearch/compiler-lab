@@ -447,7 +447,11 @@ fn execute(cli: Cli) -> Result<bool> {
         }
         Commands::Generate { seed, size, out } => {
             let case = case::generate(seed, size as usize);
-            let config = lab::RunConfig::default();
+            // A saved bundle keeps the `run` default, not the bare config default.
+            let config = lab::RunConfig {
+                timeout_ms: 10_000,
+                ..lab::RunConfig::default()
+            };
             lab::reserve_directory(&out)?;
             lab::save_bundle(&out, &case, &config, None)?;
             println!("Case: {}", out.display());

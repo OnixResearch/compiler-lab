@@ -127,6 +127,7 @@ A requested but unavailable tool is not a successful or skipped comparison.
 
 `--timeout-ms` accepts `1` through `3600000` milliseconds where the command exposes that option.
 A process timeout is not a whole-campaign deadline.
+A generated bundle keeps the `run` default `10000` in its saved configuration.
 Validation adapters can apply check-specific limits.
 
 | Command | Default `--timeout-ms` |

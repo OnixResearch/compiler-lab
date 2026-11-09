@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Save the run timeout default in a generated bundle.
 - Correct the matrix fixture default and its unavailable summary rule.
 - Test the conformance fixture default.
 - Correct the snapshot report field name.
