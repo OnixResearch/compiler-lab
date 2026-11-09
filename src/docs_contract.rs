@@ -1679,7 +1679,7 @@ mod tests {
         )
         .expect("The getting started guide reads");
         assert!(
-            text.contains("the `chicken` lane and the `chicken` and `verilog` native candidates report `compiler_failure`"),
+            text.contains("the `chicken` lane and its native C candidates report `compiler_failure`"),
             "The guide names the lane failure"
         );
     }
