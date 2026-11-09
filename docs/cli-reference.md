@@ -197,6 +197,7 @@ An export with no held-out record writes no `evaluator` directory.
 An absent `--case` or `--assembly` file is an invalid argument with exit `2`. The message names the path.
 It checks the case inputs, not an independently held-out set.
 `--comparison DIR` selects one exported semantic-record directory instead of `--case`.
+The directory needs `comparison.json` and `feedback.json`.
 Add `--feedback` for a feedback-only check.
 Without `--feedback`, the command freezes the final candidate and scores the first and final candidates.
 Supply `--assembly PATH` for both stages.
