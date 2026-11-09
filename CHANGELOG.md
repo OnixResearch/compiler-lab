@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the Bend lane backends in the guide.
 - Test the JavaScript execution lane.
 - Test the Haskell lane modes.
 - Test the Kotlin lane modes.

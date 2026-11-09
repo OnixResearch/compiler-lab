@@ -847,6 +847,12 @@ mod tests {
             text.contains("| `bend` | Model | Generated C at O0 and O2 |"),
             "The lane table keeps the Bend row"
         );
+        assert!(
+            text.contains(
+                "The backends are `bend-typecheck`, `bend-extract-c`, `bend-native-c-O0`, and `bend-native-c-O2`."
+            ),
+            "The guide names the Bend backends"
+        );
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
         let root = tempfile::tempdir().expect("A temporary directory");
