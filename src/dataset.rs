@@ -105,8 +105,10 @@ pub fn read_case(path: &Path) -> Result<Case> {
         bytes.len() <= 1024 * 1024,
         "The case file exceeds the input limit"
     );
-    let case: Case = serde_json::from_slice(&bytes)?;
-    case.validate()?;
+    let case: Case = serde_json::from_slice(&bytes)
+        .with_context(|| format!("Decode the case file {}", path.display()))?;
+    case.validate()
+        .with_context(|| format!("Validate the case file {}", path.display()))?;
     Ok(case)
 }
 

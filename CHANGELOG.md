@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the dataset case file on a malformed input.
 - Guard the baseline file rule.
 - Reject a source manifest directory.
 - Reject misplaced language tools in the benchmark.

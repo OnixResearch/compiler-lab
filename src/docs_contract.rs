@@ -1034,6 +1034,38 @@ mod tests {
         );
     }
 
+    /// A malformed dataset case names its file.
+    #[test]
+    fn a_malformed_dataset_case_names_its_file() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        assert!(
+            text.contains("A malformed case file is invalid too, and the error names the file."),
+            "The reference names the decode rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let case = work.path().join("case.json");
+        std::fs::write(&case, b"x").expect("The file writes");
+        let output = std::process::Command::new(&binary)
+            .arg("dataset")
+            .arg("--case")
+            .arg(&case)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The export starts");
+        assert_eq!(output.status.code(), Some(2), "The case is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Decode the case file") && stderr.contains("case.json"),
+            "The error names the file: {stderr}"
+        );
+    }
+
     /// A source manifest directory is not a file.
     #[test]
     fn a_source_manifest_directory_is_not_a_file() {
