@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Guard the source corpus manifest rules.
 - Guard the absent Kani archive rule.
 - Name the corpus manifest remedy for an unknown fixture.
 - Name the Verus case on an absent input.

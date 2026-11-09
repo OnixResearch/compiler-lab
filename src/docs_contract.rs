@@ -1034,6 +1034,61 @@ mod tests {
         );
     }
 
+    /// A source corpus manifest names its path.
+    #[test]
+    fn a_source_corpus_manifest_names_its_path() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("A campaign also names an absent source corpus manifest in its error."),
+            "The guide names the absent rule"
+        );
+        assert!(
+            text.contains(
+                "A directory manifest is invalid, and the error says it is not a file at that path."
+            ),
+            "The guide names the directory rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "source-fuzz", "--min-free-mib", "0", "--out"])
+            .arg(work.path().join("absent"))
+            .args([
+                "campaign",
+                "--trials",
+                "1",
+                "--manifest",
+                "/definitely/absent.json",
+            ])
+            .output()
+            .expect("The campaign starts");
+        assert_eq!(output.status.code(), Some(2), "The manifest is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("The source corpus manifest is absent at /definitely/absent.json"),
+            "The error names the absent path: {stderr}"
+        );
+        let directory = work.path().join("manifest");
+        std::fs::create_dir_all(&directory).expect("The directory writes");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "source-fuzz", "--min-free-mib", "0", "--out"])
+            .arg(work.path().join("directory"))
+            .args(["campaign", "--trials", "1", "--manifest"])
+            .arg(&directory)
+            .output()
+            .expect("The campaign starts");
+        assert_eq!(output.status.code(), Some(2), "The manifest is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("The source corpus manifest is not a file at"),
+            "The error names the directory: {stderr}"
+        );
+    }
+
     /// An absent Kani archive reports unavailable with its path.
     #[test]
     fn an_absent_kani_archive_reports_unavailable_with_its_path() {
