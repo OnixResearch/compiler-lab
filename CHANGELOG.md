@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep the source and platform probes on PATH.
 - Probe the macOS CPU identity at its fixed location.
 - Document and test the comparison workload statuses.
 - Name the stopped cache-protocol case in its report detail.
