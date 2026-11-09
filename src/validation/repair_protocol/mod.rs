@@ -4,7 +4,7 @@ mod engine;
 mod model;
 
 use super::{CommonOptions, Outcome, Session, hash_file};
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use clap::Args;
 use model::{Action, Config, Protocol};
 use serde::{Deserialize, Serialize};
@@ -333,11 +333,15 @@ struct Report {
 
 pub fn run(options: Options) -> Result<bool> {
     for path in &options.trace {
+        if path.is_file() {
+            continue;
+        }
         ensure!(
-            path.is_file(),
-            "The repair trace is absent at {}",
+            !path.exists(),
+            "The repair trace is not a file at {}",
             path.display()
         );
+        bail!("The repair trace is absent at {}", path.display());
     }
     let mut session = options.common.session()?;
     session.write("request.json", &options)?;

@@ -1034,6 +1034,43 @@ mod tests {
         );
     }
 
+    /// A repair trace directory is not a file.
+    #[test]
+    fn a_repair_trace_directory_is_not_a_file() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("The same rule holds for the lifecycle and repair trace imports."),
+            "The guide keeps the shared rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let trace = work.path().join("trace");
+        std::fs::create_dir_all(&trace).expect("The directory writes");
+        let output = std::process::Command::new(&binary)
+            .args([
+                "validate",
+                "repair-protocol",
+                "--min-free-mib",
+                "0",
+                "--trace",
+            ])
+            .arg(&trace)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "The trace is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("The repair trace is not a file at"),
+            "The error names the rule: {stderr}"
+        );
+    }
+
     /// A trace directory is not a file.
     #[test]
     fn a_trace_directory_is_not_a_file() {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a repair trace that is not a file.
 - Name a lifecycle trace that is not a file.
 - Show the trace report on a failed assertion.
 - Correct the absent proof exit code.
