@@ -770,7 +770,7 @@ See [proof workflows](proof-workflows.md) for Verus setup and proof operations.
 A stage selects matching `.vir` files by their `-simple`, `-poly`, or `-sst` suffix.
 Place `--out` before the action.
 Supply your own corpus and pinned tools.
-An absent or unreadable manifest is an invalid input, and the report names its path.
+An absent or unreadable manifest is an invalid input, and the error names its path.
 Both churn modes report every unstable function and retain the first difference.
 
 Unknown fields and unsupported schema versions fail the command.

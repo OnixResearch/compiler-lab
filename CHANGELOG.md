@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Correct the corpus manifest rule and test it.
 - Test the absent Vermilion root rule.
 - Name the symbolic link in a refused MIR input path.
 - Allow a symbolic link directory in an input path.

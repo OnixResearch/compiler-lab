@@ -918,6 +918,36 @@ mod tests {
         );
     }
 
+    /// An absent corpus manifest is an invalid argument that names the path.
+    #[test]
+    fn an_absent_corpus_manifest_is_an_invalid_argument() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("An absent or unreadable manifest is an invalid input, and the error names its path."),
+            "The guide keeps the manifest rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let absent = work.path().join("absent.json");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "source-fuzz", "--out"])
+            .arg(work.path().join("out"))
+            .args(["campaign", "--manifest"])
+            .arg(&absent)
+            .output()
+            .expect("The campaign starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains(&absent.display().to_string()),
+            "The error names the path: {stderr}"
+        );
+    }
+
     /// An absent Vermilion root reports unavailable and names the script.
     #[test]
     fn an_absent_vermilion_root_names_the_script() {
