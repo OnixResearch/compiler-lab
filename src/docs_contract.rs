@@ -939,6 +939,56 @@ mod tests {
         );
     }
 
+    /// Each source trial uses a six-digit directory.
+    #[test]
+    fn each_source_trial_uses_a_six_digit_directory() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("A campaign writes each trial under `trials/<six-digit index>`."),
+            "The guide names the trial directory"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "source-fuzz", "--out"])
+            .arg(work.path().join("out"))
+            .args([
+                "--min-free-mib",
+                "64",
+                "campaign",
+                "--trials",
+                "1",
+                "--seed",
+                "1",
+            ])
+            .output()
+            .expect("The campaign starts");
+        assert_eq!(output.status.code(), Some(0), "The trial compiles");
+        let trials = work.path().join("out/trials");
+        let names: Vec<String> = std::fs::read_dir(&trials)
+            .expect("The trials exist")
+            .map(|entry| {
+                entry
+                    .expect("The entry reads")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        assert!(!names.is_empty(), "The campaign keeps a trial");
+        for name in names {
+            assert_eq!(name.len(), 6, "The name has six digits: {name}");
+            assert!(
+                name.chars().all(|character| character.is_ascii_digit()),
+                "The name is numeric: {name}"
+            );
+        }
+    }
+
     /// The source mutation defaults match the guide.
     #[test]
     fn the_source_mutation_defaults_match_the_guide() {

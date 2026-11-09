@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the six-digit source trial directories.
 - Test the source mutation defaults.
 - Document the replay link rule.
 - Name the corpus manifest link and its remedy.
