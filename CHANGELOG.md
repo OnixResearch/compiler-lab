@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the Prolog lane tools.
 - Align the bare run configuration default with the run default.
 - Save the run timeout default in a generated bundle.
 - Correct the matrix fixture default and its unavailable summary rule.

@@ -731,6 +731,49 @@ mod tests {
         );
     }
 
+    /// The lane table names the Prolog tools.
+    #[test]
+    fn the_prolog_lane_holds_its_documented_tools() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains(
+                "| `prolog` | Integer model | SWI-Prolog, Scryer Prolog, and Trealla Prolog |"
+            ),
+            "The lane table keeps the Prolog row"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let output = std::process::Command::new(&binary)
+            .args([
+                "run", "--lane", "prolog", "--cases", "1", "--size", "3", "--out",
+            ])
+            .arg(root.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(0), "The Prolog lane passes");
+        let raw = std::fs::read(root.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("The report decodes");
+        let backends: Vec<&str> = report["results"][0]["observations"]
+            .as_array()
+            .expect("The observations exist")
+            .iter()
+            .filter_map(|observation| observation["backend"].as_str())
+            .collect();
+        assert_eq!(
+            backends,
+            [
+                "prolog-swi",
+                "prolog-swi-O",
+                "prolog-scryer",
+                "prolog-trealla"
+            ]
+        );
+    }
+
     /// The lane table names the Wasm candidates.
     #[test]
     fn the_wasm_lane_holds_its_documented_candidates() {
