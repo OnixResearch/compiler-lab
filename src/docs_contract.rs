@@ -1034,6 +1034,36 @@ mod tests {
         );
     }
 
+    /// A campaign needs at least one trial.
+    #[test]
+    fn a_campaign_needs_at_least_one_trial() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains(
+                "A campaign needs at least one trial, and a zero count is an invalid argument."
+            ),
+            "The guide names the trial rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "source-fuzz", "--out"])
+            .arg(work.path().join("out"))
+            .args(["campaign", "--trials", "0"])
+            .output()
+            .expect("The campaign starts");
+        assert_eq!(output.status.code(), Some(2), "The count is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("A campaign needs at least one trial"),
+            "The error names the rule: {stderr}"
+        );
+    }
+
     /// The reduce evaluation bound matches the guide.
     #[test]
     fn the_reduce_evaluation_bound_matches_the_guide() {

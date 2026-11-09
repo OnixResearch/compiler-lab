@@ -272,6 +272,7 @@ The harness does not run Cargo or build scripts.
 
 `--max-source-bytes` defaults to 262,144.
 `--trials` defaults to 100 and `--seed` defaults to 1.
+A campaign needs at least one trial, and a zero count is an invalid argument.
 Internal-feature seeds need `--include-internal`.
 Each failure has an explicit contract, such as an ICE marker or assertion.
 `--reduce-steps` bounds same-ICE reduction attempts and defaults to zero.
