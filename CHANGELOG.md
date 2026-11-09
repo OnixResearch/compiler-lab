@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the absent replay bundle invalid argument.
 - Name the replay tools file in the workflow guide.
 - Qualify lane outputs in the bundle table and test its files.
 - Test the saved bundle lane and timeout.

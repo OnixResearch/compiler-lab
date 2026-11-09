@@ -918,6 +918,29 @@ mod tests {
         );
     }
 
+    /// An absent replay bundle is an invalid argument that names case.json.
+    #[test]
+    fn an_absent_replay_bundle_is_an_invalid_argument() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let absent = work.path().join("absent");
+        let output = std::process::Command::new(&binary)
+            .args(["replay"])
+            .arg(&absent)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The replay starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let expected = absent.join("case.json").display().to_string();
+        assert!(
+            stderr.contains(&expected),
+            "The message names {expected}: {stderr}"
+        );
+    }
+
     /// The bundle table names every generated file.
     #[test]
     fn the_bundle_table_names_every_generated_file() {
