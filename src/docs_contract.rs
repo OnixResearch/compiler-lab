@@ -1654,6 +1654,19 @@ mod tests {
         );
     }
 
+    /// The troubleshooting row names the chicken lane failure.
+    #[test]
+    fn the_troubleshooting_row_names_the_chicken_lane() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/getting-started.md"),
+        )
+        .expect("The getting started guide reads");
+        assert!(
+            text.contains("the `chicken` lane and the `chicken` and `verilog` native candidates report `compiler_failure`"),
+            "The guide names the lane failure"
+        );
+    }
+
     /// The datalog lane names its Souffle backends.
     #[test]
     fn the_datalog_lane_names_its_backends() {

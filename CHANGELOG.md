@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the chicken lane in the install_name_tool row.
 - Test the datalog lane backends.
 - Place trial removal state in the guided results.
 - Name the cache path when its setup fails.
