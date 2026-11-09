@@ -220,6 +220,7 @@ See [compiler validation](validation.md), [build systems](build-systems.md), and
 | Symptom | Action |
 | --- | --- |
 | Output directory already exists | Select a new path. The CLI preserves existing evidence. |
+| Output path is a file | Select a directory path. The error says it is not a directory at that path. |
 | Offline build cannot find a dependency | Execute `cargo fetch --locked` with network access, then repeat the build. |
 | Compiler result is `unavailable` | Install the requested tool and verify its selected path and toolchain. A PATH search that finds nothing names that case. So does an absent explicit path. |
 | Daemon result is `unverified` | Inspect backend markers and command archives. An ordinary Cargo build does not prove daemon execution. |

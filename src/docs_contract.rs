@@ -1034,6 +1034,35 @@ mod tests {
         );
     }
 
+    /// A file output path is not a directory.
+    #[test]
+    fn a_file_output_path_is_not_a_directory() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/getting-started.md"),
+        )
+        .expect("The setup guide reads");
+        assert!(
+            text.contains("| Output path is a file | Select a directory path. The error says it is not a directory at that path. |"),
+            "The guide names the file rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let file = work.path().join("out");
+        std::fs::write(&file, b"x").expect("The file writes");
+        let output = std::process::Command::new(&binary)
+            .args(["generate", "--seed", "1", "--size", "3", "--out"])
+            .arg(&file)
+            .output()
+            .expect("The generate starts");
+        assert_eq!(output.status.code(), Some(2), "The path is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("The output path is not a directory at"),
+            "The error names the file: {stderr}"
+        );
+    }
+
     /// A bundle entry that is a directory is invalid.
     #[test]
     fn a_bundle_entry_that_is_a_directory_is_invalid() {

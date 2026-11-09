@@ -620,6 +620,11 @@ pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
 }
 
 pub fn reserve_directory(path: &Path) -> Result<()> {
+    ensure!(
+        !path.exists() || path.is_dir(),
+        "The output path is not a directory at {}",
+        path.display()
+    );
     if let Some(parent) = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())

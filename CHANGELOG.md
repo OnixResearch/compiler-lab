@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a file output path in the directory error.
 - Reject a bundle entry that is a directory.
 - Reject a manifest directory in the coverage and guided commands.
 - Name an absent manifest path in the coverage and guided errors.
