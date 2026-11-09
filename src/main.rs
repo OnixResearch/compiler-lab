@@ -482,8 +482,11 @@ fn execute(cli: Cli) -> Result<bool> {
                 "--javac needs a Java lane"
             );
             ensure!(
-                options.lane.includes_java() || options.java == "java" || options.java.is_empty(),
-                "--java needs a Java lane"
+                options.lane.includes_java()
+                    || options.lane.includes_kotlin()
+                    || options.java == "java"
+                    || options.java.is_empty(),
+                "--java needs a Java or Kotlin lane"
             );
             let (daemons, codegen_backends) = selected_backends(options.rust_backend);
             let config = lab::RunConfig {

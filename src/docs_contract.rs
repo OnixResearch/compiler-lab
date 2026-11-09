@@ -960,7 +960,7 @@ mod tests {
         );
         assert!(
             text.contains(
-                "| `--java` | `java` | Java executable for Java and Kotlin/JVM execution. A lane without Java rejects the option |"
+                "| `--java` | `java` | Java executable for Java and Kotlin/JVM execution. A lane without Java or Kotlin rejects the option |"
             ),
             "The reference names the Java runtime rule"
         );
@@ -969,7 +969,7 @@ mod tests {
         let work = tempfile::tempdir().expect("The work area opens");
         for (flag, need) in [
             ("--javac", "--javac needs a Java lane"),
-            ("--java", "--java needs a Java lane"),
+            ("--java", "--java needs a Java or Kotlin lane"),
         ] {
             let output = std::process::Command::new(&binary)
                 .args(["run", "--lane", "clif", flag, "/absent/tool"])

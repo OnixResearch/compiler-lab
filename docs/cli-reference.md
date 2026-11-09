@@ -78,7 +78,7 @@ Other commands can use the same option names with different defaults.
 | `--ocamlfind` | `ocamlfind` | Package driver for extracted OCaml and Zarith |
 | `--swift-compiler` | `swiftc` | Swift compiler program name or path |
 | `--kotlin-compiler` | `kotlinc` | Kotlin/JVM compiler program name or path |
-| `--java` | `java` | Java executable for Java and Kotlin/JVM execution. A lane without Java rejects the option |
+| `--java` | `java` | Java executable for Java and Kotlin/JVM execution. A lane without Java or Kotlin rejects the option |
 | `--iverilog` | `iverilog` | Icarus Verilog program path for the Verilog lane |
 | `--vvp` | `vvp` | Icarus runtime program path for the Verilog lane |
 | `--verilator` | `verilator` | Verilator program path for the Verilog lane |
