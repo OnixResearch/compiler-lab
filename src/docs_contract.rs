@@ -1643,6 +1643,40 @@ mod tests {
         }
     }
 
+    /// A guided storage stop names its numbers.
+    #[test]
+    fn a_guided_storage_stop_names_its_numbers() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains(
+                "A storage stop reports the used bytes, the maximum, and the free space."
+            ),
+            "The guide keeps the stop fields"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["guided", "--cases", "1", "--size", "3"])
+            .args(["--min-free-mib", "64", "--max-storage-mib", "1", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The guided check starts");
+        assert_eq!(output.status.code(), Some(1), "It is not a pass");
+        let raw = std::fs::read(work.path().join("out/guided.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(report["storage_limited"], true);
+        let reason = report["stop_reason"]
+            .as_str()
+            .expect("The stop names a reason");
+        for part in ["used ", "maximum ", "free ", "minimum free "] {
+            assert!(reason.contains(part), "The reason names {part}: {reason}");
+        }
+    }
+
     /// A failed Clif worker names its status.
     #[test]
     fn a_failed_clif_worker_names_its_status() {
