@@ -1654,6 +1654,31 @@ mod tests {
         );
     }
 
+    /// The guided command owns the cache options.
+    #[test]
+    fn the_guided_command_owns_the_cache_options() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/coverage.md"),
+        )
+        .expect("The coverage guide reads");
+        assert!(
+            text.contains(
+                "The `guided` command owns both options, and `coverage` does not accept them."
+            ),
+            "The guide keeps the option split"
+        );
+        let mut command = crate::Cli::command();
+        for (name, expected) in [("guided", true), ("coverage", false)] {
+            let sub = command
+                .find_subcommand_mut(name)
+                .unwrap_or_else(|| panic!("The {name} subcommand exists"));
+            let has = sub
+                .get_arguments()
+                .any(|argument| argument.get_long() == Some("build-cache"));
+            assert_eq!(has, expected, "The {name} command owns the flag or not");
+        }
+    }
+
     /// The checker table keeps the real case counts.
     #[test]
     fn the_checker_table_keeps_the_case_counts() {

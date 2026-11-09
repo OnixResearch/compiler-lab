@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the guided cache option split.
 - Test the checker table case counts.
 - Test the both lane candidates.
 - Explain an unused compiler option in the guide.
