@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep the source byte default assertion current.
 - Document the source size bound.
 - Document the campaign trial rule.
 - Document the reduce evaluation bound.

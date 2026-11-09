@@ -2369,7 +2369,7 @@ mod tests {
         )
         .expect("The validation guide reads");
         assert!(
-            text.contains("`--max-source-bytes` defaults to 262,144."),
+            text.contains("`--max-source-bytes` defaults to 262,144 and accepts `1` or more."),
             "The guide names the bytes default"
         );
         assert!(
