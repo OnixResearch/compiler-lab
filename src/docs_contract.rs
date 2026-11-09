@@ -1654,6 +1654,48 @@ mod tests {
         );
     }
 
+    /// The both lane selects Rust and CLIF candidates.
+    #[test]
+    fn the_both_lane_selects_rust_and_clif() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("The `both` lane selects Rust and CLIF."),
+            "The guide keeps the both lane rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "both", "--cases", "1", "--size", "3"])
+            .args(["--timeout-ms", "120000", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(0), "The both lane passes");
+        let raw = std::fs::read(work.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let backends: Vec<&str> = report["results"][0]["observations"]
+            .as_array()
+            .expect("The observations exist")
+            .iter()
+            .map(|observation| {
+                observation["backend"]
+                    .as_str()
+                    .expect("A backend names itself")
+            })
+            .collect();
+        assert!(backends.iter().any(|name| name.starts_with("rustc-")));
+        assert!(backends.iter().any(|name| name.starts_with("clif-")));
+        assert!(
+            backends
+                .iter()
+                .all(|name| name.starts_with("rustc-") || name.starts_with("clif-"))
+        );
+    }
+
     /// The benchmark guide names the help defaults.
     #[test]
     fn the_benchmark_guide_names_the_help_defaults() {

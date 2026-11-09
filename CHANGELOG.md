@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the both lane candidates.
 - Explain an unused compiler option in the guide.
 - Hold a load-tolerant timeout in three lane tests.
 - Name the file in a proof decode failure.
