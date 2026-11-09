@@ -939,6 +939,37 @@ mod tests {
         );
     }
 
+    /// The JavaScript lane runs without native compilation.
+    #[test]
+    fn the_javascript_lane_runs_without_native_compilation() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/benchmarking.md"),
+        )
+        .expect("The benchmark guide reads");
+        assert!(
+            text.contains(
+                "| JavaScript | Node.js BigInt runtime execution, without a native compilation phase. Its compilation interval is zero. |"
+            ),
+            "The guide keeps the JavaScript row"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "javascript", "--cases", "1", "--size", "3"])
+            .args(["--timeout-ms", "120000", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(0), "The JavaScript lane passes");
+        let raw = std::fs::read(work.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let observation = &report["results"][0]["observations"][0];
+        assert_eq!(observation["backend"], "javascript-node");
+        assert_eq!(observation["phase"], "execute");
+        assert!(observation["compile_process"].is_null());
+    }
+
     /// The Haskell lane holds its two documented modes.
     #[test]
     fn the_haskell_lane_holds_its_two_documented_modes() {
