@@ -982,6 +982,34 @@ mod tests {
         assert_eq!(error, expected, "The error names the real cause");
     }
 
+    /// A malformed proof record names its file.
+    #[test]
+    fn a_malformed_proof_record_names_its_file() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let root = work.path().join("root");
+        std::fs::create_dir(&root).expect("The root exists");
+        let setup = root.join("setup.json");
+        std::fs::write(&setup, b"bad").expect("The record writes");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "assembly-proof", "--proofs-root"])
+            .arg(&root)
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check runs");
+        assert_eq!(output.status.code(), Some(1), "It is not a pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(report["outcome"], "harness_error");
+        let detail = report["detail"].as_str().expect("The detail exists");
+        assert!(
+            detail.contains(&setup.display().to_string()),
+            "The detail names the file: {detail}"
+        );
+    }
+
     /// An oversized baseline names its file.
     #[test]
     fn an_oversized_baseline_names_its_file() {

@@ -80,7 +80,8 @@ fn file_hash(path: &Path) -> Result<String> {
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
     let bytes = fs::read(path)
         .with_context(|| format!("The RISC-V evidence is absent at {}", path.display()))?;
-    Ok(serde_json::from_slice(&bytes)?)
+    serde_json::from_slice(&bytes)
+        .with_context(|| format!("Decode the RISC-V evidence {}", path.display()))
 }
 
 pub(super) fn retain(

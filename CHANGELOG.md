@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the file in a proof decode failure.
 - Name the proof evidence file in the raced size stop.
 - Check the baseline length before the read.
 - Hold the oversized baseline with a sparse file.

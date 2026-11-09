@@ -1397,7 +1397,9 @@ fn read_limited(path: &Path, max: u64) -> Result<Vec<u8>> {
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path, max: u64) -> Result<T> {
-    Ok(serde_json::from_slice(&read_limited(path, max)?)?)
+    let bytes = read_limited(path, max)?;
+    serde_json::from_slice(&bytes)
+        .with_context(|| format!("Decode the proof evidence {}", path.display()))
 }
 
 fn write_bytes(session: &Session, relative: &str, bytes: &[u8]) -> Result<()> {

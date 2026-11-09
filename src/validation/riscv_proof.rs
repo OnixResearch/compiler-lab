@@ -432,7 +432,8 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
     );
     let bytes = fs::read(path)
         .with_context(|| format!("Cannot read the RISC-V capture at {}", path.display()))?;
-    Ok(serde_json::from_slice(&bytes)?)
+    serde_json::from_slice(&bytes)
+        .with_context(|| format!("Decode the RISC-V capture {}", path.display()))
 }
 
 fn sha256(bytes: &[u8]) -> String {
