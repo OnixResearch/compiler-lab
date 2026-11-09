@@ -632,8 +632,8 @@ fn execute(cli: Cli) -> Result<bool> {
                 started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
             });
             let bytes = fs::read(&case).with_context(|| format!("Read {}", case.display()))?;
-            let case: case::Case =
-                serde_json::from_slice(&bytes).context("Read the case schema")?;
+            let case: case::Case = serde_json::from_slice(&bytes)
+                .with_context(|| format!("Read the case schema at {}", case.display()))?;
             case.validate()?;
             let engine_started = collect_counters.then(std::time::Instant::now);
             let values = engine::run(&case, &mode)?;
