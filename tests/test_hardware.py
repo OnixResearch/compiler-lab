@@ -1,0 +1,145 @@
+"""Check hardware contracts separate inspection, admission, and a checker run."""
+
+from copy import deepcopy
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("hardware", ROOT / "examples/hardware.py")
+hardware = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(hardware)
+
+FIXTURES = ROOT / "src/validation/hardware/fixtures"
+
+
+def fixture(name):
+    return hardware.load(FIXTURES / name)
+
+
+class HardwareContractTests(unittest.TestCase):
+    def test_the_binding_excludes_provenance_and_tracks_frozen_fields(self):
+        manifest = fixture("combinational.manifest.json")
+        changed = deepcopy(manifest)
+        changed["provenance"]["candidate_id"] = "another-generator"
+        self.assertEqual(hardware.binding(manifest), hardware.binding(changed))
+        changed["contract"]["reference"]["identity"] = "sha256:other"
+        self.assertNotEqual(hardware.binding(manifest), hardware.binding(changed))
+
+    def test_inspection_is_not_admission(self):
+        manifest = fixture("combinational.manifest.json")
+        plan = hardware.decide(manifest, None)
+        self.assertEqual(plan["outcome"], "inspected")
+        self.assertIn("not admission", plan["reasons"][0])
+
+    def test_a_renamed_candidate_rejects(self):
+        manifest = fixture("combinational.manifest.json")
+        receipt = fixture("combinational.receipt.json")
+        self.assertEqual(hardware.decide(manifest, receipt)["outcome"], "accepted")
+        renamed = deepcopy(receipt)
+        renamed["subject"]["contract_id"] = "another-contract"
+        plan = hardware.decide(manifest, renamed)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("different contract" in reason for reason in plan["reasons"]))
+
+    def test_a_device_identity_is_never_attested(self):
+        manifest = fixture("i32-tensor.manifest.json")
+        receipt = fixture("i32-tensor.receipt.json")
+        self.assertEqual(hardware.decide(manifest, receipt)["outcome"], "accepted")
+        claimed = deepcopy(receipt)
+        claimed["execution"]["device_observation"]["attested"] = True
+        plan = hardware.decide(manifest, claimed)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("attested" in reason for reason in plan["reasons"]))
+
+    def test_a_host_only_claim_cannot_satisfy_device_behaviour(self):
+        manifest = fixture("i32-tensor.manifest.json")
+        receipt = fixture("i32-tensor.receipt.json")
+        receipt["execution"]["mode"] = "simulation"
+        receipt["execution"]["device_observation"] = None
+        plan = hardware.decide(manifest, receipt)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("device observation" in reason for reason in plan["reasons"]))
+
+    def test_historical_and_stale_markers_reject(self):
+        manifest = fixture("combinational.manifest.json")
+        receipt = fixture("combinational.receipt.json")
+        receipt["check"]["state"] = "historical"
+        self.assertEqual(hardware.decide(manifest, receipt)["outcome"], "rejected")
+        receipt["check"]["state"] = "fresh"
+        self.assertEqual(hardware.decide(manifest, receipt)["outcome"], "accepted")
+        plan = hardware.decide(manifest, receipt, require_fresh=True)
+        self.assertEqual(plan["outcome"], "accepted")
+        receipt["check"]["state"] = "historical"
+        self.assertEqual(hardware.decide(manifest, receipt, require_fresh=True)["outcome"],
+                         "rejected")
+
+    def test_bounded_depth_timeout_and_omission_reject(self):
+        manifest = fixture("combinational.manifest.json")
+        receipt = fixture("combinational.receipt.json")
+        shallow = deepcopy(receipt)
+        shallow["evidence"][1]["bounded_depth"] = 4
+        self.assertEqual(hardware.decide(manifest, shallow)["outcome"], "rejected")
+        timed = deepcopy(receipt)
+        timed["evidence"][0]["partitions"][0]["status"] = "timeout"
+        self.assertEqual(hardware.decide(manifest, timed)["outcome"], "rejected")
+        hosted = fixture("hosted.receipt.json")
+        plan = hardware.decide(fixture("hosted.manifest.json"), hosted)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("spec/tb.v:40" in reason for reason in plan["reasons"]))
+
+    def test_an_unsupported_width_reports_unsupported(self):
+        manifest = fixture("unsupported-width.manifest.json")
+        plan = hardware.decide(manifest, None)
+        self.assertEqual(plan["outcome"], "unsupported")
+        self.assertTrue(any("width 48 is unsupported" in reason for reason in plan["reasons"]))
+
+    def test_exact_integers_above_two_to_the_fifty_three_keep_their_value(self):
+        receipt = fixture("combinational.receipt.json")
+        self.assertEqual(receipt["observed_values"]["int64_max"], 18446744073709551615)
+        self.assertEqual(receipt["observed_values"]["above_2_53"], 9007199254740993)
+        encoded = json.dumps(receipt)
+        self.assertIn("18446744073709551615", encoded)
+        self.assertIn("9007199254740993", encoded)
+
+    def test_the_published_command_admits_one_complete_receipt(self):
+        binary = ROOT / "target/debug/compiler-lab"
+        if not binary.exists():
+            self.skipTest("Build the compiler-lab binary first")
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(
+                [binary, "validate", "hardware", "--out", Path(directory) / "accepted",
+                 "--manifest", FIXTURES / "combinational.manifest.json",
+                 "--receipt", FIXTURES / "combinational.receipt.json"],
+                capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads((Path(directory) / "accepted" / "report.json").read_text())
+            self.assertEqual(report["admission"]["state"], "accepted")
+            self.assertIn("did not execute a simulator", report["trust_boundary"])
+            inspected = subprocess.run(
+                [binary, "validate", "hardware", "--out", Path(directory) / "inspect",
+                 "--manifest", FIXTURES / "combinational.manifest.json"],
+                capture_output=True, text=True, check=False)
+            self.assertEqual(inspected.returncode, 1, inspected.stderr)
+            inspection = json.loads((Path(directory) / "inspect" / "report.json").read_text())
+            self.assertEqual(inspection["admission"]["state"], "inspection_only")
+            renamed = fixture("combinational.receipt.json")
+            renamed["subject"]["contract_id"] = "another-contract"
+            renamed_path = Path(directory) / "renamed.receipt.json"
+            renamed_path.write_text(json.dumps(renamed))
+            rejected = subprocess.run(
+                [binary, "validate", "hardware", "--out", Path(directory) / "renamed",
+                 "--manifest", FIXTURES / "combinational.manifest.json",
+                 "--receipt", renamed_path],
+                capture_output=True, text=True, check=False)
+            self.assertEqual(rejected.returncode, 1, rejected.stderr)
+            rejection = json.loads((Path(directory) / "renamed" / "report.json").read_text())
+            self.assertEqual(rejection["admission"]["state"], "rejected")
+
+
+if __name__ == "__main__":
+    unittest.main()

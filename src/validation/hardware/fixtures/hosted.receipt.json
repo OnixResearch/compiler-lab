@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-hardware-receipt",
+  "profile": "combinational-bitvector-v1",
+  "evidence_profile": "hardware-evidence-v1",
+  "subject": {
+    "contract_id": "hosted-signed-shr",
+    "binding_sha256": "8f4b3910135205dd0bfadadabcb2e27f38bbc714981dd0a369b801574c160eaf",
+    "artifact_identities": {
+      "rtl": "sha256:hosted-rtl"
+    },
+    "parameters": {
+      "WIDTH": 64
+    }
+  },
+  "execution": {
+    "mode": "hosted",
+    "host": "caller-supplied",
+    "runtime": "aristotle-hosted-v1",
+    "host_only": false
+  },
+  "evidence": [
+    {
+      "claim": "kernel-checked-proof",
+      "scope": "one imported property",
+      "partitions": [
+        {
+          "id": "signed-shr",
+          "status": "pass"
+        }
+      ],
+      "trusted_components": [
+        "aristotle-hosted-v1",
+        "caller-supplied-kernel"
+      ]
+    }
+  ],
+  "coverage": {
+    "assertions": [
+      {
+        "id": "signed-shr",
+        "imported_property": "prop_signed_shr"
+      },
+      {
+        "id": "no-unknown-output",
+        "imported_property": null,
+        "omission": {
+          "location": "spec/tb.v:40",
+          "reason": "The provider did not import this SVA assertion."
+        }
+      }
+    ]
+  },
+  "check": {
+    "state": "fresh",
+    "checker_identity": "checker:hosted-signed-shr",
+    "replay_prerequisites": [
+      "hosted-checker"
+    ],
+    "note": "The caller recorded one fresh hosted checker route."
+  }
+}

@@ -9,6 +9,7 @@ pub mod corpus;
 pub mod daemon;
 pub mod debugger;
 pub mod ecosystem;
+pub mod hardware;
 pub mod isolation;
 pub mod kani;
 pub mod lean_recheck;
@@ -122,6 +123,8 @@ pub enum Checks {
     Memory(memory::Options),
     /// Compare host libc and static relibc with bounded C checks.
     Relibc(relibc::Options),
+    /// Validate versioned hardware contracts and supplied evidence receipts.
+    Hardware(hardware::Options),
     /// Compile and execute an explicit target through a named runner.
     Target(target::Options),
 }
@@ -159,6 +162,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Terrane(options) => terrane::run(options),
         Checks::Memory(options) => memory::run(options),
         Checks::Relibc(options) => relibc::run(options),
+        Checks::Hardware(options) => hardware::run(options),
         Checks::Target(options) => target::run(options),
     }
 }

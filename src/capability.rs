@@ -1188,6 +1188,21 @@ const PROFILES: &[ProfileFact] = &[
             "A Wasm fixture needs Wasmtime.",
         ],
     },
+    ProfileFact {
+        id: "hardware",
+        purpose: "Validate versioned hardware contracts and supplied evidence receipts.",
+        tools: &[],
+        prerequisites: &[
+            "A hardware manifest with schema 1.",
+            "An evidence receipt for admission.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "The command does not execute a simulator, solver, checker, or device.",
+            "A supplied device identity is not remote attestation.",
+        ],
+    },
 ];
 
 /// Return whether one lane selector includes one concrete backend.

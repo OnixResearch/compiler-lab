@@ -1,0 +1,1288 @@
+//! Versioned hardware contracts and evidence admission.
+//!
+//! The envelope keeps a caller-owned contract apart from supplied evidence.
+//! This command validates records and decides admission.
+//! It never executes a simulator, solver, checker, or device.
+//! Every report states that trust boundary.
+
+use super::{CommonOptions, Outcome};
+use anyhow::{Context, Result, bail, ensure};
+use clap::Args;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+};
+
+pub const SCHEMA: u32 = 1;
+pub const MANIFEST_KIND: &str = "compiler-lab-hardware-manifest";
+pub const RECEIPT_KIND: &str = "compiler-lab-hardware-receipt";
+pub const EVIDENCE_PROFILE: &str = "hardware-evidence-v1";
+pub const COMBINATIONAL_PROFILE: &str = "combinational-bitvector-v1";
+pub const TENSOR_PROFILE: &str = "i32-tensor-device-v1";
+
+const TRUST: &str = concat!(
+    "The manifest and receipt are supplied records. ",
+    "This command did not execute a simulator, solver, checker, device, or measurement flow. ",
+    "A device identity in a receipt is not remote attestation.");
+
+#[derive(Args, Debug, Clone)]
+pub struct Options {
+    #[command(flatten)]
+    pub common: CommonOptions,
+    /// Hardware manifest JSON.
+    #[arg(long)]
+    pub manifest: PathBuf,
+    /// Hardware receipt JSON. Omit for inspection only.
+    #[arg(long)]
+    pub receipt: Option<PathBuf>,
+    /// Evidence claims that admission needs. The default comes from the manifest policy.
+    #[arg(long, value_delimiter = ',')]
+    pub require: Vec<ClaimId>,
+    /// Admit only a receipt that declares a fresh checker route.
+    #[arg(long)]
+    pub require_fresh: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "kebab-case")]
+pub enum ClaimId {
+    SimulationAgreement,
+    BoundedChecking,
+    SolverEquivalence,
+    InductiveProof,
+    KernelCheckedProof,
+    PhysicalDeviceConformance,
+    ImplementationMeasurement,
+}
+
+impl ClaimId {
+    fn label(self) -> &'static str {
+        match self {
+            Self::SimulationAgreement => "simulation-agreement",
+            Self::BoundedChecking => "bounded-checking",
+            Self::SolverEquivalence => "solver-equivalence",
+            Self::InductiveProof => "inductive-proof",
+            Self::KernelCheckedProof => "kernel-checked-proof",
+            Self::PhysicalDeviceConformance => "physical-device-conformance",
+            Self::ImplementationMeasurement => "implementation-measurement",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PolicyState {
+    Required,
+    Advisory,
+    Inspection,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PartitionState {
+    Pass,
+    Fail,
+    Timeout,
+    Unsupported,
+    Missing,
+    Unchecked,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ExecutionMode {
+    Simulation,
+    Emulator,
+    Device,
+    Hosted,
+    Static,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CheckState {
+    Fresh,
+    Historical,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Artifact {
+    pub role: String,
+    pub identity: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reference {
+    pub id: String,
+    pub identity: String,
+    pub trust_boundary: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AcceptancePolicy {
+    pub required_claims: Vec<ClaimId>,
+    pub freshness: PolicyState,
+    pub coverage: PolicyState,
+    #[serde(default)]
+    pub min_bounded_depth: Option<u64>,
+    #[serde(default)]
+    pub replay_prerequisites: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Combinational {
+    pub width: u32,
+    pub signedness: String,
+    pub overflow: String,
+    pub input_count: u32,
+    pub output_count: u32,
+    pub output_order: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tensor {
+    pub element: String,
+    pub shape: Vec<u64>,
+    pub layout: String,
+    pub broadcasting: String,
+    pub overflow: String,
+    pub output_order: String,
+    pub initialization: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Contract {
+    pub id: String,
+    pub reference: Reference,
+    pub assumptions: Vec<String>,
+    pub required_behaviors: Vec<String>,
+    pub acceptance: AcceptancePolicy,
+    #[serde(default)]
+    pub combinational: Option<Combinational>,
+    #[serde(default)]
+    pub tensor: Option<Tensor>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceFile {
+    pub path: String,
+    pub identity: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceClosure {
+    pub top: String,
+    pub files: Vec<SourceFile>,
+    #[serde(default)]
+    pub includes: Vec<String>,
+    #[serde(default)]
+    pub defines: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Provider {
+    pub id: String,
+    pub profile: String,
+    pub clocks: Vec<String>,
+    pub reset: String,
+    pub x_z_interpretation: String,
+    pub assertion_import: String,
+    #[serde(default)]
+    pub unsupported: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RequiredAssertion {
+    pub id: String,
+    pub location: String,
+    pub statement: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    pub schema: u32,
+    pub kind: String,
+    pub profile: String,
+    pub evidence_profile: String,
+    pub contract: Contract,
+    #[serde(default)]
+    pub required_assertions: Vec<RequiredAssertion>,
+    pub artifacts: Vec<Artifact>,
+    pub source_closure: SourceClosure,
+    pub parameters: BTreeMap<String, u64>,
+    #[serde(default)]
+    pub provider: Option<Provider>,
+    /// Informational. It cannot change the frozen binding.
+    #[serde(default)]
+    pub provenance: Option<Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Partition {
+    pub id: String,
+    pub status: PartitionState,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClaimEvidence {
+    pub claim: ClaimId,
+    pub scope: String,
+    pub partitions: Vec<Partition>,
+    #[serde(default)]
+    pub bounded_depth: Option<u64>,
+    #[serde(default)]
+    pub trusted_components: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Omission {
+    pub location: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AssertionCoverage {
+    pub id: String,
+    #[serde(default)]
+    pub imported_property: Option<String>,
+    #[serde(default)]
+    pub omission: Option<Omission>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Coverage {
+    pub assertions: Vec<AssertionCoverage>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeviceObservation {
+    pub identity: String,
+    pub attested: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Execution {
+    pub mode: ExecutionMode,
+    pub host: String,
+    #[serde(default)]
+    pub runtime: Option<String>,
+    #[serde(default)]
+    pub firmware: Option<String>,
+    #[serde(default)]
+    pub initial_data_identity: Option<String>,
+    #[serde(default)]
+    pub instruction_stream: Option<String>,
+    #[serde(default)]
+    pub decoder: Option<String>,
+    #[serde(default)]
+    pub device_observation: Option<DeviceObservation>,
+    pub host_only: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Check {
+    pub state: CheckState,
+    pub checker_identity: String,
+    #[serde(default)]
+    pub replay_prerequisites: Vec<String>,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Subject {
+    pub contract_id: String,
+    pub binding_sha256: String,
+    pub artifact_identities: BTreeMap<String, String>,
+    pub parameters: BTreeMap<String, u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Receipt {
+    pub schema: u32,
+    pub kind: String,
+    pub profile: String,
+    pub evidence_profile: String,
+    pub subject: Subject,
+    pub execution: Execution,
+    pub evidence: Vec<ClaimEvidence>,
+    pub coverage: Coverage,
+    pub check: Check,
+    #[serde(default)]
+    pub observed_values: BTreeMap<String, u64>,
+}
+
+#[derive(Debug, Serialize)]
+struct ClaimSummary {
+    claim: ClaimId,
+    state: &'static str,
+    reason: String,
+    partitions: usize,
+    bounded_depth: Option<u64>,
+}
+
+#[derive(Debug, Serialize)]
+struct Report {
+    schema: u32,
+    outcome: Outcome,
+    profile: String,
+    binding_sha256: String,
+    required_claims: Vec<ClaimId>,
+    inspection: Value,
+    admission: Value,
+    claims: Vec<ClaimSummary>,
+    coverage_gaps: Vec<String>,
+    freshness: Value,
+    trust_boundary: &'static str,
+    detail: String,
+}
+
+/// Return the canonical binding document for one supplied manifest.
+///
+/// Candidate provenance stays outside this document.
+/// The document keeps the supplied bytes of every frozen field.
+pub fn binding_document(manifest: &Value) -> Result<Value> {
+    let object = manifest
+        .as_object()
+        .context("The hardware manifest root is not an object")?;
+    Ok(json!({
+        "artifacts": object.get("artifacts").cloned().unwrap_or(Value::Null),
+        "contract": object.get("contract").cloned().unwrap_or(Value::Null),
+        "parameters": object.get("parameters").cloned().unwrap_or(Value::Null),
+        "profile": object.get("profile").cloned().unwrap_or(Value::Null),
+        "provider": object.get("provider").cloned().unwrap_or(Value::Null),
+        "source_closure": object.get("source_closure").cloned().unwrap_or(Value::Null),
+    }))
+}
+
+pub fn binding_sha256(manifest: &Value) -> Result<String> {
+    let bytes = serde_json::to_vec(&binding_document(manifest)?)?;
+    Ok(Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> {
+    ensure!(
+        path.is_file(),
+        "The hardware record is not a file at {}",
+        path.display()
+    );
+    let raw = fs::read(path).with_context(|| format!("Read {}", path.display()))?;
+    serde_json::from_slice(&raw).with_context(|| format!("Decode {}", path.display()))
+}
+
+fn hex_digest(value: &str) -> bool {
+    value.len() == 64 && value.chars().all(|character| character.is_ascii_hexdigit())
+}
+
+fn validate_manifest(manifest: &Manifest) -> Result<Vec<String>> {
+    ensure!(
+        manifest.schema == SCHEMA && manifest.kind == MANIFEST_KIND,
+        "The hardware manifest schema or kind differs"
+    );
+    ensure!(
+        manifest.evidence_profile == EVIDENCE_PROFILE,
+        "The hardware manifest evidence profile differs"
+    );
+    ensure!(
+        !manifest.contract.id.is_empty() && !manifest.contract.assumptions.is_empty(),
+        "The contract identity or assumptions are absent"
+    );
+    ensure!(
+        !manifest.contract.reference.id.is_empty()
+            && !manifest.contract.reference.identity.is_empty()
+            && !manifest.contract.reference.trust_boundary.is_empty(),
+        "The reference identity or trust boundary is absent"
+    );
+    ensure!(
+        !manifest.contract.acceptance.required_claims.is_empty(),
+        "The acceptance policy requires no claim"
+    );
+    ensure!(
+        manifest.contract.acceptance.required_claims.len()
+            == manifest
+                .contract
+                .acceptance
+                .required_claims
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len(),
+        "The required claim list repeats"
+    );
+    ensure!(!manifest.artifacts.is_empty(), "The artifacts are absent");
+    let mut roles = std::collections::BTreeSet::new();
+    for artifact in &manifest.artifacts {
+        ensure!(
+            roles.insert(&artifact.role),
+            "The artifact role {} repeats",
+            artifact.role
+        );
+        ensure!(
+            !artifact.identity.is_empty(),
+            "An artifact identity is empty"
+        );
+    }
+    ensure!(
+        !manifest.source_closure.top.is_empty() && !manifest.source_closure.files.is_empty(),
+        "The source closure is absent"
+    );
+    let mut unsupported = Vec::new();
+    match manifest.profile.as_str() {
+        COMBINATIONAL_PROFILE => {
+            ensure!(
+                manifest.contract.tensor.is_none(),
+                "A combinational manifest carries tensor fields"
+            );
+            let combinational = manifest
+                .contract
+                .combinational
+                .as_ref()
+                .context("A combinational manifest needs its profile fields")?;
+            if !matches!(combinational.width, 8 | 16 | 32 | 64) {
+                unsupported.push(format!(
+                    "The combinational width {} is unsupported",
+                    combinational.width
+                ));
+            }
+            ensure!(
+                matches!(combinational.signedness.as_str(), "signed" | "unsigned"),
+                "The signedness is unknown"
+            );
+            ensure!(
+                combinational.overflow == "wrapping",
+                "The overflow rule is unsupported"
+            );
+            ensure!(
+                combinational.output_order.len() == combinational.output_count as usize,
+                "The output order and count differ"
+            );
+        }
+        TENSOR_PROFILE => {
+            ensure!(
+                manifest.contract.combinational.is_none(),
+                "An I32 tensor manifest carries word fields"
+            );
+            let tensor = manifest
+                .contract
+                .tensor
+                .as_ref()
+                .context("An I32 tensor manifest needs its profile fields")?;
+            ensure!(
+                tensor.element == "i32" && tensor.overflow == "wrapping-mod-2^32",
+                "The tensor element or overflow rule is unsupported"
+            );
+            ensure!(!tensor.shape.is_empty(), "The tensor shape is absent");
+            ensure!(
+                tensor.shape.iter().all(|dimension| *dimension > 0),
+                "A tensor dimension is zero"
+            );
+        }
+        other => bail!("The hardware profile {other} is unknown"),
+    }
+    if let Some(provider) = &manifest.provider {
+        ensure!(
+            !provider.id.is_empty() && !provider.profile.is_empty(),
+            "The provider identity is absent"
+        );
+        ensure!(
+            !provider.clock_supported_by_profile(),
+            "The provider profile makes an unsupported clock claim"
+        );
+        for behavior in &manifest.contract.required_behaviors {
+            if provider.unsupported.contains(behavior) {
+                unsupported.push(format!(
+                    "The provider {} does not support the required behavior {behavior}",
+                    provider.id
+                ));
+            }
+        }
+    }
+    Ok(unsupported)
+}
+
+impl Provider {
+    fn clock_supported_by_profile(&self) -> bool {
+        self.clocks
+            .iter()
+            .any(|clock| !matches!(clock.as_str(), "single" | "gated" | "independent"))
+    }
+}
+
+/// Return the coverage gaps between the manifest obligations and the receipt.
+fn coverage_gaps(manifest: &Manifest, receipt: &Receipt) -> Vec<String> {
+    let mut gaps = Vec::new();
+    for required in &manifest.required_assertions {
+        let Some(entry) = receipt
+            .coverage
+            .assertions
+            .iter()
+            .find(|entry| entry.id == required.id)
+        else {
+            gaps.push(format!("The assertion {} is unmapped", required.id));
+            continue;
+        };
+        if entry.imported_property.as_deref().is_none_or(str::is_empty) {
+            gaps.push(format!("The assertion {} imports no property", required.id));
+        }
+        if let Some(omission) = &entry.omission {
+            gaps.push(format!(
+                "The assertion {} is omitted at {}: {}",
+                required.id, omission.location, omission.reason
+            ));
+        }
+    }
+    gaps
+}
+
+pub(crate) fn partition_label(state: PartitionState) -> &'static str {
+    match state {
+        PartitionState::Pass => "pass",
+        PartitionState::Fail => "fail",
+        PartitionState::Timeout => "timeout",
+        PartitionState::Unsupported => "unsupported",
+        PartitionState::Missing => "missing",
+        PartitionState::Unchecked => "unchecked",
+        PartitionState::Unknown => "unknown",
+    }
+}
+
+fn claim_state(claim: ClaimId, evidence: &ClaimEvidence, policy: &AcceptancePolicy) -> ClaimSummary {
+    let mut reason = String::new();
+    let state = if evidence.partitions.is_empty() {
+        reason = "The claim lists no partition".to_owned();
+        "missing"
+    } else if let Some(partition) = evidence
+        .partitions
+        .iter()
+        .find(|partition| partition.status != PartitionState::Pass)
+    {
+        reason = format!(
+            "The partition {} reports {}",
+            partition.id,
+            partition_label(partition.status)
+        );
+        "rejected"
+    } else if claim == ClaimId::BoundedChecking
+        && policy
+            .min_bounded_depth
+            .is_some_and(|minimum| evidence.bounded_depth.is_none_or(|depth| depth < minimum))
+    {
+        reason = "The bounded depth is absent or below the policy minimum".to_owned();
+        "rejected"
+    } else {
+        "accepted"
+    };
+    ClaimSummary {
+        claim,
+        state,
+        reason,
+        partitions: evidence.partitions.len(),
+        bounded_depth: evidence.bounded_depth,
+    }
+}
+
+fn decide(
+    manifest: &Manifest,
+    receipt: Option<&Receipt>,
+    options: &Options,
+    binding: &str,
+) -> (
+    Outcome,
+    Value,
+    Value,
+    Vec<ClaimSummary>,
+    Vec<String>,
+    Value,
+    String,
+) {
+    let policy = &manifest.contract.acceptance;
+    let required: Vec<ClaimId> = if options.require.is_empty() {
+        policy.required_claims.clone()
+    } else {
+        options.require.clone()
+    };
+    let required_json = serde_json::to_value(&required).unwrap_or(Value::Null);
+    let Some(receipt) = receipt else {
+        return (
+            Outcome::Unverified,
+            json!({"manifest": "valid", "receipt": "absent"}),
+            json!({
+                "state": "inspection_only",
+                "required_claims": required_json,
+                "reasons": ["No receipt was supplied. Inspection is not admission."],
+            }),
+            Vec::new(),
+            Vec::new(),
+            json!({"state": "absent"}),
+            "The command inspected the manifest only. Supply a receipt for admission.".to_owned(),
+        );
+    };
+    let mut reasons = Vec::new();
+    if receipt.schema != SCHEMA
+        || receipt.kind != RECEIPT_KIND
+        || receipt.evidence_profile != EVIDENCE_PROFILE
+    {
+        reasons.push("The hardware receipt schema, kind, or evidence profile differs".to_owned());
+    }
+    if receipt.profile != manifest.profile {
+        reasons.push("The receipt profile differs from the manifest profile".to_owned());
+    }
+    if receipt.subject.binding_sha256 != binding {
+        reasons.push("The receipt binds a different frozen manifest".to_owned());
+    }
+    if receipt.subject.contract_id != manifest.contract.id {
+        reasons.push("The receipt names a different contract".to_owned());
+    }
+    for artifact in &manifest.artifacts {
+        if receipt.subject.artifact_identities.get(&artifact.role) != Some(&artifact.identity) {
+            reasons.push(format!(
+                "The receipt artifact identity {} differs",
+                artifact.role
+            ));
+        }
+    }
+    if receipt.subject.artifact_identities.len() != manifest.artifacts.len() {
+        reasons.push("The receipt artifact role set differs".to_owned());
+    }
+    if receipt.subject.parameters != manifest.parameters {
+        reasons.push("The receipt parameters differ".to_owned());
+    }
+    if receipt.check.state == CheckState::Historical {
+        reasons.push("The receipt is a historical success marker".to_owned());
+    } else if receipt.check.checker_identity.is_empty() {
+        reasons.push("The receipt checker identity is absent".to_owned());
+    }
+    let fresh = receipt.check.state == CheckState::Fresh;
+    if options.require_fresh && !fresh {
+        reasons.push("The caller requires a fresh checker route".to_owned());
+    }
+    let mut claims = Vec::new();
+    for claim in &required {
+        let entries: Vec<&ClaimEvidence> = receipt
+            .evidence
+            .iter()
+            .filter(|entry| entry.claim == *claim)
+            .collect();
+        if entries.len() != 1 {
+            reasons.push(format!(
+                "The required claim {} occurs {} times",
+                claim.label(),
+                entries.len()
+            ));
+            claims.push(ClaimSummary {
+                claim: *claim,
+                state: "missing",
+                reason: "The required claim is absent or repeated".to_owned(),
+                partitions: 0,
+                bounded_depth: None,
+            });
+            continue;
+        }
+        let summary = claim_state(*claim, entries[0], policy);
+        if summary.state != "accepted" {
+            reasons.push(format!(
+                "The required claim {} is {}: {}",
+                claim.label(),
+                summary.state,
+                summary.reason
+            ));
+        }
+        claims.push(summary);
+    }
+    let gaps = coverage_gaps(manifest, receipt);
+    if policy.coverage == PolicyState::Required && !gaps.is_empty() {
+        reasons.extend(gaps.iter().map(|gap| format!("Coverage gap: {gap}")));
+    }
+    if manifest
+        .contract
+        .required_behaviors
+        .iter()
+        .any(|behavior| {
+            behavior == "device-execution"
+                && (receipt.execution.mode != ExecutionMode::Device
+                    || receipt.execution.host_only
+                    || receipt.execution.device_observation.is_none())
+        })
+    {
+        reasons.push("The device-execution requirement lacks a device observation".to_owned());
+    }
+    if receipt.execution.mode == ExecutionMode::Device {
+        for (name, present) in [
+            ("firmware", receipt.execution.firmware.is_some()),
+            ("runtime", receipt.execution.runtime.is_some()),
+            (
+                "initial data",
+                receipt.execution.initial_data_identity.is_some(),
+            ),
+            ("decoder", receipt.execution.decoder.is_some()),
+        ] {
+            if !present {
+                reasons.push(format!("The device receipt lacks its {name} identity"));
+            }
+        }
+        if receipt
+            .execution
+            .device_observation
+            .as_ref()
+            .is_some_and(|observation| observation.attested)
+        {
+            reasons.push("A supplied device identity cannot be attested".to_owned());
+        }
+    }
+    if required.contains(&ClaimId::PhysicalDeviceConformance)
+        && receipt.execution.mode != ExecutionMode::Device
+    {
+        reasons.push("A physical conformance claim needs device execution".to_owned());
+    }
+    let outcome = if reasons.is_empty() {
+        Outcome::Pass
+    } else {
+        Outcome::Fail
+    };
+    let state = if reasons.is_empty() {
+        "accepted"
+    } else {
+        "rejected"
+    };
+    let admission = json!({
+        "state": state,
+        "required_claims": required_json,
+        "reasons": reasons,
+    });
+    let freshness = json!({
+        "state": if fresh { "fresh" } else { "historical" },
+        "policy": policy.freshness,
+        "checker_identity": receipt.check.checker_identity,
+        "replay_prerequisites": receipt.check.replay_prerequisites,
+        "note": receipt.check.note,
+    });
+    let detail = if reasons.is_empty() {
+        "The supplied receipt satisfies every required claim and binding.".to_owned()
+    } else {
+        reasons.join(" ")
+    };
+    (
+        outcome,
+        json!({"manifest": "valid", "receipt": "valid"}),
+        admission,
+        claims,
+        gaps,
+        freshness,
+        detail,
+    )
+}
+
+pub fn run(options: Options) -> Result<bool> {
+    let raw_manifest: Value = read(&options.manifest)?;
+    let manifest: Manifest = serde_json::from_value(raw_manifest.clone())
+        .with_context(|| format!("Decode {}", options.manifest.display()))?;
+    let unsupported = validate_manifest(&manifest)?;
+    let binding = binding_sha256(&raw_manifest)?;
+    ensure!(hex_digest(&binding), "The binding digest is malformed");
+    let receipt = match &options.receipt {
+        Some(path) => Some(read::<Receipt>(path)?),
+        None => None,
+    };
+    let session = options.common.session()?;
+    session.write(
+        "request.json",
+        &json!({
+            "schema": 1,
+            "manifest": options.manifest,
+            "receipt": options.receipt,
+            "require": options.require,
+            "require_fresh": options.require_fresh,
+            "binding_sha256": binding,
+        }),
+    )?;
+    session.write(
+        "manifest.json",
+        &serde_json::to_value(&manifest).expect("The manifest serializes"),
+    )?;
+    if let Some(receipt) = &receipt {
+        session.write(
+            "receipt.json",
+            &serde_json::to_value(receipt).expect("The receipt serializes"),
+        )?;
+    }
+    let (outcome, inspection, admission, claims, gaps, freshness, detail) =
+        if unsupported.is_empty() {
+            decide(&manifest, receipt.as_ref(), &options, &binding)
+        } else {
+            (
+                Outcome::Unsupported,
+                json!({"manifest": "unsupported"}),
+                json!({
+                    "state": "unsupported",
+                    "required_claims": manifest.contract.acceptance.required_claims,
+                    "reasons": unsupported,
+                }),
+                Vec::new(),
+                Vec::new(),
+                json!({"state": "not_admitted"}),
+                unsupported.join(" "),
+            )
+        };
+    let report = Report {
+        schema: SCHEMA,
+        outcome,
+        profile: manifest.profile.clone(),
+        binding_sha256: binding,
+        required_claims: if options.require.is_empty() {
+            manifest.contract.acceptance.required_claims.clone()
+        } else {
+            options.require.clone()
+        },
+        inspection,
+        admission,
+        claims,
+        coverage_gaps: gaps,
+        freshness,
+        trust_boundary: TRUST,
+        detail,
+    };
+    let passed = outcome == Outcome::Pass;
+    session.finish(&report, passed)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+
+    use super::*;
+
+    fn fixture(name: &str) -> String {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/validation/hardware/fixtures")
+            .join(name);
+        fs::read_to_string(&path).expect("The fixture reads")
+    }
+
+    fn manifest(name: &str) -> Manifest {
+        serde_json::from_str(&fixture(name)).expect("The fixture manifest decodes")
+    }
+
+    fn manifest_binding(name: &str) -> String {
+        let value: Value = serde_json::from_str(&fixture(name)).unwrap();
+        binding_sha256(&value).unwrap()
+    }
+
+    fn receipt(name: &str) -> Receipt {
+        serde_json::from_str(&fixture(name)).expect("The fixture receipt decodes")
+    }
+
+    fn options(manifest_path: &str) -> Options {
+        Options {
+            common: CommonOptions {
+                out: PathBuf::from("unused"),
+                toolchain: crate::PINNED_RUST.to_owned(),
+                timeout_ms: 30_000,
+                max_storage_mib: 2048,
+                min_free_mib: 1024,
+                check_lifecycle: false,
+            },
+            manifest: PathBuf::from(manifest_path),
+            receipt: None,
+            require: Vec::new(),
+            require_fresh: false,
+        }
+    }
+
+    fn decision(manifest_name: &str, receipt_name: &str) -> (Outcome, Value, Vec<String>) {
+        let manifest = manifest(manifest_name);
+        let receipt = receipt(receipt_name);
+        let binding = manifest_binding(manifest_name);
+        let (outcome, _, admission, _, gaps, _, _) = decide(
+            &manifest,
+            Some(&receipt),
+            &options(manifest_name),
+            &binding,
+        );
+        let reasons: Vec<String> = admission["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|reason| reason.as_str().unwrap().to_owned())
+            .collect();
+        (outcome, admission, reasons.into_iter().chain(gaps).collect())
+    }
+
+    fn rewrite(name: &str, edit: impl Fn(&mut Value)) -> Receipt {
+        let mut value: Value = serde_json::from_str(&fixture(name)).unwrap();
+        edit(&mut value);
+        serde_json::from_value(value).unwrap()
+    }
+
+    /// Both initial profiles round-trip their complete receipts.
+    #[test]
+    fn the_initial_profiles_admit_complete_receipts() {
+        for (manifest, receipt) in [
+            ("combinational.manifest.json", "combinational.receipt.json"),
+            ("i32-tensor.manifest.json", "i32-tensor.receipt.json"),
+        ] {
+            let (outcome, admission, reasons) = decision(manifest, receipt);
+            assert_eq!(outcome, Outcome::Pass, "{manifest}: {reasons:?}");
+            assert_eq!(admission["state"], "accepted");
+            assert_eq!(reasons, Vec::<String>::new());
+        }
+    }
+
+    /// Exact integers above 2^53 keep their decimal value in both directions.
+    #[test]
+    fn exact_integers_above_two_to_the_fifty_three_round_trip() {
+        let receipt = receipt("combinational.receipt.json");
+        assert_eq!(receipt.observed_values["int64_max"], u64::MAX);
+        assert_eq!(receipt.observed_values["above_2_53"], (1 << 53) + 1);
+        let encoded = serde_json::to_string(&receipt).unwrap();
+        assert!(encoded.contains("18446744073709551615"));
+        assert!(encoded.contains("9007199254740993"));
+        let decoded: Receipt = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded.observed_values, receipt.observed_values);
+    }
+
+    /// An unsupported width stays an explicit unsupported result.
+    #[test]
+    fn an_unsupported_width_reports_unsupported() {
+        let manifest = manifest("unsupported-width.manifest.json");
+        let unsupported = validate_manifest(&manifest).unwrap();
+        assert_eq!(unsupported.len(), 1, "{unsupported:?}");
+        assert!(unsupported[0].contains("width 48 is unsupported"));
+    }
+
+    /// Candidate provenance cannot alter the frozen binding.
+    #[test]
+    fn provenance_stays_outside_the_frozen_binding() {
+        let first = manifest("combinational.manifest.json");
+        let first_value: Value = serde_json::from_str(&fixture("combinational.manifest.json")).unwrap();
+        let mut second_value = first_value.clone();
+        second_value["provenance"]["candidate_id"] = Value::String("another-generator".to_owned());
+        assert_eq!(
+            binding_sha256(&first_value).unwrap(),
+            binding_sha256(&second_value).unwrap()
+        );
+        let receipt = receipt("combinational.receipt.json");
+        let binding = manifest_binding("combinational.manifest.json");
+        let (outcome, _, admission, _, _, _, _) = decide(
+            &first,
+            Some(&receipt),
+            &options("combinational.manifest.json"),
+            &binding,
+        );
+        assert_eq!(outcome, Outcome::Pass, "{admission}");
+    }
+
+    /// Changed frozen fields, parameters, artifacts, or bounds reject reuse.
+    #[test]
+    fn changed_frozen_fields_reject_evidence_reuse() {
+        let receipt = receipt("combinational.receipt.json");
+        for (name, edit) in [
+            (
+                "contract",
+                Box::new(|value: &mut Value| {
+                    value["contract"]["reference"]["identity"] =
+                        Value::String("sha256:other-reference".to_owned());
+                }) as Box<dyn Fn(&mut Value)>,
+            ),
+            (
+                "assumptions",
+                Box::new(|value: &mut Value| {
+                    value["contract"]["assumptions"]
+                        .as_array_mut()
+                        .unwrap()
+                        .pop();
+                }),
+            ),
+            (
+                "artifact",
+                Box::new(|value: &mut Value| {
+                    value["artifacts"][0]["identity"] =
+                        Value::String("sha256:other-rtl".to_owned());
+                }),
+            ),
+            (
+                "parameter",
+                Box::new(|value: &mut Value| {
+                    value["parameters"]["WIDTH"] = Value::from(32);
+                }),
+            ),
+            (
+                "source",
+                Box::new(|value: &mut Value| {
+                    value["source_closure"]["files"][0]["identity"] =
+                        Value::String("sha256:other-source".to_owned());
+                }),
+            ),
+            (
+                "behavior",
+                Box::new(|value: &mut Value| {
+                    value["contract"]["required_behaviors"] = json!(["device-execution"]);
+                }),
+            ),
+        ] {
+            let mut changed: Value =
+                serde_json::from_str(&fixture("combinational.manifest.json")).unwrap();
+            edit(&mut changed);
+            let changed_binding = binding_sha256(&changed).unwrap();
+            let changed: Manifest = serde_json::from_value(changed).unwrap();
+            let (outcome, _, admission, _, _, _, _) =
+                decide(&changed, Some(&receipt), &options("changed"), &changed_binding);
+            assert_eq!(outcome, Outcome::Fail, "{name} did not reject");
+            assert!(
+                admission["reasons"]
+                    .as_array()
+                    .is_some_and(|reasons| !reasons.is_empty()),
+                "{name} has no reason"
+            );
+        }
+    }
+
+    /// A weaker, stale, bounded, or incomplete claim cannot satisfy a stronger one.
+    #[test]
+    fn weaker_evidence_cannot_satisfy_a_required_claim() {
+        let manifest = manifest("combinational.manifest.json");
+        let binding = manifest_binding("combinational.manifest.json");
+        let mut selected = options("combinational.manifest.json");
+        selected.require = vec![ClaimId::KernelCheckedProof];
+        let receipt = receipt("combinational.receipt.json");
+        let (outcome, _, admission, _, _, _, _) =
+            decide(&manifest, Some(&receipt), &selected, &binding);
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(
+            admission["reasons"][0]
+                .as_str()
+                .unwrap()
+                .contains("kernel-checked-proof")
+        );
+        let stale = rewrite("combinational.receipt.json", |value| {
+            value["check"]["state"] = Value::String("historical".to_owned());
+        });
+        let (outcome, _, admission, _, _, _, _) = decide(
+            &manifest,
+            Some(&stale),
+            &options("combinational.manifest.json"),
+            &binding,
+        );
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(
+            admission["reasons"][0]
+                .as_str()
+                .unwrap()
+                .contains("historical")
+        );
+        let shallow = rewrite("combinational.receipt.json", |value| {
+            for entry in value["evidence"].as_array_mut().unwrap() {
+                if entry["claim"] == "bounded-checking" {
+                    entry["bounded_depth"] = Value::from(4);
+                }
+            }
+        });
+        let (outcome, _, admission, _, _, _, _) = decide(
+            &manifest,
+            Some(&shallow),
+            &options("combinational.manifest.json"),
+            &binding,
+        );
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(
+            admission["reasons"][0]
+                .as_str()
+                .unwrap()
+                .contains("bounded depth")
+        );
+        let timeout = rewrite("combinational.receipt.json", |value| {
+            value["evidence"][0]["partitions"][0]["status"] = Value::String("timeout".to_owned());
+        });
+        let (outcome, _, admission, _, _, _, _) = decide(
+            &manifest,
+            Some(&timeout),
+            &options("combinational.manifest.json"),
+            &binding,
+        );
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(
+            admission["reasons"][0]
+                .as_str()
+                .unwrap()
+                .contains("timeout")
+        );
+    }
+
+    /// An omitted required assertion stays a coverage gap.
+    #[test]
+    fn an_omitted_assertion_rejects_coverage() {
+        let (outcome, _, reasons) = decision("hosted.manifest.json", "hosted.receipt.json");
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(
+            reasons
+                .iter()
+                .any(|reason| reason.contains("omitted at spec/tb.v:40")),
+            "{reasons:?}"
+        );
+    }
+
+    /// A read-only inspection never counts as admission.
+    #[test]
+    fn inspection_alone_stays_unverified() {
+        let manifest = manifest("combinational.manifest.json");
+        let binding = manifest_binding("combinational.manifest.json");
+        let (outcome, inspection, admission, _, _, freshness, _) = decide(
+            &manifest,
+            None,
+            &options("combinational.manifest.json"),
+            &binding,
+        );
+        assert_eq!(outcome, Outcome::Unverified);
+        assert_eq!(inspection["receipt"], "absent");
+        assert_eq!(admission["state"], "inspection_only");
+        assert_eq!(freshness["state"], "absent");
+    }
+
+    /// The Python consumer derives the same decisions from the fixture bytes.
+    #[test]
+    fn the_python_consumer_agrees_on_the_fixture_decisions() {
+        let output = Command::new("python3")
+            .args([
+                "examples/hardware.py",
+                "decisions",
+                "src/validation/hardware/fixtures",
+            ])
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .expect("The Python consumer runs");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let decisions: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
+        let outcomes: Vec<(&str, &str)> = decisions
+            .iter()
+            .map(|decision| {
+                (
+                    decision["manifest"].as_str().unwrap(),
+                    decision["outcome"].as_str().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            outcomes,
+            [
+                ("combinational.manifest.json", "accepted"),
+                ("i32-tensor.manifest.json", "accepted"),
+                ("hosted.manifest.json", "rejected"),
+                ("unsupported-width.manifest.json", "unsupported"),
+            ]
+        );
+    }
+
+    /// A historical success marker never admits evidence.
+    #[test]
+    fn a_historical_check_state_rejects() {
+        let receipt = rewrite("combinational.receipt.json", |value| {
+            value["check"]["state"] = Value::String("historical".to_owned());
+        });
+        let (outcome, _, admission, _, _, _, _) = decide(
+            &manifest("combinational.manifest.json"),
+            Some(&receipt),
+            &options("combinational.manifest.json"),
+            &manifest_binding("combinational.manifest.json"),
+        );
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(admission["reasons"][0]
+            .as_str()
+            .unwrap()
+            .contains("historical"));
+    }
+
+    /// A shallow bounded partition rejects a stronger bounded policy.
+    #[test]
+    fn a_shallow_bounded_depth_rejects() {
+        let receipt = rewrite("combinational.receipt.json", |value| {
+            value["evidence"][1]["bounded_depth"] = Value::from(4);
+        });
+        let (outcome, _, admission, _, _, _, _) = decide(
+            &manifest("combinational.manifest.json"),
+            Some(&receipt),
+            &options("combinational.manifest.json"),
+            &manifest_binding("combinational.manifest.json"),
+        );
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(admission["reasons"][0]
+            .as_str()
+            .unwrap()
+            .contains("bounded depth"));
+    }
+
+    /// A timed-out partition rejects the claim that contains it.
+    #[test]
+    fn a_timed_out_partition_rejects() {
+        let receipt = rewrite("combinational.receipt.json", |value| {
+            value["evidence"][0]["partitions"][0]["status"] = Value::String("timeout".to_owned());
+        });
+        let (outcome, _, admission, _, _, _, _) = decide(
+            &manifest("combinational.manifest.json"),
+            Some(&receipt),
+            &options("combinational.manifest.json"),
+            &manifest_binding("combinational.manifest.json"),
+        );
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(admission["reasons"][0].as_str().unwrap().contains("timeout"));
+    }
+
+    /// A device receipt needs its firmware and runtime identities.
+    #[test]
+    fn a_device_receipt_needs_firmware_and_runtime() {
+        let receipt = rewrite("i32-tensor.receipt.json", |value| {
+            value["execution"]["firmware"] = Value::Null;
+        });
+        let (outcome, _, admission, _, _, _, _) = decide(
+            &manifest("i32-tensor.manifest.json"),
+            Some(&receipt),
+            &options("i32-tensor.manifest.json"),
+            &manifest_binding("i32-tensor.manifest.json"),
+        );
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(admission["reasons"][0]
+            .as_str()
+            .unwrap()
+            .contains("firmware"));
+    }
+
+    /// The manifest records a device observation as unattested.
+    #[test]
+    fn a_device_identity_is_never_attested() {
+        let receipt = receipt("i32-tensor.receipt.json");
+        let observation = receipt.execution.device_observation.unwrap();
+        assert_eq!(observation.identity, "p150-serial-0042");
+        assert!(!observation.attested);
+        assert_eq!(receipt.execution.mode, ExecutionMode::Device);
+        assert!(receipt.execution.instruction_stream.is_none());
+    }
+}

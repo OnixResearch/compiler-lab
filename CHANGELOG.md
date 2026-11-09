@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Accept versioned hardware contracts with frozen manifest bindings.
+- Separate hardware inspection from evidence admission.
+- Reject historical or unattested device evidence.
+- Add the independent hardware consumer and its fixtures.
 - Retain versioned failure signatures and finer subgroups.
 - Normalize only the panic thread identifier in a diagnostic identity.
 - Retain mismatch input and buffer output witnesses.

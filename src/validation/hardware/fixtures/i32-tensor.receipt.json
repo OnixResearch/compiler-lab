@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-hardware-receipt",
+  "profile": "i32-tensor-device-v1",
+  "evidence_profile": "hardware-evidence-v1",
+  "subject": {
+    "contract_id": "i32-broadcast-affine-7",
+    "binding_sha256": "166ef2eba8287480a25bcb3e2f5071657d01bc4ea7e8612f618643acc611fe7c",
+    "artifact_identities": {
+      "tensix-program": "sha256:tensix-program",
+      "device-inputs": "sha256:i32-inputs"
+    },
+    "parameters": {
+      "ROWS": 2,
+      "COLUMNS": 3
+    }
+  },
+  "execution": {
+    "mode": "device",
+    "host": "caller-supplied",
+    "runtime": "metalium-rs",
+    "firmware": "sha256:tt-firmware",
+    "initial_data_identity": "sha256:i32-inputs",
+    "instruction_stream": null,
+    "decoder": "complete-tensor-row-major",
+    "device_observation": {
+      "identity": "p150-serial-0042",
+      "attested": false
+    },
+    "host_only": false
+  },
+  "evidence": [
+    {
+      "claim": "simulation-agreement",
+      "scope": "independent CPU reference over the frozen tensor",
+      "partitions": [
+        {
+          "id": "row-0",
+          "status": "pass"
+        },
+        {
+          "id": "row-1",
+          "status": "pass"
+        }
+      ],
+      "trusted_components": [
+        "independent-cpu-reference",
+        "tt-sfpu-model"
+      ]
+    },
+    {
+      "claim": "physical-device-conformance",
+      "scope": "complete tensor on one physical device",
+      "partitions": [
+        {
+          "id": "device-row-0",
+          "status": "pass"
+        },
+        {
+          "id": "device-row-1",
+          "status": "pass"
+        }
+      ],
+      "trusted_components": [
+        "metalium-rs",
+        "tt-firmware",
+        "device-result-decoder"
+      ]
+    }
+  ],
+  "coverage": {
+    "assertions": [
+      {
+        "id": "affine-broadcast",
+        "imported_property": "prop_affine_broadcast"
+      }
+    ]
+  },
+  "check": {
+    "state": "fresh",
+    "checker_identity": "checker:i32-broadcast-affine-7",
+    "replay_prerequisites": [
+      "tt-device",
+      "independent-cpu-reference"
+    ],
+    "note": "The caller recorded one fresh device conformance route."
+  },
+  "observed_values": {
+    "row_0_last": 4294967295,
+    "row_1_last": 9007199254740993
+  }
+}

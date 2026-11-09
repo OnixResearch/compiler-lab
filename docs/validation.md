@@ -25,6 +25,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `memory` | Miri or AddressSanitizer before native comparison |
 | `target` | Compile-only, native, Wasmtime, emulator, or SSH evidence |
 | [`relibc`](#relibc) | Host-libc and static relibc comparisons with concrete C checks. |
+| [`hardware`](#hardware) | Versioned hardware contracts and supplied evidence receipts |
 | `matrix` | Selected checks across rustc, cg-clif, and cg-gcc |
 | `snapshots` | Function-level MIR, LLBC, and VIR snapshots |
 | `tools` | Tool identities without translation |
@@ -371,6 +372,46 @@ The check includes lifecycle traces and the named rejection control.
 An exported check alone does not establish successful execution.
 
 ## Finite protocols
+
+### hardware
+
+Use `validate hardware` to check one versioned hardware contract and one supplied evidence receipt.
+The command does not run a simulator, solver, checker, or device.
+Every report states this trust boundary.
+
+```sh
+./target/debug/compiler-lab validate hardware \
+  --manifest src/validation/hardware/fixtures/combinational.manifest.json \
+  --receipt src/validation/hardware/fixtures/combinational.receipt.json \
+  --out runs/hardware
+```
+
+The manifest declares one profile, one contract, one reference trust boundary, and one source closure.
+The initial profiles are `combinational-bitvector-v1` and `i32-tensor-device-v1`.
+The first profile limits widths to 8, 16, 32, or 64 bits.
+A width outside that set reports `unsupported` before evidence admission.
+
+The receipt binds the caller-supplied bytes of the artifacts, contract, parameters, profile, provider, and source closure.
+The binding excludes candidate provenance.
+A changed contract, parameter, artifact, provider, or source closure invalidates evidence reuse.
+The consumer `examples/hardware.py` recomputes the same digest from the standard library only.
+
+Inspection and admission are different results.
+A manifest alone reports `unverified` with state `inspection_only`.
+A receipt adds one admission decision.
+A historical success marker always fails admission.
+The `--require-fresh` option also rejects a marker that is not fresh.
+
+Admission requires one passing partition for every required claim.
+A timeout, failure, or missing partition cannot satisfy a required claim.
+A bounded claim must reach the policy minimum depth.
+A required coverage policy rejects every omitted assertion at its stated location.
+
+Device evidence must name its firmware, runtime, initial-data identity, decoder, and device observation.
+A supplied device identity is never remote attestation.
+The command rejects a receipt that claims an attested device identity.
+
+Exact integers above 2^53 keep their decimal value in a receipt and in every report.
 
 ### Checked process traces
 
