@@ -1870,6 +1870,31 @@ mod tests {
         );
     }
 
+    /// An absent proof closure names its path.
+    #[test]
+    fn an_absent_wasm_closure_names_its_path() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "wasm-proof", "--proofs-root"])
+            .arg("/definitely/absent")
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(1), "The check does not pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let detail = report["detail"]
+            .as_str()
+            .expect("The detail names the cause");
+        assert!(
+            detail.contains("The WasmCert closure is absent at /definitely/absent"),
+            "The detail names the path: {detail}"
+        );
+    }
+
     /// An absent cache trace is an invalid argument.
     #[test]
     fn an_absent_cache_trace_is_an_invalid_argument() {

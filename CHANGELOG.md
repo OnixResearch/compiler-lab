@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the absent WasmCert closure report.
 - Reject an absent cache trace with its path.
 - Name the source-fuzz storage options.
 - Name both needs for repeated Wasm calls.
