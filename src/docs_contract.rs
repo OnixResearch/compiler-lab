@@ -1802,6 +1802,43 @@ mod tests {
         );
     }
 
+    /// A bundle without a failure keeps an unverified record.
+    #[test]
+    fn a_bundle_without_a_failure_keeps_an_unverified_record() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains(
+                "A bundle without a supported failure keeps `unverified` in its `original` record."
+            ),
+            "The guide names the unverified record"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let run = std::process::Command::new(&binary)
+            .args(["run", "--lane", "clif", "--cases", "1", "--size", "256"])
+            .args(["--timeout-ms", "1", "--out"])
+            .arg(work.path().join("run"))
+            .output()
+            .expect("The run starts");
+        assert!(run.status.code().is_some_and(|code| code != 0), "It fails");
+        let regression = std::process::Command::new(&binary)
+            .args(["validate", "regression", "--bundle"])
+            .arg(work.path().join("run/failures/case-000000-seed-1"))
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The regression starts");
+        assert_eq!(regression.status.code(), Some(1), "It is not a pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(report["original"]["outcome"], "unverified");
+        assert_eq!(report["classification"], "no_reproduced_failure");
+    }
+
     /// The release guide names every check step.
     #[test]
     fn the_release_guide_names_every_check_step() {
