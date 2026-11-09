@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the existing output directory remedy.
 - Name an output directory that already exists.
 - Name the Verus root option in the guide and test it.
 - Test the missing tool report entry.

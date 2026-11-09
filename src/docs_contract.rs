@@ -918,6 +918,31 @@ mod tests {
         );
     }
 
+    /// An existing output directory names itself and the remedy.
+    #[test]
+    fn an_existing_output_directory_names_the_remedy() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let out = work.path().join("out");
+        std::fs::create_dir(&out).expect("The output exists");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--cases", "1", "--out"])
+            .arg(&out)
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let expected = format!(
+            "The output directory already exists at {}. Supply a new path",
+            out.display()
+        );
+        assert!(
+            stderr.contains(&expected),
+            "The error names the remedy: {stderr}"
+        );
+    }
+
     /// An absent Verus root reports unavailable and names the path.
     #[test]
     fn an_absent_verus_root_names_its_path() {
