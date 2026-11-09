@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject a cg-gcc selection without its three paths.
 - Name the default fixtures in the help text.
 - Name the default conformance fixtures.
 - Name the documentation check in the development table.

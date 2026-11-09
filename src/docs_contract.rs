@@ -1686,6 +1686,35 @@ mod tests {
         );
     }
 
+    /// A cg-gcc selection without its paths is an argument error.
+    #[test]
+    fn a_cg_gcc_selection_needs_its_paths() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("cg-gcc needs `--gcc-backend`, `--gcc-sysroot`, and `--gcc-library`."),
+            "The guide names the three paths"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "matrix", "--backend", "cg-gcc", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The matrix check starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains(
+                "The cg-gcc backend needs --gcc-backend, --gcc-sysroot, and --gcc-library"
+            ),
+            "The error names the three paths: {stderr}"
+        );
+    }
+
     /// The development table names documentation links.
     #[test]
     fn the_development_table_names_documentation_links() {

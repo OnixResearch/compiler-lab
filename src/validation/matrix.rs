@@ -70,6 +70,16 @@ struct BackendRecord {
 pub fn run(options: Options) -> Result<bool> {
     let backends = selected_backends(&options.backend)?;
     let checks = selected_checks(&options.check)?;
+    if backends.contains(&Backend::CgGcc)
+        && (options.gcc_backend.is_none()
+            || options.gcc_sysroot.is_none()
+            || options.gcc_library.is_none())
+    {
+        ensure!(
+            false,
+            "The cg-gcc backend needs --gcc-backend, --gcc-sysroot, and --gcc-library"
+        );
+    }
     let fixtures = if options.fixture.is_empty() {
         vec![Fixture::Aggregates, Fixture::Enums, Fixture::Generics]
     } else {
