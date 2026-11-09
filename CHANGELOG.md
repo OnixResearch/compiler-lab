@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the documented campaign defaults.
 - Test the documented storage defaults.
 - Test the documented timeout defaults.
 - Name the absent digest input path.

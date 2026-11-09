@@ -896,6 +896,33 @@ mod tests {
         );
     }
 
+    /// The campaign table matches the run help defaults.
+    #[test]
+    fn the_campaign_table_matches_the_run_help_defaults() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--help"])
+            .output()
+            .expect("The help starts");
+        let help = String::from_utf8_lossy(&output.stdout);
+        for (option, default) in [
+            ("--cases <CASES>", "[default: 32]"),
+            ("--seed <SEED>", "[default: 1]"),
+            ("--size <SIZE>", "[default: 24]"),
+            ("--toolchain <TOOLCHAIN>", "[default: 1.99.0]"),
+        ] {
+            let start = help
+                .find(option)
+                .unwrap_or_else(|| panic!("{option} exists"));
+            let window = &help[start..(start + 200).min(help.len())];
+            assert!(
+                window.contains(default),
+                "{option} keeps {default}: {window}"
+            );
+        }
+    }
+
     /// The storage table matches the help defaults.
     #[test]
     fn the_storage_table_matches_the_help_defaults() {
