@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name every step in the release check list.
 - Limit the install_name_tool symptom to the chicken lane.
 - Document the coverage export shape.
 - Name the Verilator make remedy in the guide.

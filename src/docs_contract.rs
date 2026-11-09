@@ -1686,6 +1686,35 @@ mod tests {
         );
     }
 
+    /// The release guide names every check step.
+    #[test]
+    fn the_release_guide_names_every_check_step() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/releasing.md"),
+        )
+        .expect("The release guide reads");
+        assert!(
+            text.contains(
+                "Rust and Nix format, Clippy, Rust tests, Python tests, and documentation links"
+            ),
+            "The guide names every step"
+        );
+        let task = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("devenv.nix"),
+        )
+        .expect("The task file reads");
+        for step in [
+            "cargo fmt --all -- --check",
+            "nixfmt --check",
+            "cargo clippy --locked --all-targets -- -D warnings",
+            "cargo test --locked",
+            "python3 -m unittest discover",
+            "python3 nix/check-docs.py",
+        ] {
+            assert!(task.contains(step), "The task runs {step}");
+        }
+    }
+
     /// The coverage report keeps the export shape.
     #[test]
     fn the_coverage_report_keeps_the_export_shape() {

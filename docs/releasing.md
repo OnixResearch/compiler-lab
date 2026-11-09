@@ -42,7 +42,7 @@ devenv tasks run lab:check
 devenv tasks run lab:smoke
 ```
 
-The first command checks native protocols, format, Clippy, Rust tests, and documentation links.
+The first command checks native protocols, Rust and Nix format, Clippy, Rust tests, Python tests, and documentation links.
 The second executes a four-case comparison across the native Rust, C, C++, and Zig lanes.
 See [development checks](development.md#run-project-checks) for individual commands and installed package checks.
 
