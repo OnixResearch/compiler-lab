@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the absent digest input path.
 - Name the coverage JSON and Cargo metadata paths.
 - Name three build identity input paths.
 - Name absent Kani evidence and probe target paths.

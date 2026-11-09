@@ -35,7 +35,8 @@ pub fn digest(bytes: &[u8]) -> String {
 
 pub fn file_digest(path: &Path) -> Result<String> {
     use std::io::Read;
-    let mut input = fs::File::open(path)?;
+    let mut input = fs::File::open(path)
+        .with_context(|| format!("The digest input is absent at {}", path.display()))?;
     let mut hash = Sha256::new();
     let mut buffer = [0u8; 16 * 1024];
     loop {
