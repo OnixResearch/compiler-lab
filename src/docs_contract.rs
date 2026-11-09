@@ -939,6 +939,50 @@ mod tests {
         );
     }
 
+    /// The native lane selects the four documented languages.
+    #[test]
+    fn the_native_lane_selects_the_four_documented_languages() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("README.md"),
+        )
+        .expect("The README reads");
+        assert!(
+            text.contains("This command selects Rust, C, C++, and Zig."),
+            "The readme names the native lanes"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "native", "--cases", "1", "--size", "3"])
+            .args(["--timeout-ms", "120000", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(0), "The native lane passes");
+        let raw = std::fs::read(work.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let backends: Vec<&str> = report["results"][0]["observations"]
+            .as_array()
+            .expect("The observations exist")
+            .iter()
+            .filter_map(|observation| observation["backend"].as_str())
+            .collect();
+        assert_eq!(
+            backends,
+            [
+                "c-o0",
+                "c-o2",
+                "cpp-o0",
+                "cpp-o2",
+                "zig-Debug",
+                "zig-ReleaseSafe",
+                "rustc-O0",
+                "rustc-O2"
+            ]
+        );
+    }
+
     /// The C lane keeps the documented compiler default.
     #[test]
     fn the_c_lane_keeps_the_documented_compiler_default() {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the native lane candidates.
 - Test the documented C compiler default.
 - Test that a passing trial has no failure.
 - Test the six-digit source trial directories.
