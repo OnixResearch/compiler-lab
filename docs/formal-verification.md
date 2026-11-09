@@ -611,6 +611,7 @@ The arithmetic crate contains seven upstream modules and an appended bridge. It 
 The value-based bridge does not extend evaluator proof bounds or establish compiler correctness.
 Reports separate frontend acceptance, fresh proofs, and runtime agreement.
 A failing report names each missing stage in its detail, such as `runtime timeout`.
+A failing RISC-V report names the first failing artifact in its detail.
 Admission needs unchanged source, complete verifier output, exact named-function evidence, and named false-claim rejection.
 Arithmetic admission also needs runtime agreement.
 

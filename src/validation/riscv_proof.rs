@@ -325,11 +325,25 @@ pub fn run(options: Options) -> Result<bool> {
                 Outcome::Pass
             });
             let detail = if outcome == Outcome::Pass {
-                "Every requested exact artifact passed two fresh official and independent kernel runs with all rejection controls."
+                "Every requested exact artifact passed two fresh official and independent kernel runs with all rejection controls.".to_owned()
+            } else if let Some(failure) = results
+                .iter()
+                .find(|result| result.outcome != Outcome::Pass)
+            {
+                let subject = if failure.optimization == "none" {
+                    "The requested artifact".to_owned()
+                } else {
+                    format!("The {} artifact", failure.optimization)
+                };
+                format!(
+                    "{subject} reports {}: {}",
+                    failure.outcome.label(),
+                    failure.detail
+                )
             } else {
-                "At least one requested artifact lacks a closed, replayed Sail theorem or a required rejection control."
+                "At least one requested artifact lacks a closed, replayed Sail theorem or a required rejection control.".to_owned()
             };
-            (outcome, detail.to_owned())
+            (outcome, detail)
         }
         Err(error) => (Outcome::from_error(&error), format!("{error:#}")),
     };

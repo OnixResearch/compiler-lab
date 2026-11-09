@@ -130,7 +130,9 @@ pub fn error_outcome(error: &anyhow::Error) -> Outcome {
 }
 
 pub fn prepare(session: &mut Session, root: &Path) -> Result<PathBuf> {
-    let root = root.canonicalize()?;
+    let root = root
+        .canonicalize()
+        .with_context(|| format!("The Sail proof library is absent at {}", root.display()))?;
     ensure!(
         root.starts_with("/nix/store"),
         "The Sail proof library is not in the Nix store"

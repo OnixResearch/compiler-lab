@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the first failing RISC-V artifact in the report detail.
 - Name the absent fixed repair manifest path.
 - Name the absent Kani release archive path.
 - Test the dataset case path error.

@@ -372,7 +372,9 @@ fn check(options: &Options, session: &mut Session, report: &mut Report) -> Resul
 }
 
 fn prepare(session: &mut Session, root: &Path, report: &mut Report) -> Result<Option<PathBuf>> {
-    let root = root.canonicalize()?;
+    let root = root
+        .canonicalize()
+        .with_context(|| format!("The WasmCert closure is absent at {}", root.display()))?;
     ensure!(
         root.starts_with("/nix/store"),
         "The WasmCert closure is not in the Nix store"
