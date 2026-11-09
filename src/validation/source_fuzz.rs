@@ -375,6 +375,11 @@ fn load_manifest(path: Option<&Path>) -> Result<(Manifest, PathBuf)> {
             "A manifest must not be a symbolic link. Replace the link at {} with the file",
             path.display()
         );
+        ensure!(
+            metadata.is_file(),
+            "The source corpus manifest is not a file at {}",
+            path.display()
+        );
         (
             fs::read_to_string(path).with_context(|| {
                 format!("Cannot read the source corpus manifest {}", path.display())
