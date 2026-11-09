@@ -1034,6 +1034,52 @@ mod tests {
         );
     }
 
+    /// The candidate options keep their documented bounds.
+    #[test]
+    fn the_candidate_options_keep_their_documented_bounds() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("`--isolation` accepts `darwin`, `apple-container`, or `unavailable`."),
+            "The guide names the isolation values"
+        );
+        assert!(
+            text.contains("`--max-steps` accepts `1` through `1000000`."),
+            "The guide names the step bound"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["native-candidate", "--out"])
+            .arg(work.path().join("out"))
+            .args(["--case", "/absent/case.json", "--assembly", "/absent/a.s"])
+            .args(["--max-steps", "0"])
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "The step count is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("is not in 1..=1000000"),
+            "The error names the bound"
+        );
+        let output = std::process::Command::new(&binary)
+            .args(["native-candidate", "--out"])
+            .arg(work.path().join("out"))
+            .args(["--case", "/absent/case.json", "--assembly", "/absent/a.s"])
+            .args(["--isolation", "absent"])
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "The isolation is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("possible values"),
+            "The error names the values: {stderr}"
+        );
+    }
+
     /// A file parent names its path.
     #[test]
     fn a_file_parent_names_its_path() {

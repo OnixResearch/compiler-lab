@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the candidate option bounds.
 - Name a file output parent in the directory error.
 - Name a file output path in the directory error.
 - Reject a bundle entry that is a directory.

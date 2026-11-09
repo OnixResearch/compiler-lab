@@ -671,6 +671,8 @@ The assembler encodes it without a compiler repair step.
 Admission checks symbol bounds, relocations, exact code placement, native results, and ABI preservation.
 
 Darwin uses the retained sandbox policy.
+`--isolation` accepts `darwin`, `apple-container`, or `unavailable`.
+`--max-steps` accepts `1` through `1000000`.
 The Apple-container adapter uses its declared image and an isolated work directory.
 Unavailable isolation prevents execution.
 Ordinary process and storage limits alone do not authorize candidate execution.
