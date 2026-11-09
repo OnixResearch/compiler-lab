@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fold the duplicate storage stop test.
 - Reject a Rust toolchain outside the Rust lane.
 - Reject the C family tool paths outside their lanes.
 - Reject the remaining tool paths outside their lanes.

@@ -2885,6 +2885,12 @@ mod tests {
         for part in ["used ", "maximum ", "free ", "minimum free "] {
             assert!(reason.contains(part), "The reason names {part}: {reason}");
         }
+        assert!(
+            reason.contains("Storage limit reached"),
+            "The reason: {reason}"
+        );
+        assert!(report["storage_usage"]["used_bytes"].is_number());
+        assert_eq!(report["storage_limits"]["max_bytes"], 1024 * 1024);
     }
 
     /// A failed Clif worker names its status.
@@ -4200,53 +4206,6 @@ mod tests {
         for name in ["report.json", "tools.json"] {
             assert!(!bundle.join(name).exists(), "The bundle has no {name}");
         }
-    }
-
-    /// A storage stop keeps its documented fields.
-    #[test]
-    fn a_storage_stop_keeps_its_documented_fields() {
-        let text = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
-        )
-        .expect("The workflow guide reads");
-        assert!(
-            text.contains(
-                "A storage stop reports the used bytes, the maximum, and the free space."
-            ),
-            "The guide keeps the storage stop fields"
-        );
-        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
-            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
-        let root = tempfile::tempdir().expect("A temporary directory");
-        let status = std::process::Command::new(&binary)
-            .args([
-                "guided",
-                "--cases",
-                "1",
-                "--size",
-                "3",
-                "--max-storage-mib",
-                "1",
-                "--min-free-mib",
-                "0",
-                "--out",
-            ])
-            .arg(root.path().join("out"))
-            .status()
-            .expect("The campaign runs");
-        assert_eq!(status.code(), Some(1), "A storage stop is not a pass");
-        let raw = std::fs::read(root.path().join("out/guided.json")).expect("The report reads");
-        let report: serde_json::Value = serde_json::from_slice(&raw).expect("The report decodes");
-        assert_eq!(report["storage_limited"], true);
-        let reason = report["stop_reason"]
-            .as_str()
-            .expect("The stop reason exists");
-        assert!(
-            reason.contains("Storage limit reached"),
-            "The reason: {reason}"
-        );
-        assert!(report["storage_usage"]["used_bytes"].is_number());
-        assert_eq!(report["storage_limits"]["max_bytes"], 1024 * 1024);
     }
 
     /// The campaign guide names every report field.
