@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Cover native-candidate in the storage option split test.
 - Name the free value in the storage troubleshooting row.
 - Test that a timed-out report names the stopped case.
 - Hold a low free-space floor in two evidence tests.

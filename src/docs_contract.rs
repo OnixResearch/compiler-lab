@@ -1549,7 +1549,14 @@ mod tests {
             "The guide keeps the storage split"
         );
         let mut command = crate::Cli::command();
-        let guarded: [&str; 5] = ["guided", "coverage", "self-test", "benchmark", "dataset"];
+        let guarded: [&str; 6] = [
+            "guided",
+            "coverage",
+            "self-test",
+            "benchmark",
+            "dataset",
+            "native-candidate",
+        ];
         let ordinary: [&str; 4] = ["run", "generate", "replay", "reduce"];
         for (names, expected) in [(guarded.as_slice(), true), (ordinary.as_slice(), false)] {
             for name in names {
