@@ -280,7 +280,8 @@ fn run_inner(
         "pass",
         "Aeneas consumed the same LLBC as Eurydice",
     );
-    let source = fs::read_to_string(&generated)?;
+    let source = fs::read_to_string(&generated)
+        .with_context(|| format!("Read the generated model at {}", generated.display()))?;
     ensure!(
         !source.contains("sorry") && !source.contains("axiom "),
         "The generated model has an unproved declaration"
