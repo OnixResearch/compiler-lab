@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject the CHICKEN fault control outside its lane.
 - Test the C matrix drivers.
 - Test the C++ matrix drivers.
 - Keep the source byte default assertion current.

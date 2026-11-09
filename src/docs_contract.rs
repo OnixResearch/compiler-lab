@@ -1034,6 +1034,39 @@ mod tests {
         );
     }
 
+    /// The CHICKEN fault control needs a CHICKEN lane.
+    #[test]
+    fn the_chicken_fault_control_needs_a_chicken_lane() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        assert!(
+            text.contains("A lane without CHICKEN rejects the option"),
+            "The reference names the CHICKEN rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args([
+                "run",
+                "--lane",
+                "clif",
+                "--chicken-inject-fixnum-arithmetic",
+            ])
+            .args(["--cases", "1", "--size", "3", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(2), "The option is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("--chicken-inject-fixnum-arithmetic needs a CHICKEN lane"),
+            "The error names the need: {stderr}"
+        );
+    }
+
     /// The C matrix adds the documented drivers.
     #[test]
     fn the_c_matrix_adds_the_documented_drivers() {

@@ -88,7 +88,7 @@ Other commands can use the same option names with different defaults.
 | `--tpl` | `tpl` | Trealla Prolog program path for the Prolog lane. A lane without Prolog rejects the option |
 | `--csc` | `csc` | CHICKEN compiler program path for the CHICKEN lane. A lane without CHICKEN rejects the option |
 | `--csi` | `csi` | CHICKEN interpreter program path for the CHICKEN lane. A lane without CHICKEN rejects the option |
-| `--chicken-inject-fixnum-arithmetic` | Disabled | Add a `csc -fixnum-arithmetic` fault control backend |
+| `--chicken-inject-fixnum-arithmetic` | Disabled | Add a `csc -fixnum-arithmetic` fault control backend. A lane without CHICKEN rejects the option |
 <!-- ste-enable paragraph-length sentence-length -->
 
 

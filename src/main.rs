@@ -477,6 +477,10 @@ fn execute(cli: Cli) -> Result<bool> {
                 lane.includes_rust() || options.toolchain == "1.99.0",
                 "--toolchain needs a Rust lane"
             );
+            ensure!(
+                lane.includes_chicken() || !options.chicken_inject_fixnum_arithmetic,
+                "--chicken-inject-fixnum-arithmetic needs a CHICKEN lane"
+            );
             for (in_lane, value, default, message) in [
                 (
                     lane.includes_bend(),
