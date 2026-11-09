@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the C++ matrix drivers.
 - Keep the source byte default assertion current.
 - Document the source size bound.
 - Document the campaign trial rule.

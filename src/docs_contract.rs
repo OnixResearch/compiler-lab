@@ -1034,6 +1034,58 @@ mod tests {
         );
     }
 
+    /// The C++ matrix adds the documented drivers.
+    #[test]
+    fn the_cpp_matrix_adds_the_documented_drivers() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        assert!(
+            text.contains("The C++ lane adds Clang, GCC, and Zig drivers."),
+            "The reference names the C++ drivers"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "cpp", "--compiler-matrix"])
+            .args([
+                "--cases",
+                "1",
+                "--size",
+                "3",
+                "--timeout-ms",
+                "120000",
+                "--out",
+            ])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(0), "The matrix run passes");
+        let raw = std::fs::read(work.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let backends: Vec<&str> = report["results"][0]["observations"]
+            .as_array()
+            .expect("The observations exist")
+            .iter()
+            .filter_map(|observation| observation["backend"].as_str())
+            .collect();
+        assert_eq!(
+            backends,
+            [
+                "cpp-o0",
+                "cpp-o2",
+                "cpp-clang++-o0",
+                "cpp-clang++-o2",
+                "cpp-g++-o0",
+                "cpp-g++-o2",
+                "cpp-zig-cpp-o0",
+                "cpp-zig-cpp-o2"
+            ]
+        );
+    }
+
     /// The source size limit needs a positive bound.
     #[test]
     fn the_source_size_limit_needs_a_positive_bound() {
