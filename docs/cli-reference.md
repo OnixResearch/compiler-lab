@@ -105,8 +105,10 @@ See [benchmark workloads](benchmarking.md) for sizes, seeds, cache states, and s
 See [compiler lanes](workflows.md#compare-compiler-results) for reference executions, candidates, and C implementation assumptions.
 Use [timeouts and storage](#timeouts-and-storage) for process limits.
 
-A lane that does not run a selected language ignores that language's compiler option.
-`config.json` still records the supplied value.
+A lane that does not run a selected language rejects that language's compiler option.
+The option is an invalid argument with exit code `2`.
+The error names the need, such as `--go-compiler needs a Go lane`.
+`config.json` records every supplied value for an accepted run.
 
 ## Optional Rust candidates
 

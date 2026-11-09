@@ -1034,6 +1034,27 @@ mod tests {
         );
     }
 
+    /// The guide states the lane rejection rule.
+    #[test]
+    fn the_guide_states_the_lane_rejection_rule() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        assert!(
+            text.contains("A lane that does not run a selected language rejects that language's compiler option."),
+            "The reference states the rule"
+        );
+        assert!(
+            text.contains("The error names the need, such as `--go-compiler needs a Go lane`."),
+            "The reference names an example"
+        );
+        assert!(
+            !text.contains("ignores that language's compiler option"),
+            "The reference no longer claims silence"
+        );
+    }
+
     /// A Rust toolchain needs a Rust lane.
     #[test]
     fn a_rust_toolchain_needs_a_rust_lane() {
