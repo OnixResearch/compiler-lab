@@ -937,6 +937,77 @@ pub fn run(options: Options) -> Result<bool> {
             || (options.rust_backend.is_empty() && options.common.toolchain == "1.99.0"),
         "Rust candidates need a Rust lane"
     );
+    let lane = options.lane;
+    for (in_lane, value, default, message) in [
+        (
+            lane.includes_c() || lane.includes_cpp() || lane.includes_zig(),
+            &options.c_compiler,
+            "cc",
+            "--c-compiler needs a lane that generates C",
+        ),
+        (
+            lane.includes_cpp(),
+            &options.cpp_compiler,
+            "c++",
+            "--cpp-compiler needs a C++ lane",
+        ),
+        (
+            lane.includes_zig(),
+            &options.zig_compiler,
+            "zig",
+            "--zig-compiler needs a Zig lane",
+        ),
+        (
+            lane.includes_go(),
+            &options.go_compiler,
+            "go",
+            "--go-compiler needs a Go lane",
+        ),
+        (
+            lane.includes_java(),
+            &options.javac,
+            "javac",
+            "--javac needs a Java lane",
+        ),
+        (
+            lane.includes_java() || lane.includes_kotlin(),
+            &options.java,
+            "java",
+            "--java needs a Java or Kotlin lane",
+        ),
+        (
+            lane.includes_ocaml(),
+            &options.ocaml_compiler,
+            "ocamlopt",
+            "--ocaml-compiler needs an OCaml, Rocq, or F* lane",
+        ),
+        (
+            lane.includes_haskell(),
+            &options.haskell_compiler,
+            "ghc",
+            "--haskell-compiler needs a Haskell lane",
+        ),
+        (
+            lane.includes_javascript(),
+            &options.node,
+            "node",
+            "--node needs a JavaScript lane",
+        ),
+        (
+            lane.includes_swift(),
+            &options.swift_compiler,
+            "swiftc",
+            "--swift-compiler needs a Swift lane",
+        ),
+        (
+            lane.includes_kotlin(),
+            &options.kotlin_compiler,
+            "kotlinc",
+            "--kotlin-compiler needs a Kotlin lane",
+        ),
+    ] {
+        ensure!(in_lane || value.is_empty() || value == default, "{message}");
+    }
     ensure!(
         options
             .rust_backend

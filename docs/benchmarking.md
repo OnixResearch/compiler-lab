@@ -97,6 +97,7 @@ Each language uses the [same executable options](cli-reference.md#campaign-optio
 Use `--compiler-matrix` to measure each requested C-family driver separately.
 A lane without C or C++ rejects `--compiler-matrix`.
 A lane without Rust rejects `--rust-backend` and a changed `--toolchain`.
+A lane that does not run a selected language rejects that language's compiler option.
 Both Kotlin modes use `java -Xint`, so these measurements exclude JVM JIT compilation.
 Java compares interpreter-only and default JVM execution. It does not compare javac O0/O2 modes.
 Source identities, compiler commands, optimization settings, and raw process output remain in worker evidence.

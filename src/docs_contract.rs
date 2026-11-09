@@ -1034,6 +1034,37 @@ mod tests {
         );
     }
 
+    /// The benchmark rejects misplaced language tools.
+    #[test]
+    fn the_benchmark_rejects_misplaced_language_tools() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/benchmarking.md"),
+        )
+        .expect("The benchmark guide reads");
+        assert!(
+            text.contains("A lane that does not run a selected language rejects that language's compiler option."),
+            "The guide names the language rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        for (flag, need) in [
+            ("--go-compiler", "--go-compiler needs a Go lane"),
+            ("--node", "--node needs a JavaScript lane"),
+            ("--kotlin-compiler", "--kotlin-compiler needs a Kotlin lane"),
+        ] {
+            let output = std::process::Command::new(&binary)
+                .args(["benchmark", "--lane", "clif", flag, "/absent/tool"])
+                .args(["--group", "components", "--out"])
+                .arg(work.path().join("out"))
+                .output()
+                .expect("The benchmark starts");
+            assert_eq!(output.status.code(), Some(2), "{flag} is invalid");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(stderr.contains(need), "The error names the need: {stderr}");
+        }
+    }
+
     /// The benchmark rejects lane-scoped options.
     #[test]
     fn the_benchmark_rejects_lane_scoped_options() {
