@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the build-system adapter set.
 - Remove a duplicated source default sentence.
 - Test the dataset optimization argument rule.
 - Name the absent native candidate input path.

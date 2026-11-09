@@ -853,6 +853,39 @@ mod tests {
         );
     }
 
+    /// A build-system adapter outside the documented set is an argument error.
+    #[test]
+    fn a_build_system_rejects_an_unknown_adapter() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "build-system", "--adapter", "bogus", "--out"])
+            .arg(root.path().join("out"))
+            .output()
+            .expect("The validation starts");
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "An unknown adapter is an argument error"
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        for adapter in [
+            "mantle",
+            "crane",
+            "crate2nix",
+            "naersk",
+            "nixpkgs",
+            "buck2",
+            "bazel",
+        ] {
+            assert!(
+                stderr.contains(adapter),
+                "The error names {adapter}: {stderr}"
+            );
+        }
+    }
+
     /// The results guide names the generated bundle files.
     #[test]
     fn a_generated_bundle_holds_the_documented_files() {
