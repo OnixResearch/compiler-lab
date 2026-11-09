@@ -853,28 +853,28 @@ mod tests {
         );
     }
 
-    /// The validation guide and the conformance help agree on the fixture default.
+    /// The validation guide and the matrix help agree on the fixture default.
     #[test]
-    fn the_conformance_default_names_every_fixture() {
+    fn the_matrix_default_names_three_fixtures() {
         let text = std::fs::read_to_string(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
         )
         .expect("The validation guide reads");
         assert!(
             text.contains(
-                "`--fixture` selects conformance fixtures, with all ten fixtures by default."
+                "`--fixture` selects conformance fixtures, with three fixtures by default."
             ),
             "The guide keeps the fixture default"
         );
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
         let output = std::process::Command::new(&binary)
-            .args(["validate", "conformance", "--help"])
+            .args(["validate", "matrix", "--help"])
             .output()
             .expect("The help starts");
         let help = String::from_utf8_lossy(&output.stdout);
         assert!(
-            help.contains("The default selects all fixtures"),
+            help.contains("The default selects three fixtures"),
             "The help states the default: {help}"
         );
     }

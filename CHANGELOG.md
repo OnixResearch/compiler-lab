@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Correct the matrix fixture default and its unavailable summary rule.
 - Test the conformance fixture default.
 - Correct the snapshot report field name.
 - Correct the default conformance fixture count.
