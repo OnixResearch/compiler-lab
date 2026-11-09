@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the file when a failure record does not decode.
 - Test the guided storage stop numbers.
 - Test the failed worker note.
 - Test the unsupported reduction report.

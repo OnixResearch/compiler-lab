@@ -1643,6 +1643,31 @@ mod tests {
         }
     }
 
+    /// A malformed failure record names its file.
+    #[test]
+    fn a_malformed_failure_record_names_its_file() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let bundle = work.path().join("bundle");
+        std::fs::create_dir(&bundle).expect("The bundle opens");
+        let record = bundle.join("failure.json");
+        std::fs::write(&record, b"not json").expect("The record writes");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "regression", "--bundle"])
+            .arg(&bundle)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Decode ") && stderr.contains("failure.json: "),
+            "The error names the file: {stderr}"
+        );
+    }
+
     /// A guided storage stop names its numbers.
     #[test]
     fn a_guided_storage_stop_names_its_numbers() {

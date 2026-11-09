@@ -148,9 +148,8 @@ impl Observation {
 }
 
 fn read_json(path: &Path) -> Result<Value> {
-    Ok(serde_json::from_slice(
-        &fs::read(path).with_context(|| format!("Read {}", path.display()))?,
-    )?)
+    let bytes = fs::read(path).with_context(|| format!("Read {}", path.display()))?;
+    serde_json::from_slice(&bytes).with_context(|| format!("Decode {}", path.display()))
 }
 
 fn validate_args(args: &[String]) -> Result<()> {
@@ -796,7 +795,12 @@ fn trial_predicate(session: &Session, bundle: &Path) -> Result<Predicate> {
 }
 
 fn manifest_predicate(session: &Session, bundle: &Path) -> Result<(Predicate, String)> {
-    let manifest: SourceFailure = serde_json::from_slice(&fs::read(bundle.join("failure.json"))?)?;
+    let manifest_path = bundle.join("failure.json");
+    let manifest: SourceFailure = serde_json::from_slice(
+        &fs::read(&manifest_path)
+            .with_context(|| format!("Read the failure record at {}", manifest_path.display()))?,
+    )
+    .with_context(|| format!("Decode the failure record at {}", manifest_path.display()))?;
     ensure!(manifest.schema == 1, "Unsupported source failure schema");
     ensure!(
         manifest.eligibility == Outcome::Pass,
