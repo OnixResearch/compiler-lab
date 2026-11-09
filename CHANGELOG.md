@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name both needs for repeated Wasm calls.
 - Test the concurrent actor and key ranges.
 - Pin the Wasm candidate phases.
 - Scope the measured lane count in the benchmark guide.

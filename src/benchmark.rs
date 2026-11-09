@@ -952,7 +952,7 @@ pub fn run(options: Options) -> Result<bool> {
     ensure!(
         options.wasm_invocations.is_none()
             || (matches!(options.lane, lab::Lane::Wasm) && options.group == Group::Compilers),
-        "Repeated Wasm calls need the Wasm compiler lane"
+        "Repeated Wasm calls need --lane wasm and --group compilers"
     );
     ensure!(
         options.wasm_invocations.is_some()

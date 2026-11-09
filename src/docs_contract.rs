@@ -1870,6 +1870,28 @@ mod tests {
         );
     }
 
+    /// Repeated Wasm calls name both needs.
+    #[test]
+    fn repeated_wasm_calls_name_both_needs() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["benchmark", "--lane", "wasm", "--group", "components"])
+            .args(["--wasm-invocations", "3", "--sizes", "3", "--seeds", "1"])
+            .args(["--warmup", "1", "--samples", "2", "--min-free-mib", "64"])
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The benchmark starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Repeated Wasm calls need --lane wasm and --group compilers"),
+            "The error names both needs: {stderr}"
+        );
+    }
+
     /// The concurrent bounds keep the documented ranges.
     #[test]
     fn the_concurrent_bounds_keep_the_documented_ranges() {
