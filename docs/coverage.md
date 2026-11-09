@@ -66,6 +66,7 @@ The fixed campaign does not select future cases from feedback.
 ```
 
 `--max-reduction-evaluations` accepts `1` through `10000`.
+An absent `--manifest-path` is an invalid argument, and the error names the path.
 The controller uses one instrumented binary and preserves it with the run.
 Isolated workers return numeric LLVM counters through process pipes.
 The controller combines counts before it evaluates source regions.

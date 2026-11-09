@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name an absent manifest path in the coverage and guided errors.
 - Test the self-test case bound.
 - Document the storage limit bounds.
 - Document the cache size bound.

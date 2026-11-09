@@ -194,7 +194,9 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         settings.max_reduction_evaluations > 0,
         "The reduction limit must be positive"
     );
-    let manifest = manifest.canonicalize().context("Find the lab manifest")?;
+    let manifest = manifest
+        .canonicalize()
+        .with_context(|| format!("Find the lab manifest at {}", manifest.display()))?;
     lab::reserve_directory(out)?;
     let out = out.canonicalize()?;
     let budget = StorageBudget::new(&out, settings.storage_limits)?;

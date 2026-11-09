@@ -1034,6 +1034,36 @@ mod tests {
         );
     }
 
+    /// An absent manifest names its path.
+    #[test]
+    fn an_absent_manifest_names_its_path() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/coverage.md"),
+        )
+        .expect("The coverage guide reads");
+        assert!(
+            text.contains(
+                "An absent `--manifest-path` is an invalid argument, and the error names the path."
+            ),
+            "The guide names the manifest rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["guided", "--manifest-path", "/definitely/absent/Cargo.toml"])
+            .args(["--cases", "1", "--size", "3", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The guided check starts");
+        assert_eq!(output.status.code(), Some(2), "The path is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Find the lab manifest at /definitely/absent/Cargo.toml"),
+            "The error names the path: {stderr}"
+        );
+    }
+
     /// The self-test case bound matches the guide.
     #[test]
     fn the_self_test_case_bound_matches_the_guide() {
