@@ -32,6 +32,7 @@ devenv tasks run lab:smoke
 | `devenv tasks run lab:protocols` | Lifecycle, repair protocol, cache protocol, and real revision checks with lifecycle traces |
 | `devenv test` | Rust tests, native protocols, and a native smoke run |
 
+`lab:smoke` runs `run --lane native --cases 4 --timeout-ms 120000`.
 `lab:check` depends on `lab:protocols`.
 The protocol script builds the CLI with an explicit `target` directory.
 Each invocation retains evidence under a unique `runs/protocols.*` directory.

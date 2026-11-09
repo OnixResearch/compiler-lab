@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the smoke check command.
 - Document the absent self-test toolchain result.
 - Reject an unknown dataset optimization mode as an argument error.
 - Test the Wasm lane candidate set.
