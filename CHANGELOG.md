@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Correct the default conformance fixture count.
 - Name non-regular evidence artifact paths.
 - Name more non-regular input paths.
 - Name non-regular input paths in three checks.
