@@ -1686,6 +1686,19 @@ mod tests {
         );
     }
 
+    /// The development table names documentation links.
+    #[test]
+    fn the_development_table_names_documentation_links() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/development.md"),
+        )
+        .expect("The development guide reads");
+        assert!(
+            text.contains("Rust tests, the Python suite, and documentation links"),
+            "The table names every step"
+        );
+    }
+
     /// The release guide names every check step.
     #[test]
     fn the_release_guide_names_every_check_step() {

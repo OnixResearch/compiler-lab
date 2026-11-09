@@ -27,7 +27,7 @@ devenv tasks run lab:smoke
 
 | Command | Scope |
 | --- | --- |
-| `devenv tasks run lab:check` | Native protocols, Rust and Nix format checks, Clippy, Rust tests, and the Python suite |
+| `devenv tasks run lab:check` | Native protocols, Rust and Nix format checks, Clippy, Rust tests, the Python suite, and documentation links |
 | `devenv tasks run lab:smoke` | Four cases across the native Rust, C, C++, and Zig lanes. |
 | `devenv tasks run lab:protocols` | Lifecycle, repair protocol, cache protocol, and real revision checks with lifecycle traces |
 | `devenv test` | Rust tests, native protocols, and a native smoke run |
