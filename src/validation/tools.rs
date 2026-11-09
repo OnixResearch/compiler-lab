@@ -114,9 +114,15 @@ pub(crate) fn locate(explicit: Option<&Path>, name: &str) -> Result<PathBuf> {
     if let Some(path) = explicit {
         ensure!(
             path.is_file(),
-            "The {} binary does not exist at {}",
-            name,
-            path.display()
+            "{}",
+            if path.exists() {
+                format!(
+                    "The {name} binary is not a regular file at {}",
+                    path.display()
+                )
+            } else {
+                format!("The {name} binary does not exist at {}", path.display())
+            }
         );
         return Ok(path.to_path_buf());
     }

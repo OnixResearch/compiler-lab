@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a tool path that is not a regular file.
 - Test the failed version probe entry.
 - Test the requested tool path in the report.
 - Name the bad checkout path in the tools report.
