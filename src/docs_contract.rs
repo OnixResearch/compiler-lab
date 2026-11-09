@@ -987,6 +987,13 @@ mod tests {
                 "The name is numeric: {name}"
             );
         }
+        assert!(
+            text.contains("A passing trial holds no selected failure."),
+            "The guide names the passing trial"
+        );
+        let raw = std::fs::read(trials.join("000000/trial.json")).expect("The trial reads");
+        let trial: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert!(trial["failure"].is_null(), "A passing trial has no failure");
     }
 
     /// The source mutation defaults match the guide.
