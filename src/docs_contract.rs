@@ -1802,6 +1802,47 @@ mod tests {
         );
     }
 
+    /// The revisions report keeps its cache evidence.
+    #[test]
+    fn the_revisions_report_keeps_its_cache_evidence() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("Reports retain cache state, executable hashes, readiness, and cache protocol traces."),
+            "The guide keeps the revisions evidence rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "revisions", "--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(0), "The revisions pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert!(
+            report["cache_reuse"].is_string(),
+            "The report keeps cache state"
+        );
+        assert!(
+            report["compiler_execution"].is_string(),
+            "The report keeps readiness"
+        );
+        assert!(
+            report["cache_protocol"].is_array(),
+            "The report keeps protocol traces"
+        );
+        let observation = &report["observations"][0];
+        assert!(
+            observation["compiler_blake3"].is_string(),
+            "The observation keeps the compiler hash"
+        );
+    }
+
     /// The cache trace keeps the documented bounds.
     #[test]
     fn the_cache_trace_keeps_the_documented_bounds() {
