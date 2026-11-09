@@ -59,7 +59,7 @@ Other commands can use the same option names with different defaults.
 | `--seed` | `1` | Unsigned 64-bit decimal integer, `0` through `18446744073709551615` |
 | `--size` | `24` | `3` through `256` generated instructions |
 | `--lane` | `clif` | See [compiler lanes](../README.md#compiler-lanes), including `both`, `native`, and `all`. |
-| `--toolchain` | `1.99.0` | Rust toolchain for the Rust lane |
+| `--toolchain` | `1.99.0` | Rust toolchain for the Rust lane. A lane without Rust rejects the option |
 | `--c-compiler` | `cc` | C compiler program name or path. A lane that generates no C rejects the option |
 | `--cpp-compiler` | `c++` | C++ compiler program name or path. A lane without C++ rejects the option |
 | `--compiler-matrix` | Disabled | Add Clang, GCC, TinyCC, and Zig C drivers. The C++ lane adds Clang, GCC, and Zig drivers. A lane without C or C++ rejects the option |

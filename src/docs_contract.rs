@@ -990,6 +990,36 @@ mod tests {
         }
     }
 
+    /// A Rust toolchain needs a Rust lane.
+    #[test]
+    fn a_rust_toolchain_needs_a_rust_lane() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        assert!(
+            text.contains(
+                "| `--toolchain` | `1.99.0` | Rust toolchain for the Rust lane. A lane without Rust rejects the option |"
+            ),
+            "The reference names the Rust toolchain rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "clif", "--toolchain", "1.80.0"])
+            .args(["--cases", "1", "--size", "3", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(2), "The option is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("--toolchain needs a Rust lane"),
+            "The error names the need: {stderr}"
+        );
+    }
+
     /// The C family tool paths need a lane that uses them.
     #[test]
     fn the_c_family_tool_paths_need_a_matching_lane() {

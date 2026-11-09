@@ -473,6 +473,10 @@ fn execute(cli: Cli) -> Result<bool> {
                 lane.includes_rust() || options.rust_backend.is_empty(),
                 "--rust-backend needs a Rust lane"
             );
+            ensure!(
+                lane.includes_rust() || options.toolchain == "1.99.0",
+                "--toolchain needs a Rust lane"
+            );
             for (in_lane, value, default, message) in [
                 (
                     lane.includes_bend(),
