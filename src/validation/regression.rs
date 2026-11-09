@@ -1012,7 +1012,8 @@ pub fn run(options: Options) -> Result<bool> {
     if let Some(path) = &options.predicate {
         let bytes = fs::read(path)
             .with_context(|| format!("Cannot read the regression predicate {}", path.display()))?;
-        let predicate: Predicate = serde_json::from_slice(&bytes)?;
+        let predicate: Predicate = serde_json::from_slice(&bytes)
+            .with_context(|| format!("Decode the regression predicate at {}", path.display()))?;
         ensure!(
             predicate.schema == 1 && !predicate.diagnostic.trim().is_empty(),
             "Invalid predicate schema or diagnostic"

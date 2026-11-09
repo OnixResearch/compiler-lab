@@ -1034,6 +1034,44 @@ mod tests {
         );
     }
 
+    /// A malformed regression predicate names its file.
+    #[test]
+    fn a_malformed_regression_predicate_names_its_file() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("A malformed `--predicate` file is an invalid argument, and the error names the file."),
+            "The guide names the decode rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let predicate = work.path().join("predicate.json");
+        std::fs::write(&predicate, b"x").expect("The file writes");
+        let output = std::process::Command::new(&binary)
+            .args([
+                "validate",
+                "regression",
+                "--min-free-mib",
+                "0",
+                "--predicate",
+            ])
+            .arg(&predicate)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "The predicate is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Decode the regression predicate at")
+                && stderr.contains("predicate.json"),
+            "The error names the file: {stderr}"
+        );
+    }
+
     /// A malformed revision sequence names its file.
     #[test]
     fn a_malformed_revision_sequence_names_its_file() {

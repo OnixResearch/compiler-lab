@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the regression predicate on a malformed input.
 - Name the revision sequence on a malformed input.
 - Name a repair trace that is not a file.
 - Name a lifecycle trace that is not a file.
