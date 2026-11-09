@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hold the oversized baseline with a sparse file.
 - Name the oversized baseline file.
 - Name the unsupported baseline schema file.
 - Test the incompatible baseline detail.

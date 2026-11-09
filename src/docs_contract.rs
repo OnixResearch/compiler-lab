@@ -1006,11 +1006,12 @@ mod tests {
             .status()
             .expect("The benchmark runs");
         assert!(status.success(), "The baseline benchmark passes");
-        let raw = std::fs::read(baseline.join("report.json")).expect("The report reads");
-        let mut bytes = raw;
-        bytes.resize(129 * 1024 * 1024, b' ');
         let file = work.path().join("oversized.json");
-        std::fs::write(&file, bytes).expect("The baseline writes");
+        // A sparse file holds the bound check without writing 129 MiB.
+        let sparse = std::fs::File::create(&file).expect("The baseline creates");
+        sparse
+            .set_len(129 * 1024 * 1024)
+            .expect("The length applies");
         let out = work.path().join("candidate");
         let status = std::process::Command::new(&binary)
             .args(["benchmark", "--lane", "c", "--group", "components"])
