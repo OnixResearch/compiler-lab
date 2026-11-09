@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the documented input pair count.
 - Test the outcome mapping for an absent wrapped input.
 - Check the lane table rows against the accepted lanes.
 - Test that the lane table names every accepted lane.

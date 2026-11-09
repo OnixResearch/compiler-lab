@@ -896,6 +896,21 @@ mod tests {
         );
     }
 
+    /// The workflow guide names the generated input count.
+    #[test]
+    fn the_default_case_holds_the_documented_input_pairs() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("Generated cases use 116 input pairs."),
+            "The guide keeps the input count"
+        );
+        let case = compiler_lab::case::generate(1, 24);
+        assert_eq!(case.inputs.len(), 116, "The default case holds 116 pairs");
+    }
+
     /// The workflow lane table names only accepted lane values.
     #[test]
     fn the_lane_table_names_only_accepted_lanes() {
