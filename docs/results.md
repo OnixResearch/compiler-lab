@@ -141,7 +141,7 @@ Do not round values before replay, comparison, or hashing.
 | `case.v`, `case.fst`, `case.lean` | Rocq, F*, and Lean source |
 | `case.bend` | Bend source |
 | `case.bend.c` | Generated C, when the Bend frontend runs |
-| `DriverRocq.ml` | Rocq OCaml driver, when the Rocq lane runs |
+| `DriverRocq.ml` | Rocq OCaml driver source |
 | `CaseRocq.ml`, `CaseRocq.mli` | Extracted Rocq module, when the Rocq lane runs |
 | `DriverFstar.ml` | Extracted OCaml driver for the F* lane |
 | `case.fst.checked` | Checked F* output, when the F* lane runs |

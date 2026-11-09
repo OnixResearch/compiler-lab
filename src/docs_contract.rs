@@ -1686,6 +1686,37 @@ mod tests {
         );
     }
 
+    /// A failure bundle keeps the driver sources.
+    #[test]
+    fn a_failure_bundle_keeps_the_driver_sources() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/results.md"),
+        )
+        .expect("The results guide reads");
+        assert!(
+            text.contains("| `DriverRocq.ml` | Rocq OCaml driver source |"),
+            "The guide names the driver without a lane condition"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "clif", "--cases", "1", "--size", "256"])
+            .args(["--timeout-ms", "1", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert!(
+            output.status.code().is_some_and(|code| code != 0),
+            "It fails"
+        );
+        let bundle = work.path().join("out/failures/case-000000-seed-1");
+        for name in ["DriverRocq.ml", "DriverFstar.ml", "Extract.v"] {
+            assert!(bundle.join(name).is_file(), "The bundle holds {name}");
+        }
+        assert!(!bundle.join("case.bend.c").exists(), "No Bend frontend ran");
+    }
+
     /// A failure group key is a 16-character digest.
     #[test]
     fn a_failure_group_key_is_a_sixteen_character_digest() {

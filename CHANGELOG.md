@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Remove the lane condition from the Rocq driver row.
 - Test the failure group digest key.
 - Reject a cg-gcc selection without its three paths.
 - Name the default fixtures in the help text.
