@@ -251,11 +251,10 @@ fn campaign(session: &mut Session, options: &Options) -> Result<Vec<CaseResult>>
             );
             let bytes = fs::read(path)
                 .with_context(|| format!("Cannot read the supplied proofs {}", path.display()))?;
-            session.write(
-                "supplied-proofs.json",
-                &serde_json::from_slice::<Value>(&bytes)?,
-            )?;
-            Ok(serde_json::from_slice(&bytes)?)
+            let supplied: Supplied = serde_json::from_slice(&bytes)
+                .with_context(|| format!("Decode the supplied proofs {}", path.display()))?;
+            session.write("supplied-proofs.json", &supplied)?;
+            Ok(supplied)
         })
         .transpose()?;
     if let Some(proof) = &supplied {

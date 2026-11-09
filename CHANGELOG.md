@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the supplied proof file on a malformed input.
 - Name the dataset case file on a malformed input.
 - Guard the baseline file rule.
 - Reject a source manifest directory.

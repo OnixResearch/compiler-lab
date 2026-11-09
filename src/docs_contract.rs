@@ -1034,6 +1034,43 @@ mod tests {
         );
     }
 
+    /// A malformed supplied proof names its file.
+    #[test]
+    fn a_malformed_supplied_proof_names_its_file() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/formal-verification.md"),
+        )
+        .expect("The formal guide reads");
+        assert!(
+            text.contains("A malformed `--proofs` file records an error that names the file."),
+            "The guide names the decode rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let proofs = work.path().join("proofs.json");
+        std::fs::write(&proofs, b"x").expect("The file writes");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "statement-audit", "--proofs"])
+            .arg(&proofs)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The audit starts");
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "The report records a failure"
+        );
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let error = report["error"].as_str().expect("The error exists");
+        assert!(
+            error.contains("Decode the supplied proofs") && error.contains("proofs.json"),
+            "The error names the file: {error}"
+        );
+    }
+
     /// A malformed dataset case names its file.
     #[test]
     fn a_malformed_dataset_case_names_its_file() {
