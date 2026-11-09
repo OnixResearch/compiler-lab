@@ -182,9 +182,9 @@ fn check(
         write_bytes(session, "candidate.bin", &bytes)?;
     }
     if let Some(root) = &options.proofs_root {
-        let root = root
-            .canonicalize()
-            .context("Resolve the prepared source directory")?;
+        let root = root.canonicalize().with_context(|| {
+            format!("The prepared proof source is absent at {}", root.display())
+        })?;
         for (name, pin) in &pins.files {
             let path = root.join(name);
             let resolved = path

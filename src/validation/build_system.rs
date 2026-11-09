@@ -85,7 +85,7 @@ pub fn run(mut options: Options) -> Result<bool> {
             .all(|report| report.outcome == Outcome::Pass);
     session.finish(&serde_json::json!({
         "schema": 1, "kind": "build-system", "phase": options.phase,
-        "outcome": if passed { Outcome::Pass } else { result.as_ref().err().map(reports::error_outcome).unwrap_or(Outcome::Fail) },
+        "outcome": if passed { Outcome::Pass } else { result.as_ref().err().map(reports::error_outcome).unwrap_or_else(|| adapter_outcome(&adapters)) },
         "adapters": adapters,
         "error": result.err().map(|error| format!("{error:#}")),
         "reference": "Direct Cargo with the same compiler, source, lockfile, target, profile, and feature selection",
@@ -111,7 +111,7 @@ fn campaign(
     );
     let bytes = fs::read(&options.setup).with_context(|| {
         format!(
-            "Read {}. Run python3 nix/setup-build-system.py first",
+            "The build-system setup is absent at {}. Run python3 nix/setup-build-system.py first",
             options.setup.display()
         )
     })?;
@@ -157,10 +157,12 @@ fn campaign(
     }
     let source = fs::canonicalize(&options.source)?;
     let lab = session.root.join("snapshots/compiler-lab");
-    let setup_root = setup
-        .root
-        .canonicalize()
-        .context("Resolve the selected setup root")?;
+    let setup_root = setup.root.canonicalize().with_context(|| {
+        format!(
+            "The selected setup root is absent at {}",
+            setup.root.display()
+        )
+    })?;
     corpus::copy_source(
         &source,
         &lab,
@@ -740,4 +742,21 @@ fn self_probe(
         },
         semantics,
     ))
+}
+
+/// Take the report outcome from the adapter outcomes.
+fn adapter_outcome(adapters: &[AdapterReport]) -> Outcome {
+    let outcomes: Vec<Outcome> = adapters.iter().map(|adapter| adapter.outcome).collect();
+    [
+        Outcome::HarnessError,
+        Outcome::StorageLimit,
+        Outcome::Timeout,
+        Outcome::Fail,
+        Outcome::Unavailable,
+        Outcome::Unverified,
+        Outcome::Unsupported,
+    ]
+    .into_iter()
+    .find(|outcome| outcomes.contains(outcome))
+    .unwrap_or(Outcome::Fail)
 }

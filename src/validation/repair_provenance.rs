@@ -178,7 +178,9 @@ fn capture_record(
         &manifest_roots == roots,
         "The manifest roots differ from the audited roots"
     );
-    let case = case.canonicalize().context("Resolve the provenance case")?;
+    let case = case
+        .canonicalize()
+        .with_context(|| format!("The provenance case is absent at {}", case.display()))?;
     let native: Native = serde_json::from_slice(
         &fs::read(case.join("proof-provenance-native.json"))
             .context("Read native proof provenance")?,

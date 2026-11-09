@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Take the build-system report outcome from its adapters.
 - Name the first failing RISC-V artifact in the report detail.
 - Name the absent fixed repair manifest path.
 - Name the absent Kani release archive path.
