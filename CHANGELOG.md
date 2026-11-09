@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Give the extraction failure test a longer deadline.
 - Test the Go lane builds.
 - Test the native lane candidates.
 - Test the documented C compiler default.

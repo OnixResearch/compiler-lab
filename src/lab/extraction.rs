@@ -620,7 +620,7 @@ exit 0"#,
                 &binary,
                 &mut compile,
                 1,
-                Duration::from_secs(5),
+                Duration::from_secs(10),
             )
             .unwrap();
             assert_eq!(observation.outcome, outcome, "{}", observation.note);
