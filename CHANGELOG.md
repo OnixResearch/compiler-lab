@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Warn about the short Terrane default timeout.
 - Name the comparison directory inputs.
 - Split the absent tool detail into a path case and a PATH case.
 - Name the PATH search in an absent tool message.
