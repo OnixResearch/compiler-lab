@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Explain an unused compiler option in the guide.
 - Hold a load-tolerant timeout in three lane tests.
 - Name the file in a proof decode failure.
 - Name the proof evidence file in the raced size stop.

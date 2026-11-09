@@ -229,6 +229,7 @@ See [compiler validation](validation.md), [build systems](build-systems.md), and
 | A storage limit stops the command | Inspect the report and [storage limits](workflows.md#control-run-storage). Preserve the original evidence. |
 | A storage stop names a small `free` value | Free disk space, or lower `--min-free-mib` to a value for this host. |
 | An optional check is `unsupported` | Inspect its platform and proof limits. Do not treat the result as a pass. |
+| A compiler option has no effect | Select the lane for that compiler. Each lane uses only its own tool options. |
 
 For compiler defect reports, preserve the complete bundle and its recorded tool identities.
 See the [development guide](development.md#report-a-defect).
