@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the conformance fixture default.
 - Correct the snapshot report field name.
 - Correct the default conformance fixture count.
 - Name non-regular evidence artifact paths.
