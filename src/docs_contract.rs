@@ -2999,6 +2999,14 @@ mod tests {
     /// An oversized baseline names its file.
     #[test]
     fn an_oversized_baseline_names_its_file() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/benchmarking.md"),
+        )
+        .expect("The benchmark guide reads");
+        assert!(
+            text.contains("`--baseline` needs a `report.json` file, not its directory."),
+            "The guide names the baseline rule"
+        );
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
         let work = tempfile::tempdir().expect("The work area opens");
