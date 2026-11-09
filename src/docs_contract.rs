@@ -982,6 +982,66 @@ mod tests {
         assert_eq!(error, expected, "The error names the real cause");
     }
 
+    /// An incompatible baseline names the differing setting.
+    #[test]
+    fn an_incompatible_baseline_names_the_setting() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let baseline = work.path().join("baseline");
+        let status = std::process::Command::new(&binary)
+            .args(["benchmark", "--lane", "c", "--group", "components"])
+            .args([
+                "--sizes",
+                "3",
+                "--seeds",
+                "1",
+                "--warmup",
+                "1",
+                "--samples",
+                "2",
+            ])
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(&baseline)
+            .status()
+            .expect("The benchmark runs");
+        assert!(status.success(), "The baseline benchmark passes");
+        let raw = std::fs::read(baseline.join("report.json")).expect("The report reads");
+        let mut report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        report["configuration"]["iterations"] = serde_json::json!(7);
+        let changed = work.path().join("changed.json");
+        std::fs::write(&changed, serde_json::to_vec(&report).expect("It encodes"))
+            .expect("The baseline writes");
+        let out = work.path().join("candidate");
+        let status = std::process::Command::new(&binary)
+            .args(["benchmark", "--lane", "c", "--group", "components"])
+            .args([
+                "--sizes",
+                "3",
+                "--seeds",
+                "1",
+                "--warmup",
+                "1",
+                "--samples",
+                "2",
+            ])
+            .args(["--min-free-mib", "64", "--baseline"])
+            .arg(&changed)
+            .arg("--out")
+            .arg(&out)
+            .status()
+            .expect("The benchmark runs");
+        assert_eq!(status.code(), Some(1), "A mismatch stops the command");
+        let raw = std::fs::read(out.join("report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(report["outcome"], "unverified");
+        let detail = report["detail"].as_str().expect("The detail exists");
+        assert!(
+            detail.contains("iterations setting differs"),
+            "The detail names the setting: {detail}"
+        );
+    }
+
     /// A failed version probe keeps the binary available.
     #[test]
     fn a_failed_version_probe_keeps_the_binary_available() {

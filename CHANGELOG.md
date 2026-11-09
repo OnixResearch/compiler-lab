@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the incompatible baseline detail.
 - Document the tool entry for a non-regular path.
 - Test the missing PATH tool remedy.
 - Test a directory tool path.
