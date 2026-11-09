@@ -49,6 +49,7 @@ Compiler samples execute one case.
 `--iterations` controls operations per component sample. It defaults to `100`.
 It accepts `1` through `1000000`.
 `--samples` accepts `2` through `10000`.
+`--warmup` accepts `1` through `100`.
 
 ## Select workloads
 

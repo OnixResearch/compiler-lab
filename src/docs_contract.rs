@@ -1049,6 +1049,10 @@ mod tests {
             text.contains("`--samples` accepts `2` through `10000`."),
             "The guide names the sample bound"
         );
+        assert!(
+            text.contains("`--warmup` accepts `1` through `100`."),
+            "The guide names the warm-up bound"
+        );
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
         let work = tempfile::tempdir().expect("The work area opens");
@@ -1063,6 +1067,22 @@ mod tests {
         assert!(
             stderr.contains("is not in 2..=10000"),
             "The error names the bound"
+        );
+        let output = std::process::Command::new(&binary)
+            .args(["benchmark", "--lane", "c", "--group", "components"])
+            .args(["--warmup", "0", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The benchmark starts");
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "The warm-up count is invalid"
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("is not in 1..=100"),
+            "The error names the warm-up bound"
         );
     }
 

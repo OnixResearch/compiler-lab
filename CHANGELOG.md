@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the benchmark warm-up bound.
 - Document the benchmark sample bounds.
 - State the lane rejection rule in the option reference.
 - Link the spacewasm revision in both guides.
