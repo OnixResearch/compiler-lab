@@ -19,7 +19,7 @@ pub struct Options {
     pub common: CommonOptions,
     #[arg(long, required = true)]
     pub case: Vec<PathBuf>,
-    #[arg(long, default_value = "speed")]
+    #[arg(long, default_value = "speed", value_parser = ["none", "speed", "speed_and_size"])]
     pub optimization: String,
     #[arg(long, default_value_t = 5, value_parser = clap::value_parser!(u64).range(2..))]
     pub eval_modulus: u64,
