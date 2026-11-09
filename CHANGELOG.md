@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the stopped cache-protocol case in its report detail.
 - Name the absent flag probe in a failed MIR report.
 - Test the documented input pair count.
 - Test the outcome mapping for an absent wrapped input.

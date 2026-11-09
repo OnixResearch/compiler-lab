@@ -82,6 +82,7 @@ Both protocols need Rust `1.99.0`.
 Keep daemon paths short because Unix socket paths use fixed limits.
 Reports retain cache state, executable hashes, readiness, and cache protocol traces.
 The report holds `cases`, `checker`, `assumptions`, and `concurrent_bounds`.
+A stopped case writes its name into `detail`, for example `Case executable-model is incomplete`.
 
 `--alternate-toolchain` repeats the sequence with another compiler and the same retained target.
 `--restart-daemons` restarts selected daemons halfway through their sequences and preserves private caches.

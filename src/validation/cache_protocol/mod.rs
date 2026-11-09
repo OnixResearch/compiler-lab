@@ -462,6 +462,10 @@ fn finish_cases(report: &mut Report) -> Result<()> {
     report.outcome = if report.cases.iter().all(|case| case.matched) {
         Outcome::Pass
     } else if let Some(case) = report.cases.iter().find(|case| !case.check.completed) {
+        report.detail = Some(match &case.check.detail {
+            Some(detail) => format!("Case {} stopped: {detail}", case.name),
+            None => format!("Case {} is incomplete", case.name),
+        });
         case.check.outcome
     } else {
         Outcome::Fail
