@@ -896,6 +896,26 @@ mod tests {
         );
     }
 
+    /// The storage table matches the help defaults.
+    #[test]
+    fn the_storage_table_matches_the_help_defaults() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        for command in ["guided", "self-test", "benchmark", "dataset"] {
+            let output = std::process::Command::new(&binary)
+                .args([command, "--help"])
+                .output()
+                .expect("The help starts");
+            let help = String::from_utf8_lossy(&output.stdout);
+            for default in ["[default: 2048]", "[default: 1024]"] {
+                assert!(
+                    help.contains(default),
+                    "{command} keeps the documented storage {default}: {help}"
+                );
+            }
+        }
+    }
+
     /// The timeout table matches the help defaults.
     #[test]
     fn the_timeout_table_matches_the_help_defaults() {
