@@ -1677,6 +1677,19 @@ mod tests {
                 .any(|argument| argument.get_long() == Some("build-cache"));
             assert_eq!(has, expected, "The {name} command owns the flag or not");
         }
+        let guided = command
+            .find_subcommand("guided")
+            .expect("The guided subcommand exists");
+        let cache = guided
+            .get_arguments()
+            .find(|argument| argument.get_long() == Some("max-cache-mib"))
+            .expect("The cache bound exists");
+        assert_eq!(
+            cache.get_default_values(),
+            [std::ffi::OsStr::new("512")],
+            "The guide keeps 512 MiB"
+        );
+        assert!(text.contains("| `--max-cache-mib N` | 512 MiB |"));
     }
 
     /// The checker table keeps the real case counts.
