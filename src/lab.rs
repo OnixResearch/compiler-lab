@@ -629,7 +629,9 @@ pub fn reserve_directory(path: &Path) -> Result<()> {
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
     {
-        fs::create_dir_all(parent)?;
+        fs::create_dir_all(parent).with_context(|| {
+            format!("Create the output parent directory at {}", parent.display())
+        })?;
     }
     fs::create_dir(path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::AlreadyExists {

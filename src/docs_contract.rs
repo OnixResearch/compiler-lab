@@ -1034,6 +1034,35 @@ mod tests {
         );
     }
 
+    /// A file parent names its path.
+    #[test]
+    fn a_file_parent_names_its_path() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/getting-started.md"),
+        )
+        .expect("The setup guide reads");
+        assert!(
+            text.contains("| Output parent is a file | Select a path below a directory. The error names the parent path. |"),
+            "The guide names the parent rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let parent = work.path().join("parent");
+        std::fs::write(&parent, b"x").expect("The file writes");
+        let output = std::process::Command::new(&binary)
+            .args(["generate", "--seed", "1", "--size", "3", "--out"])
+            .arg(parent.join("out"))
+            .output()
+            .expect("The generate starts");
+        assert_eq!(output.status.code(), Some(2), "The path is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Create the output parent directory at") && stderr.contains("parent"),
+            "The error names the parent: {stderr}"
+        );
+    }
+
     /// A file output path is not a directory.
     #[test]
     fn a_file_output_path_is_not_a_directory() {
