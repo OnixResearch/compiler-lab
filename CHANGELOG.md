@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the file when a native comparison input does not decode.
 - Name the worker case file when it does not decode.
 - Name the file when a reduction report does not decode.
 - Name the file when a replay case does not decode.

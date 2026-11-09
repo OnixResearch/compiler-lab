@@ -39,10 +39,8 @@ impl Drop for Lock {
 }
 
 fn load<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
-    Ok(serde_json::from_slice(&read_limited(
-        path,
-        32 * 1024 * 1024,
-    )?)?)
+    let bytes = read_limited(path, 32 * 1024 * 1024)?;
+    serde_json::from_slice(&bytes).with_context(|| format!("Decode {}", path.display()))
 }
 
 fn retain_submission(
