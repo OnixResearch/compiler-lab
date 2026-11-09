@@ -940,7 +940,13 @@ mod tests {
             .output()
             .expect("The help starts");
         let help = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            text.contains("sizes `3,24,96`, seeds `1,17`"),
+            "The guide names the starting set"
+        );
         for (option, default) in [
+            ("--sizes <SIZES>", "[default: 3,24,96]"),
+            ("--seeds <SEEDS>", "[default: 1,17]"),
             ("--warmup <WARMUP>", "[default: 2]"),
             ("--samples <SAMPLES>", "[default: 10]"),
             ("--iterations <ITERATIONS>", "[default: 100]"),
