@@ -693,6 +693,37 @@ mod tests {
         );
     }
 
+    /// The lane table names the Wasm candidates.
+    #[test]
+    fn the_wasm_lane_holds_its_documented_candidates() {
+        let text = workflows();
+        assert!(
+            text.contains("| `wasm` | Integer model | Wasmtime Cranelift, Winch, and the spacewasm interpreter |"),
+            "The lane table keeps the Wasm row"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let output = std::process::Command::new(&binary)
+            .args([
+                "run", "--lane", "wasm", "--cases", "1", "--size", "3", "--out",
+            ])
+            .arg(root.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(0), "The Wasm lane passes");
+        let raw = std::fs::read(root.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("The report decodes");
+        let observations = report["results"][0]["observations"]
+            .as_array()
+            .expect("The observations exist");
+        let backends: Vec<&str> = observations
+            .iter()
+            .filter_map(|observation| observation["backend"].as_str())
+            .collect();
+        assert_eq!(backends, ["wasm-cranelift", "wasm-winch", "wasm-spacewasm"]);
+    }
+
     /// The lane table names the Bend candidates.
     #[test]
     fn the_bend_lane_holds_its_documented_candidates() {

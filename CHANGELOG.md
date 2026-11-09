@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the Wasm lane candidate set.
 - Document the determinism difference keys.
 - Test the self test storage stop note.
 - Document the iteration default.
