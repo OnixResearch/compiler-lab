@@ -531,6 +531,7 @@ The model describes sequential little-endian execution, not hardware, operating 
 
 `verus-artifact` checks one emitted function with pinned Verus, then compiles its executable source with rustc for AArch64.
 A malformed `--case` file records an error that names the file.
+An absent `--case` file records the same kind of error with exit `1`.
 The source map removes ghost declarations and the named return binder.
 It preserves the executable source bytes.
 Object admission rejects relocations, extra code sections, and extra function ranges.

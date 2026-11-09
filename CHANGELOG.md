@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the Verus case on an absent input.
 - Document the absent regression predicate rule.
 - Guard the absent revision sequence rule.
 - Name the regression predicate on a malformed input.

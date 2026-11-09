@@ -1297,6 +1297,30 @@ mod tests {
             detail.contains("Decode the Verus case at") && detail.contains("case.json"),
             "The error names the file: {detail}"
         );
+        assert!(
+            text.contains("An absent `--case` file records the same kind of error with exit `1`."),
+            "The guide names the absent rule"
+        );
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "verus-artifact", "--min-free-mib", "0"])
+            .args(["--proofs-root", ".tools/assembly-proof-checker"])
+            .args(["--verus-root", "/definitely/absent"])
+            .args(["--case", "/definitely/absent.json", "--out"])
+            .arg(work.path().join("absent"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "The report records a failure"
+        );
+        let raw = std::fs::read(work.path().join("absent/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let detail = report["detail"].as_str().expect("The detail exists");
+        assert!(
+            detail.contains("Read the Verus case at /definitely/absent.json"),
+            "The error names the absent path: {detail}"
+        );
     }
 
     /// A malformed supplied proof names its file.
