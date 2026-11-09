@@ -65,7 +65,7 @@ Compiler samples execute one case.
 | Java | Identical javac bytecode under interpreter-only and default JVM execution |
 | OCaml | Native classic rules and `-O3` |
 | Haskell | GHC O0 and O2 |
-| JavaScript | Node.js BigInt runtime execution, without a native compilation phase |
+| JavaScript | Node.js BigInt runtime execution, without a native compilation phase. Its compilation interval is zero. |
 | Wasm | Separate Wasmtime Cranelift and Winch compilation and execution |
 | Swift | Native compilation and execution at `-Onone` and `-O` |
 | Kotlin | JVM compilation with and without `-Xno-optimize`, then interpreter-only execution |
