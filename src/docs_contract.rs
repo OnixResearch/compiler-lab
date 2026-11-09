@@ -821,6 +821,22 @@ mod tests {
             .filter_map(|observation| observation["backend"].as_str())
             .collect();
         assert_eq!(backends, ["wasm-cranelift", "wasm-winch", "wasm-spacewasm"]);
+        let phases: Vec<&str> = observations
+            .iter()
+            .filter_map(|observation| observation["phase"].as_str())
+            .collect();
+        assert_eq!(
+            phases,
+            ["compile_and_execute", "compile_and_execute", "interpret"]
+        );
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/results.md"),
+        )
+        .expect("The results guide reads");
+        assert!(
+            text.contains("| `interpret` | The Wasm interpreter ran the module |"),
+            "The guide names the interpreter phase"
+        );
     }
 
     /// The lane table names the Bend candidates.
