@@ -1886,6 +1886,20 @@ fn worker_sample(
 }
 
 fn compare(current: &Report, path: &Path) -> Result<Comparison> {
+    // The length check runs before the read, so a huge baseline never enters memory.
+    let length = fs::metadata(path)
+        .with_context(|| {
+            format!(
+                "Read the baseline report {}. Name its report.json file, not its directory",
+                path.display()
+            )
+        })?
+        .len();
+    ensure!(
+        length <= 128 * 1024 * 1024,
+        "The baseline at {} exceeds 128 MiB",
+        path.display()
+    );
     let bytes = fs::read(path).with_context(|| {
         format!(
             "Read the baseline report {}. Name its report.json file, not its directory",

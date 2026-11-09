@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Check the baseline length before the read.
 - Hold the oversized baseline with a sparse file.
 - Name the oversized baseline file.
 - Name the unsupported baseline schema file.
