@@ -982,6 +982,66 @@ mod tests {
         assert_eq!(error, expected, "The error names the real cause");
     }
 
+    /// An unsupported baseline schema names its file.
+    #[test]
+    fn an_unsupported_baseline_schema_names_its_file() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let baseline = work.path().join("baseline");
+        let status = std::process::Command::new(&binary)
+            .args(["benchmark", "--lane", "c", "--group", "components"])
+            .args([
+                "--sizes",
+                "3",
+                "--seeds",
+                "1",
+                "--warmup",
+                "1",
+                "--samples",
+                "2",
+            ])
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(&baseline)
+            .status()
+            .expect("The benchmark runs");
+        assert!(status.success(), "The baseline benchmark passes");
+        let file = baseline.join("report.json");
+        let raw = std::fs::read(&file).expect("The report reads");
+        let mut report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        report["schema"] = serde_json::json!(99);
+        std::fs::write(&file, serde_json::to_vec(&report).expect("It encodes"))
+            .expect("The baseline writes");
+        let out = work.path().join("candidate");
+        let status = std::process::Command::new(&binary)
+            .args(["benchmark", "--lane", "c", "--group", "components"])
+            .args([
+                "--sizes",
+                "3",
+                "--seeds",
+                "1",
+                "--warmup",
+                "1",
+                "--samples",
+                "2",
+            ])
+            .args(["--min-free-mib", "64", "--baseline"])
+            .arg(&file)
+            .arg("--out")
+            .arg(&out)
+            .status()
+            .expect("The benchmark runs");
+        assert_eq!(status.code(), Some(1), "A bad schema stops the command");
+        let raw = std::fs::read(out.join("report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(report["outcome"], "harness_error");
+        let detail = report["detail"].as_str().expect("The detail exists");
+        assert!(
+            detail.contains(&file.display().to_string()),
+            "The detail names the file: {detail}"
+        );
+    }
+
     /// An incompatible baseline names the differing setting.
     #[test]
     fn an_incompatible_baseline_names_the_setting() {

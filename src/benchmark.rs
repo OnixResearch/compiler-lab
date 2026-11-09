@@ -1900,7 +1900,8 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
         .with_context(|| format!("Decode the baseline report {}", path.display()))?;
     ensure!(
         baseline.schema == SCHEMA && baseline.kind == "compiler-lab-benchmark",
-        "The baseline schema is unsupported"
+        "The baseline schema at {} is unsupported",
+        path.display()
     );
     let mut reasons = vec![];
     if baseline.host != current.host {
