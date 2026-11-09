@@ -2975,6 +2975,42 @@ mod tests {
         assert_eq!(report["failed_cases"], 0);
     }
 
+    /// A missing pipeline binary reports unavailable.
+    #[test]
+    fn a_missing_pipeline_binary_reports_unavailable() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/proof-workflows.md"),
+        )
+        .expect("The proof guide reads");
+        assert!(
+            text.contains(
+                "Missing binaries produce `unavailable` with exit 1, without substitute tools."
+            ),
+            "The guide keeps the missing-binary rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "pipeline", "--charon"])
+            .arg("/definitely/absent")
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(1), "The check does not pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(report["outcome"], "unavailable");
+        let errors = report["errors"].as_array().expect("The errors exist");
+        assert!(
+            errors.iter().any(|error| error.as_str().is_some_and(
+                |text| text.contains("The charon binary does not exist at /definitely/absent")
+            )),
+            "The error names the path"
+        );
+    }
+
     /// An absent repair trace is an invalid argument.
     #[test]
     fn an_absent_repair_trace_is_an_invalid_argument() {
