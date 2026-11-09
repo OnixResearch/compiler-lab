@@ -423,11 +423,16 @@ fn attach_proof(
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+    let metadata = fs::metadata(path)
+        .with_context(|| format!("The RISC-V capture is absent at {}", path.display()))?;
     ensure!(
-        fs::metadata(path)?.len() <= 8 * 1024 * 1024,
-        "The capture input exceeds eight MiB"
+        metadata.len() <= 8 * 1024 * 1024,
+        "The capture input exceeds eight MiB: {}",
+        path.display()
     );
-    Ok(serde_json::from_slice(&fs::read(path)?)?)
+    let bytes = fs::read(path)
+        .with_context(|| format!("Cannot read the RISC-V capture at {}", path.display()))?;
+    Ok(serde_json::from_slice(&bytes)?)
 }
 
 fn sha256(bytes: &[u8]) -> String {

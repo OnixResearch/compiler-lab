@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name absent WASM and RISC-V proof evidence paths.
 - Name the absent proof evidence path in the assembly proof lane.
 - Add the timeout hint to the Terrane runtime stop.
 - Warn about the short Terrane default timeout.

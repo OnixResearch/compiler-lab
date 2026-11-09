@@ -529,7 +529,9 @@ fn string_array(value: &Value) -> Result<Vec<String>> {
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
-    Ok(serde_json::from_slice(&fs::read(path)?)?)
+    let bytes = fs::read(path)
+        .with_context(|| format!("The WASM proof evidence is absent at {}", path.display()))?;
+    Ok(serde_json::from_slice(&bytes)?)
 }
 
 fn write_bytes(session: &Session, relative: &str, bytes: &[u8]) -> Result<()> {
