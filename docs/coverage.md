@@ -150,6 +150,8 @@ The [shape corpus](../src/switch.rs) also covers sparse labels, word boundaries,
 
 ## Reuse instrumented builds
 
+The run writes `coverage.json` in the standard instrumented export shape.
+That export keeps `data`, `type`, and `version` at its top level.
 The default shared cache is `.devenv/state/coverage-cache`.
 Each run receives independent executable and mapping copies.
 Cache eviction therefore cannot remove retained run evidence.

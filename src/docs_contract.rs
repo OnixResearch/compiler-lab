@@ -1684,6 +1684,19 @@ mod tests {
         );
     }
 
+    /// The coverage report keeps the export shape.
+    #[test]
+    fn the_coverage_report_keeps_the_export_shape() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/coverage.md"),
+        )
+        .expect("The coverage guide reads");
+        assert!(
+            text.contains("That export keeps `data`, `type`, and `version` at its top level."),
+            "The guide keeps the export shape"
+        );
+    }
+
     /// A Rust observation keeps its build record.
     #[test]
     fn a_rust_observation_keeps_its_build_record() {
