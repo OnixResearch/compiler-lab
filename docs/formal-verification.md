@@ -670,7 +670,7 @@ They establish neither human approval nor source intent. Translator-generated re
 
 Acceptance needs both equivalence directions under the fixed strict profile.
 The driver supports restricted search and external pure proof expressions through `--proofs`.
-An absent `--proofs` file is an invalid argument with exit `2`. The error names the path.
+An absent `--proofs` file records an error that names the path, with exit `1`.
 A malformed `--proofs` file records an error that names the file.
 Logical rearrangement needs explicit terms because fixed search does not satisfy its reference-use check.
 Unapproved declarations, assumptions, imports, instances, helpers, and executable commands receive refusal.

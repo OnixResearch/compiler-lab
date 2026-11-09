@@ -1034,6 +1034,42 @@ mod tests {
         );
     }
 
+    /// An absent supplied proof names its path.
+    #[test]
+    fn an_absent_supplied_proof_names_its_path() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/formal-verification.md"),
+        )
+        .expect("The formal guide reads");
+        assert!(
+            text.contains(
+                "An absent `--proofs` file records an error that names the path, with exit `1`."
+            ),
+            "The guide names the absent rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "statement-audit", "--min-free-mib", "0"])
+            .args(["--proofs", "/definitely/absent.json", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The audit starts");
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "The report records a failure"
+        );
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let error = report["error"].as_str().expect("The error exists");
+        assert!(
+            error.contains("The supplied proofs are absent at /definitely/absent.json"),
+            "The error names the path: {error}"
+        );
+    }
+
     /// A malformed Verus case names its file.
     #[test]
     fn a_malformed_verus_case_names_its_file() {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Correct the absent proof exit code.
 - Reject a dataset case directory.
 - Name the Verus case file on a malformed input.
 - Free the validation tests from low disk space.
