@@ -156,8 +156,11 @@ pub fn collect(
             }
             return Ok(false);
         }
-        let value: Value = serde_json::from_reader(BufReader::new(File::open(&raw)?))
-            .context("Read LLVM coverage JSON")?;
+        let value: Value = serde_json::from_reader(BufReader::new(
+            File::open(&raw)
+                .with_context(|| format!("Open the LLVM coverage JSON {}", raw.display()))?,
+        ))
+        .with_context(|| format!("Read the LLVM coverage JSON {}", raw.display()))?;
         let summary = summarize(&value)?;
         write_json(&out.join("summary.json"), &summary)?;
         budget.check()?;

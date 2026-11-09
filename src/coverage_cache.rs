@@ -685,8 +685,19 @@ impl InputIdentity {
             out,
             budget,
         )?;
-        let mut metadata: serde_json::Value = serde_json::from_reader(File::open(metadata_path)?)
-            .context("Decode offline Cargo package inputs")?;
+        let mut metadata: serde_json::Value =
+            serde_json::from_reader(File::open(&metadata_path).with_context(|| {
+                format!(
+                    "Open the Cargo package metadata {}",
+                    metadata_path.display()
+                )
+            })?)
+            .with_context(|| {
+                format!(
+                    "Decode the Cargo package metadata {}",
+                    metadata_path.display()
+                )
+            })?;
         let mut excluded = vec![
             run_directory(out).to_path_buf(),
             cache_directory.to_path_buf(),
