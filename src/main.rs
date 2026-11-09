@@ -463,6 +463,12 @@ fn execute(cli: Cli) -> Result<bool> {
                 options.lane.includes_rust() || options.rust_backend.is_empty(),
                 "--rust-backend needs a Rust lane"
             );
+            ensure!(
+                options.lane.includes_bend()
+                    || options.bend_compiler == "bend"
+                    || options.bend_compiler.is_empty(),
+                "--bend-compiler needs a Bend lane"
+            );
             let (daemons, codegen_backends) = selected_backends(options.rust_backend);
             let config = lab::RunConfig {
                 schema: 1,

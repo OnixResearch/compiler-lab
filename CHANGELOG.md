@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject a Bend frontend path outside the Bend lane.
 - Test the Verilog lane backend names.
 - Test the Lean lane backend names.
 - Name the Rocq lane backends in the guide.

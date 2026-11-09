@@ -110,6 +110,7 @@ Recursion uses decreasing `Nat` fuel. No generated definition uses `@unsafe`.
 ```
 
 `--bend-compiler` selects the frontend. `--c-compiler` selects the compiler for its generated C.
+`--bend-compiler` needs a Bend lane, and any other lane rejects it as an invalid argument.
 Reports separate type checking, C extraction, native O0 execution, and native O2 execution.
 The backends are `bend-typecheck`, `bend-extract-c`, `bend-native-c-O0`, and `bend-native-c-O2`.
 Bundles retain `case.bend` and the current `case.bend.c` when extraction succeeds.

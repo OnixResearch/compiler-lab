@@ -945,6 +945,34 @@ mod tests {
         );
     }
 
+    /// A Bend frontend path needs a Bend lane.
+    #[test]
+    fn a_bend_frontend_path_needs_a_bend_lane() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("`--bend-compiler` needs a Bend lane, and any other lane rejects it as an invalid argument."),
+            "The guide names the lane rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "clif", "--bend-compiler", "/absent/bend"])
+            .args(["--cases", "1", "--size", "3", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(2), "The option is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("--bend-compiler needs a Bend lane"),
+            "The error names the need: {stderr}"
+        );
+    }
+
     /// The Verilog lane holds its three documented backends.
     #[test]
     fn the_verilog_lane_holds_its_three_documented_backends() {
