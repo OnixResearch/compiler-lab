@@ -1071,7 +1071,8 @@ mod tests {
                 "--sizes",
                 "3",
             ])
-            .args(["--seeds", "1", "--warmup", "1", "--samples", "2", "--out"])
+            .args(["--seeds", "1", "--warmup", "1", "--samples", "2"])
+            .args(["--min-free-mib", "64", "--out"])
             .arg(&baseline)
             .output()
             .expect("The benchmark runs");
@@ -1104,6 +1105,8 @@ mod tests {
                 "1",
                 "--samples",
                 "2",
+                "--min-free-mib",
+                "64",
                 "--baseline",
             ])
             .arg(&empty)
@@ -1131,7 +1134,7 @@ mod tests {
         let work = tempfile::tempdir().expect("The work area opens");
         let out = work.path().join("out");
         let output = std::process::Command::new(&binary)
-            .args(["validate", "mir", "--out"])
+            .args(["validate", "mir", "--min-free-mib", "64", "--out"])
             .arg(&out)
             .output()
             .expect("The MIR check runs");

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hold a low free-space floor in two evidence tests.
 - Test the storage stop text.
 - Name the free and minimum free bytes in a storage stop.
 - Test the absent replay bundle invalid argument.
