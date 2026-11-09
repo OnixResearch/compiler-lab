@@ -209,6 +209,7 @@ A positive change means greater latency.
 Incompatible host, profile, or measurement settings prevent numeric comparison.
 Such a comparison stops with exit `1` and names the differing setting.
 The report detail and `comparison.reasons` both name it.
+The `outcome` field uses `compared`, `new_workload`, `missing_current_workload`, `different_workload`, `non_success`, or `incompatible_run`.
 New, missing, failed, and changed workloads remain explicit.
 
 ## CI and measurement limits

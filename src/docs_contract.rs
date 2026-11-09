@@ -896,6 +896,75 @@ mod tests {
         );
     }
 
+    /// The comparison names the documented workload statuses.
+    #[test]
+    fn the_comparison_names_the_documented_statuses() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/benchmarking.md"),
+        )
+        .expect("The benchmarking guide reads");
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let baseline = work.path().join("baseline");
+        let status = std::process::Command::new(&binary)
+            .args([
+                "benchmark",
+                "--lane",
+                "c",
+                "--group",
+                "components",
+                "--sizes",
+                "3",
+            ])
+            .args(["--seeds", "1", "--warmup", "1", "--samples", "2", "--out"])
+            .arg(&baseline)
+            .status()
+            .expect("The benchmark runs");
+        assert!(status.success(), "The baseline benchmark passes");
+        let raw = std::fs::read(baseline.join("report.json")).expect("The report reads");
+        let mut report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        report["rows"] = serde_json::json!([]);
+        let empty = work.path().join("empty.json");
+        std::fs::write(&empty, serde_json::to_vec(&report).expect("It encodes"))
+            .expect("The baseline writes");
+        let out = work.path().join("candidate");
+        let status = std::process::Command::new(&binary)
+            .args([
+                "benchmark",
+                "--lane",
+                "c",
+                "--group",
+                "components",
+                "--sizes",
+                "3",
+            ])
+            .args([
+                "--seeds",
+                "1",
+                "--warmup",
+                "1",
+                "--samples",
+                "2",
+                "--baseline",
+            ])
+            .arg(&empty)
+            .arg("--out")
+            .arg(&out)
+            .status()
+            .expect("The benchmark runs");
+        assert!(status.success(), "New workloads still pass");
+        let raw = std::fs::read(out.join("report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let change = &report["comparison"]["rows"][0]["outcome"];
+        assert_eq!(
+            change.as_str(),
+            Some("new_workload"),
+            "An empty baseline keeps the documented status"
+        );
+        assert!(text.contains("`new_workload`"), "The guide names it");
+    }
+
     /// A failed MIR report names the absent flag probe.
     #[test]
     fn a_failed_mir_report_names_the_flag_probe() {

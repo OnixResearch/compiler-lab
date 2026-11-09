@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document and test the comparison workload statuses.
 - Name the stopped cache-protocol case in its report detail.
 - Name the absent flag probe in a failed MIR report.
 - Test the documented input pair count.
