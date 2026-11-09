@@ -1894,7 +1894,8 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
     })?;
     ensure!(
         bytes.len() <= 128 * 1024 * 1024,
-        "The baseline exceeds 128 MiB"
+        "The baseline at {} exceeds 128 MiB",
+        path.display()
     );
     let baseline: Report = serde_json::from_slice(&bytes)
         .with_context(|| format!("Decode the baseline report {}", path.display()))?;

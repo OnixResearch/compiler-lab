@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the oversized baseline file.
 - Name the unsupported baseline schema file.
 - Test the incompatible baseline detail.
 - Document the tool entry for a non-regular path.
