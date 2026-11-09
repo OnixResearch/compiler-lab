@@ -918,6 +918,39 @@ mod tests {
         );
     }
 
+    /// An absent Verus root reports unavailable and names the path.
+    #[test]
+    fn an_absent_verus_root_names_its_path() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/formal-verification.md"),
+        )
+        .expect("The formal verification guide reads");
+        assert!(
+            text.contains("An absent `verus-artifact --verus-root` reports `unavailable`"),
+            "The guide keeps the Verus root rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "verus-artifact", "--proofs-root"])
+            .arg(work.path().join("proofs"))
+            .args(["--verus-root", "/definitely/absent"])
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check runs");
+        assert_eq!(output.status.code(), Some(1), "It is not a pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(report["outcome"], "unavailable");
+        let detail = report["detail"].as_str().expect("The detail exists");
+        assert!(
+            detail.contains("/definitely/absent"),
+            "The detail names the path: {detail}"
+        );
+    }
+
     /// A missing tool reports unavailable and keeps its exact error.
     #[test]
     fn a_missing_tool_keeps_its_exact_error() {

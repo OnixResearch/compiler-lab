@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the Verus root option in the guide and test it.
 - Test the missing tool report entry.
 - Correct the corpus manifest rule and test it.
 - Test the absent Vermilion root rule.
