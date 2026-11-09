@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Retain versioned failure signatures and finer subgroups.
+- Normalize only the panic thread identifier in a diagnostic identity.
+- Retain mismatch input and buffer output witnesses.
+- Keep the broad failure category for compatible reports.
+- Publish the versioned capability matrix.
+- Check the capability inventory against lane, benchmark, and profile dispatch.
+- Document the capability matrix and its consumer.
 - Guard the source corpus manifest rules.
 - Guard the absent Kani archive rule.
 - Name the corpus manifest remedy for an unknown fixture.

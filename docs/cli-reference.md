@@ -16,6 +16,7 @@ For adapter-specific options, use the topic guide and the selected command's `--
 - [Nested validation commands](#nested-validation-commands).
 - [Replay configuration](#replay-configuration).
 - [Machine-readable evidence](#machine-readable-evidence).
+- [Capability matrix](#capability-matrix).
 - [Native feedback and score options](#native-feedback-and-score-options).
 
 ## Inspect command help
@@ -218,7 +219,45 @@ Replay does not authorize another candidate selection against the original score
 See the [complete feedback scenarios](workflows.md#compare-feedback-with-a-first-attempt) and [report fields](results.md#native-feedback-and-score-reports).
 
 
+## Capability matrix
+
+`compiler-lab capabilities [--out DIR]` prints one versioned JSON matrix to standard output.
+The optional `--out DIR` also writes `capabilities.json` in the selected directory.
+Schema `1` lists selectors, execution lanes, benchmark families, validation profiles, and shared tool dependencies.
+Read `scope` first. The matrix keeps three facts apart.
+Compiled support says that dispatch or admission code selects an entry.
+Host presence comes from a PATH lookup on the current machine.
+
+This lookup does not execute a tool, and `host.exercised` stays `false`.
+No entry carries evidence from a verification run, and each `evidence.state` is `unverified`.
+Each backend records its operation states and one reason for each state.
+An `unsupported` state means that the dispatch code does not select the operation.
+An `unavailable` state appears in consumer plans when a required host tool is absent.
+A present tool is not proof, and type checking is not a proof.
+
+Read `reference_backends` before you plan a reduction.
+Read `benchmark_families` before you plan a measurement.
+The inventory derives lane, reduction, benchmark, and profile entries from the live dispatch code.
+A runtime consistency check rejects a stale table.
+The command does not replace family-specific reports with one universal assurance claim.
+
+The [capability consumer](../examples/capabilities.py) chooses supported work and reports each rejection:
+
+```sh
+./target/debug/compiler-lab capabilities --out runs/capabilities
+python3 examples/capabilities.py runs/capabilities/capabilities.json --choose --operation reduction
+python3 examples/capabilities.py runs/capabilities/capabilities.json --backend zig --operation reduction
+python3 examples/capabilities.py runs/capabilities/capabilities.json --profile wasm-proof
+```
+
+The example reports an execution lane that supports no reduction as `unsupported`.
+It reports an absent tool as `unavailable`, not as success.
+It rejects a matrix that claims a tool run or verified evidence.
+It needs only Python's standard library.
+
 ## External compatibility profile
+
+
 
 Profile `compiler-lab-cli-v1` covers package versions `0.1.x`.
 It supports explicit `generate`, `run`, `replay`, and `benchmark` command forms through subprocess execution.

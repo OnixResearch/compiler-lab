@@ -158,6 +158,7 @@ It does not claim a javac O0/O2 optimization comparison.
 | [`src/coverage_cache.rs`](../src/coverage_cache.rs), [`src/coverage_map.rs`](../src/coverage_map.rs), [`src/coverage_runtime.rs`](../src/coverage_runtime.rs) | Instrumented build reuse, mappings, and live counters |
 | [`src/reduce.rs`](../src/reduce.rs), [`src/self_test.rs`](../src/self_test.rs) | Failure reduction and compiler-lab self-comparison |
 | [`src/benchmark.rs`](../src/benchmark.rs) | Repeatable component and compiler measurements |
+| [`src/capability.rs`](../src/capability.rs) | Versioned capability discovery for execution, reduction, benchmarks, and validation profiles |
 | [`src/validation/`](../src/validation/) | Compiler checks, protocol models, and external proof adapters |
 | [`src/validation/relibc.rs`](../src/validation/relibc.rs), [`nix/relibc.nix`](../nix/relibc.nix) | Pinned Linux sysroot and concrete C-library checks. |
 | [`src/dataset.rs`](../src/dataset.rs), [`src/dataset/partition.rs`](../src/dataset/partition.rs) | Teacher corpus records plus public feedback, private entropy-derived, and frozen comparison inputs. |

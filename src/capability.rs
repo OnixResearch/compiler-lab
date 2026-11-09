@@ -1,0 +1,1739 @@
+//! Versioned capability discovery for external schedulers and users.
+//!
+//! The matrix keeps three different facts apart.
+//! Compiled support comes from the dispatch and admission code.
+//! Host tool presence comes from a PATH lookup on this machine.
+//! Evidence from an actual verification run stays absent here.
+//! This command never runs a lane, benchmark, or proof.
+
+use crate::{lab, reduce};
+use anyhow::{Context, Result, ensure};
+use clap::{Args, Subcommand, ValueEnum};
+use compiler_lab::validation::Checks;
+use serde::Serialize;
+use std::{collections::BTreeMap, fs, path::PathBuf};
+
+pub(crate) const SCHEMA: u32 = 1;
+
+const SCOPE: &str = concat!(
+    "Compiled support is declared from the dispatch and admission code. ",
+    "Host tool presence is a PATH lookup on this machine. ",
+    "A present tool was not exercised. ",
+    "No entry carries evidence from a verification run."
+);
+
+const UNVERIFIED: &str = "This command declared the entry from its dispatch and admission code. It did not run the entry.";
+
+const NO_REFERENCE: &str = concat!(
+    "No verified reference backend exists for this lane in reduce.rs. ",
+    "Reduction needs one exact passing reference and one verified failing target."
+);
+
+#[derive(Args)]
+pub struct Options {
+    /// Write capabilities.json in this new output directory.
+    #[arg(long)]
+    pub out: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum OperationState {
+    Supported,
+    Unsupported,
+}
+
+#[derive(Debug, Serialize)]
+struct Operation {
+    operation: &'static str,
+    state: OperationState,
+    reason: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+struct Host {
+    state: &'static str,
+    detail: String,
+    exercised: bool,
+}
+
+#[derive(Debug, Serialize)]
+struct Dependency {
+    id: &'static str,
+    program: Option<&'static str>,
+    purpose: &'static str,
+    shared: bool,
+    host: Host,
+}
+
+#[derive(Debug, Serialize)]
+struct Selector {
+    lane: &'static str,
+    includes: Vec<&'static str>,
+}
+
+#[derive(Debug, Serialize)]
+struct Evidence {
+    state: &'static str,
+    detail: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+struct Backend {
+    id: &'static str,
+    lane: &'static str,
+    tools: Vec<&'static str>,
+    case_features: Vec<&'static str>,
+    contract: &'static str,
+    modes: Vec<&'static str>,
+    reference_backends: Vec<String>,
+    benchmark_families: Vec<&'static str>,
+    operations: Vec<Operation>,
+    evidence: Evidence,
+}
+
+#[derive(Debug, Serialize)]
+struct BenchmarkFamily {
+    id: &'static str,
+    lanes: Vec<&'static str>,
+    targets: &'static str,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct BenchmarkFamilyFact {
+    id: &'static str,
+    lanes: &'static [&'static str],
+    targets: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+struct Profile {
+    id: &'static str,
+    purpose: &'static str,
+    tools: Vec<&'static str>,
+    prerequisites: Vec<&'static str>,
+    host_constraints: Vec<&'static str>,
+    unsupported_case_features: Vec<&'static str>,
+    restrictions: Vec<&'static str>,
+    evidence: Evidence,
+}
+
+#[derive(Debug, Serialize)]
+struct Matrix {
+    schema: u32,
+    lab_version: &'static str,
+    scope: &'static str,
+    tool_dependencies: Vec<Dependency>,
+    selectors: Vec<Selector>,
+    backends: Vec<Backend>,
+    benchmark_families: Vec<BenchmarkFamily>,
+    profiles: Vec<Profile>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct DependencyFact {
+    id: &'static str,
+    program: Option<&'static str>,
+    purpose: &'static str,
+}
+
+const DEPENDENCIES: &[DependencyFact] = &[
+    DependencyFact {
+        id: "rustup",
+        program: Some("rustup"),
+        purpose: "Resolve the pinned Rust toolchain, rustc, and cargo.",
+    },
+    DependencyFact {
+        id: "rustc",
+        program: Some("rustc"),
+        purpose: "Compile Rust for the Rust lane and Rust-producing checks.",
+    },
+    DependencyFact {
+        id: "cargo",
+        program: Some("cargo"),
+        purpose: "Build Rust crates for several validation profiles.",
+    },
+    DependencyFact {
+        id: "cargo-bisect-rustc",
+        program: Some("cargo-bisect-rustc"),
+        purpose: "Bisect a toolchain revision for the regression check.",
+    },
+    DependencyFact {
+        id: "cc",
+        program: Some("cc"),
+        purpose: "Compile generated C for C, Bend, Lean, and Verilog work.",
+    },
+    DependencyFact {
+        id: "cxx",
+        program: Some("c++"),
+        purpose: "Compile generated C++ for C++, Verilog, and Datalog work.",
+    },
+    DependencyFact {
+        id: "zig",
+        program: Some("zig"),
+        purpose: "Compile the Zig lane and the Zig C-family drivers.",
+    },
+    DependencyFact {
+        id: "go",
+        program: Some("go"),
+        purpose: "Compile the Go lane.",
+    },
+    DependencyFact {
+        id: "javac",
+        program: Some("javac"),
+        purpose: "Compile the Java and Kotlin lanes.",
+    },
+    DependencyFact {
+        id: "java",
+        program: Some("java"),
+        purpose: "Run Java and Kotlin bytecode.",
+    },
+    DependencyFact {
+        id: "ocamlopt",
+        program: Some("ocamlopt"),
+        purpose: "Compile OCaml and extracted Rocq or F* programs.",
+    },
+    DependencyFact {
+        id: "ocamlfind",
+        program: Some("ocamlfind"),
+        purpose: "Resolve OCaml packages for extraction lanes.",
+    },
+    DependencyFact {
+        id: "ghc",
+        program: Some("ghc"),
+        purpose: "Compile the Haskell lane.",
+    },
+    DependencyFact {
+        id: "node",
+        program: Some("node"),
+        purpose: "Run the JavaScript lane.",
+    },
+    DependencyFact {
+        id: "swiftc",
+        program: Some("swiftc"),
+        purpose: "Compile the Swift lane.",
+    },
+    DependencyFact {
+        id: "kotlinc",
+        program: Some("kotlinc"),
+        purpose: "Compile the Kotlin lane.",
+    },
+    DependencyFact {
+        id: "bend",
+        program: Some("bend"),
+        purpose: "Type check and extract C for the Bend lane.",
+    },
+    DependencyFact {
+        id: "coqc",
+        program: Some("coqc"),
+        purpose: "Check Rocq sources and extract OCaml.",
+    },
+    DependencyFact {
+        id: "fstar",
+        program: Some("fstar.exe"),
+        purpose: "Verify F* sources and extract OCaml.",
+    },
+    DependencyFact {
+        id: "lean",
+        program: Some("lean"),
+        purpose: "Check Lean sources and kernels.",
+    },
+    DependencyFact {
+        id: "lake",
+        program: Some("lake"),
+        purpose: "Build Lean projects for several lanes and proofs.",
+    },
+    DependencyFact {
+        id: "leanc",
+        program: Some("leanc"),
+        purpose: "Compile native Lean output.",
+    },
+    DependencyFact {
+        id: "iverilog",
+        program: Some("iverilog"),
+        purpose: "Compile the Verilog lane module and testbench.",
+    },
+    DependencyFact {
+        id: "vvp",
+        program: Some("vvp"),
+        purpose: "Run Icarus Verilog output.",
+    },
+    DependencyFact {
+        id: "verilator",
+        program: Some("verilator"),
+        purpose: "Translate and compile the Verilog lane.",
+    },
+    DependencyFact {
+        id: "souffle",
+        program: Some("souffle"),
+        purpose: "Interpret and compile the Datalog lane.",
+    },
+    DependencyFact {
+        id: "swipl",
+        program: Some("swipl"),
+        purpose: "Run the SWI-Prolog lane.",
+    },
+    DependencyFact {
+        id: "scryer-prolog",
+        program: Some("scryer-prolog"),
+        purpose: "Run the Scryer Prolog lane.",
+    },
+    DependencyFact {
+        id: "tpl",
+        program: Some("tpl"),
+        purpose: "Run the Trealla Prolog lane.",
+    },
+    DependencyFact {
+        id: "csc",
+        program: Some("csc"),
+        purpose: "Compile the CHICKEN lane.",
+    },
+    DependencyFact {
+        id: "csi",
+        program: Some("csi"),
+        purpose: "Interpret the CHICKEN lane.",
+    },
+    DependencyFact {
+        id: "python3",
+        program: Some("python3"),
+        purpose: "Run pinned Python drivers for proof and conformance work.",
+    },
+    DependencyFact {
+        id: "git",
+        program: Some("git"),
+        purpose: "Read pinned checkouts for corpus and conformance work.",
+    },
+    DependencyFact {
+        id: "cp",
+        program: Some("cp"),
+        purpose: "Copy conformance inputs.",
+    },
+    DependencyFact {
+        id: "llvm-filecheck",
+        program: None,
+        purpose: "Check LLVM output. A run supplies --llvm-filecheck.",
+    },
+    DependencyFact {
+        id: "llvm-config",
+        program: None,
+        purpose: "Report LLVM identity. A run supplies --llvm-config.",
+    },
+    DependencyFact {
+        id: "lldb",
+        program: Some("lldb"),
+        purpose: "Inspect breakpoints and frames. A run supplies --debugger.",
+    },
+    DependencyFact {
+        id: "charon",
+        program: Some("charon"),
+        purpose: "Produce LLBC snapshots and pipeline inputs.",
+    },
+    DependencyFact {
+        id: "eurydice",
+        program: Some("eurydice"),
+        purpose: "Produce pipeline translation inputs.",
+    },
+    DependencyFact {
+        id: "aeneas",
+        program: Some("aeneas"),
+        purpose: "Run the Aeneas pipeline stage.",
+    },
+    DependencyFact {
+        id: "verus",
+        program: Some("verus"),
+        purpose: "Run Verus checks and produce VIR snapshots.",
+    },
+    DependencyFact {
+        id: "scylla",
+        program: Some("scylla"),
+        purpose: "Record tool identity for the tools check.",
+    },
+    DependencyFact {
+        id: "z3",
+        program: Some("z3"),
+        purpose: "Record solver identity for the tools check.",
+    },
+    DependencyFact {
+        id: "uv",
+        program: Some("uv"),
+        purpose: "Run the repair harness environment.",
+    },
+    DependencyFact {
+        id: "lynette",
+        program: Some("lynette"),
+        purpose: "Check repaired candidates.",
+    },
+    DependencyFact {
+        id: "bash",
+        program: Some("bash"),
+        purpose: "Run sandboxed repair checker commands.",
+    },
+    DependencyFact {
+        id: "patch",
+        program: Some("patch"),
+        purpose: "Apply candidates inside the repair sandbox.",
+    },
+    DependencyFact {
+        id: "kani",
+        program: Some("kani"),
+        purpose: "Run bounded symbolic checks.",
+    },
+    DependencyFact {
+        id: "kani-compiler",
+        program: Some("kani-compiler"),
+        purpose: "Record a Kani bundle identity.",
+    },
+    DependencyFact {
+        id: "cbmc",
+        program: Some("cbmc"),
+        purpose: "Record a Kani bundle identity.",
+    },
+    DependencyFact {
+        id: "goto-cc",
+        program: Some("goto-cc"),
+        purpose: "Record a Kani bundle identity.",
+    },
+    DependencyFact {
+        id: "goto-instrument",
+        program: Some("goto-instrument"),
+        purpose: "Record a Kani bundle identity.",
+    },
+    DependencyFact {
+        id: "clang",
+        program: Some("clang"),
+        purpose: "Produce LLVM translation inputs.",
+    },
+    DependencyFact {
+        id: "alive-tv",
+        program: Some("alive-tv"),
+        purpose: "Check a C LLVM translation.",
+    },
+    DependencyFact {
+        id: "rust-alive-tv",
+        program: Some("rust-alive-tv"),
+        purpose: "Check a Rust LLVM translation.",
+    },
+    DependencyFact {
+        id: "docker",
+        program: None,
+        purpose: "Run the pinned binary checker image. A run supplies --runtime.",
+    },
+    DependencyFact {
+        id: "ssh",
+        program: Some("ssh"),
+        purpose: "Run a target remotely over SSH.",
+    },
+    DependencyFact {
+        id: "scp",
+        program: Some("scp"),
+        purpose: "Copy target files over SSH.",
+    },
+    DependencyFact {
+        id: "nix",
+        program: Some("nix"),
+        purpose: "Prepare pinned proof closures.",
+    },
+    DependencyFact {
+        id: "nix-store",
+        program: Some("nix-store"),
+        purpose: "Query a pinned proof closure.",
+    },
+    DependencyFact {
+        id: "nix-instantiate",
+        program: Some("nix-instantiate"),
+        purpose: "Instantiate a pinned proof closure.",
+    },
+];
+
+#[derive(Debug, Clone, Copy)]
+struct BackendFact {
+    id: &'static str,
+    lane: &'static str,
+    tools: &'static [&'static str],
+    modes: &'static [&'static str],
+    reduction: Option<&'static str>,
+    benchmark: bool,
+    benchmark_families: &'static [&'static str],
+}
+
+const CASE_FEATURES: &[&str] = &["scalar", "branch", "loop", "switch", "memory", "buffers"];
+
+const BACKENDS: &[BackendFact] = &[
+    BackendFact {
+        id: "clif",
+        lane: "clif",
+        tools: &[],
+        modes: &[
+            "clif-interpreter",
+            "clif-none",
+            "clif-speed",
+            "clif-speed_and_size",
+        ],
+        reduction: Some("clif-interpreter"),
+        benchmark: true,
+        benchmark_families: &["clif"],
+    },
+    BackendFact {
+        id: "rust",
+        lane: "rust",
+        tools: &["rustup"],
+        modes: &[
+            "rustc-O0",
+            "rustc-O2",
+            "daemon-O0",
+            "cg-clif-O0",
+            "cg-clif-O2",
+            "cg-gcc-O0",
+            "cg-gcc-O2",
+        ],
+        reduction: Some("rustc-O0"),
+        benchmark: true,
+        benchmark_families: &["rust"],
+    },
+    BackendFact {
+        id: "c",
+        lane: "c",
+        tools: &["cc"],
+        modes: &["c-O0", "c-O2", "c-driver-O0", "c-driver-O2"],
+        reduction: Some("c-o0"),
+        benchmark: true,
+        benchmark_families: &["c"],
+    },
+    BackendFact {
+        id: "cpp",
+        lane: "cpp",
+        tools: &["cxx"],
+        modes: &["cpp-O0", "cpp-O2", "cpp-driver-O0", "cpp-driver-O2"],
+        reduction: None,
+        benchmark: true,
+        benchmark_families: &["cpp"],
+    },
+    BackendFact {
+        id: "zig",
+        lane: "zig",
+        tools: &["zig"],
+        modes: &["zig-Debug", "zig-ReleaseSafe"],
+        reduction: None,
+        benchmark: true,
+        benchmark_families: &["source"],
+    },
+    BackendFact {
+        id: "go",
+        lane: "go",
+        tools: &["go"],
+        modes: &["go-debug", "go-release"],
+        reduction: None,
+        benchmark: true,
+        benchmark_families: &["source"],
+    },
+    BackendFact {
+        id: "java",
+        lane: "java",
+        tools: &["javac", "java"],
+        modes: &["java-interpreted", "java-default"],
+        reduction: None,
+        benchmark: true,
+        benchmark_families: &["source"],
+    },
+    BackendFact {
+        id: "swift",
+        lane: "swift",
+        tools: &["swiftc"],
+        modes: &["swift-Onone", "swift-O"],
+        reduction: None,
+        benchmark: true,
+        benchmark_families: &["source"],
+    },
+    BackendFact {
+        id: "kotlin",
+        lane: "kotlin",
+        tools: &["kotlinc", "java"],
+        modes: &["kotlin-no-optimize", "kotlin-default"],
+        reduction: None,
+        benchmark: true,
+        benchmark_families: &["source"],
+    },
+    BackendFact {
+        id: "ocaml",
+        lane: "ocaml",
+        tools: &["ocamlopt"],
+        modes: &["ocaml-classic", "ocaml-O3"],
+        reduction: None,
+        benchmark: true,
+        benchmark_families: &["source"],
+    },
+    BackendFact {
+        id: "haskell",
+        lane: "haskell",
+        tools: &["ghc"],
+        modes: &["haskell-O0", "haskell-O2"],
+        reduction: None,
+        benchmark: true,
+        benchmark_families: &["source"],
+    },
+    BackendFact {
+        id: "javascript",
+        lane: "javascript",
+        tools: &["node"],
+        modes: &["javascript-node"],
+        reduction: None,
+        benchmark: true,
+        benchmark_families: &["source"],
+    },
+    BackendFact {
+        id: "bend",
+        lane: "bend",
+        tools: &["bend", "cc"],
+        modes: &[
+            "bend-typecheck",
+            "bend-extract-c",
+            "bend-native-c-O0",
+            "bend-native-c-O2",
+        ],
+        reduction: None,
+        benchmark: false,
+        benchmark_families: &[],
+    },
+    BackendFact {
+        id: "rocq",
+        lane: "rocq",
+        tools: &["coqc", "ocamlopt", "ocamlfind"],
+        modes: &[
+            "rocq-check",
+            "rocq-extract-ocaml",
+            "rocq-native-ocaml-classic",
+            "rocq-native-ocaml-O3",
+        ],
+        reduction: None,
+        benchmark: false,
+        benchmark_families: &[],
+    },
+    BackendFact {
+        id: "fstar",
+        lane: "fstar",
+        tools: &["fstar", "ocamlopt", "ocamlfind"],
+        modes: &[
+            "fstar-check",
+            "fstar-extract-ocaml",
+            "fstar-native-ocaml-classic",
+            "fstar-native-ocaml-O3",
+        ],
+        reduction: None,
+        benchmark: false,
+        benchmark_families: &[],
+    },
+    BackendFact {
+        id: "lean",
+        lane: "lean",
+        tools: &["lean", "lake", "leanc", "cc"],
+        modes: &[
+            "lean-kernel",
+            "lean-interp",
+            "lean-native-O0",
+            "lean-native-O2",
+        ],
+        reduction: None,
+        benchmark: false,
+        benchmark_families: &[],
+    },
+    BackendFact {
+        id: "verilog",
+        lane: "verilog",
+        tools: &["iverilog", "vvp", "verilator", "cxx"],
+        modes: &[
+            "verilog-icarus",
+            "verilog-verilator-O0",
+            "verilog-verilator-O3",
+        ],
+        reduction: None,
+        benchmark: false,
+        benchmark_families: &[],
+    },
+    BackendFact {
+        id: "datalog",
+        lane: "datalog",
+        tools: &["souffle", "cxx"],
+        modes: &["datalog-interpreted", "datalog-compiled"],
+        reduction: None,
+        benchmark: false,
+        benchmark_families: &[],
+    },
+    BackendFact {
+        id: "chicken",
+        lane: "chicken",
+        tools: &["csc", "csi"],
+        modes: &[
+            "chicken-csi",
+            "chicken-O0",
+            "chicken-O3",
+            "chicken-O3-fixnum",
+        ],
+        reduction: None,
+        benchmark: false,
+        benchmark_families: &[],
+    },
+    BackendFact {
+        id: "prolog",
+        lane: "prolog",
+        tools: &["swipl", "scryer-prolog", "tpl"],
+        modes: &[
+            "prolog-swi",
+            "prolog-swi-O",
+            "prolog-scryer",
+            "prolog-trealla",
+        ],
+        reduction: None,
+        benchmark: false,
+        benchmark_families: &[],
+    },
+    BackendFact {
+        id: "wasm",
+        lane: "wasm",
+        tools: &[],
+        modes: &["wasm-cranelift", "wasm-winch", "wasm-spacewasm"],
+        reduction: Some("wasm-cranelift"),
+        benchmark: true,
+        benchmark_families: &["wasm"],
+    },
+];
+
+const SELECTORS: &[(&str, &[&str])] = &[
+    ("both", &["clif", "rust"]),
+    ("native", &["rust", "c", "cpp", "zig"]),
+    (
+        "all",
+        &[
+            "clif",
+            "rust",
+            "c",
+            "cpp",
+            "zig",
+            "go",
+            "java",
+            "swift",
+            "kotlin",
+            "ocaml",
+            "haskell",
+            "javascript",
+            "bend",
+            "rocq",
+            "fstar",
+            "lean",
+            "verilog",
+            "datalog",
+            "chicken",
+            "prolog",
+            "wasm",
+        ],
+    ),
+];
+
+const BENCHMARK_FAMILIES: &[BenchmarkFamilyFact] = &[
+    BenchmarkFamilyFact {
+        id: "rust",
+        lanes: &["rust"],
+        targets: "rustc-O0 and rustc-O2. Optional ra-jit and rustd candidates accept O0 only.",
+    },
+    BenchmarkFamilyFact {
+        id: "c",
+        lanes: &["c"],
+        targets: "c-O0 and c-O2. The compiler matrix adds clang, gcc, tcc, and zig-cc.",
+    },
+    BenchmarkFamilyFact {
+        id: "cpp",
+        lanes: &["cpp"],
+        targets: "cpp-O0 and cpp-O2. The compiler matrix adds clang++, g++, and zig-cpp.",
+    },
+    BenchmarkFamilyFact {
+        id: "source",
+        lanes: &[
+            "swift",
+            "kotlin",
+            "go",
+            "java",
+            "zig",
+            "ocaml",
+            "haskell",
+            "javascript",
+        ],
+        targets: "Source execution at the non-optimized mode. Each language adds its optimized mode except JavaScript.",
+    },
+    BenchmarkFamilyFact {
+        id: "clif",
+        lanes: &["clif"],
+        targets: "clif-none, clif-speed, and clif-speed_and_size.",
+    },
+    BenchmarkFamilyFact {
+        id: "wasm",
+        lanes: &["wasm"],
+        targets: "wasm-cranelift and wasm-winch.",
+    },
+];
+
+#[derive(Debug, Clone, Copy)]
+struct ProfileFact {
+    id: &'static str,
+    purpose: &'static str,
+    tools: &'static [&'static str],
+    prerequisites: &'static [&'static str],
+    host_constraints: &'static [&'static str],
+    unsupported_case_features: &'static [&'static str],
+    restrictions: &'static [&'static str],
+}
+
+const PROFILES: &[ProfileFact] = &[
+    ProfileFact {
+        id: "revisions",
+        purpose: "Compare clean and retained compiler states across source edits.",
+        tools: &["rustup", "cargo"],
+        prerequisites: &[
+            "A retained revision sequence with schema 1.",
+            "Isolated daemon binaries under --daemon-tools.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &[],
+        restrictions: &["Unknown internal options, features, and attributes report unsupported."],
+    },
+    ProfileFact {
+        id: "cache-protocol",
+        purpose: "Check cache publication models and recorded revision events.",
+        tools: &[],
+        prerequisites: &["A Stateright cache model with 2 through 3 actors and keys."],
+        host_constraints: &[],
+        unsupported_case_features: &[],
+        restrictions: &[],
+    },
+    ProfileFact {
+        id: "mir",
+        purpose: "Check MIR with the selected compiler and validation flags.",
+        tools: &["rustup"],
+        prerequisites: &[
+            "The selected compiler and validation flags.",
+            "A source edition from 2015 through 2024.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &[],
+        restrictions: &[],
+    },
+    ProfileFact {
+        id: "conformance",
+        purpose: "Execute Rust semantic fixtures or a pinned upstream suite.",
+        tools: &[
+            "rustup",
+            "python3",
+            "cp",
+            "git",
+            "llvm-filecheck",
+            "llvm-config",
+        ],
+        prerequisites: &[
+            "A clean Rust checkout at a full 40-character revision.",
+            "A bootstrap configuration.",
+            "A run supplies the LLVM FileCheck and llvm-config paths.",
+        ],
+        host_constraints: &[
+            "A clean Rust checkout and a bootstrap configuration exist on the host.",
+        ],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "An unwind requirement without panic-unwind support reports unsupported.",
+            "A daemon Cranelift backend without the O2 unwind contract reports unsupported.",
+            "An ignored test reports unsupported.",
+        ],
+    },
+    ProfileFact {
+        id: "regression",
+        purpose: "Export and reproduce a saved compiler failure.",
+        tools: &["rustup", "cargo-bisect-rustc"],
+        prerequisites: &[
+            "A saved failure bundle and its source.",
+            "--source for the failure-kind predicate.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &[],
+        restrictions: &["An absent cargo-bisect-rustc reports unavailable."],
+    },
+    ProfileFact {
+        id: "corpus",
+        purpose: "Compare check, build, and test results for pinned projects.",
+        tools: &["git"],
+        prerequisites: &["A manifest with schema 1 and pinned hashes."],
+        host_constraints: &[],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "A missing native dependency reports unavailable.",
+            "An unsupported project feature reports unsupported.",
+            "Resource and harness failures stay distinct.",
+        ],
+    },
+    ProfileFact {
+        id: "debugger",
+        purpose: "Inspect actual breakpoints, local values, and stack frames.",
+        tools: &["lldb"],
+        prerequisites: &[
+            "LLDB with the Python SB API.",
+            "A run supplies --debugger and the target.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "A failed version probe reports unavailable.",
+            "Absent SB API observations report unsupported.",
+        ],
+    },
+    ProfileFact {
+        id: "source-fuzz",
+        purpose: "Compile mutations of an explicit Rust source corpus.",
+        tools: &["rustup"],
+        prerequisites: &[
+            "A manifest with schema 1.",
+            "An edition from 2015 through 2024 and crate type bin, lib, or rlib.",
+            "Attached flags only.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &[],
+        restrictions: &["The campaign compiles only. Programs do not execute."],
+    },
+    ProfileFact {
+        id: "matrix",
+        purpose: "Run selected checks for several Rust backends.",
+        tools: &["rustup"],
+        prerequisites: &["All three GCC options for the cg-gcc backend."],
+        host_constraints: &[],
+        unsupported_case_features: &[],
+        restrictions: &[],
+    },
+    ProfileFact {
+        id: "pipeline",
+        purpose: "Compare the Charon and Eurydice pipeline with rustc.",
+        tools: &["charon", "eurydice", "aeneas", "lake", "cc"],
+        prerequisites: &["--aeneas requires --aeneas-project and --aeneas-lake."],
+        host_constraints: &["The selected pipeline checkouts exist on the host."],
+        unsupported_case_features: &[],
+        restrictions: &["An absent pipeline tool reports unavailable."],
+    },
+    ProfileFact {
+        id: "snapshots",
+        purpose: "Capture or compare versioned MIR snapshots.",
+        tools: &["charon", "verus"],
+        prerequisites: &[
+            "A producer choice of mir, charon, or verus.",
+            "A versioned snapshot schema.",
+        ],
+        host_constraints: &["The selected producer checkouts exist on the host."],
+        unsupported_case_features: &[],
+        restrictions: &["An absent producer binary reports unavailable."],
+    },
+    ProfileFact {
+        id: "tools",
+        purpose: "Record identities for the external compiler and proof tools.",
+        tools: &[
+            "charon", "eurydice", "aeneas", "scylla", "verus", "lean", "lake", "z3",
+        ],
+        prerequisites: &["The selected checkout paths exist."],
+        host_constraints: &["The selected tool checkouts exist on the host."],
+        unsupported_case_features: &[],
+        restrictions: &["An unavailable tool reports unavailable."],
+    },
+    ProfileFact {
+        id: "ecosystem",
+        purpose: "Drive Verus and Vermilion external runners.",
+        tools: &["python3", "cargo", "verus"],
+        prerequisites: &[
+            "A Vermilion root and spec project.",
+            "The external runner script.",
+        ],
+        host_constraints: &["The Vermilion checkout and its Python environment exist on the host."],
+        unsupported_case_features: &[],
+        restrictions: &["An unavailable runner reports unavailable."],
+    },
+    ProfileFact {
+        id: "provenance",
+        purpose: "Attribute front-end drift across two toolchain cells.",
+        tools: &["verus", "charon", "cargo"],
+        prerequisites: &["VIR and LLBC fingerprints before and after the change."],
+        host_constraints: &[
+            "Both toolchain cells and their checkout fingerprints exist on the host.",
+        ],
+        unsupported_case_features: &[],
+        restrictions: &["A failed tool probe reports unavailable."],
+    },
+    ProfileFact {
+        id: "oracle-matrix",
+        purpose: "Ask runtime, Verus, and Lean about each generated mutant.",
+        tools: &["cargo", "rustup", "rustc"],
+        prerequisites: &[
+            "A spec project and Vermilion root unless --replay runs.",
+            "A witness with --replay.",
+        ],
+        host_constraints: &["The spec project and Vermilion checkout exist on the host."],
+        unsupported_case_features: &[],
+        restrictions: &["Outcomes report as named unsupported or unavailable classes."],
+    },
+    ProfileFact {
+        id: "repair",
+        purpose: "Run external proof repair and recheck each candidate.",
+        tools: &["uv", "rustup", "lake", "lynette", "bash", "patch"],
+        prerequisites: &[
+            "A frozen repair contract and harness.",
+            "The --originals manifest.",
+            "Installed repair sandbox policies.",
+        ],
+        host_constraints: &["The repair sandbox policies are installed on the host."],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "The frozen contract stays protected unless --allow-implementation-repair runs.",
+        ],
+    },
+    ProfileFact {
+        id: "repair-protocol",
+        purpose: "Check repair acceptance models and recorded verifier events.",
+        tools: &[],
+        prerequisites: &["A Stateright repair acceptance model."],
+        host_constraints: &[],
+        unsupported_case_features: &[],
+        restrictions: &[],
+    },
+    ProfileFact {
+        id: "build-system",
+        purpose: "Compare optional Rust build systems with direct Cargo products.",
+        tools: &[],
+        prerequisites: &[
+            "Setup schema 1 with absolute tool paths.",
+            "An adapter, profile, and source.",
+        ],
+        host_constraints: &["Mantle requires x86_64 Linux."],
+        unsupported_case_features: &[],
+        restrictions: &["Mantle reports unavailable off x86_64 Linux."],
+    },
+    ProfileFact {
+        id: "statement-audit",
+        purpose: "Audit frozen Lean statements with isolated SemantEq checks.",
+        tools: &[],
+        prerequisites: &[
+            "A frozen manifest with schema isolated-shadow-v1.",
+            "Lean 4.30 pins from setup.json and an installed sandbox.",
+        ],
+        host_constraints: &["The host supplies the pinned Lean 4.30 tools and the repair sandbox."],
+        unsupported_case_features: &[],
+        restrictions: &["A generated Lean 4.33 case and the repair corpus report unsupported."],
+    },
+    ProfileFact {
+        id: "assembly-proof",
+        purpose: "Check final AArch64 bytes with a fresh HOL kernel.",
+        tools: &["nix"],
+        prerequisites: &[
+            "--proofs-root.",
+            "Setup schema 2 with pinned nixpkgs, HOL, and s2n sources.",
+        ],
+        host_constraints: &["The scripted artifact targets AArch64."],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "The loop theorem covers only AArch64 without buffers.",
+            "Buffer claims and each contract admission stay separate.",
+        ],
+    },
+    ProfileFact {
+        id: "verus-artifact",
+        purpose: "Connect a checked Verus function to exact rustc bytes and HOL proofs.",
+        tools: &["rustup", "verus"],
+        prerequisites: &[
+            "A pinned Verus version and commit with libexec/verus/version.json.",
+            "An AArch64 host target.",
+        ],
+        host_constraints: &["The host target is AArch64."],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "Scalar arguments only.",
+            "The contract predicate must use one of three fixed forms.",
+        ],
+    },
+    ProfileFact {
+        id: "riscv-proof",
+        purpose: "Check exact RISC-V bytes with the pinned Sail Lean model.",
+        tools: &["python3", "nix"],
+        prerequisites: &[
+            "--proofs-root or --case.",
+            "A pinned Sail proof library in the Nix store.",
+        ],
+        host_constraints: &["The pinned Sail proof library comes from the Nix store."],
+        unsupported_case_features: &["buffers", "contracts"],
+        restrictions: &[
+            "General branches and loops lack a proof.",
+            "Four-byte instructions and the final RISC-V return bound the claim.",
+        ],
+    },
+    ProfileFact {
+        id: "wasm-proof",
+        purpose: "Check exact Core Wasm bytes with the pinned WasmCert model.",
+        tools: &["python3", "nix", "nix-store", "nix-instantiate"],
+        prerequisites: &["--proofs-root.", "A pinned WasmCert closure."],
+        host_constraints: &["The pinned WasmCert proof closure comes from Nix."],
+        unsupported_case_features: &["buffers", "contracts", "memory", "switch"],
+        restrictions: &["An absent proof closure reports unavailable."],
+    },
+    ProfileFact {
+        id: "llvm-translation",
+        purpose: "Compare exact rustc and C LLVM optimization inputs.",
+        tools: &["clang", "alive-tv", "rust-alive-tv"],
+        prerequisites: &["Producer and checker LLVM major versions match."],
+        host_constraints: &["The producer and checker share one LLVM major version."],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "A nonconcrete u64 ABI entry reports unsupported.",
+            "A producer and checker LLVM major mismatch reports unsupported.",
+            "An absent masked shift reports unsupported.",
+        ],
+    },
+    ProfileFact {
+        id: "binary-proof",
+        purpose: "Check a pinned static RISC-V binary with the upstream Rocq kernel.",
+        tools: &["python3", "docker"],
+        prerequisites: &[
+            "--fetch or --proofs-root.",
+            "The pinned checker image and 132-byte ELF.",
+        ],
+        host_constraints: &["The pinned checker runs in a container runtime."],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "Candidate bytes must match the pinned binary.",
+            "An absent Python 3 or runtime reports unavailable.",
+        ],
+    },
+    ProfileFact {
+        id: "lifecycle",
+        purpose: "Check process lifecycle models and event traces with native Rust.",
+        tools: &[],
+        prerequisites: &["A finite process model and trace schema 1."],
+        host_constraints: &[],
+        unsupported_case_features: &[],
+        restrictions: &[],
+    },
+    ProfileFact {
+        id: "isolation",
+        purpose: "Check filesystem and network isolation with native Rust probes.",
+        tools: &[],
+        prerequisites: &["Installed repair sandbox policies."],
+        host_constraints: &["The repair sandbox policies are installed on the host."],
+        unsupported_case_features: &[],
+        restrictions: &[],
+    },
+    ProfileFact {
+        id: "kani",
+        purpose: "Check bounded symbolic properties with a pinned Kani verifier.",
+        tools: &[
+            "kani",
+            "kani-compiler",
+            "cbmc",
+            "goto-cc",
+            "goto-instrument",
+            "rustup",
+        ],
+        prerequisites: &["An authenticated Kani release bundle and toolchain pin."],
+        host_constraints: &["The host supports the pinned Kani verifier."],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "64-bit integers, edition 2021, 4 steps, a loop limit of 4, 32 switch arms, and 16 buffer words bound the claim.",
+            "An unsupported host reports unsupported.",
+        ],
+    },
+    ProfileFact {
+        id: "terrane",
+        purpose: "Compare pinned Terrane arithmetic and record fresh local proofs.",
+        tools: &["rustup", "verus"],
+        prerequisites: &["Setup schema 1 with absolute paths and a pinned rustc commit."],
+        host_constraints: &[],
+        unsupported_case_features: &[],
+        restrictions: &[],
+    },
+    ProfileFact {
+        id: "memory",
+        purpose: "Check memory validity before native compiler comparisons.",
+        tools: &["rustup"],
+        prerequisites: &[
+            "A date-pinned nightly toolchain.",
+            "Matching detector, reference, and candidate hosts.",
+        ],
+        host_constraints: &["The detector, reference, and candidate hosts match."],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "A host mismatch reports unsupported.",
+            "An ASAN host without support reports unsupported.",
+        ],
+    },
+    ProfileFact {
+        id: "relibc",
+        purpose: "Compare host libc and static relibc with bounded C checks.",
+        tools: &["cc"],
+        prerequisites: &[
+            "An authenticated static sysroot manifest and its files.",
+            "A native x86_64 or AArch64 Linux host.",
+        ],
+        host_constraints: &["The host is native x86_64 or AArch64 Linux."],
+        unsupported_case_features: &[],
+        restrictions: &["An absent native target reports unsupported."],
+    },
+    ProfileFact {
+        id: "target",
+        purpose: "Compile and execute an explicit target through a named runner.",
+        tools: &["cc", "ssh", "scp"],
+        prerequisites: &[
+            "A target sysroot, linker, and runner.",
+            "An isolated SSH endpoint for remote runs.",
+        ],
+        host_constraints: &["A remote run uses the selected SSH endpoint."],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "The mode and target matrix bounds each run.",
+            "A Wasm fixture needs Wasmtime.",
+        ],
+    },
+];
+
+/// Return whether one lane selector includes one concrete backend.
+fn lane_includes(lane: lab::Lane, id: &str) -> bool {
+    match id {
+        "clif" => lane.includes_clif(),
+        "rust" => lane.includes_rust(),
+        "c" => lane.includes_c(),
+        "cpp" => lane.includes_cpp(),
+        "zig" => lane.includes_zig(),
+        "go" => lane.includes_go(),
+        "java" => lane.includes_java(),
+        "swift" => lane.includes_swift(),
+        "kotlin" => lane.includes_kotlin(),
+        "ocaml" => lane.includes_ocaml(),
+        "haskell" => lane.includes_haskell(),
+        "javascript" => lane.includes_javascript(),
+        "bend" => lane.includes_bend(),
+        "rocq" => lane.includes_rocq(),
+        "fstar" => lane.includes_fstar(),
+        "lean" => lane.includes_lean(),
+        "verilog" => lane.includes_verilog(),
+        "datalog" => lane.includes_datalog(),
+        "chicken" => lane.includes_chicken(),
+        "prolog" => lane.includes_prolog(),
+        "wasm" => lane.includes_wasm(),
+        _ => false,
+    }
+}
+
+fn host(fact: &DependencyFact, users: usize) -> Dependency {
+    let (state, detail) = match fact.program {
+        Some(program) => match compiler_lab::validation::find_tool(program) {
+            Ok(path) => ("present", format!("Found at {}", path.display())),
+            Err(error) => ("absent", format!("{error:#}")),
+        },
+        None => (
+            "not_probed",
+            "A run supplies this program or path explicitly.".to_owned(),
+        ),
+    };
+    Dependency {
+        id: fact.id,
+        program: fact.program,
+        purpose: fact.purpose,
+        shared: users > 1,
+        host: Host {
+            state,
+            detail,
+            exercised: false,
+        },
+    }
+}
+
+fn operation(operation: &'static str, state: OperationState, reason: &'static str) -> Operation {
+    Operation {
+        operation,
+        state,
+        reason,
+    }
+}
+
+fn backend(fact: &BackendFact) -> Backend {
+    let references = fact
+        .reduction
+        .map(|_| reduce::reference_names(lane_by_id(fact.id), false))
+        .unwrap_or_default();
+    let (reduction_state, reduction_reason) = if fact.reduction.is_some() {
+        (
+            OperationState::Supported,
+            "reduce.rs selects a verified reference for this lane.",
+        )
+    } else {
+        (OperationState::Unsupported, NO_REFERENCE)
+    };
+    let (benchmark_state, benchmark_reason) = if fact.benchmark {
+        (
+            OperationState::Supported,
+            "benchmark.rs builds at least one target for this lane.",
+        )
+    } else {
+        (
+            OperationState::Unsupported,
+            "The benchmark command builds no target for this lane.",
+        )
+    };
+    let operations = vec![
+        operation(
+            "campaign_execution",
+            OperationState::Supported,
+            "The campaign dispatch includes this lane.",
+        ),
+        operation(
+            "replay_execution",
+            OperationState::Supported,
+            "Replay repeats the saved lane configuration.",
+        ),
+        operation("reduction", reduction_state, reduction_reason),
+        operation("benchmark", benchmark_state, benchmark_reason),
+    ];
+    Backend {
+        id: fact.id,
+        lane: fact.lane,
+        tools: fact.tools.to_vec(),
+        case_features: CASE_FEATURES.to_vec(),
+        contract: "accepted_ignored",
+        modes: fact.modes.to_vec(),
+        reference_backends: references,
+        benchmark_families: fact.benchmark_families.to_vec(),
+        operations,
+        evidence: Evidence {
+            state: "unverified",
+            detail: UNVERIFIED,
+        },
+    }
+}
+
+fn lane_by_id(id: &str) -> lab::Lane {
+    match id {
+        "clif" => lab::Lane::Clif,
+        "rust" => lab::Lane::Rust,
+        "c" => lab::Lane::C,
+        "cpp" => lab::Lane::Cpp,
+        "zig" => lab::Lane::Zig,
+        "go" => lab::Lane::Go,
+        "java" => lab::Lane::Java,
+        "swift" => lab::Lane::Swift,
+        "kotlin" => lab::Lane::Kotlin,
+        "ocaml" => lab::Lane::Ocaml,
+        "haskell" => lab::Lane::Haskell,
+        "javascript" => lab::Lane::Javascript,
+        "bend" => lab::Lane::Bend,
+        "rocq" => lab::Lane::Rocq,
+        "fstar" => lab::Lane::Fstar,
+        "lean" => lab::Lane::Lean,
+        "verilog" => lab::Lane::Verilog,
+        "datalog" => lab::Lane::Datalog,
+        "chicken" => lab::Lane::Chicken,
+        "prolog" => lab::Lane::Prolog,
+        "wasm" => lab::Lane::Wasm,
+        _ => lab::Lane::Clif,
+    }
+}
+
+/// Return the dispatch subcommand names of the validation checks.
+fn validation_subcommands() -> Vec<String> {
+    let command = Checks::augment_subcommands(clap::Command::new("validate"));
+    command
+        .get_subcommands()
+        .map(|sub| sub.get_name().to_owned())
+        .collect()
+}
+
+fn matrix() -> Matrix {
+    let mut users: BTreeMap<&'static str, usize> = BTreeMap::new();
+    for fact in BACKENDS {
+        for tool in fact.tools {
+            *users.entry(tool).or_default() += 1;
+        }
+    }
+    for fact in PROFILES {
+        for tool in fact.tools {
+            *users.entry(tool).or_default() += 1;
+        }
+    }
+    Matrix {
+        schema: SCHEMA,
+        lab_version: env!("CARGO_PKG_VERSION"),
+        scope: SCOPE,
+        tool_dependencies: DEPENDENCIES
+            .iter()
+            .map(|fact| host(fact, users.get(fact.id).copied().unwrap_or(0)))
+            .collect(),
+        selectors: SELECTORS
+            .iter()
+            .map(|(lane, includes)| Selector {
+                lane,
+                includes: includes.to_vec(),
+            })
+            .collect(),
+        backends: BACKENDS.iter().map(backend).collect(),
+        benchmark_families: BENCHMARK_FAMILIES
+            .iter()
+            .map(|family| BenchmarkFamily {
+                id: family.id,
+                lanes: family.lanes.to_vec(),
+                targets: family.targets,
+            })
+            .collect(),
+        profiles: PROFILES
+            .iter()
+            .map(|fact| Profile {
+                id: fact.id,
+                purpose: fact.purpose,
+                tools: fact.tools.to_vec(),
+                prerequisites: fact.prerequisites.to_vec(),
+                host_constraints: fact.host_constraints.to_vec(),
+                unsupported_case_features: fact.unsupported_case_features.to_vec(),
+                restrictions: fact.restrictions.to_vec(),
+                evidence: Evidence {
+                    state: "unverified",
+                    detail: UNVERIFIED,
+                },
+            })
+            .collect(),
+    }
+}
+
+/// Reject a stale inventory before it reaches any consumer.
+fn verify(matrix: &Matrix) -> Result<()> {
+    let selectors: Vec<&str> = SELECTORS.iter().map(|(lane, _)| *lane).collect();
+    let mut lanes: Vec<String> = lab::Lane::value_variants()
+        .iter()
+        .map(|lane| lane.to_possible_value().unwrap().get_name().to_owned())
+        .filter(|name| !selectors.contains(&name.as_str()))
+        .collect();
+    lanes.sort();
+    let mut backends: Vec<String> = matrix
+        .backends
+        .iter()
+        .map(|backend| backend.id.to_owned())
+        .collect();
+    backends.sort();
+    ensure!(
+        backends == lanes,
+        "The capability backend table and the lane dispatch differ"
+    );
+    let mut profiles: Vec<String> = matrix
+        .profiles
+        .iter()
+        .map(|profile| profile.id.to_owned())
+        .collect();
+    profiles.sort();
+    let mut checks = validation_subcommands();
+    checks.sort();
+    ensure!(
+        profiles == checks,
+        "The capability profile table and the validation dispatch differ"
+    );
+    let declared: Vec<&str> = DEPENDENCIES.iter().map(|fact| fact.id).collect();
+    for tool in matrix
+        .backends
+        .iter()
+        .flat_map(|backend| backend.tools.iter())
+        .chain(
+            matrix
+                .profiles
+                .iter()
+                .flat_map(|profile| profile.tools.iter()),
+        )
+    {
+        ensure!(
+            declared.contains(tool),
+            "The capability table references an undeclared tool"
+        );
+    }
+    for selector in &matrix.selectors {
+        let lane = lab::Lane::value_variants()
+            .iter()
+            .copied()
+            .find(|value| value.to_possible_value().unwrap().get_name() == selector.lane)
+            .with_context(|| format!("The selector {} is not a lane", selector.lane))?;
+        for backend in &matrix.backends {
+            ensure!(
+                selector.includes.contains(&backend.id) == lane_includes(lane, backend.id),
+                "The selector {} disagrees with the lane dispatch on {}",
+                selector.lane,
+                backend.id
+            );
+        }
+    }
+    Ok(())
+}
+
+pub fn run(options: Options) -> Result<bool> {
+    let matrix = matrix();
+    verify(&matrix)?;
+    let bytes = serde_json::to_vec_pretty(&matrix)?;
+    if let Some(out) = &options.out {
+        ensure!(
+            !out.exists() || out.is_dir(),
+            "The output path is not a directory at {}",
+            out.display()
+        );
+        fs::create_dir_all(out)?;
+        let path = out.join("capabilities.json");
+        fs::write(&path, &bytes).with_context(|| format!("Write {}", path.display()))?;
+    }
+    let mut stdout = std::io::stdout().lock();
+    std::io::Write::write_all(&mut stdout, &bytes)?;
+    std::io::Write::write_all(&mut stdout, b"\n")?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::benchmark;
+    use compiler_lab::evaluator::Step;
+    use compiler_lab::validation::wasm_proof;
+
+    fn concrete_lanes() -> Vec<String> {
+        let selectors: Vec<&str> = SELECTORS.iter().map(|(lane, _)| *lane).collect();
+        <lab::Lane as clap::ValueEnum>::value_variants()
+            .iter()
+            .map(|lane| {
+                clap::ValueEnum::to_possible_value(lane)
+                    .unwrap()
+                    .get_name()
+                    .to_owned()
+            })
+            .filter(|name| !selectors.contains(&name.as_str()))
+            .collect()
+    }
+
+    /// Every concrete lane has exactly one backend entry.
+    #[test]
+    fn the_backend_table_lists_every_concrete_lane() {
+        let mut expected = concrete_lanes();
+        expected.sort();
+        let mut actual: Vec<String> = BACKENDS.iter().map(|fact| fact.id.to_owned()).collect();
+        actual.sort();
+        assert_eq!(actual, expected, "The capability backend table drifted");
+        let matrix = matrix();
+        for backend in &matrix.backends {
+            assert!(
+                matches!(backend.lane, "clif" | "rust" | "wasm") || backend.id == backend.lane,
+                "{} names its lane as {}",
+                backend.id,
+                backend.lane
+            );
+        }
+    }
+
+    /// Every selector lists exactly the backends that its dispatch predicate includes.
+    #[test]
+    fn the_selector_table_matches_lane_inclusion() {
+        for (lane, declared) in SELECTORS {
+            let lane = <lab::Lane as clap::ValueEnum>::value_variants()
+                .iter()
+                .copied()
+                .find(|value| {
+                    clap::ValueEnum::to_possible_value(value)
+                        .unwrap()
+                        .get_name()
+                        == *lane
+                })
+                .expect("The selector lane exists");
+            for fact in BACKENDS {
+                assert_eq!(
+                    declared.contains(&fact.id),
+                    lane_includes(lane, fact.id),
+                    "The {lane:?} selector disagrees on {}",
+                    fact.id
+                );
+            }
+        }
+    }
+
+    /// Reduction support and references come from the reduce dispatch.
+    #[test]
+    fn the_reduction_table_matches_the_reference_selection() {
+        for fact in BACKENDS {
+            let references = reduce::reference_names(lane_by_id(fact.id), false);
+            assert_eq!(
+                fact.reduction.is_some(),
+                !references.is_empty(),
+                "{} disagrees with the reduce reference selection",
+                fact.id
+            );
+            if let Some(reference) = fact.reduction {
+                assert_eq!(
+                    references,
+                    vec![reference.to_owned()],
+                    "{} names a different reference",
+                    fact.id
+                );
+            }
+        }
+    }
+
+    /// Benchmark support and families come from the benchmark target selection.
+    #[test]
+    fn the_benchmark_table_matches_the_target_selection() {
+        for fact in BACKENDS {
+            let targets = benchmark::capability_targets(lane_by_id(fact.id));
+            let mut actual: Vec<&str> = targets.iter().map(|(family, _)| *family).collect();
+            actual.sort_unstable();
+            actual.dedup();
+            assert_eq!(
+                fact.benchmark,
+                !actual.is_empty(),
+                "{} disagrees with the benchmark target selection",
+                fact.id
+            );
+            assert_eq!(
+                fact.benchmark_families, actual,
+                "{} names different benchmark families",
+                fact.id
+            );
+            assert!(
+                targets.iter().all(|(_, name)| !name.is_empty()),
+                "{} produced an unnamed target",
+                fact.id
+            );
+        }
+    }
+
+    /// Every validation subcommand has one profile entry and no entry is stale.
+    #[test]
+    fn the_profile_table_lists_every_validation_subcommand() {
+        let mut expected = validation_subcommands();
+        expected.sort();
+        let mut actual: Vec<String> = PROFILES.iter().map(|fact| fact.id.to_owned()).collect();
+        actual.sort();
+        assert_eq!(actual, expected, "The capability profile table drifted");
+    }
+
+    /// Every referenced tool exists once in the dependency table.
+    #[test]
+    fn every_referenced_tool_dependency_exists() {
+        let mut unique = std::collections::BTreeSet::new();
+        for fact in DEPENDENCIES {
+            assert!(unique.insert(fact.id), "The dependency {} repeats", fact.id);
+        }
+        let ids: Vec<&str> = DEPENDENCIES.iter().map(|fact| fact.id).collect();
+        for tool in BACKENDS
+            .iter()
+            .flat_map(|fact| fact.tools.iter())
+            .chain(PROFILES.iter().flat_map(|fact| fact.tools.iter()))
+        {
+            assert!(ids.contains(tool), "The tool {tool} is not declared");
+            assert!(
+                DEPENDENCIES.iter().any(|fact| fact.id == *tool),
+                "The tool {tool} is absent"
+            );
+        }
+    }
+
+    /// The shared flag names each dependency with more than one user.
+    #[test]
+    fn the_shared_tool_flag_matches_the_users() {
+        let matrix = matrix();
+        for dependency in &matrix.tool_dependencies {
+            let users = BACKENDS
+                .iter()
+                .filter(|fact| fact.tools.contains(&dependency.id))
+                .count()
+                + PROFILES
+                    .iter()
+                    .filter(|fact| fact.tools.contains(&dependency.id))
+                    .count();
+            assert_eq!(
+                dependency.shared,
+                users > 1,
+                "The shared flag for {} disagrees with {users} users",
+                dependency.id
+            );
+        }
+    }
+
+    /// The Wasm proof restriction comes from its admission function.
+    #[test]
+    fn the_wasm_proof_restriction_matches_its_admission() {
+        let profile = PROFILES
+            .iter()
+            .find(|fact| fact.id == "wasm-proof")
+            .expect("The Wasm proof profile exists");
+        assert_eq!(
+            profile.unsupported_case_features,
+            ["buffers", "contracts", "memory", "switch"]
+        );
+        let base = compiler_lab::case::generate(1, 8);
+        assert!(
+            wasm_proof::unsupported_case_detail(&base).is_none(),
+            "A scalar case must stay admitted"
+        );
+        let mut buffers = base.clone();
+        let mut contract = base.clone();
+        let mut memory = base.clone();
+        let mut switch = base.clone();
+        buffers.buffers = Some(compiler_lab::case::Buffers {
+            input: vec![0],
+            output_len: 1,
+        });
+        contract.contract = Some(compiler_lab::case_contract::Contract {
+            precondition: "\\x y:int64. T".to_owned(),
+            predicate: "\\x y:int64. T".to_owned(),
+            proof: Vec::new(),
+        });
+        memory.steps.push(Step::Load { index: 0 });
+        switch.steps.push(Step::Switch {
+            cases: Vec::new(),
+            default: (compiler_lab::integer::Op::Add, 0),
+        });
+        for case in [buffers, contract, memory, switch] {
+            assert_eq!(
+                wasm_proof::unsupported_case_detail(&case),
+                Some(wasm_proof::UNSUPPORTED_CASE_DETAIL),
+                "The admission and the inventory disagree"
+            );
+        }
+    }
+
+    /// The matrix keeps compiled support, host presence, and run evidence apart.
+    #[test]
+    fn compiled_host_and_evidence_facts_stay_distinct() {
+        let matrix = matrix();
+        for dependency in &matrix.tool_dependencies {
+            assert!(!dependency.host.exercised, "A PATH lookup exercised a tool");
+            assert!(
+                ["present", "absent", "not_probed"].contains(&dependency.host.state),
+                "The host state {} is unknown",
+                dependency.host.state
+            );
+        }
+        for backend in &matrix.backends {
+            assert_eq!(backend.evidence.state, "unverified");
+            for operation in &backend.operations {
+                assert!(
+                    !operation.reason.is_empty(),
+                    "{} lacks a reason",
+                    backend.id
+                );
+                if matches!(operation.state, OperationState::Unsupported) {
+                    assert!(
+                        !matches!(
+                            operation.operation,
+                            "campaign_execution" | "replay_execution"
+                        ),
+                        "{} claims to support {}",
+                        backend.id,
+                        operation.operation
+                    );
+                }
+            }
+        }
+        assert_eq!(matrix.schema, SCHEMA);
+    }
+
+    /// A resolved case type keeps its owned value in a temporary.
+    #[test]
+    fn the_matrix_serializes_with_one_schema_version() {
+        let value = serde_json::to_value(matrix()).expect("The matrix serializes");
+        assert_eq!(value["schema"], SCHEMA);
+        assert_eq!(value["backends"].as_array().unwrap().len(), BACKENDS.len());
+        assert_eq!(value["profiles"].as_array().unwrap().len(), PROFILES.len());
+    }
+}

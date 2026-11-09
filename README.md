@@ -133,6 +133,7 @@ See [comparison workflows](docs/workflows.md) for references, backend setup, res
 | [`guided`](docs/coverage.md#run-a-guided-campaign) | Select cases from live compiler coverage feedback |
 | [`self-test`](docs/workflows.md#test-compiler-lab-itself) | Compile compiler-lab through selected adapters and compare semantic probes |
 | [`benchmark`](docs/benchmarking.md) | Measure component and compiler workloads |
+| [`capabilities`](docs/cli-reference.md#capability-matrix) | Print the versioned capability matrix as JSON |
 | [`validate`](docs/validation.md#command-selection) | Execute compiler, C-library, protocol, build-system, or proof checks |
 | [`dataset`](docs/workflows.md#dataset-export-and-native-candidates) | Export teacher records and fixed structural splits. |
 | [`native-candidate`](docs/workflows.md#dataset-export-and-native-candidates) | Check external assembly inside the selected security boundary. |

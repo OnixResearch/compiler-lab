@@ -459,6 +459,52 @@ pub(crate) struct Observation {
     pub(crate) rust_run: Option<RustRun>,
 }
 
+/// The signature schema version. A necessary change needs a new version.
+pub(crate) const FAILURE_SIGNATURE_SCHEMA: u32 = 1;
+
+/// The process status that the failure signature preserves.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ProcessIdentity {
+    pub(crate) status: Option<ProcessStatus>,
+    pub(crate) exit_code: Option<i32>,
+    pub(crate) build_status: Option<ProcessStatus>,
+    pub(crate) build_exit_code: Option<i32>,
+}
+
+/// A stable diagnostic identity with the explicitly normalized fields named.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct DiagnosticIdentity {
+    pub(crate) stream: String,
+    pub(crate) text: String,
+    pub(crate) normalized: Vec<String>,
+}
+
+/// The exact failing input and its expected and observed output words.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ValueWitness {
+    pub(crate) first_mismatch_word: usize,
+    pub(crate) input_index: Option<usize>,
+    pub(crate) input: Option<[u64; 2]>,
+    pub(crate) output_stride: usize,
+    pub(crate) expected_window: Vec<u64>,
+    pub(crate) actual_window: Vec<u64>,
+    pub(crate) mismatched_words: Vec<usize>,
+    pub(crate) expected_len: usize,
+    pub(crate) actual_len: usize,
+}
+
+/// One versioned, inspectable failure signature.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct FailureSignature {
+    pub(crate) schema: u32,
+    pub(crate) backend: String,
+    pub(crate) phase: String,
+    pub(crate) outcome: Outcome,
+    pub(crate) process: ProcessIdentity,
+    pub(crate) diagnostic: Option<DiagnosticIdentity>,
+    pub(crate) witness: Option<ValueWitness>,
+}
+
 /// Run one process for a lane and keep its report beside the case.
 ///
 /// The Verilog, Datalog, CHICKEN and Lean lanes share this stage.
@@ -606,6 +652,8 @@ struct CampaignReport {
     passed_cases: usize,
     failed_cases: usize,
     failure_groups: BTreeMap<String, Vec<String>>,
+    failure_subgroups: BTreeMap<String, Vec<String>>,
+    failure_signatures: BTreeMap<String, FailureSignature>,
     results: Vec<CaseReport>,
 }
 
@@ -1677,6 +1725,134 @@ fn fingerprint(observation: &Observation) -> String {
     hash.finalize().to_hex()[..16].to_owned()
 }
 
+/// Replace only a numeric panic thread identifier and keep every other byte.
+fn normalize_thread_ids(text: &str) -> String {
+    let mut normalized = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(index) = rest.find("thread '") {
+        let head = index + "thread '".len();
+        normalized.push_str(&rest[..head]);
+        let digits = rest[head..]
+            .bytes()
+            .take_while(|byte| byte.is_ascii_digit())
+            .count();
+        if digits > 0 && rest.as_bytes().get(head + digits) == Some(&b'\'') {
+            normalized.push_str("<id>'");
+            rest = &rest[head + digits + 1..];
+        } else {
+            rest = &rest[head..];
+        }
+    }
+    normalized.push_str(rest);
+    normalized
+}
+
+fn signature_process(observation: &Observation) -> ProcessIdentity {
+    let execution = observation.process.as_ref().or_else(|| {
+        let run = observation.rust_run.as_ref()?;
+        if observation.phase == "build" {
+            Some(&run.build)
+        } else {
+            run.execution.as_ref()
+        }
+    });
+    let build = observation.rust_run.as_ref().map(|run| &run.build);
+    ProcessIdentity {
+        status: execution.map(|process| process.status.clone()),
+        exit_code: execution.and_then(|process| process.exit_code),
+        build_status: build.map(|process| process.status.clone()),
+        build_exit_code: build.and_then(|process| process.exit_code),
+    }
+}
+
+/// Return the last nonempty diagnostic stream, with numeric thread identifiers normalized.
+fn signature_diagnostic(observation: &Observation) -> Option<DiagnosticIdentity> {
+    if matches!(
+        observation.outcome,
+        Outcome::Pass | Outcome::Mismatch | Outcome::OracleDisagreement
+    ) {
+        return None;
+    }
+    let process = observation.process.as_ref().or_else(|| {
+        let run = observation.rust_run.as_ref()?;
+        run.execution.as_ref().or(Some(&run.build))
+    })?;
+    for (stream, text) in [("stderr", &process.stderr), ("stdout", &process.stdout)] {
+        let text = text.trim();
+        if !text.is_empty() {
+            return Some(DiagnosticIdentity {
+                stream: stream.to_owned(),
+                text: normalize_thread_ids(text),
+                normalized: vec!["thread_id".to_owned()],
+            });
+        }
+    }
+    None
+}
+
+/// Return the exact failing input and its expected and observed output words.
+fn signature_witness(case: &Case, expected: &[u64], observation: &Observation) -> Option<ValueWitness> {
+    if !matches!(
+        observation.outcome,
+        Outcome::Mismatch | Outcome::OracleDisagreement
+    ) {
+        return None;
+    }
+    let actual = observation.values.as_deref()?;
+    let mut mismatched_words: Vec<usize> = actual
+        .iter()
+        .zip(expected)
+        .enumerate()
+        .filter_map(|(index, (actual, expected))| (actual != expected).then_some(index))
+        .collect();
+    if actual.len() != expected.len() {
+        mismatched_words.extend(actual.len().min(expected.len())..actual.len().max(expected.len()));
+    }
+    let first_mismatch_word = *mismatched_words.first()?;
+    let stride = case.output_stride();
+    let input_index = (first_mismatch_word / stride < case.inputs.len())
+        .then_some(first_mismatch_word / stride);
+    let input = input_index.map(|index| case.inputs[index]);
+    let window = |values: &[u64]| -> Vec<u64> {
+        input_index.map_or_else(Vec::new, |index| {
+            let start = index * stride;
+            let end = (start + stride).min(values.len());
+            values.get(start..end).unwrap_or(&[]).to_vec()
+        })
+    };
+    Some(ValueWitness {
+        first_mismatch_word,
+        input_index,
+        input,
+        output_stride: stride,
+        expected_window: window(expected),
+        actual_window: window(actual),
+        mismatched_words,
+        expected_len: expected.len(),
+        actual_len: actual.len(),
+    })
+}
+
+/// Build the versioned signature and its 16-character digest.
+pub(crate) fn failure_signature(
+    case: &Case,
+    expected: &[u64],
+    observation: &Observation,
+) -> (String, FailureSignature) {
+    let signature = FailureSignature {
+        schema: FAILURE_SIGNATURE_SCHEMA,
+        backend: observation.backend.clone(),
+        phase: observation.phase.clone(),
+        outcome: observation.outcome,
+        process: signature_process(observation),
+        diagnostic: signature_diagnostic(observation),
+        witness: signature_witness(case, expected, observation),
+    };
+    let bytes = serde_json::to_vec(&signature).expect("The failure signature serializes");
+    let digest = blake3::hash(&bytes).to_hex()[..16].to_owned();
+    (digest, signature)
+}
+
 fn tool_identities(config: &RunConfig) -> BTreeMap<String, serde_json::Value> {
     let mut tools = BTreeMap::new();
     let timeout = Duration::from_millis(config.timeout_ms);
@@ -1893,6 +2069,8 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
         passed_cases: 0,
         failed_cases: 0,
         failure_groups: BTreeMap::new(),
+        failure_subgroups: BTreeMap::new(),
+        failure_signatures: BTreeMap::new(),
         results: Vec::new(),
     };
     for index in 0..cases {
@@ -1916,6 +2094,14 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
                         .entry(fingerprint(observation))
                         .or_default()
                         .push(name.clone());
+                    let (digest, signature) =
+                        failure_signature(&case, &result.expected, observation);
+                    report
+                        .failure_subgroups
+                        .entry(digest.clone())
+                        .or_default()
+                        .push(name.clone());
+                    report.failure_signatures.entry(digest).or_insert(signature);
                 }
             }
         }
@@ -3252,5 +3438,220 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             )
             .is_err()
         );
+    }
+
+    fn failed_observation(
+        backend: &str,
+        phase: &str,
+        outcome: Outcome,
+        exit: Option<i32>,
+        stderr: &str,
+        values: Option<Vec<u64>>,
+    ) -> Observation {
+        Observation {
+            backend: backend.to_owned(),
+            phase: phase.to_owned(),
+            outcome,
+            values,
+            note: String::new(),
+            process: Some(ProcessOutput {
+                status: ProcessStatus::Failure,
+                exit_code: exit,
+                stdout: String::new(),
+                stderr: stderr.to_owned(),
+                elapsed_ms: 0,
+            }),
+            compile_process: None,
+            rust_run: None,
+        }
+    }
+
+    fn buffered_case() -> Case {
+        Case {
+            schema: 1,
+            seed: 1,
+            inputs: vec![[1, 2], [3, 4]],
+            steps: Vec::new(),
+            buffers: Some(compiler_lab::case::Buffers {
+                input: vec![5],
+                output_len: 2,
+            }),
+            contract: None,
+        }
+    }
+
+    /// Different diagnostics with one backend, phase, and exit status stay apart.
+    #[test]
+    fn different_diagnostics_separate_a_failure_signature() {
+        let case = compiler_lab::case::generate(1, 8);
+        let first = failed_observation(
+            "c-o0",
+            "compile",
+            Outcome::CompilerFailure,
+            Some(1),
+            "error: expected expression",
+            None,
+        );
+        let second = failed_observation(
+            "c-o0",
+            "compile",
+            Outcome::CompilerFailure,
+            Some(1),
+            "error: unknown type name",
+            None,
+        );
+        assert_eq!(
+            fingerprint(&first),
+            fingerprint(&second),
+            "The broad category stays available for compatibility"
+        );
+        let (first_digest, first_signature) = failure_signature(&case, &[], &first);
+        let (second_digest, second_signature) = failure_signature(&case, &[], &second);
+        assert_eq!(first_signature.schema, FAILURE_SIGNATURE_SCHEMA);
+        assert_eq!(first_digest.len(), 16);
+        assert_ne!(first_digest, second_digest, "The diagnostics stay apart");
+        assert_eq!(
+            first_signature.diagnostic.as_ref().unwrap().text,
+            "error: expected expression"
+        );
+        assert_eq!(
+            second_signature.diagnostic.as_ref().unwrap().text,
+            "error: unknown type name"
+        );
+        assert_eq!(
+            first_signature.process,
+            ProcessIdentity {
+                status: Some(ProcessStatus::Failure),
+                exit_code: Some(1),
+                build_status: None,
+                build_exit_code: None,
+            }
+        );
+    }
+
+    /// A volatile panic thread identifier cannot split one diagnostic.
+    #[test]
+    fn a_volatile_thread_id_keeps_one_failure_signature() {
+        let case = compiler_lab::case::generate(1, 8);
+        let first = failed_observation(
+            "rustc-O0",
+            "execute",
+            Outcome::ExecutionFailure,
+            Some(101),
+            "thread '1234' panicked at src/main.rs:7:5:\nboom",
+            None,
+        );
+        let second = failed_observation(
+            "rustc-O0",
+            "execute",
+            Outcome::ExecutionFailure,
+            Some(101),
+            "thread '99' panicked at src/main.rs:7:5:\nboom",
+            None,
+        );
+        let (first_digest, first_signature) = failure_signature(&case, &[], &first);
+        let (second_digest, second_signature) = failure_signature(&case, &[], &second);
+        assert_eq!(first_digest, second_digest, "The thread id is volatile");
+        assert_eq!(
+            first_signature.diagnostic.unwrap().text,
+            "thread '<id>' panicked at src/main.rs:7:5:\nboom"
+        );
+        assert_eq!(
+            second_signature.diagnostic.unwrap().normalized,
+            ["thread_id"]
+        );
+        assert_eq!(
+            fingerprint(&first),
+            fingerprint(&second),
+            "The broad category keeps its compatibility rule"
+        );
+    }
+
+    /// Mismatch witnesses retain the input and its buffer output words.
+    #[test]
+    fn mismatch_witnesses_separate_and_retain_the_exact_input() {
+        let case = buffered_case();
+        let expected = case.expected();
+        let mut first_values = expected.clone();
+        first_values[1] ^= 1;
+        let mut second_values = expected.clone();
+        second_values[4] ^= 1;
+        let first = failed_observation(
+            "c-o2",
+            "execute",
+            Outcome::Mismatch,
+            Some(0),
+            "",
+            Some(first_values),
+        );
+        let second = failed_observation(
+            "c-o2",
+            "execute",
+            Outcome::Mismatch,
+            Some(0),
+            "",
+            Some(second_values),
+        );
+        assert_eq!(fingerprint(&first), fingerprint(&second));
+        let (first_digest, first_signature) = failure_signature(&case, &expected, &first);
+        let (second_digest, second_signature) = failure_signature(&case, &expected, &second);
+        assert_ne!(first_digest, second_digest, "The witnesses differ");
+        let first_witness = first_signature.witness.unwrap();
+        assert_eq!(first_witness.input_index, Some(0));
+        assert_eq!(first_witness.input, Some([1, 2]));
+        assert_eq!(first_witness.output_stride, 3);
+        assert_eq!(first_witness.expected_window.len(), 3);
+        assert_eq!(first_witness.mismatched_words, [1]);
+        let second_witness = second_signature.witness.unwrap();
+        assert_eq!(second_witness.input_index, Some(1));
+        assert_eq!(second_witness.input, Some([3, 4]));
+        assert_eq!(second_witness.mismatched_words, [4]);
+        assert_ne!(first_witness.actual_window, second_witness.actual_window);
+    }
+
+    /// One mismatch behavior groups across seeds, because a seed cannot split it.
+    #[test]
+    fn one_mismatch_behavior_groups_across_seeds() {
+        let case = buffered_case();
+        let expected = case.expected();
+        let mut values = expected.clone();
+        values[0] ^= 1;
+        let observation = failed_observation(
+            "clif-interpreter",
+            "compile_and_execute",
+            Outcome::Mismatch,
+            Some(0),
+            "",
+            Some(values),
+        );
+        let (first_digest, _) = failure_signature(&case, &expected, &observation);
+        let mut second_case = case.clone();
+        second_case.seed = 77;
+        let (second_digest, _) = failure_signature(&second_case, &expected, &observation);
+        assert_eq!(first_digest, second_digest, "A seed alone cannot split one group");
+    }
+
+    /// A truncated output keeps the length evidence and the first mismatch word.
+    #[test]
+    fn a_truncated_mismatch_keeps_its_length_evidence() {
+        let case = buffered_case();
+        let expected = case.expected();
+        let truncated = vec![expected[0], expected[1]];
+        let observation = failed_observation(
+            "c-o0",
+            "execute",
+            Outcome::Mismatch,
+            Some(0),
+            "",
+            Some(truncated),
+        );
+        let (_, signature) = failure_signature(&case, &expected, &observation);
+        let witness = signature.witness.unwrap();
+        assert_eq!(witness.expected_len, expected.len());
+        assert_eq!(witness.actual_len, 2);
+        assert_eq!(witness.first_mismatch_word, 2);
+        assert_eq!(witness.input_index, Some(0));
+        assert_eq!(witness.input, Some([1, 2]));
+        assert_eq!(witness.mismatched_words, [2, 3, 4, 5]);
     }
 }

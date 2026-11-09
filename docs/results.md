@@ -37,11 +37,23 @@ Compare requested and completed counts before you treat the campaign as complete
 | `requested_cases`, `completed_cases` | Requested workload and recorded progress |
 | `passed_cases`, `failed_cases` | Completed case classifications |
 | `failure_groups` | Bundle names grouped under a 16-character digest of backend, outcome, phase, and exit codes |
+| `failure_subgroups` | Bundle names grouped under a 16-character digest of the versioned failure signature |
+| `failure_signatures` | Each digest and its inspectable backend, phase, outcome, process status, normalized diagnostic, and value witness |
 | `results` | Ordered per-case reports |
 
 The campaign advances the seed for each case with unsigned wrap semantics.
 A passing case needs a nonempty observation list in which every observation has outcome `pass`.
 Failure groups are diagnostic categories, not unique-bug counts.
+Subgroups and signatures are diagnostic clusters, not confirmed unique bugs.
+
+A signature keeps its process status and exit codes.
+A diagnostic identity keeps the exact message and location.
+The only normalized field is the numeric panic thread identifier.
+A value mismatch witness keeps the exact input, its expected and observed output words, the buffer words, and the output lengths.
+Reports can add these optional fields without a campaign schema change.
+Historical readers can ignore them.
+A historical campaign report can omit these fields, and a consumer must not require them.
+
 A single case can contribute more than one failed observation.
 
 For the four-case quick start, this projection describes a successful complete campaign:

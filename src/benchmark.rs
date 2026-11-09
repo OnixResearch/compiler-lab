@@ -522,11 +522,74 @@ fn component_sample(
     Ok(sample)
 }
 
-fn targets(options: &Options) -> Vec<Target> {
+/// The inputs that `targets` needs from a benchmark command.
+struct TargetSelection<'a> {
+    lane: lab::Lane,
+    rust_backend: &'a [RustCandidate],
+    c_compiler: &'a str,
+    cpp_compiler: &'a str,
+    compiler_matrix: bool,
+    zig_compiler: &'a str,
+}
+
+impl Options {
+    fn selection(&self) -> TargetSelection<'_> {
+        TargetSelection {
+            lane: self.lane,
+            rust_backend: &self.rust_backend,
+            c_compiler: &self.c_compiler,
+            cpp_compiler: &self.cpp_compiler,
+            compiler_matrix: self.compiler_matrix,
+            zig_compiler: &self.zig_compiler,
+        }
+    }
+}
+
+impl Target {
+    /// Return the target family that the capability matrix publishes.
+    #[cfg(test)]
+    pub(crate) fn family(&self) -> &'static str {
+        match self {
+            Self::Rust { .. } => "rust",
+            Self::C { .. } => "c",
+            Self::Cpp { .. } => "cpp",
+            Self::Source { .. } => "source",
+            Self::Clif { .. } => "clif",
+            Self::Wasm { .. } => "wasm",
+        }
+    }
+}
+
+/// Return the (family, name) pairs that one lane selects with default tools.
+///
+/// The capability matrix calls this function, so a new benchmark target cannot
+/// leave the published inventory stale.
+#[cfg(test)]
+pub(crate) fn capability_targets(lane: lab::Lane) -> Vec<(&'static str, String)> {
+    let selection = TargetSelection {
+        lane,
+        rust_backend: &[],
+        c_compiler: "cc",
+        cpp_compiler: "c++",
+        compiler_matrix: false,
+        zig_compiler: "zig",
+    };
+    targets(&selection)
+        .iter()
+        .map(|target| (target.family(), target.name()))
+        .collect()
+}
+
+fn targets(selection: &TargetSelection<'_>) -> Vec<Target> {
     let mut result = Vec::new();
-    if options.lane.includes_rust() {
+    if selection.lane.includes_rust() {
         let mut backends = vec![RustBackend::Rustc];
-        backends.extend(options.rust_backend.iter().map(|backend| backend.backend()));
+        backends.extend(
+            selection
+                .rust_backend
+                .iter()
+                .map(|backend| backend.backend()),
+        );
         for backend in backends {
             for optimization in [0, 2] {
                 if optimization == 2 && matches!(backend, RustBackend::RaJit | RustBackend::Rustd) {
@@ -540,13 +603,18 @@ fn targets(options: &Options) -> Vec<Target> {
         }
     }
     for (cpp, selected, program) in [
-        (false, options.lane.includes_c(), &options.c_compiler),
-        (true, options.lane.includes_cpp(), &options.cpp_compiler),
+        (false, selection.lane.includes_c(), selection.c_compiler),
+        (true, selection.lane.includes_cpp(), selection.cpp_compiler),
     ] {
         if !selected {
             continue;
         }
-        for compiler in c_compilers(program, cpp, options.compiler_matrix, &options.zig_compiler) {
+        for compiler in c_compilers(
+            program,
+            cpp,
+            selection.compiler_matrix,
+            selection.zig_compiler,
+        ) {
             for optimization in [0, 2] {
                 result.push(if cpp {
                     Target::Cpp {
@@ -563,14 +631,14 @@ fn targets(options: &Options) -> Vec<Target> {
         }
     }
     for (language, selected) in [
-        (Language::Swift, options.lane.includes_swift()),
-        (Language::Kotlin, options.lane.includes_kotlin()),
-        (Language::Go, options.lane.includes_go()),
-        (Language::Java, options.lane.includes_java()),
-        (Language::Zig, options.lane.includes_zig()),
-        (Language::Ocaml, options.lane.includes_ocaml()),
-        (Language::Haskell, options.lane.includes_haskell()),
-        (Language::Javascript, options.lane.includes_javascript()),
+        (Language::Swift, selection.lane.includes_swift()),
+        (Language::Kotlin, selection.lane.includes_kotlin()),
+        (Language::Go, selection.lane.includes_go()),
+        (Language::Java, selection.lane.includes_java()),
+        (Language::Zig, selection.lane.includes_zig()),
+        (Language::Ocaml, selection.lane.includes_ocaml()),
+        (Language::Haskell, selection.lane.includes_haskell()),
+        (Language::Javascript, selection.lane.includes_javascript()),
     ] {
         if selected {
             result.push(Target::Source {
@@ -585,14 +653,14 @@ fn targets(options: &Options) -> Vec<Target> {
             }
         }
     }
-    if options.lane.includes_clif() {
+    if selection.lane.includes_clif() {
         result.extend(
             ["none", "speed", "speed_and_size"].map(|optimization| Target::Clif {
                 optimization: optimization.to_owned(),
             }),
         );
     }
-    if options.lane.includes_wasm() {
+    if selection.lane.includes_wasm() {
         result.extend(["cranelift", "winch"].map(|strategy| Target::Wasm {
             strategy: strategy.to_owned(),
         }));
@@ -1117,7 +1185,7 @@ fn campaign(
     session: &mut Session,
     report: &mut Report,
 ) -> Result<()> {
-    let targets = targets(options);
+    let targets = targets(&options.selection());
     for &size in &options.sizes {
         for &seed in &options.seeds {
             let case = generate(seed, size as usize);

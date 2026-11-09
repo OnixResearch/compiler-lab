@@ -23,20 +23,24 @@ struct FailureIdentity {
     references: Vec<String>,
 }
 
-fn reference_names(config: &RunConfig) -> Vec<String> {
+/// Return the reference backends that one lane requires before reduction.
+///
+/// The capability matrix calls this function, so a new reference backend
+/// cannot leave the published inventory stale.
+pub(crate) fn reference_names(lane: lab::Lane, compiler_matrix: bool) -> Vec<String> {
     let mut names = Vec::new();
-    if config.lane.includes_clif() {
+    if lane.includes_clif() {
         names.push("clif-interpreter".to_owned());
     }
-    if config.lane.includes_rust() {
+    if lane.includes_rust() {
         names.push("rustc-O0".to_owned());
     }
-    if config.lane.includes_wasm() {
+    if lane.includes_wasm() {
         names.push("wasm-cranelift".to_owned());
     }
-    if config.lane.includes_c() {
+    if lane.includes_c() {
         names.push("c-o0".to_owned());
-        if config.compiler_matrix {
+        if compiler_matrix {
             names.extend(
                 C_DRIVER_NAMES
                     .iter()
@@ -114,7 +118,10 @@ fn environment_diagnostic(text: &str) -> bool {
 fn valid_report(case: &Case, config: &RunConfig, report: &CaseReport) -> bool {
     report.seed == case.seed
         && report.expected == case.expected()
-        && valid_observations(report, &reference_names(config))
+        && valid_observations(
+            report,
+            &reference_names(config.lane, config.compiler_matrix),
+        )
 }
 
 fn valid_observations(report: &CaseReport, required_references: &[String]) -> bool {
@@ -224,7 +231,10 @@ fn select_failure(case: &Case, config: &RunConfig, report: &CaseReport) -> Optio
     if !valid_report(case, config, report) {
         return None;
     }
-    select_observation(report, &reference_names(config))
+    select_observation(
+        report,
+        &reference_names(config.lane, config.compiler_matrix),
+    )
 }
 
 fn select_observation(report: &CaseReport, references: &[String]) -> Option<FailureIdentity> {

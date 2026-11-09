@@ -166,6 +166,28 @@ pub fn run(options: Options) -> Result<bool> {
     session.finish(&report, report.outcome == Outcome::Pass)
 }
 
+/// The case features that the exact-module proof does not admit.
+pub const UNSUPPORTED_CASE_DETAIL: &str =
+    "The proof lane does not support buffers, contracts, memory instructions, or switches.";
+
+/// Return why the proof does not admit this case, or `None` when it does.
+///
+/// The capability matrix calls this function, so a new restricted case feature
+/// cannot leave the published inventory stale.
+pub fn unsupported_case_detail(case: &Case) -> Option<&'static str> {
+    let restricted = case.buffers.is_some()
+        || case.contract.is_some()
+        || case.steps.iter().any(|step| {
+            matches!(
+                step,
+                crate::evaluator::Step::Load { .. }
+                    | crate::evaluator::Step::Store { .. }
+                    | crate::evaluator::Step::Switch { .. }
+            )
+        });
+    restricted.then_some(UNSUPPORTED_CASE_DETAIL)
+}
+
 fn check(options: &Options, session: &mut Session, report: &mut Report) -> Result<Outcome> {
     let capture = if let Some(root) = &options.recheck {
         read_json::<Capture>(&root.join("capture.json"))?
@@ -192,20 +214,8 @@ fn check(options: &Options, session: &mut Session, report: &mut Report) -> Resul
     session.write("capture.json", &capture)?;
     session.write("case.json", &capture.case)?;
     write_bytes(session, "module.wasm", &capture.module)?;
-    if capture.case.buffers.is_some()
-        || capture.case.contract.is_some()
-        || capture.case.steps.iter().any(|step| {
-            matches!(
-                step,
-                crate::evaluator::Step::Load { .. }
-                    | crate::evaluator::Step::Store { .. }
-                    | crate::evaluator::Step::Switch { .. }
-            )
-        })
-    {
-        report.detail =
-            "The proof lane does not support buffers, contracts, memory instructions, or switches."
-                .to_owned();
+    if let Some(detail) = unsupported_case_detail(&capture.case) {
+        report.detail = detail.to_owned();
         return Ok(Outcome::Unsupported);
     }
     let Some(root) = &options.proofs_root else {

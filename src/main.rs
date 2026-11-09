@@ -1,5 +1,6 @@
 mod benchmark;
 mod build_inputs;
+mod capability;
 mod coverage;
 mod coverage_cache;
 mod docs_contract;
@@ -42,6 +43,8 @@ enum Commands {
     },
     /// Measure component and compiler latency with repeatable workloads.
     Benchmark(Box<benchmark::Options>),
+    /// Print the versioned capability matrix as JSON.
+    Capabilities(capability::Options),
     /// Export teacher artifacts and disjoint feedback and scored inputs.
     Dataset(compiler_lab::dataset::Options),
     /// Check feedback or score retained external assembly in isolation.
@@ -420,6 +423,7 @@ fn execute(cli: Cli) -> Result<bool> {
     match cli.command {
         Commands::Validate { check } => compiler_lab::validation::execute(*check),
         Commands::Benchmark(options) => benchmark::run(*options),
+        Commands::Capabilities(options) => capability::run(options),
         Commands::Dataset(options) => compiler_lab::dataset::run(options),
         Commands::NativeCandidate(options) => compiler_lab::native_candidate::run(options),
         Commands::BenchmarkWorker(options) => benchmark::worker(options),
