@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the lanes affected by the Darwin shim symptom.
 - Test the Prolog lane tools.
 - Align the bare run configuration default with the run default.
 - Save the run timeout default in a generated bundle.
