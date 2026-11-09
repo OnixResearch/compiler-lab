@@ -930,6 +930,7 @@ mod tests {
             .env("PATH", "/usr/bin:/bin")
             .output()
             .expect("The probe runs");
+        assert_ne!(output.status.code(), Some(2), "The arguments are valid");
         let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
         let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
         let charon = report["tools"]
