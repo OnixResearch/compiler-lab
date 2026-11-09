@@ -939,6 +939,43 @@ mod tests {
         );
     }
 
+    /// An output inside the input bundle is rejected.
+    #[test]
+    fn an_output_inside_the_input_bundle_is_rejected() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let run = std::process::Command::new(&binary)
+            .args(["run", "--lane", "clif", "--cases", "1", "--size", "256"])
+            .args(["--timeout-ms", "1", "--out"])
+            .arg(work.path().join("run"))
+            .output()
+            .expect("The run starts");
+        assert!(run.status.code().is_some_and(|code| code != 0), "It fails");
+        let bundle = work.path().join("run/failures/case-000000-seed-1");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "regression", "--bundle"])
+            .arg(&bundle)
+            .arg("--out")
+            .arg(bundle.join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("The output must not reside inside the input bundle"),
+            "The error names the rule: {stderr}"
+        );
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/results.md"),
+        )
+        .expect("The results guide reads");
+        assert!(
+            text.contains("The output must not reside inside the input bundle."),
+            "The guide names the rule"
+        );
+    }
+
     /// A malformed translation case names its file.
     #[test]
     fn a_malformed_translation_case_names_its_file() {

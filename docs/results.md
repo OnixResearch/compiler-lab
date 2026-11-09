@@ -161,6 +161,7 @@ A generated bundle holds `case.json` and `config.json`.
 A generated bundle has no `tools.json` or `report.json`. Replay writes both.
 Its bundles select the CLIF lane and contain no execution report.
 Failure bundles preserve the configuration that produced the observation.
+The output must not reside inside the input bundle.
 
 `replay` reads saved inputs and configuration, then executes the currently available tools.
 It records current observations and identities in a new output directory.

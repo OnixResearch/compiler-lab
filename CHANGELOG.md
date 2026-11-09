@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the output-inside-bundle rule.
 - Name the file when a translation case does not decode.
 - Test the validation command table.
 - Say that a directory Verus binary is not a file.
