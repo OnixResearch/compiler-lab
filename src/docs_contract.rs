@@ -939,6 +939,34 @@ mod tests {
         );
     }
 
+    /// The C lane keeps the documented compiler default.
+    #[test]
+    fn the_c_lane_keeps_the_documented_compiler_default() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("README.md"),
+        )
+        .expect("The README reads");
+        assert!(
+            text.contains(
+                "The C lane uses `cc` unless you select another compiler with `--c-compiler`."
+            ),
+            "The readme names the C default"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "c", "--cases", "1", "--size", "3"])
+            .args(["--timeout-ms", "120000", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(0), "The C lane passes");
+        let raw = std::fs::read(work.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(report["config"]["c_compiler"], "cc");
+    }
+
     /// Each source trial uses a six-digit directory.
     #[test]
     fn each_source_trial_uses_a_six_digit_directory() {
