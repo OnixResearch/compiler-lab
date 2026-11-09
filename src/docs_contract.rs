@@ -939,6 +939,29 @@ mod tests {
         );
     }
 
+    /// A malformed translation case names its file.
+    #[test]
+    fn a_malformed_translation_case_names_its_file() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let case = work.path().join("case.json");
+        std::fs::write(&case, b"bad").expect("The case writes");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "llvm-translation", "--case"])
+            .arg(&case)
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Decode the translation case ") && stderr.contains("case.json: "),
+            "The error names the file: {stderr}"
+        );
+    }
+
     /// The validation table names every subcommand.
     #[test]
     fn the_validation_table_names_every_subcommand() {

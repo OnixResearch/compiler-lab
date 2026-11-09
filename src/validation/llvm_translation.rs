@@ -143,7 +143,8 @@ pub fn run(options: Options) -> Result<bool> {
     let cases = if let Some(path) = &options.case {
         let bytes = fs::read(path)
             .with_context(|| format!("Cannot read the translation case {}", path.display()))?;
-        let case: Case = serde_json::from_slice(&bytes)?;
+        let case: Case = serde_json::from_slice(&bytes)
+            .with_context(|| format!("Decode the translation case {}", path.display()))?;
         case.validate()?;
         vec![case]
     } else {

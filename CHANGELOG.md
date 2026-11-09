@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the file when a translation case does not decode.
 - Test the validation command table.
 - Say that a directory Verus binary is not a file.
 - Say that a directory proof case is not a file.
