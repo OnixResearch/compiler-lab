@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Correct the benchmark distribution count.
 - Test the comparison row fields.
 - Test the revisions cache evidence.
 - Test the documented trace bounds.

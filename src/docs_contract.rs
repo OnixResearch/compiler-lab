@@ -1802,6 +1802,41 @@ mod tests {
         );
     }
 
+    /// A benchmark row keeps five interval distributions.
+    #[test]
+    fn a_benchmark_row_keeps_five_interval_distributions() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/benchmarking.md"),
+        )
+        .expect("The benchmark guide reads");
+        assert!(
+            text.contains("cache state, and five interval distributions"),
+            "The guide counts five distributions"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["benchmark", "--lane", "c", "--group", "components"])
+            .args(["--sizes", "3", "--seeds", "1", "--warmup", "1"])
+            .args(["--samples", "2", "--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The benchmark starts");
+        assert_eq!(output.status.code(), Some(0), "The benchmark passes");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let row = &report["rows"][0];
+        let distributions = row["distributions"]
+            .as_object()
+            .expect("The distributions exist");
+        assert_eq!(
+            distributions.len(),
+            5,
+            "The row keeps five distributions: {distributions:?}"
+        );
+    }
+
     /// A comparison row keeps the documented latency fields.
     #[test]
     fn a_comparison_row_keeps_the_documented_fields() {
