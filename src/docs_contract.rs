@@ -1802,6 +1802,36 @@ mod tests {
         );
     }
 
+    /// The cache trace keeps the documented bounds.
+    #[test]
+    fn the_cache_trace_keeps_the_documented_bounds() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("Inputs allow 4 MiB, 4,096 events, and 255 requests."),
+            "The guide keeps the trace bounds"
+        );
+        let source = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("src/validation/cache_protocol/trace.rs"),
+        )
+        .expect("The trace source reads");
+        assert!(
+            source.contains("MAX_TRACE_BYTES: u64 = 4 * 1024 * 1024"),
+            "The trace keeps 4 MiB"
+        );
+        assert!(
+            source.contains("MAX_EVENTS: usize = 4096"),
+            "The trace keeps 4,096 events"
+        );
+        assert!(
+            source.contains("MAX_REQUESTS: u16 = 255"),
+            "The trace keeps 255 requests"
+        );
+    }
+
     /// The cache protocol report keeps its four fields.
     #[test]
     fn the_cache_protocol_report_keeps_its_four_fields() {

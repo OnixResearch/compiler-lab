@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the documented trace bounds.
 - Place the four model fields beside the cache protocol.
 - Document the daemon tool directory default.
 - Document the unverified regression record.
