@@ -509,6 +509,7 @@ For a failure at case zero with seed one:
 A successful campaign does not contain this example failure bundle.
 Do not create an artificial failure directory.
 
+`--max-evaluations` defaults to `128` and accepts `1` through `10000`.
 The reducer first reproduces the selected failure.
 An unsupported failure prints `The original report has no supported compiler defect` and exits `1`.
 It removes input rows and step chunks, then simplifies constants, branches, and loops.

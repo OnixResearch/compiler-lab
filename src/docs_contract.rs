@@ -1034,6 +1034,37 @@ mod tests {
         );
     }
 
+    /// The reduce evaluation bound matches the guide.
+    #[test]
+    fn the_reduce_evaluation_bound_matches_the_guide() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("`--max-evaluations` defaults to `128` and accepts `1` through `10000`."),
+            "The guide names the reduce bound"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .arg("reduce")
+            .arg(work.path().join("bundle"))
+            .arg("--max-evaluations")
+            .arg("0")
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The reduce starts");
+        assert_eq!(output.status.code(), Some(2), "The count is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("is not in 1..=10000"),
+            "The error names the bound"
+        );
+    }
+
     /// The dataset budgets keep their documented bounds.
     #[test]
     fn the_dataset_budgets_keep_their_documented_bounds() {

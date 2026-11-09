@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the reduce evaluation bound.
 - Document the dataset budget bounds.
 - Document the candidate option bounds.
 - Name a file output parent in the directory error.
