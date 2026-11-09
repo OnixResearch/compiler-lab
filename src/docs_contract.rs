@@ -918,6 +918,41 @@ mod tests {
         );
     }
 
+    /// An absent debug record reports unavailable and names its path.
+    #[test]
+    fn an_absent_debug_record_names_its_path() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        // A path without symbolic link components, so absence decides the outcome.
+        let absent = std::path::Path::new("/definitely/absent.json");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "mir", "--debug-toolchain", "1.99.0"])
+            .args(["--debug-provenance"])
+            .arg(absent)
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The MIR check runs");
+        assert_eq!(output.status.code(), Some(1), "It is not a pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let debug = report["configurations"]
+            .as_array()
+            .expect("The configurations exist")
+            .iter()
+            .find(|configuration| configuration["role"] == "debug")
+            .expect("The debug configuration exists");
+        assert_eq!(debug["resolution"]["outcome"], "unavailable");
+        let detail = debug["resolution"]["detail"]
+            .as_str()
+            .expect("The resolution names a detail");
+        assert!(
+            detail.contains(&absent.display().to_string()),
+            "The detail names the path: {detail}"
+        );
+    }
+
     /// An absent candidate input is an invalid argument that names the path.
     #[test]
     fn an_absent_candidate_input_is_an_invalid_argument() {

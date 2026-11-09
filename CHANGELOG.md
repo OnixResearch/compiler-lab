@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the symbolic link in a refused MIR input path.
 - Allow a symbolic link directory in an input path.
 - Correct the absent candidate input rule and test it.
 - Cover native-candidate in the storage option split test.

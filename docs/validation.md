@@ -152,7 +152,7 @@ A failed report carries `detail` when the compiler lacks the flag probe.
 
 `--debug-toolchain` repeats checks with a linked debug-assertion compiler.
 It also needs a build record through `--debug-provenance`.
-An input path can pass through symbolic link directories, but the named file must not be a symbolic link.
+An input path cannot pass through a symbolic link. The error names the link and the remedy.
 An absent record reports `unavailable`. The detail names the path.
 
 `matrix` retains independent check reports and a shared summary in backend-specific directories.

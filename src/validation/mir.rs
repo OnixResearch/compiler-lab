@@ -394,17 +394,21 @@ fn open_input(path: &Path) -> Result<fs::File> {
             continue;
         };
         let name = std::ffi::CString::new(name.as_bytes())?;
-        let mut flags = libc::O_RDONLY | libc::O_NONBLOCK | libc::O_CLOEXEC;
+        let mut flags = libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC;
         if components.peek().is_some() {
             flags |= libc::O_DIRECTORY;
-        } else {
-            // Only the named file itself must be a regular file. A symlinked ancestor is common, for example `/tmp` on macOS.
-            flags |= libc::O_NOFOLLOW;
         }
-        // Each descriptor anchors the next component. The named file cannot be a symbolic link.
+        // Each descriptor anchors the next component. Symbolic links cannot escape the source path.
         let descriptor = unsafe { libc::openat(directory.as_raw_fd(), name.as_ptr(), flags) };
         if descriptor < 0 {
-            return Err(std::io::Error::last_os_error().into());
+            let error = std::io::Error::last_os_error();
+            if matches!(error.raw_os_error(), Some(libc::ENOTDIR | libc::ELOOP)) {
+                return Err(anyhow::Error::new(error).context(format!(
+                    "The input path {} reaches a symbolic link at {name:?}. Resolve the link first",
+                    path.display()
+                )));
+            }
+            return Err(error.into());
         }
         // The successful open returns a new descriptor with one owner.
         directory = unsafe { fs::File::from_raw_fd(descriptor) };
@@ -1120,16 +1124,16 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn a_symlinked_ancestor_still_opens_the_named_file() {
+    fn an_input_through_a_symbolic_link_names_the_link() {
         let work = tempfile::tempdir().unwrap();
         let record = work.path().join("record.json");
         fs::write(&record, b"{}").unwrap();
-        assert!(input_file(&record).is_ok(), "The named file opens");
         let link = work.path().join("link.json");
         std::os::unix::fs::symlink(&record, &link).unwrap();
+        let error = format!("{:#}", input_file(&link).unwrap_err());
         assert!(
-            input_file(&link).is_err(),
-            "A symbolic link is not an input"
+            error.contains("reaches a symbolic link"),
+            "The error names the link: {error}"
         );
     }
 
