@@ -1070,6 +1070,30 @@ mod tests {
                 && stderr.contains("predicate.json"),
             "The error names the file: {stderr}"
         );
+        assert!(
+            text.contains(
+                "An absent `--predicate` file is also invalid, and the error names the path."
+            ),
+            "The guide names the absent rule"
+        );
+        let output = std::process::Command::new(&binary)
+            .args([
+                "validate",
+                "regression",
+                "--min-free-mib",
+                "0",
+                "--predicate",
+            ])
+            .args(["/definitely/absent.json", "--out"])
+            .arg(work.path().join("absent"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "The absent file is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Cannot read the regression predicate /definitely/absent.json"),
+            "The error names the absent path: {stderr}"
+        );
     }
 
     /// A malformed revision sequence names its file.

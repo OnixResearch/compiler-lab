@@ -223,6 +223,7 @@ Standalone `--source` needs `--failure-kind` and an exact `--diagnostic` marker.
 An absent source file is an invalid argument with exit `2`. The error names its path.
 The command writes `failure.json` only after reproduction of the selected predicate.
 A malformed `--predicate` file is an invalid argument, and the error names the file.
+An absent `--predicate` file is also invalid, and the error names the path.
 `--latest-nightly` checks the installed nightly without an update.
 `--bisect`, `--bisect-start`, and `--bisect-end` bound an external compiler search.
 External output does not confirm a compiler defect.
