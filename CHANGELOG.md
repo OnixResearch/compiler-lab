@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Scope the measured lane count in the benchmark guide.
 - Correct the benchmark distribution count.
 - Test the comparison row fields.
 - Test the revisions cache evidence.

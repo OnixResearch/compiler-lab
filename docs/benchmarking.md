@@ -74,7 +74,9 @@ Compiler samples execute one case.
 
 Use `--group components` or `--group compilers` to select one workload family.
 Use the [documented lane names](cli-reference.md#campaign-options) to select compiler lanes.
-`--lane native` selects Rust, C, C++, and Zig. `--lane all` selects all thirteen lanes.
+`--lane native` selects Rust, C, C++, and Zig.
+`--lane all` selects every language lane.
+The table above lists the thirteen measured lanes.
 
 
 Components use `Instant` wall time and `black_box` inputs and outputs.

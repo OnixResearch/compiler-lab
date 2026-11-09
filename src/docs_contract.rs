@@ -1802,6 +1802,23 @@ mod tests {
         );
     }
 
+    /// The benchmark guide limits its lane count.
+    #[test]
+    fn the_benchmark_guide_limits_its_lane_count() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/benchmarking.md"),
+        )
+        .expect("The benchmark guide reads");
+        assert!(
+            text.contains("The table above lists the thirteen measured lanes."),
+            "The guide scopes the thirteen lanes"
+        );
+        assert!(
+            !text.contains("`--lane all` selects all thirteen lanes"),
+            "The guide does not bound the all lane at thirteen"
+        );
+    }
+
     /// A benchmark row keeps five interval distributions.
     #[test]
     fn a_benchmark_row_keeps_five_interval_distributions() {
