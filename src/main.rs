@@ -459,59 +459,161 @@ fn execute(cli: Cli) -> Result<bool> {
         }
         Commands::Run { options, out } => {
             let options = *options;
+            let lane = options.lane;
+            let ocaml_family =
+                lane.includes_ocaml() || lane.includes_rocq() || lane.includes_fstar();
             ensure!(
-                options.lane.includes_rust() || options.rust_backend.is_empty(),
+                lane.includes_rust() || options.rust_backend.is_empty(),
                 "--rust-backend needs a Rust lane"
             );
-            ensure!(
-                options.lane.includes_bend()
-                    || options.bend_compiler == "bend"
-                    || options.bend_compiler.is_empty(),
-                "--bend-compiler needs a Bend lane"
-            );
-            ensure!(
-                options.lane.includes_go()
-                    || options.go_compiler == "go"
-                    || options.go_compiler.is_empty(),
-                "--go-compiler needs a Go lane"
-            );
-            ensure!(
-                options.lane.includes_java()
-                    || options.javac == "javac"
-                    || options.javac.is_empty(),
-                "--javac needs a Java lane"
-            );
-            ensure!(
-                options.lane.includes_java()
-                    || options.lane.includes_kotlin()
-                    || options.java == "java"
-                    || options.java.is_empty(),
-                "--java needs a Java or Kotlin lane"
-            );
-            ensure!(
-                options.lane.includes_javascript()
-                    || options.node == "node"
-                    || options.node.is_empty(),
-                "--node needs a JavaScript lane"
-            );
-            ensure!(
-                options.lane.includes_swift()
-                    || options.swift_compiler == "swiftc"
-                    || options.swift_compiler.is_empty(),
-                "--swift-compiler needs a Swift lane"
-            );
-            ensure!(
-                options.lane.includes_kotlin()
-                    || options.kotlin_compiler == "kotlinc"
-                    || options.kotlin_compiler.is_empty(),
-                "--kotlin-compiler needs a Kotlin lane"
-            );
-            ensure!(
-                options.lane.includes_haskell()
-                    || options.haskell_compiler == "ghc"
-                    || options.haskell_compiler.is_empty(),
-                "--haskell-compiler needs a Haskell lane"
-            );
+            for (in_lane, value, default, message) in [
+                (
+                    lane.includes_bend(),
+                    &options.bend_compiler,
+                    "bend",
+                    "--bend-compiler needs a Bend lane",
+                ),
+                (
+                    lane.includes_go(),
+                    &options.go_compiler,
+                    "go",
+                    "--go-compiler needs a Go lane",
+                ),
+                (
+                    lane.includes_java(),
+                    &options.javac,
+                    "javac",
+                    "--javac needs a Java lane",
+                ),
+                (
+                    lane.includes_java() || lane.includes_kotlin(),
+                    &options.java,
+                    "java",
+                    "--java needs a Java or Kotlin lane",
+                ),
+                (
+                    lane.includes_javascript(),
+                    &options.node,
+                    "node",
+                    "--node needs a JavaScript lane",
+                ),
+                (
+                    lane.includes_swift(),
+                    &options.swift_compiler,
+                    "swiftc",
+                    "--swift-compiler needs a Swift lane",
+                ),
+                (
+                    lane.includes_kotlin(),
+                    &options.kotlin_compiler,
+                    "kotlinc",
+                    "--kotlin-compiler needs a Kotlin lane",
+                ),
+                (
+                    lane.includes_haskell(),
+                    &options.haskell_compiler,
+                    "ghc",
+                    "--haskell-compiler needs a Haskell lane",
+                ),
+                (
+                    ocaml_family,
+                    &options.ocaml_compiler,
+                    "ocamlopt",
+                    "--ocaml-compiler needs an OCaml, Rocq, or F* lane",
+                ),
+                (
+                    ocaml_family,
+                    &options.ocamlfind,
+                    "ocamlfind",
+                    "--ocamlfind needs an OCaml, Rocq, or F* lane",
+                ),
+                (
+                    lane.includes_rocq(),
+                    &options.rocq_compiler,
+                    "coqc",
+                    "--rocq-compiler needs a Rocq lane",
+                ),
+                (
+                    lane.includes_fstar(),
+                    &options.fstar_compiler,
+                    "fstar.exe",
+                    "--fstar-compiler needs an F* lane",
+                ),
+                (
+                    lane.includes_lean(),
+                    &options.lean_compiler,
+                    "lean",
+                    "--lean-compiler needs a Lean lane",
+                ),
+                (
+                    lane.includes_lean(),
+                    &options.lake,
+                    "lake",
+                    "--lake needs a Lean lane",
+                ),
+                (
+                    lane.includes_lean(),
+                    &options.leanc,
+                    "leanc",
+                    "--leanc needs a Lean lane",
+                ),
+                (
+                    lane.includes_verilog(),
+                    &options.iverilog,
+                    "iverilog",
+                    "--iverilog needs a Verilog lane",
+                ),
+                (
+                    lane.includes_verilog(),
+                    &options.vvp,
+                    "vvp",
+                    "--vvp needs a Verilog lane",
+                ),
+                (
+                    lane.includes_verilog(),
+                    &options.verilator,
+                    "verilator",
+                    "--verilator needs a Verilog lane",
+                ),
+                (
+                    lane.includes_datalog(),
+                    &options.souffle,
+                    "souffle",
+                    "--souffle needs a Datalog lane",
+                ),
+                (
+                    lane.includes_prolog(),
+                    &options.swipl,
+                    "swipl",
+                    "--swipl needs a Prolog lane",
+                ),
+                (
+                    lane.includes_prolog(),
+                    &options.scryer,
+                    "scryer-prolog",
+                    "--scryer-prolog needs a Prolog lane",
+                ),
+                (
+                    lane.includes_prolog(),
+                    &options.tpl,
+                    "tpl",
+                    "--tpl needs a Prolog lane",
+                ),
+                (
+                    lane.includes_chicken(),
+                    &options.csc,
+                    "csc",
+                    "--csc needs a CHICKEN lane",
+                ),
+                (
+                    lane.includes_chicken(),
+                    &options.csi,
+                    "csi",
+                    "--csi needs a CHICKEN lane",
+                ),
+            ] {
+                ensure!(in_lane || value.is_empty() || value == default, "{message}");
+            }
             let (daemons, codegen_backends) = selected_backends(options.rust_backend);
             let config = lab::RunConfig {
                 schema: 1,

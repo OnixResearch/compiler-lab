@@ -66,28 +66,28 @@ Other commands can use the same option names with different defaults.
 | `--zig-compiler` | `zig` | Zig 0.14 compiler program name or path |
 | `--go-compiler` | `go` | Go compiler program name or path. A lane without Go rejects the option |
 | `--javac` | `javac` | Java compiler program name or path. A lane without Java rejects the option |
-| `--ocaml-compiler` | `ocamlopt` | OCaml native compiler program name or path |
+| `--ocaml-compiler` | `ocamlopt` | OCaml native compiler program name or path. A lane without OCaml, Rocq, or F* rejects the option |
 | `--haskell-compiler` | `ghc` | Haskell compiler program name or path. A lane without Haskell rejects the option |
 | `--node` | `node` | Node.js runtime program name or path. A lane without JavaScript rejects the option |
 | `--bend-compiler` | `bend` | Bend frontend path. Generated C uses `--c-compiler`. A lane without Bend rejects the option |
-| `--rocq-compiler` | `coqc` | Rocq compiler program name or path |
-| `--fstar-compiler` | `fstar.exe` | F* frontend program name or path |
-| `--lean-compiler` | `lean` | Lean frontend program name or path |
-| `--lake` | `lake` | Lake driver for Lean projects |
-| `--leanc` | `leanc` | Lean C compiler driver |
-| `--ocamlfind` | `ocamlfind` | Package driver for extracted OCaml and Zarith |
+| `--rocq-compiler` | `coqc` | Rocq compiler program name or path. A lane without Rocq rejects the option |
+| `--fstar-compiler` | `fstar.exe` | F* frontend program name or path. A lane without F* rejects the option |
+| `--lean-compiler` | `lean` | Lean frontend program name or path. A lane without Lean rejects the option |
+| `--lake` | `lake` | Lake driver for Lean projects. A lane without Lean rejects the option |
+| `--leanc` | `leanc` | Lean C compiler driver. A lane without Lean rejects the option |
+| `--ocamlfind` | `ocamlfind` | Package driver for extracted OCaml and Zarith. A lane without OCaml, Rocq, or F* rejects the option |
 | `--swift-compiler` | `swiftc` | Swift compiler program name or path. A lane without Swift rejects the option |
 | `--kotlin-compiler` | `kotlinc` | Kotlin/JVM compiler program name or path. A lane without Kotlin rejects the option |
 | `--java` | `java` | Java executable for Java and Kotlin/JVM execution. A lane without Java or Kotlin rejects the option |
-| `--iverilog` | `iverilog` | Icarus Verilog program path for the Verilog lane |
-| `--vvp` | `vvp` | Icarus runtime program path for the Verilog lane |
-| `--verilator` | `verilator` | Verilator program path for the Verilog lane |
-| `--souffle` | `souffle` | Souffle engine path for the Datalog lane |
-| `--swipl` | `swipl` | SWI-Prolog program path for the Prolog lane |
-| `--scryer-prolog` | `scryer-prolog` | Scryer Prolog program path for the Prolog lane |
-| `--tpl` | `tpl` | Trealla Prolog program path for the Prolog lane |
-| `--csc` | `csc` | CHICKEN compiler program path for the CHICKEN lane |
-| `--csi` | `csi` | CHICKEN interpreter program path for the CHICKEN lane |
+| `--iverilog` | `iverilog` | Icarus Verilog program path for the Verilog lane. A lane without Verilog rejects the option |
+| `--vvp` | `vvp` | Icarus runtime program path for the Verilog lane. A lane without Verilog rejects the option |
+| `--verilator` | `verilator` | Verilator program path for the Verilog lane. A lane without Verilog rejects the option |
+| `--souffle` | `souffle` | Souffle engine path for the Datalog lane. A lane without Datalog rejects the option |
+| `--swipl` | `swipl` | SWI-Prolog program path for the Prolog lane. A lane without Prolog rejects the option |
+| `--scryer-prolog` | `scryer-prolog` | Scryer Prolog program path for the Prolog lane. A lane without Prolog rejects the option |
+| `--tpl` | `tpl` | Trealla Prolog program path for the Prolog lane. A lane without Prolog rejects the option |
+| `--csc` | `csc` | CHICKEN compiler program path for the CHICKEN lane. A lane without CHICKEN rejects the option |
+| `--csi` | `csi` | CHICKEN interpreter program path for the CHICKEN lane. A lane without CHICKEN rejects the option |
 | `--chicken-inject-fixnum-arithmetic` | Disabled | Add a `csc -fixnum-arithmetic` fault control backend |
 <!-- ste-enable paragraph-length sentence-length -->
 

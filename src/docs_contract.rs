@@ -990,6 +990,111 @@ mod tests {
         }
     }
 
+    /// The proof, hardware, and logic tool paths need their own lanes.
+    #[test]
+    fn the_remaining_tool_paths_need_their_own_lanes() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        for (row, flag, need) in [
+            (
+                "OCaml native compiler program name or path. A lane without OCaml, Rocq, or F* rejects the option",
+                "--ocaml-compiler",
+                "--ocaml-compiler needs an OCaml, Rocq, or F* lane",
+            ),
+            (
+                "Package driver for extracted OCaml and Zarith. A lane without OCaml, Rocq, or F* rejects the option",
+                "--ocamlfind",
+                "--ocamlfind needs an OCaml, Rocq, or F* lane",
+            ),
+            (
+                "Rocq compiler program name or path. A lane without Rocq rejects the option",
+                "--rocq-compiler",
+                "--rocq-compiler needs a Rocq lane",
+            ),
+            (
+                "F* frontend program name or path. A lane without F* rejects the option",
+                "--fstar-compiler",
+                "--fstar-compiler needs an F* lane",
+            ),
+            (
+                "Lean frontend program name or path. A lane without Lean rejects the option",
+                "--lean-compiler",
+                "--lean-compiler needs a Lean lane",
+            ),
+            (
+                "Lake driver for Lean projects. A lane without Lean rejects the option",
+                "--lake",
+                "--lake needs a Lean lane",
+            ),
+            (
+                "Lean C compiler driver. A lane without Lean rejects the option",
+                "--leanc",
+                "--leanc needs a Lean lane",
+            ),
+            (
+                "Icarus Verilog program path for the Verilog lane. A lane without Verilog rejects the option",
+                "--iverilog",
+                "--iverilog needs a Verilog lane",
+            ),
+            (
+                "Icarus runtime program path for the Verilog lane. A lane without Verilog rejects the option",
+                "--vvp",
+                "--vvp needs a Verilog lane",
+            ),
+            (
+                "Verilator program path for the Verilog lane. A lane without Verilog rejects the option",
+                "--verilator",
+                "--verilator needs a Verilog lane",
+            ),
+            (
+                "Souffle engine path for the Datalog lane. A lane without Datalog rejects the option",
+                "--souffle",
+                "--souffle needs a Datalog lane",
+            ),
+            (
+                "SWI-Prolog program path for the Prolog lane. A lane without Prolog rejects the option",
+                "--swipl",
+                "--swipl needs a Prolog lane",
+            ),
+            (
+                "Scryer Prolog program path for the Prolog lane. A lane without Prolog rejects the option",
+                "--scryer-prolog",
+                "--scryer-prolog needs a Prolog lane",
+            ),
+            (
+                "Trealla Prolog program path for the Prolog lane. A lane without Prolog rejects the option",
+                "--tpl",
+                "--tpl needs a Prolog lane",
+            ),
+            (
+                "CHICKEN compiler program path for the CHICKEN lane. A lane without CHICKEN rejects the option",
+                "--csc",
+                "--csc needs a CHICKEN lane",
+            ),
+            (
+                "CHICKEN interpreter program path for the CHICKEN lane. A lane without CHICKEN rejects the option",
+                "--csi",
+                "--csi needs a CHICKEN lane",
+            ),
+        ] {
+            assert!(text.contains(row), "The reference keeps {row}");
+            let output = std::process::Command::new(&binary)
+                .args(["run", "--lane", "clif", flag, "/absent/tool"])
+                .args(["--cases", "1", "--size", "3", "--out"])
+                .arg(work.path().join("out"))
+                .output()
+                .expect("The run starts");
+            assert_eq!(output.status.code(), Some(2), "{flag} is invalid");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(stderr.contains(need), "The error names the need: {stderr}");
+        }
+    }
+
     /// Java tool paths need a Java lane.
     #[test]
     fn java_tool_paths_need_a_java_lane() {
