@@ -462,6 +462,13 @@ fn execute(cli: Cli) -> Result<bool> {
             let lane = options.lane;
             let ocaml_family =
                 lane.includes_ocaml() || lane.includes_rocq() || lane.includes_fstar();
+            let c_family = lane.includes_c()
+                || lane.includes_cpp()
+                || lane.includes_zig()
+                || lane.includes_bend()
+                || lane.includes_lean()
+                || lane.includes_rocq()
+                || lane.includes_fstar();
             ensure!(
                 lane.includes_rust() || options.rust_backend.is_empty(),
                 "--rust-backend needs a Rust lane"
@@ -610,6 +617,24 @@ fn execute(cli: Cli) -> Result<bool> {
                     &options.csi,
                     "csi",
                     "--csi needs a CHICKEN lane",
+                ),
+                (
+                    c_family,
+                    &options.c_compiler,
+                    "cc",
+                    "--c-compiler needs a lane that generates C",
+                ),
+                (
+                    lane.includes_cpp(),
+                    &options.cpp_compiler,
+                    "c++",
+                    "--cpp-compiler needs a C++ lane",
+                ),
+                (
+                    lane.includes_zig(),
+                    &options.zig_compiler,
+                    "zig",
+                    "--zig-compiler needs a Zig lane",
                 ),
             ] {
                 ensure!(in_lane || value.is_empty() || value == default, "{message}");

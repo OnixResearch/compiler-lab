@@ -990,6 +990,46 @@ mod tests {
         }
     }
 
+    /// The C family tool paths need a lane that uses them.
+    #[test]
+    fn the_c_family_tool_paths_need_a_matching_lane() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        for (row, flag, need) in [
+            (
+                "| `--c-compiler` | `cc` | C compiler program name or path. A lane that generates no C rejects the option |",
+                "--c-compiler",
+                "--c-compiler needs a lane that generates C",
+            ),
+            (
+                "| `--cpp-compiler` | `c++` | C++ compiler program name or path. A lane without C++ rejects the option |",
+                "--cpp-compiler",
+                "--cpp-compiler needs a C++ lane",
+            ),
+            (
+                "| `--zig-compiler` | `zig` | Zig 0.14 compiler program name or path. A lane without Zig rejects the option |",
+                "--zig-compiler",
+                "--zig-compiler needs a Zig lane",
+            ),
+        ] {
+            assert!(text.contains(row), "The reference keeps {row}");
+            let output = std::process::Command::new(&binary)
+                .args(["run", "--lane", "clif", flag, "/absent/tool"])
+                .args(["--cases", "1", "--size", "3", "--out"])
+                .arg(work.path().join("out"))
+                .output()
+                .expect("The run starts");
+            assert_eq!(output.status.code(), Some(2), "{flag} is invalid");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(stderr.contains(need), "The error names the need: {stderr}");
+        }
+    }
+
     /// The proof, hardware, and logic tool paths need their own lanes.
     #[test]
     fn the_remaining_tool_paths_need_their_own_lanes() {

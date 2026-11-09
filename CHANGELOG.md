@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject the C family tool paths outside their lanes.
 - Reject the remaining tool paths outside their lanes.
 - Give the C++ failure test a longer deadline.
 - Reject each language compiler outside its lane.
