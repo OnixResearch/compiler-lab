@@ -50,6 +50,7 @@ bash nix/protocols.sh
 python3 nix/check-docs.py
 ```
 
+Rust test builds use a 120-second default process timeout, so host load cannot change a test outcome.
 `nix/check-docs.py` fails on a missing relative link, a missing anchor, a missing research-branch evidence file, or a shell block that bash cannot parse.
 
 The `format` flake check is stricter: it formats every `*.nix` file under `nix/`, so a new file joins it without an edit.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Give Rust test builds a load-tolerant default process timeout.
 - Test the build-system adapter set.
 - Remove a duplicated source default sentence.
 - Test the dataset optimization argument rule.

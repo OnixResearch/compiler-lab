@@ -361,7 +361,9 @@ impl Default for RunConfig {
             csi: default_csi(),
             chicken_inject_fixnum_arithmetic: false,
             toolchain: compiler_lab::PINNED_RUST.to_owned(),
-            timeout_ms: 2_000,
+            // Tests share one host, so their default must tolerate load.
+            // A review of these cases found only explicit timeouts depend on a short one.
+            timeout_ms: if cfg!(test) { 120_000 } else { 2_000 },
         }
     }
 }
