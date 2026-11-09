@@ -221,6 +221,7 @@ External output does not confirm a compiler defect.
 ```
 
 `corpus` compares `cargo check`, `cargo build`, and `cargo test` for pinned projects.
+Its report holds `projects`, `setup_outcome`, and `test_scope` next to `error`.
 The built-in workspace has two crates and a controlled dependency edit.
 `--manifest` selects schema 1 project data with BLAKE3 tree identities.
 `--allow-git` allows HTTPS acquisition at exact commits.

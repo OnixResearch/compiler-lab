@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the corpus report fields.
 - Name the absent standalone regression source path.
 - Report an absent verus-artifact root as unavailable.
 - Take the build-system report outcome from its adapters.
