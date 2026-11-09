@@ -197,6 +197,11 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
     let manifest = manifest
         .canonicalize()
         .with_context(|| format!("Find the lab manifest at {}", manifest.display()))?;
+    ensure!(
+        manifest.is_file(),
+        "The lab manifest is not a file at {}",
+        manifest.display()
+    );
     lab::reserve_directory(out)?;
     let out = out.canonicalize()?;
     let budget = StorageBudget::new(&out, settings.storage_limits)?;

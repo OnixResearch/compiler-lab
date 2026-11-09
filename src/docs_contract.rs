@@ -1034,6 +1034,35 @@ mod tests {
         );
     }
 
+    /// A manifest directory is not a file.
+    #[test]
+    fn a_manifest_directory_is_not_a_file() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/coverage.md"),
+        )
+        .expect("The coverage guide reads");
+        assert!(
+            text.contains("A directory manifest is also invalid, and the error says it is not a file at that path."),
+            "The guide names the directory rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["guided", "--manifest-path"])
+            .arg(work.path())
+            .args(["--cases", "1", "--size", "3", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The guided check starts");
+        assert_eq!(output.status.code(), Some(2), "The path is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("The lab manifest is not a file at"),
+            "The error names the rule: {stderr}"
+        );
+    }
+
     /// An absent manifest names its path.
     #[test]
     fn an_absent_manifest_names_its_path() {

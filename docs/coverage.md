@@ -67,6 +67,7 @@ The fixed campaign does not select future cases from feedback.
 
 `--max-reduction-evaluations` accepts `1` through `10000`.
 An absent `--manifest-path` is an invalid argument, and the error names the path.
+A directory manifest is also invalid, and the error says it is not a file at that path.
 The controller uses one instrumented binary and preserves it with the run.
 Isolated workers return numeric LLVM counters through process pipes.
 The controller combines counts before it evaluates source regions.

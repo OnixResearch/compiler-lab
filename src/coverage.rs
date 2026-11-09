@@ -316,6 +316,11 @@ impl InstrumentedCompiler {
         let start = Instant::now();
         let manifest = fs::canonicalize(manifest)
             .with_context(|| format!("Find the lab manifest at {}", manifest.display()))?;
+        ensure!(
+            manifest.is_file(),
+            "The lab manifest is not a file at {}",
+            manifest.display()
+        );
         let project = manifest.parent().context("The manifest has no parent")?;
         let out = fs::canonicalize(out).context("Find the instrumentation directory")?;
         let target = private_build_directory(&out)?;
