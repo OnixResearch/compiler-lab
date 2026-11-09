@@ -1034,6 +1034,59 @@ mod tests {
         );
     }
 
+    /// The C matrix adds the documented drivers.
+    #[test]
+    fn the_c_matrix_adds_the_documented_drivers() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        assert!(
+            text.contains("Add Clang, GCC, TinyCC, and Zig C drivers."),
+            "The reference names the C drivers"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "c", "--compiler-matrix"])
+            .args([
+                "--cases",
+                "1",
+                "--size",
+                "3",
+                "--timeout-ms",
+                "120000",
+                "--out",
+            ])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_ne!(output.status.code(), Some(2), "The arguments are valid");
+        let raw = std::fs::read(work.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let backends: Vec<&str> = report["results"][0]["observations"]
+            .as_array()
+            .expect("The observations exist")
+            .iter()
+            .filter_map(|observation| observation["backend"].as_str())
+            .collect();
+        assert_eq!(
+            backends,
+            [
+                "c-o0",
+                "c-o2",
+                "c-clang-o0",
+                "c-clang-o2",
+                "c-gcc-o0",
+                "c-gcc-o2",
+                "c-tcc-o0",
+                "c-zig-cc-o0",
+                "c-zig-cc-o2"
+            ]
+        );
+    }
+
     /// The C++ matrix adds the documented drivers.
     #[test]
     fn the_cpp_matrix_adds_the_documented_drivers() {
