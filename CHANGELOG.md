@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the Kotlin lane modes.
 - Test the Swift lane modes.
 - Test the OCaml lane rules.
 - Test the Java lane executions.
