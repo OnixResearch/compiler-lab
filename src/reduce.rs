@@ -666,11 +666,24 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
             bundle.join("report.json").display()
         )
     })?;
-    let case: Case = serde_json::from_slice(&case_bytes).context("Read the case schema")?;
-    let config: RunConfig =
-        serde_json::from_slice(&config_bytes).context("Read the configuration schema")?;
-    let saved: CaseReport =
-        serde_json::from_slice(&report_bytes).context("Read the report schema")?;
+    let case: Case = serde_json::from_slice(&case_bytes).with_context(|| {
+        format!(
+            "Read the case schema at {}",
+            bundle.join("case.json").display()
+        )
+    })?;
+    let config: RunConfig = serde_json::from_slice(&config_bytes).with_context(|| {
+        format!(
+            "Read the configuration schema at {}",
+            bundle.join("config.json").display()
+        )
+    })?;
+    let saved: CaseReport = serde_json::from_slice(&report_bytes).with_context(|| {
+        format!(
+            "Read the report schema at {}",
+            bundle.join("report.json").display()
+        )
+    })?;
     case.validate()?;
     config.validate()?;
     lab::reserve_directory(out)?;

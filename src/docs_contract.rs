@@ -1643,6 +1643,36 @@ mod tests {
         }
     }
 
+    /// A malformed reduction report names its file.
+    #[test]
+    fn a_malformed_reduction_report_names_its_file() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let run = std::process::Command::new(&binary)
+            .args(["run", "--lane", "clif", "--cases", "1", "--size", "256"])
+            .args(["--timeout-ms", "1", "--out"])
+            .arg(work.path().join("run"))
+            .output()
+            .expect("The run starts");
+        assert!(run.status.code().is_some_and(|code| code != 0), "It fails");
+        let bundle = work.path().join("run/failures/case-000000-seed-1");
+        std::fs::write(bundle.join("report.json"), b"bad").expect("The report writes");
+        let output = std::process::Command::new(&binary)
+            .arg("reduce")
+            .arg(&bundle)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The reduction starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Read the report schema at ") && stderr.contains("report.json: "),
+            "The error names the file: {stderr}"
+        );
+    }
+
     /// A malformed replay case names its file.
     #[test]
     fn a_malformed_replay_case_names_its_file() {

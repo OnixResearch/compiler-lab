@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the file when a reduction report does not decode.
 - Name the file when a replay case does not decode.
 - Name the file when a failure record does not decode.
 - Test the guided storage stop numbers.
