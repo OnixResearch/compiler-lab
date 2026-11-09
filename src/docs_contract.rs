@@ -1057,6 +1057,11 @@ mod tests {
             .find(|tool| tool["name"] == "charon")
             .expect("The Charon entry exists");
         assert_eq!(charon["available"], false);
+        assert_eq!(
+            charon["requested"],
+            absent.display().to_string(),
+            "The entry keeps the explicit path"
+        );
         let error = charon["error"].as_str().expect("The entry keeps an error");
         assert!(
             error.contains(&absent.display().to_string()),
