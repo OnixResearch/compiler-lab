@@ -896,6 +896,30 @@ mod tests {
         );
     }
 
+    /// The timeout table matches the help defaults.
+    #[test]
+    fn the_timeout_table_matches_the_help_defaults() {
+        for (command, expected) in [
+            ("run", "10000"),
+            ("guided", "10000"),
+            ("self-test", "300000"),
+            ("benchmark", "30000"),
+        ] {
+            let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+                .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+            let output = std::process::Command::new(&binary)
+                .args([command, "--help"])
+                .output()
+                .expect("The help starts");
+            let help = String::from_utf8_lossy(&output.stdout);
+            let default = format!("[default: {expected}]");
+            assert!(
+                help.contains(&default),
+                "{command} keeps the documented timeout {default}: {help}"
+            );
+        }
+    }
+
     /// The validation guide and the matrix help agree on the fixture default.
     #[test]
     fn the_matrix_default_names_three_fixtures() {

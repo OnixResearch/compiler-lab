@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the documented timeout defaults.
 - Name the absent digest input path.
 - Name the coverage JSON and Cargo metadata paths.
 - Name three build identity input paths.
