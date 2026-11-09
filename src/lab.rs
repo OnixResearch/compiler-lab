@@ -2703,7 +2703,8 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             );
             let mut config = RunConfig {
                 lane,
-                timeout_ms: 5_000,
+                // The wrapper needs time to start before the timeout stops it.
+                timeout_ms: 10_000,
                 ..RunConfig::default()
             };
             match language {
