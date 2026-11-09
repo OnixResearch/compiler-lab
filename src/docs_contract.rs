@@ -945,6 +945,48 @@ mod tests {
         );
     }
 
+    /// The F* lane holds its four documented backends.
+    #[test]
+    fn the_fstar_lane_holds_its_four_documented_backends() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains(
+                "The backends are `fstar-check`, `fstar-extract-ocaml`, `fstar-native-ocaml-classic`, and `fstar-native-ocaml-O3`."
+            ),
+            "The guide names the F* backends"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "fstar", "--cases", "1", "--size", "3"])
+            .args(["--timeout-ms", "300000", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(0), "The F* lane passes");
+        let raw = std::fs::read(work.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let backends: Vec<&str> = report["results"][0]["observations"]
+            .as_array()
+            .expect("The observations exist")
+            .iter()
+            .filter_map(|observation| observation["backend"].as_str())
+            .collect();
+        assert_eq!(
+            backends,
+            [
+                "fstar-check",
+                "fstar-extract-ocaml",
+                "fstar-native-ocaml-classic",
+                "fstar-native-ocaml-O3"
+            ]
+        );
+    }
+
     /// The JavaScript lane runs without native compilation.
     #[test]
     fn the_javascript_lane_runs_without_native_compilation() {

@@ -136,6 +136,7 @@ Rocq acceptance does not prove that the extracted or compiled program is correct
 F* uses `FStar.UInt64` with modular arithmetic and checked shift counts.
 Each generated step has a total function type. Recursive loop functions have explicit termination measures.
 The lane verifies `case.fst`, extracts `Case.ml`, and executes it through the F* OCaml runtime.
+The backends are `fstar-check`, `fstar-extract-ocaml`, `fstar-native-ocaml-classic`, and `fstar-native-ocaml-O3`.
 
 ```sh
 ./target/debug/compiler-lab run --lane fstar --cases 4 --seed 17 --size 24 \
