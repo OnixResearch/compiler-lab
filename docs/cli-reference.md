@@ -139,6 +139,7 @@ Validation adapters can apply check-specific limits.
 | `benchmark`, validation common options | `30000` |
 
 `replay` and `reduce` use the saved case configuration.
+A bundle entry that is a directory is invalid, and the error says it is not a file at that path.
 `coverage` does not expose `--timeout-ms`.
 Do not assume every workflow command accepts the same limits.
 

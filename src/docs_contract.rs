@@ -1034,6 +1034,37 @@ mod tests {
         );
     }
 
+    /// A bundle entry that is a directory is invalid.
+    #[test]
+    fn a_bundle_entry_that_is_a_directory_is_invalid() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        assert!(
+            text.contains("A bundle entry that is a directory is invalid, and the error says it is not a file at that path."),
+            "The reference names the bundle rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let bundle = work.path().join("bundle");
+        std::fs::create_dir_all(bundle.join("case.json")).expect("The directory writes");
+        let output = std::process::Command::new(&binary)
+            .arg("replay")
+            .arg(&bundle)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The replay starts");
+        assert_eq!(output.status.code(), Some(2), "The bundle is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("is not a file at") && stderr.contains("case.json"),
+            "The error names the entry: {stderr}"
+        );
+    }
+
     /// A manifest directory is not a file.
     #[test]
     fn a_manifest_directory_is_not_a_file() {

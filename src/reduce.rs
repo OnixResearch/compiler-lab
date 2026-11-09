@@ -648,18 +648,33 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         max_evaluations != 0,
         "The evaluation limit must be positive"
     );
+    ensure!(
+        !bundle.join("case.json").exists() || bundle.join("case.json").is_file(),
+        "The reduction bundle case.json is not a file at {}",
+        bundle.join("case.json").display()
+    );
     let case_bytes = fs::read(bundle.join("case.json")).with_context(|| {
         format!(
             "The reduction bundle needs case.json at {}",
             bundle.join("case.json").display()
         )
     })?;
+    ensure!(
+        !bundle.join("config.json").exists() || bundle.join("config.json").is_file(),
+        "The reduction bundle config.json is not a file at {}",
+        bundle.join("config.json").display()
+    );
     let config_bytes = fs::read(bundle.join("config.json")).with_context(|| {
         format!(
             "The reduction bundle needs config.json at {}",
             bundle.join("config.json").display()
         )
     })?;
+    ensure!(
+        !bundle.join("report.json").exists() || bundle.join("report.json").is_file(),
+        "The reduction bundle report.json is not a file at {}",
+        bundle.join("report.json").display()
+    );
     let report_bytes = fs::read(bundle.join("report.json")).with_context(|| {
         format!(
             "The reduction bundle needs report.json at {}",

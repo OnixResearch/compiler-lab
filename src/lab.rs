@@ -1932,6 +1932,11 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
 
 pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
     let case_path = bundle.join("case.json");
+    ensure!(
+        !case_path.exists() || case_path.is_file(),
+        "The replay bundle case.json is not a file at {}",
+        case_path.display()
+    );
     let case_bytes = fs::read(&case_path).with_context(|| {
         format!(
             "The replay bundle needs case.json at {}",
@@ -1941,6 +1946,11 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
     let case: Case = serde_json::from_slice(&case_bytes)
         .with_context(|| format!("Read the case schema at {}", case_path.display()))?;
     let config_path = bundle.join("config.json");
+    ensure!(
+        !config_path.exists() || config_path.is_file(),
+        "The replay bundle config.json is not a file at {}",
+        config_path.display()
+    );
     let config_bytes = fs::read(&config_path).with_context(|| {
         format!(
             "The replay bundle needs config.json at {}",
