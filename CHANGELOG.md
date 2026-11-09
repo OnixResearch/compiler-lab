@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the failed version probe entry.
 - Test the requested tool path in the report.
 - Name the bad checkout path in the tools report.
 - Name Aeneas in the probed tool list and test the set.

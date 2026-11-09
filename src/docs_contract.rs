@@ -918,6 +918,38 @@ mod tests {
         );
     }
 
+    /// A failed version probe keeps the binary available.
+    #[test]
+    fn a_failed_version_probe_keeps_the_binary_available() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "tools", "--charon", "/usr/bin/true"])
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The probe runs");
+        assert_eq!(output.status.code(), Some(1), "It is not a pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let charon = report["tools"]
+            .as_array()
+            .expect("The tools list exists")
+            .iter()
+            .find(|tool| tool["name"] == "charon")
+            .expect("The Charon entry exists");
+        assert_eq!(charon["available"], true, "The binary exists");
+        assert_eq!(charon["resolved"], "/usr/bin/true");
+        let error = charon["error"]
+            .as_str()
+            .expect("The version failure is recorded");
+        assert!(
+            error.contains("Version probe failed"),
+            "The error names the probe: {error}"
+        );
+    }
+
     /// A bad checkout names its path.
     #[test]
     fn a_bad_checkout_names_its_path() {
