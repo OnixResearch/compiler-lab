@@ -107,7 +107,8 @@ fn proof_complete(proof: &Value) -> bool {
 
 fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
     use std::io::Read;
-    let file = fs::File::open(path)?;
+    let file = fs::File::open(path)
+        .with_context(|| format!("The candidate input is absent at {}", path.display()))?;
     let mut bytes = Vec::new();
     file.take(limit + 1).read_to_end(&mut bytes)?;
     ensure!(
