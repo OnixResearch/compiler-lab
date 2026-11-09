@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the cache protocol report fields.
 - Correct the native candidate report field names.
 - Document the dataset report fields.
 - Name the held-out scored input path.
