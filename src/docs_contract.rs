@@ -918,6 +918,37 @@ mod tests {
         );
     }
 
+    /// A timed-out cache-protocol report names the stopped case.
+    #[test]
+    fn a_timed_out_cache_protocol_report_names_the_case() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("A stopped case writes its name into `detail`"),
+            "The guide keeps the stopped case rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "cache-protocol", "--timeout-ms", "1"])
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check runs");
+        assert_eq!(output.status.code(), Some(1), "A timeout is not a pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(report["outcome"], "timeout", "The outcome is a timeout");
+        let detail = report["detail"].as_str().expect("The detail exists");
+        assert!(
+            detail.starts_with("Case ") && detail.ends_with(" is incomplete"),
+            "The detail names the case: {detail}"
+        );
+    }
+
     /// An absent replay bundle is an invalid argument that names case.json.
     #[test]
     fn an_absent_replay_bundle_is_an_invalid_argument() {

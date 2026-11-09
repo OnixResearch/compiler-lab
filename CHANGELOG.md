@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test that a timed-out report names the stopped case.
 - Hold a low free-space floor in two evidence tests.
 - Test the storage stop text.
 - Name the free and minimum free bytes in a storage stop.
