@@ -2975,6 +2975,27 @@ mod tests {
         assert_eq!(report["failed_cases"], 0);
     }
 
+    /// An absent repair trace is an invalid argument.
+    #[test]
+    fn an_absent_repair_trace_is_an_invalid_argument() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "repair-protocol", "--trace"])
+            .arg("/definitely/absent.json")
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("The repair trace is absent at /definitely/absent.json"),
+            "The error names the path: {stderr}"
+        );
+    }
+
     /// An absent lifecycle trace is an invalid argument.
     #[test]
     fn an_absent_lifecycle_trace_is_an_invalid_argument() {
@@ -2999,7 +3020,7 @@ mod tests {
         )
         .expect("The validation guide reads");
         assert!(
-            text.contains("The same rule holds for the lifecycle trace import."),
+            text.contains("The same rule holds for the lifecycle and repair trace imports."),
             "The guide names the rule"
         );
     }

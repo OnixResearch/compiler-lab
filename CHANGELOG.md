@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject an absent repair trace with its path.
 - Reject an absent lifecycle trace with its path.
 - Document the absent cache trace rule.
 - Test the absent WasmCert closure report.
