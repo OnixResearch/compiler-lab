@@ -939,6 +939,34 @@ mod tests {
         );
     }
 
+    /// The validation table names every subcommand.
+    #[test]
+    fn the_validation_table_names_every_subcommand() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "--help"])
+            .output()
+            .expect("The help starts");
+        let help = String::from_utf8_lossy(&output.stdout);
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        let start = help.find("Commands:").expect("The help lists commands");
+        for line in help[start..].lines().skip(1) {
+            let name = match line.split_whitespace().next() {
+                Some(name) if !line.starts_with(' ') => name,
+                _ => continue,
+            };
+            if name == "help" || name.ends_with(':') {
+                continue;
+            }
+            let token = format!("`{name}`");
+            assert!(text.contains(&token), "The table names {name}");
+        }
+    }
+
     /// A directory proof case is not a file.
     #[test]
     fn a_directory_proof_case_is_not_a_file() {
