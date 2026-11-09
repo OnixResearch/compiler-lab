@@ -127,7 +127,7 @@ pub(crate) fn locate(explicit: Option<&Path>, name: &str) -> Result<PathBuf> {
             return Ok(candidate);
         }
     }
-    anyhow::bail!("The {name} binary is not available")
+    anyhow::bail!("The {name} binary is not on PATH and needs an explicit path")
 }
 
 pub(crate) fn version(session: &mut Session, name: &str, binary: &Path) -> Result<String> {

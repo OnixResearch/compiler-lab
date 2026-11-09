@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the PATH search in an absent tool message.
 - Document the isolation report fields.
 - Document the cache protocol report fields.
 - Correct the native candidate report field names.
