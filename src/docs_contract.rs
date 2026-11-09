@@ -1870,6 +1870,37 @@ mod tests {
         );
     }
 
+    /// The concurrent bounds keep the documented ranges.
+    #[test]
+    fn the_concurrent_bounds_keep_the_documented_ranges() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("`--actors` and `--keys` accept two or three and default to two."),
+            "The guide keeps the actor range"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "cache-protocol", "--actors", "3", "--keys", "2"])
+            .args(["--timeout-ms", "120000", "--min-free-mib", "128", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The model starts");
+        assert_eq!(output.status.code(), Some(0), "The model passes");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let bounds = &report["concurrent_bounds"];
+        assert_eq!(bounds["actor_range_inclusive"], serde_json::json!([2, 3]));
+        assert_eq!(bounds["key_range_inclusive"], serde_json::json!([2, 3]));
+        assert_eq!(bounds["default_actors"], 2);
+        assert_eq!(bounds["default_keys"], 2);
+        assert_eq!(bounds["selected"]["actors"], 3);
+    }
+
     /// A comparison row keeps the documented latency fields.
     #[test]
     fn a_comparison_row_keeps_the_documented_fields() {

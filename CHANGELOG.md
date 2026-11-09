@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the concurrent actor and key ranges.
 - Pin the Wasm candidate phases.
 - Scope the measured lane count in the benchmark guide.
 - Correct the benchmark distribution count.
