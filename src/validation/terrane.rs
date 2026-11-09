@@ -233,7 +233,12 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         if let Some(runtime) = &report.runtime
             && runtime.outcome != Outcome::Pass
         {
-            reasons.push(format!("runtime {}", runtime.outcome.label()));
+            let hint = if runtime.outcome == Outcome::Timeout {
+                ", raise --timeout-ms"
+            } else {
+                ""
+            };
+            reasons.push(format!("runtime {}{hint}", runtime.outcome.label()));
         }
         if !control_passed {
             reasons.push("no checker control rejection".to_owned());

@@ -592,7 +592,7 @@ cargo build --locked
   --out runs/validation-terrane
 ```
 
-The default `--timeout-ms 30000` stops the runtime stage with `Required evidence is absent: runtime timeout`.
+The default `--timeout-ms 30000` stops the runtime stage with `Required evidence is absent: runtime timeout, raise --timeout-ms`.
 Setup downloads the immutable archive, Nix tools, and locked Cargo dependencies.
 It retains tool roots under `.tools/terrane`. Validation uses offline Cargo builds and a new target directory per run.
 

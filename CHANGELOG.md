@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add the timeout hint to the Terrane runtime stop.
 - Warn about the short Terrane default timeout.
 - Name the comparison directory inputs.
 - Split the absent tool detail into a path case and a PATH case.
