@@ -2975,6 +2975,34 @@ mod tests {
         assert_eq!(report["failed_cases"], 0);
     }
 
+    /// A generated bundle keeps the run timeout default.
+    #[test]
+    fn a_generated_bundle_keeps_the_run_timeout_default() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The command reference reads");
+        assert!(
+            text.contains(
+                "A generated bundle keeps the `run` default `10000` in its saved configuration."
+            ),
+            "The guide names the saved timeout"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .arg("generate")
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The generate starts");
+        assert_eq!(output.status.code(), Some(0), "The generation passes");
+        let raw = std::fs::read(work.path().join("out/config.json")).expect("The config reads");
+        let config: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(config["timeout_ms"], 10000);
+    }
+
     /// A missing pipeline binary reports unavailable.
     #[test]
     fn a_missing_pipeline_binary_reports_unavailable() {

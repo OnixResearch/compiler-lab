@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the generated bundle timeout.
 - Name the pipeline error list.
 - Test the missing pipeline binary rule.
 - Reject an absent repair trace with its path.
