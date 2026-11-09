@@ -1034,6 +1034,62 @@ mod tests {
         );
     }
 
+    /// The benchmark rejects lane-scoped options.
+    #[test]
+    fn the_benchmark_rejects_lane_scoped_options() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/benchmarking.md"),
+        )
+        .expect("The benchmark guide reads");
+        assert!(
+            text.contains("A lane without C or C++ rejects `--compiler-matrix`."),
+            "The guide names the matrix rule"
+        );
+        assert!(
+            text.contains(
+                "A lane without Rust rejects `--rust-backend` and a changed `--toolchain`."
+            ),
+            "The guide names the Rust rules"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        for (args, need) in [
+            (
+                vec![
+                    "benchmark",
+                    "--lane",
+                    "clif",
+                    "--compiler-matrix",
+                    "--group",
+                    "components",
+                    "--out",
+                ],
+                "The compiler matrix needs a C or C++ lane",
+            ),
+            (
+                vec![
+                    "benchmark",
+                    "--lane",
+                    "clif",
+                    "--toolchain",
+                    "1.80.0",
+                    "--group",
+                    "components",
+                    "--out",
+                ],
+                "Rust candidates need a Rust lane",
+            ),
+        ] {
+            let mut command = std::process::Command::new(&binary);
+            command.args(&args).arg(work.path().join("out"));
+            let output = command.output().expect("The benchmark starts");
+            assert_eq!(output.status.code(), Some(2), "{args:?} is invalid");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(stderr.contains(need), "The error names the need: {stderr}");
+        }
+    }
+
     /// The CHICKEN fault control needs a CHICKEN lane.
     #[test]
     fn the_chicken_fault_control_needs_a_chicken_lane() {

@@ -929,6 +929,15 @@ pub fn run(options: Options) -> Result<bool> {
         "Cache scenarios must not repeat"
     );
     ensure!(
+        !options.compiler_matrix || options.lane.includes_c() || options.lane.includes_cpp(),
+        "The compiler matrix needs a C or C++ lane"
+    );
+    ensure!(
+        options.lane.includes_rust()
+            || (options.rust_backend.is_empty() && options.common.toolchain == "1.99.0"),
+        "Rust candidates need a Rust lane"
+    );
+    ensure!(
         options
             .rust_backend
             .iter()

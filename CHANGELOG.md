@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject lane-scoped benchmark options outside their lanes.
 - Reject the CHICKEN fault control outside its lane.
 - Test the C matrix drivers.
 - Test the C++ matrix drivers.
