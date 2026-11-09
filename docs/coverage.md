@@ -89,6 +89,9 @@ It does not accept arbitrary Rust or CLIF source.
 | `instrumentation/` | Preserved binary, mapping data, build identity, and preparation evidence |
 | `timing.json` | Complete campaign cost fields |
 
+Each trial record holds `parent`, `new_region_entries`, `retained`, and `timing`.
+
+
 Successful trials discard temporary feedback after useful replay bundles remain in `corpus/`.
 Supported failures trigger automatic [reduction](workflows.md#reduce-a-failed-case).
 The campaign still returns failure after a successful reduction.
