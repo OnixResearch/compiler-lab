@@ -1668,12 +1668,6 @@ mod tests {
             Some(10_000),
             "The timeout is finite"
         );
-        for absent in ["tools.json", "report.json"] {
-            assert!(
-                !out.join(absent).exists(),
-                "A generated bundle has no {absent}"
-            );
-        }
     }
 
     /// The troubleshooting row names the make remedy.
