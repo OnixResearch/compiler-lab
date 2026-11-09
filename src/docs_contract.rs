@@ -990,6 +990,28 @@ mod tests {
         }
     }
 
+    /// The guide and the Bend package pin one revision.
+    #[test]
+    fn the_guide_and_the_bend_package_pin_one_revision() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        let package = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("nix/bend.nix"),
+        )
+        .expect("The Bend package reads");
+        let revision = "9e8d7b7958ebb3bb72464dfb6b6b5f06949fbcad";
+        assert!(
+            text.contains(&format!("bend/blob/{revision}/guide/GUIDE.md")),
+            "The guide links the pinned revision"
+        );
+        assert!(
+            package.contains(&format!("bend/archive/{revision}.tar.gz")),
+            "The package fetches the pinned revision"
+        );
+    }
+
     /// The formal guide names the spacewasm revision in the code.
     #[test]
     fn the_formal_guide_names_the_spacewasm_revision_in_the_code() {
