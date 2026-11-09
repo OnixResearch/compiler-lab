@@ -231,7 +231,8 @@ fn file_identity(path: &Path) -> Result<FileIdentity> {
     let path = path
         .canonicalize()
         .with_context(|| format!("Resolve file {}", path.display()))?;
-    let mut file = File::open(&path)?;
+    let mut file = File::open(&path)
+        .with_context(|| format!("Cannot open the file identity input {}", path.display()))?;
     let mut hash = blake3::Hasher::new();
     let mut buffer = [0_u8; 64 * 1024];
     loop {

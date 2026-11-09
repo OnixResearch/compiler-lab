@@ -614,7 +614,8 @@ impl InputIdentity {
         configure(&mut version, project, &out.join(".build"))?;
         version.arg("-vV");
         let version_path = capture_command(&mut version, &format!("{prefix}rustc"), out, budget)?;
-        let version = fs::read_to_string(&version_path)?;
+        let version = fs::read_to_string(&version_path)
+            .with_context(|| format!("Read the rustc version output {}", version_path.display()))?;
         let host = version
             .lines()
             .find_map(|line| line.strip_prefix("host: "))
@@ -627,7 +628,13 @@ impl InputIdentity {
         configure(&mut sysroot, project, &out.join(".build"))?;
         sysroot.args(["--print", "sysroot"]);
         let sysroot_path = capture_command(&mut sysroot, &format!("{prefix}sysroot"), out, budget)?;
-        let sysroot = PathBuf::from(fs::read_to_string(sysroot_path)?.trim());
+        let sysroot = PathBuf::from(
+            fs::read_to_string(&sysroot_path)
+                .with_context(|| {
+                    format!("Read the rustc sysroot output {}", sysroot_path.display())
+                })?
+                .trim(),
+        );
         let sysroot = fs::canonicalize(sysroot)?;
         let llvm = sysroot.join("lib/rustlib").join(&host).join("bin");
         ensure!(

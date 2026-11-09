@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name three build identity input paths.
 - Name absent Kani evidence and probe target paths.
 - Name absent memory and Terrane evidence paths.
 - Name absent WASM and RISC-V proof evidence paths.
