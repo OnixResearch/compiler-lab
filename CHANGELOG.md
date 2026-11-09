@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the retained case when it does not decode.
 - Document the output-inside-bundle rule.
 - Name the file when a translation case does not decode.
 - Test the validation command table.

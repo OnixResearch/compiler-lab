@@ -281,8 +281,11 @@ fn evaluate(session: &mut Session, options: &Options, report: &mut Value) -> Res
     let retained = json!({"schema": 1, "profile": case_profile(&case), "assembly_sha256": digest(&assembly),
         "semantic_identity": semantic_id, "case_sha256": digest(&serde_json::to_vec(&case)?)});
     if let Some(root) = &options.replay {
-        let previous: Value =
-            serde_json::from_slice(&read_limited(&root.join("retained.json"), 1024 * 1024)?)?;
+        let retained_path = root.join("retained.json");
+        let previous: Value = serde_json::from_slice(&read_limited(&retained_path, 1024 * 1024)?)
+            .with_context(|| {
+            format!("Decode the retained case at {}", retained_path.display())
+        })?;
         for key in [
             "schema",
             "profile",
