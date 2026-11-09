@@ -1034,6 +1034,44 @@ mod tests {
         );
     }
 
+    /// The dataset budgets keep their documented bounds.
+    #[test]
+    fn the_dataset_budgets_keep_their_documented_bounds() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        assert!(
+            text.contains("`--attempt-budget N` defaults to 1 and accepts `1` through `1000`."),
+            "The reference names the attempt bound"
+        );
+        assert!(
+            text.contains(
+                "`--feedback-budget N` defaults to 0 and accepts `0` through `4294967295`."
+            ),
+            "The reference names the feedback bound"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["dataset", "--out"])
+            .arg(work.path().join("out"))
+            .args(["--case", "/absent/case.json", "--attempt-budget", "0"])
+            .output()
+            .expect("The export starts");
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "The attempt count is invalid"
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("is not in 1..=1000"),
+            "The error names the attempt bound"
+        );
+    }
+
     /// The candidate options keep their documented bounds.
     #[test]
     fn the_candidate_options_keep_their_documented_bounds() {
