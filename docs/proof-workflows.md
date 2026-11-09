@@ -74,6 +74,7 @@ Provide compatible tools and a glue header.
 `pipeline.json` records observations.
 Evidence includes Charon, Eurydice, rustc, and generated C hashes.
 Missing binaries produce `unavailable` with exit 1, without substitute tools.
+The report keeps each missing binary in `errors`.
 Probes use wrapping arithmetic, branches, and bounded loops and cannot panic.
 Eurydice makes no guarantee for programs that panic.
 Concrete agreement is not a translation-correctness proof.

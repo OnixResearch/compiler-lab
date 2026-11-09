@@ -3002,6 +3002,10 @@ mod tests {
         let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
         let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
         assert_eq!(report["outcome"], "unavailable");
+        assert!(
+            text.contains("The report keeps each missing binary in `errors`."),
+            "The guide names the error list"
+        );
         let errors = report["errors"].as_array().expect("The errors exist");
         assert!(
             errors.iter().any(|error| error.as_str().is_some_and(

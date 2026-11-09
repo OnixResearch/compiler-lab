@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the pipeline error list.
 - Test the missing pipeline binary rule.
 - Reject an absent repair trace with its path.
 - Reject an absent lifecycle trace with its path.
