@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the missing PATH tool remedy.
 - Test a directory tool path.
 - Name a tool path that is not a regular file.
 - Test the failed version probe entry.

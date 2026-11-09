@@ -918,6 +918,37 @@ mod tests {
         );
     }
 
+    /// A missing PATH tool names the remedy.
+    #[test]
+    fn a_missing_path_tool_names_the_remedy() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "tools", "--out"])
+            .arg(work.path().join("out"))
+            .env("PATH", "/usr/bin:/bin")
+            .output()
+            .expect("The probe runs");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let charon = report["tools"]
+            .as_array()
+            .expect("The tools list exists")
+            .iter()
+            .find(|tool| tool["name"] == "charon")
+            .expect("The Charon entry exists");
+        assert_eq!(charon["requested"], "PATH:charon", "The search names PATH");
+        if charon["available"] == true {
+            return;
+        }
+        let error = charon["error"].as_str().expect("The entry keeps an error");
+        assert!(
+            error.contains("is not on PATH and needs an explicit path"),
+            "The error names the remedy: {error}"
+        );
+    }
+
     /// A directory names a tool path that is not a regular file.
     #[test]
     fn a_directory_is_not_a_regular_tool_file() {
