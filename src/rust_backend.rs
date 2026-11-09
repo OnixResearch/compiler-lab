@@ -876,7 +876,11 @@ fn preserve_target_executables(target: &Path) -> Result<()> {
         for binary in ["compiler-lab", "compiler-lab-case"] {
             let executable = debug.join(format!("{binary}{}", std::env::consts::EXE_SUFFIX));
             match fs::symlink_metadata(&executable) {
-                Ok(metadata) => ensure!(metadata.is_file(), "The executable is not a regular file"),
+                Ok(metadata) => ensure!(
+                    metadata.is_file(),
+                    "The executable is not a regular file: {}",
+                    executable.display()
+                ),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
                 Err(error) => return Err(error).context("Inspect retained executable"),
             }

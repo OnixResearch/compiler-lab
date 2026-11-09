@@ -466,7 +466,11 @@ fn file_state(path: &Path) -> Result<Option<FileState>> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.into()),
     };
-    ensure!(metadata.is_file(), "The probe target is not a regular file");
+    ensure!(
+        metadata.is_file(),
+        "The probe target is not a regular file: {}",
+        path.display()
+    );
     let bytes = fs::read(path)?;
     #[cfg(unix)]
     let (mode, uid, gid) = (metadata.mode() & 0o7777, metadata.uid(), metadata.gid());
