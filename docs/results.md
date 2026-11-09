@@ -88,6 +88,7 @@ A missing value vector can reflect a build, execution, availability, or evidence
 Do not treat a missing vector as numeric agreement.
 
 Bend, Rocq, and F* checks and extraction have separate `verify` and `extract` observations.
+Those observations carry those phase names.
 Successful frontend observations have no numeric vector.
 A passing case must also contain runtime results that match the model.
 Frontend success alone cannot make a case pass.

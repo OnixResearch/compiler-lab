@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the frontend observation phases.
 - Name the lanes affected by the Darwin shim symptom.
 - Test the Prolog lane tools.
 - Align the bare run configuration default with the run default.
