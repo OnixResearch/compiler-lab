@@ -173,12 +173,14 @@ fn probe_checkout(name: &str, explicit: Option<&Path>) -> ToolReport {
         },
         Some(_) => ToolReport {
             name: name.to_owned(),
-            requested,
             resolved: None,
             available: false,
             version: None,
             blake3: None,
-            error: Some(format!("The {name} checkout is not a directory")),
+            error: Some(format!(
+                "The {name} checkout is not a directory at {requested}"
+            )),
+            requested,
         },
         None => ToolReport {
             name: name.to_owned(),

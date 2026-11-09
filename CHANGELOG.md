@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the bad checkout path in the tools report.
 - Name Aeneas in the probed tool list and test the set.
 - Test the existing output directory remedy.
 - Name an output directory that already exists.

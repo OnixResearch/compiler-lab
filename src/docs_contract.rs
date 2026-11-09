@@ -918,6 +918,36 @@ mod tests {
         );
     }
 
+    /// A bad checkout names its path.
+    #[test]
+    fn a_bad_checkout_names_its_path() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let absent = work.path().join("absent");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "tools", "--vermilion"])
+            .arg(&absent)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The probe runs");
+        assert_eq!(output.status.code(), Some(1), "It is not a pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let entry = report["tools"]
+            .as_array()
+            .expect("The tools list exists")
+            .iter()
+            .find(|tool| tool["name"] == "vermilion")
+            .expect("The Vermilion entry exists");
+        let error = entry["error"].as_str().expect("The entry keeps an error");
+        assert!(
+            error.contains(&absent.display().to_string()),
+            "The error names the path: {error}"
+        );
+    }
+
     /// An existing output directory names itself and the remedy.
     #[test]
     fn an_existing_output_directory_names_the_remedy() {
