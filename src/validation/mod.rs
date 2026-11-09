@@ -202,8 +202,19 @@ impl CommonOptions {
         {
             fs::create_dir_all(parent)?;
         }
-        fs::create_dir(&self.out)
-            .with_context(|| format!("Create a new output directory at {}", self.out.display()))?;
+        fs::create_dir(&self.out).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::AlreadyExists {
+                anyhow::Error::new(error).context(format!(
+                    "The output directory already exists at {}. Supply a new path",
+                    self.out.display()
+                ))
+            } else {
+                anyhow::Error::new(error).context(format!(
+                    "Create a new output directory at {}",
+                    self.out.display()
+                ))
+            }
+        })?;
         let root = self.out.canonicalize()?;
         let budget = StorageBudget::new(&root, limits)?;
         let mut session = Session {

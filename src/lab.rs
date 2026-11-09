@@ -626,8 +626,19 @@ pub fn reserve_directory(path: &Path) -> Result<()> {
     {
         fs::create_dir_all(parent)?;
     }
-    fs::create_dir(path)
-        .with_context(|| format!("Create a new output directory at {}", path.display()))
+    fs::create_dir(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::AlreadyExists {
+            anyhow::Error::new(error).context(format!(
+                "The output directory already exists at {}. Supply a new path",
+                path.display()
+            ))
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "Create a new output directory at {}",
+                path.display()
+            ))
+        }
+    })
 }
 
 pub fn default_output(prefix: &str) -> PathBuf {
