@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the Verilator make remedy in the guide.
 - Test the Rust observation phase and build record.
 - Match the output remedy to the command reference.
 - Generalize the tools command help text.

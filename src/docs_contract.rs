@@ -1654,6 +1654,23 @@ mod tests {
         );
     }
 
+    /// The troubleshooting row names the make remedy.
+    #[test]
+    fn the_troubleshooting_row_names_the_make_remedy() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/getting-started.md"),
+        )
+        .expect("The getting started guide reads");
+        assert!(
+            text.contains("Verilator reports `tool 'make' not found`"),
+            "The guide names the make symptom"
+        );
+        assert!(
+            text.contains("Add GNU Make to `PATH`."),
+            "The guide names the make remedy"
+        );
+    }
+
     /// The troubleshooting row names the chicken lane failure.
     #[test]
     fn the_troubleshooting_row_names_the_chicken_lane() {
