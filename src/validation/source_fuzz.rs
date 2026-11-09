@@ -372,7 +372,8 @@ fn load_manifest(path: Option<&Path>) -> Result<(Manifest, PathBuf)> {
         })?;
         ensure!(
             !metadata.file_type().is_symlink(),
-            "A manifest must not be a symbolic link"
+            "A manifest must not be a symbolic link. Replace the link at {} with the file",
+            path.display()
         );
         (
             fs::read_to_string(path).with_context(|| {

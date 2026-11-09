@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the corpus manifest link and its remedy.
 - Name the file when a corpus manifest does not decode.
 - Name the build source link in its error.
 - Name the source trial link and its remedy.
