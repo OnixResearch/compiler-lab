@@ -1299,7 +1299,7 @@ mod tests {
         assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
         let stderr = String::from_utf8_lossy(&output.stderr);
         let expected = format!(
-            "The output directory already exists at {}. Supply a new path",
+            "The output directory already exists at {}. Supply a new output path",
             out.display()
         );
         assert!(

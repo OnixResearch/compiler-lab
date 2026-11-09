@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Match the output remedy to the command reference.
 - Generalize the tools command help text.
 - Name the chicken lane in the install_name_tool row.
 - Test the datalog lane backends.
