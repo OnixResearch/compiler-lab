@@ -918,6 +918,33 @@ mod tests {
         );
     }
 
+    /// A generated bundle keeps the CLIF lane and a finite timeout.
+    #[test]
+    fn a_generated_bundle_keeps_the_clif_lane_and_timeout() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let out = work.path().join("bundle");
+        let output = std::process::Command::new(&binary)
+            .args(["generate", "--seed", "42", "--size", "24", "--out"])
+            .arg(&out)
+            .output()
+            .expect("The generation runs");
+        assert!(
+            output.status.success(),
+            "The bundle writes: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let raw = std::fs::read(out.join("config.json")).expect("The configuration reads");
+        let config: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        assert_eq!(config["lane"].as_str(), Some("clif"), "The lane is CLIF");
+        assert_eq!(
+            config["timeout_ms"].as_u64(),
+            Some(10_000),
+            "The timeout is finite"
+        );
+    }
+
     /// The benchmark guide names the help defaults.
     #[test]
     fn the_benchmark_guide_names_the_help_defaults() {

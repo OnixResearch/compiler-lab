@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the saved bundle lane and timeout.
 - Test the documented benchmark starting sizes and seeds.
 - Test the documented benchmark defaults.
 - Harden two observer test deadlines against parallel load.
