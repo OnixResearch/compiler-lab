@@ -1034,6 +1034,38 @@ mod tests {
         );
     }
 
+    /// The storage limits accept their documented bounds.
+    #[test]
+    fn the_storage_limits_accept_their_documented_bounds() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("`--max-storage-mib` accepts `1` or more."),
+            "The guide names the storage bound"
+        );
+        assert!(
+            text.contains("`--min-free-mib` accepts `0` or more."),
+            "The guide names the free-space bound"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["guided", "--cases", "1", "--size", "3"])
+            .args(["--max-storage-mib", "0", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The guided check starts");
+        assert_eq!(output.status.code(), Some(2), "The size is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("--max-storage-mib") && stderr.contains("is not in 1.."),
+            "The error names the option and its bound"
+        );
+    }
+
     /// The cache size needs a positive limit.
     #[test]
     fn the_cache_size_needs_a_positive_limit() {

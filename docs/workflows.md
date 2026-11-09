@@ -579,6 +579,9 @@ Ordinary `run`, `generate`, `replay`, and `reduce` commands do not expose these 
 | `--max-storage-mib` | 2048 MiB | Logical regular-file bytes inside the run directory |
 | `--min-free-mib` | 1024 MiB | Available space on the run filesystem |
 
+`--max-storage-mib` accepts `1` or more.
+`--min-free-mib` accepts `0` or more.
+
 Example bounded campaign:
 
 ```sh
