@@ -126,7 +126,7 @@ pub fn run(options: Options) -> Result<bool> {
     if let Some(path) = &options.case {
         ensure!(
             path.is_file(),
-            "The case JSON does not exist at {}",
+            "The case JSON is not a file at {}",
             path.display()
         );
     }

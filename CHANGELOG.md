@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Say that a directory proof case is not a file.
 - Reject a directory MIR source as not a file.
 - Name the generated Aeneas model read.
 - Name the checker derivation decode.

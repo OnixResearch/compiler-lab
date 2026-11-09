@@ -939,6 +939,30 @@ mod tests {
         );
     }
 
+    /// A directory proof case is not a file.
+    #[test]
+    fn a_directory_proof_case_is_not_a_file() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let directory = work.path().join("case");
+        std::fs::create_dir(&directory).expect("The directory opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "assembly-proof", "--case"])
+            .arg(&directory)
+            .args(["--proofs-root", "/definitely/absent"])
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("The case JSON is not a file at"),
+            "The error names the file rule: {stderr}"
+        );
+    }
+
     /// An absent MIR source is an invalid argument that names the path.
     #[test]
     fn an_absent_mir_source_is_an_invalid_argument() {

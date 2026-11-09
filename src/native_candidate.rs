@@ -176,7 +176,7 @@ pub fn run(options: Options) -> Result<bool> {
     if let Some(supplement) = &options.supplement {
         ensure!(
             supplement.is_file(),
-            "The tactic supplement does not exist at {}",
+            "The tactic supplement is not a file at {}",
             supplement.display()
         );
     }
@@ -184,7 +184,7 @@ pub fn run(options: Options) -> Result<bool> {
         if let Some(path) = path {
             ensure!(
                 path.is_file(),
-                "The candidate {label} does not exist at {}",
+                "The candidate {label} is not a file at {}",
                 path.display()
             );
         }
