@@ -5381,7 +5381,7 @@ mod tests {
             std::fs::read_to_string(root.path().join("out/report.json")).expect("The report reads");
         assert!(
             report.contains("The trace input exceeds 64 KiB"),
-            "The report names the size bound"
+            "The report names the size bound: {report}"
         );
     }
 

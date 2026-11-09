@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Show the trace report on a failed assertion.
 - Correct the absent proof exit code.
 - Reject a dataset case directory.
 - Name the Verus case file on a malformed input.
