@@ -1099,7 +1099,11 @@ fn replay(
         )
     })?;
     let record = contained_file(&root, Path::new("trial.json"))?;
-    let original: Trial = serde_json::from_slice(&fs::read(record)?)?;
+    let original: Trial = serde_json::from_slice(
+        &fs::read(&record)
+            .with_context(|| format!("Read the source trial at {}", record.display()))?,
+    )
+    .with_context(|| format!("Decode the source trial at {}", record.display()))?;
     ensure!(
         original.schema == 1 && original.source == "source.rs",
         "Unsupported source trial schema"

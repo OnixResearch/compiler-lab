@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the file when a source trial does not decode.
 - Name the retained case when it does not decode.
 - Document the output-inside-bundle rule.
 - Name the file when a translation case does not decode.
