@@ -79,6 +79,7 @@ Sequence inputs and cache traces use schema 1.
 `--internal-toolchain` runs upstream query assertions with an exact dated nightly.
 `--daemon ra-jit` and `--daemon rustd` select private persistent servers.
 Both protocols need Rust `1.99.0`.
+`--daemon-tools` selects the daemon tool directory, with `.tools/bin` by default.
 Keep daemon paths short because Unix socket paths use fixed limits.
 Reports retain cache state, executable hashes, readiness, and cache protocol traces.
 The report holds `cases`, `checker`, `assumptions`, and `concurrent_bounds`.

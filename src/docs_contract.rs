@@ -1802,6 +1802,32 @@ mod tests {
         );
     }
 
+    /// The validation guide names the daemon tool directory default.
+    #[test]
+    fn the_validation_guide_names_the_daemon_tools_default() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains(
+                "`--daemon-tools` selects the daemon tool directory, with `.tools/bin` by default."
+            ),
+            "The guide names the default"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "revisions", "--help"])
+            .output()
+            .expect("The help starts");
+        let help = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            help.contains("--daemon-tools") && help.contains("[default: .tools/bin]"),
+            "The help states the default: {help}"
+        );
+    }
+
     /// A bundle without a failure keeps an unverified record.
     #[test]
     fn a_bundle_without_a_failure_keeps_an_unverified_record() {

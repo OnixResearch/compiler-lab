@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the daemon tool directory default.
 - Document the unverified regression record.
 - Remove the lane condition from the Rocq driver row.
 - Test the failure group digest key.
