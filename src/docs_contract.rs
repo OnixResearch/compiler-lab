@@ -920,6 +920,22 @@ mod tests {
                 "The lane table names {lane}: {text:?}"
             );
         }
+        let table = text
+            .split("| Lane | Reference | Candidates |")
+            .nth(1)
+            .expect("The lane table exists");
+        let table = table.split("\n\n").next().expect("The table ends");
+        for line in table.lines().filter(|line| line.starts_with("| `")) {
+            let name = line
+                .trim_start_matches("| `")
+                .split('`')
+                .next()
+                .expect("The row names a lane");
+            assert!(
+                accepted.contains(&name),
+                "The lane table row {name} is accepted"
+            );
+        }
     }
 
     /// The campaign table matches the run help defaults.
