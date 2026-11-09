@@ -8,7 +8,7 @@ mod probe;
 mod trace;
 
 use super::{CommonOptions, Outcome, Session};
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use clap::Args;
 pub use native::{
     ActorGate as NativeActorGate, ActorRequest as NativeActorRequest, Role as NativeActorRole,
@@ -109,6 +109,13 @@ struct Report {
 }
 
 pub fn run(options: Options) -> Result<bool> {
+    for path in &options.trace {
+        ensure!(
+            path.is_file(),
+            "The cache trace is absent at {}",
+            path.display()
+        );
+    }
     let mut session = options.common.session()?;
     session.write("request.json", &options)?;
     let mut report = Report {

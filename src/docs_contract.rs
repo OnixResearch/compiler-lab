@@ -1870,6 +1870,27 @@ mod tests {
         );
     }
 
+    /// An absent cache trace is an invalid argument.
+    #[test]
+    fn an_absent_cache_trace_is_an_invalid_argument() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "cache-protocol", "--trace"])
+            .arg("/definitely/absent.json")
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("The cache trace is absent at /definitely/absent.json"),
+            "The error names the path: {stderr}"
+        );
+    }
+
     /// The source-fuzz family owns its storage options.
     #[test]
     fn the_source_fuzz_family_owns_its_storage_options() {
