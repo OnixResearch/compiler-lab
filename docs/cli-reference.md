@@ -64,12 +64,12 @@ Other commands can use the same option names with different defaults.
 | `--cpp-compiler` | `c++` | C++ compiler program name or path |
 | `--compiler-matrix` | Disabled | Add Clang, GCC, TinyCC, and Zig C drivers. The C++ lane adds Clang, GCC, and Zig drivers. A lane without C or C++ rejects the option |
 | `--zig-compiler` | `zig` | Zig 0.14 compiler program name or path |
-| `--go-compiler` | `go` | Go compiler program name or path |
+| `--go-compiler` | `go` | Go compiler program name or path. A lane without Go rejects the option |
 | `--javac` | `javac` | Java compiler program name or path |
 | `--ocaml-compiler` | `ocamlopt` | OCaml native compiler program name or path |
 | `--haskell-compiler` | `ghc` | Haskell compiler program name or path |
 | `--node` | `node` | Node.js runtime program name or path |
-| `--bend-compiler` | `bend` | Bend frontend path. Generated C uses `--c-compiler`. |
+| `--bend-compiler` | `bend` | Bend frontend path. Generated C uses `--c-compiler`. A lane without Bend rejects the option |
 | `--rocq-compiler` | `coqc` | Rocq compiler program name or path |
 | `--fstar-compiler` | `fstar.exe` | F* frontend program name or path |
 | `--lean-compiler` | `lean` | Lean frontend program name or path |

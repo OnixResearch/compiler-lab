@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject a Go compiler outside the Go lane.
 - Reject a Bend frontend path outside the Bend lane.
 - Test the Verilog lane backend names.
 - Test the Lean lane backend names.

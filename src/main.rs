@@ -469,6 +469,12 @@ fn execute(cli: Cli) -> Result<bool> {
                     || options.bend_compiler.is_empty(),
                 "--bend-compiler needs a Bend lane"
             );
+            ensure!(
+                options.lane.includes_go()
+                    || options.go_compiler == "go"
+                    || options.go_compiler.is_empty(),
+                "--go-compiler needs a Go lane"
+            );
             let (daemons, codegen_backends) = selected_backends(options.rust_backend);
             let config = lab::RunConfig {
                 schema: 1,

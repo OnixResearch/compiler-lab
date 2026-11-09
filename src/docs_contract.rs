@@ -945,6 +945,36 @@ mod tests {
         );
     }
 
+    /// A Go compiler needs a Go lane.
+    #[test]
+    fn a_go_compiler_needs_a_go_lane() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        assert!(
+            text.contains(
+                "| `--go-compiler` | `go` | Go compiler program name or path. A lane without Go rejects the option |"
+            ),
+            "The reference names the Go lane rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "clif", "--go-compiler", "/absent/go"])
+            .args(["--cases", "1", "--size", "3", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(2), "The option is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("--go-compiler needs a Go lane"),
+            "The error names the need: {stderr}"
+        );
+    }
+
     /// A Bend frontend path needs a Bend lane.
     #[test]
     fn a_bend_frontend_path_needs_a_bend_lane() {
