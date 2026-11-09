@@ -282,6 +282,7 @@ A passing trial holds no selected failure.
 A campaign also names an absent source corpus manifest in its error.
 `source-fuzz replay --bundle` compiles an exact trial artifact under its original contract.
 An absent bundle is an invalid argument, and the error names its path.
+Replay rejects symbolic links and names the link and its remedy.
 Place common options, including `--out`, before `campaign` or `replay`.
 Replay rejects changed source, failure kinds, or markers.
 It needs the same compiler, arguments, environment, and dependency content.

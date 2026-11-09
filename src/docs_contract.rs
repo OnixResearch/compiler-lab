@@ -1012,6 +1012,14 @@ mod tests {
                 && stderr.contains("trial.json with the saved file"),
             "The error names the link and the remedy: {stderr}"
         );
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("Replay rejects symbolic links and names the link and its remedy."),
+            "The guide names the link rule"
+        );
     }
 
     /// A malformed source trial names its file.
