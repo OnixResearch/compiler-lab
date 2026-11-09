@@ -1643,6 +1643,43 @@ mod tests {
         }
     }
 
+    /// A failed Clif worker names its status.
+    #[test]
+    fn a_failed_clif_worker_names_its_status() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/results.md"),
+        )
+        .expect("The results guide reads");
+        assert!(
+            text.contains(
+                "A failed Clif or Wasm worker names its last output line or its status in the note."
+            ),
+            "The guide keeps the note rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "clif", "--cases", "1", "--size", "256"])
+            .args(["--timeout-ms", "1", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert!(
+            output.status.code().is_some_and(|code| code != 0),
+            "It fails"
+        );
+        let raw = std::fs::read(work.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let observation = &report["results"][0]["observations"][0];
+        assert_eq!(observation["outcome"], "timeout");
+        let note = observation["note"].as_str().expect("The note exists");
+        assert!(
+            note.contains("status Timeout"),
+            "The note names the status: {note}"
+        );
+    }
+
     /// An unsupported reduction names its cause.
     #[test]
     fn an_unsupported_reduction_names_its_cause() {

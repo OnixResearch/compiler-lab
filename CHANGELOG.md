@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the failed worker note.
 - Test the unsupported reduction report.
 - Keep the absent bundle file check in one test.
 - Fold the duplicate timeout test into the bundle test.
