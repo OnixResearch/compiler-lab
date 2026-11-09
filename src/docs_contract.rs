@@ -939,6 +939,38 @@ mod tests {
         );
     }
 
+    /// The Haskell lane holds its two documented modes.
+    #[test]
+    fn the_haskell_lane_holds_its_two_documented_modes() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/benchmarking.md"),
+        )
+        .expect("The benchmark guide reads");
+        assert!(
+            text.contains("| Haskell | GHC O0 and O2 |"),
+            "The guide keeps the Haskell row"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "haskell", "--cases", "1", "--size", "3"])
+            .args(["--timeout-ms", "120000", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(0), "The Haskell lane passes");
+        let raw = std::fs::read(work.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let backends: Vec<&str> = report["results"][0]["observations"]
+            .as_array()
+            .expect("The observations exist")
+            .iter()
+            .filter_map(|observation| observation["backend"].as_str())
+            .collect();
+        assert_eq!(backends, ["haskell-O0", "haskell-O2"]);
+    }
+
     /// The Kotlin lane holds its two documented modes.
     #[test]
     fn the_kotlin_lane_holds_its_two_documented_modes() {
