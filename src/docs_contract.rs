@@ -1034,6 +1034,33 @@ mod tests {
         );
     }
 
+    /// The self-test case bound matches the guide.
+    #[test]
+    fn the_self_test_case_bound_matches_the_guide() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        assert!(
+            text.contains("`self-test --cases` defaults to `8` and accepts `1` through `32`."),
+            "The reference names the self-test bound"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["self-test", "--cases", "33", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The self-test starts");
+        assert_eq!(output.status.code(), Some(2), "The count is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("is not in 1..=32"),
+            "The error names the bound"
+        );
+    }
+
     /// The storage limits accept their documented bounds.
     #[test]
     fn the_storage_limits_accept_their_documented_bounds() {

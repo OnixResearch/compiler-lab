@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the self-test case bound.
 - Document the storage limit bounds.
 - Document the cache size bound.
 - Document the guided reduction bound.
