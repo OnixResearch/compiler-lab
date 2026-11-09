@@ -945,6 +945,44 @@ mod tests {
         );
     }
 
+    /// Java tool paths need a Java lane.
+    #[test]
+    fn java_tool_paths_need_a_java_lane() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        assert!(
+            text.contains(
+                "| `--javac` | `javac` | Java compiler program name or path. A lane without Java rejects the option |"
+            ),
+            "The reference names the Java compiler rule"
+        );
+        assert!(
+            text.contains(
+                "| `--java` | `java` | Java executable for Java and Kotlin/JVM execution. A lane without Java rejects the option |"
+            ),
+            "The reference names the Java runtime rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        for (flag, need) in [
+            ("--javac", "--javac needs a Java lane"),
+            ("--java", "--java needs a Java lane"),
+        ] {
+            let output = std::process::Command::new(&binary)
+                .args(["run", "--lane", "clif", flag, "/absent/tool"])
+                .args(["--cases", "1", "--size", "3", "--out"])
+                .arg(work.path().join("out"))
+                .output()
+                .expect("The run starts");
+            assert_eq!(output.status.code(), Some(2), "{flag} is invalid");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(stderr.contains(need), "The error names the need: {stderr}");
+        }
+    }
+
     /// A Go compiler needs a Go lane.
     #[test]
     fn a_go_compiler_needs_a_go_lane() {

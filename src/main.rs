@@ -475,6 +475,16 @@ fn execute(cli: Cli) -> Result<bool> {
                     || options.go_compiler.is_empty(),
                 "--go-compiler needs a Go lane"
             );
+            ensure!(
+                options.lane.includes_java()
+                    || options.javac == "javac"
+                    || options.javac.is_empty(),
+                "--javac needs a Java lane"
+            );
+            ensure!(
+                options.lane.includes_java() || options.java == "java" || options.java.is_empty(),
+                "--java needs a Java lane"
+            );
             let (daemons, codegen_backends) = selected_backends(options.rust_backend);
             let config = lab::RunConfig {
                 schema: 1,

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject Java tool paths outside the Java lane.
 - Reject a Go compiler outside the Go lane.
 - Reject a Bend frontend path outside the Bend lane.
 - Test the Verilog lane backend names.

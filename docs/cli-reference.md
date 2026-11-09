@@ -65,7 +65,7 @@ Other commands can use the same option names with different defaults.
 | `--compiler-matrix` | Disabled | Add Clang, GCC, TinyCC, and Zig C drivers. The C++ lane adds Clang, GCC, and Zig drivers. A lane without C or C++ rejects the option |
 | `--zig-compiler` | `zig` | Zig 0.14 compiler program name or path |
 | `--go-compiler` | `go` | Go compiler program name or path. A lane without Go rejects the option |
-| `--javac` | `javac` | Java compiler program name or path |
+| `--javac` | `javac` | Java compiler program name or path. A lane without Java rejects the option |
 | `--ocaml-compiler` | `ocamlopt` | OCaml native compiler program name or path |
 | `--haskell-compiler` | `ghc` | Haskell compiler program name or path |
 | `--node` | `node` | Node.js runtime program name or path |
@@ -78,7 +78,7 @@ Other commands can use the same option names with different defaults.
 | `--ocamlfind` | `ocamlfind` | Package driver for extracted OCaml and Zarith |
 | `--swift-compiler` | `swiftc` | Swift compiler program name or path |
 | `--kotlin-compiler` | `kotlinc` | Kotlin/JVM compiler program name or path |
-| `--java` | `java` | Java executable for Java and Kotlin/JVM execution |
+| `--java` | `java` | Java executable for Java and Kotlin/JVM execution. A lane without Java rejects the option |
 | `--iverilog` | `iverilog` | Icarus Verilog program path for the Verilog lane |
 | `--vvp` | `vvp` | Icarus runtime program path for the Verilog lane |
 | `--verilator` | `verilator` | Verilator program path for the Verilog lane |
