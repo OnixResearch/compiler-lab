@@ -945,6 +945,51 @@ mod tests {
         );
     }
 
+    /// Each language compiler needs its own lane.
+    #[test]
+    fn each_language_compiler_needs_its_own_lane() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/cli-reference.md"),
+        )
+        .expect("The option reference reads");
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        for (row, flag, need) in [
+            (
+                "| `--node` | `node` | Node.js runtime program name or path. A lane without JavaScript rejects the option |",
+                "--node",
+                "--node needs a JavaScript lane",
+            ),
+            (
+                "| `--swift-compiler` | `swiftc` | Swift compiler program name or path. A lane without Swift rejects the option |",
+                "--swift-compiler",
+                "--swift-compiler needs a Swift lane",
+            ),
+            (
+                "| `--kotlin-compiler` | `kotlinc` | Kotlin/JVM compiler program name or path. A lane without Kotlin rejects the option |",
+                "--kotlin-compiler",
+                "--kotlin-compiler needs a Kotlin lane",
+            ),
+            (
+                "| `--haskell-compiler` | `ghc` | Haskell compiler program name or path. A lane without Haskell rejects the option |",
+                "--haskell-compiler",
+                "--haskell-compiler needs a Haskell lane",
+            ),
+        ] {
+            assert!(text.contains(row), "The reference keeps {row}");
+            let output = std::process::Command::new(&binary)
+                .args(["run", "--lane", "clif", flag, "/absent/tool"])
+                .args(["--cases", "1", "--size", "3", "--out"])
+                .arg(work.path().join("out"))
+                .output()
+                .expect("The run starts");
+            assert_eq!(output.status.code(), Some(2), "{flag} is invalid");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(stderr.contains(need), "The error names the need: {stderr}");
+        }
+    }
+
     /// Java tool paths need a Java lane.
     #[test]
     fn java_tool_paths_need_a_java_lane() {

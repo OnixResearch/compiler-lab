@@ -67,8 +67,8 @@ Other commands can use the same option names with different defaults.
 | `--go-compiler` | `go` | Go compiler program name or path. A lane without Go rejects the option |
 | `--javac` | `javac` | Java compiler program name or path. A lane without Java rejects the option |
 | `--ocaml-compiler` | `ocamlopt` | OCaml native compiler program name or path |
-| `--haskell-compiler` | `ghc` | Haskell compiler program name or path |
-| `--node` | `node` | Node.js runtime program name or path |
+| `--haskell-compiler` | `ghc` | Haskell compiler program name or path. A lane without Haskell rejects the option |
+| `--node` | `node` | Node.js runtime program name or path. A lane without JavaScript rejects the option |
 | `--bend-compiler` | `bend` | Bend frontend path. Generated C uses `--c-compiler`. A lane without Bend rejects the option |
 | `--rocq-compiler` | `coqc` | Rocq compiler program name or path |
 | `--fstar-compiler` | `fstar.exe` | F* frontend program name or path |
@@ -76,8 +76,8 @@ Other commands can use the same option names with different defaults.
 | `--lake` | `lake` | Lake driver for Lean projects |
 | `--leanc` | `leanc` | Lean C compiler driver |
 | `--ocamlfind` | `ocamlfind` | Package driver for extracted OCaml and Zarith |
-| `--swift-compiler` | `swiftc` | Swift compiler program name or path |
-| `--kotlin-compiler` | `kotlinc` | Kotlin/JVM compiler program name or path |
+| `--swift-compiler` | `swiftc` | Swift compiler program name or path. A lane without Swift rejects the option |
+| `--kotlin-compiler` | `kotlinc` | Kotlin/JVM compiler program name or path. A lane without Kotlin rejects the option |
 | `--java` | `java` | Java executable for Java and Kotlin/JVM execution. A lane without Java or Kotlin rejects the option |
 | `--iverilog` | `iverilog` | Icarus Verilog program path for the Verilog lane |
 | `--vvp` | `vvp` | Icarus runtime program path for the Verilog lane |

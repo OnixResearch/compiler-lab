@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject each language compiler outside its lane.
 - Let the Kotlin lane select its Java runtime.
 - Reject Java tool paths outside the Java lane.
 - Reject a Go compiler outside the Go lane.

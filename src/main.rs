@@ -488,6 +488,30 @@ fn execute(cli: Cli) -> Result<bool> {
                     || options.java.is_empty(),
                 "--java needs a Java or Kotlin lane"
             );
+            ensure!(
+                options.lane.includes_javascript()
+                    || options.node == "node"
+                    || options.node.is_empty(),
+                "--node needs a JavaScript lane"
+            );
+            ensure!(
+                options.lane.includes_swift()
+                    || options.swift_compiler == "swiftc"
+                    || options.swift_compiler.is_empty(),
+                "--swift-compiler needs a Swift lane"
+            );
+            ensure!(
+                options.lane.includes_kotlin()
+                    || options.kotlin_compiler == "kotlinc"
+                    || options.kotlin_compiler.is_empty(),
+                "--kotlin-compiler needs a Kotlin lane"
+            );
+            ensure!(
+                options.lane.includes_haskell()
+                    || options.haskell_compiler == "ghc"
+                    || options.haskell_compiler.is_empty(),
+                "--haskell-compiler needs a Haskell lane"
+            );
             let (daemons, codegen_backends) = selected_backends(options.rust_backend);
             let config = lab::RunConfig {
                 schema: 1,
