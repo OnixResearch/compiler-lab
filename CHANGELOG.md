@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name absent Kani evidence and probe target paths.
 - Name absent memory and Terrane evidence paths.
 - Name absent WASM and RISC-V proof evidence paths.
 - Name the absent proof evidence path in the assembly proof lane.

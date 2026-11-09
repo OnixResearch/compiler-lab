@@ -745,16 +745,19 @@ fn harness_report(harness: &Harness, parsed: Parsed, artifacts: Vec<Artifact>) -
 }
 
 fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>> {
-    let file = fs::File::open(path)?;
+    let file = fs::File::open(path)
+        .with_context(|| format!("The Kani evidence is absent at {}", path.display()))?;
     ensure!(
         file.metadata()?.is_file() && file.metadata()?.len() <= limit,
-        "The evidence file exceeds its bound"
+        "The evidence file exceeds its bound: {}",
+        path.display()
     );
     let mut bytes = Vec::new();
     file.take(limit + 1).read_to_end(&mut bytes)?;
     ensure!(
         bytes.len() as u64 <= limit,
-        "The evidence file exceeds its bound"
+        "The evidence file exceeds its bound: {}",
+        path.display()
     );
     Ok(bytes)
 }

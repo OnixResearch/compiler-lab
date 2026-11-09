@@ -471,7 +471,8 @@ fn file_state(path: &Path) -> Result<Option<FileState>> {
         "The probe target is not a regular file: {}",
         path.display()
     );
-    let bytes = fs::read(path)?;
+    let bytes = fs::read(path)
+        .with_context(|| format!("Cannot read the probe target {}", path.display()))?;
     #[cfg(unix)]
     let (mode, uid, gid) = (metadata.mode() & 0o7777, metadata.uid(), metadata.gid());
     #[cfg(not(unix))]
