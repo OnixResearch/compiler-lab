@@ -65,6 +65,7 @@ The fixed campaign does not select future cases from feedback.
   --max-reduction-evaluations 128 --out runs/guided
 ```
 
+`--max-reduction-evaluations` accepts `1` through `10000`.
 The controller uses one instrumented binary and preserves it with the run.
 Isolated workers return numeric LLVM counters through process pipes.
 The controller combines counts before it evaluates source regions.
