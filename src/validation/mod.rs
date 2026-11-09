@@ -82,7 +82,7 @@ pub enum Checks {
     Pipeline(pipeline::Options),
     /// Capture or compare versioned MIR snapshots.
     Snapshots(snapshots::Options),
-    /// Record identities for Charon, Eurydice, and Scylla binaries.
+    /// Record identities for the external compiler and proof tools.
     Tools(tools::Options),
     /// Drive Verus and Vermilion external runners.
     Ecosystem(ecosystem::Options),

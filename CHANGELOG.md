@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Generalize the tools command help text.
 - Name the chicken lane in the install_name_tool row.
 - Test the datalog lane backends.
 - Place trial removal state in the guided results.
