@@ -1034,6 +1034,38 @@ mod tests {
         );
     }
 
+    /// The benchmark guide states its sample bounds.
+    #[test]
+    fn the_benchmark_guide_states_its_sample_bounds() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/benchmarking.md"),
+        )
+        .expect("The benchmark guide reads");
+        assert!(
+            text.contains("It accepts `1` through `1000000`."),
+            "The guide names the iteration bound"
+        );
+        assert!(
+            text.contains("`--samples` accepts `2` through `10000`."),
+            "The guide names the sample bound"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["benchmark", "--lane", "c", "--group", "components"])
+            .args(["--samples", "0", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The benchmark starts");
+        assert_eq!(output.status.code(), Some(2), "The sample count is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("is not in 2..=10000"),
+            "The error names the bound"
+        );
+    }
+
     /// The guide states the lane rejection rule.
     #[test]
     fn the_guide_states_the_lane_rejection_rule() {

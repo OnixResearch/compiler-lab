@@ -47,6 +47,8 @@ nix develop --command ./target/release/compiler-lab benchmark \
 The defaults select sizes `3,24,96`, seeds `1,17`, two warm-up samples, and ten measured samples.
 Compiler samples execute one case.
 `--iterations` controls operations per component sample. It defaults to `100`.
+It accepts `1` through `1000000`.
+`--samples` accepts `2` through `10000`.
 
 ## Select workloads
 

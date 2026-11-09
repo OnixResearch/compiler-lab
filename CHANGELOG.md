@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the benchmark sample bounds.
 - State the lane rejection rule in the option reference.
 - Link the spacewasm revision in both guides.
 - Link the Bend guide revision to its package.
