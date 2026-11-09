@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the dataset report fields.
 - Name the held-out scored input path.
 - Name the ShellCheck step in the workflow lint.
 - Document the unsupported reduction message.

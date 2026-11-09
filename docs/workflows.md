@@ -638,6 +638,7 @@ Use [benchmark baseline comparisons](benchmarking.md#compare-a-baseline) for per
 
 An absent `native-candidate` input names its path in the report detail.
 `dataset` writes `report.json` with kind `teacher_corpus` and schema 1.
+That report holds `groups`, `records`, `held_out_operation_combinations`, and `split_rule`.
 `--optimization` accepts `none`, `speed`, or `speed_and_size`. The default is `speed`.
 `dataset` writes canonical programs, teacher artifacts, public feedback inputs, private scored inputs, and deterministic structural splits.
 Semantic identities include the ordered operations and exact constants.
