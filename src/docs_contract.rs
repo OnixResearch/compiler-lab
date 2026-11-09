@@ -1122,7 +1122,7 @@ mod tests {
         let directory = work.path().join("manifest");
         std::fs::create_dir_all(&directory).expect("The directory writes");
         let output = std::process::Command::new(&binary)
-            .args(["validate", "source-fuzz", "--out"])
+            .args(["validate", "source-fuzz", "--min-free-mib", "0", "--out"])
             .arg(work.path().join("out"))
             .args(["campaign", "--trials", "1", "--manifest"])
             .arg(&directory)
@@ -1376,7 +1376,7 @@ mod tests {
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
         let work = tempfile::tempdir().expect("The work area opens");
         let output = std::process::Command::new(&binary)
-            .args(["validate", "source-fuzz", "--out"])
+            .args(["validate", "source-fuzz", "--min-free-mib", "0", "--out"])
             .arg(work.path().join("out"))
             .args(["campaign", "--trials", "1", "--max-source-bytes", "0"])
             .output()
@@ -1406,7 +1406,7 @@ mod tests {
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
         let work = tempfile::tempdir().expect("The work area opens");
         let output = std::process::Command::new(&binary)
-            .args(["validate", "source-fuzz", "--out"])
+            .args(["validate", "source-fuzz", "--min-free-mib", "0", "--out"])
             .arg(work.path().join("out"))
             .args(["campaign", "--trials", "0"])
             .output()
@@ -2765,7 +2765,7 @@ mod tests {
         std::os::unix::fs::symlink("/definitely/absent.json", bundle.join("trial.json"))
             .expect("The link writes");
         let output = std::process::Command::new(&binary)
-            .args(["validate", "source-fuzz", "--out"])
+            .args(["validate", "source-fuzz", "--min-free-mib", "0", "--out"])
             .arg(work.path().join("out"))
             .args(["replay", "--bundle"])
             .arg(&bundle)
@@ -2798,7 +2798,7 @@ mod tests {
         std::fs::create_dir(&bundle).expect("The bundle opens");
         std::fs::write(bundle.join("trial.json"), b"bad").expect("The trial writes");
         let output = std::process::Command::new(&binary)
-            .args(["validate", "source-fuzz", "--out"])
+            .args(["validate", "source-fuzz", "--min-free-mib", "0", "--out"])
             .arg(work.path().join("out"))
             .args(["replay", "--bundle"])
             .arg(&bundle)
@@ -3393,7 +3393,7 @@ mod tests {
         let work = tempfile::tempdir().expect("The work area opens");
         let absent = work.path().join("absent");
         let output = std::process::Command::new(&binary)
-            .args(["validate", "tools", "--charon"])
+            .args(["validate", "tools", "--min-free-mib", "0", "--charon"])
             .arg(&absent)
             .arg("--out")
             .arg(work.path().join("out"))
@@ -3456,7 +3456,7 @@ mod tests {
         let work = tempfile::tempdir().expect("The work area opens");
         let absent = work.path().join("absent.json");
         let output = std::process::Command::new(&binary)
-            .args(["validate", "source-fuzz", "--out"])
+            .args(["validate", "source-fuzz", "--min-free-mib", "0", "--out"])
             .arg(work.path().join("out"))
             .args(["campaign", "--manifest"])
             .arg(&absent)
@@ -3485,7 +3485,7 @@ mod tests {
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
         let work = tempfile::tempdir().expect("The work area opens");
         let output = std::process::Command::new(&binary)
-            .args(["validate", "ecosystem", "--out"])
+            .args(["validate", "ecosystem", "--min-free-mib", "0", "--out"])
             .arg(work.path().join("out"))
             .args(["verdicts", "--vermilion-root", "/definitely/absent"])
             .output()
@@ -3733,7 +3733,7 @@ mod tests {
         let record = bundle.join("failure.json");
         std::fs::write(&record, b"not json").expect("The record writes");
         let output = std::process::Command::new(&binary)
-            .args(["validate", "regression", "--bundle"])
+            .args(["validate", "regression", "--min-free-mib", "0", "--bundle"])
             .arg(&bundle)
             .arg("--out")
             .arg(work.path().join("out"))
@@ -4448,7 +4448,7 @@ mod tests {
             .expect("The run starts");
         assert!(run.status.code().is_some_and(|code| code != 0), "It fails");
         let regression = std::process::Command::new(&binary)
-            .args(["validate", "regression", "--bundle"])
+            .args(["validate", "regression", "--min-free-mib", "0", "--bundle"])
             .arg(work.path().join("run/failures/case-000000-seed-1"))
             .arg("--out")
             .arg(work.path().join("out"))

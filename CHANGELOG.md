@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Free the validation tests from low disk space.
 - Free the oversized trace test from disk pressure.
 - Name the supplied proof file on a malformed input.
 - Name the dataset case file on a malformed input.
