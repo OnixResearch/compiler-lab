@@ -394,11 +394,14 @@ fn open_input(path: &Path) -> Result<fs::File> {
             continue;
         };
         let name = std::ffi::CString::new(name.as_bytes())?;
-        let mut flags = libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC;
+        let mut flags = libc::O_RDONLY | libc::O_NONBLOCK | libc::O_CLOEXEC;
         if components.peek().is_some() {
             flags |= libc::O_DIRECTORY;
+        } else {
+            // Only the named file itself must be a regular file. A symlinked ancestor is common, for example `/tmp` on macOS.
+            flags |= libc::O_NOFOLLOW;
         }
-        // Each descriptor anchors the next component. Symbolic links cannot escape the source path.
+        // Each descriptor anchors the next component. The named file cannot be a symbolic link.
         let descriptor = unsafe { libc::openat(directory.as_raw_fd(), name.as_ptr(), flags) };
         if descriptor < 0 {
             return Err(std::io::Error::last_os_error().into());
@@ -1114,6 +1117,21 @@ fn semantic_outcome(executions: &[Execution], expected: Option<&str>) -> (Outcom
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlinked_ancestor_still_opens_the_named_file() {
+        let work = tempfile::tempdir().unwrap();
+        let record = work.path().join("record.json");
+        fs::write(&record, b"{}").unwrap();
+        assert!(input_file(&record).is_ok(), "The named file opens");
+        let link = work.path().join("link.json");
+        std::os::unix::fs::symlink(&record, &link).unwrap();
+        assert!(
+            input_file(&link).is_err(),
+            "A symbolic link is not an input"
+        );
+    }
 
     fn process(status: ProcessStatus, code: Option<i32>, stderr: &str) -> ProcessOutput {
         ProcessOutput {

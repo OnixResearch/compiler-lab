@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Allow a symbolic link directory in an input path.
 - Correct the absent candidate input rule and test it.
 - Cover native-candidate in the storage option split test.
 - Name the free value in the storage troubleshooting row.
