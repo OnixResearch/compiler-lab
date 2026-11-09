@@ -257,7 +257,7 @@ pub fn run(options: Options) -> Result<bool> {
     if let Some(source) = &options.source {
         ensure!(
             source.is_file(),
-            "The MIR source does not exist at {}",
+            "The MIR source is not a file at {}",
             source.display()
         );
     }

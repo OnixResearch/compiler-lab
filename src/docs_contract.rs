@@ -959,6 +959,33 @@ mod tests {
             stderr.contains(&absent.display().to_string()),
             "The message names the path: {stderr}"
         );
+        assert!(
+            stderr.contains("is not a file at"),
+            "The message names the file rule: {stderr}"
+        );
+        let directory = work.path().join("source");
+        std::fs::create_dir(&directory).expect("The directory opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "mir", "--source"])
+            .arg(&directory)
+            .arg("--out")
+            .arg(work.path().join("other"))
+            .output()
+            .expect("The MIR check runs");
+        assert_eq!(output.status.code(), Some(2), "A directory is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("is not a file at"),
+            "A directory does not pass for a file: {stderr}"
+        );
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("A directory is not a file."),
+            "The guide names the file rule"
+        );
     }
 
     /// A missing PATH tool names the remedy.
