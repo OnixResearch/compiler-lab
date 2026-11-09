@@ -1081,9 +1081,19 @@ impl BuildCache {
             .directory
             .clone()
             .unwrap_or_else(|| project.join(".devenv/state/coverage-cache"));
-        fs::create_dir_all(&directory)?;
+        fs::create_dir_all(&directory).with_context(|| {
+            format!(
+                "Create the instrumented build cache at {}",
+                directory.display()
+            )
+        })?;
         plain_directory(&directory)?;
-        let directory = fs::canonicalize(directory).context("Resolve instrumented build cache")?;
+        let directory = fs::canonicalize(&directory).with_context(|| {
+            format!(
+                "Resolve the instrumented build cache at {}",
+                directory.display()
+            )
+        })?;
         let _global = Lock::acquire(&directory.join("global.lock"))?;
         let marker = directory.join("compiler-lab-cache-owner");
         if !marker.try_exists()? {

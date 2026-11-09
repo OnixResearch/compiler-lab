@@ -1654,6 +1654,35 @@ mod tests {
         );
     }
 
+    /// A failed cache setup names the cache path.
+    #[test]
+    fn a_failed_cache_setup_names_the_path() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let file = work.path().join("not-a-directory");
+        std::fs::write(&file, b"x").expect("The file writes");
+        let cache = file.join("cache");
+        let output = std::process::Command::new(&binary)
+            .args(["guided", "--cases", "1", "--size", "3"])
+            .args(["--min-free-mib", "64", "--build-cache"])
+            .arg(&cache)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The guided check starts");
+        assert_eq!(output.status.code(), Some(1), "It is not a pass");
+        let raw = std::fs::read(work.path().join("out/guided.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let reason = report["stop_reason"]
+            .as_str()
+            .expect("The stop names a reason");
+        assert!(
+            reason.contains(&cache.display().to_string()),
+            "The reason names the path: {reason}"
+        );
+    }
+
     /// The guided command owns the cache options.
     #[test]
     fn the_guided_command_owns_the_cache_options() {

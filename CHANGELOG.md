@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the cache path when its setup fails.
 - Test the documented cache size bound.
 - Test the guided cache option split.
 - Test the checker table case counts.
