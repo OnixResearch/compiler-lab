@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the free and minimum free bytes in a storage stop.
 - Test the absent replay bundle invalid argument.
 - Name the replay tools file in the workflow guide.
 - Qualify lane outputs in the bundle table and test its files.
