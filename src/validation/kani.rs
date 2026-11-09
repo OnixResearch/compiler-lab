@@ -444,7 +444,8 @@ fn prepare(
             .with_context(|| format!("The Kani release archive is absent at {}", path.display()))?;
         ensure!(
             metadata.is_file(),
-            "The Kani release archive is not a regular file"
+            "The Kani release archive is not a regular file: {}",
+            path.display()
         );
     }
     let driver = tools::locate(options.kani.as_deref(), "kani")?.canonicalize()?;

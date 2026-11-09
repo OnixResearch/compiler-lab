@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name non-regular input paths in three checks.
 - Name a non-regular revision sequence path.
 - Give Rust test builds a load-tolerant default process timeout.
 - Test the build-system adapter set.

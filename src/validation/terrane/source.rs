@@ -42,7 +42,8 @@ impl Snapshot {
         let archive = fs::File::open(&setup.source_archive)?;
         ensure!(
             archive.metadata()?.is_file(),
-            "The source archive is not a regular file"
+            "The source archive is not a regular file: {}",
+            setup.source_archive.display()
         );
         ensure!(
             archive.metadata()?.len() <= ARCHIVE_LIMIT,

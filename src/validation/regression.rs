@@ -646,7 +646,8 @@ fn source_predicate(session: &Session, options: &Options) -> Result<Predicate> {
     })?;
     ensure!(
         metadata.is_file() && !metadata.file_type().is_symlink(),
-        "The source is not a regular file"
+        "The source is not a regular file: {}",
+        source.display()
     );
     let destination = session.root.join("regression.rs");
     let original = session.root.join("original");
