@@ -711,7 +711,7 @@ Emulator and runtime evidence do not establish native hardware behavior.
 
 Capture runs need an installed dated nightly.
 The stable default cannot pass `-Z` flags, and the command then reports `unverified`.
-The detail keeps the compiler message.
+The `error` field keeps the compiler message.
 
 ```sh
 ./target/debug/compiler-lab validate snapshots \
