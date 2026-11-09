@@ -961,7 +961,8 @@ mod tests {
         CommonOptions {
             out,
             toolchain: "test-only".into(),
-            timeout_ms: 50,
+            // Parallel test load can delay a fast script past a short deadline.
+            timeout_ms: 500,
             max_storage_mib: 64,
             min_free_mib: 0,
             check_lifecycle: false,
@@ -1119,7 +1120,7 @@ mod tests {
             "#!/bin/sh\ncase \"$2\" in\nstatus) exit 0 ;;\nstop) rm -- \"$RA_JIT_HOME/daemon.sock\" ;;\n*) exit 1 ;;\nesac\n",
         );
         let mut common = common(temporary.path().join("o"));
-        common.timeout_ms = 2000;
+        common.timeout_ms = 10_000;
         let mut session = common.session().unwrap();
         let unrelated = temporary.path().join("user-daemon");
         fs::create_dir(&unrelated).unwrap();

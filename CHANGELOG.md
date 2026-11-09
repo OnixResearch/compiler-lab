@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Harden two observer test deadlines against parallel load.
 - Test the absent MIR source invalid argument.
 - Name a native cache-protocol actor that cannot start.
 - Name the remedy for a command that cannot start.
