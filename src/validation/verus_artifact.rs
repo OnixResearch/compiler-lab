@@ -88,7 +88,8 @@ pub fn run(options: Options) -> Result<bool> {
 
 fn capture(session: &mut Session, options: &Options) -> Result<Value> {
     let case: Case = match &options.case {
-        Some(path) => serde_json::from_slice(&limited_read(path, 1024 * 1024)?)?,
+        Some(path) => serde_json::from_slice(&limited_read(path, 1024 * 1024)?)
+            .with_context(|| format!("Decode the Verus case at {}", path.display()))?,
         None => serde_json::from_str(include_str!("verus_artifact/xor.json"))?,
     };
     case.validate()?;

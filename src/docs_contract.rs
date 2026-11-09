@@ -1034,6 +1034,46 @@ mod tests {
         );
     }
 
+    /// A malformed Verus case names its file.
+    #[test]
+    fn a_malformed_verus_case_names_its_file() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/formal-verification.md"),
+        )
+        .expect("The formal guide reads");
+        assert!(
+            text.contains("A malformed `--case` file records an error that names the file."),
+            "The guide names the decode rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let case = work.path().join("case.json");
+        std::fs::write(&case, b"x").expect("The file writes");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "verus-artifact", "--min-free-mib", "0"])
+            .args(["--proofs-root", ".tools/assembly-proof-checker"])
+            .args(["--verus-root", "/definitely/absent"])
+            .arg("--case")
+            .arg(&case)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "The report records a failure"
+        );
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let detail = report["detail"].as_str().expect("The detail exists");
+        assert!(
+            detail.contains("Decode the Verus case at") && detail.contains("case.json"),
+            "The error names the file: {detail}"
+        );
+    }
+
     /// A malformed supplied proof names its file.
     #[test]
     fn a_malformed_supplied_proof_names_its_file() {
