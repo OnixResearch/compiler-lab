@@ -210,6 +210,7 @@ A passing trial reports `The source trial has no selected failure`.
 
 `--control` identifies intentional faults or diagnostic-panic controls.
 Standalone `--source` needs `--failure-kind` and an exact `--diagnostic` marker.
+An absent source file is an invalid argument with exit `2`. The error names its path.
 The command writes `failure.json` only after reproduction of the selected predicate.
 `--latest-nightly` checks the installed nightly without an update.
 `--bisect`, `--bisect-start`, and `--bisect-end` bound an external compiler search.

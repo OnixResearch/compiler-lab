@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the absent standalone regression source path.
 - Report an absent verus-artifact root as unavailable.
 - Take the build-system report outcome from its adapters.
 - Name the first failing RISC-V artifact in the report detail.

@@ -295,7 +295,12 @@ fn evaluate(
     let compiler = Toolchain::resolve(session, toolchain)?;
     let work = session.root.join(label);
     fs::create_dir(&work)?;
-    let source = fs::canonicalize(&predicate.source)?;
+    let source = fs::canonicalize(&predicate.source).with_context(|| {
+        format!(
+            "The regression source is absent at {}",
+            predicate.source.display()
+        )
+    })?;
     let executable = work.join("regression");
     let mut command = compiler.rustc_command();
     if let Some(exact) = &predicate.exact {
@@ -426,7 +431,8 @@ fn evaluate(
 }
 
 fn copy_tree(session: &Session, source: &Path, destination: &Path) -> Result<()> {
-    let metadata = fs::symlink_metadata(source)?;
+    let metadata = fs::symlink_metadata(source)
+        .with_context(|| format!("The copied source is absent at {}", source.display()))?;
     ensure!(
         !metadata.file_type().is_symlink(),
         "Source evidence contains a symbolic link"
@@ -632,7 +638,12 @@ fn source_predicate(session: &Session, options: &Options) -> Result<Predicate> {
         .source
         .as_ref()
         .context("Specify --bundle or --source")?;
-    let metadata = fs::symlink_metadata(source)?;
+    let metadata = fs::symlink_metadata(source).with_context(|| {
+        format!(
+            "The standalone regression source is absent at {}",
+            source.display()
+        )
+    })?;
     ensure!(
         metadata.is_file() && !metadata.file_type().is_symlink(),
         "The source is not a regular file"
