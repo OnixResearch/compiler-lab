@@ -896,6 +896,32 @@ mod tests {
         );
     }
 
+    /// A failed MIR report names the absent flag probe.
+    #[test]
+    fn a_failed_mir_report_names_the_flag_probe() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let out = work.path().join("out");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "mir", "--out"])
+            .arg(&out)
+            .output()
+            .expect("The MIR check runs");
+        if output.status.success() {
+            return;
+        }
+        let raw = std::fs::read(out.join("report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("The report decodes");
+        let detail = report["detail"]
+            .as_str()
+            .expect("The report names a detail");
+        assert!(
+            detail.contains("flag probe"),
+            "The detail names the flag probe: {detail}"
+        );
+    }
+
     /// The workflow guide names the generated input count.
     #[test]
     fn the_default_case_holds_the_documented_input_pairs() {

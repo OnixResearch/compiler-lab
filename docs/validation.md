@@ -147,6 +147,7 @@ An absent `--source` file is an invalid argument, and the lane exits `2`.
 `--backend` affects executable comparisons only.
 MIR emission and validation always use the rustc frontend.
 `--compare-executables` executes optimized and unoptimized binaries.
+A failed report carries `detail` when the compiler lacks the flag probe.
 
 `--debug-toolchain` repeats checks with a linked debug-assertion compiler.
 It also needs a build record through `--debug-provenance`.

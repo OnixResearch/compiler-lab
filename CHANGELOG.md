@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the absent flag probe in a failed MIR report.
 - Test the documented input pair count.
 - Test the outcome mapping for an absent wrapped input.
 - Check the lane table rows against the accepted lanes.

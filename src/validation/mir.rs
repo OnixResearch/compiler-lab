@@ -238,6 +238,8 @@ struct Report<'a> {
     semantic_comparisons_requested: bool,
     semantic_scope: &'static str,
     passed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
 }
 
 pub fn run(options: Options) -> Result<bool> {
@@ -308,6 +310,15 @@ pub fn run(options: Options) -> Result<bool> {
         && configurations
             .iter()
             .all(|configuration| configuration.passed);
+    let unsupported = configurations
+        .iter()
+        .flat_map(|configuration| &configuration.mir_checks)
+        .filter(|check| check.kind == CheckKind::Validate)
+        .filter(|check| check.observation.outcome == Outcome::Unsupported)
+        .count();
+    let detail = (!passed && unsupported > 0).then(|| {
+        format!("The selected compiler did not pass the flag probe for {unsupported} MIR checks")
+    });
     let report = Report {
         schema: 1,
         module: "mir",
@@ -318,6 +329,7 @@ pub fn run(options: Options) -> Result<bool> {
         semantic_comparisons_requested: options.compare_executables,
         semantic_scope: "MIR success does not prove executable equivalence. Executable comparisons cover only these runs.",
         passed,
+        detail,
     };
     session.finish(&report, passed)
 }
