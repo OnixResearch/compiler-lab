@@ -1654,6 +1654,39 @@ mod tests {
         );
     }
 
+    /// The checker table keeps the real case counts.
+    #[test]
+    fn the_checker_table_keeps_the_case_counts() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("`validate repair-protocol`, 36 cases"),
+            "The guide keeps the repair count"
+        );
+        assert!(
+            text.contains("`validate cache-protocol`, 10 cases"),
+            "The guide keeps the cache count"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        for (check, expected) in [("repair-protocol", 36), ("cache-protocol", 10)] {
+            let out = work.path().join(check);
+            let status = std::process::Command::new(&binary)
+                .args(["validate", check, "--min-free-mib", "64", "--out"])
+                .arg(&out)
+                .status()
+                .expect("The check runs");
+            assert!(status.success(), "The {check} check passes");
+            let raw = std::fs::read(out.join("report.json")).expect("The report reads");
+            let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+            let cases = report["cases"].as_array().expect("The cases exist").len();
+            assert_eq!(cases, expected, "The {check} holds {expected} cases");
+        }
+    }
+
     /// The both lane selects Rust and CLIF candidates.
     #[test]
     fn the_both_lane_selects_rust_and_clif() {

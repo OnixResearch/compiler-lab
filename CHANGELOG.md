@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the checker table case counts.
 - Test the both lane candidates.
 - Explain an unused compiler option in the guide.
 - Hold a load-tolerant timeout in three lane tests.
