@@ -207,7 +207,7 @@ Use a failure bundle from your own campaign:
 
 An absent bundle is an invalid argument, and the error names its path.
 The trial must hold a selected failure.
-A passing trial reports `The source trial has no selected failure`.
+A passing trial reports `The source trial has no selected failure` in its `original.error` field.
 
 `--control` identifies intentional faults or diagnostic-panic controls.
 Standalone `--source` needs `--failure-kind` and an exact `--diagnostic` marker.

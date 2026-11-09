@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the passing trial field.
 - Remove a duplicated supplement sentence.
 - Name the generated bundle files.
 - Complete the replay bundle file table.
