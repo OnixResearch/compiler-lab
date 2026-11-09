@@ -945,6 +945,48 @@ mod tests {
         );
     }
 
+    /// The Rocq lane holds its four documented backends.
+    #[test]
+    fn the_rocq_lane_holds_its_four_documented_backends() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains(
+                "The backends are `rocq-check`, `rocq-extract-ocaml`, `rocq-native-ocaml-classic`, and `rocq-native-ocaml-O3`."
+            ),
+            "The guide names the Rocq backends"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "rocq", "--cases", "1", "--size", "3"])
+            .args(["--timeout-ms", "300000", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(0), "The Rocq lane passes");
+        let raw = std::fs::read(work.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let backends: Vec<&str> = report["results"][0]["observations"]
+            .as_array()
+            .expect("The observations exist")
+            .iter()
+            .filter_map(|observation| observation["backend"].as_str())
+            .collect();
+        assert_eq!(
+            backends,
+            [
+                "rocq-check",
+                "rocq-extract-ocaml",
+                "rocq-native-ocaml-classic",
+                "rocq-native-ocaml-O3"
+            ]
+        );
+    }
+
     /// The F* lane holds its four documented backends.
     #[test]
     fn the_fstar_lane_holds_its_four_documented_backends() {

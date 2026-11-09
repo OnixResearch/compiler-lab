@@ -130,6 +130,7 @@ The lane checks `case.v`, extracts `CaseRocq.ml`, and compares native OCaml outp
 `--rocq-compiler`, `--ocaml-compiler`, and `--ocamlfind` select the tools.
 The supported shell supplies Rocq, Stdlib, OCaml, and Zarith.
 Reports separate source checks, extraction, and native execution.
+The backends are `rocq-check`, `rocq-extract-ocaml`, `rocq-native-ocaml-classic`, and `rocq-native-ocaml-O3`.
 Bundles retain the source, extraction command, generated OCaml, and native driver.
 Rocq acceptance does not prove that the extracted or compiled program is correct.
 

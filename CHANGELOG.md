@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the Rocq lane backends in the guide.
 - Name the F* lane backends in the guide.
 - Name the Bend lane backends in the guide.
 - Test the JavaScript execution lane.
