@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Guard the absent revision sequence rule.
 - Name the regression predicate on a malformed input.
 - Name the revision sequence on a malformed input.
 - Name a repair trace that is not a file.

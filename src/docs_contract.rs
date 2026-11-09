@@ -1107,6 +1107,28 @@ mod tests {
             error.contains("Decode the revision sequence at") && error.contains("sequence.json"),
             "The error names the file: {error}"
         );
+        assert!(
+            text.contains("An absent revision sequence names its path in the report."),
+            "The guide names the absent rule"
+        );
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "revisions", "--min-free-mib", "0", "--sequence"])
+            .args(["/definitely/absent.json", "--out"])
+            .arg(work.path().join("absent"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "The report records a failure"
+        );
+        let raw = std::fs::read(work.path().join("absent/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let error = report["error"].as_str().expect("The error exists");
+        assert!(
+            error.contains("The revision sequence is absent at /definitely/absent.json"),
+            "The error names the absent path: {error}"
+        );
     }
 
     /// A repair trace directory is not a file.
