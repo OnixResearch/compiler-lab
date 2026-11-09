@@ -990,6 +990,20 @@ mod tests {
         }
     }
 
+    /// The formal guide names the spacewasm revision in the code.
+    #[test]
+    fn the_formal_guide_names_the_spacewasm_revision_in_the_code() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/formal-verification.md"),
+        )
+        .expect("The formal guide reads");
+        let revision = compiler_lab::wasm::SPACEWASM_REVISION;
+        assert!(
+            text.contains(&format!("spacewasm is pinned at `{revision}`")),
+            "The guide names the code revision"
+        );
+    }
+
     /// A Rust toolchain needs a Rust lane.
     #[test]
     fn a_rust_toolchain_needs_a_rust_lane() {
