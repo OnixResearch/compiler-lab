@@ -918,6 +918,44 @@ mod tests {
         );
     }
 
+    /// The benchmark guide names the help defaults.
+    #[test]
+    fn the_benchmark_guide_names_the_help_defaults() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/benchmarking.md"),
+        )
+        .expect("The benchmarking guide reads");
+        assert!(
+            text.contains("two warm-up samples, and ten measured samples"),
+            "The guide names the counts"
+        );
+        assert!(
+            text.contains("It defaults to `100`."),
+            "The guide names the iteration count"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let output = std::process::Command::new(&binary)
+            .args(["benchmark", "--help"])
+            .output()
+            .expect("The help starts");
+        let help = String::from_utf8_lossy(&output.stdout);
+        for (option, default) in [
+            ("--warmup <WARMUP>", "[default: 2]"),
+            ("--samples <SAMPLES>", "[default: 10]"),
+            ("--iterations <ITERATIONS>", "[default: 100]"),
+        ] {
+            let start = help
+                .find(option)
+                .unwrap_or_else(|| panic!("{option} exists"));
+            let window = &help[start..(start + 140).min(help.len())];
+            assert!(
+                window.contains(default),
+                "{option} keeps {default}: {window}"
+            );
+        }
+    }
+
     /// The comparison names the documented workload statuses.
     #[test]
     fn the_comparison_names_the_documented_statuses() {
