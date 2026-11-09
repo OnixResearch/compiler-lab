@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fold the duplicate timeout test into the bundle test.
 - Test the generated bundle timeout.
 - Name the pipeline error list.
 - Test the missing pipeline binary rule.
