@@ -445,6 +445,7 @@ This example needs both named Rust toolchains and both [daemon installations](wo
 
 Stateright checks publication and reuse eligibility.
 An absent `--trace` file is an invalid argument, and the error names its path.
+The same rule holds for the lifecycle trace import.
 The cache protocol report holds `cases`, `checker`, `assumptions`, and `concurrent_bounds`.
 Compilers and daemons retain cache operations.
 Each decision model has two request slots.

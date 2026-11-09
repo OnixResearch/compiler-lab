@@ -2975,6 +2975,35 @@ mod tests {
         assert_eq!(report["failed_cases"], 0);
     }
 
+    /// An absent lifecycle trace is an invalid argument.
+    #[test]
+    fn an_absent_lifecycle_trace_is_an_invalid_argument() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "lifecycle", "--trace"])
+            .arg("/definitely/absent.json")
+            .args(["--min-free-mib", "64", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("The lifecycle trace is absent at /definitely/absent.json"),
+            "The error names the path: {stderr}"
+        );
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("The same rule holds for the lifecycle trace import."),
+            "The guide names the rule"
+        );
+    }
+
     /// The lifecycle guide bounds an imported trace at 64 KiB.
     #[test]
     fn an_oversized_trace_is_rejected() {
