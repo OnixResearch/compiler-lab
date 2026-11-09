@@ -444,7 +444,11 @@ fn copy_tree(session: &Session, source: &Path, destination: &Path) -> Result<()>
             copy_tree(session, &entry.path(), &destination.join(entry.file_name()))?;
         }
     } else {
-        ensure!(metadata.is_file(), "Source evidence is not a regular file");
+        ensure!(
+            metadata.is_file(),
+            "Source evidence is not a regular file: {}",
+            source.display()
+        );
         let mut input = fs::File::open(source)?;
         let mut output = fs::File::create(destination)?;
         let mut buffer = [0u8; 65536];

@@ -772,7 +772,8 @@ fn artifact(root: &Path, path: &Path) -> Result<Artifact> {
     let metadata = fs::symlink_metadata(path)?;
     ensure!(
         metadata.is_file(),
-        "An evidence artifact is not a regular file"
+        "An evidence artifact is not a regular file: {}",
+        path.display()
     );
     Ok(Artifact {
         path: path.strip_prefix(root)?.to_owned(),

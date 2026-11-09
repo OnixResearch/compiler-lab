@@ -368,7 +368,8 @@ fn artifact(path: &Path) -> Result<Artifact> {
         .with_context(|| format!("Read evidence metadata at {}", path.display()))?;
     ensure!(
         metadata.is_file(),
-        "An evidence artifact is not a regular file"
+        "An evidence artifact is not a regular file: {}",
+        path.display()
     );
     Ok(Artifact {
         path: path.to_owned(),
