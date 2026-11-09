@@ -160,9 +160,10 @@ Cache eviction therefore cannot remove retained run evidence.
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `--build-cache PATH` | `.devenv/state/coverage-cache` | Select the shared cache directory |
-| `--max-cache-mib N` | 512 MiB | Limit logical cache bytes |
+| `--max-cache-mib N` | 512 MiB | Limit logical cache bytes, at least 1 MiB |
 
 The `guided` command owns both options, and `coverage` does not accept them.
+`--max-cache-mib` accepts `1` or more.
 The parsed default for `--build-cache` is the absent value, which selects `.devenv/state/coverage-cache`.
 
 The cache uses the run's minimum free-space limit.

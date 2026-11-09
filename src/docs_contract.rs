@@ -1034,6 +1034,40 @@ mod tests {
         );
     }
 
+    /// The cache size needs a positive limit.
+    #[test]
+    fn the_cache_size_needs_a_positive_limit() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/coverage.md"),
+        )
+        .expect("The coverage guide reads");
+        assert!(
+            text.contains(
+                "| `--max-cache-mib N` | 512 MiB | Limit logical cache bytes, at least 1 MiB |"
+            ),
+            "The guide names the cache bound"
+        );
+        assert!(
+            text.contains("`--max-cache-mib` accepts `1` or more."),
+            "The guide states the cache bound"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["guided", "--cases", "1", "--size", "3"])
+            .args(["--max-cache-mib", "0", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The guided check starts");
+        assert_eq!(output.status.code(), Some(2), "The size is invalid");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("--max-cache-mib") && stderr.contains("is not in 1.."),
+            "The error names the option and its bound"
+        );
+    }
+
     /// The coverage guide states the reduction bound.
     #[test]
     fn the_coverage_guide_states_the_reduction_bound() {
