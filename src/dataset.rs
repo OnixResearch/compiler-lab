@@ -99,6 +99,11 @@ pub fn structural_group(case: &Case) -> Result<String> {
 }
 
 pub fn read_case(path: &Path) -> Result<Case> {
+    ensure!(
+        !path.exists() || path.is_file(),
+        "The case file is not a file at {}",
+        path.display()
+    );
     let bytes =
         fs::read(path).with_context(|| format!("Cannot read the case file {}", path.display()))?;
     ensure!(

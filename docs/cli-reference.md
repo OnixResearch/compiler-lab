@@ -191,6 +191,7 @@ See [integer precision](results.md#integer-precision), [outcomes](results.md#out
 `PATH` is one case JSON file, such as the `case.json` of a generated bundle, not the bundle itself.
 An absent or unreadable case file is an invalid argument with exit `2`. The message names the path.
 A malformed case file is invalid too, and the error names the file.
+A directory in place of a case file is invalid, and the error says it is not a file at that path.
 `--attempt-budget N` defaults to 1 and accepts `1` through `1000`.
 `--feedback-budget N` defaults to 0 and accepts `0` through `4294967295`.
 The comparison policy and input identities appear in `comparison.json`.
