@@ -221,7 +221,7 @@ See [compiler validation](validation.md), [build systems](build-systems.md), and
 | --- | --- |
 | Output directory already exists | Select a new path. The CLI preserves existing evidence. |
 | Offline build cannot find a dependency | Execute `cargo fetch --locked` with network access, then repeat the build. |
-| Compiler result is `unavailable` | Install the requested tool and verify its selected path and toolchain. A PATH search that finds nothing names that case. |
+| Compiler result is `unavailable` | Install the requested tool and verify its selected path and toolchain. A PATH search that finds nothing names that case. So does an absent explicit path. |
 | Daemon result is `unverified` | Inspect backend markers and command archives. An ordinary Cargo build does not prove daemon execution. |
 | A cold compiler build exceeds its deadline | Increase `--timeout-ms` within the command's accepted range. |
 | A Rust build fails while linking with lane-tool arguments | Remove lane tool directories from `PATH`. Start the development shell again. |

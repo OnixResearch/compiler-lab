@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Split the absent tool detail into a path case and a PATH case.
 - Name the PATH search in an absent tool message.
 - Document the isolation report fields.
 - Document the cache protocol report fields.

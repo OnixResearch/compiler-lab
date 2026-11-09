@@ -748,11 +748,12 @@ fn require_tool_output(output: &ProcessOutput, name: &str) -> Result<()> {
 
 pub fn find_tool(name: &str) -> Result<PathBuf> {
     let path = Path::new(name);
-    if path.components().count() > 1 || path.is_absolute() {
+    let detail = if path.components().count() > 1 || path.is_absolute() {
         let path = std::path::absolute(path)?;
         if executable(&path) {
             return Ok(path);
         }
+        format!("No executable exists at {}", path.display())
     } else {
         for directory in tool_directories() {
             let candidate = directory.join(name);
@@ -760,10 +761,11 @@ pub fn find_tool(name: &str) -> Result<PathBuf> {
                 return Ok(candidate);
             }
         }
-    }
+        format!("No executable named {name} exists on PATH")
+    };
     Err(UnavailableTool {
         tool: name.to_owned(),
-        detail: "No executable exists at the selected path".into(),
+        detail,
     }
     .into())
 }
