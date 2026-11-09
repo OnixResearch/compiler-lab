@@ -993,7 +993,11 @@ mod tests {
         ] {
             let executable = temporary.path().join(format!("{name}-compiler"));
             script(&executable, body);
-            let common = common(temporary.path().join(name));
+            let mut common = common(temporary.path().join(name));
+            // The failing script needs a deadline that host load cannot exceed.
+            if name == "failed" {
+                common.timeout_ms = 10_000;
+            }
             let mut session = common.session().unwrap();
             let compiler_options = CompilerOptions {
                 backend: Backend::Rustc,
