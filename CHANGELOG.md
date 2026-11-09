@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the dataset optimization argument rule.
 - Name the absent native candidate input path.
 - Document the comparison row keys.
 - Document the coverage storage keys.

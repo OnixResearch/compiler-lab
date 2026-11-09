@@ -628,6 +628,44 @@ mod tests {
         );
     }
 
+    /// The dataset guide names the optimization modes.
+    #[test]
+    fn a_dataset_rejects_an_unknown_optimization_mode() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("`--optimization` accepts `none`, `speed`, or `speed_and_size`. The default is `speed`."),
+            "The guide keeps the optimization rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let output = std::process::Command::new(&binary)
+            .args([
+                "dataset",
+                "--case",
+                "case.json",
+                "--optimization",
+                "bogus",
+                "--out",
+            ])
+            .arg(root.path().join("out"))
+            .output()
+            .expect("The dataset command starts");
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "An unknown mode is an argument error"
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("[possible values: none, speed, speed_and_size]"),
+            "The error lists the modes: {stderr}"
+        );
+    }
+
     /// An unreadable dataset case file names its path.
     #[test]
     fn an_unreadable_dataset_case_names_its_path() {
