@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a native cache-protocol actor that cannot start.
 - Name the remedy for a command that cannot start.
 - Keep the source and platform probes on PATH.
 - Probe the macOS CPU identity at its fixed location.

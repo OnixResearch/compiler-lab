@@ -295,7 +295,9 @@ impl Actor {
             .stderr(Stdio::from(File::create(directory.join("stderr"))?));
         listener.set_nonblocking(true)?;
         let command_identity = artifact(&command_path)?;
-        let child = command.spawn()?;
+        let child = command
+            .spawn()
+            .with_context(|| format!("Cannot start the native cache-protocol actor {name}"))?;
         let mut actor = Self {
             name: name.into(),
             child,
