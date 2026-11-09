@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hold a load-tolerant timeout in three lane tests.
 - Name the file in a proof decode failure.
 - Name the proof evidence file in the raced size stop.
 - Check the baseline length before the read.

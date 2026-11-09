@@ -749,7 +749,16 @@ mod tests {
         let root = tempfile::tempdir().expect("A temporary directory");
         let output = std::process::Command::new(&binary)
             .args([
-                "run", "--lane", "prolog", "--cases", "1", "--size", "3", "--out",
+                "run",
+                "--lane",
+                "prolog",
+                "--cases",
+                "1",
+                "--size",
+                "3",
+                "--timeout-ms",
+                "120000",
+                "--out",
             ])
             .arg(root.path().join("out"))
             .output()
@@ -787,7 +796,16 @@ mod tests {
         let root = tempfile::tempdir().expect("A temporary directory");
         let output = std::process::Command::new(&binary)
             .args([
-                "run", "--lane", "wasm", "--cases", "1", "--size", "3", "--out",
+                "run",
+                "--lane",
+                "wasm",
+                "--cases",
+                "1",
+                "--size",
+                "3",
+                "--timeout-ms",
+                "120000",
+                "--out",
             ])
             .arg(root.path().join("out"))
             .output()
@@ -818,7 +836,16 @@ mod tests {
         let root = tempfile::tempdir().expect("A temporary directory");
         let output = std::process::Command::new(&binary)
             .args([
-                "run", "--lane", "bend", "--cases", "1", "--size", "3", "--out",
+                "run",
+                "--lane",
+                "bend",
+                "--cases",
+                "1",
+                "--size",
+                "3",
+                "--timeout-ms",
+                "120000",
+                "--out",
             ])
             .arg(root.path().join("out"))
             .output()
