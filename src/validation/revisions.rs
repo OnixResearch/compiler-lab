@@ -197,7 +197,8 @@ fn campaign(
             .with_context(|| format!("The revision sequence is absent at {}", path.display()))?;
         ensure!(
             metadata.is_file() && !metadata.file_type().is_symlink(),
-            "Sequence must be a regular file"
+            "The revision sequence is not a regular file: {}",
+            path.display()
         );
         let bytes = fs::read(path)
             .with_context(|| format!("Cannot read the revision sequence {}", path.display()))?;
