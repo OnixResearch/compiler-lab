@@ -538,6 +538,7 @@ Network controls use the same child and local TCP listener before, during, and a
 Denial needs probe JSON and an OS permission error.
 Launch failure does not count as denial.
 Reports retain bytes, permissions, OS errors, commands, snapshots, and executable hashes.
+The report holds `cases`, `executables`, and `source_snapshots`.
 
 ### Repair acceptance protocol
 

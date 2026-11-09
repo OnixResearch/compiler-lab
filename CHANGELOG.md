@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the isolation report fields.
 - Document the cache protocol report fields.
 - Correct the native candidate report field names.
 - Document the dataset report fields.
