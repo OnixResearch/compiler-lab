@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Place trial removal state in the guided results.
 - Name the cache path when its setup fails.
 - Test the documented cache size bound.
 - Test the guided cache option split.

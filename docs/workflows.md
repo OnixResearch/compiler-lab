@@ -612,7 +612,8 @@ Cleanup rejects paths outside the run and symbolic links in the target path.
 Cleanup errors remain in reports and prevent success.
 Retained cases and failure bundles remain intact.
 
-`guided.json` records limits, usage, `storage_limited`, `stop_reason`, and trial removal state.
+`guided.json` records limits, usage, `storage_limited`, and `stop_reason`.
+Its results record trial removal state.
 Coverage records usage and build cleanup in `storage.json`.
 Self-test reports include per-compiler cleanup results.
 A storage stop marks pending compiler requests `storage_limit`.

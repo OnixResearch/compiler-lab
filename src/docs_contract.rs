@@ -1654,6 +1654,25 @@ mod tests {
         );
     }
 
+    /// The guided report keeps its top-level stop fields.
+    #[test]
+    fn the_guided_report_keeps_the_stop_fields() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains(
+                "`guided.json` records limits, usage, `storage_limited`, and `stop_reason`."
+            ),
+            "The guide keeps the stop fields"
+        );
+        assert!(
+            text.contains("Its results record trial removal state."),
+            "The guide keeps the removal fields"
+        );
+    }
+
     /// A failed cache setup names the cache path.
     #[test]
     fn a_failed_cache_setup_names_the_path() {
