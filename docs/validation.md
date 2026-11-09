@@ -785,7 +785,7 @@ IR differences are evidence, not failure or proof.
 ```
 
 The command probes all reused tools, not only the explicit Charon path.
-It probes Charon, Eurydice, Scylla, Verus, Lean, Lake, and Z3 binaries, plus the Vermilion checkout directory.
+It probes Charon, Eurydice, Aeneas, Scylla, Verus, Lean, Lake, and Z3 binaries, plus the Vermilion checkout directory.
 Use corresponding lowercase options to select paths.
 Binary options otherwise search PATH.
 Reports retain resolved paths, BLAKE3 hashes, versions, and exact missing-tool errors.

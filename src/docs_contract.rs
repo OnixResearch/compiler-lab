@@ -1003,6 +1003,25 @@ mod tests {
         let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
         assert_eq!(report["outcome"], "unavailable");
         let tools = report["tools"].as_array().expect("The tools list exists");
+        let names: Vec<&str> = tools
+            .iter()
+            .map(|tool| tool["name"].as_str().expect("A tool names itself"))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "charon",
+                "eurydice",
+                "aeneas",
+                "scylla",
+                "verus",
+                "vermilion",
+                "lean",
+                "lake",
+                "z3"
+            ],
+            "The probe keeps the documented tool set"
+        );
         let charon = tools
             .iter()
             .find(|tool| tool["name"] == "charon")

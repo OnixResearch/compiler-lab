@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name Aeneas in the probed tool list and test the set.
 - Test the existing output directory remedy.
 - Name an output directory that already exists.
 - Name the Verus root option in the guide and test it.
