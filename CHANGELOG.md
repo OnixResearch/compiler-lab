@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the determinism difference keys.
 - Test the self test storage stop note.
 - Document the iteration default.
 - Document the corpus report fields.

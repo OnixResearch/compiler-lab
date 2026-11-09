@@ -378,6 +378,7 @@ C needs eight-bit bytes and exact `uint64_t`. Its unsigned helper supplies sign 
 
 The shift fault and its isolated repetition return exit code `1`.
 The report identifies each differing contract, input index, argument pair, expected value, and observed value.
+Each difference keeps `contract`, `index`, `input`, `expected`, and `actual`.
 
 ```sh
 python3 extensions/determinism/consume.py run \
