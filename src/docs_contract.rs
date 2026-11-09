@@ -939,6 +939,32 @@ mod tests {
         );
     }
 
+    /// A source trial link names the link and the remedy.
+    #[test]
+    fn a_source_trial_link_names_the_remedy() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let bundle = work.path().join("bundle");
+        std::fs::create_dir(&bundle).expect("The bundle opens");
+        std::os::unix::fs::symlink("/definitely/absent.json", bundle.join("trial.json"))
+            .expect("The link writes");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "source-fuzz", "--out"])
+            .arg(work.path().join("out"))
+            .args(["replay", "--bundle"])
+            .arg(&bundle)
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Replace the link at ")
+                && stderr.contains("trial.json with the saved file"),
+            "The error names the link and the remedy: {stderr}"
+        );
+    }
+
     /// A malformed source trial names its file.
     #[test]
     fn a_malformed_source_trial_names_its_file() {

@@ -408,10 +408,15 @@ fn contained_file(base: &Path, relative: &Path) -> Result<PathBuf> {
         path.push(component);
         ensure!(
             !fs::symlink_metadata(&path)?.file_type().is_symlink(),
-            "Source paths must not contain symbolic links"
+            "Source paths must not contain symbolic links. Replace the link at {} with the saved file",
+            path.display()
         );
     }
-    ensure!(path.is_file(), "A source input is not a regular file");
+    ensure!(
+        path.is_file(),
+        "A source input is not a regular file at {}",
+        path.display()
+    );
     Ok(path)
 }
 
