@@ -1667,6 +1667,37 @@ mod tests {
         );
     }
 
+    /// A Rust observation keeps its build record.
+    #[test]
+    fn a_rust_observation_keeps_its_build_record() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/results.md"),
+        )
+        .expect("The results guide reads");
+        assert!(
+            text.contains("A Rust observation reports phase `execute` and keeps its build record under `rust_run`."),
+            "The guide keeps the Rust record rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["run", "--lane", "rust", "--cases", "1", "--size", "3"])
+            .args(["--timeout-ms", "120000", "--out"])
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The run starts");
+        assert_eq!(output.status.code(), Some(0), "The Rust lane passes");
+        let raw = std::fs::read(work.path().join("out/campaign.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let observation = &report["results"][0]["observations"][0];
+        assert_eq!(observation["phase"], "execute");
+        assert!(
+            observation["rust_run"].is_object(),
+            "The observation keeps rust_run"
+        );
+    }
+
     /// The datalog lane names its Souffle backends.
     #[test]
     fn the_datalog_lane_names_its_backends() {
