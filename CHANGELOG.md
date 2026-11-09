@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the coverage storage keys.
 - Document the smoke check command.
 - Document the absent self-test toolchain result.
 - Reject an unknown dataset optimization mode as an argument error.

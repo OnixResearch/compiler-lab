@@ -49,6 +49,7 @@ Worker processes execute the instrumented Cranelift compiler.
 The run retains raw LLVM coverage JSON, a compact summary, command evidence, and the campaign report.
 It removes its private `.build` directory after execution.
 Storage use and cleanup results remain in `storage.json`.
+That file holds `usage`, `limits`, `error`, and `build_removed`.
 A storage stop keeps the used, maximum, available, and minimum counts in its `error` field.
 
 `summary.json` holds `lines`, `regions`, and `functions` counts, with one `scope` line.
