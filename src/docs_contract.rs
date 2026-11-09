@@ -918,6 +918,38 @@ mod tests {
         );
     }
 
+    /// A directory names a tool path that is not a regular file.
+    #[test]
+    fn a_directory_is_not_a_regular_tool_file() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let directory = work.path().join("dir");
+        std::fs::create_dir(&directory).expect("The directory exists");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "tools", "--lean"])
+            .arg(&directory)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The probe runs");
+        assert_eq!(output.status.code(), Some(1), "It is not a pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let entry = report["tools"]
+            .as_array()
+            .expect("The tools list exists")
+            .iter()
+            .find(|tool| tool["name"] == "lean")
+            .expect("The Lean entry exists");
+        let error = entry["error"].as_str().expect("The entry keeps an error");
+        let expected = format!(
+            "The lean binary is not a regular file at {}",
+            directory.display()
+        );
+        assert_eq!(error, expected, "The error names the real cause");
+    }
+
     /// A failed version probe keeps the binary available.
     #[test]
     fn a_failed_version_probe_keeps_the_binary_available() {
