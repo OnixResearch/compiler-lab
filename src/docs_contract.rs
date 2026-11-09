@@ -1024,6 +1024,14 @@ mod tests {
             text.contains(&format!("spacewasm is pinned at `{revision}`")),
             "The guide names the code revision"
         );
+        let architecture = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/architecture.md"),
+        )
+        .expect("The architecture guide reads");
+        assert!(
+            architecture.contains(&format!("spacewasm/tree/{revision}")),
+            "The architecture guide links the code revision"
+        );
     }
 
     /// A Rust toolchain needs a Rust lane.
