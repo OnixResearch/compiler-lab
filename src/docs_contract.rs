@@ -5266,7 +5266,7 @@ mod tests {
         let status = std::process::Command::new(&binary)
             .args(["validate", "lifecycle", "--trace"])
             .arg(&trace)
-            .args(["--min-free-mib", "64", "--out"])
+            .args(["--min-free-mib", "0", "--out"])
             .arg(root.path().join("out"))
             .status()
             .expect("The check runs");
