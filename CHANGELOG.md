@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Test the self test storage stop note.
 - Document the iteration default.
 - Document the corpus report fields.
 - Name the absent standalone regression source path.

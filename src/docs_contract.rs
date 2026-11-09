@@ -732,6 +732,58 @@ mod tests {
         );
     }
 
+    /// A self-test storage stop keeps the counts in each result note.
+    #[test]
+    fn a_self_test_storage_stop_keeps_the_counts() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/workflows.md"),
+        )
+        .expect("The workflow guide reads");
+        assert!(
+            text.contains("On `self-test`, each stopped result keeps those counts in its `note`"),
+            "The guide keeps the self-test stop rule"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let output = std::process::Command::new(&binary)
+            .args([
+                "self-test",
+                "--cases",
+                "1",
+                "--max-storage-mib",
+                "1",
+                "--min-free-mib",
+                "0",
+                "--out",
+            ])
+            .arg(root.path().join("out"))
+            .output()
+            .expect("The self test starts");
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "A storage stop is not a pass"
+        );
+        let raw = std::fs::read(root.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("The report decodes");
+        let results = report["results"].as_array().expect("The results exist");
+        let stopped: Vec<&serde_json::Value> = results
+            .iter()
+            .filter(|result| result["outcome"] == "storage_limit")
+            .collect();
+        assert!(!stopped.is_empty(), "The stop is recorded");
+        let note = stopped[0]["note"].as_str().expect("The note exists");
+        assert!(
+            note.contains("used "),
+            "The note names the used bytes: {note}"
+        );
+        assert!(
+            note.contains("maximum "),
+            "The note names the maximum: {note}"
+        );
+    }
+
     /// The results guide names the generated bundle files.
     #[test]
     fn a_generated_bundle_holds_the_documented_files() {
