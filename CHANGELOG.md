@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Share the 64-bit interface stage between RTL admission and synthesis.
+
 - Refuse a candidate whose top-module ports differ from the frozen 64-bit interface.
 
 - Make a retained protocol counterexample read as JSON, and mark its normalization.

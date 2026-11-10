@@ -281,7 +281,7 @@ fn parameter_problems(parameters: &[String]) -> Vec<String> {
 }
 
 /// One closure file declares the top module once.
-fn declares_module(text: &str, module: &str) -> bool {
+pub(super) fn declares_module(text: &str, module: &str) -> bool {
     let needle = format!("module {module}");
     let mut from = 0;
     while let Some(found) = text[from..].find(&needle) {
@@ -295,7 +295,7 @@ fn declares_module(text: &str, module: &str) -> bool {
 }
 
 /// The frozen contract names one 64-bit port set.
-fn interface_reasons(text: &str) -> Vec<String> {
+pub(super) fn interface_reasons(text: &str) -> Vec<String> {
     let mut reasons = Vec::new();
     let Some(open) = text.find("module ") else {
         return vec!["The candidate source declares no module".to_owned()];

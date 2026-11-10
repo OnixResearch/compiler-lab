@@ -6,7 +6,7 @@
 //! Generic cell counts are measurements. Mapped site use, routed timing,
 //! and power stay unsupported because this profile pins no part or cell library.
 
-use super::rtl_equivalence::{inputs, signed_scale, testbench};
+use super::rtl_equivalence::{declares_module, inputs, interface_reasons, signed_scale, testbench};
 use super::rtl_source::{
     BundleFile, binding as digest_binding, retained_files, source_copy, verify_retained,
 };
@@ -614,6 +614,27 @@ pub fn run(options: Options) -> Result<bool> {
     for (index, files) in candidate_files.iter().enumerate() {
         let directory = root.join(format!("candidate{index}"));
         fs::create_dir_all(&directory)?;
+        let mut tops = Vec::new();
+        for file in files {
+            let text = fs::read_to_string(file)?;
+            if declares_module(&text, &options.module) {
+                tops.push(text);
+            }
+        }
+        let interface = match tops.len() {
+            1 => interface_reasons(&tops[0]),
+            0 => vec![format!("The closure declares no module {}", options.module)],
+            _ => vec![format!("The closure declares {} twice", options.module)],
+        };
+        if !interface.is_empty() {
+            report.observe(
+                index,
+                "interface",
+                Outcome::Unsupported,
+                interface.join(" "),
+            );
+            continue;
+        }
         let (netlist, outcome, detail) =
             synthesize(&mut session, &options, index, files, &directory)?;
         report.observe(index, "synthesis", outcome, detail);
