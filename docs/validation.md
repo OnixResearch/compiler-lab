@@ -466,6 +466,11 @@ A bounded success stays bounded, and an unbounded or induction requirement repor
 A progress property stays `unproved` and states its fairness assumption.
 A failed property or an unreached cover fails admission.
 
+The Yosys engine here also carries the native SAT and temporal-induction modes.
+A probe of `-tempinduct` on the present `ready-valid` monitor fails its base case.
+The finite-width `pushed` and `popped` counters do not hold from an arbitrary initial state.
+An unbounded route first needs a sound ghost abstraction, which is [#131](https://github.com/brittonr/compiler-lab/issues/131).
+
 A counterexample retains its WaveJSON trace and digest.
 Replay reads the retained request and refuses changed RTL, harness, contract, or solver bytes.
 
