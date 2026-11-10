@@ -789,10 +789,14 @@ These parameters do not prove SIMD behavior.
 The module guard rejects SIMD before proof admission.
 Setup success alone is not a case theorem.
 
-The scalar, branch, and loop cases in `src/validation/wasm_proof` each admit their exact module theorem under two fresh Rocq 9.1.1 kernels.
+The scalar and branch cases in `src/validation/wasm_proof` admit their exact module theorem under two fresh Rocq 9.1.1 kernels on this host.
 Each report rejects its eight invalid controls: changed byte, changed specification, wrong result, changed claim, unexpected axiom, unsupported instruction, unsupported SIMD, and an incomplete proof.
+The loop case does not close on this host yet.
+Its parsed-module evaluation grows past 9.6 GiB of resident memory in ten minutes.
+A larger `--max-storage-mib` moves the stop only, and the default reports `storage_limit`.
+The residue lemma decides each value in turn, so the case count does not cause this growth.
 An absent proof closure reports `unavailable`, and a buffer case reports `unsupported`.
-`runs/issues-wasm-current-20261106` retains these reports and an offline replay of the retained scalar bytes.
+A replay of the retained scalar bytes needs the same generator identity.
 
 ## Exact RISC-V artifacts
 
