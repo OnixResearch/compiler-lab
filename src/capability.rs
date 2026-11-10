@@ -1083,6 +1083,20 @@ const PROFILES: &[ProfileFact] = &[
         ],
     },
     ProfileFact {
+        id: "llvm-pair",
+        purpose: "Admit caller-supplied LLVM IR pairs under one versioned relation.",
+        tools: &[],
+        prerequisites: &["The request names both modules and one relation."],
+        host_constraints: &[],
+        unsupported_case_features: &["loops", "memory", "externals", "bitcode"],
+        restrictions: &[
+            "A body with a branch, a phi, or a memory access reports unsupported.",
+            "An unpermitted external call reports unsupported.",
+            "A bitcode module reports unsupported, because the profile reads textual IR.",
+            "An admitted pair stays unsupported, because this host has no independent pair checker.",
+        ],
+    },
+    ProfileFact {
         id: "llvm-translation",
         purpose: "Compare exact rustc and C LLVM optimization inputs.",
         tools: &["clang", "alive-tv", "rust-alive-tv"],

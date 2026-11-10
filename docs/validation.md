@@ -41,6 +41,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `assembly-proof`, `wasm-proof`, `riscv-proof`, `verus-artifact` | See [formal verification](formal-verification.md). |
 | `wasm-proof` on a refused case | `unsupported` at once with the named rule, and no kernel runs |
 | `binary-proof`, `statement-audit`, `llvm-translation` | See [formal verification](formal-verification.md). |
+| [`llvm-pair`](#caller-supplied-llvm-pairs) | Caller-supplied LLVM IR pair admission under one versioned relation |
 | `ecosystem`, `pipeline`, `provenance`, `oracle-matrix`, `repair` | See [proof workflows](proof-workflows.md). |
 | `pipeline` without Charon, Eurydice, or a C compiler | `unavailable` with one error per missing tool |
 
@@ -935,6 +936,29 @@ Limitations:
 - The lane does not replace Stateright and does not change any trust,
   verdict, or replay semantics above.
 
+### Caller-supplied LLVM pairs
+
+`validate llvm-pair` reads one versioned pair request and binds both LLVM modules.
+The profile is `llvm-pair-v1`.
+It admits loop-free, memory-free integer functions only, and it refuses the rest before any check.
+
+```sh
+./target/debug/compiler-lab validate llvm-pair \
+  --request src/validation/llvm_pair/fixtures/pair.json \
+  --out runs/llvm-pair
+```
+
+The request names both module paths, both entries, both target triples, both data layouts, the argument types, the result type, the calling convention, the attributes, the input domain, the poison policy, the relation, its direction, and the permitted externals.
+A path resolves against the request directory.
+A target module in bitcode reports `unsupported` because this profile reads textual IR only.
+An equivalence request needs the `both` direction. A refinement request names one direction.
+A body with a branch, a `phi`, a memory access, or an unpermitted external reports `unsupported` with the offending token.
+A module triple or data layout that differs from its declaration reports `unsupported`.
+A changed input domain, relation, direction, triple, argument list, result, attribute set, poison policy, or external set moves the binding digest.
+The report retains the binding and both module identities.
+
+The lane runs no independent pair checker on this host, so every admitted pair stays `unsupported`.
+A checker result needs the Alive2 tool that [#124](https://github.com/brittonr/compiler-lab/issues/124) pins.
 ## Targets
 
 | Mode | Evidence and needs |

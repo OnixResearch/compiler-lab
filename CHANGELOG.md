@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Admit caller-supplied LLVM IR pairs under one versioned relation, and refuse unsupported bodies at once.
+
 - Admit a sparse switch that lowers to an equality chain, and prove its exact module theorem.
 - Add a switch case-generation profile, and prove one generated switch case end to end.
 - Publish the retained Wasm proof verdicts in one inventory, and test them against the admission.

@@ -14,6 +14,7 @@ pub mod isolation;
 pub mod kani;
 pub mod lean_recheck;
 pub mod lifecycle;
+pub mod llvm_pair;
 pub mod llvm_translation;
 pub mod matrix;
 pub mod memory;
@@ -123,6 +124,8 @@ pub enum Checks {
     SemanticCoverage(semantic::Options),
     /// Check exact Core Wasm bytes with the pinned WasmCert model.
     WasmProof(wasm_proof::Options),
+    /// Admit caller-supplied LLVM IR pairs under one versioned relation.
+    LlvmPair(llvm_pair::Options),
     /// Compare exact rustc and C LLVM optimization inputs.
     LlvmTranslation(llvm_translation::Options),
     /// Check a pinned static RISC-V binary with the upstream Rocq kernel.
@@ -174,6 +177,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::RtlComparison(options) => rtl_comparison::run(options),
         Checks::SemanticCoverage(options) => semantic::run(options),
         Checks::WasmProof(options) => wasm_proof::run(options),
+        Checks::LlvmPair(options) => llvm_pair::run(options),
         Checks::LlvmTranslation(options) => llvm_translation::run(options),
         Checks::BuildSystem(options) => build_system::run(options),
         Checks::StatementAudit(options) => statement_audit::run(options),
