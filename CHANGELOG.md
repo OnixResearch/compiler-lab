@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse a synthesis bundle whose separate request record drifts from its report.
+
 - Keep an engine error, an incomplete candidate closure, and a checked defect distinct in synthesis.
 
 - Report another Yosys failure as a harness error, and refuse a malformed shared parameter.

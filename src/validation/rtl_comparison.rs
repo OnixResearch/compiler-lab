@@ -171,6 +171,12 @@ fn read_bundle(bundle: &Path) -> Result<Retained> {
             }))?,
         "The retained request differs from its binding"
     );
+    let separate: Value = serde_json::from_slice(&fs::read(bundle.join("request.json"))?)
+        .with_context(|| format!("Decode {}", bundle.join("request.json").display()))?;
+    ensure!(
+        separate == serde_json::to_value(&retained.request)?,
+        "The separate request record differs from the report request"
+    );
     verify_retained(
         bundle,
         &retained

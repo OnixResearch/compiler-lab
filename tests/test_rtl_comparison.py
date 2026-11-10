@@ -131,6 +131,20 @@ class RtlComparisonTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("binding", result.stderr)
 
+    def test_a_separate_request_record_cannot_drift_from_the_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            rebuilt = root / "rebuilt"
+            self.assertEqual(
+                self.synthesize(rebuilt, "candidate-direct.v").returncode, 0
+            )
+            separate = json.loads((rebuilt / "request.json").read_text())
+            separate["parameters"] = ["FOO=1"]
+            (rebuilt / "request.json").write_text(json.dumps(separate))
+            result = self.compare(root / "drift", rebuilt, [rebuilt])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("separate request", result.stderr)
+
     def test_an_unadmitted_baseline_admits_no_comparison(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

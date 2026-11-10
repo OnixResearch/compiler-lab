@@ -557,6 +557,7 @@ The profile is `rtl-comparison-v1`.
 It consumes retained `rtl-synthesis` bundles and runs no synthesis of its own.
 Each bundle needs a passing outcome, a retained request binding, retained sources, retained netlists, a frozen contract record, and both generic counts at one stage.
 A changed netlist, request, or contract record fails the bundle before ranking.
+The separate `request.json` must equal the request inside the report, so the two records cannot drift apart.
 
 The comparability key freezes the schema, profile, target, contract identity, cell model, constraints, implementation seed, module, parameter set, and stage.
 A key that differs from the baseline key makes the whole candidate bundle `incomparable`.
