@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Admit a sparse switch that lowers to an equality chain, and prove its exact module theorem.
+- Refuse a dense switch, a switch with a second split, and a loop step before the proof starts.
 - Compare admitted synthesis measurements under one frozen comparability key.
 - Refuse a percentage claim when the cell model, target, stage, or contract changes.
 - Keep generic counts apart from mapped site use, timing, and power.

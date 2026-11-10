@@ -1077,8 +1077,9 @@ const PROFILES: &[ProfileFact] = &[
         unsupported_case_features: &["buffers", "contracts", "memory"],
         restrictions: &[
             "An absent proof closure reports unavailable.",
+            "A loop step reports unsupported, because its replay grows past the budget.",
             "A switch with a label span below 256 reports unsupported.",
-            "A switch with a second branch, switch, or loop step reports unsupported.",
+            "A switch with a second branch or switch step reports unsupported.",
         ],
     },
     ProfileFact {
@@ -1770,7 +1771,19 @@ mod tests {
             profile.unsupported_case_features,
             ["buffers", "contracts", "memory"]
         );
-        let base = compiler_lab::case::generate(1, 8);
+        let mut base = compiler_lab::case::generate(1, 8);
+        let loop_index = base
+            .steps
+            .iter()
+            .position(|step| matches!(step, Step::Loop { .. }))
+            .expect("A generated case holds a loop step");
+        let loop_step = base.steps[loop_index].clone();
+        assert_eq!(
+            wasm_proof::unsupported_case_detail(&base),
+            Some(wasm_proof::UNSUPPORTED_LOOP_DETAIL),
+            "A loop case must stay refused"
+        );
+        base.steps.remove(loop_index);
         assert!(
             wasm_proof::unsupported_case_detail(&base).is_none(),
             "A scalar case must stay admitted"
@@ -1833,14 +1846,10 @@ mod tests {
             "A switch with a second split must stay refused"
         );
         let mut switch_with_loop = sparse.clone();
-        switch_with_loop.steps.push(Step::Loop {
-            limit: 22,
-            op: compiler_lab::integer::Op::Add,
-            immediate: 3,
-        });
+        switch_with_loop.steps.push(loop_step);
         assert_eq!(
             wasm_proof::unsupported_case_detail(&switch_with_loop),
-            Some(wasm_proof::UNSUPPORTED_SPLIT_DETAIL),
+            Some(wasm_proof::UNSUPPORTED_LOOP_DETAIL),
             "A switch with a loop step must stay refused"
         );
     }
