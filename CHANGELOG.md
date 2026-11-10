@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Send a shared RTL parameter to Icarus and Yosys in the equivalence lane.
+
 - Name the reasons that a refused baseline record earned.
 
 - Guard every equivalence stage marker with a fixture run.

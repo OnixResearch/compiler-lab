@@ -423,7 +423,7 @@ fn netlist_simulation(
     directory: &Path,
 ) -> Result<(Outcome, String)> {
     let bench = directory.join(format!("testbench-{candidate}.v"));
-    fs::write(&bench, testbench())?;
+    fs::write(&bench, testbench(&options.parameter))?;
     let artifact = directory.join(format!("netlist-{candidate}.vvp"));
     let mut compile = Command::new(&options.iverilog);
     compile

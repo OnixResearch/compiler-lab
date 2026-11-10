@@ -184,11 +184,18 @@ fn tool_report(session: &mut Session, options: &Options) -> Result<Value> {
     Ok(Value::Object(tools))
 }
 
-pub(super) fn testbench() -> String {
+pub(super) fn testbench(parameters: &[String]) -> String {
     use std::fmt::Write;
     let mut source = String::from(
-        "module lab_tb; reg [63:0] x; reg [63:0] y; wire [63:0] out; signed_scale dut(x,y,out); initial begin\n",
+        "module lab_tb; reg [63:0] x; reg [63:0] y; wire [63:0] out; signed_scale dut(x,y,out);\n",
     );
+    for parameter in parameters {
+        let Some((name, value)) = parameter.split_once('=') else {
+            continue;
+        };
+        writeln!(source, "defparam dut.{name} = {value};").unwrap();
+    }
+    source.push_str("initial begin\n");
     for (x, y) in inputs() {
         writeln!(
             source,
@@ -215,7 +222,7 @@ fn simulated(
     directory: &Path,
 ) -> Result<(Outcome, String)> {
     let testbench_path = directory.join(format!("testbench-{candidate}.v"));
-    fs::write(&testbench_path, testbench())?;
+    fs::write(&testbench_path, testbench(&options.parameter))?;
     let artifact = directory.join(format!("candidate-{candidate}.vvp"));
     let mut compile = Command::new(&options.iverilog);
     compile
@@ -409,11 +416,21 @@ fn equivalence(
     for path in reference {
         writeln!(text, "read_verilog {}", path.display()).unwrap();
     }
+    for parameter in &options.parameter {
+        if let Some((name, value)) = parameter.split_once('=') {
+            writeln!(text, "chparam -set {name} {value} {}", options.module).unwrap();
+        }
+    }
     writeln!(text, "prep -top {} -flatten", options.module).unwrap();
     writeln!(text, "rename {} gold", options.module).unwrap();
     text.push_str("design -stash gold\ndesign -reset\n");
     for path in files {
         writeln!(text, "read_verilog {}", path.display()).unwrap();
+    }
+    for parameter in &options.parameter {
+        if let Some((name, value)) = parameter.split_once('=') {
+            writeln!(text, "chparam -set {name} {value} {}", options.module).unwrap();
+        }
     }
     writeln!(text, "prep -top {} -flatten", options.module).unwrap();
     writeln!(text, "rename {} gate", options.module).unwrap();
@@ -682,6 +699,16 @@ mod tests {
         assert!(!unproven_cells(elaboration));
     }
 
+    /// A shared parameter must reach the simulation and the proof.
+    #[test]
+    fn a_shared_parameter_reaches_the_tools() {
+        let source = testbench(&["MASK=0".to_owned(), "BAD".to_owned()]);
+        assert!(source.contains("defparam dut.MASK = 0;"), "{source}");
+        assert_eq!(source.matches("defparam").count(), 1);
+        let plain = testbench(&[]);
+        assert!(!plain.contains("defparam"));
+    }
+
     /// Each refusal and each behavioural claim keeps its own stage.
     #[test]
     fn the_candidate_stages_keep_their_markers() {
@@ -902,7 +929,7 @@ mod tests {
 
     #[test]
     fn the_testbench_drives_every_boundary_pair_in_one_process() {
-        let source = testbench();
+        let source = testbench(&[]);
         assert_eq!(source.matches("initial begin").count(), 1);
         assert_eq!(source.matches("$display").count(), inputs().len());
         assert_eq!(inputs().len(), 64);
