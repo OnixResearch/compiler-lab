@@ -294,7 +294,7 @@ pub(super) fn declares_module(text: &str, module: &str) -> bool {
     false
 }
 
-/// One declared width for one named port, whatever the header style.
+/// One declared width for one named port in the top module body.
 fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
     for (index, _) in text.match_indices(direction) {
         let rest = &text[index + direction.len()..];
@@ -321,11 +321,33 @@ fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
     None
 }
 
+/// The top module body alone, so a neighbouring module cannot answer for it.
+fn top_body<'a>(text: &'a str, module: &str) -> Option<&'a str> {
+    let needle = format!("module {module}");
+    let mut from = 0;
+    while let Some(found) = text[from..].find(&needle) {
+        let start = from + found;
+        let after = text[start + needle.len()..].chars().next();
+        if matches!(after, Some('(' | ' ' | '\t' | '\n') | None) {
+            let rest = &text[start + needle.len()..];
+            return match rest.find("endmodule") {
+                Some(end) => Some(&text[start..start + needle.len() + end]),
+                None => None,
+            };
+        }
+        from = start + needle.len();
+    }
+    None
+}
+
 /// The frozen contract names one 64-bit port set.
-pub(super) fn interface_reasons(text: &str) -> Vec<String> {
+pub(super) fn interface_reasons(text: &str, module: &str) -> Vec<String> {
+    let Some(body) = top_body(text, module) else {
+        return vec![format!("The candidate source declares no module {module}")];
+    };
     let mut reasons = Vec::new();
     for (port, direction) in [("x", "input"), ("y", "input"), ("out", "output")] {
-        match port_width(text, direction, port) {
+        match port_width(body, direction, port) {
             None => reasons.push(format!("The candidate declares no port {port}")),
             Some(64) => {}
             Some(width) => reasons.push(format!(
@@ -529,7 +551,7 @@ pub fn run(options: Options) -> Result<bool> {
             }
         }
         let interface = match tops.len() {
-            1 => interface_reasons(&tops[0]),
+            1 => interface_reasons(&tops[0], &options.module),
             0 => vec![format!("The closure declares no module {}", options.module)],
             _ => vec![format!("The closure declares {} twice", options.module)],
         };
@@ -604,11 +626,11 @@ mod tests {
     fn the_interface_rule_names_a_wrong_width() {
         let good =
             "module signed_scale(input [63:0] x, input [63:0] y, output [63:0] out);\nendmodule\n";
-        assert!(interface_reasons(good).is_empty());
+        assert!(interface_reasons(good, "signed_scale").is_empty());
         let narrow =
             "module signed_scale(input [31:0] x, input [31:0] y, output [31:0] out);\nendmodule\n";
         assert_eq!(
-            interface_reasons(narrow),
+            interface_reasons(narrow, "signed_scale"),
             [
                 "The candidate port x is 32 bits rather than 64",
                 "The candidate port y is 32 bits rather than 64",
@@ -616,7 +638,10 @@ mod tests {
             ]
         );
         assert_eq!(
-            interface_reasons("module signed_scale(input x, output out);\nendmodule\n"),
+            interface_reasons(
+                "module signed_scale(input x, output out);\nendmodule\n",
+                "signed_scale"
+            ),
             [
                 "The candidate port x is 1 bits rather than 64",
                 "The candidate declares no port y",
@@ -624,9 +649,9 @@ mod tests {
             ]
         );
         let old_style = "module signed_scale(x, y, out);\n  input [63:0] x;\n  input [63:0] y;\n  output [63:0] out;\nendmodule\n";
-        assert!(interface_reasons(old_style).is_empty());
+        assert!(interface_reasons(old_style, "signed_scale").is_empty());
         assert_eq!(
-            interface_reasons(&old_style.replace("[63:0]", "[31:0]")),
+            interface_reasons(&old_style.replace("[63:0]", "[31:0]"), "signed_scale"),
             [
                 "The candidate port x is 32 bits rather than 64",
                 "The candidate port y is 32 bits rather than 64",
@@ -634,8 +659,24 @@ mod tests {
             ]
         );
         assert_eq!(
-            interface_reasons("module signed_scale(input [63:0] x, input [63:0] y);\nendmodule\n"),
+            interface_reasons(
+                "module signed_scale(input [63:0] x, input [63:0] y);\nendmodule\n",
+                "signed_scale"
+            ),
             ["The candidate declares no port out"]
+        );
+        let neighbouring = "module helper(input [63:0] x, input [63:0] y, output [63:0] out);\nassign out = x;\nendmodule\nmodule signed_scale(input [31:0] x, input [31:0] y, output [31:0] out);\nassign out = x;\nendmodule\n";
+        assert_eq!(
+            interface_reasons(neighbouring, "signed_scale"),
+            [
+                "The candidate port x is 32 bits rather than 64",
+                "The candidate port y is 32 bits rather than 64",
+                "The candidate port out is 32 bits rather than 64",
+            ]
+        );
+        assert_eq!(
+            interface_reasons(neighbouring, "signed_scale_missing"),
+            ["The candidate source declares no module signed_scale_missing"]
         );
         assert!(declares_module(good, "signed_scale"));
         assert!(declares_module(good, "signed_scalex") == false);

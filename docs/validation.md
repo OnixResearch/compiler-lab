@@ -493,6 +493,7 @@ The reference is a Rust bit-vector right shift in the command.
 Each candidate closure passes three stages.
 The interface stage reads every port declaration and needs one 64-bit `x`, one 64-bit `y`, and one 64-bit `out`.
 Both the ANSI header and separate `input`/`output` lines count.
+Only the top module body answers, so a neighbouring module cannot speak for it.
 A narrower or wider port reports `unsupported` with its width, so a port mistake never reads as a behavioural counterexample.
 The first behavioural stage compares 64 boundary input pairs with the Rust reference through Icarus and `vvp`.
 The second stage proves reference and candidate equivalence for every input valuation with Yosys.

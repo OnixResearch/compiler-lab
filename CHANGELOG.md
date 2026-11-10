@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read the interface stage from the top module body alone.
+
 - Read the interface stage from ANSI headers and separate port declarations alike.
 
 - Name every receipt claim that falls outside the hardware contract.

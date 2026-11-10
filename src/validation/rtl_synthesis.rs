@@ -622,7 +622,7 @@ pub fn run(options: Options) -> Result<bool> {
             }
         }
         let interface = match tops.len() {
-            1 => interface_reasons(&tops[0]),
+            1 => interface_reasons(&tops[0], &options.module),
             0 => vec![format!("The closure declares no module {}", options.module)],
             _ => vec![format!("The closure declares {} twice", options.module)],
         };
