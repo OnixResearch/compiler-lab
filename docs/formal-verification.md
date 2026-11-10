@@ -810,6 +810,7 @@ Each report rejects its eight invalid controls: changed byte, changed specificat
 The loop step does not close on this host yet.
 Its parsed-module evaluation grows past 9.6 GiB of resident memory in ten minutes.
 One interpreter step does not finish in 180 s, so a larger timeout does not help.
+A fuel sweep does not help either. Fuel 8 fails in 13 s, and fuel 32 and fuel 64 both stop at 300 s.
 A generated case always contains a loop step, so `--seed` and `--size` reports `unsupported` at once and keeps its case in the report.
 The retained fixtures are the route that closes here.
 A larger `--max-storage-mib` moves the stop only, and the default reports `storage_limit`.
