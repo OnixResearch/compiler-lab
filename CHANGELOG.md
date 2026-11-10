@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bind the compared reference source into the synthesis comparability key.
+
 - Admit imported lifecycle traces before any model case, so a refusal never waits behind model work.
 - Give the documented fixnum control an explicit deadline that a real Chicken compile fits.
 

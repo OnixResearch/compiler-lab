@@ -226,6 +226,12 @@ fn comparability_key(retained: &Retained) -> Result<(Value, String)> {
         "implementation_seed": contract.get("implementation_seed"),
         "module": retained.request.module,
         "parameters": retained.request.parameters,
+        "reference": retained
+            .request
+            .reference
+            .iter()
+            .map(|file| json!({"name": file.name, "sha256": file.sha256}))
+            .collect::<Vec<_>>(),
         "stage": STAGE,
         "metric_families": ["synthesis-estimate"],
     });
@@ -518,6 +524,19 @@ mod tests {
         assert!(!dominates(&point(10, 10), &point(10, 10)));
         assert!(!dominates(&point(9, 12), &point(10, 10)));
         assert!(!dominates(&point(12, 9), &point(10, 10)));
+    }
+
+    /// Two references with the same module name are not one workload.
+    #[test]
+    fn a_changed_reference_source_forces_the_key() {
+        let reference = |sha256: &str| json!([{"name": "reference-0000.v", "sha256": sha256}]);
+        let left = reference("5c7771");
+        let right = reference("e0ac9b");
+        assert_ne!(binding(&left).unwrap(), binding(&right).unwrap());
+        assert_eq!(
+            binding(&left).unwrap(),
+            binding(&reference("5c7771")).unwrap()
+        );
     }
 
     #[test]

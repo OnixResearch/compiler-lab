@@ -566,7 +566,7 @@ Each bundle needs a passing outcome, a retained request binding, retained source
 A changed netlist, request, or contract record fails the bundle before ranking.
 The separate `request.json` must equal the request inside the report, so the two records cannot drift apart.
 
-The comparability key freezes the schema, profile, target, contract identity, cell model, constraints, implementation seed, module, parameter set, and stage.
+The comparability key freezes the schema, profile, target, contract identity, cell model, constraints, implementation seed, module, parameter set, reference source names and digests, and stage.
 A key that differs from the baseline key makes the whole candidate bundle `incomparable`.
 The report names that reason and states no percentage.
 
