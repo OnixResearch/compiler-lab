@@ -790,6 +790,7 @@ The module guard rejects SIMD before proof admission.
 Setup success alone is not a case theorem.
 
 The scalar and branch cases in `src/validation/wasm_proof` admit their exact module theorem under two fresh Rocq 9.1.1 kernels on this host.
+The scalar fixtures cover `add` with a zero immediate, `shr`, and `rotate_left` with nonzero immediates.
 The retained branch fixtures cover all three conditions: `equal`, `unsigned_less`, and `signed_less`.
 Each report rejects its eight invalid controls: changed byte, changed specification, wrong result, changed claim, unexpected axiom, unsupported instruction, unsupported SIMD, and an incomplete proof.
 The loop case does not close on this host yet.

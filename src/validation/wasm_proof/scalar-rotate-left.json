@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "seed": 1,
+  "inputs": [[0, 0], [1, 0]],
+  "steps": [{"kind": "scalar", "op": "rotate_left", "immediate": 3}]
+}
