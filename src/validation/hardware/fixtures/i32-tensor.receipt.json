@@ -5,8 +5,8 @@
   "evidence_profile": "hardware-evidence-v1",
   "subject": {
     "contract_id": "i32-broadcast-affine-7",
-    "binding_version": 2,
-    "binding_sha256": "ffec15021c3a4d864a49ddd44a26a5e6cc24a06fcf1a263508742e0fdd5e1e32",
+    "binding_version": 3,
+    "binding_sha256": "40c0369335efc492d1ffc65686799bd7979b15b19b9f8bdc667b2a17bb9e303d",
     "artifact_identities": {
       "tensix-program": "sha256:tensix-program",
       "device-inputs": "sha256:i32-inputs"

@@ -400,10 +400,21 @@ The binding excludes candidate provenance.
 A changed contract, parameter, artifact, provider, assertion, or source closure invalidates evidence reuse.
 The consumer `examples/hardware.py` recomputes the same digest from the standard library only.
 
-The frozen binding is version 2.
+The frozen binding is version 3.
 A receipt names the binding version in its subject.
 A receipt that names an earlier or absent version always fails admission.
 An earlier receipt stays inspectable, but a profile relabel never admits it.
+
+The contract acceptance also declares the expected inventory.
+The inventory names one strategy, the expected partition set of each claim, and the property identity of each assertion.
+The caller declares that inventory before candidate execution.
+Admission needs each expected partition exactly once.
+A missing, repeated, unexpected, or substituted partition fails admission.
+A failed, timeout, unchecked, or unknown partition fails its claim.
+An optional partition can accompany the expected set but never replace it.
+A provider completion marker cannot replace an expected result.
+A manifest without an inventory stays inspectable, but it never admits evidence.
+A declared alternative strategy admits only the evidence that binds its own inventory.
 
 Inspection and admission are different results.
 A manifest alone reports `unverified` with state `inspection_only`.

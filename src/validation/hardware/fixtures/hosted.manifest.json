@@ -25,7 +25,28 @@
       "coverage": "required",
       "replay_prerequisites": [
         "hosted-checker"
-      ]
+      ],
+      "inventory": {
+        "strategy": "by-imported-property",
+        "claims": [
+          {
+            "claim": "kernel-checked-proof",
+            "partitions": [
+              "signed-shr"
+            ]
+          }
+        ],
+        "properties": [
+          {
+            "assertion": "signed-shr",
+            "imported_property": "prop_signed_shr"
+          },
+          {
+            "assertion": "no-unknown-output",
+            "imported_property": "prop_no_unknown_output"
+          }
+        ]
+      }
     },
     "combinational": {
       "width": 64,

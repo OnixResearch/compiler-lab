@@ -120,6 +120,105 @@ class HardwareContractTests(unittest.TestCase):
         del absent["subject"]["binding_version"]
         self.assertEqual(hardware.decide(manifest, absent)["outcome"], "rejected")
 
+    def test_the_expected_inventory_rejects_an_omitted_partition(self):
+        manifest = fixture("i32-tensor.manifest.json")
+        receipt = fixture("i32-tensor.receipt.json")
+        self.assertEqual(hardware.decide(manifest, receipt)["outcome"], "accepted")
+        pruned = deepcopy(receipt)
+        for claim in pruned["evidence"]:
+            claim["partitions"] = claim["partitions"][:1]
+        plan = hardware.decide(manifest, pruned)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("lacks the expected partition row-1" in reason
+                            for reason in plan["reasons"]))
+        duplicated = deepcopy(receipt)
+        duplicated["evidence"][0]["partitions"].append(
+            deepcopy(duplicated["evidence"][0]["partitions"][0]))
+        plan = hardware.decide(manifest, duplicated)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("repeats the partition row-0" in reason
+                            for reason in plan["reasons"]))
+        substituted = deepcopy(receipt)
+        substituted["evidence"][0]["partitions"][1]["id"] = "row-9"
+        plan = hardware.decide(manifest, substituted)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("lacks the expected partition row-1" in reason
+                            for reason in plan["reasons"]))
+        self.assertTrue(any("unexpected partition row-9" in reason
+                            for reason in plan["reasons"]))
+        unchecked = deepcopy(receipt)
+        unchecked["evidence"][0]["partitions"][0]["status"] = "unchecked"
+        self.assertEqual(hardware.decide(manifest, unchecked)["outcome"], "rejected")
+
+    def test_a_completion_marker_cannot_hide_an_omitted_partition(self):
+        manifest = fixture("i32-tensor.manifest.json")
+        receipt = fixture("i32-tensor.receipt.json")
+        receipt["evidence"][0]["partitions"].pop()
+        receipt["coverage"]["completion"] = "provider-declared-complete"
+        plan = hardware.decide(manifest, receipt)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("lacks the expected partition row-1" in reason
+                            for reason in plan["reasons"]))
+
+    def test_the_inventory_binds_admission(self):
+        manifest = fixture("i32-tensor.manifest.json")
+        receipt = fixture("i32-tensor.receipt.json")
+        changed = deepcopy(manifest)
+        changed["contract"]["acceptance"]["inventory"]["claims"][0]["partitions"][1] = "row-2"
+        self.assertNotEqual(hardware.binding(manifest), hardware.binding(changed))
+        plan = hardware.decide(changed, receipt)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("different frozen manifest" in reason
+                            for reason in plan["reasons"]))
+        strategy = deepcopy(manifest)
+        strategy["contract"]["acceptance"]["inventory"]["strategy"] = "by-kernel"
+        self.assertNotEqual(hardware.binding(manifest), hardware.binding(strategy))
+        property_map = deepcopy(manifest)
+        property_map["contract"]["acceptance"]["inventory"]["properties"][0][
+            "imported_property"] = "prop_other"
+        plan = hardware.decide(property_map, receipt)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("must import the property prop_other" in reason
+                            for reason in plan["reasons"]))
+        legacy = deepcopy(manifest)
+        del legacy["contract"]["acceptance"]["inventory"]
+        plan = hardware.decide(legacy, receipt)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("declares no expected inventory" in reason
+                            for reason in plan["reasons"]))
+
+    def test_an_alternative_partition_strategy_admits_its_own_evidence(self):
+        manifest = fixture("combinational-strategy.manifest.json")
+        receipt = fixture("combinational-strategy.receipt.json")
+        self.assertEqual(hardware.decide(manifest, receipt)["outcome"], "accepted")
+        default_manifest = fixture("combinational.manifest.json")
+        default_receipt = fixture("combinational.receipt.json")
+        self.assertNotEqual(hardware.binding(manifest), hardware.binding(default_manifest))
+        self.assertEqual(hardware.decide(manifest, default_receipt)["outcome"], "rejected")
+        self.assertEqual(hardware.decide(default_manifest, receipt)["outcome"], "rejected")
+
+    def test_a_malformed_inventory_refuses_validation(self):
+        manifest = fixture("i32-tensor.manifest.json")
+        duplicated = deepcopy(manifest)
+        entry = duplicated["contract"]["acceptance"]["inventory"]["claims"][0]
+        duplicated["contract"]["acceptance"]["inventory"]["claims"].append(deepcopy(entry))
+        with self.assertRaises(hardware.HardwareError):
+            hardware.manifest_problems(duplicated)
+        with self.assertRaises(hardware.HardwareError):
+            hardware.decide(duplicated, fixture("i32-tensor.receipt.json"))
+        for name in ("strategy", "claims"):
+            blank = deepcopy(manifest)
+            if name == "strategy":
+                blank["contract"]["acceptance"]["inventory"]["strategy"] = ""
+            else:
+                blank["contract"]["acceptance"]["inventory"]["claims"][0]["partitions"] = []
+            with self.assertRaises(hardware.HardwareError):
+                hardware.manifest_problems(blank)
+        unknown = deepcopy(manifest)
+        unknown["contract"]["acceptance"]["inventory"]["properties"][0]["assertion"] = "absent"
+        with self.assertRaises(hardware.HardwareError):
+            hardware.manifest_problems(unknown)
+
     def test_inspection_is_not_admission(self):
         manifest = fixture("combinational.manifest.json")
         plan = hardware.decide(manifest, None)

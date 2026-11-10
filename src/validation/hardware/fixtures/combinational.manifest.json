@@ -29,7 +29,33 @@
         "iverilog",
         "vvp",
         "integer-model"
-      ]
+      ],
+      "inventory": {
+        "strategy": "by-input-vector",
+        "claims": [
+          {
+            "claim": "simulation-agreement",
+            "partitions": [
+              "vector-1",
+              "vector-2",
+              "vector-3",
+              "vector-4"
+            ]
+          },
+          {
+            "claim": "bounded-checking",
+            "partitions": [
+              "signed-shr"
+            ]
+          }
+        ],
+        "properties": [
+          {
+            "assertion": "signed-shr",
+            "imported_property": "prop_signed_shr"
+          }
+        ]
+      }
     },
     "combinational": {
       "width": 64,

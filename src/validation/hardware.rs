@@ -21,8 +21,9 @@ pub const SCHEMA: u32 = 1;
 /// Version of the frozen manifest binding.
 ///
 /// Version 2 binds the complete required assertion collection.
+/// Version 3 also admits only a complete expected inventory.
 /// A receipt that names an earlier version is never admitted.
-pub const BINDING_VERSION: u32 = 2;
+pub const BINDING_VERSION: u32 = 3;
 pub const MANIFEST_KIND: &str = "compiler-lab-hardware-manifest";
 pub const RECEIPT_KIND: &str = "compiler-lab-hardware-receipt";
 pub const EVIDENCE_PROFILE: &str = "hardware-evidence-v1";
@@ -130,6 +131,40 @@ pub struct Reference {
     pub trust_boundary: String,
 }
 
+/// One claim of the expected partition inventory.
+///
+/// The expected set is invariant for one binding.
+/// An optional partition can accompany the expected set but never replaces it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClaimInventory {
+    pub claim: ClaimId,
+    pub partitions: Vec<String>,
+    #[serde(default)]
+    pub optional_partitions: Vec<String>,
+}
+
+/// One required mapping from an assertion to its imported property identity.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PropertyInventory {
+    pub assertion: String,
+    pub imported_property: String,
+}
+
+/// The profile-specific expected inventory that admission needs.
+///
+/// The caller declares this inventory before candidate execution.
+/// A provider completion marker cannot redefine it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Inventory {
+    pub strategy: String,
+    pub claims: Vec<ClaimInventory>,
+    #[serde(default)]
+    pub properties: Vec<PropertyInventory>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AcceptancePolicy {
@@ -140,6 +175,10 @@ pub struct AcceptancePolicy {
     pub min_bounded_depth: Option<u64>,
     #[serde(default)]
     pub replay_prerequisites: Vec<String>,
+    /// Expected results that admission needs for every required claim.
+    /// An absent inventory keeps a record inspectable but blocks admission.
+    #[serde(default)]
+    pub inventory: Option<Inventory>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -282,6 +321,9 @@ pub struct AssertionCoverage {
 #[serde(deny_unknown_fields)]
 pub struct Coverage {
     pub assertions: Vec<AssertionCoverage>,
+    /// Informational. A completion marker cannot replace an expected result.
+    #[serde(default)]
+    pub completion: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -529,6 +571,62 @@ fn validate_manifest(manifest: &Manifest) -> Result<Vec<String>> {
             assertion.id
         );
     }
+    if let Some(inventory) = &manifest.contract.acceptance.inventory {
+        ensure!(
+            !inventory.strategy.is_empty(),
+            "The inventory strategy is absent"
+        );
+        let mut claims = std::collections::BTreeSet::new();
+        for entry in &inventory.claims {
+            ensure!(
+                claims.insert(entry.claim),
+                "The inventory claim {} repeats",
+                entry.claim.label()
+            );
+            ensure!(
+                !entry.partitions.is_empty(),
+                "The inventory claim {} lists no expected partition",
+                entry.claim.label()
+            );
+            let mut ids = std::collections::BTreeSet::new();
+            for id in &entry.partitions {
+                ensure!(!id.is_empty(), "An expected partition identity is empty");
+                ensure!(
+                    ids.insert(id),
+                    "The inventory claim {} repeats the partition {id}",
+                    entry.claim.label()
+                );
+            }
+            for id in &entry.optional_partitions {
+                ensure!(!id.is_empty(), "An optional partition identity is empty");
+                ensure!(
+                    !ids.contains(id),
+                    "The inventory claim {} lists the partition {id} as expected and optional",
+                    entry.claim.label()
+                );
+            }
+        }
+        let mut properties = std::collections::BTreeSet::new();
+        for property in &inventory.properties {
+            ensure!(
+                properties.insert(&property.assertion),
+                "The inventory assertion {} repeats",
+                property.assertion
+            );
+            ensure!(
+                !property.imported_property.is_empty(),
+                "An inventory property identity is empty"
+            );
+            ensure!(
+                manifest
+                    .required_assertions
+                    .iter()
+                    .any(|assertion| assertion.id == property.assertion),
+                "The inventory assertion {} is not a required assertion",
+                property.assertion
+            );
+        }
+    }
     let mut unsupported = Vec::new();
     match manifest.profile.as_str() {
         COMBINATIONAL_PROFILE => {
@@ -645,6 +743,96 @@ fn coverage_gaps(manifest: &Manifest, receipt: &Receipt) -> Vec<String> {
             gaps.push(format!(
                 "The assertion {} is omitted at {}: {}",
                 required.id, omission.location, omission.reason
+            ));
+        }
+    }
+    gaps
+}
+
+/// Return the completeness gaps of the expected inventory against one receipt.
+///
+/// An expected result is invariant for one binding.
+/// A completion marker, an optional result, or a supplied result cannot replace it.
+fn inventory_gaps(
+    manifest: &Manifest,
+    receipt: &Receipt,
+    required: &[ClaimId],
+) -> Vec<String> {
+    let mut gaps = Vec::new();
+    let Some(inventory) = manifest.contract.acceptance.inventory.as_ref() else {
+        gaps.push(
+            "The manifest declares no expected inventory, so completeness is unestablished"
+                .to_owned(),
+        );
+        return gaps;
+    };
+    if inventory.strategy.is_empty() {
+        gaps.push("The inventory strategy is absent".to_owned());
+    }
+    for claim in required {
+        let entries: Vec<&ClaimInventory> = inventory
+            .claims
+            .iter()
+            .filter(|entry| entry.claim == *claim)
+            .collect();
+        if entries.len() != 1 {
+            gaps.push(format!(
+                "The inventory states {} entries for the claim {}",
+                entries.len(),
+                claim.label()
+            ));
+            continue;
+        }
+        let expected = &entries[0].partitions;
+        let optional = &entries[0].optional_partitions;
+        let supplied: Vec<&str> = receipt
+            .evidence
+            .iter()
+            .filter(|entry| entry.claim == *claim)
+            .flat_map(|entry| entry.partitions.iter().map(|partition| partition.id.as_str()))
+            .collect();
+        let mut seen = std::collections::BTreeSet::new();
+        for id in &supplied {
+            if !seen.insert(*id) {
+                gaps.push(format!(
+                    "The claim {} repeats the partition {id}",
+                    claim.label()
+                ));
+            }
+        }
+        for id in expected {
+            if !supplied.contains(&id.as_str()) {
+                gaps.push(format!(
+                    "The claim {} lacks the expected partition {id}",
+                    claim.label()
+                ));
+            }
+        }
+        for id in &supplied {
+            if !expected.iter().any(|expected| expected == id)
+                && !optional.iter().any(|optional| optional == id)
+            {
+                gaps.push(format!(
+                    "The claim {} supplies the unexpected partition {id}",
+                    claim.label()
+                ));
+            }
+        }
+    }
+    for property in &inventory.properties {
+        let Some(entry) = receipt
+            .coverage
+            .assertions
+            .iter()
+            .find(|entry| entry.id == property.assertion)
+        else {
+            gaps.push(format!("The assertion {} is unmapped", property.assertion));
+            continue;
+        };
+        if entry.imported_property.as_deref() != Some(property.imported_property.as_str()) {
+            gaps.push(format!(
+                "The assertion {} must import the property {}",
+                property.assertion, property.imported_property
             ));
         }
     }
@@ -816,6 +1004,7 @@ fn decide(
     if policy.coverage == PolicyState::Required && !gaps.is_empty() {
         reasons.extend(gaps.iter().map(|gap| format!("Coverage gap: {gap}")));
     }
+    reasons.extend(inventory_gaps(manifest, receipt, &required));
     if manifest
         .contract
         .required_behaviors
@@ -1297,6 +1486,7 @@ mod tests {
             outcomes,
             [
                 ("combinational.manifest.json", "accepted"),
+                ("combinational-strategy.manifest.json", "accepted"),
                 ("i32-tensor.manifest.json", "accepted"),
                 ("hosted.manifest.json", "rejected"),
                 ("unsupported-width.manifest.json", "unsupported"),
@@ -1560,6 +1750,7 @@ mod tests {
     fn the_python_consumer_agrees_on_the_frozen_digests() {
         for name in [
             "combinational.manifest.json",
+            "combinational-strategy.manifest.json",
             "i32-tensor.manifest.json",
             "hosted.manifest.json",
             "unsupported-width.manifest.json",
@@ -1582,6 +1773,247 @@ mod tests {
                 manifest_binding(name),
                 "{name}"
             );
+        }
+    }
+
+    /// An expected partition is invariant for one binding.
+    #[test]
+    fn an_omitted_partition_lacks_the_expected_inventory() {
+        let manifest = manifest("i32-tensor.manifest.json");
+        let binding = manifest_binding("i32-tensor.manifest.json");
+        let pruned = rewrite("i32-tensor.receipt.json", |value| {
+            value["evidence"][0]["partitions"]
+                .as_array_mut()
+                .unwrap()
+                .pop();
+        });
+        let duplicated = rewrite("i32-tensor.receipt.json", |value| {
+            let partition = value["evidence"][0]["partitions"][0].clone();
+            value["evidence"][0]["partitions"]
+                .as_array_mut()
+                .unwrap()
+                .push(partition);
+        });
+        let substituted = rewrite("i32-tensor.receipt.json", |value| {
+            value["evidence"][0]["partitions"][1]["id"] =
+                Value::String("row-2".to_owned());
+        });
+        let unchecked = rewrite("i32-tensor.receipt.json", |value| {
+            value["evidence"][0]["partitions"][0]["status"] =
+                Value::String("unchecked".to_owned());
+        });
+        let completed = rewrite("i32-tensor.receipt.json", |value| {
+            value["evidence"][0]["partitions"]
+                .as_array_mut()
+                .unwrap()
+                .pop();
+            value["coverage"]["completion"] = Value::String("provider-declared-complete".to_owned());
+        });
+        for (name, receipt, expected) in [
+            ("pruned", &pruned, "lacks the expected partition row-1"),
+            ("duplicated", &duplicated, "repeats the partition row-0"),
+            ("substituted", &substituted, "lacks the expected partition row-1"),
+            ("unchecked", &unchecked, "reports unchecked"),
+            ("completed", &completed, "lacks the expected partition row-1"),
+        ] {
+            let (outcome, _, admission, _, _, _, _) = decide(
+                &manifest,
+                Some(receipt),
+                &options("i32-tensor.manifest.json"),
+                &binding,
+            );
+            assert_eq!(outcome, Outcome::Fail, "{name} admitted evidence");
+            assert!(
+                admission["reasons"].as_array().is_some_and(|reasons| reasons
+                    .iter()
+                    .any(|reason| reason.as_str().unwrap().contains(expected))),
+                "{name}: {admission}"
+            );
+        }
+        let unexpected = rewrite("i32-tensor.receipt.json", |value| {
+            let partition = value["evidence"][0]["partitions"][0].clone();
+            value["evidence"][0]["partitions"]
+                .as_array_mut()
+                .unwrap()
+                .push(Value::Object({
+                    let mut object = partition.as_object().unwrap().clone();
+                    object.insert("id".to_owned(), Value::String("row-9".to_owned()));
+                    object
+                }));
+        });
+        let (outcome, _, admission, _, _, _, _) = decide(
+            &manifest,
+            Some(&unexpected),
+            &options("i32-tensor.manifest.json"),
+            &binding,
+        );
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(
+            admission["reasons"].as_array().is_some_and(|reasons| reasons
+                .iter()
+                .any(|reason| reason.as_str().unwrap().contains("unexpected partition row-9"))),
+            "{admission}"
+        );
+    }
+
+    /// The frozen inventory binds admission, and an absent one never establishes completeness.
+    #[test]
+    fn the_expected_inventory_binds_admission() {
+        let mut changed: Value =
+            serde_json::from_str(&fixture("i32-tensor.manifest.json")).unwrap();
+        changed["contract"]["acceptance"]["inventory"]["claims"][0]["partitions"][1] =
+            Value::String("row-2".to_owned());
+        let changed_binding = binding_sha256(&changed).unwrap();
+        let changed: Manifest = serde_json::from_value(changed).unwrap();
+        let receipt = receipt("i32-tensor.receipt.json");
+        let (outcome, _, admission, _, _, _, _) = decide(
+            &changed,
+            Some(&receipt),
+            &options("changed"),
+            &changed_binding,
+        );
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(
+            admission["reasons"].as_array().is_some_and(|reasons| reasons
+                .iter()
+                .any(|reason| reason.as_str().unwrap().contains("different frozen manifest"))),
+            "{admission}"
+        );
+        let mut strategy: Value =
+            serde_json::from_str(&fixture("i32-tensor.manifest.json")).unwrap();
+        strategy["contract"]["acceptance"]["inventory"]["strategy"] =
+            Value::String("by-kernel".to_owned());
+        assert_ne!(
+            manifest_binding("i32-tensor.manifest.json"),
+            binding_sha256(&strategy).unwrap()
+        );
+        let mut legacy: Value =
+            serde_json::from_str(&fixture("i32-tensor.manifest.json")).unwrap();
+        legacy["contract"]["acceptance"]
+            .as_object_mut()
+            .unwrap()
+            .remove("inventory");
+        let legacy_binding = binding_sha256(&legacy).unwrap();
+        let legacy: Manifest = serde_json::from_value(legacy).unwrap();
+        let (outcome, _, admission, _, _, _, _) =
+            decide(&legacy, Some(&receipt), &options("legacy"), &legacy_binding);
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(
+            admission["reasons"].as_array().is_some_and(|reasons| reasons
+                .iter()
+                .any(|reason| reason.as_str().unwrap().contains("declares no expected inventory"))),
+            "{admission}"
+        );
+        let mut property: Value =
+            serde_json::from_str(&fixture("i32-tensor.manifest.json")).unwrap();
+        property["contract"]["acceptance"]["inventory"]["properties"][0]["imported_property"] =
+            Value::String("prop_other".to_owned());
+        let property_binding = binding_sha256(&property).unwrap();
+        let property: Manifest = serde_json::from_value(property).unwrap();
+        let (outcome, _, admission, _, _, _, _) = decide(
+            &property,
+            Some(&receipt),
+            &options("property"),
+            &property_binding,
+        );
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(
+            admission["reasons"].as_array().is_some_and(|reasons| reasons
+                .iter()
+                .any(|reason| reason.as_str().unwrap().contains("must import the property prop_other"))),
+            "{admission}"
+        );
+    }
+
+    /// A declared alternative strategy admits only its own evidence.
+    #[test]
+    fn an_alternative_partition_strategy_admits_under_its_own_binding() {
+        let (outcome, admission, reasons) =
+            decision("combinational-strategy.manifest.json", "combinational-strategy.receipt.json");
+        assert_eq!(outcome, Outcome::Pass, "{reasons:?}");
+        assert_eq!(admission["state"], "accepted");
+        let (outcome, _, admission, _, _, _, _) = decide(
+            &manifest("combinational-strategy.manifest.json"),
+            Some(&receipt("combinational.receipt.json")),
+            &options("combinational-strategy.manifest.json"),
+            &manifest_binding("combinational-strategy.manifest.json"),
+        );
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(
+            admission["reasons"].as_array().is_some_and(|reasons| reasons
+                .iter()
+                .any(|reason| reason.as_str().unwrap().contains("different frozen manifest"))),
+            "{admission}"
+        );
+        let (outcome, _, admission, _, _, _, _) = decide(
+            &manifest("combinational.manifest.json"),
+            Some(&receipt("combinational-strategy.receipt.json")),
+            &options("combinational.manifest.json"),
+            &manifest_binding("combinational.manifest.json"),
+        );
+        assert_eq!(outcome, Outcome::Fail);
+        assert!(
+            admission["reasons"].as_array().is_some_and(|reasons| reasons
+                .iter()
+                .any(|reason| reason.as_str().unwrap().contains("different frozen manifest"))),
+            "{admission}"
+        );
+    }
+
+    /// A malformed inventory refuses manifest validation.
+    #[test]
+    fn a_malformed_inventory_refuses_validation() {
+        let original: Value =
+            serde_json::from_str(&fixture("i32-tensor.manifest.json")).unwrap();
+        for (name, edit) in [
+            (
+                "duplicate claim",
+                Box::new(|value: &mut Value| {
+                    let entry = value["contract"]["acceptance"]["inventory"]["claims"][0].clone();
+                    value["contract"]["acceptance"]["inventory"]["claims"]
+                        .as_array_mut()
+                        .unwrap()
+                        .push(entry);
+                }) as Box<dyn Fn(&mut Value)>,
+            ),
+            (
+                "duplicate partition",
+                Box::new(|value: &mut Value| {
+                    let entry = value["contract"]["acceptance"]["inventory"]["claims"][0]
+                        ["partitions"][0]
+                        .clone();
+                    value["contract"]["acceptance"]["inventory"]["claims"][0]["partitions"]
+                        .as_array_mut()
+                        .unwrap()
+                        .push(entry);
+                }),
+            ),
+            (
+                "empty strategy",
+                Box::new(|value: &mut Value| {
+                    value["contract"]["acceptance"]["inventory"]["strategy"] =
+                        Value::String(String::new());
+                }),
+            ),
+            (
+                "unknown assertion",
+                Box::new(|value: &mut Value| {
+                    value["contract"]["acceptance"]["inventory"]["properties"][0]["assertion"] =
+                        Value::String("absent-assertion".to_owned());
+                }),
+            ),
+            (
+                "empty property",
+                Box::new(|value: &mut Value| {
+                    value["contract"]["acceptance"]["inventory"]["properties"][0]
+                        ["imported_property"] = Value::String(String::new());
+                }),
+            ),
+        ] {
+            let mut changed = original.clone();
+            edit(&mut changed);
+            let changed: Manifest = serde_json::from_value(changed).unwrap();
+            assert!(validate_manifest(&changed).is_err(), "{name} passed validation");
         }
     }
 }

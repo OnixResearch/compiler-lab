@@ -21,6 +21,9 @@
 - Reject a zero-exit Verilator build that does not produce the current executable.
 - Accept versioned hardware contracts with frozen manifest bindings.
 - Bind the complete required assertion collection in canonical identity order.
+- Declare a frozen expected-inventory strategy, partition set, and property map.
+- Admit no hardware evidence with a missing, repeated, or substituted result.
+- Keep a completion marker or optional result outside the expected inventory.
 - Require each hardware coverage entry to state its frozen assertion statement.
 - Version the hardware binding and reject a receipt from an earlier version.
 - Separate hardware inspection from evidence admission.

@@ -15,7 +15,7 @@ import sys
 
 
 SCHEMA = 1
-BINDING_VERSION = 2
+BINDING_VERSION = 3
 MANIFEST_KIND = "compiler-lab-hardware-manifest"
 RECEIPT_KIND = "compiler-lab-hardware-receipt"
 EVIDENCE_PROFILE = "hardware-evidence-v1"
@@ -113,6 +113,46 @@ def manifest_problems(value):
             "The source closure is absent")
     require(isinstance(value.get("parameters"), dict), "The parameters are absent")
     canonical_assertions(value)
+    inventory = acceptance.get("inventory")
+    if inventory is not None:
+        require(isinstance(inventory, dict), "The inventory record is absent")
+        require(isinstance(inventory.get("strategy"), str) and inventory["strategy"],
+                "The inventory strategy is absent")
+        inventory_claims = inventory.get("claims")
+        require(isinstance(inventory_claims, list), "The inventory claims are absent")
+        assertion_ids = {assertion["id"] for assertion in canonical_assertions(value)}
+        identities = set()
+        for entry in inventory_claims:
+            require(isinstance(entry, dict), "An inventory claim is not an object")
+            require(entry.get("claim") not in identities,
+                    f"The inventory claim {entry.get('claim')} repeats")
+            identities.add(entry.get("claim"))
+            expected = entry.get("partitions")
+            require(isinstance(expected, list) and expected
+                    and all(isinstance(item, str) and item for item in expected),
+                    f"The inventory claim {entry.get('claim')} lists no expected partition")
+            require(len(set(expected)) == len(expected),
+                    f"The inventory claim {entry.get('claim')} repeats a partition")
+            optional = entry.get("optional_partitions") or []
+            require(isinstance(optional, list)
+                    and all(isinstance(item, str) and item for item in optional),
+                    "An optional partition identity is empty")
+            require(not set(expected) & set(optional),
+                    f"The inventory claim {entry.get('claim')} lists a partition "
+                    f"as expected and optional")
+        properties = inventory.get("properties") or []
+        require(isinstance(properties, list), "The inventory properties are absent")
+        mapped = set()
+        for entry in properties:
+            require(isinstance(entry, dict), "An inventory property is not an object")
+            require(entry.get("assertion") not in mapped,
+                    f"The inventory assertion {entry.get('assertion')} repeats")
+            mapped.add(entry.get("assertion"))
+            require(entry.get("assertion") in assertion_ids,
+                    f"The inventory assertion {entry.get('assertion')} "
+                    f"is not a required assertion")
+            require(isinstance(entry.get("imported_property"), str)
+                    and entry["imported_property"], "An inventory property identity is empty")
     problems = []
     if profile == "combinational-bitvector-v1":
         require(contract.get("tensor") is None, "A combinational manifest carries tensor fields")
@@ -202,6 +242,51 @@ def coverage_gaps(manifest, receipt):
     return gaps
 
 
+def inventory_gaps(manifest, receipt, required):
+    """Return the completeness gaps of the expected inventory against one receipt."""
+    gaps = []
+    inventory = manifest["contract"]["acceptance"].get("inventory")
+    if not isinstance(inventory, dict):
+        gaps.append("The manifest declares no expected inventory, "
+                    "so completeness is unestablished")
+        return gaps
+    if not inventory.get("strategy"):
+        gaps.append("The inventory strategy is absent")
+    for claim in required:
+        entries = [entry for entry in inventory.get("claims") or []
+                   if entry.get("claim") == claim]
+        if len(entries) != 1:
+            gaps.append(f"The inventory states {len(entries)} entries for the claim {claim}")
+            continue
+        expected = entries[0].get("partitions") or []
+        optional = entries[0].get("optional_partitions") or []
+        supplied = [partition.get("id")
+                    for entry in receipt["evidence"] if entry.get("claim") == claim
+                    for partition in entry.get("partitions") or []]
+        seen = set()
+        for identity in supplied:
+            if identity in seen:
+                gaps.append(f"The claim {claim} repeats the partition {identity}")
+            seen.add(identity)
+        for identity in expected:
+            if identity not in supplied:
+                gaps.append(f"The claim {claim} lacks the expected partition {identity}")
+        for identity in supplied:
+            if identity not in expected and identity not in optional:
+                gaps.append(f"The claim {claim} supplies the unexpected partition {identity}")
+    for entry in inventory.get("properties") or []:
+        assertion = entry.get("assertion")
+        coverage = next((item for item in receipt["coverage"]["assertions"]
+                         if item.get("id") == assertion), None)
+        if coverage is None:
+            gaps.append(f"The assertion {assertion} is unmapped")
+            continue
+        if coverage.get("imported_property") != entry.get("imported_property"):
+            gaps.append(f"The assertion {assertion} must import the property "
+                        f"{entry.get('imported_property')}")
+    return gaps
+
+
 def decide(manifest, receipt, require_claims=(), require_fresh=False):
     """Return one admission decision. A missing receipt stays inspection only."""
     problems = manifest_problems(manifest)
@@ -258,6 +343,7 @@ def decide(manifest, receipt, require_claims=(), require_fresh=False):
     gaps = coverage_gaps(manifest, receipt)
     if acceptance.get("coverage") == "required":
         reasons.extend(f"Coverage gap: {gap}" for gap in gaps)
+    reasons.extend(inventory_gaps(manifest, receipt, required))
     behaviors = contract.get("required_behaviors", [])
     execution = receipt["execution"]
     if "device-execution" in behaviors and (
@@ -296,6 +382,7 @@ def fixture_decisions(directory):
     directory = Path(directory)
     pairs = [
         ("combinational.manifest.json", "combinational.receipt.json"),
+        ("combinational-strategy.manifest.json", "combinational-strategy.receipt.json"),
         ("i32-tensor.manifest.json", "i32-tensor.receipt.json"),
         ("hosted.manifest.json", "hosted.receipt.json"),
         ("unsupported-width.manifest.json", "unsupported-width.receipt.json"),
