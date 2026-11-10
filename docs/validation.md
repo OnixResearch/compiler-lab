@@ -489,8 +489,10 @@ The contract reads 64-bit `x` and `y` inputs, and it writes a 64-bit `out`.
 It states signed two's complement semantics, a shift mask of 63 bits, and no precondition over all 2^128 input valuations.
 The reference is a Rust bit-vector right shift in the command.
 
-Each candidate closure passes two stages.
-The first stage compares 64 boundary input pairs with the Rust reference through Icarus and `vvp`.
+Each candidate closure passes three stages.
+The interface stage reads the top module header and needs one 64-bit `x`, one 64-bit `y`, and one 64-bit `out`.
+A narrower or wider port reports `unsupported` with its width, so a port mistake never reads as a behavioural counterexample.
+The first behavioural stage compares 64 boundary input pairs with the Rust reference through Icarus and `vvp`.
 The second stage proves reference and candidate equivalence for every input valuation with Yosys.
 Yosys uses `equiv_make`, `equiv_simple`, and `equiv_status -assert` on flattened modules.
 A simulation difference fails without the second stage.

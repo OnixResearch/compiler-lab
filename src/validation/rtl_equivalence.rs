@@ -280,6 +280,77 @@ fn parameter_problems(parameters: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// One closure file declares the top module once.
+fn declares_module(text: &str, module: &str) -> bool {
+    let needle = format!("module {module}");
+    let mut from = 0;
+    while let Some(found) = text[from..].find(&needle) {
+        let after = text[from + found + needle.len()..].chars().next();
+        if matches!(after, Some('(' | ' ' | '\t' | '\n') | None) {
+            return true;
+        }
+        from += found + needle.len();
+    }
+    false
+}
+
+/// The frozen contract names one 64-bit port set.
+fn interface_reasons(text: &str) -> Vec<String> {
+    let mut reasons = Vec::new();
+    let Some(open) = text.find("module ") else {
+        return vec!["The candidate source declares no module".to_owned()];
+    };
+    let Some(header) = text
+        .get(open..)
+        .and_then(|rest| rest.find('(').map(|at| (rest, at)))
+    else {
+        return vec!["The candidate header is unreadable".to_owned()];
+    };
+    let (rest, at) = header;
+    let Some(close) = rest[at..].find(");") else {
+        return vec!["The candidate header is unreadable".to_owned()];
+    };
+    let ports = &rest[at + 1..at + close];
+    for port in ["x", "y", "out"] {
+        let Some(position) = ports.find(port) else {
+            reasons.push(format!("The candidate declares no port {port}"));
+            continue;
+        };
+        let before = &ports[..position];
+        let width = match before.rfind('[') {
+            Some(start) => {
+                let span = &before[start + 1..];
+                let Some(end) = span.find(']') else {
+                    reasons.push(format!("The candidate port {port} has no readable width"));
+                    continue;
+                };
+                let Some((top, bottom)) = span[..end].split_once(':') else {
+                    reasons.push(format!("The candidate port {port} has no readable width"));
+                    continue;
+                };
+                let parsed: Option<u64> = top
+                    .trim()
+                    .parse::<u64>()
+                    .ok()
+                    .zip(bottom.trim().parse::<u64>().ok())
+                    .map(|(top, bottom)| top.saturating_sub(bottom) + 1);
+                let Some(width) = parsed else {
+                    reasons.push(format!("The candidate port {port} has no readable width"));
+                    continue;
+                };
+                width
+            }
+            None => 1,
+        };
+        if width != 64 {
+            reasons.push(format!(
+                "The candidate port {port} is {width} bits rather than 64"
+            ));
+        }
+    }
+    reasons
+}
+
 fn equivalence(
     session: &mut Session,
     options: &Options,
@@ -465,6 +536,27 @@ pub fn run(options: Options) -> Result<bool> {
     };
     report.outcome = Outcome::Pass;
     for (index, files) in candidate_files.iter().enumerate() {
+        let mut tops = Vec::new();
+        for file in files {
+            let text = fs::read_to_string(file)?;
+            if declares_module(&text, &options.module) {
+                tops.push(text);
+            }
+        }
+        let interface = match tops.len() {
+            1 => interface_reasons(&tops[0]),
+            0 => vec![format!("The closure declares no module {}", options.module)],
+            _ => vec![format!("The closure declares {} twice", options.module)],
+        };
+        if !interface.is_empty() {
+            report.observe(
+                index,
+                "interface",
+                Outcome::Unsupported,
+                interface.join(" "),
+            );
+            continue;
+        }
         let (simulation, detail) = simulated(&mut session, &options, index, files, &root)?;
         report.observe(index, "simulation", simulation, detail);
         if simulation != Outcome::Pass {
@@ -520,6 +612,40 @@ mod tests {
         let elaboration = "ERROR: Module `nope' not found!";
         assert!(unproven_cells(counterexample));
         assert!(!unproven_cells(elaboration));
+    }
+
+    /// The frozen contract names one 64-bit interface.
+    #[test]
+    fn the_interface_rule_names_a_wrong_width() {
+        let good =
+            "module signed_scale(input [63:0] x, input [63:0] y, output [63:0] out);\nendmodule\n";
+        assert!(interface_reasons(good).is_empty());
+        let narrow =
+            "module signed_scale(input [31:0] x, input [31:0] y, output [31:0] out);\nendmodule\n";
+        assert_eq!(
+            interface_reasons(narrow),
+            [
+                "The candidate port x is 32 bits rather than 64",
+                "The candidate port y is 32 bits rather than 64",
+                "The candidate port out is 32 bits rather than 64",
+            ]
+        );
+        assert_eq!(
+            interface_reasons("module signed_scale(input x, output out);\nendmodule\n"),
+            [
+                "The candidate port x is 1 bits rather than 64",
+                "The candidate declares no port y",
+                "The candidate port out is 1 bits rather than 64",
+            ]
+        );
+        assert!(declares_module(good, "signed_scale"));
+        assert!(declares_module(good, "signed_scalex") == false);
+        assert!(
+            declares_module(
+                "module signed_scale_helper(input [63:0] v);\nendmodule\n",
+                "signed_scale"
+            ) == false
+        );
     }
 
     /// A shared parameter needs one name and one value.

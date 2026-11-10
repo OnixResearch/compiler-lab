@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse a candidate whose top-module ports differ from the frozen 64-bit interface.
+
 - Make a retained protocol counterexample read as JSON, and mark its normalization.
 
 - Publish the hardware fixture verdicts in one inventory, and test them against the directory.
