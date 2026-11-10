@@ -45,7 +45,10 @@ pub struct Options {
     pub common: CommonOptions,
     /// Caller-supplied pair request JSON
     #[arg(long)]
-    pub request: PathBuf,
+    pub request: Option<PathBuf>,
+    /// Replay a retained pair and its copied modules
+    #[arg(long)]
+    pub replay: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -92,6 +95,7 @@ struct Report {
     outcome: Outcome,
     detail: String,
     binding_sha256: String,
+    obligation: String,
     reasons: Vec<String>,
     modules: Vec<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -101,13 +105,37 @@ struct Report {
 
 pub fn run(options: Options) -> Result<bool> {
     let session = options.common.session()?;
-    let root = options
-        .request
-        .parent()
-        .unwrap_or_else(|| Path::new("."))
-        .to_path_buf();
-    let raw = fs::read(&options.request)
-        .with_context(|| format!("Read the pair request at {}", options.request.display()))?;
+    ensure!(
+        options.request.is_some() != options.replay.is_some(),
+        "Name either --request or --replay"
+    );
+    let (raw, _root, source_path, target_path) = if let Some(retained) = &options.replay {
+        (
+            fs::read(retained.join("request.json"))
+                .with_context(|| format!("Read the retained request at {}", retained.display()))?,
+            retained.clone(),
+            retained.join("source/module.ll"),
+            retained.join("target/module.ll"),
+        )
+    } else {
+        let supplied = options
+            .request
+            .clone()
+            .context("The pair request is absent")?;
+        let root = supplied
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf();
+        let raw = fs::read(&supplied)
+            .with_context(|| format!("Read the pair request at {}", supplied.display()))?;
+        let parsed: Request = serde_json::from_slice(&raw).context("Parse the pair request")?;
+        (
+            raw,
+            root.clone(),
+            root.join(&parsed.source_module.path),
+            root.join(&parsed.target_module.path),
+        )
+    };
     let request: Request =
         serde_json::from_slice(&raw).context("Parse the caller-supplied pair request")?;
     ensure!(
@@ -116,12 +144,22 @@ pub fn run(options: Options) -> Result<bool> {
     );
     ensure!(request.kind == KIND, "The pair request names another kind");
 
-    let source_path = root.join(&request.source_module.path);
-    let target_path = root.join(&request.target_module.path);
     let source = fs::read(&source_path)
         .with_context(|| format!("Read the source module at {}", source_path.display()))?;
     let target = fs::read(&target_path)
         .with_context(|| format!("Read the target module at {}", target_path.display()))?;
+    if let Some(retained) = &options.replay {
+        let saved: Value = serde_json::from_slice(
+            &fs::read(retained.join("binding.json"))
+                .with_context(|| format!("Read the retained binding at {}", retained.display()))?,
+        )
+        .context("Parse the retained binding")?;
+        let current = binding_sha256(&request, &source, &target)?;
+        ensure!(
+            saved["binding_sha256"] == current.as_str() && saved["profile"] == PROFILE,
+            "The retained modules or request differ from their recorded binding"
+        );
+    }
 
     let mut reasons = Vec::new();
     for (side, bytes) in [("source", &source), ("target", &target)] {
@@ -134,22 +172,10 @@ pub fn run(options: Options) -> Result<bool> {
     if request.poison_policy != "exclude" && request.poison_policy != "preserve-symbolic" {
         reasons.push("The poison and undef policy is not explicit".to_owned());
     }
-    if request.input_domain.trim().is_empty() {
-        reasons.push("The input domain is not explicit".to_owned());
+    if request.input_domain != "all-u64-pairs" {
+        reasons.push("This profile checks the all-u64-pairs domain only".to_owned());
     }
-    match request.relation.as_str() {
-        "equivalence" => {
-            if request.direction != "both" {
-                reasons.push("An equivalence request needs both directions".to_owned());
-            }
-        }
-        "refinement" => {
-            if request.direction != "source-to-target" && request.direction != "target-to-source" {
-                reasons.push("A refinement request names one direction".to_owned());
-            }
-        }
-        _ => reasons.push("The relation is not equivalence or refinement".to_owned()),
-    }
+    reasons.extend(relation_reasons(&request));
 
     for (side, module, bytes) in [
         ("source", &request.source_module, &source),
@@ -167,6 +193,7 @@ pub fn run(options: Options) -> Result<bool> {
         outcome: Outcome::Unsupported,
         detail: UNPROVED_DETAIL.to_owned(),
         binding_sha256: binding.clone(),
+        obligation: obligation(&request),
         reasons: reasons.clone(),
         replay: None,
         modules: vec![
@@ -178,6 +205,10 @@ pub fn run(options: Options) -> Result<bool> {
         trust_boundary: "The caller supplies both modules and the relation. The caller owns their correctness.",
     };
     session.write("request.json", &request)?;
+    fs::create_dir_all(session.root.join("source"))?;
+    fs::create_dir_all(session.root.join("target"))?;
+    fs::write(session.root.join("source/module.ll"), &source)?;
+    fs::write(session.root.join("target/module.ll"), &target)?;
     session.write(
         "binding.json",
         &json!({"schema": SCHEMA, "profile": PROFILE, "binding_sha256": binding, "reasons": reasons}),
@@ -317,6 +348,26 @@ fn replay(
         json!({"outcome": if disagreement.is_some() { "disagreement" } else { "agreement" },
         "samples": samples, "identities": identities, "tool": clang}),
     )
+}
+
+fn relation_reasons(request: &Request) -> Vec<String> {
+    match (request.relation.as_str(), request.direction.as_str()) {
+        ("equivalence", "both") => Vec::new(),
+        ("equivalence", _) => vec!["An equivalence request needs both directions".to_owned()],
+        ("refinement", "source-to-target") | ("refinement", "target-to-source") => Vec::new(),
+        ("refinement", _) => vec!["A refinement request names one direction".to_owned()],
+        _ => vec!["The relation is not equivalence or refinement".to_owned()],
+    }
+}
+
+fn obligation(request: &Request) -> String {
+    let direction = match request.direction.as_str() {
+        "both" => "both directions".to_owned(),
+        "source-to-target" => "source to target".to_owned(),
+        "target-to-source" => "target to source".to_owned(),
+        other => other.to_owned(),
+    };
+    format!("{direction} on 16 boundary pairs of one two-i64-to-i64 function")
 }
 
 fn shape_reasons(request: &Request) -> Vec<String> {
@@ -599,6 +650,48 @@ mod tests {
         );
     }
 
+    /// A refinement request carries a different obligation and binding.
+    #[test]
+    fn a_refinement_request_changes_the_obligation() {
+        let equivalence = request();
+        let raw = fs::read(fixture("refinement.json")).unwrap();
+        let refinement: Request = serde_json::from_slice(&raw).unwrap();
+        assert_eq!(
+            obligation(&equivalence),
+            "both directions on 16 boundary pairs of one two-i64-to-i64 function"
+        );
+        assert_eq!(
+            obligation(&refinement),
+            "source to target on 16 boundary pairs of one two-i64-to-i64 function"
+        );
+        let source = fs::read(fixture("source.ll")).unwrap();
+        let target = fs::read(fixture("target.ll")).unwrap();
+        assert_ne!(
+            binding_sha256(&equivalence, &source, &target).unwrap(),
+            binding_sha256(&refinement, &source, &target).unwrap()
+        );
+    }
+
+    /// A relation and direction pair admits or refuses by one rule.
+    #[test]
+    fn the_relation_rule_refuses_a_mismatched_direction() {
+        let mut equivalence = request();
+        assert!(relation_reasons(&equivalence).is_empty());
+        equivalence.direction = "source-to-target".to_owned();
+        assert_eq!(
+            relation_reasons(&equivalence),
+            ["An equivalence request needs both directions"]
+        );
+        let raw = fs::read(fixture("refinement.json")).unwrap();
+        let mut refinement: Request = serde_json::from_slice(&raw).unwrap();
+        assert!(relation_reasons(&refinement).is_empty());
+        refinement.direction = "both".to_owned();
+        assert_eq!(
+            relation_reasons(&refinement),
+            ["A refinement request names one direction"]
+        );
+    }
+
     /// The boundary table covers sixteen pairs.
     #[test]
     fn the_boundary_table_covers_sixteen_pairs() {
@@ -624,7 +717,7 @@ mod tests {
         let target = module("target.ll");
         let mut request = request();
         let before = binding_sha256(&request, source.as_bytes(), target.as_bytes()).unwrap();
-        request.input_domain = "All pairs of i64 values except zero".to_owned();
+        request.input_domain = "all-u64-pairs-except-zero".to_owned();
         let after = binding_sha256(&request, source.as_bytes(), target.as_bytes()).unwrap();
         assert_ne!(before, after);
     }

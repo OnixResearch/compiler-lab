@@ -30,7 +30,7 @@
   "result": "i64",
   "calling_convention": "ccc",
   "attributes": [],
-  "input_domain": "All pairs of unsigned 64-bit words. Poison and undef inputs stay excluded.",
+  "input_domain": "all-u64-pairs",
   "poison_policy": "exclude",
   "permitted_externals": []
 }

@@ -950,6 +950,15 @@ It admits loop-free, memory-free integer functions only, and it refuses the rest
 
 The request names both module paths, both entries, both target triples, both data layouts, the argument types, the result type, the calling convention, the attributes, the input domain, the poison policy, the relation, its direction, and the permitted externals.
 A path resolves against the request directory.
+The input domain is machine-readable and starts with the single value `all-u64-pairs`.
+Any other domain reports `unsupported`, so descriptive metadata never narrows a checked claim.
+
+A written request retains `request.json` and both module copies under `source/` and `target/`.
+`--replay <RETAINED>` reads those copies and their binding. A changed module or request refuses before any check.
+
+The report states its `obligation` in words.
+An equivalence request reads `both directions`. A refinement request names its one direction.
+The obligation and the binding both move when the relation or its direction changes.
 A target module in bitcode reports `unsupported` because this profile reads textual IR only.
 An equivalence request needs the `both` direction. A refinement request names one direction.
 A body with a branch, a `phi`, a memory access, or an unpermitted external reports `unsupported` with the offending token.
