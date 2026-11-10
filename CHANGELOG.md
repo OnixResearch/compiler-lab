@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Guard every equivalence stage marker with a fixture run.
+
 - Refuse a candidate closure that repeats an earlier candidate.
 
 - Name the build stage apart from the simulation stage.

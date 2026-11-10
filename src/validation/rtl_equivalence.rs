@@ -682,6 +682,76 @@ mod tests {
         assert!(!unproven_cells(elaboration));
     }
 
+    /// Each refusal and each behavioural claim keeps its own stage.
+    #[test]
+    fn the_candidate_stages_keep_their_markers() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/validation/rtl_equivalence/fixtures");
+        let case = |candidate: &str| -> (bool, Vec<(String, String)>, String) {
+            let directory = tempfile::tempdir().unwrap();
+            let out = directory.path().join("run");
+            let options = Options {
+                common: CommonOptions {
+                    out: out.clone(),
+                    toolchain: crate::PINNED_RUST.to_owned(),
+                    timeout_ms: 120_000,
+                    max_storage_mib: 2048,
+                    min_free_mib: 1024,
+                    check_lifecycle: false,
+                },
+                reference: Some(root.join("reference.v")),
+                reference_include: Vec::new(),
+                candidate: vec![root.join(format!("{candidate}.v"))],
+                candidate_include: Vec::new(),
+                module: "signed_scale".to_owned(),
+                contract: "signed-scale".to_owned(),
+                expect_binding_sha256: None,
+                parameter: Vec::new(),
+                replay: None,
+                yosys: "yosys".to_owned(),
+                iverilog: "iverilog".to_owned(),
+                vvp: "vvp".to_owned(),
+            };
+            let passed = run(options).unwrap();
+            let report: Value =
+                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+            let stages: Vec<(String, String)> = report["observations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|item| {
+                    (
+                        item["stage"].as_str().unwrap().to_owned(),
+                        item["outcome"].as_str().unwrap().to_owned(),
+                    )
+                })
+                .collect();
+            (
+                passed,
+                stages,
+                report["outcome"].as_str().unwrap().to_owned(),
+            )
+        };
+        let (passed, stages, outcome) = case("candidate-direct");
+        assert!(passed);
+        assert_eq!(outcome, "pass");
+        assert_eq!(
+            stages,
+            [
+                ("simulation".to_owned(), "pass".to_owned()),
+                ("equivalence".to_owned(), "pass".to_owned()),
+            ]
+        );
+        let (passed, stages, outcome) = case("candidate-broken");
+        assert!(!passed);
+        assert_eq!(outcome, "fail");
+        assert_eq!(stages, [("build".to_owned(), "fail".to_owned())]);
+        let (passed, stages, outcome) = case("reference");
+        assert!(!passed);
+        assert_eq!(outcome, "unsupported");
+        assert_eq!(stages, [("identity".to_owned(), "unsupported".to_owned())]);
+    }
+
     /// A build failure names its own stage.
     #[test]
     fn a_build_failure_names_the_build_stage() {
