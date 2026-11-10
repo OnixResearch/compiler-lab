@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the build stage apart from the simulation stage.
+
 - Name all five synthesis stages in the validation guide.
 
 - Refuse a synthesis comparison whose candidate bundle is the baseline bundle.

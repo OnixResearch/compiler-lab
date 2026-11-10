@@ -307,6 +307,15 @@ pub(super) fn same_closure(
     !reference.is_empty() && digests(reference) == digests(candidate)
 }
 
+/// A build failure is not a behavioural mismatch.
+fn failure_stage(detail: &str) -> &'static str {
+    if detail.starts_with("Icarus build:") {
+        "build"
+    } else {
+        "simulation"
+    }
+}
+
 /// One declared width for one named port in the top module body.
 fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
     for (index, _) in text.match_indices(direction) {
@@ -593,7 +602,7 @@ pub fn run(options: Options) -> Result<bool> {
             continue;
         }
         let (simulation, detail) = simulated(&mut session, &options, index, files, &root)?;
-        report.observe(index, "simulation", simulation, detail);
+        report.observe(index, failure_stage(&detail), simulation, detail);
         if simulation != Outcome::Pass {
             continue;
         }
@@ -647,6 +656,16 @@ mod tests {
         let elaboration = "ERROR: Module `nope' not found!";
         assert!(unproven_cells(counterexample));
         assert!(!unproven_cells(elaboration));
+    }
+
+    /// A build failure names its own stage.
+    #[test]
+    fn a_build_failure_names_the_build_stage() {
+        assert_eq!(failure_stage("Icarus build: line 2: syntax error"), "build");
+        assert_eq!(
+            failure_stage("Simulation mismatch at input (1, 1): expected 0, observed 1"),
+            "simulation"
+        );
     }
 
     /// A candidate with the reference bytes proves nothing.

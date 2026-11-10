@@ -498,6 +498,7 @@ Both the ANSI header and separate `input`/`output` lines count.
 Only the top module body answers, so a neighbouring module cannot speak for it.
 A narrower or wider port reports `unsupported` with its width, so a port mistake never reads as a behavioural counterexample.
 The first behavioural stage compares 64 boundary input pairs with the Rust reference through Icarus and `vvp`.
+A candidate that Icarus cannot build reports at its own `build` stage, so a syntax error never reads as a mismatch.
 The second stage proves reference and candidate equivalence for every input valuation with Yosys.
 Yosys uses `equiv_make`, `equiv_simple`, and `equiv_status -assert` on flattened modules.
 A simulation difference fails without the second stage.
