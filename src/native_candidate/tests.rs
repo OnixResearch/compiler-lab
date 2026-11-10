@@ -134,3 +134,57 @@ fn buffer_comparison_observes_return_and_every_output_word() {
     assert_eq!(report["comparisons"][0]["actual"], expected[0]);
     assert_eq!(report["comparisons"][0]["actual_output"], json!([17, 1]));
 }
+
+#[test]
+fn kernel_batch_telemetry_is_bounded_and_repeatable() {
+    let case = case();
+    let stdout = format!(
+        "ADDRESS {}\n0 {} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=outside-timed-region output=outside-timed-region overhead=clock\nBENCH 0 1 11\nBENCH 1 1 13\n",
+        runner::ADDRESS,
+        case.expected()[0]
+    );
+    let measurement = benchmark_measurement(&case, &stdout, 1, 2, "abc").unwrap();
+    assert_eq!(measurement["samples"], 2);
+    assert_eq!(measurement["batch_elapsed_ns"], json!([11, 13]));
+    assert_eq!(measurement["batch_inputs"], 1);
+    assert_eq!(measurement["artifact_sha256"], "abc");
+    assert!(measurement["trust_boundary"]
+        .as_str()
+        .unwrap()
+        .contains("untrusted"));
+}
+
+#[test]
+fn missing_forged_or_inconsistent_telemetry_fails() {
+    let case = case();
+    let address = runner::ADDRESS;
+    let expected = case.expected()[0];
+    let cases = [
+        format!("ADDRESS {address}\n0 {expected} 0\nBENCH 0 1 11\n"),
+        format!("ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=0 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 1 11\n"),
+        format!("ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 2 11\nBENCH 1 2 12\n"),
+        format!("ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 1 0\nBENCH 1 1 12\n"),
+        format!("ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 1 11\nBENCH 1 1 12\n"),
+        format!("ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 1 1 11\nBENCH 0 1 12\n"),
+        format!("ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 1 11 FORGED\nBENCH 1 1 12\n"),
+    ];
+    for stdout in cases {
+        assert!(
+            benchmark_measurement(&case, &stdout, 1, 2, "abc").is_err(),
+            "Telemetry was admitted: {stdout}"
+        );
+    }
+}
+
+#[test]
+fn a_wrong_result_receives_no_kernel_measurement() {
+    let case = case();
+    let stdout = format!(
+        "ADDRESS {}\n0 {} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=1 reset=x output=x overhead=x\nBENCH 0 1 11\n",
+        runner::ADDRESS, 0
+    );
+    let mut report = json!({});
+    let error = compare(&case, &stdout, &mut report).unwrap_err();
+    assert_eq!(error.downcast_ref::<Stop>().unwrap().outcome, "mismatch");
+    assert!(report.get("kernel_batch_cost").is_none());
+}

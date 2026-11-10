@@ -73,6 +73,12 @@ pub struct Options {
     /// External generation wall time. This value is not measured by this program.
     #[arg(long, default_value_t = 0)]
     pub generation_ms: u64,
+    /// Untimed warmup batches before an optional kernel-batch measurement.
+    #[arg(long, default_value_t = 0, value_parser = clap::value_parser!(u32).range(0..=10000))]
+    pub benchmark_warmups: u32,
+    /// Timed kernel batches. Zero disables the optional measurement.
+    #[arg(long, default_value_t = 0, value_parser = clap::value_parser!(u32).range(0..=1000))]
+    pub benchmark_samples: u32,
 }
 
 #[derive(Debug)]
@@ -453,8 +459,14 @@ fn evaluate(session: &mut Session, options: &Options, report: &mut Value) -> Res
         &inspection_output.stdout,
     )?;
     report["artifact_size"] = json!(bytes.len());
-    report["bytes_sha256"] = json!(digest(&bytes));
-    let (source, abi) = runner::sources(&case, &bytes);
+    let bytes_sha256 = digest(&bytes);
+    report["bytes_sha256"] = json!(bytes_sha256);
+    let (source, abi) = runner::sources(
+        &case,
+        &bytes,
+        options.benchmark_warmups,
+        options.benchmark_samples,
+    );
     let artifact = NativeArtifact {
         code_address: runner::ADDRESS,
         bytes,
@@ -518,6 +530,17 @@ fn evaluate(session: &mut Session, options: &Options, report: &mut Value) -> Res
     classify(&output, "crash")?;
     compare(&case, &output.stdout, report)?;
     report["agreement"] = json!(true);
+    if options.benchmark_samples > 0 {
+        let benchmark = benchmark_measurement(
+            &case,
+            &output.stdout,
+            options.benchmark_warmups,
+            options.benchmark_samples,
+            &bytes_sha256,
+        )
+        .map_err(|error| stop("invalid_telemetry", format!("{error:#}")))?;
+        report["kernel_batch_cost"] = benchmark;
+    }
     if let Some(root) = &options.proofs_root {
         ensure!(
             root.is_dir(),
@@ -554,6 +577,76 @@ fn evaluate(session: &mut Session, options: &Options, report: &mut Value) -> Res
     }
     report["outcome"] = json!("pass");
     Ok(())
+}
+
+/// Parse the harness telemetry for one optional kernel-batch measurement.
+fn benchmark_measurement(
+    case: &Case,
+    stdout: &str,
+    warmups: u32,
+    samples: u32,
+    artifact_sha256: &str,
+) -> Result<Value> {
+    let mut meta = None;
+    let mut observed = Vec::new();
+    for line in stdout.lines() {
+        if let Some(rest) = line.strip_prefix("BENCH-META ") {
+            ensure!(meta.is_none(), "The benchmark metadata repeats");
+            meta = Some(rest.to_owned());
+        } else if let Some(rest) = line.strip_prefix("BENCH ") {
+            let words: Vec<&str> = rest.split_whitespace().collect();
+            ensure!(words.len() == 3, "A benchmark sample has malformed fields");
+            let index = words[0]
+                .parse::<u32>()
+                .context("A benchmark sample index is malformed")?;
+            let batch = words[1]
+                .parse::<usize>()
+                .context("A benchmark batch size is malformed")?;
+            let elapsed = words[2]
+                .parse::<u64>()
+                .context("A benchmark duration is malformed")?;
+            ensure!(elapsed > 0, "A benchmark duration is not positive");
+            observed.push((index, batch, elapsed));
+        }
+    }
+    let meta = meta.context("The benchmark metadata is absent")?;
+    ensure!(
+        meta.contains(&format!("warmups={warmups}"))
+            && meta.contains(&format!("samples={samples}"))
+            && meta.contains("clock=CLOCK_MONOTONIC_RAW"),
+        "The benchmark metadata differs from the request: {meta}"
+    );
+    ensure!(
+        observed.len() == samples as usize,
+        "The benchmark sample count differs from the request"
+    );
+    let batch = case.inputs.len();
+    for (position, (index, observed_batch, _)) in observed.iter().enumerate() {
+        ensure!(
+            *index == position as u32,
+            "A benchmark sample index is out of order"
+        );
+        ensure!(
+            *observed_batch == batch,
+            "A benchmark batch size differs from the declared inputs"
+        );
+    }
+    Ok(json!({
+        "protocol": "native-candidate-kernel-batch-v1",
+        "clock": "CLOCK_MONOTONIC_RAW",
+        "batch_inputs": batch,
+        "warmup_batches": warmups,
+        "samples": samples,
+        "batch_elapsed_ns": observed.iter().map(|(_, _, elapsed)| *elapsed).collect::<Vec<_>>(),
+        "artifact_sha256": artifact_sha256,
+        "case_sha256": digest(&serde_json::to_vec(case)?),
+        "host_os": std::env::consts::OS,
+        "host_arch": std::env::consts::ARCH,
+        "setup_boundary": "Assembly, mapping, ABI checks, the initial semantic pass, process launch, and output occur outside the timed region.",
+        "timed_region": "One clock pair surrounds each call. Buffer reset and output inspection occur outside the timed region.",
+        "overhead": "Each sample includes two clock reads and excludes the declared reset and output work.",
+        "trust_boundary": "The loop and clock reads share one process with untrusted candidate code. A candidate-supplied timing value is not accepted.",
+    }))
 }
 
 fn compare(case: &Case, stdout: &str, report: &mut Value) -> Result<()> {
@@ -618,7 +711,7 @@ fn compare(case: &Case, stdout: &str, report: &mut Value) -> Result<()> {
             ));
         }
     }
-    if lines.next().is_some() {
+    if !lines.all(|line| line.starts_with("BENCH-META ") || line.starts_with("BENCH ")) {
         return Err(stop("malformed_output", "The runner emitted extra output"));
     }
     Ok(())

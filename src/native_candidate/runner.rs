@@ -3,9 +3,15 @@ use std::fmt::Write;
 
 pub(super) const ADDRESS: usize = 0x70_0000_0000;
 
-pub(super) fn sources(case: &Case, bytes: &[u8]) -> (String, String) {
+pub(super) fn sources(
+    case: &Case,
+    bytes: &[u8],
+    benchmark_warmups: u32,
+    benchmark_samples: u32,
+) -> (String, String) {
     let mut source = String::from(
-        "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <sys/mman.h>\n#include <unistd.h>\nstruct checked_result { uint64_t value; uint64_t abi; };\nextern struct checked_result lab_checked_call(uint64_t, uint64_t, const uint64_t *, uint64_t *, void *);\nuintptr_t lab_saved_sp;\nstatic const unsigned char code[] = {",
+        "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <sys/mman.h>\n#include <unistd.h>
+#include <time.h>\nstruct checked_result { uint64_t value; uint64_t abi; };\nextern struct checked_result lab_checked_call(uint64_t, uint64_t, const uint64_t *, uint64_t *, void *);\nuintptr_t lab_saved_sp;\nstatic const unsigned char code[] = {",
     );
     for byte in bytes {
         write!(source, "{byte},").unwrap();
@@ -92,7 +98,40 @@ if(mprotect(memory,length,PROT_READ|PROT_EXEC)) return 79;
         writeln!(source, "for(size_t word=0;word<{output_len};++word) printf(\" %llu\",(unsigned long long)output[word]);").unwrap();
     }
     source
-        .push_str("putchar('\\n');\nfflush(stdout);\nif(result.abi) return 86;\n}\nreturn 0;\n}\n");
+        .push_str("putchar('\\n');\nfflush(stdout);\nif(result.abi) return 86;\n}\n");
+    if benchmark_samples > 0 {
+        writeln!(
+            source,
+            r#"const size_t batch = sizeof(inputs)/sizeof(inputs[0]);
+printf("BENCH-META clock=CLOCK_MONOTONIC_RAW warmups={benchmark_warmups} batch=%zu samples={benchmark_samples} reset=outside-timed-region output=outside-timed-region overhead=two-clock-reads-per-input-overhead\n",batch);
+fflush(stdout);
+for(unsigned long warmup=0;warmup<{benchmark_warmups};++warmup) {{
+    for(size_t i=0;i<batch;++i) {{
+        if({output_len}>0) memset(output,0,{output_len}*sizeof(uint64_t));
+        struct checked_result result=lab_checked_call(inputs[i][0],inputs[i][1],input,output,memory);
+        if(result.abi) return 86;
+    }}
+}}
+for(unsigned long sample=0;sample<{benchmark_samples};++sample) {{
+    unsigned long long total=0;
+    for(size_t i=0;i<batch;++i) {{
+        if({output_len}>0) memset(output,0,{output_len}*sizeof(uint64_t));
+        struct timespec start,end;
+        if(clock_gettime(CLOCK_MONOTONIC_RAW,&start)) return 87;
+        struct checked_result result=lab_checked_call(inputs[i][0],inputs[i][1],input,output,memory);
+        if(clock_gettime(CLOCK_MONOTONIC_RAW,&end)) return 87;
+        if(result.abi) return 86;
+        total += (unsigned long long)(end.tv_sec-start.tv_sec)*1000000000ULL;
+        total += (unsigned long long)(end.tv_nsec-start.tv_nsec);
+    }}
+    printf("BENCH %lu %zu %llu\n",sample,batch,total);
+    fflush(stdout);
+}}
+"#,
+        )
+        .unwrap();
+    }
+    source.push_str("return 0;\n}\n");
     let mut assembly = String::from(
         "#ifdef __APPLE__\n#define SYM(x) _##x\n#else\n#define SYM(x) x\n#endif\n.text\n.p2align 2\n.globl SYM(lab_checked_call)\nSYM(lab_checked_call):\nsub sp,sp,#192\n",
     );

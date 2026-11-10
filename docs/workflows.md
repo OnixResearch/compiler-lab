@@ -674,6 +674,18 @@ Agreement on these public inputs never counts as held-out agreement.
   --isolation darwin --out runs/native-scalar
 ```
 
+`--benchmark-samples` adds a separately named kernel-batch measurement. The default zero disables it.
+`--benchmark-warmups` selects untimed batches before those samples.
+`execution_cost` retains the owned process wall time with launch, mapping, and output.
+`kernel_batch_cost` retains one duration per batch of all declared inputs.
+The clock pair surrounds each artifact call only. Buffer reset and output inspection occur outside that pair.
+Two clock reads are retained as named overhead.
+Warmups, sample count, batch size, artifact digest, case digest, host, and clock source stay inspectable.
+The loop and clock reads share the runner process with untrusted candidate code.
+A timing value supplied by a candidate is not authoritative.
+Missing, forged, or inconsistent telemetry reports `invalid_telemetry`.
+A wrong result, crash, timeout, ABI change, or incomplete sample receives no successful performance result.
+
 The model supplies the complete assembly function.
 The assembler encodes it without a compiler repair step.
 Admission checks symbol bounds, relocations, exact code placement, native results, and ABI preservation.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Measure native candidate kernel batches separately from process wall time.
+- Reject missing, forged, or inconsistent benchmark telemetry.
 - Add an opt-in mnemonic assembly target to dataset export.
 - Admit that target only when reassembly reproduces the exact finalized bytes.
 - Generate bounded-buffer cases with valid load and store boundaries.
