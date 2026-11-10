@@ -424,6 +424,29 @@ mod tests {
     }
 
     #[test]
+    fn a_custom_zig_executable_keeps_its_matrix_subcommand() {
+        for (cpp, subcommand) in [(false, "cc"), (true, "c++")] {
+            let compilers = c_compilers("/usr/bin/cc", cpp, true, "/opt/zig/zig");
+            let zig = compilers
+                .iter()
+                .find(|compiler| compiler.program == "/opt/zig/zig")
+                .expect("The matrix keeps the custom Zig executable");
+            assert_eq!(zig.arguments, [subcommand]);
+            let command = zig.command();
+            assert_eq!(command.get_program(), "/opt/zig/zig");
+            assert_eq!(
+                command.get_args().collect::<Vec<_>>(),
+                [std::ffi::OsStr::new(subcommand)]
+            );
+        }
+        let plain = c_compilers("/usr/bin/cc", false, false, "/opt/zig/zig");
+        assert!(
+            plain.iter().all(|compiler| compiler.program != "/opt/zig/zig"),
+            "A disabled matrix does not add Zig"
+        );
+    }
+
+    #[test]
     fn every_input_requires_exactly_one_result() {
         assert!(parse_values("1\n", 2).is_err());
         assert!(parse_values("1\n2\n", 1).is_err());

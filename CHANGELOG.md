@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Admit a custom Zig executable for enabled C and C++ compiler matrices.
+- Keep the Zig cc and c++ subcommands with the selected executable path.
 - Reject an explicitly supplied tool option when its lane does not use it.
 - Accept explicit default tool values only for their consumers.
 - Give each Verilator optimization mode its own build directory and executable.

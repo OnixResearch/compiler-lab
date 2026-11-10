@@ -2590,6 +2590,10 @@ mod tests {
                 ["--verilator", "verilator"],
                 "--verilator needs a Verilog lane",
             ),
+            (
+                ["--zig-compiler", "/opt/zig/zig"],
+                "--zig-compiler needs a Zig lane or a C/C++ compiler matrix",
+            ),
         ] {
             let output = std::process::Command::new(&binary)
                 .args(["run", "--lane", "clif"])
@@ -2607,7 +2611,8 @@ mod tests {
             vec!["--lane", "java", "--javac", "/absent/javac", "--cases", "1"],
             vec!["--lane", "kotlin", "--java", "java", "--cases", "1"],
             vec!["--lane", "fstar", "--ocaml-compiler", "ocamlopt", "--ocamlfind", "ocamlfind", "--cases", "1"],
-            vec!["--lane", "cpp", "--compiler-matrix", "--zig-compiler", "zig", "--cases", "1"],
+            vec!["--lane", "cpp", "--compiler-matrix", "--zig-compiler", "/opt/zig/zig", "--cases", "1"],
+            vec!["--lane", "c", "--compiler-matrix", "--zig-compiler", "/opt/zig/zig", "--cases", "1"],
             vec!["--lane", "clif"],
         ]
         .into_iter()
