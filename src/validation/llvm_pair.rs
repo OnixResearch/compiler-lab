@@ -5,13 +5,14 @@
 //! It refuses unsupported mappings and externals before any check.
 //! No independent pair checker exists on this host, so the relation stays unproved.
 
-use super::{CommonOptions, Outcome, hash_file};
+use super::{CommonOptions, Outcome, Session, hash_file, process_passed, tools};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 const SCHEMA: u64 = 1;
 const KIND: &str = "compiler-lab-llvm-pair-request";
@@ -93,6 +94,8 @@ struct Report {
     binding_sha256: String,
     reasons: Vec<String>,
     modules: Vec<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    replay: Option<Value>,
     trust_boundary: &'static str,
 }
 
@@ -155,6 +158,7 @@ pub fn run(options: Options) -> Result<bool> {
         reasons.extend(module_reasons(side, module, bytes, &request));
     }
 
+    reasons.extend(shape_reasons(&request));
     let binding = binding_sha256(&request, &source, &target)?;
     let mut report = Report {
         schema: SCHEMA,
@@ -164,6 +168,7 @@ pub fn run(options: Options) -> Result<bool> {
         detail: UNPROVED_DETAIL.to_owned(),
         binding_sha256: binding.clone(),
         reasons: reasons.clone(),
+        replay: None,
         modules: vec![
             json!({"side": "source", "path": request.source_module.path,
                    "blake3": hash_file(&source_path)?, "entry": request.source_module.entry}),
@@ -182,8 +187,143 @@ pub fn run(options: Options) -> Result<bool> {
             "The pair admission refused the request: {}",
             report.reasons[0]
         );
+        return session.finish(&report, false);
+    }
+    let mut session = session;
+    let replay = replay(&mut session, &request, &source_path, &target_path)?;
+    report.replay = Some(replay.clone());
+    match replay["outcome"].as_str() {
+        Some("disagreement") => {
+            let sample = replay["samples"]
+                .as_array()
+                .and_then(|samples| samples.iter().find(|sample| sample["agree"] == false));
+            report.outcome = Outcome::Fail;
+            report.detail = match sample {
+                Some(sample) => {
+                    let input = sample["input"]
+                        .as_array()
+                        .map(|words| {
+                            words
+                                .iter()
+                                .map(|word| word.to_string())
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        })
+                        .unwrap_or_default();
+                    format!(
+                        "The modules disagree at input ({input}): source {}, target {}",
+                        sample["source"], sample["target"]
+                    )
+                }
+                None => "The modules disagree on one boundary input pair".to_owned(),
+            };
+        }
+        Some("agreement") => {
+            report.outcome = Outcome::Unverified;
+            report.detail =
+                "Both modules agree on every boundary input pair. No relation checker ran."
+                    .to_owned();
+        }
+        Some("unavailable") => {
+            report.outcome = Outcome::Unavailable;
+            report.detail = "The replay needs a Clang binary, and this host names none.".to_owned();
+        }
+        _ => {
+            report.outcome = Outcome::Unsupported;
+            report.detail = "The replay could not run both modules to agreement.".to_owned();
+        }
     }
     session.finish(&report, false)
+}
+
+/// The boundary input pairs that the executable replay compares.
+fn boundary_pairs() -> Vec<[u64; 2]> {
+    let words = [0_u64, 1, 1 << 63, u64::MAX];
+    let mut pairs = Vec::new();
+    for first in words {
+        for second in words {
+            pairs.push([first, second]);
+        }
+    }
+    pairs
+}
+
+fn replay(
+    session: &mut Session,
+    request: &Request,
+    source_path: &Path,
+    target_path: &Path,
+) -> Result<Value> {
+    let Ok(clang) = tools::locate(None, "clang") else {
+        return Ok(json!({"outcome": "unavailable"}));
+    };
+    let pairs = boundary_pairs();
+    let mut harness = String::from(
+        "#include <stdint.h>\n#include <inttypes.h>\n#include <stdio.h>\nextern uint64_t ",
+    );
+    harness.push_str(&request.source_module.entry);
+    harness.push_str("(uint64_t, uint64_t);\nint main(void) {\n");
+    for pair in &pairs {
+        harness.push_str(&format!(
+            "  printf(\"%\" PRIu64 \"\\n\", {}(UINT64_C({}), UINT64_C({})));\n",
+            request.source_module.entry, pair[0], pair[1]
+        ));
+    }
+    harness.push_str("  return 0;\n}\n");
+    let harness_path = session.root.join("replay.c");
+    fs::write(&harness_path, harness)?;
+    let mut outputs = Vec::new();
+    let mut identities = Vec::new();
+    for (label, module) in [("source", source_path), ("target", target_path)] {
+        let binary = session.root.join(format!("replay-{label}"));
+        let mut command = Command::new(&clang);
+        command
+            .arg("-O2")
+            .arg("-Wno-override-module")
+            .arg(module)
+            .arg(&harness_path)
+            .arg("-o")
+            .arg(&binary);
+        let compiled = session.run(&format!("llvm-pair-{label}-compile"), &mut command)?;
+        if !process_passed(&compiled) {
+            return Ok(json!({"outcome": "unsupported", "stage": label, "compile": compiled}));
+        }
+        identities.push(json!({"side": label, "binary": hash_file(&binary)?,
+            "module": hash_file(module)?}));
+        let executed = session.run(
+            &format!("llvm-pair-{label}-execute"),
+            &mut Command::new(&binary),
+        )?;
+        if !process_passed(&executed) {
+            return Ok(json!({"outcome": "unsupported", "stage": label, "execute": executed}));
+        }
+        outputs.push(executed.stdout.trim().to_owned());
+    }
+    let mut samples = Vec::new();
+    let source_values = outputs[0].lines().collect::<Vec<_>>();
+    let target_values = outputs[1].lines().collect::<Vec<_>>();
+    for (index, pair) in pairs.iter().enumerate() {
+        let source = source_values.get(index).copied().unwrap_or("absent");
+        let target = target_values.get(index).copied().unwrap_or("absent");
+        samples.push(
+            json!({"input": pair, "source": source, "target": target, "agree": source == target}),
+        );
+    }
+    let disagreement = samples
+        .iter()
+        .find(|sample| sample["agree"] == false)
+        .map(|sample| sample["input"].clone());
+    Ok(
+        json!({"outcome": if disagreement.is_some() { "disagreement" } else { "agreement" },
+        "samples": samples, "identities": identities, "tool": clang}),
+    )
+}
+
+fn shape_reasons(request: &Request) -> Vec<String> {
+    if request.arguments == ["i64".to_owned(), "i64".to_owned()] && request.result == "i64" {
+        return Vec::new();
+    }
+    vec!["This profile reads the two-i64-to-i64 shape only".to_owned()]
 }
 
 fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) -> Vec<String> {
@@ -457,6 +597,24 @@ mod tests {
             found.iter().any(|reason| reason.contains("triple x86_64")),
             "{found:?}"
         );
+    }
+
+    /// The boundary table covers sixteen pairs.
+    #[test]
+    fn the_boundary_table_covers_sixteen_pairs() {
+        assert_eq!(boundary_pairs().len(), 16);
+    }
+
+    /// Another shape refuses the profile.
+    #[test]
+    fn another_shape_refuses() {
+        let mut widened = request();
+        widened.arguments.push("i64".to_owned());
+        assert_eq!(
+            shape_reasons(&widened),
+            ["This profile reads the two-i64-to-i64 shape only"]
+        );
+        assert!(shape_reasons(&request()).is_empty());
     }
 
     /// A changed input domain moves the binding.

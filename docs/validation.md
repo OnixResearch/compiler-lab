@@ -957,8 +957,15 @@ A module triple or data layout that differs from its declaration reports `unsupp
 A changed input domain, relation, direction, triple, argument list, result, attribute set, poison policy, or external set moves the binding digest.
 The report retains the binding and both module identities.
 
-The lane runs no independent pair checker on this host, so every admitted pair stays `unsupported`.
-A checker result needs the Alive2 tool that [#124](https://github.com/brittonr/compiler-lab/issues/124) pins.
+An admitted pair then receives one executable replay.
+Both modules compile through the recorded Clang at `-O2` against one generated driver.
+The driver runs 16 boundary input pairs: both words from `0`, `1`, `2^63`, and `2^64−1`.
+A disagreement reports `fail` with the input pair and both results.
+Full agreement reports `unverified`, because an execution sample never proves a universal relation.
+The replay keeps both module digests, both binary digests, and every sample.
+
+The lane runs no independent pair checker on this host.
+A universal relation needs the Alive2 tool that [#124](https://github.com/brittonr/compiler-lab/issues/124) pins.
 ## Targets
 
 | Mode | Evidence and needs |

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Replay an admitted LLVM IR pair over sixteen boundary inputs, and report a disagreement with its witness.
+
 - Admit caller-supplied LLVM IR pairs under one versioned relation, and refuse unsupported bodies at once.
 
 - Admit a sparse switch that lowers to an equality chain, and prove its exact module theorem.
