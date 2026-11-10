@@ -130,7 +130,7 @@ Fixpoint supported_instruction fuel instruction :=
     match instruction with
     | BI_const_num (VAL_int64 _) => true
     | BI_local_get index | BI_local_set index => N.leb index 4
-    | BI_br index | BI_br_if index => N.leb index 1
+    | BI_br index | BI_br_if index => N.leb index 64
     | BI_binop T_i64 (Binop_i operation) =>
       match operation with
       | BOI_add | BOI_sub | BOI_mul | BOI_xor | BOI_and | BOI_or
@@ -174,12 +174,22 @@ def operation(op, left, right):
     return f"({INTEGER}{names[op]} ({left}) ({right}))"
 
 
+def switch_uses_equality_chain(step):
+    """The emitter skips its branch table when the label span is 256 or more."""
+    labels = [label for label, _, _ in step["cases"]]
+    return not labels or max(labels) - min(labels) >= 256
+
+
 def expression(case, finish=True):
     lines = ["let v0 := x in"]
     current = 0
     for step in case["steps"]:
         left = f"v{current}"
-        right = f"({INTEGER}xor y {word(step['immediate'])})"
+        right = (
+            f"({INTEGER}xor y {word(step['immediate'])})"
+            if step["kind"] != "switch"
+            else None
+        )
         if step["kind"] == "scalar":
             term = operation(step["op"], left, right)
             current += 1
@@ -191,6 +201,18 @@ def expression(case, finish=True):
             no = operation(step["else_op"], left, right)
             current += 1
             lines.append(f"let v{current} := if {INTEGER}{compare} {left} {pivot} then {yes} else {no} in")
+        elif step["kind"] == "switch":
+            if not switch_uses_equality_chain(step):
+                raise ValueError("A switch with a short label span needs the branch table.")
+            default_op, default_immediate = step["default"]
+            chain = operation(
+                default_op, left, f"({INTEGER}xor y {word(default_immediate)})"
+            )
+            for label, op, immediate in reversed(step["cases"]):
+                arm = operation(op, left, f"({INTEGER}xor y {word(immediate)})")
+                chain = f"if {INTEGER}eq {left} {word(label)} then {arm} else {chain}"
+            current += 1
+            lines.append(f"let v{current} := {chain} in")
         elif step["kind"] == "loop":
             for index in range(step["limit"]):
                 rhs = f"({INTEGER}xor {right} {word(index)})"
@@ -250,15 +272,21 @@ def proof_source(case, module, fuel):
     proof = []
     hypothesis_names = [f"Hcount{modulus}" for modulus in moduli]
     for index, step in enumerate(case["steps"]):
-        if step["kind"] != "branch":
-            continue
         before = expression({"steps": case["steps"][:index]}, finish=False)
-        compare = {"equal": "eq", "unsigned_less": "ltu", "signed_less": "lt"}[step["condition"]]
-        pivot = f"({INTEGER}xor y {word(step['pivot'])})"
-        condition = f"({INTEGER}{compare} ({before}) {pivot})"
-        name = f"Hbranch{index}"
-        proof.append(f"all: destruct {condition} eqn:{name}.")
-        hypothesis_names.append(name)
+        if step["kind"] == "branch":
+            compare = {"equal": "eq", "unsigned_less": "ltu", "signed_less": "lt"}[step["condition"]]
+            pivot = f"({INTEGER}xor y {word(step['pivot'])})"
+            condition = f"({INTEGER}{compare} ({before}) {pivot})"
+            name = f"Hbranch{index}"
+            proof.append(f"all: destruct {condition} eqn:{name}.")
+            hypothesis_names.append(name)
+        elif step["kind"] == "switch":
+            for arm, (label, _, _) in enumerate(step["cases"]):
+                name = f"Hswitch{index}_{arm}"
+                proof.append(
+                    f"all: destruct ({INTEGER}eq ({before}) {word(label)}) eqn:{name}."
+                )
+                hypothesis_names.append(name)
     for modulus in moduli:
         proof.append(f"destruct (count_{modulus} y) as {nested_pattern(modulus)}.")
     rewrites = " ".join(f"try rewrite {name};" for name in hypothesis_names)

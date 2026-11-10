@@ -168,24 +168,39 @@ pub fn run(options: Options) -> Result<bool> {
 
 /// The case features that the exact-module proof does not admit.
 pub const UNSUPPORTED_CASE_DETAIL: &str =
-    "The proof lane does not support buffers, contracts, memory instructions, or switches.";
+    "The proof lane does not support buffers, contracts, or memory instructions.";
+
+/// A switch whose label span is short lowers through a branch table.
+pub const UNSUPPORTED_SWITCH_DETAIL: &str = "A switch with a label span below 256 needs the branch table, which this proof lane does not admit.";
 
 /// Return why the proof does not admit this case, or `None` when it does.
 ///
 /// The capability matrix calls this function, so a new restricted case feature
 /// cannot leave the published inventory stale.
 pub fn unsupported_case_detail(case: &Case) -> Option<&'static str> {
-    let restricted = case.buffers.is_some()
+    if case.buffers.is_some()
         || case.contract.is_some()
         || case.steps.iter().any(|step| {
             matches!(
                 step,
-                crate::evaluator::Step::Load { .. }
-                    | crate::evaluator::Step::Store { .. }
-                    | crate::evaluator::Step::Switch { .. }
+                crate::evaluator::Step::Load { .. } | crate::evaluator::Step::Store { .. }
             )
-        });
-    restricted.then_some(UNSUPPORTED_CASE_DETAIL)
+        })
+    {
+        return Some(UNSUPPORTED_CASE_DETAIL);
+    }
+    let dense_switch = case.steps.iter().any(|step| match step {
+        crate::evaluator::Step::Switch { cases, .. } => {
+            let span = cases
+                .iter()
+                .map(|arm| arm.0)
+                .min()
+                .zip(cases.iter().map(|arm| arm.0).max());
+            span.is_some_and(|(minimum, maximum)| maximum - minimum < 256)
+        }
+        _ => false,
+    });
+    dense_switch.then_some(UNSUPPORTED_SWITCH_DETAIL)
 }
 
 fn check(options: &Options, session: &mut Session, report: &mut Report) -> Result<Outcome> {

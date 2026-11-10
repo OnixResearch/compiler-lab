@@ -1074,8 +1074,11 @@ const PROFILES: &[ProfileFact] = &[
         tools: &["python3", "nix", "nix-store", "nix-instantiate"],
         prerequisites: &["--proofs-root.", "A pinned WasmCert closure."],
         host_constraints: &["The pinned WasmCert proof closure comes from Nix."],
-        unsupported_case_features: &["buffers", "contracts", "memory", "switch"],
-        restrictions: &["An absent proof closure reports unavailable."],
+        unsupported_case_features: &["buffers", "contracts", "memory"],
+        restrictions: &[
+            "An absent proof closure reports unavailable.",
+            "A switch with a label span below 256 reports unsupported.",
+        ],
     },
     ProfileFact {
         id: "llvm-translation",
@@ -1764,7 +1767,7 @@ mod tests {
             .expect("The Wasm proof profile exists");
         assert_eq!(
             profile.unsupported_case_features,
-            ["buffers", "contracts", "memory", "switch"]
+            ["buffers", "contracts", "memory"]
         );
         let base = compiler_lab::case::generate(1, 8);
         assert!(
@@ -1774,7 +1777,8 @@ mod tests {
         let mut buffers = base.clone();
         let mut contract = base.clone();
         let mut memory = base.clone();
-        let mut switch = base.clone();
+        let mut dense = base.clone();
+        let mut sparse = base.clone();
         buffers.buffers = Some(compiler_lab::case::Buffers {
             input: vec![0],
             output_len: 1,
@@ -1785,17 +1789,33 @@ mod tests {
             proof: Vec::new(),
         });
         memory.steps.push(Step::Load { index: 0 });
-        switch.steps.push(Step::Switch {
-            cases: Vec::new(),
+        dense.steps.push(Step::Switch {
+            cases: vec![(0, compiler_lab::integer::Op::Add, 0)],
             default: (compiler_lab::integer::Op::Add, 0),
         });
-        for case in [buffers, contract, memory, switch] {
+        sparse.steps.push(Step::Switch {
+            cases: vec![
+                (0, compiler_lab::integer::Op::Add, 0),
+                (300, compiler_lab::integer::Op::Add, 0),
+            ],
+            default: (compiler_lab::integer::Op::Add, 0),
+        });
+        for case in [buffers, contract, memory] {
             assert_eq!(
                 wasm_proof::unsupported_case_detail(&case),
                 Some(wasm_proof::UNSUPPORTED_CASE_DETAIL),
                 "The admission and the inventory disagree"
             );
         }
+        assert_eq!(
+            wasm_proof::unsupported_case_detail(&dense),
+            Some(wasm_proof::UNSUPPORTED_SWITCH_DETAIL),
+            "A branch-table switch must stay refused"
+        );
+        assert!(
+            wasm_proof::unsupported_case_detail(&sparse).is_none(),
+            "An equality-chain switch must stay admitted"
+        );
     }
 
     /// The matrix keeps compiled support, host presence, and run evidence apart.

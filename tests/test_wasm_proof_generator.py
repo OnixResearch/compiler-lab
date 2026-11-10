@@ -50,5 +50,37 @@ class DestructPatternTests(unittest.TestCase):
         self.assertIn("destruct (count_5 y) as [H|[H|[H|[H|H]]]].", source)
 
 
+def switch_case(labels):
+    cases = [[label, "add", 11] for label in labels]
+    return {"steps": [{"kind": "switch", "cases": cases, "default": ["xor", 7]}]}
+
+
+class SwitchLoweringTests(unittest.TestCase):
+    def test_the_label_span_selects_the_equality_chain(self):
+        step = switch_case([0, 255])["steps"][0]
+        self.assertFalse(CHECK.switch_uses_equality_chain(step))
+        step = switch_case([0, 256])["steps"][0]
+        self.assertTrue(CHECK.switch_uses_equality_chain(step))
+        step = switch_case([])["steps"][0]
+        self.assertTrue(CHECK.switch_uses_equality_chain(step))
+
+    def test_a_short_span_is_refused_before_any_claim(self):
+        with self.assertRaises(ValueError):
+            CHECK.expression(switch_case([0, 1, 2]))
+
+    def test_each_arm_becomes_one_equality_test(self):
+        source = CHECK.expression(switch_case([0, 300, 1000000]), finish=False)
+        self.assertEqual(source.count("Int64.eq"), 3)
+        self.assertIn("Int64.repr (1000000)", source)
+        self.assertIn("Int64.repr (7)", source)
+
+    def test_the_theorem_destructs_one_equality_per_arm(self):
+        source = CHECK.proof_source(
+            switch_case([0, 300, 1000000]), b"\x00asm\x01\x00\x00\x00", 256
+        )
+        self.assertIn("destruct (Wasm_int.Int64.eq (let v0 := x in", source)
+        self.assertEqual(source.count("eqn:Hswitch0_"), 3)
+
+
 if __name__ == "__main__":
     unittest.main()
