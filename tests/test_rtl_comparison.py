@@ -152,7 +152,11 @@ class RtlComparisonTests(unittest.TestCase):
             self.assertNotEqual(
                 self.synthesize(failed, "bad-outside-vectors.v").returncode, 0
             )
-            result = self.compare(root / "run", failed, [failed])
+            admitted = root / "admitted"
+            self.assertEqual(
+                self.synthesize(admitted, "candidate-direct.v").returncode, 0
+            )
+            result = self.compare(root / "run", failed, [admitted])
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("no baseline record", result.stderr)
 
@@ -163,15 +167,27 @@ class RtlComparisonTests(unittest.TestCase):
             self.assertEqual(
                 self.synthesize(baseline, "candidate-direct.v").returncode, 0
             )
+            candidate = root / "candidate"
+            self.assertEqual(
+                self.synthesize(candidate, "candidate-direct.v").returncode, 0
+            )
             out = root / "run"
-            self.assertEqual(self.compare(out, baseline, [baseline]).returncode, 0)
+            self.assertEqual(self.compare(out, baseline, [candidate]).returncode, 0)
             digest = self.report(out)["key_sha256"]
             refused = self.compare(
-                root / "refused", baseline, [baseline], "--expect-key-sha256", "0" * 64
+                root / "refused",
+                baseline,
+                [candidate],
+                "--expect-key-sha256",
+                "0" * 64,
             )
             self.assertNotEqual(refused.returncode, 0)
             accepted = self.compare(
-                root / "accepted", baseline, [baseline], "--expect-key-sha256", digest
+                root / "accepted",
+                baseline,
+                [candidate],
+                "--expect-key-sha256",
+                digest,
             )
             self.assertEqual(accepted.returncode, 0, accepted.stderr)
 

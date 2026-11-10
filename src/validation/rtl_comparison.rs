@@ -313,6 +313,19 @@ fn outcome_name(outcome: Outcome) -> String {
         .unwrap_or_else(|| "unknown".to_owned())
 }
 
+/// A candidate bundle that is the baseline bundle ranks nothing.
+fn refuse_self_ranking(baseline: &Path, candidates: &[PathBuf]) -> Result<()> {
+    let baseline =
+        std::fs::canonicalize(baseline).with_context(|| format!("Read {}", baseline.display()))?;
+    for path in candidates {
+        ensure!(
+            std::fs::canonicalize(path)? != baseline,
+            "The candidate bundle is the baseline bundle, so the ranking proves nothing"
+        );
+    }
+    Ok(())
+}
+
 /// Exact signed improvement in millionths of the baseline value.
 fn improvement_ppm(baseline: u64, candidate: u64) -> Result<i64> {
     ensure!(
@@ -359,6 +372,7 @@ pub fn run(options: Options) -> Result<bool> {
     for bundle in &options.candidate {
         accounted.push(json!({"bundle": bundle, "role": "candidate"}));
         let retained = read_bundle(bundle)?;
+        refuse_self_ranking(&baseline_bundle, std::slice::from_ref(bundle))?;
         let (_, candidate_key) = comparability_key(&retained)?;
         if candidate_key != key_sha256 {
             incomparable.push(json!({
@@ -524,6 +538,24 @@ mod tests {
         assert!(!dominates(&point(10, 10), &point(10, 10)));
         assert!(!dominates(&point(9, 12), &point(10, 10)));
         assert!(!dominates(&point(12, 9), &point(10, 10)));
+    }
+
+    /// A bundle cannot rank against itself, even through a link.
+    #[test]
+    fn a_baseline_cannot_rank_against_itself() {
+        let root = tempfile::tempdir().unwrap();
+        let baseline = root.path().join("baseline");
+        let other = root.path().join("other");
+        std::fs::create_dir_all(&baseline).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        assert!(refuse_self_ranking(&baseline, &[baseline.clone()]).is_err());
+        assert!(refuse_self_ranking(&baseline, &[other.clone()]).is_ok());
+        #[cfg(unix)]
+        {
+            let link = root.path().join("link");
+            std::os::unix::fs::symlink(&baseline, &link).unwrap();
+            assert!(refuse_self_ranking(&baseline, &[link]).is_err());
+        }
     }
 
     /// Two references with the same module name are not one workload.

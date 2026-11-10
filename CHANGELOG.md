@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse a synthesis comparison whose candidate bundle is the baseline bundle.
+
 - Refuse a candidate closure that matches the reference bytes.
 
 - Read the interface stage from the top module body alone.
