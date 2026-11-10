@@ -798,7 +798,7 @@ A switch whose label span is 256 or more lowers to an equality chain and admits 
 The threshold is exact. Labels `0` and `256` admit the theorem in 86 s, and labels `0` and `255` report `unsupported` at once.
 A switch whose label span is below 256 lowers to a branch table. That shape reports `unsupported` with the span rule named, because the branch table costs more than 600 s here.
 A scratch run with two dense arms and a relaxed guard also stops at 300 s, so the branch-table step sets the cost, not the arm count.
-A case with one symbolic split closes inside 100 s. A switch followed by a branch splits twice and stops at 600 s here, so the admission refuses a switch that shares a case with another branch or switch.
+A case with one symbolic split closes inside 100 s. A case with two splits stops past 300 s here, so the admission refuses a case with two branch or switch steps.
 A loop step reports `unsupported` with its own reason, because its replay grows past this budget.
 A memory case reports `unsupported` with the admitted feature list.
 A well-formed case that fails case validation also reports `unsupported`, and its report repeats the validation message, such as a repeated switch label. An absent case file stays an invalid argument with exit code 2, as in the other proof lanes.

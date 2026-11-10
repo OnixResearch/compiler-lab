@@ -1079,7 +1079,7 @@ const PROFILES: &[ProfileFact] = &[
             "An absent proof closure reports unavailable.",
             "A loop step reports unsupported, because its replay grows past the budget.",
             "A switch with a label span below 256 reports unsupported.",
-            "A switch with a second branch or switch step reports unsupported.",
+            "A case with two branch or switch steps reports unsupported.",
         ],
     },
     ProfileFact {
@@ -1784,6 +1784,21 @@ mod tests {
             "A loop case must stay refused"
         );
         base.steps.remove(loop_index);
+        let first_branch = base
+            .steps
+            .iter()
+            .position(|step| matches!(step, Step::Branch { .. }))
+            .expect("A generated case holds a branch step");
+        let branch_step = base.steps[first_branch].clone();
+        let two_splits = base.clone();
+        assert_eq!(
+            wasm_proof::unsupported_case_detail(&two_splits),
+            Some(wasm_proof::UNSUPPORTED_SPLIT_DETAIL),
+            "Two branch steps must stay refused"
+        );
+        base.steps
+            .retain(|step| !matches!(step, Step::Branch { .. }));
+        base.steps.insert(0, branch_step);
         assert!(
             wasm_proof::unsupported_case_detail(&base).is_none(),
             "A scalar case must stay admitted"
@@ -1791,10 +1806,12 @@ mod tests {
         let mut buffers = base.clone();
         let mut contract = base.clone();
         let mut memory = base.clone();
-        let mut dense = base.clone();
-        let mut sparse = base.clone();
-        dense.steps.truncate(1);
-        sparse.steps.truncate(1);
+        let mut scalar_only = base.clone();
+        scalar_only
+            .steps
+            .retain(|step| matches!(step, Step::Scalar { .. }));
+        let mut dense = scalar_only.clone();
+        let mut sparse = scalar_only.clone();
         buffers.buffers = Some(compiler_lab::case::Buffers {
             input: vec![0],
             output_len: 1,

@@ -174,7 +174,7 @@ pub const UNSUPPORTED_CASE_DETAIL: &str =
 pub const UNSUPPORTED_SWITCH_DETAIL: &str = "A switch with a label span below 256 needs the branch table, which this proof lane does not admit.";
 
 /// A switch plus another split exceeds the declared proof budget here.
-pub const UNSUPPORTED_SPLIT_DETAIL: &str = "The proof lane admits one symbolic split. A switch with a second branch or switch step grows past the budget here.";
+pub const UNSUPPORTED_SPLIT_DETAIL: &str = "The proof lane admits one symbolic split. A branch or switch that shares a case with another one grows past the budget here.";
 
 /// A loop step exceeds the declared proof budget here.
 pub const UNSUPPORTED_LOOP_DETAIL: &str =
@@ -228,7 +228,7 @@ pub fn unsupported_case_detail(case: &Case) -> Option<&'static str> {
         .iter()
         .filter(|step| matches!(step, crate::evaluator::Step::Branch { .. }))
         .count();
-    (switches > 0 && switches + branches > 1).then_some(UNSUPPORTED_SPLIT_DETAIL)
+    (switches + branches > 1).then_some(UNSUPPORTED_SPLIT_DETAIL)
 }
 
 fn check(options: &Options, session: &mut Session, report: &mut Report) -> Result<Outcome> {
