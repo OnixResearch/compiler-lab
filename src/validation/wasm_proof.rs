@@ -658,4 +658,35 @@ mod tests {
         changed.max_steps += 1;
         assert_ne!(identity, sha256(&serde_json::to_vec(&changed).unwrap()));
     }
+
+    /// Every retained fixture parses and validates, apart from the repeated-label case.
+    #[test]
+    fn every_retained_fixture_parses_and_validates() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/validation/wasm_proof");
+        let mut checked = 0;
+        for entry in fs::read_dir(&root).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|value| value.to_str()) != Some("json") {
+                continue;
+            }
+            let name = path
+                .file_name()
+                .and_then(|value| value.to_str())
+                .unwrap_or("");
+            if matches!(name, "assessment.json" | "pins.json") {
+                let _: Value = read_json(&path).unwrap();
+                continue;
+            }
+            let case: Case = read_json(&path)
+                .unwrap_or_else(|error| panic!("{} does not parse: {error}", path.display()));
+            if name == "switch-duplicate.json" {
+                assert!(case.validate().is_err(), "The repeated label stays invalid");
+                continue;
+            }
+            case.validate()
+                .unwrap_or_else(|error| panic!("{} does not validate: {error}", path.display()));
+            checked += 1;
+        }
+        assert!(checked >= 20, "The fixture directory keeps its cases");
+    }
 }
