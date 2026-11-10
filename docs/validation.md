@@ -492,6 +492,9 @@ The second stage proves reference and candidate equivalence for every input valu
 Yosys uses `equiv_make`, `equiv_simple`, and `equiv_status -assert` on flattened modules.
 A simulation difference fails without the second stage.
 An unproven equivalence cell is a solver counterexample and fails the candidate.
+Any other Yosys failure is `harness_error`, and it never reads as a counterexample.
+A wrong module name therefore reports the elaboration text instead of a refutation.
+A shared parameter needs one nonempty name and one nonempty value in `NAME=VALUE` form.
 The report keeps simulation and equivalence observations separate.
 
 Repeat `--candidate` for independent implementations.

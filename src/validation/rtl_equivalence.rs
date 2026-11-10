@@ -263,6 +263,23 @@ fn simulated(
     ))
 }
 
+/// The Yosys assert failure names the unproven cells.
+fn unproven_cells(stderr: &str) -> bool {
+    stderr.contains("unproven $equiv cells in 'equiv_status -assert'")
+}
+
+/// A shared parameter carries one nonempty name and value.
+fn parameter_problems(parameters: &[String]) -> Vec<String> {
+    parameters
+        .iter()
+        .filter(|parameter| match parameter.split_once('=') {
+            Some((name, value)) => name.trim().is_empty() || value.trim().is_empty(),
+            None => true,
+        })
+        .cloned()
+        .collect()
+}
+
 fn equivalence(
     session: &mut Session,
     options: &Options,
@@ -299,10 +316,17 @@ fn equivalence(
             "Yosys proved the reference and candidate equivalent on every input valuation."
                 .to_owned(),
         ),
-        Outcome::Fail => (
+        Outcome::Fail if unproven_cells(&output.stderr) => (
             Outcome::Fail,
             format!(
                 "Yosys found a counterexample to all-input equivalence: {}",
+                output.stderr.trim()
+            ),
+        ),
+        Outcome::Fail => (
+            Outcome::HarnessError,
+            format!(
+                "Yosys could not elaborate the request: {}",
                 output.stderr.trim()
             ),
         ),
@@ -373,6 +397,10 @@ pub fn run(options: Options) -> Result<bool> {
                 files,
             )?);
         }
+        ensure!(
+            parameter_problems(&options.parameter).is_empty(),
+            "Every shared parameter needs a NAME=VALUE form"
+        );
         let request = Request {
             schema: SCHEMA,
             contract: options.contract.clone(),
@@ -485,6 +513,31 @@ mod tests {
     }
 
     #[test]
+    /// Only an unproven equivalence cell is a counterexample.
+    #[test]
+    fn the_counterexample_marker_is_the_unproven_cell() {
+        let counterexample = "ERROR: Found 64 unproven $equiv cells in 'equiv_status -assert'.";
+        let elaboration = "ERROR: Module `nope' not found!";
+        assert!(unproven_cells(counterexample));
+        assert!(!unproven_cells(elaboration));
+    }
+
+    /// A shared parameter needs one name and one value.
+    #[test]
+    fn a_malformed_parameter_refuses() {
+        assert!(parameter_problems(&[]).is_empty());
+        assert!(parameter_problems(&["MASK=63".to_owned()]).is_empty());
+        assert_eq!(
+            parameter_problems(&["WIDTH".to_owned()]),
+            ["WIDTH".to_owned()]
+        );
+        assert_eq!(
+            parameter_problems(&["WIDTH=".to_owned()]),
+            ["WIDTH=".to_owned()]
+        );
+        assert_eq!(parameter_problems(&["=3".to_owned()]), ["=3".to_owned()]);
+    }
+
     fn a_binding_tracks_sources_parameters_and_the_contract() {
         let base = binding(&request()).unwrap();
         let mut changed = request();

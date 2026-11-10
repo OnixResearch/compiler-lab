@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Report another Yosys failure as a harness error, and refuse a malformed shared parameter.
+
 - Test that the command selection table names every validation subcommand.
 
 - Keep a replay timeout and a storage stop distinct from an LLVM pair agreement.
