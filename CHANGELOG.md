@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Publish the hardware fixture verdicts in one inventory, and test them against the directory.
+
 - Refuse a synthesis bundle whose separate request record drifts from its report.
 
 - Keep an engine error, an incomplete candidate closure, and a checked defect distinct in synthesis.

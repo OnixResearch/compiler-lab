@@ -33,7 +33,8 @@ pub const TENSOR_PROFILE: &str = "i32-tensor-device-v1";
 const TRUST: &str = concat!(
     "The manifest and receipt are supplied records. ",
     "This command did not execute a simulator, solver, checker, device, or measurement flow. ",
-    "A device identity in a receipt is not remote attestation.");
+    "A device identity in a receipt is not remote attestation."
+);
 
 #[derive(Args, Debug, Clone)]
 pub struct Options {
@@ -53,7 +54,9 @@ pub struct Options {
     pub require_fresh: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, clap::ValueEnum)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, clap::ValueEnum,
+)]
 #[serde(rename_all = "kebab-case")]
 pub enum ClaimId {
     SimulationAgreement,
@@ -753,11 +756,7 @@ fn coverage_gaps(manifest: &Manifest, receipt: &Receipt) -> Vec<String> {
 ///
 /// An expected result is invariant for one binding.
 /// A completion marker, an optional result, or a supplied result cannot replace it.
-fn inventory_gaps(
-    manifest: &Manifest,
-    receipt: &Receipt,
-    required: &[ClaimId],
-) -> Vec<String> {
+fn inventory_gaps(manifest: &Manifest, receipt: &Receipt, required: &[ClaimId]) -> Vec<String> {
     let mut gaps = Vec::new();
     let Some(inventory) = manifest.contract.acceptance.inventory.as_ref() else {
         gaps.push(
@@ -789,7 +788,12 @@ fn inventory_gaps(
             .evidence
             .iter()
             .filter(|entry| entry.claim == *claim)
-            .flat_map(|entry| entry.partitions.iter().map(|partition| partition.id.as_str()))
+            .flat_map(|entry| {
+                entry
+                    .partitions
+                    .iter()
+                    .map(|partition| partition.id.as_str())
+            })
             .collect();
         let mut seen = std::collections::BTreeSet::new();
         for id in &supplied {
@@ -851,7 +855,11 @@ pub(crate) fn partition_label(state: PartitionState) -> &'static str {
     }
 }
 
-fn claim_state(claim: ClaimId, evidence: &ClaimEvidence, policy: &AcceptancePolicy) -> ClaimSummary {
+fn claim_state(
+    claim: ClaimId,
+    evidence: &ClaimEvidence,
+    policy: &AcceptancePolicy,
+) -> ClaimSummary {
     let mut reason = String::new();
     let state = if evidence.partitions.is_empty() {
         reason = "The claim lists no partition".to_owned();
@@ -1005,17 +1013,12 @@ fn decide(
         reasons.extend(gaps.iter().map(|gap| format!("Coverage gap: {gap}")));
     }
     reasons.extend(inventory_gaps(manifest, receipt, &required));
-    if manifest
-        .contract
-        .required_behaviors
-        .iter()
-        .any(|behavior| {
-            behavior == "device-execution"
-                && (receipt.execution.mode != ExecutionMode::Device
-                    || receipt.execution.host_only
-                    || receipt.execution.device_observation.is_none())
-        })
-    {
+    if manifest.contract.required_behaviors.iter().any(|behavior| {
+        behavior == "device-execution"
+            && (receipt.execution.mode != ExecutionMode::Device
+                || receipt.execution.host_only
+                || receipt.execution.device_observation.is_none())
+    }) {
         reasons.push("The device-execution requirement lacks a device observation".to_owned());
     }
     if receipt.execution.mode == ExecutionMode::Device {
@@ -1206,25 +1209,75 @@ mod tests {
         let manifest = manifest(manifest_name);
         let receipt = receipt(receipt_name);
         let binding = manifest_binding(manifest_name);
-        let (outcome, _, admission, _, gaps, _, _) = decide(
-            &manifest,
-            Some(&receipt),
-            &options(manifest_name),
-            &binding,
-        );
+        let (outcome, _, admission, _, gaps, _, _) =
+            decide(&manifest, Some(&receipt), &options(manifest_name), &binding);
         let reasons: Vec<String> = admission["reasons"]
             .as_array()
             .unwrap()
             .iter()
             .map(|reason| reason.as_str().unwrap().to_owned())
             .collect();
-        (outcome, admission, reasons.into_iter().chain(gaps).collect())
+        (
+            outcome,
+            admission,
+            reasons.into_iter().chain(gaps).collect(),
+        )
     }
 
     fn rewrite(name: &str, edit: impl Fn(&mut Value)) -> Receipt {
         let mut value: Value = serde_json::from_str(&fixture(name)).unwrap();
         edit(&mut value);
         serde_json::from_value(value).unwrap()
+    }
+
+    /// Every hardware fixture appears in the inventory with one decision.
+    #[test]
+    fn the_fixture_inventory_matches_its_decisions() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/validation/hardware/fixtures");
+        let inventory: Value =
+            serde_json::from_slice(&std::fs::read(root.join("inventory.json")).unwrap()).unwrap();
+        let cases = inventory["cases"].as_array().unwrap();
+        let mut named = Vec::new();
+        for entry in cases {
+            let manifest_name = entry["manifest"].as_str().unwrap();
+            let receipt_name = entry["receipt"].as_str();
+            let expected = entry["decision"].as_str().unwrap();
+            let actual = match receipt_name {
+                Some(name) => decision(manifest_name, name).0,
+                None => {
+                    let manifest = manifest(manifest_name);
+                    let binding = manifest_binding(manifest_name);
+                    let unsupported = validate_manifest(&manifest).unwrap();
+                    if unsupported.is_empty() {
+                        decide(&manifest, None, &options(manifest_name), &binding).0
+                    } else {
+                        Outcome::Unsupported
+                    }
+                }
+            };
+            let label = match actual {
+                Outcome::Pass => "accepted",
+                Outcome::Fail => "rejected",
+                Outcome::Unsupported => "unsupported",
+                _ => "other",
+            };
+            assert_eq!(
+                expected, label,
+                "The inventory decision for {manifest_name}"
+            );
+            named.push(manifest_name.to_owned());
+        }
+        let mut on_disk = Vec::new();
+        for entry in std::fs::read_dir(&root).unwrap() {
+            let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+            if name.ends_with(".manifest.json") {
+                on_disk.push(name);
+            }
+        }
+        on_disk.sort();
+        named.sort();
+        assert_eq!(named, on_disk, "The inventory names every fixture once");
     }
 
     /// Both initial profiles round-trip their complete receipts.
@@ -1271,7 +1324,8 @@ mod tests {
     #[test]
     fn provenance_stays_outside_the_frozen_binding() {
         let first = manifest("combinational.manifest.json");
-        let first_value: Value = serde_json::from_str(&fixture("combinational.manifest.json")).unwrap();
+        let first_value: Value =
+            serde_json::from_str(&fixture("combinational.manifest.json")).unwrap();
         let mut second_value = first_value.clone();
         second_value["provenance"]["candidate_id"] = Value::String("another-generator".to_owned());
         assert_eq!(
@@ -1342,8 +1396,12 @@ mod tests {
             edit(&mut changed);
             let changed_binding = binding_sha256(&changed).unwrap();
             let changed: Manifest = serde_json::from_value(changed).unwrap();
-            let (outcome, _, admission, _, _, _, _) =
-                decide(&changed, Some(&receipt), &options("changed"), &changed_binding);
+            let (outcome, _, admission, _, _, _, _) = decide(
+                &changed,
+                Some(&receipt),
+                &options("changed"),
+                &changed_binding,
+            );
             assert_eq!(outcome, Outcome::Fail, "{name} did not reject");
             assert!(
                 admission["reasons"]
@@ -1507,10 +1565,12 @@ mod tests {
             &manifest_binding("combinational.manifest.json"),
         );
         assert_eq!(outcome, Outcome::Fail);
-        assert!(admission["reasons"][0]
-            .as_str()
-            .unwrap()
-            .contains("historical"));
+        assert!(
+            admission["reasons"][0]
+                .as_str()
+                .unwrap()
+                .contains("historical")
+        );
     }
 
     /// A shallow bounded partition rejects a stronger bounded policy.
@@ -1526,10 +1586,12 @@ mod tests {
             &manifest_binding("combinational.manifest.json"),
         );
         assert_eq!(outcome, Outcome::Fail);
-        assert!(admission["reasons"][0]
-            .as_str()
-            .unwrap()
-            .contains("bounded depth"));
+        assert!(
+            admission["reasons"][0]
+                .as_str()
+                .unwrap()
+                .contains("bounded depth")
+        );
     }
 
     /// A timed-out partition rejects the claim that contains it.
@@ -1545,7 +1607,12 @@ mod tests {
             &manifest_binding("combinational.manifest.json"),
         );
         assert_eq!(outcome, Outcome::Fail);
-        assert!(admission["reasons"][0].as_str().unwrap().contains("timeout"));
+        assert!(
+            admission["reasons"][0]
+                .as_str()
+                .unwrap()
+                .contains("timeout")
+        );
     }
 
     /// A device receipt needs its firmware and runtime identities.
@@ -1561,10 +1628,12 @@ mod tests {
             &manifest_binding("i32-tensor.manifest.json"),
         );
         assert_eq!(outcome, Outcome::Fail);
-        assert!(admission["reasons"][0]
-            .as_str()
-            .unwrap()
-            .contains("firmware"));
+        assert!(
+            admission["reasons"][0]
+                .as_str()
+                .unwrap()
+                .contains("firmware")
+        );
     }
 
     /// The manifest records a device observation as unattested.
@@ -1627,10 +1696,12 @@ mod tests {
                 "{name} has no reason"
             );
         }
-        let reversed: Value =
-            serde_json::from_str(&fixture("hosted.manifest.json")).unwrap();
+        let reversed: Value = serde_json::from_str(&fixture("hosted.manifest.json")).unwrap();
         let mut reordered = reversed.clone();
-        reordered["required_assertions"].as_array_mut().unwrap().reverse();
+        reordered["required_assertions"]
+            .as_array_mut()
+            .unwrap()
+            .reverse();
         assert_eq!(
             binding_sha256(&reversed).unwrap(),
             binding_sha256(&reordered).unwrap()
@@ -1656,7 +1727,10 @@ mod tests {
             blank["required_assertions"][0][name] = Value::String(String::new());
             assert!(binding_sha256(&blank).is_err(), "{name} stayed bindable");
             let decoded: Manifest = serde_json::from_value(blank).unwrap();
-            assert!(validate_manifest(&decoded).is_err(), "{name} passed validation");
+            assert!(
+                validate_manifest(&decoded).is_err(),
+                "{name} passed validation"
+            );
             let mut absent = original.clone();
             absent["required_assertions"][0]
                 .as_object_mut()
@@ -1689,14 +1763,13 @@ mod tests {
         });
         let duplicated = rewrite("combinational.receipt.json", |value| {
             let entry = value["coverage"]["assertions"][0].clone();
-            value["coverage"]["assertions"].as_array_mut().unwrap().push(entry);
+            value["coverage"]["assertions"]
+                .as_array_mut()
+                .unwrap()
+                .push(entry);
         });
         for (name, receipt, gap) in [
-            (
-                "statement",
-                &statement,
-                "binds a different statement",
-            ),
+            ("statement", &statement, "binds a different statement"),
             ("substituted", &substituted, "is unmapped"),
             ("blank", &blank, "binds a different statement"),
             ("duplicated", &duplicated, "repeats"),
@@ -1724,7 +1797,10 @@ mod tests {
             value["subject"]["binding_version"] = Value::from(1);
         });
         let absent = rewrite("combinational.receipt.json", |value| {
-            value["subject"].as_object_mut().unwrap().remove("binding_version");
+            value["subject"]
+                .as_object_mut()
+                .unwrap()
+                .remove("binding_version");
         });
         for (name, receipt) in [("earlier", &earlier), ("absent", &absent)] {
             let (outcome, _, admission, _, _, _, _) = decide(
@@ -1737,9 +1813,10 @@ mod tests {
             assert!(
                 admission["reasons"]
                     .as_array()
-                    .is_some_and(|reasons| reasons
-                        .iter()
-                        .any(|reason| reason.as_str().unwrap().contains("frozen identity version"))),
+                    .is_some_and(|reasons| reasons.iter().any(|reason| reason
+                        .as_str()
+                        .unwrap()
+                        .contains("frozen identity version"))),
                 "{name}: {admission}"
             );
         }
@@ -1795,26 +1872,33 @@ mod tests {
                 .push(partition);
         });
         let substituted = rewrite("i32-tensor.receipt.json", |value| {
-            value["evidence"][0]["partitions"][1]["id"] =
-                Value::String("row-2".to_owned());
+            value["evidence"][0]["partitions"][1]["id"] = Value::String("row-2".to_owned());
         });
         let unchecked = rewrite("i32-tensor.receipt.json", |value| {
-            value["evidence"][0]["partitions"][0]["status"] =
-                Value::String("unchecked".to_owned());
+            value["evidence"][0]["partitions"][0]["status"] = Value::String("unchecked".to_owned());
         });
         let completed = rewrite("i32-tensor.receipt.json", |value| {
             value["evidence"][0]["partitions"]
                 .as_array_mut()
                 .unwrap()
                 .pop();
-            value["coverage"]["completion"] = Value::String("provider-declared-complete".to_owned());
+            value["coverage"]["completion"] =
+                Value::String("provider-declared-complete".to_owned());
         });
         for (name, receipt, expected) in [
             ("pruned", &pruned, "lacks the expected partition row-1"),
             ("duplicated", &duplicated, "repeats the partition row-0"),
-            ("substituted", &substituted, "lacks the expected partition row-1"),
+            (
+                "substituted",
+                &substituted,
+                "lacks the expected partition row-1",
+            ),
             ("unchecked", &unchecked, "reports unchecked"),
-            ("completed", &completed, "lacks the expected partition row-1"),
+            (
+                "completed",
+                &completed,
+                "lacks the expected partition row-1",
+            ),
         ] {
             let (outcome, _, admission, _, _, _, _) = decide(
                 &manifest,
@@ -1824,9 +1908,11 @@ mod tests {
             );
             assert_eq!(outcome, Outcome::Fail, "{name} admitted evidence");
             assert!(
-                admission["reasons"].as_array().is_some_and(|reasons| reasons
-                    .iter()
-                    .any(|reason| reason.as_str().unwrap().contains(expected))),
+                admission["reasons"]
+                    .as_array()
+                    .is_some_and(|reasons| reasons
+                        .iter()
+                        .any(|reason| reason.as_str().unwrap().contains(expected))),
                 "{name}: {admission}"
             );
         }
@@ -1849,9 +1935,12 @@ mod tests {
         );
         assert_eq!(outcome, Outcome::Fail);
         assert!(
-            admission["reasons"].as_array().is_some_and(|reasons| reasons
-                .iter()
-                .any(|reason| reason.as_str().unwrap().contains("unexpected partition row-9"))),
+            admission["reasons"]
+                .as_array()
+                .is_some_and(|reasons| reasons.iter().any(|reason| reason
+                    .as_str()
+                    .unwrap()
+                    .contains("unexpected partition row-9"))),
             "{admission}"
         );
     }
@@ -1874,9 +1963,12 @@ mod tests {
         );
         assert_eq!(outcome, Outcome::Fail);
         assert!(
-            admission["reasons"].as_array().is_some_and(|reasons| reasons
-                .iter()
-                .any(|reason| reason.as_str().unwrap().contains("different frozen manifest"))),
+            admission["reasons"]
+                .as_array()
+                .is_some_and(|reasons| reasons.iter().any(|reason| reason
+                    .as_str()
+                    .unwrap()
+                    .contains("different frozen manifest"))),
             "{admission}"
         );
         let mut strategy: Value =
@@ -1887,8 +1979,7 @@ mod tests {
             manifest_binding("i32-tensor.manifest.json"),
             binding_sha256(&strategy).unwrap()
         );
-        let mut legacy: Value =
-            serde_json::from_str(&fixture("i32-tensor.manifest.json")).unwrap();
+        let mut legacy: Value = serde_json::from_str(&fixture("i32-tensor.manifest.json")).unwrap();
         legacy["contract"]["acceptance"]
             .as_object_mut()
             .unwrap()
@@ -1899,9 +1990,12 @@ mod tests {
             decide(&legacy, Some(&receipt), &options("legacy"), &legacy_binding);
         assert_eq!(outcome, Outcome::Fail);
         assert!(
-            admission["reasons"].as_array().is_some_and(|reasons| reasons
-                .iter()
-                .any(|reason| reason.as_str().unwrap().contains("declares no expected inventory"))),
+            admission["reasons"]
+                .as_array()
+                .is_some_and(|reasons| reasons.iter().any(|reason| reason
+                    .as_str()
+                    .unwrap()
+                    .contains("declares no expected inventory"))),
             "{admission}"
         );
         let mut property: Value =
@@ -1918,9 +2012,12 @@ mod tests {
         );
         assert_eq!(outcome, Outcome::Fail);
         assert!(
-            admission["reasons"].as_array().is_some_and(|reasons| reasons
-                .iter()
-                .any(|reason| reason.as_str().unwrap().contains("must import the property prop_other"))),
+            admission["reasons"]
+                .as_array()
+                .is_some_and(|reasons| reasons.iter().any(|reason| reason
+                    .as_str()
+                    .unwrap()
+                    .contains("must import the property prop_other"))),
             "{admission}"
         );
     }
@@ -1928,8 +2025,10 @@ mod tests {
     /// A declared alternative strategy admits only its own evidence.
     #[test]
     fn an_alternative_partition_strategy_admits_under_its_own_binding() {
-        let (outcome, admission, reasons) =
-            decision("combinational-strategy.manifest.json", "combinational-strategy.receipt.json");
+        let (outcome, admission, reasons) = decision(
+            "combinational-strategy.manifest.json",
+            "combinational-strategy.receipt.json",
+        );
         assert_eq!(outcome, Outcome::Pass, "{reasons:?}");
         assert_eq!(admission["state"], "accepted");
         let (outcome, _, admission, _, _, _, _) = decide(
@@ -1940,9 +2039,12 @@ mod tests {
         );
         assert_eq!(outcome, Outcome::Fail);
         assert!(
-            admission["reasons"].as_array().is_some_and(|reasons| reasons
-                .iter()
-                .any(|reason| reason.as_str().unwrap().contains("different frozen manifest"))),
+            admission["reasons"]
+                .as_array()
+                .is_some_and(|reasons| reasons.iter().any(|reason| reason
+                    .as_str()
+                    .unwrap()
+                    .contains("different frozen manifest"))),
             "{admission}"
         );
         let (outcome, _, admission, _, _, _, _) = decide(
@@ -1953,9 +2055,12 @@ mod tests {
         );
         assert_eq!(outcome, Outcome::Fail);
         assert!(
-            admission["reasons"].as_array().is_some_and(|reasons| reasons
-                .iter()
-                .any(|reason| reason.as_str().unwrap().contains("different frozen manifest"))),
+            admission["reasons"]
+                .as_array()
+                .is_some_and(|reasons| reasons.iter().any(|reason| reason
+                    .as_str()
+                    .unwrap()
+                    .contains("different frozen manifest"))),
             "{admission}"
         );
     }
@@ -1963,8 +2068,7 @@ mod tests {
     /// A malformed inventory refuses manifest validation.
     #[test]
     fn a_malformed_inventory_refuses_validation() {
-        let original: Value =
-            serde_json::from_str(&fixture("i32-tensor.manifest.json")).unwrap();
+        let original: Value = serde_json::from_str(&fixture("i32-tensor.manifest.json")).unwrap();
         for (name, edit) in [
             (
                 "duplicate claim",
@@ -1979,9 +2083,9 @@ mod tests {
             (
                 "duplicate partition",
                 Box::new(|value: &mut Value| {
-                    let entry = value["contract"]["acceptance"]["inventory"]["claims"][0]
-                        ["partitions"][0]
-                        .clone();
+                    let entry =
+                        value["contract"]["acceptance"]["inventory"]["claims"][0]["partitions"][0]
+                            .clone();
                     value["contract"]["acceptance"]["inventory"]["claims"][0]["partitions"]
                         .as_array_mut()
                         .unwrap()
@@ -2005,15 +2109,18 @@ mod tests {
             (
                 "empty property",
                 Box::new(|value: &mut Value| {
-                    value["contract"]["acceptance"]["inventory"]["properties"][0]
-                        ["imported_property"] = Value::String(String::new());
+                    value["contract"]["acceptance"]["inventory"]["properties"][0]["imported_property"] =
+                        Value::String(String::new());
                 }),
             ),
         ] {
             let mut changed = original.clone();
             edit(&mut changed);
             let changed: Manifest = serde_json::from_value(changed).unwrap();
-            assert!(validate_manifest(&changed).is_err(), "{name} passed validation");
+            assert!(
+                validate_manifest(&changed).is_err(),
+                "{name} passed validation"
+            );
         }
     }
 }

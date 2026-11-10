@@ -383,6 +383,7 @@ An exported check alone does not establish successful execution.
 ### hardware
 
 Use `validate hardware` to check one versioned hardware contract and one supplied evidence receipt.
+`inventory.json` names every fixture with its decision, and a test compares the table with the directory.
 The command does not run a simulator, solver, checker, or device.
 Every report states this trust boundary.
 
