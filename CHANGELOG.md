@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse a candidate closure that repeats an earlier candidate.
+
 - Name the build stage apart from the simulation stage.
 
 - Name all five synthesis stages in the validation guide.

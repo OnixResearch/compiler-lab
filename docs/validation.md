@@ -492,6 +492,7 @@ The reference is a Rust bit-vector right shift in the command.
 
 Each candidate closure passes four stages.
 The identity stage refuses a candidate closure whose digests match the reference closure.
+It also refuses a candidate closure that repeats an earlier candidate.
 Such a candidate proves nothing, so the report names it `unsupported`.
 The interface stage reads every port declaration and needs one 64-bit `x`, one 64-bit `y`, and one 64-bit `out`.
 Both the ANSI header and separate `input`/`output` lines count.
@@ -536,6 +537,7 @@ The `rtl-synthesis` command maps an admitted combinational candidate to generic 
 The pinned target is `yosys-generic-synth-v1`.
 Each candidate closure passes five stages.
 The identity stage refuses a candidate closure whose digests match the reference closure.
+It also refuses a candidate closure that repeats an earlier candidate.
 The interface stage reads every port declaration and needs one 64-bit `x`, one 64-bit `y`, and one 64-bit `out`.
 Both the ANSI header and separate `input`/`output` lines count.
 Only the top module body answers, so a neighbouring module cannot speak for it.

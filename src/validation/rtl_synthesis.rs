@@ -7,7 +7,8 @@
 //! and power stay unsupported because this profile pins no part or cell library.
 
 use super::rtl_equivalence::{
-    declares_module, inputs, interface_reasons, same_closure, signed_scale, testbench,
+    declares_module, inputs, interface_reasons, repeated_candidate, same_closure, signed_scale,
+    testbench,
 };
 use super::rtl_source::{
     BundleFile, binding as digest_binding, retained_files, source_copy, verify_retained,
@@ -622,6 +623,15 @@ pub fn run(options: Options) -> Result<bool> {
             .filter(|file| file.candidate_index == index)
             .cloned()
             .collect();
+        if repeated_candidate(&request.candidate, index) {
+            report.observe(
+                index,
+                "identity",
+                Outcome::Unsupported,
+                "The candidate closure repeats an earlier candidate, so it proves nothing",
+            );
+            continue;
+        }
         if same_closure(&request.reference, &candidate) {
             report.observe(
                 index,

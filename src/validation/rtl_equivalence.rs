@@ -294,6 +294,21 @@ pub(super) fn declares_module(text: &str, module: &str) -> bool {
     false
 }
 
+/// One closure admitted twice proves one thing twice.
+pub(super) fn repeated_candidate(files: &[super::rtl_source::BundleFile], index: usize) -> bool {
+    fn digests(files: &[super::rtl_source::BundleFile], index: usize) -> Vec<String> {
+        let mut list: Vec<String> = files
+            .iter()
+            .filter(|file| file.candidate_index == index)
+            .map(|file| file.sha256.clone())
+            .collect();
+        list.sort_unstable();
+        list
+    }
+    let mine = digests(files, index);
+    !mine.is_empty() && (0..index).any(|earlier| digests(files, earlier) == mine)
+}
+
 /// Two closures with the same names and digests prove nothing.
 pub(super) fn same_closure(
     reference: &[super::rtl_source::BundleFile],
@@ -571,6 +586,15 @@ pub fn run(options: Options) -> Result<bool> {
             .filter(|file| file.candidate_index == index)
             .cloned()
             .collect();
+        if repeated_candidate(&request.candidate, index) {
+            report.observe(
+                index,
+                "identity",
+                Outcome::Unsupported,
+                "The candidate closure repeats an earlier candidate, so it proves nothing",
+            );
+            continue;
+        }
         if same_closure(&request.reference, &candidate) {
             report.observe(
                 index,
@@ -666,6 +690,21 @@ mod tests {
             failure_stage("Simulation mismatch at input (1, 1): expected 0, observed 1"),
             "simulation"
         );
+    }
+
+    /// One closure admitted twice proves one thing twice.
+    #[test]
+    fn a_repeated_candidate_refuses() {
+        let file = |index: usize, sha256: &str| super::super::rtl_source::BundleFile {
+            role: format!("candidate{index}"),
+            candidate_index: index,
+            name: "candidate.v".to_owned(),
+            sha256: sha256.to_owned(),
+        };
+        let files = [file(0, "aaa"), file(1, "aaa"), file(2, "bbb")];
+        assert!(repeated_candidate(&files, 1));
+        assert!(!repeated_candidate(&files, 2));
+        assert!(!repeated_candidate(&files, 0));
     }
 
     /// A candidate with the reference bytes proves nothing.
