@@ -21,8 +21,8 @@ use std::process::Command;
 use std::time::Instant;
 
 const SCHEMA: u32 = 1;
-const PROFILE: &str = "synthesized-netlist-v1";
-const TARGET: &str = "yosys-generic-synth-v1";
+pub(super) const PROFILE: &str = "synthesized-netlist-v1";
+pub(super) const TARGET: &str = "yosys-generic-synth-v1";
 const TRUST: &str = "Yosys mapped the supplied RTL to generic internal cells, and the netlist passed simulation and a SAT miter. This is not a silicon, FPGA-bitstream, or timing proof. It is not a Lean or HOL kernel proof.";
 
 #[derive(Args, Debug, Clone)]

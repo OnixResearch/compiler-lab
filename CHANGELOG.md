@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Compare admitted synthesis measurements under one frozen comparability key.
+- Refuse a percentage claim when the cell model, target, stage, or contract changes.
+- Keep generic counts apart from mapped site use, timing, and power.
+- Keep every dominated synthesis attempt inspectable, and rank only admitted records.
 - Track the program locations that generated-program inputs actually execute.
 - Search for input witnesses under one explicit deterministic budget.
 - Minimize the witness suite, and keep an unresolved location unresolved.

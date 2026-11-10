@@ -29,6 +29,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [`rtl-equivalence`](#combinational-rtl-admission) | External combinational RTL with simulation and SAT equivalence |
 | [`rtl-protocol`](#sequential-protocol-checks) | Single-clock ready/valid and FIFO transition contracts at a finite bound |
 | [`rtl-synthesis`](#synthesized-netlist-measurements) | Generic Yosys synthesis, retained-netlist simulation, and SAT equivalence |
+| [`rtl-comparison`](#synthesis-comparison-under-one-key) | Admitted synthesis measurements ranked under one comparability key |
 | [`semantic-coverage`](#semantic-trace-and-input-witnesses) | Budgeted input-witness search and retained semantic traces |
 | `matrix` | Selected checks across rustc, cg-clif, and cg-gcc |
 | `snapshots` | Function-level MIR, LLBC, and VIR snapshots |
@@ -531,6 +532,37 @@ A mismatch is a report field, not a stale report.
 A pass is a generic-netlist claim with an explicit trust boundary.
 It is not a silicon or FPGA-bitstream proof.
 It is not a timing, area, or power claim.
+
+### Synthesis comparison under one key
+
+```sh
+./target/debug/compiler-lab validate rtl-comparison \
+  --baseline runs/synthesis-baseline --candidate runs/synthesis-candidate \
+  --out runs/rtl-comparison --min-free-mib 128
+```
+
+The profile is `rtl-comparison-v1`.
+It consumes retained `rtl-synthesis` bundles and runs no synthesis of its own.
+Each bundle needs a passing outcome, a retained request binding, retained sources, retained netlists, a frozen contract record, and both generic counts at one stage.
+A changed netlist, request, or contract record fails the bundle before ranking.
+
+The comparability key freezes the schema, profile, target, contract identity, cell model, constraints, implementation seed, module, parameter set, and stage.
+A key that differs from the baseline key makes the whole candidate bundle `incomparable`.
+The report names that reason and states no percentage.
+
+`generic-cells` and `generic-wires` belong to the `synthesis-estimate` family.
+Both metrics declare `lower-is-better` and the `generic-synthesis` stage.
+The improvement value is exact: `(baseline - candidate) * 1000000 / baseline`, truncated toward zero.
+The pinned flow declares no uncertainty, so the report states that limit instead of an interval.
+`mapped-site-use`, `routed-timing`, and `power-estimate` stay `unsupported` and never enter a frontier.
+Physical observations, device latency, and cross-device ranking stay outside this profile.
+
+The Pareto frontier keeps every point that no other admitted point dominates on both metrics.
+Dominated records stay inspectable in `records` and `search_accounting`.
+A baseline with no admitted record refuses the whole comparison.
+
+A pass is a comparison of synthesis estimates with an explicit trust boundary.
+It is not a mapped-area, timing, power, or silicon claim.
 
 ### Semantic trace and input witnesses
 

@@ -1,0 +1,529 @@
+//! Compare admitted synthesis measurements under one declared comparability key.
+//!
+//! The consumer ranks only records that pass one frozen evidence policy.
+//! Each record states its implementation stage, metric family, units, and
+//! direction of improvement. A changed key prevents a percentage claim.
+//! Physical observations stay absent because this profile observes none.
+
+use super::rtl_source::{BundleFile, binding, verify_retained};
+use super::{CommonOptions, Outcome, hash_file};
+use anyhow::{Context, Result, ensure};
+use clap::Args;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const SCHEMA: u32 = 1;
+const PROFILE: &str = "rtl-comparison-v1";
+const STAGE: &str = "generic-synthesis";
+const TRUST: &str = "Every ranked value comes from an admitted Yosys synthesis report with retained sources and netlists. Generic cell and wire counts are synthesis estimates at one implementation stage. They are not mapped site use, routed timing, power, or silicon area.";
+
+/// One retained synthesis measurement family.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Family {
+    SynthesisEstimate,
+    PhysicalObservation,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct Options {
+    #[command(flatten)]
+    pub common: CommonOptions,
+    /// Admitted baseline synthesis bundle.
+    #[arg(long)]
+    pub baseline: PathBuf,
+    /// Admitted candidate synthesis bundles. Repeat for each candidate.
+    #[arg(long, required = true)]
+    pub candidate: Vec<PathBuf>,
+    /// Refuse a baseline whose comparability key differs from this digest.
+    #[arg(long)]
+    pub expect_key_sha256: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Request {
+    schema: u32,
+    contract: String,
+    module: String,
+    parameters: Vec<String>,
+    target: String,
+    binding_sha256: String,
+    reference: Vec<BundleFile>,
+    candidate: Vec<BundleFile>,
+    trust_boundary: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct Measurement {
+    candidate: usize,
+    metric: String,
+    stage: String,
+    outcome: Outcome,
+    value: Option<u64>,
+    source: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct NetlistRecord {
+    candidate: usize,
+    file: String,
+    sha256: String,
+    cells: u64,
+    wires: u64,
+}
+
+#[derive(Debug, Deserialize)]
+struct Retained {
+    schema: u32,
+    profile: String,
+    target: String,
+    request: Request,
+    contract: Value,
+    netlists: Vec<NetlistRecord>,
+    measurements: Vec<Measurement>,
+    outcome: Outcome,
+    #[serde(default)]
+    passed: bool,
+    trust_boundary: String,
+}
+
+/// One admitted measurement record and its exact comparability key.
+#[derive(Debug, Serialize)]
+struct Record {
+    role: &'static str,
+    bundle: PathBuf,
+    candidate: usize,
+    netlist: String,
+    netlist_sha256: String,
+    cells: u64,
+    wires: u64,
+    stage: String,
+    key_sha256: String,
+    admitted: bool,
+    reasons: Vec<String>,
+}
+
+/// One ranked metric value with its declared direction and denominator.
+#[derive(Debug, Serialize)]
+struct Ranked {
+    metric: &'static str,
+    family: Family,
+    unit: &'static str,
+    direction: &'static str,
+    stage: &'static str,
+    candidate: usize,
+    value: u64,
+    baseline: u64,
+    improvement_ppm: i64,
+    improvement_formula: &'static str,
+    uncertainty: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+struct Report {
+    schema: u32,
+    profile: &'static str,
+    policy: Value,
+    key: Value,
+    key_sha256: String,
+    records: Vec<Record>,
+    ranked: Vec<Ranked>,
+    frontier: Vec<usize>,
+    dominated: Vec<usize>,
+    incomparable: Vec<Value>,
+    unsupported: Vec<Value>,
+    search_accounting: Value,
+    uncertainty: &'static str,
+    outcome: Outcome,
+    detail: String,
+    trust_boundary: &'static str,
+}
+
+/// Read one retained bundle and refuse an inconsistent report.
+fn read_bundle(bundle: &Path) -> Result<Retained> {
+    let retained: Retained = serde_json::from_slice(&fs::read(bundle.join("report.json"))?)
+        .with_context(|| format!("Decode {}", bundle.join("report.json").display()))?;
+    ensure!(
+        retained.schema == SCHEMA,
+        "The synthesis bundle schema is unsupported"
+    );
+    ensure!(
+        retained.profile == super::rtl_synthesis::PROFILE
+            && retained.target == super::rtl_synthesis::TARGET,
+        "The synthesis bundle profile or target is unsupported"
+    );
+    ensure!(
+        retained.request.target == retained.target,
+        "The retained request target differs from the report target"
+    );
+    ensure!(
+        retained.request.binding_sha256
+            == binding(&json!({
+                "schema": retained.request.schema,
+                "contract": retained.request.contract,
+                "module": retained.request.module,
+                "parameters": retained.request.parameters,
+                "target": retained.request.target,
+                "reference": retained.request.reference,
+                "candidate": retained.request.candidate,
+            }))?,
+        "The retained request differs from its binding"
+    );
+    verify_retained(
+        bundle,
+        &retained
+            .request
+            .reference
+            .iter()
+            .chain(&retained.request.candidate)
+            .cloned()
+            .collect::<Vec<_>>(),
+    )?;
+    for netlist in &retained.netlists {
+        let path = bundle
+            .join(format!("candidate{}", netlist.candidate))
+            .join(&netlist.file);
+        ensure!(
+            path.is_file() && hash_file(&path)? == netlist.sha256,
+            "The retained netlist {} differs from its recorded digest",
+            path.display()
+        );
+    }
+    ensure!(
+        !retained.trust_boundary.is_empty(),
+        "The synthesis bundle declares no trust boundary"
+    );
+    let frozen: Value = serde_json::from_slice(&fs::read(bundle.join("contract.json"))?)
+        .with_context(|| format!("Decode {}", bundle.join("contract.json").display()))?;
+    ensure!(
+        frozen == retained.contract,
+        "The retained contract record differs from its frozen contract"
+    );
+    Ok(retained)
+}
+
+/// The frozen fields that make two synthesis records comparable.
+fn comparability_key(retained: &Retained) -> Result<(Value, String)> {
+    let contract = retained
+        .contract
+        .as_object()
+        .context("The retained synthesis contract is not an object")?;
+    let key = json!({
+        "schema": retained.schema,
+        "profile": retained.profile,
+        "target": retained.target,
+        "contract_id": contract.get("id"),
+        "cell_model": contract.get("cell_model"),
+        "constraints": contract.get("constraints"),
+        "implementation_seed": contract.get("implementation_seed"),
+        "module": retained.request.module,
+        "parameters": retained.request.parameters,
+        "stage": STAGE,
+        "metric_families": ["synthesis-estimate"],
+    });
+    Ok((key.clone(), binding(&key)?))
+}
+
+/// Read one family value and the single stage that owns it.
+fn value_of(retained: &Retained, candidate: usize, metric: &str) -> Option<(u64, String)> {
+    let matches: Vec<&Measurement> = retained
+        .measurements
+        .iter()
+        .filter(|item| item.candidate == candidate && item.metric == metric)
+        .collect();
+    let [measurement] = matches.as_slice() else {
+        return None;
+    };
+    if measurement.outcome != Outcome::Pass {
+        return None;
+    }
+    Some((measurement.value?, measurement.stage.clone()))
+}
+
+fn record(
+    role: &'static str,
+    bundle: &Path,
+    retained: &Retained,
+    candidate: usize,
+    key_sha256: &str,
+) -> Result<Record> {
+    let netlist = retained
+        .netlists
+        .iter()
+        .find(|netlist| netlist.candidate == candidate)
+        .with_context(|| format!("The bundle has no netlist for candidate {candidate}"))?;
+    let mut reasons = Vec::new();
+    if !retained.passed || retained.outcome != Outcome::Pass {
+        reasons.push(format!(
+            "The bundle outcome is {}",
+            outcome_name(retained.outcome)
+        ));
+    }
+    let mut stage = String::new();
+    for metric in ["generic-cells", "generic-wires"] {
+        match value_of(retained, candidate, metric) {
+            Some((_, observed)) if stage.is_empty() => stage = observed,
+            Some((_, observed)) if observed != stage => {
+                reasons.push(format!(
+                    "The {metric} stage differs from the other metric stage"
+                ));
+            }
+            Some(_) => {}
+            None => reasons.push(format!(
+                "The {metric} measurement is missing or unsupported"
+            )),
+        }
+    }
+    if !stage.is_empty() && stage != STAGE {
+        reasons.push(format!("The observed stage {stage} differs from {STAGE}"));
+    }
+    Ok(Record {
+        role,
+        bundle: bundle.to_path_buf(),
+        candidate,
+        netlist: netlist.file.clone(),
+        netlist_sha256: netlist.sha256.clone(),
+        cells: netlist.cells,
+        wires: netlist.wires,
+        stage,
+        key_sha256: key_sha256.to_owned(),
+        admitted: reasons.is_empty(),
+        reasons,
+    })
+}
+
+fn outcome_name(outcome: Outcome) -> String {
+    serde_json::to_value(outcome)
+        .ok()
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_else(|| "unknown".to_owned())
+}
+
+/// Exact signed improvement in millionths of the baseline value.
+fn improvement_ppm(baseline: u64, candidate: u64) -> Result<i64> {
+    ensure!(
+        baseline > 0,
+        "The baseline value is zero, so it divides no improvement"
+    );
+    let delta = i128::from(baseline) - i128::from(candidate);
+    let ppm = delta * 1_000_000 / i128::from(baseline);
+    i64::try_from(ppm).context("The improvement value is out of range")
+}
+
+/// Whether one admitted point dominates another on both lower-is-better metrics.
+fn dominates(left: &Record, right: &Record) -> bool {
+    left.cells <= right.cells
+        && left.wires <= right.wires
+        && (left.cells < right.cells || left.wires < right.wires)
+}
+
+pub fn run(options: Options) -> Result<bool> {
+    let session = options.common.session()?;
+    let baseline_bundle = options.baseline.clone();
+    let baseline = read_bundle(&baseline_bundle)?;
+    let (key, key_sha256) = comparability_key(&baseline)?;
+    if let Some(expected) = &options.expect_key_sha256 {
+        ensure!(
+            &key_sha256 == expected,
+            "The baseline comparability key differs from {expected}"
+        );
+    }
+    let mut records = (0..baseline.request.candidate.len())
+        .map(|candidate| {
+            record(
+                "baseline",
+                &baseline_bundle,
+                &baseline,
+                candidate,
+                &key_sha256,
+            )
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let mut incomparable = Vec::new();
+    let mut unsupported = Vec::new();
+    let mut accounted = Vec::new();
+    for bundle in &options.candidate {
+        accounted.push(json!({"bundle": bundle, "role": "candidate"}));
+        let retained = read_bundle(bundle)?;
+        let (_, candidate_key) = comparability_key(&retained)?;
+        if candidate_key != key_sha256 {
+            incomparable.push(json!({
+                "bundle": bundle,
+                "reason": "The synthesis comparability key differs from the baseline",
+                "key_sha256": candidate_key,
+            }));
+            continue;
+        }
+        for candidate in 0..retained.request.candidate.len() {
+            records.push(record(
+                "candidate",
+                bundle,
+                &retained,
+                candidate,
+                &candidate_key,
+            )?);
+        }
+        for measurement in retained
+            .measurements
+            .iter()
+            .filter(|item| item.outcome == Outcome::Unsupported)
+        {
+            unsupported.push(json!({
+                "bundle": bundle,
+                "candidate": measurement.candidate,
+                "metric": measurement.metric,
+                "stage": measurement.stage,
+                "source": measurement.source,
+                "reason": "Unsupported stays absent from every frontier",
+            }));
+        }
+    }
+    let admitted: Vec<&Record> = records.iter().filter(|item| item.admitted).collect();
+    let denominator = admitted
+        .iter()
+        .find(|item| item.role == "baseline")
+        .context("The evidence policy admitted no baseline record")?;
+    let mut ranked = Vec::new();
+    for metric in ["generic-cells", "generic-wires"] {
+        let (unit, family) = ("count", Family::SynthesisEstimate);
+        for item in &admitted {
+            let value = if metric == "generic-cells" {
+                item.cells
+            } else {
+                item.wires
+            };
+            ranked.push(Ranked {
+                metric,
+                family,
+                unit,
+                direction: "lower-is-better",
+                stage: STAGE,
+                candidate: item.candidate,
+                value,
+                baseline: if metric == "generic-cells" {
+                    denominator.cells
+                } else {
+                    denominator.wires
+                },
+                improvement_ppm: improvement_ppm(
+                    if metric == "generic-cells" {
+                        denominator.cells
+                    } else {
+                        denominator.wires
+                    },
+                    value,
+                )?,
+                improvement_formula: "(baseline - candidate) * 1000000 / baseline, truncated toward zero",
+                uncertainty: "No uncertainty declared. The pinned Yosys flow reports deterministic counts.",
+            });
+        }
+    }
+    let mut frontier = Vec::new();
+    let mut dominated = Vec::new();
+    for (position, item) in admitted.iter().enumerate() {
+        if admitted
+            .iter()
+            .enumerate()
+            .any(|(other, rival)| other != position && dominates(rival, item))
+        {
+            dominated.push(position);
+        } else {
+            frontier.push(position);
+        }
+    }
+    let search_accounting = json!({
+        "attempts": accounted,
+        "records": records.len(),
+        "admitted": admitted.len(),
+        "dominated": dominated.len(),
+        "frontier": frontier.len(),
+        "incomparable": incomparable.len(),
+        "unsupported": unsupported.len(),
+        "selection": "Every retained attempt stays listed. Dominated records stay inspectable and never disappear.",
+    });
+    let outcome = Outcome::Pass;
+    let detail = format!(
+        "{} admitted records share one comparability key, and {} points stay nondominated",
+        admitted.len(),
+        frontier.len()
+    );
+    let report = Report {
+        schema: SCHEMA,
+        profile: PROFILE,
+        policy: json!({
+            "admission": "Each bundle needs a passing outcome, a retained request binding, retained sources, retained netlists, and both generic counts at one stage.",
+            "denominator": "The first admitted baseline record of the baseline bundle.",
+            "direction": "Lower generic cell and wire counts are better.",
+            "families": "Synthesis estimates stay apart from physical observations.",
+        }),
+        key,
+        key_sha256: key_sha256.clone(),
+        records,
+        ranked,
+        frontier,
+        dominated,
+        incomparable,
+        unsupported,
+        search_accounting,
+        uncertainty: "Deterministic tool counts only. This report states no statistical interval and no universal fastest implementation.",
+        outcome,
+        detail,
+        trust_boundary: TRUST,
+    };
+    session.write("comparison.json", &report)?;
+    session.finish(&report, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn point(cells: u64, wires: u64) -> Record {
+        Record {
+            role: "candidate",
+            bundle: PathBuf::from("/tmp/bundle"),
+            candidate: 0,
+            netlist: "netlist-0.v".to_owned(),
+            netlist_sha256: "0".repeat(64),
+            cells,
+            wires,
+            stage: STAGE.to_owned(),
+            key_sha256: "0".repeat(64),
+            admitted: true,
+            reasons: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn improvement_is_exact_signed_and_truncated() {
+        assert_eq!(improvement_ppm(325, 319).unwrap(), 18_461);
+        assert_eq!(improvement_ppm(378, 378).unwrap(), 0);
+        assert_eq!(improvement_ppm(319, 325).unwrap(), -18_808);
+        assert_eq!(improvement_ppm(3, 2).unwrap(), 333_333);
+        assert!(improvement_ppm(0, 1).is_err());
+    }
+
+    #[test]
+    fn dominance_keeps_equal_and_mixed_points() {
+        assert!(dominates(&point(10, 10), &point(10, 11)));
+        assert!(dominates(&point(10, 10), &point(11, 10)));
+        assert!(!dominates(&point(10, 10), &point(10, 10)));
+        assert!(!dominates(&point(9, 12), &point(10, 10)));
+        assert!(!dominates(&point(12, 9), &point(10, 10)));
+    }
+
+    #[test]
+    fn a_changed_key_field_changes_the_key_digest() {
+        let frozen = json!({
+            "id": "signed-scale",
+            "cell_model": "generic",
+            "constraints": "none",
+            "implementation_seed": "none",
+        });
+        let mut changed = frozen.clone();
+        changed["cell_model"] = json!("characterized");
+        assert_ne!(binding(&frozen).unwrap(), binding(&changed).unwrap());
+    }
+}

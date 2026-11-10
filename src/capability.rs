@@ -1229,6 +1229,26 @@ const PROFILES: &[ProfileFact] = &[
         ],
     },
     ProfileFact {
+        id: "rtl-comparison",
+        purpose: "Compare admitted synthesis measurements under one comparability key.",
+        tools: &[],
+        prerequisites: &[
+            "One admitted baseline synthesis bundle.",
+            "One or more admitted candidate synthesis bundles.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &[
+            "mapped-site-use",
+            "routed-timing",
+            "power-estimate",
+            "cross-device-ranking",
+        ],
+        restrictions: &[
+            "Generic cell and wire counts are synthesis estimates at one implementation stage.",
+            "A changed contract, cell model, module, parameter set, target, or stage prevents the comparison.",
+        ],
+    },
+    ProfileFact {
         id: "semantic-coverage",
         purpose: "Search for concrete inputs that execute each generated-program location.",
         tools: &[],

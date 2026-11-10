@@ -1,0 +1,166 @@
+"""Check synthesis comparisons keep one comparability key and every attempt."""
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+LAB = ROOT / "target/debug/compiler-lab"
+FIXTURES = ROOT / "src/validation/rtl_synthesis/fixtures"
+TOOLS = all(shutil.which(tool) for tool in ("yosys", "iverilog", "vvp"))
+
+
+@unittest.skipUnless(TOOLS, "yosys, iverilog, and vvp are absent")
+class RtlComparisonTests(unittest.TestCase):
+    def synthesize(self, out, *candidates):
+        arguments = [str(LAB), "validate", "rtl-synthesis"]
+        arguments += ["--reference", str(FIXTURES / "reference.v")]
+        for name in candidates:
+            arguments += ["--candidate", str(FIXTURES / name)]
+        arguments += ["--out", str(out), "--min-free-mib", "128"]
+        return subprocess.run(
+            arguments, cwd=ROOT, capture_output=True, text=True, timeout=600
+        )
+
+    def compare(self, out, baseline, candidates, *extra):
+        arguments = [str(LAB), "validate", "rtl-comparison"]
+        arguments += ["--baseline", str(baseline)]
+        for candidate in candidates:
+            arguments += ["--candidate", str(candidate)]
+        arguments += ["--out", str(out), "--min-free-mib", "128", *extra]
+        return subprocess.run(
+            arguments, cwd=ROOT, capture_output=True, text=True, timeout=600
+        )
+
+    def report(self, out):
+        return json.loads((out / "report.json").read_text())
+
+    def test_two_candidates_rank_under_one_key_and_keep_dominated_points(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            self.assertEqual(
+                self.synthesize(baseline, "candidate-barrel.v").returncode, 0
+            )
+            candidate = root / "candidate"
+            self.assertEqual(
+                self.synthesize(candidate, "candidate-direct.v").returncode, 0
+            )
+            out = root / "run"
+            result = self.compare(out, baseline, [candidate])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = self.report(out)
+            self.assertEqual(report["profile"], "rtl-comparison-v1")
+            self.assertEqual(report["outcome"], "pass")
+            records = report["records"]
+            self.assertEqual([item["role"] for item in records], ["baseline", "candidate"])
+            self.assertEqual((records[0]["cells"], records[0]["wires"]), (378, 325))
+            self.assertEqual((records[1]["cells"], records[1]["wires"]), (378, 319))
+            self.assertEqual(report["frontier"], [1])
+            self.assertEqual(report["dominated"], [0])
+            wires = [item for item in report["ranked"] if item["metric"] == "generic-wires"]
+            self.assertEqual([item["value"] for item in wires], [325, 319])
+            self.assertEqual(wires[0]["improvement_ppm"], 0)
+            self.assertGreater(wires[1]["improvement_ppm"], 0)
+            self.assertEqual(wires[1]["improvement_formula"].split(",")[0], "(baseline - candidate) * 1000000 / baseline")
+            self.assertEqual(wires[1]["direction"], "lower-is-better")
+            self.assertEqual(wires[1]["stage"], "generic-synthesis")
+            self.assertEqual(report["incomparable"], [])
+            self.assertEqual(len(report["unsupported"]), 3)
+            self.assertEqual(report["search_accounting"]["admitted"], 2)
+
+    def test_a_changed_cell_model_prevents_the_comparison(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            self.assertEqual(
+                self.synthesize(baseline, "candidate-direct.v").returncode, 0
+            )
+            changed = root / "changed"
+            shutil.copytree(baseline, changed)
+            for name in ("contract.json", "report.json"):
+                document = json.loads((changed / name).read_text())
+                target = document if name == "contract.json" else document["contract"]
+                target["cell_model"] = "A characterized library"
+                (changed / name).write_text(json.dumps(document))
+            out = root / "run"
+            result = self.compare(out, baseline, [changed])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = self.report(out)
+            self.assertEqual(len(report["incomparable"]), 1)
+            self.assertIn("comparability key differs", report["incomparable"][0]["reason"])
+
+    def test_a_tampered_frozen_contract_blocks_the_bundle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            self.assertEqual(
+                self.synthesize(baseline, "candidate-direct.v").returncode, 0
+            )
+            document = json.loads((baseline / "contract.json").read_text())
+            document["cell_model"] = "A characterized library"
+            (baseline / "contract.json").write_text(json.dumps(document))
+            result = self.compare(root / "run", baseline, [baseline])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("frozen contract", result.stderr)
+
+    def test_a_tampered_netlist_or_request_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            self.assertEqual(
+                self.synthesize(baseline, "candidate-direct.v").returncode, 0
+            )
+            netlist = baseline / "candidate0" / "netlist-0.v"
+            netlist.write_text(netlist.read_text() + "\n// changed\n")
+            result = self.compare(root / "netlist", baseline, [baseline])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("netlist", result.stderr)
+            rebuilt = root / "rebuilt"
+            self.assertEqual(
+                self.synthesize(rebuilt, "candidate-direct.v").returncode, 0
+            )
+            report = json.loads((rebuilt / "report.json").read_text())
+            report["request"]["module"] = "another_module"
+            (rebuilt / "report.json").write_text(json.dumps(report))
+            result = self.compare(root / "request", rebuilt, [rebuilt])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("binding", result.stderr)
+
+    def test_an_unadmitted_baseline_admits_no_comparison(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            failed = root / "failed"
+            self.assertNotEqual(
+                self.synthesize(failed, "bad-outside-vectors.v").returncode, 0
+            )
+            result = self.compare(root / "run", failed, [failed])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("no baseline record", result.stderr)
+
+    def test_the_declared_key_digest_is_enforced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            self.assertEqual(
+                self.synthesize(baseline, "candidate-direct.v").returncode, 0
+            )
+            out = root / "run"
+            self.assertEqual(self.compare(out, baseline, [baseline]).returncode, 0)
+            digest = self.report(out)["key_sha256"]
+            refused = self.compare(
+                root / "refused", baseline, [baseline], "--expect-key-sha256", "0" * 64
+            )
+            self.assertNotEqual(refused.returncode, 0)
+            accepted = self.compare(
+                root / "accepted", baseline, [baseline], "--expect-key-sha256", digest
+            )
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

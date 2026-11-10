@@ -32,6 +32,7 @@ mod repair_provenance;
 mod repair_support;
 pub mod revisions;
 pub mod riscv_proof;
+pub mod rtl_comparison;
 pub mod rtl_equivalence;
 pub mod rtl_protocol;
 pub mod rtl_source;
@@ -116,6 +117,8 @@ pub enum Checks {
     RtlProtocol(rtl_protocol::Options),
     /// Synthesize combinational RTL and retain comparable measurements.
     RtlSynthesis(rtl_synthesis::Options),
+    /// Compare admitted synthesis measurements under one comparability key.
+    RtlComparison(rtl_comparison::Options),
     /// Search for concrete inputs that execute each program location.
     SemanticCoverage(semantic::Options),
     /// Check exact Core Wasm bytes with the pinned WasmCert model.
@@ -168,6 +171,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::RtlEquivalence(options) => rtl_equivalence::run(options),
         Checks::RtlProtocol(options) => rtl_protocol::run(options),
         Checks::RtlSynthesis(options) => rtl_synthesis::run(options),
+        Checks::RtlComparison(options) => rtl_comparison::run(options),
         Checks::SemanticCoverage(options) => semantic::run(options),
         Checks::WasmProof(options) => wasm_proof::run(options),
         Checks::LlvmTranslation(options) => llvm_translation::run(options),
