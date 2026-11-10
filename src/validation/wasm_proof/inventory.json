@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "cases": [
+    {"fixture": "scalar.json", "outcome": "pass"},
+    {"fixture": "scalar-max.json", "outcome": "pass"},
+    {"fixture": "scalar-rotate-left.json", "outcome": "pass"},
+    {"fixture": "scalar-shr.json", "outcome": "pass"},
+    {"fixture": "empty.json", "outcome": "pass"},
+    {"fixture": "branch.json", "outcome": "pass"},
+    {"fixture": "branch-signed-less.json", "outcome": "pass"},
+    {"fixture": "branch-unsigned-less.json", "outcome": "pass"},
+    {"fixture": "chain-branch-scalar.json", "outcome": "pass"},
+    {"fixture": "chain-scalar-branch.json", "outcome": "pass"},
+    {"fixture": "chain-scalar-switch.json", "outcome": "pass"},
+    {"fixture": "chain-switch-scalar.json", "outcome": "pass"},
+    {"fixture": "switch-boundary.json", "outcome": "pass"},
+    {"fixture": "switch-default-only.json", "outcome": "pass"},
+    {"fixture": "switch-offset.json", "outcome": "pass"},
+    {"fixture": "switch-span-256.json", "outcome": "pass"},
+    {"fixture": "switch-span-exact.json", "outcome": "pass"},
+    {"fixture": "switch-sparse.json", "outcome": "pass"},
+    {"fixture": "loop.json", "outcome": "unsupported"},
+    {"fixture": "switch-dense.json", "outcome": "unsupported"},
+    {"fixture": "switch-duplicate.json", "outcome": "unsupported"},
+    {"fixture": "switch-span-255.json", "outcome": "unsupported"},
+    {"fixture": "switch-with-branch.json", "outcome": "unsupported"},
+    {"fixture": "switch-with-loop.json", "outcome": "unsupported"},
+    {"fixture": "two-branches.json", "outcome": "unsupported"},
+    {"fixture": "unsupported-memory.json", "outcome": "unsupported"}
+  ]
+}

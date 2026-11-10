@@ -659,6 +659,42 @@ mod tests {
         assert_ne!(identity, sha256(&serde_json::to_vec(&changed).unwrap()));
     }
 
+    /// The inventory names every case fixture and its admission verdict.
+    #[test]
+    fn the_fixture_inventory_matches_its_admission() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/validation/wasm_proof");
+        let inventory: Value = read_json(&root.join("inventory.json")).unwrap();
+        let mut listed = Vec::new();
+        for entry in inventory["cases"].as_array().unwrap() {
+            let name = entry["fixture"].as_str().unwrap();
+            let outcome = entry["outcome"].as_str().unwrap();
+            let case: Case = read_json(&root.join(name)).unwrap();
+            let refused = case.validate().is_err() || unsupported_case_detail(&case).is_some();
+            match outcome {
+                "pass" => assert!(!refused, "{name} must stay admitted"),
+                "unsupported" => assert!(refused, "{name} must stay refused"),
+                other => panic!("{name} names an unknown outcome {other}"),
+            }
+            listed.push(name.to_owned());
+        }
+        for entry in fs::read_dir(&root).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path
+                .file_name()
+                .and_then(|value| value.to_str())
+                .unwrap_or("");
+            if !name.ends_with(".json")
+                || matches!(name, "assessment.json" | "pins.json" | "inventory.json")
+            {
+                continue;
+            }
+            assert!(
+                listed.iter().any(|entry| entry == name),
+                "{name} is absent from the inventory"
+            );
+        }
+    }
+
     /// Every retained fixture parses and validates, apart from the repeated-label case.
     #[test]
     fn every_retained_fixture_parses_and_validates() {
@@ -673,7 +709,7 @@ mod tests {
                 .file_name()
                 .and_then(|value| value.to_str())
                 .unwrap_or("");
-            if matches!(name, "assessment.json" | "pins.json") {
+            if matches!(name, "assessment.json" | "pins.json" | "inventory.json") {
                 let _: Value = read_json(&path).unwrap();
                 continue;
             }
