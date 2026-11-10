@@ -5863,6 +5863,26 @@ mod tests {
         );
     }
 
+    /// Each RTL lane names every stage that it can report.
+    #[test]
+    fn the_rtl_stage_lists_name_every_stage() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        for phrase in [
+            "Each candidate closure passes four stages.",
+            "The identity stage refuses a candidate closure whose digests match the reference closure.",
+            "The interface stage reads every port declaration",
+            "The first behavioural stage compares 64 boundary input pairs",
+            "Each candidate closure passes five stages.",
+            "The interface stage reads every port declaration and needs one 64-bit `x`",
+            "the mapped netlist equivalent",
+        ] {
+            assert!(text.contains(phrase), "The guide names the stage: {phrase}");
+        }
+    }
+
     /// The lifecycle guide bounds an imported trace at 64 KiB.
     #[test]
     fn an_oversized_trace_is_rejected() {

@@ -533,9 +533,12 @@ The `rtl-synthesis` command maps an admitted combinational candidate to generic 
 ```
 
 The pinned target is `yosys-generic-synth-v1`.
-The interface stage first reads the top module header and needs one 64-bit `x`, one 64-bit `y`, and one 64-bit `out`.
+Each candidate closure passes five stages.
+The identity stage refuses a candidate closure whose digests match the reference closure.
+The interface stage reads every port declaration and needs one 64-bit `x`, one 64-bit `y`, and one 64-bit `out`.
+Both the ANSI header and separate `input`/`output` lines count.
+Only the top module body answers, so a neighbouring module cannot speak for it.
 A narrower port reports `unsupported` with its width before any synthesis.
-Each candidate closure then passes three stages.
 Yosys runs `hierarchy -check`, `synth -top <module> -flatten`, `check -assert`, and `tee -o <stats> stat -json`, then writes `netlist-<i>.v`.
 Icarus builds the retained netlist with the Yosys simulation models, and `vvp` runs the same 64 boundary vectors.
 Yosys then proves the admitted RTL and the mapped netlist equivalent with `read_verilog -icells`, `equiv_make`, `equiv_simple`, and `equiv_status -assert`.

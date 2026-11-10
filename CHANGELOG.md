@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name all five synthesis stages in the validation guide.
+
 - Refuse a synthesis comparison whose candidate bundle is the baseline bundle.
 
 - Refuse a candidate closure that matches the reference bytes.
