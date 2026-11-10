@@ -39,6 +39,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `repair-protocol` | Finite acceptance models and verifier event traces |
 | `kani`, `terrane` | See [formal verification](formal-verification.md). |
 | `assembly-proof`, `wasm-proof`, `riscv-proof`, `verus-artifact` | See [formal verification](formal-verification.md). |
+| `wasm-proof` on a refused case | `unsupported` at once with the named rule, and no kernel runs |
 | `binary-proof`, `statement-audit`, `llvm-translation` | See [formal verification](formal-verification.md). |
 | `ecosystem`, `pipeline`, `provenance`, `oracle-matrix`, `repair` | See [proof workflows](proof-workflows.md). |
 | `pipeline` without Charon, Eurydice, or a C compiler | `unavailable` with one error per missing tool |
