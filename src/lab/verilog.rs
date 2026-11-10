@@ -206,8 +206,9 @@ mod tests {
         assert_eq!(parsed.values, Some(vec![u64::MAX, 0]));
     }
 
+    /// Build every Verilator mode, or only O0 when `skip_o3` is true.
     #[cfg(unix)]
-    fn fake_tools(directory: &Path, words: &str) -> RunConfig {
+    fn fake_tools(directory: &Path, words: &str, skip_o3: bool) -> RunConfig {
         use std::os::unix::fs::PermissionsExt;
 
         fs::create_dir_all(directory).unwrap();
@@ -241,11 +242,12 @@ mod tests {
                    if [ \"$arg\" = \"--Mdir\" ]; then next=1; fi\n\
                    if [ \"$arg\" = \"-O3\" ]; then optimize=1; fi\n\
                  done\n\
-                 if [ \"$optimize\" = 1 ]; then exit 0; fi\n\
+                 if [ \"$optimize\" = {skip_o3} ]; then exit 0; fi\n\
                  mkdir -p \"$mdir\"\n\
                  printf '#!/bin/sh\\nprintf \"%%s\\\\n\" {words}\\n' > \"$mdir/Vtestbench\"\n\
                  chmod +x \"$mdir/Vtestbench\"\n",
                 words = words.replace('\n', " "),
+                skip_o3 = if skip_o3 { 1 } else { 0 },
             ),
         );
         let mut config = RunConfig::default();
@@ -274,7 +276,7 @@ mod tests {
             std::thread::current().id()
         ));
         let tools = root.join("tools");
-        let config = fake_tools(&tools, &words);
+        let config = fake_tools(&tools, &words, true);
         let outcomes = |attempt| {
             run(&case, &config, &root.join(format!("work-{attempt}")), &expected)
                 .unwrap()
@@ -296,6 +298,35 @@ mod tests {
                 "A zero-exit build without its own executable cannot pass: {observed:?}"
             );
         }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Identical executable bytes from two modes both belong to their own builds.
+    #[cfg(unix)]
+    #[test]
+    fn identical_executable_bytes_stay_accepted_per_mode() {
+        let case = compiler_lab::case::generate(11, 8);
+        let expected = case.expected();
+        let words = expected
+            .iter()
+            .map(u64::to_string)
+            .collect::<Vec<_>>()
+            .join("\n");
+        let root = std::env::temp_dir().join(format!(
+            "compiler-lab-verilog-identical-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let tools = root.join("tools");
+        let config = fake_tools(&tools, &words, false);
+        let observed = run(&case, &config, &root.join("work"), &expected).unwrap();
+        let modes: Vec<(&str, Outcome, &str)> = observed
+            .iter()
+            .map(|item| (item.backend.as_str(), item.outcome, item.phase.as_str()))
+            .collect();
+        assert_eq!(modes[0], ("verilog-icarus", Outcome::Pass, "execute"));
+        assert_eq!(modes[1], ("verilog-verilator-O0", Outcome::Pass, "execute"));
+        assert_eq!(modes[2], ("verilog-verilator-O3", Outcome::Pass, "execute"));
         fs::remove_dir_all(root).unwrap();
     }
 }
