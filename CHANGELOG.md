@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Label an injected LLVM pair control apart from a discovered defect, and refuse another convention or attribute.
+
 - Replay a retained LLVM IR pair from its copied modules, and state the obligation in words.
 
 - Replay an admitted LLVM IR pair over sixteen boundary inputs, and report a disagreement with its witness.

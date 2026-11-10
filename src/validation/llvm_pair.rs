@@ -27,6 +27,18 @@ const LOOP_TOKENS: [&str; 6] = [
     "invoke ",
     "callbr ",
 ];
+const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
+const CALLING_CONVENTIONS: [&str; 9] = [
+    "fastcc",
+    "coldcc",
+    "tailcc",
+    "cfguard_checkcc",
+    "swiftcc",
+    "swifttailcc",
+    "ghccc",
+    "anyregcc",
+    "preserve_mostcc",
+];
 const MEMORY_TOKENS: [&str; 7] = [
     "load ",
     "store ",
@@ -69,6 +81,9 @@ struct Request {
     input_domain: String,
     poison_policy: String,
     permitted_externals: Vec<String>,
+    /// An injected control that this pair must refute
+    #[serde(default)]
+    control: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -176,6 +191,7 @@ pub fn run(options: Options) -> Result<bool> {
         reasons.push("This profile checks the all-u64-pairs domain only".to_owned());
     }
     reasons.extend(relation_reasons(&request));
+    reasons.extend(request_reasons(&request));
 
     for (side, module, bytes) in [
         ("source", &request.source_module, &source),
@@ -223,6 +239,9 @@ pub fn run(options: Options) -> Result<bool> {
     let mut session = session;
     let replay = replay(&mut session, &request, &source_path, &target_path)?;
     report.replay = Some(replay.clone());
+    if let Some(control) = &request.control {
+        return finish_control(session, &report, &replay, control);
+    }
     match replay["outcome"].as_str() {
         Some("disagreement") => {
             let sample = replay["samples"]
@@ -265,6 +284,28 @@ pub fn run(options: Options) -> Result<bool> {
         }
     }
     session.finish(&report, false)
+}
+
+/// A named injected control must refute the pair.
+fn finish_control(
+    session: Session,
+    report: &Report,
+    replay: &Value,
+    control: &str,
+) -> Result<bool> {
+    let mut report = report.clone();
+    let refused = replay["outcome"] == "disagreement";
+    report.outcome = if refused {
+        Outcome::Pass
+    } else {
+        Outcome::Fail
+    };
+    report.detail = if refused {
+        format!("The injected control {control} was refuted as expected")
+    } else {
+        format!("The injected control {control} changed no boundary result")
+    };
+    session.finish(&report, refused)
 }
 
 /// The boundary input pairs that the executable replay compares.
@@ -350,6 +391,28 @@ fn replay(
     )
 }
 
+fn request_reasons(request: &Request) -> Vec<String> {
+    let mut reasons = Vec::new();
+    if request.calling_convention != "ccc" {
+        reasons.push("This profile reads the ccc calling convention only".to_owned());
+    }
+    for attribute in &request.attributes {
+        if !ATTRIBUTES.contains(&attribute.as_str()) {
+            reasons.push(format!("The attribute {attribute} is not supported"));
+        }
+    }
+    reasons.extend(control_reasons(request));
+    reasons
+}
+
+fn control_reasons(request: &Request) -> Vec<String> {
+    match request.control.as_deref() {
+        None => Vec::new(),
+        Some(name) if name.trim().is_empty() => vec!["The control name is empty".to_owned()],
+        Some(_) => Vec::new(),
+    }
+}
+
 fn relation_reasons(request: &Request) -> Vec<String> {
     match (request.relation.as_str(), request.direction.as_str()) {
         ("equivalence", "both") => Vec::new(),
@@ -402,6 +465,12 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             "The {side} entry names {name} rather than {}",
             module.entry
         ));
+    }
+    let first = line.trim_start_matches("define ").split_whitespace().next();
+    if let Some(word) = first
+        && CALLING_CONVENTIONS.contains(&word)
+    {
+        reasons.push(format!("The {side} definition names the convention {word}"));
     }
     if signature.contains("ptr") && !request.attributes.is_empty() {
         reasons.push(format!("The {side} signature reads an attribute set"));
@@ -648,6 +717,39 @@ mod tests {
             found.iter().any(|reason| reason.contains("triple x86_64")),
             "{found:?}"
         );
+    }
+
+    /// A named control must refute its pair, and the lane labels it.
+    #[test]
+    fn a_named_control_carries_an_expectation() {
+        let raw = fs::read(fixture("control.json")).unwrap();
+        let control: Request = serde_json::from_slice(&raw).unwrap();
+        assert_eq!(control.control.as_deref(), Some("changed-multiplier"));
+        assert!(control_reasons(&control).is_empty());
+        let mut blank = control.clone();
+        blank.control = Some(" ".to_owned());
+        assert_eq!(control_reasons(&blank), ["The control name is empty"]);
+        assert!(control_reasons(&request()).is_empty());
+    }
+
+    /// Another convention or attribute refuses the profile.
+    #[test]
+    fn the_convention_and_attribute_rule_refuses() {
+        let mut widened = request();
+        widened.calling_convention = "fastcc".to_owned();
+        assert_eq!(
+            request_reasons(&widened),
+            vec!["This profile reads the ccc calling convention only".to_owned()]
+        );
+        let mut attributed = request();
+        attributed.attributes = vec!["memory(none)".to_owned()];
+        assert_eq!(
+            request_reasons(&attributed),
+            vec!["The attribute memory(none) is not supported".to_owned()]
+        );
+        let mut accepted = request();
+        accepted.attributes = vec!["nounwind".to_owned()];
+        assert!(request_reasons(&accepted).is_empty());
     }
 
     /// A refinement request carries a different obligation and binding.
