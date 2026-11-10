@@ -11,6 +11,7 @@ use super::rtl_source::{
     BundleFile, binding as digest_binding, retained_files, source_copy, verify_retained,
 };
 use super::{CommonOptions, Outcome, Session, find_tool, hash_file};
+use crate::process::{ProcessOutput, ProcessStatus};
 use anyhow::{Context, Result, ensure};
 use clap::Args;
 use serde::{Deserialize, Serialize};
@@ -167,6 +168,23 @@ impl Report {
     }
 }
 
+/// A synthesis failure names either a candidate defect or an engine error.
+fn synthesis_outcome(output: &ProcessOutput) -> Outcome {
+    if output.status == ProcessStatus::Success {
+        return Outcome::Pass;
+    }
+    if output.stderr.contains("problems in 'check -assert'") {
+        return Outcome::Fail;
+    }
+    if output.stderr.contains("is not part of the design") {
+        return Outcome::Fail;
+    }
+    if output.stderr.contains("ERROR:") {
+        return Outcome::HarnessError;
+    }
+    Outcome::from_process(output)
+}
+
 fn binding(request: &Request) -> Result<String> {
     digest_binding(&json!({
         "schema": request.schema,
@@ -282,7 +300,7 @@ fn synthesize(
     command.args(["-q", "-s"]).arg(&script);
     let output = session.run(&format!("candidate-{candidate}-synthesis"), &mut command)?;
     let elapsed = start.elapsed().as_millis();
-    let outcome = Outcome::from_process(&output);
+    let outcome = synthesis_outcome(&output);
     if outcome != Outcome::Pass {
         return Ok((
             Netlist {
@@ -708,6 +726,43 @@ pub fn run(options: Options) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A synthesis failure names either a candidate defect or an engine error.
+    #[test]
+    fn a_synthesis_failure_keeps_its_cause() {
+        fn output(status: ProcessStatus, stderr: &str) -> ProcessOutput {
+            ProcessOutput {
+                status,
+                exit_code: None,
+                stdout: String::new(),
+                stderr: stderr.to_owned(),
+                elapsed_ms: 0,
+            }
+        }
+        let defect = "Warning: found logic loop\nERROR: Found 64 problems in 'check -assert'.";
+        assert_eq!(
+            synthesis_outcome(&output(ProcessStatus::Failure, defect)),
+            Outcome::Fail
+        );
+        let incomplete = "ERROR: Module `\\absent_shifter' referenced in module `\\signed_scale' is not part of the design.";
+        assert_eq!(
+            synthesis_outcome(&output(ProcessStatus::Failure, incomplete)),
+            Outcome::Fail
+        );
+        let engine = "ERROR: Module `nope' not found!";
+        assert_eq!(
+            synthesis_outcome(&output(ProcessStatus::Failure, engine)),
+            Outcome::HarnessError
+        );
+        assert_eq!(
+            synthesis_outcome(&output(ProcessStatus::Success, "")),
+            Outcome::Pass
+        );
+        assert_eq!(
+            synthesis_outcome(&output(ProcessStatus::Timeout, "no error marker")),
+            Outcome::Timeout
+        );
+    }
 
     fn request() -> Request {
         Request {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep an engine error, an incomplete candidate closure, and a checked defect distinct in synthesis.
+
 - Report another Yosys failure as a harness error, and refuse a malformed shared parameter.
 
 - Test that the command selection table names every validation subcommand.

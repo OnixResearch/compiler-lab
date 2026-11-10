@@ -528,6 +528,8 @@ Yosys runs `hierarchy -check`, `synth -top <module> -flatten`, `check -assert`, 
 Icarus builds the retained netlist with the Yosys simulation models, and `vvp` runs the same 64 boundary vectors.
 Yosys then proves the admitted RTL and the mapped netlist equivalent with `read_verilog -icells`, `equiv_make`, `equiv_simple`, and `equiv_status -assert`.
 A black box, an unknown cell, a logic loop, or an unproven miter fails the candidate.
+A missing top module reports `harness_error`, because the caller named it.
+A missing submodule reports `fail`, because the candidate closure is incomplete.
 
 `stat` counts are measurements at the `generic-synthesis` stage.
 A `generic-cells` count and a `generic-wires` count bind the candidate, the netlist digest, the script, the tool closure, and the declared cell model.
