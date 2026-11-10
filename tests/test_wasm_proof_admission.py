@@ -1,0 +1,37 @@
+"""Check that a refused Wasm proof case stops before the kernel run."""
+
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+BINARY = ROOT / "target/debug/compiler-lab"
+CASE = ROOT / "src/validation/wasm_proof/switch-with-loop.json"
+
+
+class AdmissionGateTest(unittest.TestCase):
+    def test_a_refused_case_answers_without_a_kernel_run(self):
+        if not BINARY.exists():
+            self.skipTest("Build the compiler-lab binary first")
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "refused"
+            start = time.monotonic()
+            result = subprocess.run(
+                [BINARY, "validate", "wasm-proof", "--case", str(CASE),
+                 "--proofs-root", str(ROOT / "absent-proofs-root"),
+                 "--timeout-ms", "600000", "--out", str(out)],
+                capture_output=True, text=True, check=False, timeout=120,
+            )
+            elapsed = time.monotonic() - start
+            report = json.loads((out / "report.json").read_text())
+            self.assertEqual(report["outcome"], "unsupported", result.stdout)
+            self.assertIn("loop step", report["detail"])
+            self.assertFalse((out / "proof").exists())
+            self.assertLess(elapsed, 60.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
