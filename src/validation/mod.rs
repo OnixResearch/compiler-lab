@@ -34,6 +34,8 @@ pub mod revisions;
 pub mod riscv_proof;
 pub mod rtl_equivalence;
 pub mod rtl_protocol;
+pub mod rtl_source;
+pub mod rtl_synthesis;
 pub mod snapshots;
 pub mod source_fuzz;
 pub mod statement_audit;
@@ -111,6 +113,8 @@ pub enum Checks {
     RtlEquivalence(rtl_equivalence::Options),
     /// Check single-clock ready/valid and FIFO transition contracts at a finite bound.
     RtlProtocol(rtl_protocol::Options),
+    /// Synthesize combinational RTL and retain comparable measurements.
+    RtlSynthesis(rtl_synthesis::Options),
     /// Check exact Core Wasm bytes with the pinned WasmCert model.
     WasmProof(wasm_proof::Options),
     /// Compare exact rustc and C LLVM optimization inputs.
@@ -160,6 +164,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::RiscvProof(options) => riscv_proof::run(options),
         Checks::RtlEquivalence(options) => rtl_equivalence::run(options),
         Checks::RtlProtocol(options) => rtl_protocol::run(options),
+        Checks::RtlSynthesis(options) => rtl_synthesis::run(options),
         Checks::WasmProof(options) => wasm_proof::run(options),
         Checks::LlvmTranslation(options) => llvm_translation::run(options),
         Checks::BuildSystem(options) => build_system::run(options),

@@ -1209,6 +1209,26 @@ const PROFILES: &[ProfileFact] = &[
         ],
     },
     ProfileFact {
+        id: "rtl-synthesis",
+        purpose: "Synthesize admitted combinational RTL and retain comparable measurements.",
+        tools: &["yosys", "iverilog", "vvp"],
+        prerequisites: &[
+            "A reference RTL closure and one or more candidate closures.",
+            "The Yosys simulation models for internal cells.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &[
+            "buffered-rtl",
+            "sequential-rtl",
+            "timing-constraints",
+            "fpga-part",
+        ],
+        restrictions: &[
+            "The initial fragment supports one 64-bit signed right shift.",
+            "Generic cell and wire counts are measurements. Mapped site use, routed timing, and power remain unsupported.",
+        ],
+    },
+    ProfileFact {
         id: "hardware",
         purpose: "Validate versioned hardware contracts and supplied evidence receipts.",
         tools: &[],

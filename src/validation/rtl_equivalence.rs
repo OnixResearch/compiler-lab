@@ -4,12 +4,14 @@
 //! A pinned Yosys equivalence miter checks every input valuation through SAT.
 //! This command does not inherit the lab's Lean or HOL kernel classification.
 
+use super::rtl_source::{
+    BundleFile, binding as digest_binding, retained_files, source_copy, verify_retained,
+};
 use super::{CommonOptions, Outcome, Session, find_tool, hash_file};
 use anyhow::{Context, Result, ensure};
 use clap::Args;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -58,14 +60,6 @@ pub struct Options {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct BundleFile {
-    role: String,
-    candidate_index: usize,
-    name: String,
-    sha256: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
 struct Request {
     schema: u32,
     contract: String,
@@ -99,7 +93,13 @@ struct Report {
 }
 
 impl Report {
-    fn observe(&mut self, candidate: usize, stage: &str, outcome: Outcome, detail: impl Into<String>) {
+    fn observe(
+        &mut self,
+        candidate: usize,
+        stage: &str,
+        outcome: Outcome,
+        detail: impl Into<String>,
+    ) {
         self.observations.push(Observation {
             candidate,
             stage: stage.to_owned(),
@@ -114,11 +114,11 @@ impl Report {
     }
 }
 
-fn signed_scale(x: u64, y: u64) -> u64 {
+pub(super) fn signed_scale(x: u64, y: u64) -> u64 {
     ((x as i64) >> (y & 63)) as u64
 }
 
-fn inputs() -> Vec<(u64, u64)> {
+pub(super) fn inputs() -> Vec<(u64, u64)> {
     let boundaries = [0, 1, 63, 64, 65, u64::MAX, 1 << 63, (1 << 63) - 1];
     let mut values = Vec::new();
     for x in boundaries {
@@ -129,58 +129,15 @@ fn inputs() -> Vec<(u64, u64)> {
     values
 }
 
-fn source_copy(session: &mut Session, role: &str, paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
-    let mut copies = Vec::with_capacity(paths.len());
-    for (index, path) in paths.iter().enumerate() {
-        ensure!(!path.as_os_str().is_empty(), "A {role} source path is empty");
-        let bytes = fs::read(path).with_context(|| format!("Read {}", path.display()))?;
-        let name = format!("{role}-{index:04}.v");
-        let relative = format!("source/{role}/{name}");
-        fs::create_dir_all(session.root.join("source").join(role))?;
-        fs::write(session.root.join(&relative), &bytes)?;
-        copies.push(session.root.join(relative));
-    }
-    ensure!(!copies.is_empty(), "The {role} source closure is absent");
-    Ok(copies)
-}
-
-fn bundle_files(
-    root: &Path,
-    role: &str,
-    candidate_index: usize,
-    paths: &[PathBuf],
-) -> Result<Vec<BundleFile>> {
-    let mut files = Vec::with_capacity(paths.len());
-    for (index, _path) in paths.iter().enumerate() {
-        let name = format!("{role}-{index:04}.v");
-        let relative = format!("source/{role}/{name}");
-        let actual = root.join(&relative);
-        ensure!(
-            actual.is_file(),
-            "The retained {role} source is absent at {}",
-            actual.display()
-        );
-        files.push(BundleFile {
-            role: role.to_owned(),
-            candidate_index,
-            name,
-            sha256: hash_file(&actual)?,
-        });
-    }
-    Ok(files)
-}
-
 fn binding(request: &Request) -> Result<String> {
-    let mut digest = Sha256::new();
-    digest.update(serde_json::to_vec(&json!({
+    digest_binding(&json!({
         "schema": request.schema,
         "contract": request.contract,
         "module": request.module,
         "parameters": request.parameters,
         "reference": request.reference,
         "candidate": request.candidate,
-    }))?);
-    Ok(format!("{:x}", digest.finalize()))
+    }))
 }
 
 fn request_for(replay: &Path) -> Result<Request> {
@@ -191,14 +148,15 @@ fn request_for(replay: &Path) -> Result<Request> {
         actual == request.binding_sha256,
         "The retained source closure differs from its binding"
     );
-    for file in request.reference.iter().chain(&request.candidate) {
-        let path = replay.join("source").join(&file.role).join(&file.name);
-        ensure!(
-            hash_file(&path)? == file.sha256,
-            "The retained source {} differs from its recorded digest",
-            path.display()
-        );
-    }
+    verify_retained(
+        replay,
+        &request
+            .reference
+            .iter()
+            .chain(&request.candidate)
+            .cloned()
+            .collect::<Vec<_>>(),
+    )?;
     Ok(request)
 }
 
@@ -226,13 +184,17 @@ fn tool_report(session: &mut Session, options: &Options) -> Result<Value> {
     Ok(Value::Object(tools))
 }
 
-fn testbench() -> String {
+pub(super) fn testbench() -> String {
     use std::fmt::Write;
     let mut source = String::from(
         "module lab_tb; reg [63:0] x; reg [63:0] y; wire [63:0] out; signed_scale dut(x,y,out); initial begin\n",
     );
     for (x, y) in inputs() {
-        writeln!(source, "x=64'h{x:016x}; y=64'h{y:016x}; #1; $display(\"%0d\", out);").unwrap();
+        writeln!(
+            source,
+            "x=64'h{x:016x}; y=64'h{y:016x}; #1; $display(\"%0d\", out);"
+        )
+        .unwrap();
     }
     source.push_str("end\nendmodule\n");
     source
@@ -261,7 +223,10 @@ fn simulated(
         .arg(&artifact)
         .args(files)
         .arg(&testbench_path);
-    let output = session.run(&format!("candidate-{candidate}-simulation-build"), &mut compile)?;
+    let output = session.run(
+        &format!("candidate-{candidate}-simulation-build"),
+        &mut compile,
+    )?;
     let outcome = Outcome::from_process(&output);
     if outcome != Outcome::Pass {
         return Ok((outcome, format!("Icarus build: {}", output.stderr.trim())));
@@ -331,7 +296,8 @@ fn equivalence(
     Ok(match outcome {
         Outcome::Pass => (
             Outcome::Pass,
-            "Yosys proved the reference and candidate equivalent on every input valuation.".to_owned(),
+            "Yosys proved the reference and candidate equivalent on every input valuation."
+                .to_owned(),
         ),
         Outcome::Fail => (
             Outcome::Fail,
@@ -340,7 +306,10 @@ fn equivalence(
                 output.stderr.trim()
             ),
         ),
-        other => (other, format!("Yosys did not complete: {}", output.stderr.trim())),
+        other => (
+            other,
+            format!("Yosys did not complete: {}", output.stderr.trim()),
+        ),
     })
 }
 
@@ -375,10 +344,13 @@ pub fn run(options: Options) -> Result<bool> {
         let reference_paths = source_copy(
             &mut session,
             "reference",
-            &[options.reference.clone().context("The reference path is absent")?]
-                .into_iter()
-                .chain(options.reference_include.iter().cloned())
-                .collect::<Vec<_>>(),
+            &[options
+                .reference
+                .clone()
+                .context("The reference path is absent")?]
+            .into_iter()
+            .chain(options.reference_include.iter().cloned())
+            .collect::<Vec<_>>(),
         )?;
         let mut candidates = Vec::new();
         for path in &options.candidate {
@@ -394,7 +366,7 @@ pub fn run(options: Options) -> Result<bool> {
         }
         let mut candidate_files = Vec::new();
         for (index, files) in candidates.iter().enumerate() {
-            candidate_files.extend(bundle_files(
+            candidate_files.extend(retained_files(
                 &session.root,
                 &format!("candidate{index}"),
                 index,
@@ -407,7 +379,7 @@ pub fn run(options: Options) -> Result<bool> {
             module: options.module.clone(),
             parameters: options.parameter.clone(),
             binding_sha256: String::new(),
-            reference: bundle_files(&session.root, "reference", 0, &reference_paths)?,
+            reference: retained_files(&session.root, "reference", 0, &reference_paths)?,
             candidate: candidate_files,
             trust_boundary: TRUST.to_owned(),
         };
@@ -453,7 +425,12 @@ pub fn run(options: Options) -> Result<bool> {
     report.tools = match tool_report(&mut session, &options) {
         Ok(tools) => tools,
         Err(error) => {
-            report.observe(0, "tools", Outcome::from_error(&error), format!("{error:#}"));
+            report.observe(
+                0,
+                "tools",
+                Outcome::from_error(&error),
+                format!("{error:#}"),
+            );
             session.finish(&report, false)?;
             return Ok(false);
         }
@@ -465,24 +442,20 @@ pub fn run(options: Options) -> Result<bool> {
         if simulation != Outcome::Pass {
             continue;
         }
-        let (equivalence, detail) = equivalence(
-            &mut session,
-            &options,
-            index,
-            &reference,
-            files,
-            &root,
-        )?;
+        let (equivalence, detail) =
+            equivalence(&mut session, &options, index, &reference, files, &root)?;
         report.observe(index, "equivalence", equivalence, detail);
     }
     if report.observations.is_empty() {
         report.outcome = Outcome::Unverified;
     }
     let passed = report.outcome == Outcome::Pass
-        && report.observations.iter().all(|item| item.outcome == Outcome::Pass);
+        && report
+            .observations
+            .iter()
+            .all(|item| item.outcome == Outcome::Pass);
     session.finish(&report, passed)
 }
-
 
 #[cfg(test)]
 mod tests {

@@ -28,6 +28,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [`hardware`](#hardware) | Versioned hardware contracts and supplied evidence receipts |
 | [`rtl-equivalence`](#combinational-rtl-admission) | External combinational RTL with simulation and SAT equivalence |
 | [`rtl-protocol`](#sequential-protocol-checks) | Single-clock ready/valid and FIFO transition contracts at a finite bound |
+| [`rtl-synthesis`](#synthesized-netlist-measurements) | Generic Yosys synthesis, retained-netlist simulation, and SAT equivalence |
 | `matrix` | Selected checks across rustc, cg-clif, and cg-gcc |
 | `snapshots` | Function-level MIR, LLBC, and VIR snapshots |
 | `tools` | Tool identities without translation |
@@ -496,6 +497,39 @@ A pass is a solver-backed combinational claim with an explicit trust boundary.
 It is not a Lean or HOL kernel proof.
 It does not establish natural-language intent, the Rust reference implementation, or native-code correctness.
 The initial fragment supports this one scalar contract only.
+
+### Synthesized netlist measurements
+
+The `rtl-synthesis` command maps an admitted combinational candidate to generic cells.
+
+```sh
+./target/debug/compiler-lab validate rtl-synthesis \
+  --reference src/validation/rtl_synthesis/fixtures/reference.v \
+  --candidate src/validation/rtl_synthesis/fixtures/candidate-direct.v \
+  --candidate src/validation/rtl_synthesis/fixtures/candidate-mask.v \
+  --out runs/rtl-synthesis --min-free-mib 128
+```
+
+The pinned target is `yosys-generic-synth-v1`.
+Each candidate closure passes three stages.
+Yosys runs `hierarchy -check`, `synth -top <module> -flatten`, `check -assert`, and `tee -o <stats> stat -json`, then writes `netlist-<i>.v`.
+Icarus builds the retained netlist with the Yosys simulation models, and `vvp` runs the same 64 boundary vectors.
+Yosys then proves the admitted RTL and the mapped netlist equivalent with `read_verilog -icells`, `equiv_make`, `equiv_simple`, and `equiv_status -assert`.
+A black box, an unknown cell, a logic loop, or an unproven miter fails the candidate.
+
+`stat` counts are measurements at the `generic-synthesis` stage.
+A `generic-cells` count and a `generic-wires` count bind the candidate, the netlist digest, the script, the tool closure, and the declared cell model.
+The profile declares no constraint, seed, or clock.
+`mapped-site-use`, `routed-timing`, and `power-estimate` stay `unsupported` because no FPGA part, characterized cell library, or power flow is pinned.
+A compilation or simulation wall time is not a hardware delay.
+Changed netlist logic, port mapping, cell model, source bytes, module, or parameter set changes the binding.
+Replay reruns the whole flow from the retained closure.
+Replay records whether each fresh netlist digest matches the retained digest.
+A mismatch is a report field, not a stale report.
+
+A pass is a generic-netlist claim with an explicit trust boundary.
+It is not a silicon or FPGA-bitstream proof.
+It is not a timing, area, or power claim.
 
 ### Checked process traces
 

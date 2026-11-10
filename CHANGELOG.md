@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Synthesize admitted combinational RTL with a pinned generic Yosys flow.
+- Simulate the retained netlist and prove it equivalent to the admitted RTL.
+- Record generic cell and wire counts, and keep timing and power unsupported.
+- Replay the synthesis flow and record any netlist digest variation.
 - Admit a witnessed RTL simulator relation as a reduction target.
 - Name one divergent backend only when two simulators agree with the model.
 - Keep a family disagreement unattributed, and retain the exact candidate module.
