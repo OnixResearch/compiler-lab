@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep a replay timeout and a storage stop distinct from an LLVM pair agreement.
+
 - Label an injected LLVM pair control apart from a discovered defect, and refuse another convention or attribute.
 
 - Replay a retained LLVM IR pair from its copied modules, and state the obligation in words.

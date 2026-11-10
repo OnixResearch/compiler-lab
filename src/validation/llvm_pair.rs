@@ -6,6 +6,7 @@
 //! No independent pair checker exists on this host, so the relation stays unproved.
 
 use super::{CommonOptions, Outcome, Session, hash_file, process_passed, tools};
+use crate::process::ProcessStatus;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -274,6 +275,14 @@ pub fn run(options: Options) -> Result<bool> {
                 "Both modules agree on every boundary input pair. No relation checker ran."
                     .to_owned();
         }
+        Some("timeout") => {
+            report.outcome = Outcome::Timeout;
+            report.detail = "The replay stopped at the process timeout.".to_owned();
+        }
+        Some("storage_limit") => {
+            report.outcome = Outcome::StorageLimit;
+            report.detail = "The replay stopped at the storage limit.".to_owned();
+        }
         Some("unavailable") => {
             report.outcome = Outcome::Unavailable;
             report.detail = "The replay needs a Clang binary, and this host names none.".to_owned();
@@ -284,6 +293,15 @@ pub fn run(options: Options) -> Result<bool> {
         }
     }
     session.finish(&report, false)
+}
+
+/// The report outcome for a failed replay process.
+fn failure_name(status: &ProcessStatus) -> &'static str {
+    match status {
+        ProcessStatus::Timeout => "timeout",
+        ProcessStatus::StorageLimit => "storage_limit",
+        _ => "unsupported",
+    }
 }
 
 /// A named injected control must refute the pair.
@@ -358,7 +376,10 @@ fn replay(
             .arg(&binary);
         let compiled = session.run(&format!("llvm-pair-{label}-compile"), &mut command)?;
         if !process_passed(&compiled) {
-            return Ok(json!({"outcome": "unsupported", "stage": label, "compile": compiled}));
+            return Ok(
+                json!({"outcome": failure_name(&compiled.status), "stage": label,
+                "compile": compiled}),
+            );
         }
         identities.push(json!({"side": label, "binary": hash_file(&binary)?,
             "module": hash_file(module)?}));
@@ -367,7 +388,10 @@ fn replay(
             &mut Command::new(&binary),
         )?;
         if !process_passed(&executed) {
-            return Ok(json!({"outcome": "unsupported", "stage": label, "execute": executed}));
+            return Ok(
+                json!({"outcome": failure_name(&executed.status), "stage": label,
+                "execute": executed}),
+            );
         }
         outputs.push(executed.stdout.trim().to_owned());
     }
@@ -717,6 +741,14 @@ mod tests {
             found.iter().any(|reason| reason.contains("triple x86_64")),
             "{found:?}"
         );
+    }
+
+    /// A failed replay process reports its own kind.
+    #[test]
+    fn a_failed_process_keeps_its_kind() {
+        assert_eq!(failure_name(&ProcessStatus::Timeout), "timeout");
+        assert_eq!(failure_name(&ProcessStatus::StorageLimit), "storage_limit");
+        assert_eq!(failure_name(&ProcessStatus::Failure), "unsupported");
     }
 
     /// A named control must refute its pair, and the lane labels it.

@@ -979,6 +979,8 @@ An admitted pair then receives one executable replay.
 Both modules compile through the recorded Clang at `-O2` against one generated driver.
 The driver runs 16 boundary input pairs: both words from `0`, `1`, `2^63`, and `2^64−1`.
 A disagreement reports `fail` with the input pair and both results.
+A process timeout reports `timeout`, and a storage stop reports `storage_limit`.
+Neither becomes an agreement, and a full sample still stays `unverified`.
 Full agreement reports `unverified`, because an execution sample never proves a universal relation.
 The replay keeps both module digests, both binary digests, and every sample.
 
