@@ -672,7 +672,27 @@ mod tests {
             let refused = case.validate().is_err() || unsupported_case_detail(&case).is_some();
             match outcome {
                 "pass" => assert!(!refused, "{name} must stay admitted"),
-                "unsupported" => assert!(refused, "{name} must stay refused"),
+                "unsupported" => {
+                    assert!(refused, "{name} must stay refused");
+                    let expected = match entry["reason"].as_str().unwrap() {
+                        "case" => Some(UNSUPPORTED_CASE_DETAIL),
+                        "loop" => Some(UNSUPPORTED_LOOP_DETAIL),
+                        "span" => Some(UNSUPPORTED_SWITCH_DETAIL),
+                        "split" => Some(UNSUPPORTED_SPLIT_DETAIL),
+                        "invalid" => {
+                            assert!(case.validate().is_err(), "{name} stays invalid");
+                            None
+                        }
+                        other => panic!("{name} names an unknown reason {other}"),
+                    };
+                    if let Some(expected) = expected {
+                        assert_eq!(
+                            unsupported_case_detail(&case),
+                            Some(expected),
+                            "{name} must keep its refusal cause"
+                        );
+                    }
+                }
                 other => panic!("{name} names an unknown outcome {other}"),
             }
             listed.push(name.to_owned());

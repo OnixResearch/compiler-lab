@@ -19,13 +19,13 @@
     {"fixture": "switch-span-256.json", "outcome": "pass"},
     {"fixture": "switch-span-exact.json", "outcome": "pass"},
     {"fixture": "switch-sparse.json", "outcome": "pass"},
-    {"fixture": "loop.json", "outcome": "unsupported"},
-    {"fixture": "switch-dense.json", "outcome": "unsupported"},
-    {"fixture": "switch-duplicate.json", "outcome": "unsupported"},
-    {"fixture": "switch-span-255.json", "outcome": "unsupported"},
-    {"fixture": "switch-with-branch.json", "outcome": "unsupported"},
-    {"fixture": "switch-with-loop.json", "outcome": "unsupported"},
-    {"fixture": "two-branches.json", "outcome": "unsupported"},
-    {"fixture": "unsupported-memory.json", "outcome": "unsupported"}
+    {"fixture": "loop.json", "outcome": "unsupported", "reason": "loop"},
+    {"fixture": "switch-dense.json", "outcome": "unsupported", "reason": "span"},
+    {"fixture": "switch-duplicate.json", "outcome": "unsupported", "reason": "invalid"},
+    {"fixture": "switch-span-255.json", "outcome": "unsupported", "reason": "span"},
+    {"fixture": "switch-with-branch.json", "outcome": "unsupported", "reason": "split"},
+    {"fixture": "switch-with-loop.json", "outcome": "unsupported", "reason": "loop"},
+    {"fixture": "two-branches.json", "outcome": "unsupported", "reason": "split"},
+    {"fixture": "unsupported-memory.json", "outcome": "unsupported", "reason": "case"}
   ]
 }
