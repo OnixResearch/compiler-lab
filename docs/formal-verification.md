@@ -792,6 +792,7 @@ Setup success alone is not a case theorem.
 
 The scalar and branch cases in `src/validation/wasm_proof` admit their exact module theorem under two fresh Rocq 9.1.1 kernels on this host.
 The scalar fixtures cover `add` with a zero immediate, `shr`, and `rotate_left` with nonzero immediates.
+`scalar-max` uses the immediate `2^64 - 1`, and `empty` holds no steps. Both admit their theorem.
 The retained branch fixtures cover all three conditions: `equal`, `unsigned_less`, and `signed_less`.
 Two chain fixtures put a value-changing scalar step before and after a branch, so the selector is not the raw argument.
 A switch whose label span is 256 or more lowers to an equality chain and admits its theorem. `switch-sparse` does this in 98 s, and `chain-scalar-switch` does it after a scalar step in 95 s.
