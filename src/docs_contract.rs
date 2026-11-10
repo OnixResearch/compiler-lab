@@ -2606,6 +2606,25 @@ mod tests {
             let stderr = String::from_utf8_lossy(&output.stderr);
             assert!(stderr.contains(need), "The error names the need: {stderr}");
         }
+        // A C lane consumes the Zig override only through an enabled matrix.
+        for lane in ["c", "cpp"] {
+            let output = std::process::Command::new(&binary)
+                .args(["run", "--lane", lane, "--zig-compiler", "/opt/zig/zig"])
+                .args(["--cases", "1", "--size", "3", "--out"])
+                .arg(work.path().join(format!("without-matrix-{lane}")))
+                .output()
+                .expect("The run starts");
+            assert_eq!(
+                output.status.code(),
+                Some(2),
+                "A {lane} lane without the matrix rejects the override"
+            );
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(
+                stderr.contains("--zig-compiler needs a Zig lane or a C/C++ compiler matrix"),
+                "The error names the need: {stderr}"
+            );
+        }
         for (index, args) in [
             vec!["--lane", "java", "--javac", "javac", "--cases", "1"],
             vec!["--lane", "java", "--javac", "/absent/javac", "--cases", "1"],
