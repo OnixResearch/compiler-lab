@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read the interface stage from ANSI headers and separate port declarations alike.
+
 - Name every receipt claim that falls outside the hardware contract.
 
 - Bind the compared reference source into the synthesis comparability key.

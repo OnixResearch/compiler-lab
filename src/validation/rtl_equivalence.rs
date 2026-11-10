@@ -294,58 +294,43 @@ pub(super) fn declares_module(text: &str, module: &str) -> bool {
     false
 }
 
+/// One declared width for one named port, whatever the header style.
+fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
+    for (index, _) in text.match_indices(direction) {
+        let rest = &text[index + direction.len()..];
+        let end = rest.find([',', ';', ')']).unwrap_or(rest.len());
+        let segment = rest[..end].trim();
+        if !segment
+            .split(|character: char| !character.is_alphanumeric() && character != '_')
+            .any(|token| token == name)
+        {
+            continue;
+        }
+        let width = match (segment.find('['), segment.find(']')) {
+            (Some(open), Some(close)) if open < close => {
+                let span = &segment[open + 1..close];
+                let (top, bottom) = span.split_once(':')?;
+                let top = top.trim().parse::<u64>().ok()?;
+                let bottom = bottom.trim().parse::<u64>().ok()?;
+                top.saturating_sub(bottom) + 1
+            }
+            _ => 1,
+        };
+        return Some(width);
+    }
+    None
+}
+
 /// The frozen contract names one 64-bit port set.
 pub(super) fn interface_reasons(text: &str) -> Vec<String> {
     let mut reasons = Vec::new();
-    let Some(open) = text.find("module ") else {
-        return vec!["The candidate source declares no module".to_owned()];
-    };
-    let Some(header) = text
-        .get(open..)
-        .and_then(|rest| rest.find('(').map(|at| (rest, at)))
-    else {
-        return vec!["The candidate header is unreadable".to_owned()];
-    };
-    let (rest, at) = header;
-    let Some(close) = rest[at..].find(");") else {
-        return vec!["The candidate header is unreadable".to_owned()];
-    };
-    let ports = &rest[at + 1..at + close];
-    for port in ["x", "y", "out"] {
-        let Some(position) = ports.find(port) else {
-            reasons.push(format!("The candidate declares no port {port}"));
-            continue;
-        };
-        let before = &ports[..position];
-        let width = match before.rfind('[') {
-            Some(start) => {
-                let span = &before[start + 1..];
-                let Some(end) = span.find(']') else {
-                    reasons.push(format!("The candidate port {port} has no readable width"));
-                    continue;
-                };
-                let Some((top, bottom)) = span[..end].split_once(':') else {
-                    reasons.push(format!("The candidate port {port} has no readable width"));
-                    continue;
-                };
-                let parsed: Option<u64> = top
-                    .trim()
-                    .parse::<u64>()
-                    .ok()
-                    .zip(bottom.trim().parse::<u64>().ok())
-                    .map(|(top, bottom)| top.saturating_sub(bottom) + 1);
-                let Some(width) = parsed else {
-                    reasons.push(format!("The candidate port {port} has no readable width"));
-                    continue;
-                };
-                width
-            }
-            None => 1,
-        };
-        if width != 64 {
-            reasons.push(format!(
+    for (port, direction) in [("x", "input"), ("y", "input"), ("out", "output")] {
+        match port_width(text, direction, port) {
+            None => reasons.push(format!("The candidate declares no port {port}")),
+            Some(64) => {}
+            Some(width) => reasons.push(format!(
                 "The candidate port {port} is {width} bits rather than 64"
-            ));
+            )),
         }
     }
     reasons
@@ -637,6 +622,20 @@ mod tests {
                 "The candidate declares no port y",
                 "The candidate port out is 1 bits rather than 64",
             ]
+        );
+        let old_style = "module signed_scale(x, y, out);\n  input [63:0] x;\n  input [63:0] y;\n  output [63:0] out;\nendmodule\n";
+        assert!(interface_reasons(old_style).is_empty());
+        assert_eq!(
+            interface_reasons(&old_style.replace("[63:0]", "[31:0]")),
+            [
+                "The candidate port x is 32 bits rather than 64",
+                "The candidate port y is 32 bits rather than 64",
+                "The candidate port out is 32 bits rather than 64",
+            ]
+        );
+        assert_eq!(
+            interface_reasons("module signed_scale(input [63:0] x, input [63:0] y);\nendmodule\n"),
+            ["The candidate declares no port out"]
         );
         assert!(declares_module(good, "signed_scale"));
         assert!(declares_module(good, "signed_scalex") == false);
