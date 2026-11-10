@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "seed": 1,
+  "inputs": [[0, 0], [1, 0]],
+  "steps": [
+    {"kind": "scalar", "op": "signed_shr", "immediate": 3},
+    {"kind": "branch", "condition": "signed_less", "pivot": 5, "then_op": "xor", "else_op": "shl", "immediate": 7}
+  ]
+}

@@ -792,6 +792,8 @@ Setup success alone is not a case theorem.
 The scalar and branch cases in `src/validation/wasm_proof` admit their exact module theorem under two fresh Rocq 9.1.1 kernels on this host.
 The scalar fixtures cover `add` with a zero immediate, `shr`, and `rotate_left` with nonzero immediates.
 The retained branch fixtures cover all three conditions: `equal`, `unsigned_less`, and `signed_less`.
+Two chain fixtures put a value-changing scalar step before and after a branch, so the selector is not the raw argument.
+A memory case reports `unsupported` with the admitted feature list.
 Each report rejects its eight invalid controls: changed byte, changed specification, wrong result, changed claim, unexpected axiom, unsupported instruction, unsupported SIMD, and an incomplete proof.
 The loop case does not close on this host yet.
 Its parsed-module evaluation grows past 9.6 GiB of resident memory in ten minutes.

@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "seed": 1,
+  "inputs": [[0, 0], [1, 0]],
+  "steps": [
+    {"kind": "branch", "condition": "unsigned_less", "pivot": 5, "then_op": "mul", "else_op": "and", "immediate": 7},
+    {"kind": "scalar", "op": "rotate_left", "immediate": 9}
+  ]
+}
