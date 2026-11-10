@@ -180,6 +180,37 @@ def main():
                                            proof_fixtures / "memory-controls/counterexample.ml",
                                            access_bytes, access_address)
             results.append({"name": f"memory-bound-{role}", **control})
+    measured = {}
+    for name in ("scalar", "loop"):
+        report = invoke(
+            f"benchmark-{name}", "pass",
+            candidate(name, name) + ["--benchmark-warmups", "1", "--benchmark-samples", "3"])
+        kernel = report.get("kernel_batch_cost", {})
+        if kernel.get("samples") != 3 or kernel.get("warmup_batches") != 1:
+            raise RuntimeError(f"{name}: the kernel-batch protocol differs from the request")
+        samples = kernel.get("batch_elapsed_ns", [])
+        if len(samples) != 3 or not all(elapsed > 0 for elapsed in samples):
+            raise RuntimeError(f"{name}: the raw kernel-batch samples are absent")
+        if kernel.get("batch_inputs") != len(report.get("observations", [])):
+            raise RuntimeError(f"{name}: a batch differs from the declared inputs")
+        if kernel.get("artifact_sha256") != report.get("bytes_sha256"):
+            raise RuntimeError(f"{name}: the measurement names another artifact")
+        if not kernel.get("case_sha256"):
+            raise RuntimeError(f"{name}: the measurement names no case")
+        if kernel.get("clock") != "CLOCK_MONOTONIC_RAW":
+            raise RuntimeError(f"{name}: the clock source differs")
+        if kernel.get("host_os") != report.get("host_os") or kernel.get("host_arch") != report.get("host_arch"):
+            raise RuntimeError(f"{name}: the host identity differs inside one report")
+        if not report.get("execution_cost", {}).get("wall_ms"):
+            raise RuntimeError(f"{name}: the whole-process measurement is absent")
+        measured[name] = kernel
+    if (measured["scalar"]["host_os"], measured["scalar"]["host_arch"]) != (
+            measured["loop"]["host_os"], measured["loop"]["host_arch"]):
+        raise RuntimeError("The two kernels ran on different hosts")
+    if measured["scalar"]["artifact_sha256"] == measured["loop"]["artifact_sha256"]:
+        raise RuntimeError("The two kernels share one artifact digest")
+    if measured["scalar"]["case_sha256"] == measured["loop"]["case_sha256"]:
+        raise RuntimeError("The two kernels share one case digest")
     invoke("branch", "pass", candidate("branch", "branch"))
     invoke("loop", "pass", candidate("loop", "loop"))
     invoke("switch", "pass", candidate("switch", "switch"))

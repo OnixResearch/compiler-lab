@@ -103,7 +103,7 @@ if(mprotect(memory,length,PROT_READ|PROT_EXEC)) return 79;
         writeln!(
             source,
             r#"const size_t batch = sizeof(inputs)/sizeof(inputs[0]);
-printf("BENCH-META clock=CLOCK_MONOTONIC_RAW warmups={benchmark_warmups} batch=%zu samples={benchmark_samples} reset=outside-timed-region output=outside-timed-region overhead=two-clock-reads-per-input-overhead\n",batch);
+printf("BENCH-META clock=CLOCK_MONOTONIC_RAW warmups={benchmark_warmups} batch=%zu samples={benchmark_samples} reset=outside-timed-region output=outside-timed-region overhead=two-clock-reads-and-the-abi-preserving-wrapper-per-input\n",batch);
 fflush(stdout);
 for(unsigned long warmup=0;warmup<{benchmark_warmups};++warmup) {{
     for(size_t i=0;i<batch;++i) {{

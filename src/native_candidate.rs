@@ -643,8 +643,8 @@ fn benchmark_measurement(
         "host_os": std::env::consts::OS,
         "host_arch": std::env::consts::ARCH,
         "setup_boundary": "Assembly, mapping, ABI checks, the initial semantic pass, process launch, and output occur outside the timed region.",
-        "timed_region": "One clock pair surrounds each call. Buffer reset and output inspection occur outside the timed region.",
-        "overhead": "Each sample includes two clock reads and excludes the declared reset and output work.",
+        "timed_region": "One clock pair surrounds the ABI-preserving wrapper and the artifact call that it makes. The wrapper saves and restores registers and compares the ABI result. Buffer reset and output inspection occur outside the timed region.",
+        "overhead": "Each sample includes two clock reads, the wrapper register save and restore, and the wrapper ABI comparison. The declared reset and output work stay outside.",
         "trust_boundary": "The loop and clock reads share one process with untrusted candidate code. A candidate-supplied timing value is not accepted.",
     }))
 }

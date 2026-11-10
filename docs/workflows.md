@@ -707,8 +707,10 @@ Agreement on these public inputs never counts as held-out agreement.
 `--benchmark-warmups` selects untimed batches before those samples.
 `execution_cost` retains the owned process wall time with launch, mapping, and output.
 `kernel_batch_cost` retains one duration per batch of all declared inputs.
-The clock pair surrounds each artifact call only. Buffer reset and output inspection occur outside that pair.
-Two clock reads are retained as named overhead.
+The clock pair surrounds the ABI-preserving wrapper and the artifact call that it makes.
+The wrapper saves and restores registers and compares the ABI result.
+Buffer reset and output inspection occur outside that pair.
+Each sample names its overhead: two clock reads, the wrapper register save and restore, and the wrapper ABI comparison.
 Warmups, sample count, batch size, artifact digest, case digest, host, and clock source stay inspectable.
 The loop and clock reads share the runner process with untrusted candidate code.
 A timing value supplied by a candidate is not authoritative.
