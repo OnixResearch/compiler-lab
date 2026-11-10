@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject an explicitly supplied tool option when its lane does not use it.
+- Accept explicit default tool values only for their consumers.
 - Give each Verilator optimization mode its own build directory and executable.
 - Reject a zero-exit Verilator build that does not produce the current executable.
 - Accept versioned hardware contracts with frozen manifest bindings.

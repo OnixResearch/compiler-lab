@@ -64,7 +64,7 @@ Other commands can use the same option names with different defaults.
 | `--c-compiler` | `cc` | C compiler program name or path. A lane that generates no C rejects the option |
 | `--cpp-compiler` | `c++` | C++ compiler program name or path. A lane without C++ rejects the option |
 | `--compiler-matrix` | Disabled | Add Clang, GCC, TinyCC, and Zig C drivers. The C++ lane adds Clang, GCC, and Zig drivers. A lane without C or C++ rejects the option |
-| `--zig-compiler` | `zig` | Zig 0.14 compiler program name or path. A lane without Zig rejects the option |
+| `--zig-compiler` | `zig` | Zig 0.14 compiler program name or path. A lane without Zig or an enabled C/C++ compiler matrix rejects the option |
 | `--go-compiler` | `go` | Go compiler program name or path. A lane without Go rejects the option |
 | `--javac` | `javac` | Java compiler program name or path. A lane without Java rejects the option |
 | `--ocaml-compiler` | `ocamlopt` | OCaml native compiler program name or path. A lane without OCaml, Rocq, or F* rejects the option |
@@ -91,6 +91,10 @@ Other commands can use the same option names with different defaults.
 | `--csi` | `csi` | CHICKEN interpreter program path for the CHICKEN lane. A lane without CHICKEN rejects the option |
 | `--chicken-inject-fixnum-arithmetic` | Disabled | Add a `csc -fixnum-arithmetic` fault control backend. A lane without CHICKEN rejects the option |
 <!-- ste-enable paragraph-length sentence-length -->
+
+A supplied tool option needs a consumer, even when its value equals the default.
+Ordinary runs that omit these options keep their normal defaults.
+Saved replay bundles keep materialized defaults for inactive tools.
 
 
 `generate`, `coverage`, `guided`, and `self-test` also accept `--seed` and `--size`.

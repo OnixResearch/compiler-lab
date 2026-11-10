@@ -12,7 +12,7 @@ mod self_probe;
 mod self_test;
 
 use anyhow::{Context, Result, ensure};
-use clap::{Args, Parser, Subcommand, ValueEnum};
+use clap::{ArgMatches, Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum, parser::ValueSource};
 use compiler_lab::{
     case,
     codegen::{CodegenConfig, GccConfig},
@@ -22,7 +22,7 @@ use compiler_lab::{
     storage::StorageLimits,
     wasm,
 };
-use std::{fs, path::PathBuf, process::ExitCode};
+use std::{collections::BTreeSet, fs, path::PathBuf, process::ExitCode};
 
 #[derive(Parser)]
 #[command(
@@ -419,7 +419,7 @@ fn selected_backends(candidates: Vec<RustCandidate>) -> (Vec<RustBackend>, Vec<R
     (daemons, codegen)
 }
 
-fn execute(cli: Cli) -> Result<bool> {
+fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
     match cli.command {
         Commands::Validate { check } => compiler_lab::validation::execute(*check),
         Commands::Benchmark(options) => benchmark::run(*options),
@@ -478,178 +478,153 @@ fn execute(cli: Cli) -> Result<bool> {
                 "--rust-backend needs a Rust lane"
             );
             ensure!(
-                lane.includes_rust() || options.toolchain == "1.99.0",
+                lane.includes_rust() || !explicit.contains("toolchain"),
                 "--toolchain needs a Rust lane"
             );
             ensure!(
                 lane.includes_chicken() || !options.chicken_inject_fixnum_arithmetic,
                 "--chicken-inject-fixnum-arithmetic needs a CHICKEN lane"
             );
-            for (in_lane, value, default, message) in [
+            for (in_lane, supplied, message) in [
                 (
                     lane.includes_bend(),
-                    &options.bend_compiler,
-                    "bend",
+                    explicit.contains("bend_compiler"),
                     "--bend-compiler needs a Bend lane",
                 ),
                 (
                     lane.includes_go(),
-                    &options.go_compiler,
-                    "go",
+                    explicit.contains("go_compiler"),
                     "--go-compiler needs a Go lane",
                 ),
                 (
                     lane.includes_java(),
-                    &options.javac,
-                    "javac",
+                    explicit.contains("javac"),
                     "--javac needs a Java lane",
                 ),
                 (
                     lane.includes_java() || lane.includes_kotlin(),
-                    &options.java,
-                    "java",
+                    explicit.contains("java"),
                     "--java needs a Java or Kotlin lane",
                 ),
                 (
                     lane.includes_javascript(),
-                    &options.node,
-                    "node",
+                    explicit.contains("node"),
                     "--node needs a JavaScript lane",
                 ),
                 (
                     lane.includes_swift(),
-                    &options.swift_compiler,
-                    "swiftc",
+                    explicit.contains("swift_compiler"),
                     "--swift-compiler needs a Swift lane",
                 ),
                 (
                     lane.includes_kotlin(),
-                    &options.kotlin_compiler,
-                    "kotlinc",
+                    explicit.contains("kotlin_compiler"),
                     "--kotlin-compiler needs a Kotlin lane",
                 ),
                 (
                     lane.includes_haskell(),
-                    &options.haskell_compiler,
-                    "ghc",
+                    explicit.contains("haskell_compiler"),
                     "--haskell-compiler needs a Haskell lane",
                 ),
                 (
                     ocaml_family,
-                    &options.ocaml_compiler,
-                    "ocamlopt",
+                    explicit.contains("ocaml_compiler"),
                     "--ocaml-compiler needs an OCaml, Rocq, or F* lane",
                 ),
                 (
                     ocaml_family,
-                    &options.ocamlfind,
-                    "ocamlfind",
+                    explicit.contains("ocamlfind"),
                     "--ocamlfind needs an OCaml, Rocq, or F* lane",
                 ),
                 (
                     lane.includes_rocq(),
-                    &options.rocq_compiler,
-                    "coqc",
+                    explicit.contains("rocq_compiler"),
                     "--rocq-compiler needs a Rocq lane",
                 ),
                 (
                     lane.includes_fstar(),
-                    &options.fstar_compiler,
-                    "fstar.exe",
+                    explicit.contains("fstar_compiler"),
                     "--fstar-compiler needs an F* lane",
                 ),
                 (
                     lane.includes_lean(),
-                    &options.lean_compiler,
-                    "lean",
+                    explicit.contains("lean_compiler"),
                     "--lean-compiler needs a Lean lane",
                 ),
                 (
                     lane.includes_lean(),
-                    &options.lake,
-                    "lake",
+                    explicit.contains("lake"),
                     "--lake needs a Lean lane",
                 ),
                 (
                     lane.includes_lean(),
-                    &options.leanc,
-                    "leanc",
+                    explicit.contains("leanc"),
                     "--leanc needs a Lean lane",
                 ),
                 (
                     lane.includes_verilog(),
-                    &options.iverilog,
-                    "iverilog",
+                    explicit.contains("iverilog"),
                     "--iverilog needs a Verilog lane",
                 ),
                 (
                     lane.includes_verilog(),
-                    &options.vvp,
-                    "vvp",
+                    explicit.contains("vvp"),
                     "--vvp needs a Verilog lane",
                 ),
                 (
                     lane.includes_verilog(),
-                    &options.verilator,
-                    "verilator",
+                    explicit.contains("verilator"),
                     "--verilator needs a Verilog lane",
                 ),
                 (
                     lane.includes_datalog(),
-                    &options.souffle,
-                    "souffle",
+                    explicit.contains("souffle"),
                     "--souffle needs a Datalog lane",
                 ),
                 (
                     lane.includes_prolog(),
-                    &options.swipl,
-                    "swipl",
+                    explicit.contains("swipl"),
                     "--swipl needs a Prolog lane",
                 ),
                 (
                     lane.includes_prolog(),
-                    &options.scryer,
-                    "scryer-prolog",
+                    explicit.contains("scryer"),
                     "--scryer-prolog needs a Prolog lane",
                 ),
                 (
                     lane.includes_prolog(),
-                    &options.tpl,
-                    "tpl",
+                    explicit.contains("tpl"),
                     "--tpl needs a Prolog lane",
                 ),
                 (
                     lane.includes_chicken(),
-                    &options.csc,
-                    "csc",
+                    explicit.contains("csc"),
                     "--csc needs a CHICKEN lane",
                 ),
                 (
                     lane.includes_chicken(),
-                    &options.csi,
-                    "csi",
+                    explicit.contains("csi"),
                     "--csi needs a CHICKEN lane",
                 ),
                 (
                     c_family,
-                    &options.c_compiler,
-                    "cc",
+                    explicit.contains("c_compiler"),
                     "--c-compiler needs a lane that generates C",
                 ),
                 (
                     lane.includes_cpp(),
-                    &options.cpp_compiler,
-                    "c++",
+                    explicit.contains("cpp_compiler"),
                     "--cpp-compiler needs a C++ lane",
                 ),
                 (
-                    lane.includes_zig(),
-                    &options.zig_compiler,
-                    "zig",
-                    "--zig-compiler needs a Zig lane",
+                    lane.includes_zig()
+                        || (options.compiler_matrix
+                            && (lane.includes_c() || lane.includes_cpp())),
+                    explicit.contains("zig_compiler"),
+                    "--zig-compiler needs a Zig lane or a C/C++ compiler matrix",
                 ),
             ] {
-                ensure!(in_lane || value.is_empty() || value == default, "{message}");
+                ensure!(in_lane || !supplied, "{message}");
             }
             let (daemons, codegen_backends) = selected_backends(options.rust_backend);
             let config = lab::RunConfig {
@@ -870,8 +845,56 @@ fn execute(cli: Cli) -> Result<bool> {
     }
 }
 
+/// Names of the run tool options that the caller can supply.
+const TOOL_OPTIONS: &[&str] = &[
+    "toolchain",
+    "c_compiler",
+    "cpp_compiler",
+    "zig_compiler",
+    "go_compiler",
+    "javac",
+    "java",
+    "node",
+    "swift_compiler",
+    "kotlin_compiler",
+    "haskell_compiler",
+    "ocaml_compiler",
+    "ocamlfind",
+    "rocq_compiler",
+    "fstar_compiler",
+    "lean_compiler",
+    "lake",
+    "leanc",
+    "iverilog",
+    "vvp",
+    "verilator",
+    "souffle",
+    "swipl",
+    "scryer",
+    "tpl",
+    "csc",
+    "csi",
+    "bend_compiler",
+];
+
+/// Return the tool options that the caller supplied on the command line.
+fn explicit_tool_options(matches: &ArgMatches) -> BTreeSet<&'static str> {
+    let mut explicit = BTreeSet::new();
+    if let Some(run) = matches.subcommand_matches("run") {
+        for id in TOOL_OPTIONS {
+            if run.value_source(id) == Some(ValueSource::CommandLine) {
+                explicit.insert(*id);
+            }
+        }
+    }
+    explicit
+}
+
 fn main() -> ExitCode {
-    match execute(Cli::parse()) {
+    let matches = Cli::command().get_matches();
+    let explicit = explicit_tool_options(&matches);
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    match execute(cli, &explicit) {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
         Err(error) => {

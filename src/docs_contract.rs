@@ -2380,9 +2380,9 @@ mod tests {
                 "--cpp-compiler needs a C++ lane",
             ),
             (
-                "| `--zig-compiler` | `zig` | Zig 0.14 compiler program name or path. A lane without Zig rejects the option |",
+                "| `--zig-compiler` | `zig` | Zig 0.14 compiler program name or path. A lane without Zig or an enabled C/C++ compiler matrix rejects the option |",
                 "--zig-compiler",
-                "--zig-compiler needs a Zig lane",
+                "--zig-compiler needs a Zig lane or a C/C++ compiler matrix",
             ),
         ] {
             assert!(text.contains(row), "The reference keeps {row}");
@@ -2569,6 +2569,64 @@ mod tests {
             stderr.contains("--go-compiler needs a Go lane"),
             "The error names the need: {stderr}"
         );
+    }
+
+    /// An explicit tool option needs its consumer even at the default value.
+    #[test]
+    fn an_explicit_default_tool_option_still_needs_its_consumer() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        for (args, need) in [
+            (
+                ["--go-compiler", "go"],
+                "--go-compiler needs a Go lane",
+            ),
+            (
+                ["--toolchain", compiler_lab::PINNED_RUST],
+                "--toolchain needs a Rust lane",
+            ),
+            (
+                ["--verilator", "verilator"],
+                "--verilator needs a Verilog lane",
+            ),
+        ] {
+            let output = std::process::Command::new(&binary)
+                .args(["run", "--lane", "clif"])
+                .args(args)
+                .args(["--cases", "1", "--size", "3", "--out"])
+                .arg(work.path().join("rejected"))
+                .output()
+                .expect("The run starts");
+            assert_eq!(output.status.code(), Some(2), "{args:?} is invalid");
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(stderr.contains(need), "The error names the need: {stderr}");
+        }
+        for (index, args) in [
+            vec!["--lane", "java", "--javac", "javac", "--cases", "1"],
+            vec!["--lane", "java", "--javac", "/absent/javac", "--cases", "1"],
+            vec!["--lane", "kotlin", "--java", "java", "--cases", "1"],
+            vec!["--lane", "fstar", "--ocaml-compiler", "ocamlopt", "--ocamlfind", "ocamlfind", "--cases", "1"],
+            vec!["--lane", "cpp", "--compiler-matrix", "--zig-compiler", "zig", "--cases", "1"],
+            vec!["--lane", "clif"],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let output = std::process::Command::new(&binary)
+                .arg("run")
+                .args(args)
+                .args(["--size", "3", "--out"])
+                .arg(work.path().join(format!("accepted-{index}")))
+                .output()
+                .expect("The run starts");
+            assert_ne!(
+                output.status.code(),
+                Some(2),
+                "A relevant explicit default is accepted: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+        }
     }
 
     /// A Bend frontend path needs a Bend lane.
