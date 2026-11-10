@@ -117,5 +117,103 @@
       "outcome": "unsupported",
       "reason": "case"
     }
+  ],
+  "generated": [
+    {
+      "seed": 0,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 1,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 2,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 3,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 4,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 5,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 6,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 7,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 8,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 9,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 10,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 11,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 12,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 13,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 14,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 15,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 16,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 17,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 18,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 19,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 20,
+      "outcome": "unsupported"
+    },
+    {
+      "seed": 21,
+      "outcome": "pass"
+    },
+    {
+      "seed": 22,
+      "outcome": "pass"
+    },
+    {
+      "seed": 23,
+      "outcome": "unsupported"
+    }
   ]
 }

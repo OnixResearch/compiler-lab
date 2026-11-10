@@ -659,6 +659,30 @@ mod tests {
         assert_ne!(identity, sha256(&serde_json::to_vec(&changed).unwrap()));
     }
 
+    /// The inventory names every generated switch seed and its verdict.
+    #[test]
+    fn the_generated_seed_inventory_matches_its_admission() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/validation/wasm_proof");
+        let inventory: Value = read_json(&root.join("inventory.json")).unwrap();
+        let seeds = inventory["generated"].as_array().unwrap();
+        assert_eq!(seeds.len(), 24, "The sweep covers every fixed shape");
+        let mut admitted = Vec::new();
+        for entry in seeds {
+            let seed = entry["seed"].as_u64().unwrap();
+            let case = crate::case::generate_switch(seed);
+            let refused = unsupported_case_detail(&case).is_some();
+            match entry["outcome"].as_str().unwrap() {
+                "pass" => {
+                    assert!(!refused, "seed {seed} must stay admitted");
+                    admitted.push(seed);
+                }
+                "unsupported" => assert!(refused, "seed {seed} must stay refused"),
+                other => panic!("seed {seed} names an unknown outcome {other}"),
+            }
+        }
+        assert_eq!(admitted, [21, 22]);
+    }
+
     /// The inventory names every case fixture and its admission verdict.
     #[test]
     fn the_fixture_inventory_matches_its_admission() {
