@@ -207,6 +207,13 @@ def expression(case, finish=True):
     return "\n".join(lines)
 
 
+def nested_pattern(count):
+    """Name every leaf of a right-nested disjunction, because `or` has two arms."""
+    if count <= 1:
+        return "H"
+    return "[H|" + nested_pattern(count - 1) + "]"
+
+
 def count_lemma(modulus):
     residue = f"({INTEGER}unsigned y mod {modulus})%Z"
     conclusions = " \\/ ".join(
@@ -216,18 +223,23 @@ def count_lemma(modulus):
     changed = " \\/ ".join(
         f"{INTEGER}repr {residue} = {word(index)}" for index in range(modulus)
     )
-    cases = " \\/ ".join(f"{residue} = {index}%Z" for index in range(modulus))
-    pattern = "H" if modulus == 1 else "[" + "|".join("H" for _ in range(modulus)) + "]"
+    branches = []
+    for index in range(modulus - 1, -1, -1):
+        path = ["rewrite H"] + ["right"] * index
+        if index != modulus - 1:
+            path.append("left")
+        path.append("reflexivity")
+        branches.append(
+            f"  destruct (Z.eq_dec {residue} {index}) as [H|N{index}]; [{'; '.join(path)}|]."
+        )
     return f"""
 Lemma count_{modulus} : forall y, {conclusions}.
 Proof.
   intro y. change ({changed}).
   assert (Hbound : (0 <= {residue} < {modulus})%Z).
   {{ apply Z.mod_pos_bound. lia. }}
-  assert (Hcases : {cases}) by lia.
-  destruct Hcases as {pattern}.
-  all: rewrite H.
-  all: intuition reflexivity.
+{chr(10).join(branches)}
+  exfalso. lia.
 Qed.
 """
 
@@ -248,9 +260,7 @@ def proof_source(case, module, fuel):
         proof.append(f"all: destruct {condition} eqn:{name}.")
         hypothesis_names.append(name)
     for modulus in moduli:
-        names = [f"Hcount{modulus}" for _ in range(modulus)]
-        pattern = names[0] if modulus == 1 else "[" + "|".join(names) + "]"
-        proof.append(f"destruct (count_{modulus} y) as {pattern}.")
+        proof.append(f"destruct (count_{modulus} y) as {nested_pattern(modulus)}.")
     rewrites = " ".join(f"try rewrite {name};" for name in hypothesis_names)
     counters = []
     for index in range(max(moduli, default=1)):
