@@ -1026,13 +1026,38 @@ mod tests {
 
     #[test]
     fn the_switch_profile_holds_one_switch_step() {
-        for seed in [0, 21, 48, 255] {
+        let mut labels = std::collections::BTreeSet::new();
+        for seed in 0..=32 {
             let case = generate_with_profile(seed, 8, GenerationProfile::Switch);
             case.validate().unwrap();
             assert_eq!(case.steps.len(), 1);
-            assert!(matches!(case.steps[0], Step::Switch { .. }));
+            assert_eq!(case.steps[0], crate::switch::step(seed));
             assert_eq!(case, generate_switch(seed));
             assert!(case.inputs.len() <= MAX_INPUTS);
+            if let Step::Switch { cases, .. } = &case.steps[0] {
+                for (label, _, _) in cases {
+                    labels.insert(*label);
+                }
+            }
+        }
+        assert!(labels.contains(&0));
+        assert!(labels.contains(&u64::MAX));
+        assert!(labels.contains(&(1 << 63)));
+    }
+
+    #[test]
+    fn a_switch_profile_retains_labelled_boundary_inputs() {
+        let case = generate_switch(21);
+        let Step::Switch { cases, .. } = &case.steps[0] else {
+            panic!("The switch profile holds a switch step");
+        };
+        for (label, _, _) in cases {
+            for value in [*label, label.wrapping_sub(1), label.wrapping_add(1)] {
+                assert!(
+                    case.inputs.contains(&[value, 0x8000_0000_0000_003f]),
+                    "The case keeps the boundary input for label {label}"
+                );
+            }
         }
     }
 
