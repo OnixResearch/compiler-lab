@@ -795,6 +795,7 @@ The retained branch fixtures cover all three conditions: `equal`, `unsigned_less
 Two chain fixtures put a value-changing scalar step before and after a branch, so the selector is not the raw argument.
 A switch whose label span is 256 or more lowers to an equality chain and admits its theorem. `switch-sparse` does this in 98 s, and `chain-scalar-switch` does it after a scalar step in 95 s.
 `switch-boundary` adds labels at `2^63` and `2^64 - 1`, and `switch-offset` starts at label 97. Both admit their theorem.
+`chain-switch-scalar` puts a `shr` step after the switch, so the model carries the switch result forward. It admits the theorem in 98 s.
 The threshold is exact. Labels `0` and `256` admit the theorem in 86 s, and labels `0` and `255` report `unsupported` at once.
 A switch whose label span is below 256 lowers to a branch table. That shape reports `unsupported` with the span rule named, because the branch table costs more than 600 s here.
 A scratch run with two dense arms and a relaxed guard also stops at 300 s, so the branch-table step sets the cost, not the arm count.
