@@ -392,10 +392,18 @@ The initial profiles are `combinational-bitvector-v1` and `i32-tensor-device-v1`
 The first profile limits widths to 8, 16, 32, or 64 bits.
 A width outside that set reports `unsupported` before evidence admission.
 
-The receipt binds the caller-supplied bytes of the artifacts, contract, parameters, profile, provider, and source closure.
+The receipt binds the caller-supplied bytes of the artifacts, contract, parameters, profile, provider, required assertions, and source closure.
+The required assertion collection enters the binding in canonical order by identity.
+Each entry keeps only its identity, location, and statement.
+A repeated, absent, or blank assertion field refuses the binding.
 The binding excludes candidate provenance.
-A changed contract, parameter, artifact, provider, or source closure invalidates evidence reuse.
+A changed contract, parameter, artifact, provider, assertion, or source closure invalidates evidence reuse.
 The consumer `examples/hardware.py` recomputes the same digest from the standard library only.
+
+The frozen binding is version 2.
+A receipt names the binding version in its subject.
+A receipt that names an earlier or absent version always fails admission.
+An earlier receipt stays inspectable, but a profile relabel never admits it.
 
 Inspection and admission are different results.
 A manifest alone reports `unverified` with state `inspection_only`.
@@ -407,6 +415,8 @@ Admission requires one passing partition for every required claim.
 A timeout, failure, or missing partition cannot satisfy a required claim.
 A bounded claim must reach the policy minimum depth.
 A required coverage policy rejects every omitted assertion at its stated location.
+Each coverage entry also states the frozen statement that it covers.
+A changed statement fails coverage even when the identity and imported property match.
 
 Device evidence must name its firmware, runtime, initial-data identity, decoder, and device observation.
 A supplied device identity is never remote attestation.

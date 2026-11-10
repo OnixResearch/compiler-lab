@@ -5,7 +5,8 @@
   "evidence_profile": "hardware-evidence-v1",
   "subject": {
     "contract_id": "hosted-signed-shr",
-    "binding_sha256": "8f4b3910135205dd0bfadadabcb2e27f38bbc714981dd0a369b801574c160eaf",
+    "binding_version": 2,
+    "binding_sha256": "6a9fa1a1ce33ed2688e05a0c93190e8af21d18690a87ce671bceacb4ec79350f",
     "artifact_identities": {
       "rtl": "sha256:hosted-rtl"
     },
@@ -39,10 +40,12 @@
     "assertions": [
       {
         "id": "signed-shr",
+        "statement": "signed x >>> rhs",
         "imported_property": "prop_signed_shr"
       },
       {
         "id": "no-unknown-output",
+        "statement": "no output is X or Z",
         "imported_property": null,
         "omission": {
           "location": "spec/tb.v:40",

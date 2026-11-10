@@ -15,6 +15,7 @@ import sys
 
 
 SCHEMA = 1
+BINDING_VERSION = 2
 MANIFEST_KIND = "compiler-lab-hardware-manifest"
 RECEIPT_KIND = "compiler-lab-hardware-receipt"
 EVIDENCE_PROFILE = "hardware-evidence-v1"
@@ -40,15 +41,37 @@ def load(path):
         raise HardwareError(f"Cannot read the hardware record at {path}: {error}") from error
 
 
+def canonical_assertions(value):
+    """Return the canonical required assertion collection or refuse it."""
+    entries = value.get("required_assertions")
+    if entries is None:
+        return []
+    require(isinstance(entries, list), "The required assertion collection is not an array")
+    assertions = []
+    for entry in entries:
+        require(isinstance(entry, dict), "A required assertion is not an object")
+        for name in ("id", "location", "statement"):
+            require(isinstance(entry.get(name), str) and entry[name],
+                    f"A required assertion lacks its {name}")
+        assertions.append({"id": entry["id"], "location": entry["location"],
+                           "statement": entry["statement"]})
+    assertions.sort(key=lambda entry: entry["id"])
+    identities = {entry["id"] for entry in assertions}
+    require(len(identities) == len(assertions), "A required assertion identity repeats")
+    return assertions
+
+
 def binding(value):
     """Return the canonical frozen binding of one supplied manifest."""
     require(isinstance(value, dict), "The hardware manifest must be an object")
     document = {
         "artifacts": value.get("artifacts"),
+        "binding_version": BINDING_VERSION,
         "contract": value.get("contract"),
         "parameters": value.get("parameters"),
         "profile": value.get("profile"),
         "provider": value.get("provider"),
+        "required_assertions": canonical_assertions(value),
         "source_closure": value.get("source_closure"),
     }
     raw = json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -89,6 +112,7 @@ def manifest_problems(value):
             and isinstance(closure.get("files"), list) and closure["files"],
             "The source closure is absent")
     require(isinstance(value.get("parameters"), dict), "The parameters are absent")
+    canonical_assertions(value)
     problems = []
     if profile == "combinational-bitvector-v1":
         require(contract.get("tensor") is None, "A combinational manifest carries tensor fields")
@@ -158,12 +182,17 @@ def receipt_problems(value):
 
 def coverage_gaps(manifest, receipt):
     gaps = []
+    identities = [entry.get("id") for entry in receipt["coverage"]["assertions"]]
+    for identity in sorted({item for item in identities if identities.count(item) > 1}):
+        gaps.append(f"The coverage entry {identity} repeats")
     for required in manifest.get("required_assertions", []):
         entry = next((item for item in receipt["coverage"]["assertions"]
                       if item.get("id") == required.get("id")), None)
         if entry is None:
             gaps.append(f"The assertion {required.get('id')} is unmapped")
             continue
+        if entry.get("statement") != required.get("statement"):
+            gaps.append(f"The assertion {required.get('id')} binds a different statement")
         if not entry.get("imported_property"):
             gaps.append(f"The assertion {required.get('id')} imports no property")
         omission = entry.get("omission")
@@ -188,6 +217,8 @@ def decide(manifest, receipt, require_claims=(), require_fresh=False):
     reasons = []
     if receipt.get("profile") != manifest.get("profile"):
         reasons.append("The receipt profile differs from the manifest profile")
+    if receipt["subject"].get("binding_version") != BINDING_VERSION:
+        reasons.append("The receipt binds an earlier frozen identity version")
     if receipt["subject"].get("binding_sha256") != binding(manifest):
         reasons.append("The receipt binds a different frozen manifest")
     if receipt["subject"].get("contract_id") != contract["id"]:
@@ -249,13 +280,16 @@ def inspect_manifest(path):
     value = load(path)
     problems = manifest_problems(value)
     return {"state": "unsupported" if problems else "valid",
+            "binding_version": BINDING_VERSION,
             "binding_sha256": binding(value), "problems": problems}
 
 
 def inspect_receipt(path):
     value = load(path)
     receipt_problems(value)
-    return {"state": "valid", "binding_sha256": value["subject"]["binding_sha256"]}
+    return {"state": "valid",
+            "binding_version": value["subject"].get("binding_version"),
+            "binding_sha256": value["subject"]["binding_sha256"]}
 
 
 def fixture_decisions(directory):

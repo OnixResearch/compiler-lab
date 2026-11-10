@@ -30,6 +30,96 @@ class HardwareContractTests(unittest.TestCase):
         changed["contract"]["reference"]["identity"] = "sha256:other"
         self.assertNotEqual(hardware.binding(manifest), hardware.binding(changed))
 
+    def test_the_binding_tracks_the_complete_assertion_collection(self):
+        manifest = fixture("hosted.manifest.json")
+        original = hardware.binding(manifest)
+        cases = {}
+        statement = deepcopy(manifest)
+        statement["required_assertions"][0]["statement"] = "signed x >> rhs"
+        cases["statement"] = statement
+        location = deepcopy(manifest)
+        location["required_assertions"][0]["location"] = "spec/tb.v:13"
+        cases["location"] = location
+        removed = deepcopy(manifest)
+        removed["required_assertions"] = removed["required_assertions"][:1]
+        cases["removal"] = removed
+        added = deepcopy(manifest)
+        added["required_assertions"].append(
+            {"id": "exact-result", "location": "spec/tb.v:60",
+             "statement": "the result is exact"})
+        cases["addition"] = added
+        substituted = deepcopy(manifest)
+        substituted["required_assertions"][0]["id"] = "unsigned-shr"
+        cases["identity"] = substituted
+        for name, changed in cases.items():
+            self.assertNotEqual(original, hardware.binding(changed), name)
+        reordered = deepcopy(manifest)
+        reordered["required_assertions"].reverse()
+        self.assertEqual(original, hardware.binding(reordered))
+
+    def test_a_malformed_required_assertion_refuses_the_binding(self):
+        manifest = fixture("combinational.manifest.json")
+        duplicated = deepcopy(manifest)
+        duplicated["required_assertions"].append(
+            deepcopy(duplicated["required_assertions"][0]))
+        with self.assertRaises(hardware.HardwareError):
+            hardware.binding(duplicated)
+        with self.assertRaises(hardware.HardwareError):
+            hardware.decide(duplicated, fixture("combinational.receipt.json"))
+        for name in ("id", "location", "statement"):
+            blank = deepcopy(manifest)
+            blank["required_assertions"][0][name] = ""
+            with self.assertRaises(hardware.HardwareError):
+                hardware.binding(blank)
+            absent = deepcopy(manifest)
+            del absent["required_assertions"][0][name]
+            with self.assertRaises(hardware.HardwareError):
+                hardware.binding(absent)
+
+    def test_a_changed_statement_never_reuses_evidence(self):
+        manifest = fixture("i32-tensor.manifest.json")
+        receipt = fixture("i32-tensor.receipt.json")
+        self.assertEqual(hardware.decide(manifest, receipt)["outcome"], "accepted")
+        changed = deepcopy(manifest)
+        changed["required_assertions"][0]["statement"] = "out[i,j] = 0 for every input"
+        self.assertNotEqual(hardware.binding(manifest), hardware.binding(changed))
+        plan = hardware.decide(changed, receipt)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("different frozen manifest" in reason
+                            for reason in plan["reasons"]))
+
+    def test_coverage_must_bind_the_required_statement(self):
+        manifest = fixture("combinational.manifest.json")
+        receipt = fixture("combinational.receipt.json")
+        changed = deepcopy(receipt)
+        changed["coverage"]["assertions"][0]["statement"] = "signed x >> rhs"
+        plan = hardware.decide(manifest, changed)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("binds a different statement" in reason
+                            for reason in plan["reasons"]))
+        substituted = deepcopy(receipt)
+        substituted["coverage"]["assertions"][0]["id"] = "unsigned-shr"
+        plan = hardware.decide(manifest, substituted)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("is unmapped" in reason for reason in plan["reasons"]))
+        blank = deepcopy(receipt)
+        del blank["coverage"]["assertions"][0]["statement"]
+        plan = hardware.decide(manifest, blank)
+        self.assertEqual(plan["outcome"], "rejected")
+
+    def test_an_earlier_binding_version_rejects(self):
+        manifest = fixture("combinational.manifest.json")
+        receipt = fixture("combinational.receipt.json")
+        earlier = deepcopy(receipt)
+        earlier["subject"]["binding_version"] = 1
+        plan = hardware.decide(manifest, earlier)
+        self.assertEqual(plan["outcome"], "rejected")
+        self.assertTrue(any("earlier frozen identity version" in reason
+                            for reason in plan["reasons"]))
+        absent = deepcopy(receipt)
+        del absent["subject"]["binding_version"]
+        self.assertEqual(hardware.decide(manifest, absent)["outcome"], "rejected")
+
     def test_inspection_is_not_admission(self):
         manifest = fixture("combinational.manifest.json")
         plan = hardware.decide(manifest, None)

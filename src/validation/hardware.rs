@@ -18,6 +18,11 @@ use std::{
 };
 
 pub const SCHEMA: u32 = 1;
+/// Version of the frozen manifest binding.
+///
+/// Version 2 binds the complete required assertion collection.
+/// A receipt that names an earlier version is never admitted.
+pub const BINDING_VERSION: u32 = 2;
 pub const MANIFEST_KIND: &str = "compiler-lab-hardware-manifest";
 pub const RECEIPT_KIND: &str = "compiler-lab-hardware-receipt";
 pub const EVIDENCE_PROFILE: &str = "hardware-evidence-v1";
@@ -263,6 +268,10 @@ pub struct Omission {
 #[serde(deny_unknown_fields)]
 pub struct AssertionCoverage {
     pub id: String,
+    /// The frozen statement that this entry covers.
+    /// It must equal the manifest statement for the same identity.
+    #[serde(default)]
+    pub statement: String,
     #[serde(default)]
     pub imported_property: Option<String>,
     #[serde(default)]
@@ -316,6 +325,10 @@ pub struct Check {
 #[serde(deny_unknown_fields)]
 pub struct Subject {
     pub contract_id: String,
+    /// Frozen binding semantics that the digest uses.
+    /// An absent field decodes as version 0 and never admits.
+    #[serde(default)]
+    pub binding_version: u32,
     pub binding_sha256: String,
     pub artifact_identities: BTreeMap<String, String>,
     pub parameters: BTreeMap<String, u64>,
@@ -351,6 +364,7 @@ struct Report {
     schema: u32,
     outcome: Outcome,
     profile: String,
+    binding_version: u32,
     binding_sha256: String,
     required_claims: Vec<ClaimId>,
     inspection: Value,
@@ -362,20 +376,68 @@ struct Report {
     detail: String,
 }
 
+/// Return the canonical required assertion collection of one supplied manifest.
+///
+/// The canonical form keeps only the identity, location, and statement of each entry.
+/// It orders entries by identity.
+/// A repeated identity, an absent field, or a non-object entry is an error.
+fn canonical_required_assertions(value: Option<&Value>) -> Result<Vec<Value>> {
+    let Some(value) = value else {
+        return Ok(Vec::new());
+    };
+    if value.is_null() {
+        return Ok(Vec::new());
+    }
+    let entries = value
+        .as_array()
+        .context("The required assertion collection is not an array")?;
+    let mut assertions = Vec::with_capacity(entries.len());
+    for entry in entries {
+        let object = entry
+            .as_object()
+            .context("A required assertion is not an object")?;
+        let field = |name: &str| -> Result<&str> {
+            let text = object
+                .get(name)
+                .and_then(Value::as_str)
+                .with_context(|| format!("A required assertion lacks its {name}"))?;
+            ensure!(!text.is_empty(), "A required assertion has an empty {name}");
+            Ok(text)
+        };
+        assertions.push(json!({
+            "id": field("id")?,
+            "location": field("location")?,
+            "statement": field("statement")?,
+        }));
+    }
+    assertions.sort_by(|left, right| left["id"].as_str().cmp(&right["id"].as_str()));
+    for pair in assertions.windows(2) {
+        ensure!(
+            pair[0]["id"] != pair[1]["id"],
+            "The required assertion identity {} repeats",
+            pair[0]["id"]
+        );
+    }
+    Ok(assertions)
+}
+
 /// Return the canonical binding document for one supplied manifest.
 ///
 /// Candidate provenance stays outside this document.
 /// The document keeps the supplied bytes of every frozen field.
+/// The required assertion collection is canonical, not supplied order.
 pub fn binding_document(manifest: &Value) -> Result<Value> {
     let object = manifest
         .as_object()
         .context("The hardware manifest root is not an object")?;
     Ok(json!({
         "artifacts": object.get("artifacts").cloned().unwrap_or(Value::Null),
+        "binding_version": BINDING_VERSION,
         "contract": object.get("contract").cloned().unwrap_or(Value::Null),
         "parameters": object.get("parameters").cloned().unwrap_or(Value::Null),
         "profile": object.get("profile").cloned().unwrap_or(Value::Null),
         "provider": object.get("provider").cloned().unwrap_or(Value::Null),
+        "required_assertions": canonical_required_assertions(object.get("required_assertions"))?,
         "source_closure": object.get("source_closure").cloned().unwrap_or(Value::Null),
     }))
 }
@@ -453,6 +515,20 @@ fn validate_manifest(manifest: &Manifest) -> Result<Vec<String>> {
         !manifest.source_closure.top.is_empty() && !manifest.source_closure.files.is_empty(),
         "The source closure is absent"
     );
+    let mut assertion_ids = std::collections::BTreeSet::new();
+    for assertion in &manifest.required_assertions {
+        ensure!(
+            !assertion.id.is_empty()
+                && !assertion.location.is_empty()
+                && !assertion.statement.is_empty(),
+            "A required assertion lacks its identity, location, or statement"
+        );
+        ensure!(
+            assertion_ids.insert(&assertion.id),
+            "The required assertion identity {} repeats",
+            assertion.id
+        );
+    }
     let mut unsupported = Vec::new();
     match manifest.profile.as_str() {
         COMBINATIONAL_PROFILE => {
@@ -536,8 +612,16 @@ impl Provider {
 }
 
 /// Return the coverage gaps between the manifest obligations and the receipt.
+///
+/// A matching identity or imported property cannot substitute for the frozen statement.
 fn coverage_gaps(manifest: &Manifest, receipt: &Receipt) -> Vec<String> {
     let mut gaps = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for entry in &receipt.coverage.assertions {
+        if !seen.insert(entry.id.as_str()) {
+            gaps.push(format!("The coverage entry {} repeats", entry.id));
+        }
+    }
     for required in &manifest.required_assertions {
         let Some(entry) = receipt
             .coverage
@@ -548,6 +632,12 @@ fn coverage_gaps(manifest: &Manifest, receipt: &Receipt) -> Vec<String> {
             gaps.push(format!("The assertion {} is unmapped", required.id));
             continue;
         };
+        if entry.statement != required.statement {
+            gaps.push(format!(
+                "The assertion {} binds a different statement",
+                required.id
+            ));
+        }
         if entry.imported_property.as_deref().is_none_or(str::is_empty) {
             gaps.push(format!("The assertion {} imports no property", required.id));
         }
@@ -653,6 +743,12 @@ fn decide(
     }
     if receipt.profile != manifest.profile {
         reasons.push("The receipt profile differs from the manifest profile".to_owned());
+    }
+    if receipt.subject.binding_version != BINDING_VERSION {
+        reasons.push(format!(
+            "The receipt binds frozen identity version {} instead of version {BINDING_VERSION}",
+            receipt.subject.binding_version
+        ));
     }
     if receipt.subject.binding_sha256 != binding {
         reasons.push("The receipt binds a different frozen manifest".to_owned());
@@ -819,6 +915,7 @@ pub fn run(options: Options) -> Result<bool> {
             "receipt": options.receipt,
             "require": options.require,
             "require_fresh": options.require_fresh,
+            "binding_version": BINDING_VERSION,
             "binding_sha256": binding,
         }),
     )?;
@@ -854,6 +951,7 @@ pub fn run(options: Options) -> Result<bool> {
         schema: SCHEMA,
         outcome,
         profile: manifest.profile.clone(),
+        binding_version: BINDING_VERSION,
         binding_sha256: binding,
         required_claims: if options.require.is_empty() {
             manifest.contract.acceptance.required_claims.clone()
@@ -943,14 +1041,18 @@ mod tests {
     /// Both initial profiles round-trip their complete receipts.
     #[test]
     fn the_initial_profiles_admit_complete_receipts() {
-        for (manifest, receipt) in [
+        for (manifest_name, receipt_name) in [
             ("combinational.manifest.json", "combinational.receipt.json"),
             ("i32-tensor.manifest.json", "i32-tensor.receipt.json"),
         ] {
-            let (outcome, admission, reasons) = decision(manifest, receipt);
-            assert_eq!(outcome, Outcome::Pass, "{manifest}: {reasons:?}");
+            let (outcome, admission, reasons) = decision(manifest_name, receipt_name);
+            assert_eq!(outcome, Outcome::Pass, "{manifest_name}: {reasons:?}");
             assert_eq!(admission["state"], "accepted");
             assert_eq!(reasons, Vec::<String>::new());
+            assert_eq!(
+                self::receipt(receipt_name).subject.binding_version,
+                BINDING_VERSION
+            );
         }
     }
 
@@ -1284,5 +1386,202 @@ mod tests {
         assert!(!observation.attested);
         assert_eq!(receipt.execution.mode, ExecutionMode::Device);
         assert!(receipt.execution.instruction_stream.is_none());
+    }
+
+    /// Every required assertion field joins the frozen binding in every form.
+    #[test]
+    fn required_assertions_join_the_frozen_binding() {
+        let original: Value =
+            serde_json::from_str(&fixture("combinational.manifest.json")).unwrap();
+        let original_binding = binding_sha256(&original).unwrap();
+        let mut statement = original.clone();
+        statement["required_assertions"][0]["statement"] =
+            Value::String("signed x >> rhs".to_owned());
+        let mut location = original.clone();
+        location["required_assertions"][0]["location"] = Value::String("spec/shr.v:13".to_owned());
+        let mut removed = original.clone();
+        removed["required_assertions"] = json!([]);
+        let mut added = original.clone();
+        added["required_assertions"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "id": "exact-result",
+                "location": "spec/shr.v:20",
+                "statement": "the result is exact",
+            }));
+        let mut substituted = original.clone();
+        substituted["required_assertions"][0]["id"] = Value::String("unsigned-shr".to_owned());
+        let receipt = receipt("combinational.receipt.json");
+        for (name, changed) in [
+            ("statement", &statement),
+            ("location", &location),
+            ("removal", &removed),
+            ("addition", &added),
+            ("identity", &substituted),
+        ] {
+            let changed_binding = binding_sha256(changed).unwrap();
+            assert_ne!(original_binding, changed_binding, "{name} kept the binding");
+            let changed: Manifest = serde_json::from_value(changed.clone()).unwrap();
+            let (outcome, _, admission, _, _, _, _) = decide(
+                &changed,
+                Some(&receipt),
+                &options("changed"),
+                &changed_binding,
+            );
+            assert_eq!(outcome, Outcome::Fail, "{name} admitted evidence");
+            assert!(
+                admission["reasons"]
+                    .as_array()
+                    .is_some_and(|reasons| !reasons.is_empty()),
+                "{name} has no reason"
+            );
+        }
+        let reversed: Value =
+            serde_json::from_str(&fixture("hosted.manifest.json")).unwrap();
+        let mut reordered = reversed.clone();
+        reordered["required_assertions"].as_array_mut().unwrap().reverse();
+        assert_eq!(
+            binding_sha256(&reversed).unwrap(),
+            binding_sha256(&reordered).unwrap()
+        );
+    }
+
+    /// A repeated, absent, or non-object assertion never joins the binding.
+    #[test]
+    fn a_malformed_required_assertion_never_binds() {
+        let original: Value =
+            serde_json::from_str(&fixture("combinational.manifest.json")).unwrap();
+        let mut duplicated = original.clone();
+        let repeated = duplicated["required_assertions"][0].clone();
+        duplicated["required_assertions"]
+            .as_array_mut()
+            .unwrap()
+            .push(repeated);
+        assert!(binding_sha256(&duplicated).is_err());
+        let decoded: Manifest = serde_json::from_value(duplicated).unwrap();
+        assert!(validate_manifest(&decoded).is_err());
+        for name in ["id", "location", "statement"] {
+            let mut blank = original.clone();
+            blank["required_assertions"][0][name] = Value::String(String::new());
+            assert!(binding_sha256(&blank).is_err(), "{name} stayed bindable");
+            let decoded: Manifest = serde_json::from_value(blank).unwrap();
+            assert!(validate_manifest(&decoded).is_err(), "{name} passed validation");
+            let mut absent = original.clone();
+            absent["required_assertions"][0]
+                .as_object_mut()
+                .unwrap()
+                .remove(name);
+            assert!(binding_sha256(&absent).is_err(), "{name} stayed bindable");
+        }
+        let mut scalar = original.clone();
+        scalar["required_assertions"] = json!(["signed x >>> rhs"]);
+        assert!(binding_sha256(&scalar).is_err());
+        let mut object = original;
+        object["required_assertions"] = json!({"id": "signed-shr"});
+        assert!(binding_sha256(&object).is_err());
+    }
+
+    /// Coverage must bind the frozen statement, not only the identity or property.
+    #[test]
+    fn coverage_must_bind_the_required_statement() {
+        let manifest = manifest("combinational.manifest.json");
+        let binding = manifest_binding("combinational.manifest.json");
+        let statement = rewrite("combinational.receipt.json", |value| {
+            value["coverage"]["assertions"][0]["statement"] =
+                Value::String("signed x >> rhs".to_owned());
+        });
+        let substituted = rewrite("combinational.receipt.json", |value| {
+            value["coverage"]["assertions"][0]["id"] = Value::String("unsigned-shr".to_owned());
+        });
+        let blank = rewrite("combinational.receipt.json", |value| {
+            value["coverage"]["assertions"][0]["statement"] = Value::String(String::new());
+        });
+        let duplicated = rewrite("combinational.receipt.json", |value| {
+            let entry = value["coverage"]["assertions"][0].clone();
+            value["coverage"]["assertions"].as_array_mut().unwrap().push(entry);
+        });
+        for (name, receipt, gap) in [
+            (
+                "statement",
+                &statement,
+                "binds a different statement",
+            ),
+            ("substituted", &substituted, "is unmapped"),
+            ("blank", &blank, "binds a different statement"),
+            ("duplicated", &duplicated, "repeats"),
+        ] {
+            let (outcome, _, _, _, gaps, _, _) = decide(
+                &manifest,
+                Some(receipt),
+                &options("combinational.manifest.json"),
+                &binding,
+            );
+            assert_eq!(outcome, Outcome::Fail, "{name} admitted coverage");
+            assert!(
+                gaps.iter().any(|entry| entry.contains(gap)),
+                "{name}: {gaps:?}"
+            );
+        }
+    }
+
+    /// An earlier or absent binding version never admits evidence.
+    #[test]
+    fn an_earlier_binding_version_rejects() {
+        let manifest = manifest("combinational.manifest.json");
+        let binding = manifest_binding("combinational.manifest.json");
+        let earlier = rewrite("combinational.receipt.json", |value| {
+            value["subject"]["binding_version"] = Value::from(1);
+        });
+        let absent = rewrite("combinational.receipt.json", |value| {
+            value["subject"].as_object_mut().unwrap().remove("binding_version");
+        });
+        for (name, receipt) in [("earlier", &earlier), ("absent", &absent)] {
+            let (outcome, _, admission, _, _, _, _) = decide(
+                &manifest,
+                Some(receipt),
+                &options("combinational.manifest.json"),
+                &binding,
+            );
+            assert_eq!(outcome, Outcome::Fail, "{name} admitted evidence");
+            assert!(
+                admission["reasons"]
+                    .as_array()
+                    .is_some_and(|reasons| reasons
+                        .iter()
+                        .any(|reason| reason.as_str().unwrap().contains("frozen identity version"))),
+                "{name}: {admission}"
+            );
+        }
+    }
+
+    /// The Python consumer derives the same canonical digest for every manifest.
+    #[test]
+    fn the_python_consumer_agrees_on_the_frozen_digests() {
+        for name in [
+            "combinational.manifest.json",
+            "i32-tensor.manifest.json",
+            "hosted.manifest.json",
+            "unsupported-width.manifest.json",
+        ] {
+            let path = format!("src/validation/hardware/fixtures/{name}");
+            let output = Command::new("python3")
+                .args(["examples/hardware.py", "inspect", "manifest", &path])
+                .current_dir(env!("CARGO_MANIFEST_DIR"))
+                .output()
+                .expect("The Python consumer runs");
+            assert!(
+                output.status.success(),
+                "{name}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+            assert_eq!(report["binding_version"], BINDING_VERSION, "{name}");
+            assert_eq!(
+                report["binding_sha256"].as_str().unwrap(),
+                manifest_binding(name),
+                "{name}"
+            );
+        }
     }
 }

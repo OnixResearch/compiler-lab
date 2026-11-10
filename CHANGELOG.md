@@ -20,6 +20,9 @@
 - Give each Verilator optimization mode its own build directory and executable.
 - Reject a zero-exit Verilator build that does not produce the current executable.
 - Accept versioned hardware contracts with frozen manifest bindings.
+- Bind the complete required assertion collection in canonical identity order.
+- Require each hardware coverage entry to state its frozen assertion statement.
+- Version the hardware binding and reject a receipt from an earlier version.
 - Separate hardware inspection from evidence admission.
 - Reject historical or unattested device evidence.
 - Add the independent hardware consumer and its fixtures.

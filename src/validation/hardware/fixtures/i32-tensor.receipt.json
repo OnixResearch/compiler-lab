@@ -5,7 +5,8 @@
   "evidence_profile": "hardware-evidence-v1",
   "subject": {
     "contract_id": "i32-broadcast-affine-7",
-    "binding_sha256": "166ef2eba8287480a25bcb3e2f5071657d01bc4ea7e8612f618643acc611fe7c",
+    "binding_version": 2,
+    "binding_sha256": "ffec15021c3a4d864a49ddd44a26a5e6cc24a06fcf1a263508742e0fdd5e1e32",
     "artifact_identities": {
       "tensix-program": "sha256:tensix-program",
       "device-inputs": "sha256:i32-inputs"
@@ -72,6 +73,7 @@
     "assertions": [
       {
         "id": "affine-broadcast",
+        "statement": "out[i,j] = x[i,j] * scale[j] + bias[j] (mod 2^32)",
         "imported_property": "prop_affine_broadcast"
       }
     ]

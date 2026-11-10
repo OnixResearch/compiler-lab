@@ -5,7 +5,8 @@
   "evidence_profile": "hardware-evidence-v1",
   "subject": {
     "contract_id": "comb-signed-shr-104",
-    "binding_sha256": "92cffcfd02a84f8d81bb61f89fcb63d24230e09aff53cea29eee25e85f48b7b5",
+    "binding_version": 2,
+    "binding_sha256": "0c08f621f2ca9e271c5970d1b0343914ae18a44651a61f5aead8ede88db433ec",
     "artifact_identities": {
       "rtl": "sha256:comb-rtl",
       "testbench": "sha256:comb-tb"
@@ -68,6 +69,7 @@
     "assertions": [
       {
         "id": "signed-shr",
+        "statement": "signed x >>> rhs",
         "imported_property": "prop_signed_shr"
       }
     ]
