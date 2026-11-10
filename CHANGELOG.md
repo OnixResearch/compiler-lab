@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Test that the command selection table names every validation subcommand.
+
 - Keep a replay timeout and a storage stop distinct from an LLVM pair agreement.
 
 - Label an injected LLVM pair control apart from a discovered defect, and refuse another convention or attribute.

@@ -586,6 +586,65 @@ mod tests {
             .expect("The run command starts")
     }
 
+    /// The command selection table names every validation subcommand.
+    #[test]
+    fn the_command_selection_table_names_every_subcommand() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        let start = text
+            .find("## Command selection")
+            .expect("The guide keeps the selection section");
+        let end = text[start..]
+            .find("## Reports")
+            .map(|offset| start + offset)
+            .expect("The guide keeps the reports section");
+        let mut named = std::collections::BTreeSet::new();
+        for line in text[start..end].lines() {
+            let Some(row) = line.strip_prefix("| ") else {
+                continue;
+            };
+            let Some((first, _)) = row.split_once(" |") else {
+                continue;
+            };
+            if first.contains("---") || first.starts_with("Command after") {
+                continue;
+            }
+            for (index, _) in first.match_indices('`') {
+                let rest = &first[index + 1..];
+                let Some(close) = rest.find('`') else {
+                    continue;
+                };
+                let name = &rest[..close];
+                if name.starts_with("--") || name.contains(' ') {
+                    continue;
+                }
+                named.insert(name.to_owned());
+            }
+        }
+        assert!(
+            named.contains("llvm-pair") && named.contains("wasm-proof"),
+            "The table parser found the named rows: {named:?}"
+        );
+        let command = crate::Cli::command();
+        let validate = command
+            .get_subcommands()
+            .find(|sub| sub.get_name() == "validate")
+            .expect("The CLI keeps the validate command");
+        let mut missing = Vec::new();
+        for sub in validate.get_subcommands() {
+            let name = sub.get_name();
+            if !named.contains(name) {
+                missing.push(name.to_owned());
+            }
+        }
+        assert!(
+            missing.is_empty(),
+            "The command selection table lacks {missing:?}"
+        );
+    }
+
     /// The debugger guide promises `unavailable` for a missing debugger.
     #[test]
     fn a_missing_debugger_reports_unavailable() {
@@ -2578,10 +2637,7 @@ mod tests {
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
         let work = tempfile::tempdir().expect("The work area opens");
         for (args, need) in [
-            (
-                ["--go-compiler", "go"],
-                "--go-compiler needs a Go lane",
-            ),
+            (["--go-compiler", "go"], "--go-compiler needs a Go lane"),
             (
                 ["--toolchain", compiler_lab::PINNED_RUST],
                 "--toolchain needs a Rust lane",
@@ -2629,9 +2685,34 @@ mod tests {
             vec!["--lane", "java", "--javac", "javac", "--cases", "1"],
             vec!["--lane", "java", "--javac", "/absent/javac", "--cases", "1"],
             vec!["--lane", "kotlin", "--java", "java", "--cases", "1"],
-            vec!["--lane", "fstar", "--ocaml-compiler", "ocamlopt", "--ocamlfind", "ocamlfind", "--cases", "1"],
-            vec!["--lane", "cpp", "--compiler-matrix", "--zig-compiler", "/opt/zig/zig", "--cases", "1"],
-            vec!["--lane", "c", "--compiler-matrix", "--zig-compiler", "/opt/zig/zig", "--cases", "1"],
+            vec![
+                "--lane",
+                "fstar",
+                "--ocaml-compiler",
+                "ocamlopt",
+                "--ocamlfind",
+                "ocamlfind",
+                "--cases",
+                "1",
+            ],
+            vec![
+                "--lane",
+                "cpp",
+                "--compiler-matrix",
+                "--zig-compiler",
+                "/opt/zig/zig",
+                "--cases",
+                "1",
+            ],
+            vec![
+                "--lane",
+                "c",
+                "--compiler-matrix",
+                "--zig-compiler",
+                "/opt/zig/zig",
+                "--cases",
+                "1",
+            ],
             vec!["--lane", "clif"],
         ]
         .into_iter()
