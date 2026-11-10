@@ -4,10 +4,13 @@ use compiler_lab::{
     case::Case,
     evaluator::{Condition, Step},
     process::{ProcessOutput, ProcessStatus},
-    source_backend::{C_DRIVER_NAMES, C_ZIG_DRIVER},
+    source_backend::{
+        C_DRIVER_NAMES, C_ZIG_DRIVER, CCompiler, CPP_DRIVER_NAMES, CPP_ZIG_DRIVER, c_compilers,
+        executable_artifact, parse_values, tool_identity,
+    },
 };
 use serde::Serialize;
-use std::{fs, path::Path};
+use std::{fs, path::Path, process::Command, time::Duration};
 
 const GUARANTEE: &str = "A complete search reaches a local minimum for the listed transformations. Each accepted change restarts the search. No global minimum is claimed. An evaluation limit can stop the search before a local minimum.";
 const TRANSFORMATIONS: &str = "Contiguous input and step chunks at full, repeated half, and single sizes. Inputs retain one row. Constants decrease to zero, one, half, or one cleared bit. Branches become either scalar arm or a simpler condition. Switches lose arms or become scalar actions. Switch labels and immediates decrease without duplicate labels. Loops become scalar steps or use a smaller limit.";
@@ -50,6 +53,18 @@ pub(crate) fn reference_names(lane: lab::Lane, compiler_matrix: bool) -> Vec<Str
             );
         }
     }
+    if lane.includes_cpp() {
+        names.push("cpp-o0".to_owned());
+        if compiler_matrix {
+            names.extend(
+                CPP_DRIVER_NAMES
+                    .iter()
+                    .copied()
+                    .chain(std::iter::once(CPP_ZIG_DRIVER))
+                    .map(|name| format!("cpp-{name}-o0")),
+            );
+        }
+    }
     names
 }
 
@@ -67,7 +82,7 @@ fn process(observation: &Observation) -> Option<&ProcessOutput> {
 fn compiler_verified(observation: &Observation) -> bool {
     if observation.backend.starts_with("clif-") || observation.backend.starts_with("wasm-") {
         observation.phase == "compile_and_execute" && observation.process.is_some()
-    } else if observation.backend.starts_with("c-") {
+    } else if observation.backend.starts_with("c-") || observation.backend.starts_with("cpp-") {
         observation.phase == "execute"
             && matches!(observation.outcome, Outcome::Pass | Outcome::Mismatch)
             && observation.compile_process.as_ref().is_some_and(|build| {
@@ -182,17 +197,19 @@ fn identity(observation: &Observation, references: &[String]) -> Option<FailureI
     if references.contains(&observation.backend) || !compiler_verified(observation) {
         return None;
     }
-    if observation.backend.starts_with("c-")
-        && observation
-            .backend
-            .strip_suffix("-o2")
-            .is_none_or(|prefix| {
-                !references
-                    .iter()
-                    .any(|name| name.strip_suffix("-o0") == Some(prefix))
-            })
-    {
-        return None;
+    for family in ["c-", "cpp-"] {
+        if observation.backend.starts_with(family)
+            && observation
+                .backend
+                .strip_suffix("-o2")
+                .is_none_or(|prefix| {
+                    !references
+                        .iter()
+                        .any(|name| name.strip_suffix("-o0") == Some(prefix))
+                })
+        {
+            return None;
+        }
     }
     let output = process(observation)?;
     let diagnostic = match observation.outcome {
@@ -298,6 +315,9 @@ struct ReductionReport {
     accepted_reductions: Vec<u32>,
     attempts: Vec<Attempt>,
     final_evaluation: Option<u32>,
+    /// Standalone reproduction of the minimized C-family wrong result.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reproduction: Option<serde_json::Value>,
 }
 
 impl ReductionReport {
@@ -316,6 +336,7 @@ impl ReductionReport {
             accepted_reductions: Vec::new(),
             attempts: Vec::new(),
             final_evaluation: None,
+            reproduction: None,
         }
     }
 
@@ -652,6 +673,179 @@ where
     Ok((current, evidence))
 }
 
+const EXPORT_TIMEOUT: Duration = Duration::from_secs(120);
+const REPRODUCTION_SCHEMA: u32 = 1;
+
+#[derive(Debug, Serialize)]
+struct Reproduction {
+    schema: u32,
+    status: &'static str,
+    verified: bool,
+    backend: String,
+    phase: String,
+    outcome: Outcome,
+    source: String,
+    program: String,
+    argv: Vec<String>,
+    run: String,
+    expected: Vec<u64>,
+    observed: Vec<u64>,
+    note: String,
+    compiler: serde_json::Value,
+}
+
+fn is_c_family(backend: &str) -> bool {
+    backend.starts_with("c-") || backend.starts_with("cpp-")
+}
+
+/// Return the compiler and optimization level that one C-family backend names.
+fn c_program(config: &RunConfig, backend: &str) -> Option<(CCompiler, u8)> {
+    let cpp = backend.starts_with("cpp-");
+    let rest = backend.strip_prefix(if cpp { "cpp-" } else { "c-" })?;
+    let (name, optimization) = match rest.rsplit_once("-o") {
+        Some((name, optimization)) => (name, optimization),
+        None => ("selected", rest.strip_prefix('o')?),
+    };
+    let optimization: u8 = optimization.parse().ok()?;
+    let program = if cpp {
+        &config.cpp_compiler
+    } else {
+        &config.c_compiler
+    };
+    let compiler = c_compilers(program, cpp, config.compiler_matrix, &config.zig_compiler)
+        .into_iter()
+        .find(|compiler| compiler.name == name)?;
+    Some((compiler, optimization))
+}
+
+fn shell_quote(argument: &str) -> String {
+    format!("'{}'", argument.replace('\'', "'\\''"))
+}
+
+/// Export one standalone reproduction of the minimized C-family wrong result.
+///
+/// The bundle needs no private Rust internals.
+/// A no-longer-reproducing export stays unverified, and the original evidence remains.
+fn export_standalone(
+    out: &Path,
+    case: &Case,
+    config: &RunConfig,
+    target: &FailureIdentity,
+    report: Option<&CaseReport>,
+) -> Result<Option<serde_json::Value>> {
+    if !is_c_family(&target.backend) {
+        return Ok(None);
+    }
+    let Some((compiler, optimization)) = c_program(config, &target.backend) else {
+        return Ok(None);
+    };
+    let retained = report.and_then(|report| {
+        report
+            .observations
+            .iter()
+            .find(|item| item.backend == target.backend)
+            .and_then(|item| item.values.clone())
+    });
+    let cpp = target.backend.starts_with("cpp-");
+    let source_name = if cpp { "case.cpp" } else { "case.c" };
+    let source_text = if cpp { case.to_cpp() } else { case.to_c() };
+    let directory = out.join("export");
+    fs::create_dir_all(&directory)?;
+    fs::write(directory.join(source_name), &source_text)?;
+    let artifact = directory.join("program");
+    let _ = fs::remove_file(&artifact);
+    let mut compile =
+        compiler.compile_command(cpp, optimization, &directory.join(source_name), &artifact);
+    compile.current_dir(&directory);
+    let compiled = compiler_lab::process::run_command(&mut compile, EXPORT_TIMEOUT)?;
+    let mut observed = Vec::new();
+    let note;
+    let mut verified = false;
+    if compiled.status == ProcessStatus::Success
+        && compiled.exit_code == Some(0)
+        && executable_artifact(&artifact)
+    {
+        let mut run = Command::new(&artifact);
+        run.current_dir(&directory);
+        let execution = compiler_lab::process::run_command(&mut run, EXPORT_TIMEOUT)?;
+        if execution.status == ProcessStatus::Success {
+            match parse_values(&execution.stdout, case.output_word_count()) {
+                Ok(values) => {
+                    verified = retained.as_deref() == Some(values.as_slice())
+                        && values.len() == case.expected().len()
+                        && values != case.expected();
+                    note = if verified {
+                        "The exported program reproduces the retained wrong result".to_owned()
+                    } else {
+                        "The exported program does not reproduce the retained wrong result"
+                            .to_owned()
+                    };
+                    observed = values;
+                }
+                Err(error) => {
+                    note = format!("The exported program returned malformed output: {error:#}");
+                }
+            }
+        } else {
+            note = format!(
+                "The exported program exited as {} without complete output",
+                execution.status.label()
+            );
+        }
+    } else {
+        note = format!(
+            "The exported compiler exited as {} without an eligible artifact",
+            compiled.status.label()
+        );
+    }
+    let mut argv = vec![compiler.program.clone()];
+    argv.extend(compiler.arguments.iter().cloned());
+    argv.extend([
+        if cpp { "-std=c++20" } else { "-std=c11" }.to_owned(),
+        format!("-O{optimization}"),
+        source_name.to_owned(),
+        "-o".to_owned(),
+        "program".to_owned(),
+    ]);
+    let command_line = argv
+        .iter()
+        .map(|argument| shell_quote(argument))
+        .collect::<Vec<_>>()
+        .join(" ");
+    fs::write(
+        directory.join("reproduce.sh"),
+        format!(
+            "#!/usr/bin/env bash\nset -euo pipefail\ncd \"$(dirname \"$0\")\"\n{command_line}\n./program\n"
+        ),
+    )?;
+    let reproduction = Reproduction {
+        schema: REPRODUCTION_SCHEMA,
+        status: if verified { "verified" } else { "unverified" },
+        verified,
+        backend: target.backend.clone(),
+        phase: target.phase.clone(),
+        outcome: target.outcome,
+        source: source_name.to_owned(),
+        program: compiler.program.clone(),
+        argv,
+        run: "./program".to_owned(),
+        expected: case.expected(),
+        observed,
+        note,
+        compiler: tool_identity(&compiler.program, &["--version"], EXPORT_TIMEOUT),
+    };
+    lab::write_json(&directory.join("reproduction.json"), &reproduction)?;
+    Ok(Some(serde_json::json!({
+        "directory": "export",
+        "status": reproduction.status,
+        "verified": verified,
+        "source": source_name,
+        "source_sha256": blake3::hash(source_text.as_bytes()).to_hex().to_string(),
+        "command": command_line,
+        "detail": reproduction.note,
+    })))
+}
+
 /// Reduce a saved failure and preserve the original and final replay bundles.
 pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     ensure!(
@@ -754,7 +948,7 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     let work = out.join("work");
     fs::create_dir(&work)?;
     let mut rust = None;
-    let (final_case, evidence) =
+    let (final_case, mut evidence) =
         reduce_with(&case, &config, &saved, max_evaluations, |candidate| {
             lab::evaluate(candidate, &config, &work, &mut rust)
         })?;
@@ -768,6 +962,13 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         })
         .and_then(|attempt| attempt.report.as_ref());
     lab::save_bundle(&out, &final_case, &config, final_report)?;
+    let reproduction = match evidence.failure.as_ref() {
+        Some(failure) => export_standalone(&out, &final_case, &config, failure, final_report)?,
+        None => None,
+    };
+    if let Some(reproduction) = &reproduction {
+        evidence.reproduction = Some(reproduction.clone());
+    }
     lab::write_json(&out.join("reduction.json"), &evidence)?;
     println!("{}", evidence.status);
     println!(
@@ -781,6 +982,13 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         evidence.evaluations, max_evaluations
     );
     println!("Report: {}", out.join("reduction.json").display());
+    if let Some(reproduction) = &reproduction {
+        println!(
+            "Reproduction: {} ({})",
+            reproduction["command"].as_str().unwrap_or_default(),
+            reproduction["status"].as_str().unwrap_or_default()
+        );
+    }
     Ok(evidence.success)
 }
 
@@ -1357,6 +1565,318 @@ mod tests {
             .as_mut()
             .unwrap()[0] ^= 1;
         assert!(!supported(&original, &config, &saved));
+    }
+
+    fn cpp_config(compiler_matrix: bool) -> RunConfig {
+        RunConfig {
+            lane: Lane::Cpp,
+            compiler_matrix,
+            ..RunConfig::default()
+        }
+    }
+
+    fn cpp_report(case: &Case) -> CaseReport {
+        let mut report = report(case, true);
+        for (observation, backend) in report.observations.iter_mut().zip(["cpp-o0", "cpp-o2"]) {
+            observation.backend = backend.to_owned();
+            observation.phase = "execute".to_owned();
+            observation.compile_process = observation.process.clone();
+        }
+        report
+    }
+
+    #[test]
+    fn cpp_reference_selection_names_the_optimized_and_driver_baselines() {
+        assert_eq!(reference_names(Lane::Cpp, false), ["cpp-o0".to_owned()]);
+        assert_eq!(
+            reference_names(Lane::Cpp, true),
+            [
+                "cpp-o0".to_owned(),
+                "cpp-clang++-o0".to_owned(),
+                "cpp-g++-o0".to_owned(),
+                "cpp-zig-cpp-o0".to_owned(),
+            ]
+        );
+        assert_eq!(
+            reference_names(Lane::Native, false),
+            [
+                "rustc-O0".to_owned(),
+                "c-o0".to_owned(),
+                "cpp-o0".to_owned()
+            ]
+        );
+        assert_eq!(reference_names(Lane::C, false), ["c-o0".to_owned()]);
+    }
+
+    #[test]
+    fn cpp_wrong_results_need_an_agreed_baseline_and_both_builds() {
+        let original = case();
+        let config = cpp_config(false);
+        let saved = cpp_report(&original);
+        let target = select_failure(&original, &config, &saved).unwrap();
+        assert_eq!(target.backend, "cpp-o2");
+        assert_eq!(target.phase, "execute");
+        assert_eq!(target.outcome, Outcome::Mismatch);
+        assert_eq!(target.references, ["cpp-o0"]);
+        assert!(reproduces(&original, &config, &saved, &target));
+        let mut changed = cpp_report(&original);
+        changed.expected[0] ^= 1;
+        assert!(!supported(&original, &config, &changed));
+        for index in 0..2 {
+            let mut changed = cpp_report(&original);
+            changed.observations[index].compile_process = None;
+            assert!(!supported(&original, &config, &changed));
+            for status in [ProcessStatus::Failure, ProcessStatus::Timeout] {
+                let mut changed = cpp_report(&original);
+                changed.observations[index]
+                    .compile_process
+                    .as_mut()
+                    .unwrap()
+                    .status = status;
+                assert!(!supported(&original, &config, &changed));
+            }
+        }
+        let mut changed = cpp_report(&original);
+        changed.observations[0].outcome = Outcome::OracleDisagreement;
+        changed.observations[0].values.as_mut().unwrap()[0] ^= 1;
+        assert!(!supported(&original, &config, &changed));
+        let mut changed = cpp_report(&original);
+        changed.observations[1].phase = "compile".to_owned();
+        assert!(!supported(&original, &config, &changed));
+        let mut changed = cpp_report(&original);
+        changed.observations[1].outcome = Outcome::CompilerFailure;
+        let process = changed.observations[1].process.as_mut().unwrap();
+        process.status = ProcessStatus::Failure;
+        process.exit_code = Some(1);
+        process.stderr = "error: expected ';' before 'return'".to_owned();
+        assert!(!supported(&original, &config, &changed));
+        let mut changed = cpp_report(&original);
+        changed.observations.remove(0);
+        assert!(!supported(&original, &config, &changed));
+    }
+
+    #[test]
+    fn cpp_unavailable_malformed_and_interrupted_candidates_stay_investigations() {
+        let original = case();
+        let config = cpp_config(false);
+        for outcome in [
+            Outcome::Unavailable,
+            Outcome::Unverified,
+            Outcome::HarnessError,
+            Outcome::InvalidOutput,
+            Outcome::Timeout,
+            Outcome::StorageLimit,
+        ] {
+            let mut changed = cpp_report(&original);
+            changed.observations[1].outcome = outcome;
+            assert!(!supported(&original, &config, &changed));
+        }
+        for truncated in [true, false] {
+            let mut changed = cpp_report(&original);
+            changed.observations[1].values = if truncated { Some(Vec::new()) } else { None };
+            assert!(!supported(&original, &config, &changed));
+        }
+        let mut changed = cpp_report(&original);
+        changed.observations[1].values.as_mut().unwrap()[0] = changed.expected[0];
+        assert!(!supported(&original, &config, &changed));
+    }
+
+    #[test]
+    fn cpp_matrix_mismatches_cannot_use_another_compilers_baseline() {
+        let original = case();
+        let config = cpp_config(true);
+        let mut saved = cpp_report(&original);
+        saved.observations[1].backend = "cpp-g++-o2".to_owned();
+        for backend in ["cpp-clang++-o0", "cpp-g++-o0", "cpp-zig-cpp-o0"] {
+            let mut reference = observation(backend, original.expected(), Outcome::Pass);
+            reference.phase = "execute".to_owned();
+            reference.compile_process = reference.process.clone();
+            saved.observations.push(reference);
+        }
+        assert!(supported(&original, &config, &saved));
+        let mut unmarked = cpp_report(&original);
+        unmarked.observations[1].backend = "cpp-g++-o2".to_owned();
+        assert!(!supported(&original, &config, &unmarked));
+        saved
+            .observations
+            .iter_mut()
+            .find(|observation| observation.backend == "cpp-g++-o0")
+            .unwrap()
+            .values
+            .as_mut()
+            .unwrap()[0] ^= 1;
+        assert!(!supported(&original, &config, &saved));
+    }
+
+    #[cfg(unix)]
+    fn mutating_cpp(root: &Path) -> std::path::PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let path = root.join("mutating-c++");
+        fs::write(
+            &path,
+            concat!(
+                "#!/usr/bin/env bash\n",
+                "set -euo pipefail\n",
+                "directory=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\n",
+                "source=\"\"\n",
+                "output=\"\"\n",
+                "optimized=\"\"\n",
+                "previous=\"\"\n",
+                "for argument in \"$@\"; do\n",
+                "    if [ \"$previous\" = \"-o\" ]; then output=\"$argument\"; fi\n",
+                "    case \"$previous\" in -O[0-9]*) source=\"$argument\" ;; esac\n",
+                "    if [ \"$argument\" = \"-O2\" ]; then optimized=\"1\"; fi\n",
+                "    previous=\"$argument\"\n",
+                "done\n",
+                "if [ -z \"$source\" ] || [ -z \"$output\" ]; then\n",
+                "    echo \"unexpected compiler arguments\" >&2\n",
+                "    exit 2\n",
+                "fi\n",
+                "arguments=()\n",
+                "for argument in \"$@\"; do\n",
+                "    if [ \"$optimized\" = \"1\" ] && [ \"$argument\" = \"$source\" ]; then\n",
+                "        sed 's/generated(inputs\\[index\\]\\[0\\], inputs\\[index\\]\\[1\\])/(generated(inputs[index][0], inputs[index][1]) ^ UINT64_C(1))/' \"$source\" > \"$directory/mutated.cpp\"\n",
+                "        arguments+=(\"$directory/mutated.cpp\")\n",
+                "    else\n",
+                "        arguments+=(\"$argument\")\n",
+                "    fi\n",
+                "done\n",
+                "exec c++ \"${arguments[@]}\"\n",
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
+    #[cfg(unix)]
+    fn bundle(
+        root: &Path,
+        config: &RunConfig,
+        case: &Case,
+        report: &CaseReport,
+    ) -> (std::path::PathBuf, std::path::PathBuf) {
+        let source = root.join("bundle");
+        let out = root.join("out");
+        fs::create_dir_all(&source).unwrap();
+        lab::write_json(&source.join("case.json"), case).unwrap();
+        lab::write_json(&source.join("config.json"), config).unwrap();
+        lab::write_json(&source.join("report.json"), report).unwrap();
+        (source, out)
+    }
+
+    /// The deliberately wrong compiler is a control.
+    /// Its optimized output is not a discovered compiler defect.
+    #[test]
+    #[cfg(unix)]
+    fn cpp_wrong_result_reduces_and_exports_a_fresh_reproduction() {
+        let root = tempfile::tempdir().unwrap();
+        let compiler = mutating_cpp(root.path());
+        let config = RunConfig {
+            cpp_compiler: compiler.display().to_string(),
+            ..cpp_config(false)
+        };
+        let original = case();
+        let saved = cpp_report(&original);
+        let (source, out) = bundle(root.path(), &config, &original, &saved);
+        assert!(run(&source, &out, 200).unwrap());
+        let minimized: CaseReport =
+            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+        let reproduction: serde_json::Value =
+            serde_json::from_slice(&fs::read(out.join("export/reproduction.json")).unwrap())
+                .unwrap();
+        assert_eq!(reproduction["status"], "verified");
+        assert_eq!(reproduction["verified"], true);
+        assert_eq!(reproduction["backend"], "cpp-o2");
+        assert_eq!(reproduction["phase"], "execute");
+        assert_eq!(reproduction["outcome"], "mismatch");
+        let observed: Vec<u64> = serde_json::from_value(reproduction["observed"].clone()).unwrap();
+        assert_ne!(observed, minimized.expected);
+        let candidate = minimized
+            .observations
+            .iter()
+            .find(|item| item.backend == "cpp-o2")
+            .unwrap()
+            .values
+            .clone()
+            .unwrap();
+        assert_eq!(observed, candidate);
+        let reduction: serde_json::Value =
+            serde_json::from_slice(&fs::read(out.join("reduction.json")).unwrap()).unwrap();
+        assert_eq!(reduction["reproduction"]["status"], "verified");
+        assert_eq!(reduction["failure"]["backend"], "cpp-o2");
+        assert_eq!(reduction["failure"]["phase"], "execute");
+        assert_eq!(reduction["failure"]["outcome"], "mismatch");
+        assert_eq!(
+            reduction["failure"]["references"],
+            serde_json::json!(["cpp-o0"])
+        );
+        assert!(
+            !reduction["accepted_reductions"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+        assert!(!reduction["attempts"].as_array().unwrap().is_empty());
+        assert!(reduction["final_evaluation"].is_u64());
+        assert!(out.join("export/reproduce.sh").is_file());
+        let mut shell = Command::new("bash");
+        shell.arg(out.join("export/reproduce.sh"));
+        let execution = compiler_lab::process::run_command(&mut shell, EXPORT_TIMEOUT).unwrap();
+        assert_eq!(execution.status, ProcessStatus::Success);
+        assert_eq!(
+            parse_values(&execution.stdout, observed.len()).unwrap(),
+            observed
+        );
+    }
+
+    /// A stale export stays unverified, and the original evidence remains readable.
+    #[test]
+    #[cfg(unix)]
+    fn a_stale_cpp_export_stays_unverified_and_keeps_the_original_evidence() {
+        let root = tempfile::tempdir().unwrap();
+        let config = cpp_config(false);
+        let mut minimized = case();
+        minimized.inputs.truncate(1);
+        minimized.steps.truncate(2);
+        let mut stale = cpp_report(&minimized);
+        stale.observations[1].values.as_mut().unwrap()[0] ^= 3;
+        let target = select_failure(&minimized, &config, &stale).unwrap();
+        let out = root.path().join("out");
+        fs::create_dir_all(&out).unwrap();
+        let evidence = serde_json::json!({"status": "retained evidence"});
+        lab::write_json(&out.join("reduction.json"), &evidence).unwrap();
+        lab::write_json(&out.join("report.json"), &stale).unwrap();
+        let exported = export_standalone(&out, &minimized, &config, &target, Some(&stale))
+            .unwrap()
+            .unwrap();
+        assert_eq!(exported["status"], "unverified");
+        assert_eq!(exported["verified"], false);
+        let reproduction: serde_json::Value =
+            serde_json::from_slice(&fs::read(out.join("export/reproduction.json")).unwrap())
+                .unwrap();
+        assert_eq!(reproduction["status"], "unverified");
+        let observed: Vec<u64> = serde_json::from_value(reproduction["observed"].clone()).unwrap();
+        assert_eq!(observed, minimized.expected());
+        assert_ne!(
+            observed,
+            serde_json::from_value::<Vec<u64>>(reproduction["observed"].clone())
+                .unwrap()
+                .iter()
+                .map(|value| value ^ 3)
+                .collect::<Vec<u64>>()
+        );
+        let retained: serde_json::Value =
+            serde_json::from_slice(&fs::read(out.join("reduction.json")).unwrap()).unwrap();
+        assert_eq!(retained, evidence);
+        let script = fs::read_to_string(out.join("export/reproduce.sh")).unwrap();
+        assert!(script.contains("-std=c++20"));
+        assert!(!script.contains("compiler-lab"));
+        assert!(out.join("export/case.cpp").is_file());
+        assert_eq!(
+            fs::read_to_string(out.join("export/case.cpp")).unwrap(),
+            minimized.to_cpp()
+        );
     }
 
     #[test]

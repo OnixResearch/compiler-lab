@@ -5,6 +5,8 @@ use std::process::Command;
 
 pub const C_DRIVER_NAMES: &[&str] = &["clang", "gcc", "tcc"];
 pub const C_ZIG_DRIVER: &str = "zig-cc";
+pub const CPP_DRIVER_NAMES: &[&str] = &["clang++", "g++"];
+pub const CPP_ZIG_DRIVER: &str = "zig-cpp";
 
 pub fn executable_artifact(path: &Path) -> bool {
     let Ok(metadata) = std::fs::metadata(path) else {
@@ -325,7 +327,7 @@ pub fn c_compilers(program: &str, cpp: bool, matrix: bool, zig: &str) -> Vec<CCo
     let mut result = vec![CCompiler::selected(program)];
     if matrix {
         for name in if cpp {
-            &["clang++", "g++"][..]
+            CPP_DRIVER_NAMES
         } else {
             C_DRIVER_NAMES
         } {
@@ -336,7 +338,7 @@ pub fn c_compilers(program: &str, cpp: bool, matrix: bool, zig: &str) -> Vec<CCo
             });
         }
         result.push(CCompiler {
-            name: if cpp { "zig-cpp" } else { C_ZIG_DRIVER }.to_owned(),
+            name: if cpp { CPP_ZIG_DRIVER } else { C_ZIG_DRIVER }.to_owned(),
             program: zig.to_owned(),
             arguments: vec![if cpp { "c++" } else { "cc" }.to_owned()],
         });
@@ -441,7 +443,9 @@ mod tests {
         }
         let plain = c_compilers("/usr/bin/cc", false, false, "/opt/zig/zig");
         assert!(
-            plain.iter().all(|compiler| compiler.program != "/opt/zig/zig"),
+            plain
+                .iter()
+                .all(|compiler| compiler.program != "/opt/zig/zig"),
             "A disabled matrix does not add Zig"
         );
     }

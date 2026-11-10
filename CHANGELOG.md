@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reduce C++ wrong results only with one agreeing non-optimized driver reference.
+- Export a standalone C-family reproduction with the exact compile and run command.
+- Keep an exported C-family reproduction unverified when a fresh run misses the wrong result.
 - Admit external combinational RTL only after simulation and all-input Yosys equivalence.
 - Bind source closures, modules, and parameters to a refused stale digest.
 - Replay a retained combinational request from its copied source closure.

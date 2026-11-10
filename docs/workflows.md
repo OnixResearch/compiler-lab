@@ -526,7 +526,24 @@ Supported targets include verified mismatches and numeric exit failures.
 Compiler failures need a verified panic diagnostic.
 The reducer rejects reference defects, environment failures, unavailable tools, unverified compilers, timeouts, invalid output, and signal exits.
 
-C-family and external language observations lack the compiler-verification record that the reducer needs.
+The C and C++ lanes are reduction targets.
+Each optimized wrong result needs one agreeing non-optimized reference from the same driver.
+The C driver matrix adds `clang`, `gcc`, `tcc`, and `zig-cc` references.
+The C++ driver matrix adds `clang++`, `g++`, and `zig-cpp` references.
+A candidate mismatch must keep every output word, exit successfully, and agree with its reference.
+A failed or mismatching reference, an oracle disagreement, a stale executable, an absent tool, malformed output, a timeout, or an unrelated failure stays an investigation.
+
+A supported C-family reduction writes `export/` beside the minimized bundle.
+`export/case.cpp` or `export/case.c` holds the minimized source.
+`export/reproduce.sh` holds the exact compile command and the run command.
+The script needs no compiler-lab internals.
+The reducer rebuilds and runs the exported program before it finishes.
+`export/reproduction.json` records the backend, phase, outcome, program, arguments, expected values, and observed values.
+Its `status` is `verified` only when the fresh run matches the retained wrong result.
+An `unverified` export keeps the original evidence.
+`reduction.json` records the same reproduction summary.
+
+External language observations lack the compiler-verification record that the reducer needs.
 Their failures are not reduction targets.
 
 

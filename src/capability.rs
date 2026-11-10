@@ -509,7 +509,7 @@ const BACKENDS: &[BackendFact] = &[
         lane: "cpp",
         tools: &["cxx"],
         modes: &["cpp-O0", "cpp-O2", "cpp-driver-O0", "cpp-driver-O2"],
-        reduction: None,
+        reduction: Some("cpp-o0"),
         benchmark: true,
         benchmark_families: &["cpp"],
     },
