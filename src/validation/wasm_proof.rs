@@ -239,6 +239,10 @@ fn check(options: &Options, session: &mut Session, report: &mut Report) -> Resul
             Some(path) => read_json(path)?,
             None => generate(options.seed, options.size as usize),
         };
+        if let Err(error) = case.validate() {
+            report.detail = error.to_string();
+            return Ok(Outcome::Unsupported);
+        }
         capture(&case, options.max_steps)?
     };
     validate_capture(&capture)?;

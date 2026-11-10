@@ -801,6 +801,7 @@ A scratch run with two dense arms and a relaxed guard also stops at 300 s, so th
 A case with one symbolic split closes inside 100 s. A switch followed by a branch splits twice and stops at 600 s here, so the admission refuses a switch that shares a case with another branch or switch.
 A loop step reports `unsupported` with its own reason, because its replay grows past this budget.
 A memory case reports `unsupported` with the admitted feature list.
+A well-formed case that fails case validation also reports `unsupported`, and its report repeats the validation message, such as a repeated switch label. An absent case file stays an invalid argument with exit code 2, as in the other proof lanes.
 Each report rejects its eight invalid controls: changed byte, changed specification, wrong result, changed claim, unexpected axiom, unsupported instruction, unsupported SIMD, and an incomplete proof.
 The loop step does not close on this host yet.
 Its parsed-module evaluation grows past 9.6 GiB of resident memory in ten minutes.

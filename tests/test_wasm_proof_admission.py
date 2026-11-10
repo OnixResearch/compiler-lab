@@ -10,6 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / "target/debug/compiler-lab"
 CASE = ROOT / "src/validation/wasm_proof/switch-with-loop.json"
+DUPLICATE = ROOT / "src/validation/wasm_proof/switch-duplicate.json"
 
 
 class AdmissionGateTest(unittest.TestCase):
@@ -31,6 +32,21 @@ class AdmissionGateTest(unittest.TestCase):
             self.assertIn("loop step", report["detail"])
             self.assertFalse((out / "proof").exists())
             self.assertLess(elapsed, 60.0)
+
+    def test_an_invalid_case_names_its_reason(self):
+        if not BINARY.exists():
+            self.skipTest("Build the compiler-lab binary first")
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "duplicate"
+            subprocess.run(
+                [BINARY, "validate", "wasm-proof", "--case", str(DUPLICATE),
+                 "--proofs-root", str(ROOT / "absent-proofs-root"),
+                 "--timeout-ms", "600000", "--out", str(out)],
+                capture_output=True, text=True, check=False, timeout=120,
+            )
+            report = json.loads((out / "report.json").read_text())
+            self.assertEqual(report["outcome"], "unsupported")
+            self.assertEqual(report["detail"], "Switch 0 repeats label 300")
 
 
 if __name__ == "__main__":
