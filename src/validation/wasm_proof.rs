@@ -3,7 +3,7 @@
 //! The claim covers Wasmtime input bytes, not native compiler output.
 
 use super::{CommonOptions, Outcome, Session, process_passed, tools};
-use crate::case::{Case, generate};
+use crate::case::Case;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -34,6 +34,9 @@ pub struct Options {
     pub seed: u64,
     #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u64).range(1..=256))]
     pub size: u64,
+    /// Case generator profile. The switch profile holds one fixed switch shape.
+    #[arg(long, value_enum, default_value_t = crate::case::GenerationProfile::Scalar)]
+    pub generation: crate::case::GenerationProfile,
     /// Bound for the upstream proof-producing interpreter.
     #[arg(long, default_value_t = 256, value_parser = clap::value_parser!(u64).range(1..=1000000))]
     pub max_steps: u64,
@@ -237,7 +240,11 @@ fn check(options: &Options, session: &mut Session, report: &mut Report) -> Resul
     } else {
         let case = match &options.case {
             Some(path) => read_json(path)?,
-            None => generate(options.seed, options.size as usize),
+            None => crate::case::generate_with_profile(
+                options.seed,
+                options.size as usize,
+                options.generation,
+            ),
         };
         if let Err(error) = case.validate() {
             report.detail = error.to_string();

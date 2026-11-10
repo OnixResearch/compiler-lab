@@ -784,6 +784,7 @@ Ordinary Wasm execution supports buffers separately.
 The upstream binary decoder remains trusted.
 `--max-steps` bounds the upstream proof-producing interpreter and defaults to `256`.
 An admitted case needs `--timeout-ms 600000` here, because each theorem takes 75 to 109 s.
+`--generation switch` generates one fixed switch shape from the seed. Seed 21 selects the `word_wrap` shape, and it admits its theorem in 113 s. Seed 48 selects `compact`, and it reports `unsupported` at once with the span rule.
 
 The report lists its four logical axioms and five opaque SIMD parameters.
 These parameters do not prove SIMD behavior.

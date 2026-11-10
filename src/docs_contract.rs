@@ -4640,6 +4640,7 @@ mod tests {
         let output = std::process::Command::new(&binary)
             .args(["validate", "wasm-proof", "--proofs-root"])
             .arg("/definitely/absent")
+            .args(["--generation", "switch", "--seed", "21"])
             .args(["--min-free-mib", "64", "--out"])
             .arg(work.path().join("out"))
             .output()
@@ -5989,16 +5990,20 @@ mod tests {
         for check in ["wasm-proof", "assembly-proof"] {
             let root = tempfile::tempdir().expect("A temporary directory");
             let out = root.path().join("out");
-            let status = std::process::Command::new(&binary)
-                .args([
-                    "validate",
-                    check,
-                    "--proofs-root",
-                    "/definitely/absent-proof-root",
-                    "--min-free-mib",
-                    "64",
-                    "--out",
-                ])
+            let mut command = std::process::Command::new(&binary);
+            command.args([
+                "validate",
+                check,
+                "--proofs-root",
+                "/definitely/absent-proof-root",
+                "--min-free-mib",
+                "64",
+            ]);
+            if check == "wasm-proof" {
+                command.args(["--generation", "switch", "--seed", "21"]);
+            }
+            let status = command
+                .arg("--out")
                 .arg(&out)
                 .status()
                 .expect("The check runs");

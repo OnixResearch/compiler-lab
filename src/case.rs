@@ -16,12 +16,14 @@ pub const MAX_BUFFER_WORDS: usize = 16;
 ///
 /// The scalar profile keeps the existing seed mapping.
 /// The bounded-buffer profile adds valid memory operations to the same scalar program.
+/// The switch profile holds one fixed switch shape.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ValueEnum)]
 #[serde(rename_all = "kebab-case")]
 pub enum GenerationProfile {
     #[default]
     Scalar,
     BoundedBuffers,
+    Switch,
 }
 
 impl GenerationProfile {
@@ -29,6 +31,7 @@ impl GenerationProfile {
         match self {
             Self::Scalar => "scalar-v1",
             Self::BoundedBuffers => "bounded-buffers-v1",
+            Self::Switch => "switch-v1",
         }
     }
 }
@@ -600,6 +603,28 @@ pub fn generate_with_profile(seed: u64, size: usize, profile: GenerationProfile)
     match profile {
         GenerationProfile::Scalar => generate(seed, size),
         GenerationProfile::BoundedBuffers => generate_bounded_buffers(seed, size),
+        GenerationProfile::Switch => generate_switch(seed),
+    }
+}
+
+/// Generate one case that holds a single fixed switch shape.
+///
+/// The switch profile keeps one symbolic split, so a proof lane that admits
+/// one split can prove a generated case.
+pub fn generate_switch(seed: u64) -> Case {
+    let step = crate::switch::step(seed);
+    let mut inputs = Vec::with_capacity(MAX_INPUTS);
+    for input in [[0, 0], [u64::MAX, u64::MAX], [1 << 63, 63]] {
+        inputs.push(input);
+    }
+    inputs = crate::switch::inputs(&step, &inputs);
+    Case {
+        buffers: None,
+        contract: None,
+        schema: SCHEMA,
+        seed,
+        inputs,
+        steps: vec![step],
     }
 }
 
@@ -997,6 +1022,18 @@ mod tests {
             serde_json::to_vec(&b).unwrap()
         );
         generate(0, 0).validate().unwrap();
+    }
+
+    #[test]
+    fn the_switch_profile_holds_one_switch_step() {
+        for seed in [0, 21, 48, 255] {
+            let case = generate_with_profile(seed, 8, GenerationProfile::Switch);
+            case.validate().unwrap();
+            assert_eq!(case.steps.len(), 1);
+            assert!(matches!(case.steps[0], Step::Switch { .. }));
+            assert_eq!(case, generate_switch(seed));
+            assert!(case.inputs.len() <= MAX_INPUTS);
+        }
     }
 
     #[test]

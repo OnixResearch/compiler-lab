@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Admit a sparse switch that lowers to an equality chain, and prove its exact module theorem.
+- Add a switch case-generation profile, and prove one generated switch case end to end.
 - Refuse a dense switch, a case with two branch or switch steps, and a loop step before the proof starts.
 - Compare admitted synthesis measurements under one frozen comparability key.
 - Refuse a percentage claim when the cell model, target, stage, or contract changes.
