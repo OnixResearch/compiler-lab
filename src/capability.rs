@@ -1078,6 +1078,7 @@ const PROFILES: &[ProfileFact] = &[
         restrictions: &[
             "An absent proof closure reports unavailable.",
             "A switch with a label span below 256 reports unsupported.",
+            "A switch with a second branch or switch step reports unsupported.",
         ],
     },
     ProfileFact {
@@ -1779,6 +1780,8 @@ mod tests {
         let mut memory = base.clone();
         let mut dense = base.clone();
         let mut sparse = base.clone();
+        dense.steps.truncate(1);
+        sparse.steps.truncate(1);
         buffers.buffers = Some(compiler_lab::case::Buffers {
             input: vec![0],
             output_len: 1,
@@ -1815,6 +1818,19 @@ mod tests {
         assert!(
             wasm_proof::unsupported_case_detail(&sparse).is_none(),
             "An equality-chain switch must stay admitted"
+        );
+        let mut switch_with_branch = sparse.clone();
+        switch_with_branch.steps.push(Step::Branch {
+            condition: compiler_lab::evaluator::Condition::Equal,
+            pivot: 0,
+            then_op: compiler_lab::integer::Op::Add,
+            else_op: compiler_lab::integer::Op::Sub,
+            immediate: 0,
+        });
+        assert_eq!(
+            wasm_proof::unsupported_case_detail(&switch_with_branch),
+            Some(wasm_proof::UNSUPPORTED_SPLIT_DETAIL),
+            "A switch with a second split must stay refused"
         );
     }
 

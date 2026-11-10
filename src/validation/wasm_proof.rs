@@ -173,6 +173,10 @@ pub const UNSUPPORTED_CASE_DETAIL: &str =
 /// A switch whose label span is short lowers through a branch table.
 pub const UNSUPPORTED_SWITCH_DETAIL: &str = "A switch with a label span below 256 needs the branch table, which this proof lane does not admit.";
 
+/// A switch plus another split exceeds the declared proof budget here.
+pub const UNSUPPORTED_SPLIT_DETAIL: &str =
+    "The proof lane admits one symbolic split. A switch with a second branch or switch step grows past the budget here.";
+
 /// Return why the proof does not admit this case, or `None` when it does.
 ///
 /// The capability matrix calls this function, so a new restricted case feature
@@ -200,7 +204,20 @@ pub fn unsupported_case_detail(case: &Case) -> Option<&'static str> {
         }
         _ => false,
     });
-    dense_switch.then_some(UNSUPPORTED_SWITCH_DETAIL)
+    if dense_switch {
+        return Some(UNSUPPORTED_SWITCH_DETAIL);
+    }
+    let switches = case
+        .steps
+        .iter()
+        .filter(|step| matches!(step, crate::evaluator::Step::Switch { .. }))
+        .count();
+    let branches = case
+        .steps
+        .iter()
+        .filter(|step| matches!(step, crate::evaluator::Step::Branch { .. }))
+        .count();
+    (switches > 0 && switches + branches > 1).then_some(UNSUPPORTED_SPLIT_DETAIL)
 }
 
 fn check(options: &Options, session: &mut Session, report: &mut Report) -> Result<Outcome> {

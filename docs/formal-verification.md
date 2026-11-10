@@ -795,7 +795,7 @@ The retained branch fixtures cover all three conditions: `equal`, `unsigned_less
 Two chain fixtures put a value-changing scalar step before and after a branch, so the selector is not the raw argument.
 A switch whose label span is 256 or more lowers to an equality chain and admits its theorem. `switch-sparse` does this in 98 s, and `chain-scalar-switch` does it after a scalar step in 95 s.
 A switch whose label span is below 256 lowers to a branch table. That shape reports `unsupported` with the span rule named, because the branch table costs more than 600 s here.
-A case with one symbolic split closes inside 100 s. A switch followed by a branch splits twice and stops at 600 s here.
+A case with one symbolic split closes inside 100 s. A switch followed by a branch splits twice and stops at 600 s here, so the admission refuses a switch that shares a case with another branch or switch.
 A memory case reports `unsupported` with the admitted feature list.
 Each report rejects its eight invalid controls: changed byte, changed specification, wrong result, changed claim, unexpected axiom, unsupported instruction, unsupported SIMD, and an incomplete proof.
 The loop case does not close on this host yet.
