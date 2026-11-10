@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BINARY = ROOT / "target/debug/compiler-lab"
 CASE = ROOT / "src/validation/wasm_proof/switch-with-loop.json"
 DUPLICATE = ROOT / "src/validation/wasm_proof/switch-duplicate.json"
+DENSE = ROOT / "src/validation/wasm_proof/switch-dense.json"
 
 
 class AdmissionGateTest(unittest.TestCase):
@@ -47,6 +48,29 @@ class AdmissionGateTest(unittest.TestCase):
             report = json.loads((out / "report.json").read_text())
             self.assertEqual(report["outcome"], "unsupported")
             self.assertEqual(report["detail"], "Switch 0 repeats label 300")
+
+    def test_a_refused_session_also_refuses_at_replay(self):
+        if not BINARY.exists():
+            self.skipTest("Build the compiler-lab binary first")
+        with tempfile.TemporaryDirectory() as directory:
+            kept = Path(directory) / "kept"
+            subprocess.run(
+                [BINARY, "validate", "wasm-proof", "--case", str(DENSE),
+                 "--proofs-root", str(ROOT / "absent-proofs-root"),
+                 "--timeout-ms", "600000", "--out", str(kept)],
+                capture_output=True, text=True, check=False, timeout=120,
+            )
+            replay = Path(directory) / "replay"
+            subprocess.run(
+                [BINARY, "validate", "wasm-proof", "--recheck", str(kept),
+                 "--proofs-root", str(ROOT / "absent-proofs-root"),
+                 "--timeout-ms", "600000", "--out", str(replay)],
+                capture_output=True, text=True, check=False, timeout=120,
+            )
+            report = json.loads((replay / "report.json").read_text())
+            self.assertEqual(report["outcome"], "unsupported")
+            self.assertIn("label span below 256", report["detail"])
+            self.assertFalse((replay / "proof").exists())
 
 
 if __name__ == "__main__":
