@@ -765,13 +765,13 @@ It does not prove Cranelift or Winch output.
 python3 nix/setup-wasm-proof.py --out .tools/wasm-proof
 ./target/debug/compiler-lab validate wasm-proof \
   --proofs-root .tools/wasm-proof/tools \
-  --case src/validation/wasm_proof/loop.json \
-  --timeout-ms 300000 --min-free-mib 128 \
-  --out runs/wasm-proof-loop
+  --case src/validation/wasm_proof/switch-sparse.json \
+  --timeout-ms 600000 --min-free-mib 128 \
+  --out runs/wasm-proof-switch
 ./target/debug/compiler-lab validate wasm-proof \
   --proofs-root .tools/wasm-proof/tools \
-  --recheck runs/wasm-proof-loop \
-  --timeout-ms 300000 --min-free-mib 128 \
+  --recheck runs/wasm-proof-switch \
+  --timeout-ms 600000 --min-free-mib 128 \
   --out runs/wasm-proof-replay
 ```
 
@@ -783,6 +783,7 @@ Buffers and contracts remain unsupported in this proof lane.
 Ordinary Wasm execution supports buffers separately.
 The upstream binary decoder remains trusted.
 `--max-steps` bounds the upstream proof-producing interpreter and defaults to `256`.
+An admitted case needs `--timeout-ms 600000` here, because each theorem takes 75 to 109 s.
 
 The report lists its four logical axioms and five opaque SIMD parameters.
 These parameters do not prove SIMD behavior.
