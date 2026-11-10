@@ -126,6 +126,11 @@ impl Lane {
         matches!(self, Self::Lean | Self::All)
     }
 
+    /// The Verilog lane alone supports the RTL reduction target.
+    pub(crate) fn verilog_reduction(self) -> bool {
+        matches!(self, Self::Verilog)
+    }
+
     pub(crate) fn includes_verilog(self) -> bool {
         matches!(self, Self::Verilog | Self::All)
     }
@@ -1472,6 +1477,28 @@ fn source_observation(
         process: Some(run),
         compile_process: Some(compiled),
         rust_run: None,
+    })
+}
+
+/// Evaluate one witness case against one retained Verilog candidate module.
+pub(crate) fn evaluate_retained_verilog(
+    case: &Case,
+    config: &RunConfig,
+    work: &Path,
+    retained: &str,
+) -> Result<CaseReport> {
+    case.validate()?;
+    ensure!(
+        config.lane.includes_verilog(),
+        "A retained Verilog candidate needs the Verilog lane"
+    );
+    let expected = case.expected();
+    let observations = verilog::run_retained(case, config, work, &expected, Some(retained))?;
+    Ok(CaseReport {
+        schema: 1,
+        seed: case.seed,
+        expected,
+        observations,
     })
 }
 

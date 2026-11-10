@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Admit a witnessed RTL simulator relation as a reduction target.
+- Name one divergent backend only when two simulators agree with the model.
+- Keep a family disagreement unattributed, and retain the exact candidate module.
 - Parse each oracle-matrix contract instead of its first textual name match.
 - Record the contract extraction identity, and refuse an unknown identity on replay.
 - Reduce C++ wrong results only with one agreeing non-optimized driver reference.

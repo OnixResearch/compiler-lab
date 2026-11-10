@@ -650,7 +650,7 @@ const BACKENDS: &[BackendFact] = &[
             "verilog-verilator-O0",
             "verilog-verilator-O3",
         ],
-        reduction: None,
+        reduction: Some("verilog-simulators"),
         benchmark: false,
         benchmark_families: &[],
     },

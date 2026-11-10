@@ -14,6 +14,20 @@ pub(super) fn run(
     work: &Path,
     expected: &[u64],
 ) -> Result<Vec<Observation>> {
+    run_retained(case, config, work, expected, None)
+}
+
+/// Run the three simulators over one retained candidate module.
+///
+/// The testbench is fresh for the current witness case, so the candidate
+/// bytes stay unchanged while the stimuli shrink.
+pub(super) fn run_retained(
+    case: &Case,
+    config: &RunConfig,
+    work: &Path,
+    expected: &[u64],
+    retained: Option<&str>,
+) -> Result<Vec<Observation>> {
     case.validate()?;
     ensure!(
         expected == case.expected(),
@@ -31,7 +45,10 @@ pub(super) fn run(
         }
     };
     let timeout = Duration::from_millis(config.timeout_ms);
-    let module = emitter::module(case);
+    let module = match retained {
+        Some(text) => text.to_owned(),
+        None => emitter::module(case),
+    };
     let testbench = emitter::testbench(case);
     lane_records(
         &directory,

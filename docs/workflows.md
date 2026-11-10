@@ -526,6 +526,18 @@ Supported targets include verified mismatches and numeric exit failures.
 Compiler failures need a verified panic diagnostic.
 The reducer rejects reference defects, environment failures, unavailable tools, unverified compilers, timeouts, invalid output, and signal exits.
 
+The Verilog lane is a reduction target for witnessed simulator relations.
+The predicate needs all three simulator backends after successful builds.
+One divergent backend needs the other two to agree with the integer model.
+That case names the backend and its agreeing references.
+When all three simulators agree with each other and differ from the model, the target names `verilog-simulators` and `integer-model`.
+A family disagreement is never attributed to one simulator.
+The witness shrinks. A retained `generated.v` keeps its bytes, and each witness gets a fresh testbench.
+`candidate.v` records the exact module in the output.
+`reduction.json` records `rtl.witness_mode`, `rtl.candidate_blake3`, `rtl.candidate_retained`, and the simulator programs.
+Malformed or X-valued output, timeouts, elaboration failures, absent tools, and a repaired candidate are not targets.
+A proof-only refutation and a sequential trace stay unsupported.
+
 The C and C++ lanes are reduction targets.
 Each optimized wrong result needs one agreeing non-optimized reference from the same driver.
 The C driver matrix adds `clang`, `gcc`, `tcc`, and `zig-cc` references.

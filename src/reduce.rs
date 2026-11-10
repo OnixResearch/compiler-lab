@@ -65,8 +65,19 @@ pub(crate) fn reference_names(lane: lab::Lane, compiler_matrix: bool) -> Vec<Str
             );
         }
     }
+    if lane.verilog_reduction() {
+        // The profile expands to the three simulator backends in `verilog_failure`.
+        names.push("verilog-simulators".to_owned());
+    }
     names
 }
+
+/// The three simulator backends that the Verilog lane always runs.
+const VERILOG_BACKENDS: [&str; 3] = [
+    "verilog-icarus",
+    "verilog-verilator-O0",
+    "verilog-verilator-O3",
+];
 
 fn process(observation: &Observation) -> Option<&ProcessOutput> {
     observation.process.as_ref().or_else(|| {
@@ -82,6 +93,8 @@ fn process(observation: &Observation) -> Option<&ProcessOutput> {
 fn compiler_verified(observation: &Observation) -> bool {
     if observation.backend.starts_with("clif-") || observation.backend.starts_with("wasm-") {
         observation.phase == "compile_and_execute" && observation.process.is_some()
+    } else if observation.backend.starts_with("verilog-") {
+        verilog_verified(observation)
     } else if observation.backend.starts_with("c-") || observation.backend.starts_with("cpp-") {
         observation.phase == "execute"
             && matches!(observation.outcome, Outcome::Pass | Outcome::Mismatch)
@@ -95,6 +108,33 @@ fn compiler_verified(observation: &Observation) -> bool {
             .as_ref()
             .is_some_and(|run| run.backend_verified)
     }
+}
+
+/// One simulator backend produced complete output after a successful build.
+///
+/// Icarus keeps its elaboration process, and each Verilator mode keeps its
+/// build artifact identity in the note.
+fn verilog_verified(observation: &Observation) -> bool {
+    if observation.phase != "execute"
+        || !matches!(
+            observation.outcome,
+            Outcome::Pass | Outcome::Mismatch | Outcome::OracleDisagreement
+        )
+    {
+        return false;
+    }
+    if observation
+        .process
+        .as_ref()
+        .is_none_or(|output| output.status != ProcessStatus::Success)
+    {
+        return false;
+    }
+    observation
+        .compile_process
+        .as_ref()
+        .is_some_and(|build| build.status == ProcessStatus::Success && build.exit_code == Some(0))
+        || observation.note.contains("Artifact: ") && observation.note.contains("BLAKE3: ")
 }
 
 fn environment_diagnostic(text: &str) -> bool {
@@ -131,6 +171,9 @@ fn environment_diagnostic(text: &str) -> bool {
 }
 
 fn valid_report(case: &Case, config: &RunConfig, report: &CaseReport) -> bool {
+    if config.lane.verilog_reduction() {
+        return verilog_failure(case, config, report).is_some();
+    }
     report.seed == case.seed
         && report.expected == case.expected()
         && valid_observations(
@@ -245,6 +288,9 @@ fn identity(observation: &Observation, references: &[String]) -> Option<FailureI
 }
 
 fn select_failure(case: &Case, config: &RunConfig, report: &CaseReport) -> Option<FailureIdentity> {
+    if config.lane.verilog_reduction() {
+        return verilog_failure(case, config, report);
+    }
     if !valid_report(case, config, report) {
         return None;
     }
@@ -252,6 +298,119 @@ fn select_failure(case: &Case, config: &RunConfig, report: &CaseReport) -> Optio
         report,
         &reference_names(config.lane, config.compiler_matrix),
     )
+}
+
+/// Admit one RTL failure from three simulator observations.
+///
+/// Two backends must agree with the integer model in full.
+/// Exactly one backend may diverge, and that backend keeps its own outcome.
+fn verilog_failure(
+    case: &Case,
+    config: &RunConfig,
+    report: &CaseReport,
+) -> Option<FailureIdentity> {
+    if !config.lane.verilog_reduction()
+        || report.schema != 1
+        || report.seed != case.seed
+        || report.expected != case.expected()
+        || report.expected.is_empty()
+    {
+        return None;
+    }
+    if report
+        .observations
+        .iter()
+        .any(|item| !VERILOG_BACKENDS.contains(&item.backend.as_str()))
+    {
+        return None;
+    }
+    if report.observations.iter().any(|item| {
+        matches!(
+            item.outcome,
+            Outcome::Unavailable
+                | Outcome::Unverified
+                | Outcome::HarnessError
+                | Outcome::StorageLimit
+                | Outcome::InvalidOutput
+                | Outcome::Timeout
+                | Outcome::CompilerFailure
+                | Outcome::ExecutionFailure
+        ) || environment_diagnostic(&item.note)
+            || process(item).is_some_and(|output| {
+                environment_diagnostic(&output.stderr) || environment_diagnostic(&output.stdout)
+            })
+    }) {
+        return None;
+    }
+    let mut agreeing = Vec::new();
+    let mut diverging = Vec::new();
+    for backend in VERILOG_BACKENDS {
+        let mut items = report
+            .observations
+            .iter()
+            .filter(|item| item.backend == backend);
+        let item = items.next()?;
+        if items.next().is_some() || !verilog_verified(item) {
+            return None;
+        }
+        let values = item.values.as_ref()?;
+        if values.len() != report.expected.len() {
+            return None;
+        }
+        if *values == report.expected {
+            agreeing.push(backend.to_owned());
+        } else {
+            diverging.push((backend, item));
+        }
+    }
+    if diverging.len() == 1 && agreeing.len() == VERILOG_BACKENDS.len() - 1 {
+        let (backend, item) = diverging[0];
+        if !matches!(
+            item.outcome,
+            Outcome::Mismatch | Outcome::OracleDisagreement
+        ) {
+            return None;
+        }
+        let output = process(item)?;
+        return Some(FailureIdentity {
+            backend: backend.to_owned(),
+            phase: item.phase.clone(),
+            outcome: item.outcome,
+            exit_code: output.exit_code,
+            diagnostic: None,
+            references: agreeing,
+        });
+    }
+    // Every simulator agrees with the others, and no simulator matches the model.
+    // The relation failure has no backend attribution.
+    if agreeing.is_empty() && diverging.len() == VERILOG_BACKENDS.len() {
+        let (_, first) = diverging[0];
+        let values = first.values.as_ref()?;
+        let outcome = first.outcome;
+        if !matches!(outcome, Outcome::Mismatch | Outcome::OracleDisagreement)
+            || diverging
+                .iter()
+                .any(|(_, item)| item.values.as_ref() != Some(values) || item.outcome != outcome)
+        {
+            return None;
+        }
+        let exit_code = process(first)?.exit_code;
+        if diverging
+            .iter()
+            .any(|(_, item)| process(item).is_none_or(|output| output.exit_code != exit_code))
+        {
+            return None;
+        }
+        return Some(FailureIdentity {
+            backend: "verilog-simulators".to_owned(),
+            phase: first.phase.clone(),
+            outcome,
+            exit_code,
+            diagnostic: None,
+            references: vec!["integer-model".to_owned()],
+        });
+    }
+    None
 }
 
 fn select_observation(report: &CaseReport, references: &[String]) -> Option<FailureIdentity> {
@@ -280,6 +439,9 @@ fn reproduces(
     report: &CaseReport,
     target: &FailureIdentity,
 ) -> bool {
+    if config.lane.verilog_reduction() {
+        return verilog_failure(case, config, report).as_ref() == Some(target);
+    }
     valid_report(case, config, report)
         && report.observations.iter().any(|item| {
             identity(item, &target.references).as_ref() == Some(target)
@@ -318,6 +480,9 @@ struct ReductionReport {
     /// Standalone reproduction of the minimized C-family wrong result.
     #[serde(skip_serializing_if = "Option::is_none")]
     reproduction: Option<serde_json::Value>,
+    /// RTL witness mode and simulator closure for one Verilog target.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rtl: Option<serde_json::Value>,
 }
 
 impl ReductionReport {
@@ -337,6 +502,7 @@ impl ReductionReport {
             attempts: Vec::new(),
             final_evaluation: None,
             reproduction: None,
+            rtl: None,
         }
     }
 
@@ -948,10 +1114,62 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     let work = out.join("work");
     fs::create_dir(&work)?;
     let mut rust = None;
-    let (final_case, mut evidence) =
-        reduce_with(&case, &config, &saved, max_evaluations, |candidate| {
-            lab::evaluate(candidate, &config, &work, &mut rust)
-        })?;
+    // A retained external candidate keeps its bytes while the witness shrinks.
+    let retained = if config.lane.verilog_reduction() {
+        let path = bundle.join(compiler_lab::verilog::MODULE_FILE);
+        if path.is_file() {
+            Some(fs::read_to_string(&path).with_context(|| {
+                format!("Read the retained Verilog candidate {}", path.display())
+            })?)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    let (final_case, mut evidence) = match &retained {
+        Some(module) => {
+            let (final_case, mut evidence) =
+                reduce_with(&case, &config, &saved, max_evaluations, |candidate| {
+                    lab::evaluate_retained_verilog(candidate, &config, &work, module)
+                })?;
+            if evidence.failure.is_some() {
+                evidence.rtl = Some(serde_json::json!({
+                    "witness_mode": "retained-candidate",
+                    "candidate_blake3": blake3::hash(module.as_bytes()).to_hex().to_string(),
+                    "candidate_retained": true,
+                    "simulators": {
+                        "iverilog": config.iverilog,
+                        "vvp": config.vvp,
+                        "verilator": config.verilator,
+                        "cxx": config.cpp_compiler,
+                    },
+                }));
+            }
+            (final_case, evidence)
+        }
+        None => {
+            let (final_case, mut evidence) =
+                reduce_with(&case, &config, &saved, max_evaluations, |candidate| {
+                    lab::evaluate(candidate, &config, &work, &mut rust)
+                })?;
+            if config.lane.verilog_reduction() && evidence.failure.is_some() {
+                let module = compiler_lab::verilog::module(&final_case);
+                evidence.rtl = Some(serde_json::json!({
+                    "witness_mode": "generated-candidate",
+                    "candidate_blake3": blake3::hash(module.as_bytes()).to_hex().to_string(),
+                    "candidate_retained": false,
+                    "simulators": {
+                        "iverilog": config.iverilog,
+                        "vvp": config.vvp,
+                        "verilator": config.verilator,
+                        "cxx": config.cpp_compiler,
+                    },
+                }));
+            }
+            (final_case, evidence)
+        }
+    };
     let final_report = evidence
         .final_evaluation
         .and_then(|evaluation| {
@@ -962,6 +1180,14 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         })
         .and_then(|attempt| attempt.report.as_ref());
     lab::save_bundle(&out, &final_case, &config, final_report)?;
+    if config.lane.verilog_reduction() {
+        // Retain the exact candidate module, so a replay needs no generation step.
+        let module = match &retained {
+            Some(module) => module.clone(),
+            None => compiler_lab::verilog::module(&final_case),
+        };
+        fs::write(out.join("candidate.v"), module)?;
+    }
     let reproduction = match evidence.failure.as_ref() {
         Some(failure) => export_standalone(&out, &final_case, &config, failure, final_report)?,
         None => None,
@@ -1565,6 +1791,236 @@ mod tests {
             .as_mut()
             .unwrap()[0] ^= 1;
         assert!(!supported(&original, &config, &saved));
+    }
+
+    fn verilog_config() -> RunConfig {
+        RunConfig {
+            lane: Lane::Verilog,
+            ..RunConfig::default()
+        }
+    }
+
+    fn verilog_observation(backend: &str, values: Vec<u64>, outcome: Outcome) -> Observation {
+        let mut observation = observation(backend, values, outcome);
+        observation.phase = "execute".to_owned();
+        observation.compile_process = Some(ProcessOutput {
+            status: ProcessStatus::Success,
+            exit_code: Some(0),
+            stdout: String::new(),
+            stderr: String::new(),
+            elapsed_ms: 0,
+        });
+        observation
+    }
+
+    fn verilog_report(case: &Case, divergent: &str, outcome: Outcome) -> CaseReport {
+        let expected = case.expected();
+        let mut wrong = expected.clone();
+        wrong[0] ^= 1;
+        CaseReport {
+            schema: 1,
+            seed: case.seed,
+            observations: VERILOG_BACKENDS
+                .iter()
+                .map(|backend| {
+                    let diverging = *backend == divergent;
+                    verilog_observation(
+                        backend,
+                        if diverging {
+                            wrong.clone()
+                        } else {
+                            expected.clone()
+                        },
+                        if diverging { outcome } else { Outcome::Pass },
+                    )
+                })
+                .collect(),
+            expected,
+        }
+    }
+
+    #[test]
+    fn verilog_failures_need_two_agreeing_simulators_and_complete_output() {
+        let original = case();
+        let config = verilog_config();
+        for outcome in [Outcome::OracleDisagreement, Outcome::Mismatch] {
+            let saved = verilog_report(&original, "verilog-icarus", outcome);
+            let target = select_failure(&original, &config, &saved).unwrap();
+            assert_eq!(target.backend, "verilog-icarus");
+            assert_eq!(target.phase, "execute");
+            assert_eq!(target.outcome, outcome);
+            assert_eq!(
+                target.references,
+                ["verilog-verilator-O0", "verilog-verilator-O3"]
+            );
+            assert!(reproduces(&original, &config, &saved, &target));
+        }
+        for divergent in ["verilog-icarus", "verilog-verilator-O0", "verilog-vvp"] {
+            for pattern in [(0..VERILOG_BACKENDS.len()).collect::<Vec<_>>(), vec![0, 1]] {
+                let mut saved = verilog_report(&original, "verilog-icarus", Outcome::Mismatch);
+                for index in &pattern {
+                    saved.observations[*index].values.as_mut().unwrap()[0] ^= 1;
+                }
+                if divergent != "verilog-icarus" {
+                    saved.observations[0].backend = divergent.to_owned();
+                }
+                assert!(
+                    !supported(&original, &config, &saved),
+                    "{divergent} {pattern:?}"
+                );
+            }
+        }
+        assert!(
+            !supported(
+                &original,
+                &config,
+                &verilog_report(&original, "verilog-icarus", Outcome::Pass)
+            ),
+            "an agreeing Pass outcome cannot be a target"
+        );
+    }
+
+    #[test]
+    fn an_incomplete_or_stale_verilog_report_cannot_become_a_mismatch() {
+        let original = case();
+        let config = verilog_config();
+        for outcome in [
+            Outcome::InvalidOutput,
+            Outcome::Timeout,
+            Outcome::Unavailable,
+            Outcome::Unverified,
+            Outcome::HarnessError,
+            Outcome::StorageLimit,
+            Outcome::CompilerFailure,
+            Outcome::ExecutionFailure,
+        ] {
+            let mut saved = verilog_report(&original, "verilog-icarus", Outcome::Mismatch);
+            saved.observations[0].outcome = outcome;
+            assert!(!supported(&original, &config, &saved), "{outcome:?}");
+        }
+        let mut saved = verilog_report(&original, "verilog-icarus", Outcome::Mismatch);
+        saved.observations.remove(0);
+        assert!(!supported(&original, &config, &saved));
+        let mut saved = verilog_report(&original, "verilog-icarus", Outcome::Mismatch);
+        saved.observations.push(verilog_observation(
+            "verilog-icarus",
+            original.expected(),
+            Outcome::Pass,
+        ));
+        assert!(!supported(&original, &config, &saved));
+        let mut saved = verilog_report(&original, "verilog-icarus", Outcome::Mismatch);
+        saved.observations[0].values.as_mut().unwrap().pop();
+        assert!(!supported(&original, &config, &saved));
+        let mut saved = verilog_report(&original, "verilog-icarus", Outcome::Mismatch);
+        saved.expected[0] ^= 1;
+        assert!(!supported(&original, &config, &saved));
+        let mut saved = verilog_report(&original, "verilog-icarus", Outcome::Mismatch);
+        saved.seed ^= 1;
+        assert!(!supported(&original, &config, &saved));
+        let mut saved = verilog_report(&original, "verilog-icarus", Outcome::Mismatch);
+        saved.observations[0]
+            .compile_process
+            .as_mut()
+            .unwrap()
+            .status = ProcessStatus::Failure;
+        assert!(!supported(&original, &config, &saved));
+        let mut saved = verilog_report(&original, "verilog-icarus", Outcome::Mismatch);
+        saved.observations[1].process.as_mut().unwrap().status = ProcessStatus::Timeout;
+        assert!(!supported(&original, &config, &saved));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn verilog_retained_candidate_reduces_the_witness_and_keeps_its_bytes() {
+        let root = tempfile::tempdir().unwrap();
+        let config = verilog_config();
+        let original = Case {
+            schema: SCHEMA,
+            seed: 104,
+            inputs: vec![[u64::MAX, 1], [u64::MAX, 63], [1 << 63, 7], [0, 63]],
+            steps: vec![Step::Scalar {
+                op: Op::SignedShr,
+                immediate: 0,
+            }],
+            buffers: None,
+            contract: None,
+        };
+        let module = compiler_lab::verilog::module(&original).replace(
+            "x = ashr64(x, rhs);",
+            "x = (x[63]) ? ((x >>> rhs) + x - x) : ((x >>> rhs) + x - x);",
+        );
+        assert!(module.contains(">>>"));
+        let lane = root.path().join("lane");
+        fs::create_dir_all(&lane).unwrap();
+        let saved = lab::evaluate_retained_verilog(&original, &config, &lane, &module).unwrap();
+        // All three simulators agree with each other and differ from the model.
+        // The relation failure stays unattributed.
+        let target = select_failure(&original, &config, &saved).unwrap();
+        assert_eq!(target.backend, "verilog-simulators");
+        assert_eq!(target.outcome, Outcome::OracleDisagreement);
+        assert_eq!(target.references, ["integer-model"]);
+        let bundle = root.path().join("bundle");
+        fs::create_dir_all(&bundle).unwrap();
+        lab::write_json(&bundle.join("case.json"), &original).unwrap();
+        lab::write_json(&bundle.join("config.json"), &config).unwrap();
+        lab::write_json(&bundle.join("report.json"), &saved).unwrap();
+        fs::write(bundle.join(compiler_lab::verilog::MODULE_FILE), &module).unwrap();
+        let out = root.path().join("out");
+        assert!(run(&bundle, &out, 10).unwrap());
+        let reduction: serde_json::Value =
+            serde_json::from_slice(&fs::read(out.join("reduction.json")).unwrap()).unwrap();
+        assert_eq!(reduction["rtl"]["witness_mode"], "retained-candidate");
+        assert_eq!(reduction["rtl"]["candidate_retained"], true);
+        assert_eq!(
+            reduction["rtl"]["candidate_blake3"],
+            blake3::hash(module.as_bytes()).to_hex().to_string()
+        );
+        assert_eq!(reduction["failure"]["backend"], "verilog-simulators");
+        assert_eq!(reduction["failure"]["phase"], "execute");
+        assert_eq!(reduction["failure"]["outcome"], "oracle_disagreement");
+        assert_eq!(
+            reduction["failure"]["references"],
+            serde_json::json!(["integer-model"])
+        );
+        assert!(!reduction["attempts"].as_array().unwrap().is_empty());
+        let minimized: Case =
+            serde_json::from_slice(&fs::read(out.join("case.json")).unwrap()).unwrap();
+        assert!(minimized.inputs.len() <= original.inputs.len());
+        let minimized_report: CaseReport =
+            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+        assert_eq!(
+            select_failure(&minimized, &config, &minimized_report)
+                .unwrap()
+                .backend,
+            "verilog-simulators"
+        );
+        assert_eq!(fs::read_to_string(out.join("candidate.v")).unwrap(), module);
+    }
+
+    /// A repaired candidate cannot reuse the retained violation.
+    #[test]
+    #[cfg(unix)]
+    fn a_repaired_verilog_candidate_leaves_no_reduction_target() {
+        let root = tempfile::tempdir().unwrap();
+        let config = verilog_config();
+        let original = case();
+        let module = compiler_lab::verilog::module(&original);
+        let lane = root.path().join("lane");
+        fs::create_dir_all(&lane).unwrap();
+        let saved = lab::evaluate_retained_verilog(&original, &config, &lane, &module).unwrap();
+        assert!(select_failure(&original, &config, &saved).is_none());
+        let bundle = root.path().join("bundle");
+        fs::create_dir_all(&bundle).unwrap();
+        lab::write_json(&bundle.join("case.json"), &original).unwrap();
+        lab::write_json(&bundle.join("config.json"), &config).unwrap();
+        lab::write_json(&bundle.join("report.json"), &saved).unwrap();
+        fs::write(bundle.join(compiler_lab::verilog::MODULE_FILE), &module).unwrap();
+        let out = root.path().join("out");
+        assert!(!run(&bundle, &out, 8).unwrap());
+        let reduction: serde_json::Value =
+            serde_json::from_slice(&fs::read(out.join("reduction.json")).unwrap()).unwrap();
+        assert!(reduction["rtl"].is_null());
+        assert_eq!(reduction["evaluations"], 0);
     }
 
     fn cpp_config(compiler_matrix: bool) -> RunConfig {
