@@ -113,13 +113,19 @@ pub(super) fn run(
         ("verilog-verilator-O0", "-O0"),
         ("verilog-verilator-O3", "-O3"),
     ] {
+        let build_directory = directory.join(format!("verilator{optimization}"));
+        if build_directory.exists() {
+            fs::remove_dir_all(&build_directory)?;
+        }
         let mut build = Command::new(&config.verilator);
         build
             .current_dir(&directory)
             .args(["--binary", optimization, "--top-module", "testbench"])
+            .arg("--Mdir")
+            .arg(&build_directory)
             .args([emitter::MODULE_FILE, emitter::TESTBENCH_FILE]);
         let mut built = stage(backend, "build", &mut build, &directory, timeout)?;
-        let artifact_path = directory.join("obj_dir").join("Vtestbench");
+        let artifact_path = build_directory.join("Vtestbench");
         artifact(&mut built, &artifact_path)?;
         let mut observation = built;
         if observation.outcome == Outcome::Pass {
@@ -181,5 +187,98 @@ mod tests {
         parse(&mut parsed, 2);
         assert_eq!(parsed.outcome, Outcome::Pass);
         assert_eq!(parsed.values, Some(vec![u64::MAX, 0]));
+    }
+
+    #[cfg(unix)]
+    fn fake_tools(directory: &Path, words: &str) -> RunConfig {
+        use std::os::unix::fs::PermissionsExt;
+
+        fs::create_dir_all(directory).unwrap();
+        let write = |name: &str, body: &str| {
+            let path = directory.join(name);
+            fs::write(&path, body).unwrap();
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+            path.to_string_lossy().into_owned()
+        };
+        let iverilog = write(
+            "iverilog",
+            "#!/bin/sh\nif [ \"$1\" = \"-V\" ]; then echo Icarus; exit 0; fi\n             printf vvp > case.vvp\n",
+        );
+        let vvp = write(
+            "vvp",
+            &format!(
+                "#!/bin/sh\nif [ \"$1\" = \"-V\" ]; then echo vvp; exit 0; fi\n\
+                 printf '%s\\n' {words}\n",
+                words = words.replace('\n', " "),
+            ),
+        );
+        let cxx = write("cxx", "#!/bin/sh\necho c++\n");
+        let verilator = write(
+            "verilator",
+            &format!(
+                "#!/bin/sh\n\
+                 if [ \"$1\" = \"--version\" ]; then echo Verilator; exit 0; fi\n\
+                 optimize=\"\"\nmdir=\"\"\nnext=\"\"\n\
+                 for arg in \"$@\"; do\n\
+                   if [ \"$next\" = 1 ]; then mdir=\"$arg\"; next=\"\"; continue; fi\n\
+                   if [ \"$arg\" = \"--Mdir\" ]; then next=1; fi\n\
+                   if [ \"$arg\" = \"-O3\" ]; then optimize=1; fi\n\
+                 done\n\
+                 if [ \"$optimize\" = 1 ]; then exit 0; fi\n\
+                 mkdir -p \"$mdir\"\n\
+                 printf '#!/bin/sh\\nprintf \"%%s\\\\n\" {words}\\n' > \"$mdir/Vtestbench\"\n\
+                 chmod +x \"$mdir/Vtestbench\"\n",
+                words = words.replace('\n', " "),
+            ),
+        );
+        let mut config = RunConfig::default();
+        config.iverilog = iverilog;
+        config.vvp = vvp;
+        config.cpp_compiler = cxx;
+        config.verilator = verilator;
+        config.timeout_ms = 30_000;
+        config
+    }
+
+    /// A stale executable from another optimization mode cannot satisfy a build.
+    #[cfg(unix)]
+    #[test]
+    fn an_optimization_build_owns_its_executable() {
+        let case = compiler_lab::case::generate(7, 8);
+        let expected = case.expected();
+        let words = expected
+            .iter()
+            .map(u64::to_string)
+            .collect::<Vec<_>>()
+            .join("\n");
+        let root = std::env::temp_dir().join(format!(
+            "compiler-lab-verilog-freshness-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let tools = root.join("tools");
+        let config = fake_tools(&tools, &words);
+        let outcomes = |attempt| {
+            run(&case, &config, &root.join(format!("work-{attempt}")), &expected)
+                .unwrap()
+                .into_iter()
+                .map(|observation| (observation.backend, observation.outcome, observation.phase))
+                .collect::<Vec<_>>()
+        };
+        for attempt in 0..2 {
+            let observed = outcomes(attempt);
+            assert_eq!(observed[0].1, Outcome::Pass, "Icarus: {observed:?}");
+            assert_eq!(observed[1], ("verilog-verilator-O0".to_owned(), Outcome::Pass, "execute".to_owned()), "{observed:?}");
+            assert_eq!(
+                observed[2],
+                (
+                    "verilog-verilator-O3".to_owned(),
+                    Outcome::CompilerFailure,
+                    "artifact".to_owned()
+                ),
+                "A zero-exit build without its own executable cannot pass: {observed:?}"
+            );
+        }
+        fs::remove_dir_all(root).unwrap();
     }
 }

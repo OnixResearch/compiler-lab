@@ -253,7 +253,8 @@ Three backends run the same source.
 `verilog-icarus` elaborates with `iverilog -g2012` and executes `case.vvp` with `vvp`.
 `verilog-verilator-O0` and `verilog-verilator-O3` build a native executable with `verilator --binary`, and the model optimization is separate from the C++ build.
 The report names Icarus, `vvp`, Verilator, and the C++ compiler, with paths, BLAKE3 values, and versions.
-It also keeps Verilator's generated C++ under `obj_dir`.
+It also keeps each optimization mode's generated C++ in its own directory, `verilator-O0` or `verilator-O3`.
+That ownership prevents one mode from executing another mode's executable.
 The runtime banner is suppressed with `+verilator+quiet`, so only case words reach the parser.
 Use `--iverilog`, `--vvp`, and `--verilator` to select executable paths.
 A missing tool reports `unavailable`, and no backend substitutes another simulator.

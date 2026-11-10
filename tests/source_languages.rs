@@ -310,10 +310,13 @@ fn verilog_preserves_integer_branch_and_loop_boundaries() {
         assert_eq!(actual, expected, "icarus seed {}", case.seed);
 
         for optimization in ["-O0", "-O3"] {
+            let build_directory = directory.path().join(format!("verilator{optimization}"));
             let build = run_command(
                 std::process::Command::new(&verilator)
                     .current_dir(directory.path())
                     .args(["--binary", optimization, "--top-module", "testbench"])
+                    .arg("--Mdir")
+                    .arg(&build_directory)
                     .arg(&module)
                     .arg(&testbench),
                 Duration::from_secs(600),
@@ -327,7 +330,7 @@ fn verilog_preserves_integer_branch_and_loop_boundaries() {
                 build.stderr
             );
             let execution = run_command(
-                std::process::Command::new(directory.path().join("obj_dir").join("Vtestbench"))
+                std::process::Command::new(build_directory.join("Vtestbench"))
                     .arg("+verilator+quiet"),
                 Duration::from_secs(120),
             )

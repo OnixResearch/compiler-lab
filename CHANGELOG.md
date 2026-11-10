@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Give each Verilator optimization mode its own build directory and executable.
+- Reject a zero-exit Verilator build that does not produce the current executable.
 - Accept versioned hardware contracts with frozen manifest bindings.
 - Separate hardware inspection from evidence admission.
 - Reject historical or unattested device evidence.
