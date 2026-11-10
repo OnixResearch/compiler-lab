@@ -787,6 +787,7 @@ An admitted case needs `--timeout-ms 600000` here, because each theorem takes 75
 `--generation switch` generates one fixed switch shape from the seed. Seed 21 selects the `word_wrap` shape, and it admits its theorem in 113 s. Seed 48 selects `compact`, and it reports `unsupported` at once with the span rule.
 The switch profile keeps one step, so `--size` does not change its case.
 A replay of the generated switch session passes in 116 s and keeps the same generator identity.
+The profile also feeds the other lanes. Four generated switch cases, seeds 21 through 24, pass on the `clif` lane, and that set includes dense shapes.
 
 The report lists its four logical axioms and five opaque SIMD parameters.
 These parameters do not prove SIMD behavior.
