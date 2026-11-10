@@ -294,6 +294,19 @@ pub(super) fn declares_module(text: &str, module: &str) -> bool {
     false
 }
 
+/// Two closures with the same names and digests prove nothing.
+pub(super) fn same_closure(
+    reference: &[super::rtl_source::BundleFile],
+    candidate: &[super::rtl_source::BundleFile],
+) -> bool {
+    fn digests(files: &[super::rtl_source::BundleFile]) -> Vec<String> {
+        let mut digests: Vec<String> = files.iter().map(|file| file.sha256.clone()).collect();
+        digests.sort_unstable();
+        digests
+    }
+    !reference.is_empty() && digests(reference) == digests(candidate)
+}
+
 /// One declared width for one named port in the top module body.
 fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
     for (index, _) in text.match_indices(direction) {
@@ -543,6 +556,21 @@ pub fn run(options: Options) -> Result<bool> {
     };
     report.outcome = Outcome::Pass;
     for (index, files) in candidate_files.iter().enumerate() {
+        let candidate: Vec<super::rtl_source::BundleFile> = request
+            .candidate
+            .iter()
+            .filter(|file| file.candidate_index == index)
+            .cloned()
+            .collect();
+        if same_closure(&request.reference, &candidate) {
+            report.observe(
+                index,
+                "identity",
+                Outcome::Unsupported,
+                "The candidate closure matches the reference closure, so it proves nothing",
+            );
+            continue;
+        }
         let mut tops = Vec::new();
         for file in files {
             let text = fs::read_to_string(file)?;
@@ -619,6 +647,24 @@ mod tests {
         let elaboration = "ERROR: Module `nope' not found!";
         assert!(unproven_cells(counterexample));
         assert!(!unproven_cells(elaboration));
+    }
+
+    /// A candidate with the reference bytes proves nothing.
+    #[test]
+    fn a_candidate_matching_the_reference_refuses() {
+        let file = |name: &str, sha256: &str| super::super::rtl_source::BundleFile {
+            role: "candidate0".to_owned(),
+            candidate_index: 0,
+            name: name.to_owned(),
+            sha256: sha256.to_owned(),
+        };
+        assert!(same_closure(&[file("a.v", "aaa")], &[file("b.v", "aaa")]));
+        assert!(same_closure(
+            &[file("a.v", "aaa"), file("h.v", "bbb")],
+            &[file("h.v", "bbb"), file("b.v", "aaa")]
+        ));
+        assert!(!same_closure(&[file("a.v", "aaa")], &[file("a.v", "ccc")]));
+        assert!(!same_closure(&[file("a.v", "aaa")], &[]));
     }
 
     /// The frozen contract names one 64-bit interface.

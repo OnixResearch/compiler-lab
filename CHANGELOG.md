@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse a candidate closure that matches the reference bytes.
+
 - Read the interface stage from the top module body alone.
 
 - Read the interface stage from ANSI headers and separate port declarations alike.

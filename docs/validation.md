@@ -490,7 +490,9 @@ The contract reads 64-bit `x` and `y` inputs, and it writes a 64-bit `out`.
 It states signed two's complement semantics, a shift mask of 63 bits, and no precondition over all 2^128 input valuations.
 The reference is a Rust bit-vector right shift in the command.
 
-Each candidate closure passes three stages.
+Each candidate closure passes four stages.
+The identity stage refuses a candidate closure whose digests match the reference closure.
+Such a candidate proves nothing, so the report names it `unsupported`.
 The interface stage reads every port declaration and needs one 64-bit `x`, one 64-bit `y`, and one 64-bit `out`.
 Both the ANSI header and separate `input`/`output` lines count.
 Only the top module body answers, so a neighbouring module cannot speak for it.
