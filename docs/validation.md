@@ -26,6 +26,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `target` | Compile-only, native, Wasmtime, emulator, or SSH evidence |
 | [`relibc`](#relibc) | Host-libc and static relibc comparisons with concrete C checks. |
 | [`hardware`](#hardware) | Versioned hardware contracts and supplied evidence receipts |
+| [`rtl-equivalence`](#combinational-rtl-admission) | External combinational RTL with simulation and SAT equivalence |
 | `matrix` | Selected checks across rustc, cg-clif, and cg-gcc |
 | `snapshots` | Function-level MIR, LLBC, and VIR snapshots |
 | `tools` | Tool identities without translation |
@@ -412,6 +413,34 @@ A supplied device identity is never remote attestation.
 The command rejects a receipt that claims an attested device identity.
 
 Exact integers above 2^53 keep their decimal value in a receipt and in every report.
+
+### Combinational RTL admission
+
+The `rtl-equivalence` command admits external combinational RTL against the frozen `signed-scale` scalar contract.
+The contract reads 64-bit `x` and `y` inputs, and it writes a 64-bit `out`.
+It states signed two's complement semantics, a shift mask of 63 bits, and no precondition over all 2^128 input valuations.
+The reference is a Rust bit-vector right shift in the command.
+
+Each candidate closure passes two stages.
+The first stage compares 64 boundary input pairs with the Rust reference through Icarus and `vvp`.
+The second stage proves reference and candidate equivalence for every input valuation with Yosys.
+Yosys uses `equiv_make`, `equiv_simple`, and `equiv_status -assert` on flattened modules.
+A simulation difference fails without the second stage.
+An unproven equivalence cell is a solver counterexample and fails the candidate.
+The report keeps simulation and equivalence observations separate.
+
+Repeat `--candidate` for independent implementations.
+Use `--reference-include` and `--candidate-include` for source files that the top module reads.
+The request binds the roles, names, and SHA-256 digests of every source file, the module, the contract, and shared parameters.
+Supply `--expect-binding-sha256` to refuse a changed closure, a substituted reference, or a changed parameter set.
+Supply `--replay <RETAINED>` to rerun the retained source copies and their binding.
+Use `--yosys`, `--iverilog`, and `--vvp` to name each engine.
+A missing engine produces `unavailable`.
+
+A pass is a solver-backed combinational claim with an explicit trust boundary.
+It is not a Lean or HOL kernel proof.
+It does not establish natural-language intent, the Rust reference implementation, or native-code correctness.
+The initial fragment supports this one scalar contract only.
 
 ### Checked process traces
 
@@ -849,6 +878,9 @@ Reports retain resolved paths, BLAKE3 hashes, versions, and exact missing-tool e
 
 Missing tools produce `unavailable` and exit 1.
 A failed version probe preserves binary availability and records its error.
+
+The development shell provides Icarus, Verilator, and Yosys from the pinned nixpkgs.
+The `rtl-equivalence` route uses Yosys for all-input equivalence and Icarus for simulation.
 
 The [validation shell](../nix/validation.nix) pins `nightly-2026-10-19` with rust-src, Miri, cg-clif preview, and `wasm32-unknown-unknown`.
 It also supplies Python and cargo-bisect-rustc.

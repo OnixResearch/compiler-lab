@@ -1,4 +1,4 @@
-# Verilog lane tools: Icarus Verilog and Verilator from the pinned nixpkgs.
+# Verilog lane tools: Icarus Verilog, Verilator, and Yosys from the pinned nixpkgs.
 #
 # Verilator 5.048 ships a pregenerated lexer. On Darwin 26 hosts, its own
 # src/flexfix rewrites the lexer signatures to size_t, which disagrees with the
@@ -8,6 +8,7 @@
 }:
 rec {
   iverilog = pkgs.iverilog;
+  yosys = pkgs.yosys;
   verilator = pkgs.verilator.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
       sed -i 's/if platform.system() == "Darwin":/if False:/' src/flexfix
@@ -16,5 +17,6 @@ rec {
   tools = [
     iverilog
     verilator
+    yosys
   ];
 }

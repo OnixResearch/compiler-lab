@@ -259,6 +259,11 @@ const DEPENDENCIES: &[DependencyFact] = &[
         purpose: "Run Icarus Verilog output.",
     },
     DependencyFact {
+        id: "yosys",
+        program: Some("yosys"),
+        purpose: "Prove combinational equivalence over every input valuation.",
+    },
+    DependencyFact {
         id: "verilator",
         program: Some("verilator"),
         purpose: "Translate and compile the Verilog lane.",
@@ -1186,6 +1191,21 @@ const PROFILES: &[ProfileFact] = &[
         restrictions: &[
             "The mode and target matrix bounds each run.",
             "A Wasm fixture needs Wasmtime.",
+        ],
+    },
+    ProfileFact {
+        id: "rtl-equivalence",
+        purpose: "Check external combinational RTL against a frozen signed-scale contract.",
+        tools: &["yosys", "iverilog", "vvp"],
+        prerequisites: &[
+            "A reference RTL closure and one or more candidate closures.",
+            "A Yosys equivalence route with an Icarus simulation cross-check.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &["buffered-rtl", "sequential-rtl", "contracts"],
+        restrictions: &[
+            "The initial fragment supports one 64-bit signed right shift.",
+            "The result is not a Lean or HOL kernel proof.",
         ],
     },
     ProfileFact {

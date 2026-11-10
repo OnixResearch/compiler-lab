@@ -32,6 +32,7 @@ mod repair_provenance;
 mod repair_support;
 pub mod revisions;
 pub mod riscv_proof;
+pub mod rtl_equivalence;
 pub mod snapshots;
 pub mod source_fuzz;
 pub mod statement_audit;
@@ -105,6 +106,8 @@ pub enum Checks {
     VerusArtifact(verus_artifact::Options),
     /// Check exact RISC-V bytes with the pinned Sail Lean model.
     RiscvProof(riscv_proof::Options),
+    /// Check external combinational RTL candidates against a signed-scale contract.
+    RtlEquivalence(rtl_equivalence::Options),
     /// Check exact Core Wasm bytes with the pinned WasmCert model.
     WasmProof(wasm_proof::Options),
     /// Compare exact rustc and C LLVM optimization inputs.
@@ -152,6 +155,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::AssemblyProof(options) => assembly_proof::run(options),
         Checks::VerusArtifact(options) => verus_artifact::run(options),
         Checks::RiscvProof(options) => riscv_proof::run(options),
+        Checks::RtlEquivalence(options) => rtl_equivalence::run(options),
         Checks::WasmProof(options) => wasm_proof::run(options),
         Checks::LlvmTranslation(options) => llvm_translation::run(options),
         Checks::BuildSystem(options) => build_system::run(options),

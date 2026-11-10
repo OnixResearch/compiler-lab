@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Admit external combinational RTL only after simulation and all-input Yosys equivalence.
+- Bind source closures, modules, and parameters to a refused stale digest.
+- Replay a retained combinational request from its copied source closure.
+
 - Measure native candidate kernel batches separately from process wall time.
 - Reject missing, forged, or inconsistent benchmark telemetry.
 - Add an opt-in mnemonic assembly target to dataset export.

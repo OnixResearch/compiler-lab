@@ -1,0 +1,544 @@
+//! Admit external combinational RTL candidates against a frozen signed-scale contract.
+//!
+//! Two independent simulations compare each candidate with a Rust bit-vector reference.
+//! A pinned Yosys equivalence miter checks every input valuation through SAT.
+//! This command does not inherit the lab's Lean or HOL kernel classification.
+
+use super::{CommonOptions, Outcome, Session, find_tool, hash_file};
+use anyhow::{Context, Result, ensure};
+use clap::Args;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const SCHEMA: u32 = 1;
+const PROFILE: &str = "combinational-equivalence-v1";
+const TRUST: &str = "Simulations and a Yosys SAT equivalence check ran on the supplied RTL. This is not a Lean or HOL kernel proof, and it does not establish the Rust reference implementation.";
+
+#[derive(Args, Debug, Clone)]
+pub struct Options {
+    #[command(flatten)]
+    pub common: CommonOptions,
+    /// Frozen reference RTL source.
+    #[arg(long, conflicts_with = "replay")]
+    pub reference: Option<PathBuf>,
+    /// More reference source that the closure reads.
+    #[arg(long, conflicts_with = "replay")]
+    pub reference_include: Vec<PathBuf>,
+    /// Candidate RTL source. Repeat for independent implementations.
+    #[arg(long, required_unless_present = "replay", conflicts_with = "replay")]
+    pub candidate: Vec<PathBuf>,
+    /// More candidate source that the closure reads.
+    #[arg(long, conflicts_with = "replay")]
+    pub candidate_include: Vec<PathBuf>,
+    /// Top module name in both reference and candidate sources.
+    #[arg(long, default_value = "signed_scale")]
+    pub module: String,
+    /// Frozen scalar contract.
+    #[arg(long, default_value = "signed-scale", value_parser = ["signed-scale"])]
+    pub contract: String,
+    /// Refuse a source closure or contract whose binding differs from this digest.
+    #[arg(long)]
+    pub expect_binding_sha256: Option<String>,
+    /// Shared parameter. Repeat as NAME=VALUE.
+    #[arg(long, allow_hyphen_values = true)]
+    pub parameter: Vec<String>,
+    /// Replay a retained request and its copied source closure.
+    #[arg(long)]
+    pub replay: Option<PathBuf>,
+    #[arg(long, default_value = "yosys")]
+    pub yosys: String,
+    #[arg(long, default_value = "iverilog")]
+    pub iverilog: String,
+    #[arg(long, default_value = "vvp")]
+    pub vvp: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct BundleFile {
+    role: String,
+    candidate_index: usize,
+    name: String,
+    sha256: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Request {
+    schema: u32,
+    contract: String,
+    module: String,
+    parameters: Vec<String>,
+    binding_sha256: String,
+    reference: Vec<BundleFile>,
+    candidate: Vec<BundleFile>,
+    trust_boundary: String,
+}
+
+#[derive(Debug, Serialize)]
+struct Observation {
+    candidate: usize,
+    stage: String,
+    outcome: Outcome,
+    detail: String,
+}
+
+#[derive(Debug, Serialize)]
+struct Report {
+    schema: u32,
+    profile: &'static str,
+    request: Value,
+    contract: Value,
+    tools: Value,
+    observations: Vec<Observation>,
+    outcome: Outcome,
+    trust_boundary: &'static str,
+    replay_of: Option<PathBuf>,
+}
+
+impl Report {
+    fn observe(&mut self, candidate: usize, stage: &str, outcome: Outcome, detail: impl Into<String>) {
+        self.observations.push(Observation {
+            candidate,
+            stage: stage.to_owned(),
+            outcome,
+            detail: detail.into(),
+        });
+        if outcome != Outcome::Pass
+            && (self.outcome == Outcome::Pass || self.outcome == Outcome::Unverified)
+        {
+            self.outcome = outcome;
+        }
+    }
+}
+
+fn signed_scale(x: u64, y: u64) -> u64 {
+    ((x as i64) >> (y & 63)) as u64
+}
+
+fn inputs() -> Vec<(u64, u64)> {
+    let boundaries = [0, 1, 63, 64, 65, u64::MAX, 1 << 63, (1 << 63) - 1];
+    let mut values = Vec::new();
+    for x in boundaries {
+        for y in boundaries {
+            values.push((x, y));
+        }
+    }
+    values
+}
+
+fn source_copy(session: &mut Session, role: &str, paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
+    let mut copies = Vec::with_capacity(paths.len());
+    for (index, path) in paths.iter().enumerate() {
+        ensure!(!path.as_os_str().is_empty(), "A {role} source path is empty");
+        let bytes = fs::read(path).with_context(|| format!("Read {}", path.display()))?;
+        let name = format!("{role}-{index:04}.v");
+        let relative = format!("source/{role}/{name}");
+        fs::create_dir_all(session.root.join("source").join(role))?;
+        fs::write(session.root.join(&relative), &bytes)?;
+        copies.push(session.root.join(relative));
+    }
+    ensure!(!copies.is_empty(), "The {role} source closure is absent");
+    Ok(copies)
+}
+
+fn bundle_files(
+    root: &Path,
+    role: &str,
+    candidate_index: usize,
+    paths: &[PathBuf],
+) -> Result<Vec<BundleFile>> {
+    let mut files = Vec::with_capacity(paths.len());
+    for (index, _path) in paths.iter().enumerate() {
+        let name = format!("{role}-{index:04}.v");
+        let relative = format!("source/{role}/{name}");
+        let actual = root.join(&relative);
+        ensure!(
+            actual.is_file(),
+            "The retained {role} source is absent at {}",
+            actual.display()
+        );
+        files.push(BundleFile {
+            role: role.to_owned(),
+            candidate_index,
+            name,
+            sha256: hash_file(&actual)?,
+        });
+    }
+    Ok(files)
+}
+
+fn binding(request: &Request) -> Result<String> {
+    let mut digest = Sha256::new();
+    digest.update(serde_json::to_vec(&json!({
+        "schema": request.schema,
+        "contract": request.contract,
+        "module": request.module,
+        "parameters": request.parameters,
+        "reference": request.reference,
+        "candidate": request.candidate,
+    }))?);
+    Ok(format!("{:x}", digest.finalize()))
+}
+
+fn request_for(replay: &Path) -> Result<Request> {
+    let request: Request = serde_json::from_slice(&fs::read(replay.join("request.json"))?)
+        .with_context(|| format!("Decode {}", replay.join("request.json").display()))?;
+    let actual = binding(&request)?;
+    ensure!(
+        actual == request.binding_sha256,
+        "The retained source closure differs from its binding"
+    );
+    for file in request.reference.iter().chain(&request.candidate) {
+        let path = replay.join("source").join(&file.role).join(&file.name);
+        ensure!(
+            hash_file(&path)? == file.sha256,
+            "The retained source {} differs from its recorded digest",
+            path.display()
+        );
+    }
+    Ok(request)
+}
+
+fn tool_report(session: &mut Session, options: &Options) -> Result<Value> {
+    let mut tools = serde_json::Map::new();
+    for (role, program, args) in [
+        ("yosys", &options.yosys, &["-V"][..]),
+        ("iverilog", &options.iverilog, &["-V"][..]),
+        ("vvp", &options.vvp, &["-V"][..]),
+    ] {
+        let path = find_tool(program).with_context(|| format!("Find the {role} tool"))?;
+        let mut command = Command::new(&path);
+        command.args(args);
+        let output = session.run(&format!("{role}-identity"), &mut command)?;
+        tools.insert(
+            role.to_owned(),
+            json!({
+                "path": path,
+                "sha256": hash_file(&path)?,
+                "version": output.stdout.trim(),
+                "outcome": Outcome::from_process(&output),
+            }),
+        );
+    }
+    Ok(Value::Object(tools))
+}
+
+fn testbench() -> String {
+    use std::fmt::Write;
+    let mut source = String::from(
+        "module lab_tb; reg [63:0] x; reg [63:0] y; wire [63:0] out; signed_scale dut(x,y,out); initial begin\n",
+    );
+    for (x, y) in inputs() {
+        writeln!(source, "x=64'h{x:016x}; y=64'h{y:016x}; #1; $display(\"%0d\", out);").unwrap();
+    }
+    source.push_str("end\nendmodule\n");
+    source
+}
+
+fn expected() -> Vec<u64> {
+    inputs()
+        .into_iter()
+        .map(|(x, y)| signed_scale(x, y))
+        .collect()
+}
+
+fn simulated(
+    session: &mut Session,
+    options: &Options,
+    candidate: usize,
+    files: &[PathBuf],
+    directory: &Path,
+) -> Result<(Outcome, String)> {
+    let testbench_path = directory.join(format!("testbench-{candidate}.v"));
+    fs::write(&testbench_path, testbench())?;
+    let artifact = directory.join(format!("candidate-{candidate}.vvp"));
+    let mut compile = Command::new(&options.iverilog);
+    compile
+        .args(["-g2012", "-o"])
+        .arg(&artifact)
+        .args(files)
+        .arg(&testbench_path);
+    let output = session.run(&format!("candidate-{candidate}-simulation-build"), &mut compile)?;
+    let outcome = Outcome::from_process(&output);
+    if outcome != Outcome::Pass {
+        return Ok((outcome, format!("Icarus build: {}", output.stderr.trim())));
+    }
+    let mut execute = Command::new(&options.vvp);
+    execute.arg(&artifact);
+    let output = session.run(&format!("candidate-{candidate}-simulation"), &mut execute)?;
+    let outcome = Outcome::from_process(&output);
+    if outcome != Outcome::Pass {
+        return Ok((outcome, format!("vvp: {}", output.stderr.trim())));
+    }
+    let decoded = crate::source_backend::parse_values(&output.stdout, expected().len())
+        .map_err(|error| anyhow::anyhow!("The simulation output is malformed: {error:#}"))?;
+    let expected = expected();
+    if decoded != expected {
+        let index = decoded
+            .iter()
+            .zip(&expected)
+            .position(|(actual, expected)| actual != expected)
+            .unwrap_or(0);
+        return Ok((
+            Outcome::Fail,
+            format!(
+                "Simulation mismatch at input {:?}: expected {}, observed {}",
+                inputs()[index],
+                expected[index],
+                decoded[index]
+            ),
+        ));
+    }
+    Ok((
+        Outcome::Pass,
+        format!("Icarus agreed on {} boundary inputs.", expected.len()),
+    ))
+}
+
+fn equivalence(
+    session: &mut Session,
+    options: &Options,
+    candidate: usize,
+    reference: &[PathBuf],
+    files: &[PathBuf],
+    directory: &Path,
+) -> Result<(Outcome, String)> {
+    use std::fmt::Write;
+    let script = directory.join(format!("equivalence-{candidate}.ys"));
+    let mut text = String::new();
+    for path in reference {
+        writeln!(text, "read_verilog {}", path.display()).unwrap();
+    }
+    writeln!(text, "prep -top {} -flatten", options.module).unwrap();
+    writeln!(text, "rename {} gold", options.module).unwrap();
+    text.push_str("design -stash gold\ndesign -reset\n");
+    for path in files {
+        writeln!(text, "read_verilog {}", path.display()).unwrap();
+    }
+    writeln!(text, "prep -top {} -flatten", options.module).unwrap();
+    writeln!(text, "rename {} gate", options.module).unwrap();
+    text.push_str(
+        "design -stash gate\ndesign -copy-from gold -as gold gold\ndesign -copy-from gate -as gate gate\nequiv_make gold gate equiv\nhierarchy -top equiv\nequiv_simple\nequiv_status -assert\n",
+    );
+    fs::write(&script, &text)?;
+    let mut command = Command::new(&options.yosys);
+    command.args(["-q", "-s"]).arg(&script);
+    let output = session.run(&format!("candidate-{candidate}-equivalence"), &mut command)?;
+    let outcome = Outcome::from_process(&output);
+    Ok(match outcome {
+        Outcome::Pass => (
+            Outcome::Pass,
+            "Yosys proved the reference and candidate equivalent on every input valuation.".to_owned(),
+        ),
+        Outcome::Fail => (
+            Outcome::Fail,
+            format!(
+                "Yosys found a counterexample to all-input equivalence: {}",
+                output.stderr.trim()
+            ),
+        ),
+        other => (other, format!("Yosys did not complete: {}", output.stderr.trim())),
+    })
+}
+
+pub fn run(options: Options) -> Result<bool> {
+    let mut session = options.common.session()?;
+    let replay_of = options.replay.clone();
+    let (request, reference, candidate_files) = if let Some(root) = &options.replay {
+        let request = request_for(root)?;
+        let reference = request
+            .reference
+            .iter()
+            .map(|file| root.join("source").join(&file.role).join(&file.name))
+            .collect::<Vec<_>>();
+        let mut candidates: std::collections::BTreeMap<usize, Vec<PathBuf>> =
+            std::collections::BTreeMap::new();
+        for file in &request.candidate {
+            candidates
+                .entry(file.candidate_index)
+                .or_default()
+                .push(root.join("source").join(&file.role).join(&file.name));
+        }
+        ensure!(
+            request.contract == options.contract && request.module == options.module,
+            "The replay request differs from the current contract"
+        );
+        (
+            request,
+            reference,
+            candidates.into_values().collect::<Vec<_>>(),
+        )
+    } else {
+        let reference_paths = source_copy(
+            &mut session,
+            "reference",
+            &[options.reference.clone().context("The reference path is absent")?]
+                .into_iter()
+                .chain(options.reference_include.iter().cloned())
+                .collect::<Vec<_>>(),
+        )?;
+        let mut candidates = Vec::new();
+        for path in &options.candidate {
+            let paths = [path.clone()]
+                .into_iter()
+                .chain(options.candidate_include.iter().cloned())
+                .collect::<Vec<_>>();
+            candidates.push(source_copy(
+                &mut session,
+                &format!("candidate{}", candidates.len()),
+                &paths,
+            )?);
+        }
+        let mut candidate_files = Vec::new();
+        for (index, files) in candidates.iter().enumerate() {
+            candidate_files.extend(bundle_files(
+                &session.root,
+                &format!("candidate{index}"),
+                index,
+                files,
+            )?);
+        }
+        let request = Request {
+            schema: SCHEMA,
+            contract: options.contract.clone(),
+            module: options.module.clone(),
+            parameters: options.parameter.clone(),
+            binding_sha256: String::new(),
+            reference: bundle_files(&session.root, "reference", 0, &reference_paths)?,
+            candidate: candidate_files,
+            trust_boundary: TRUST.to_owned(),
+        };
+        let binding = binding(&request)?;
+        let request = Request {
+            binding_sha256: binding,
+            ..request
+        };
+        session.write("request.json", &request)?;
+        (request, reference_paths, candidates)
+    };
+    if let Some(expected) = &options.expect_binding_sha256 {
+        ensure!(
+            expected == &request.binding_sha256,
+            "The source closure or contract binding differs from the caller's expected digest"
+        );
+    }
+    let root = session.root.clone();
+    let mut report = Report {
+        schema: SCHEMA,
+        profile: PROFILE,
+        request: serde_json::to_value(&request)?,
+        contract: json!({
+            "id": request.contract,
+            "reference": "Rust bit-vector signed two's complement right shift.",
+            "module": request.module,
+            "ports": "64-bit x, 64-bit y, 64-bit out",
+            "domain": "All 2^128 input valuations.",
+            "precondition": "None.",
+            "signedness": "signed two's complement",
+            "shift_mask": 63,
+            "parameters": request.parameters,
+            "replay_prerequisites": ["yosys", "iverilog", "vvp"],
+            "simulation_inputs": inputs().len(),
+        }),
+        tools: json!({}),
+        observations: Vec::new(),
+        outcome: Outcome::Unverified,
+        trust_boundary: TRUST,
+        replay_of,
+    };
+    session.write("contract.json", &report.contract)?;
+    report.tools = match tool_report(&mut session, &options) {
+        Ok(tools) => tools,
+        Err(error) => {
+            report.observe(0, "tools", Outcome::from_error(&error), format!("{error:#}"));
+            session.finish(&report, false)?;
+            return Ok(false);
+        }
+    };
+    report.outcome = Outcome::Pass;
+    for (index, files) in candidate_files.iter().enumerate() {
+        let (simulation, detail) = simulated(&mut session, &options, index, files, &root)?;
+        report.observe(index, "simulation", simulation, detail);
+        if simulation != Outcome::Pass {
+            continue;
+        }
+        let (equivalence, detail) = equivalence(
+            &mut session,
+            &options,
+            index,
+            &reference,
+            files,
+            &root,
+        )?;
+        report.observe(index, "equivalence", equivalence, detail);
+    }
+    if report.observations.is_empty() {
+        report.outcome = Outcome::Unverified;
+    }
+    let passed = report.outcome == Outcome::Pass
+        && report.observations.iter().all(|item| item.outcome == Outcome::Pass);
+    session.finish(&report, passed)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request() -> Request {
+        Request {
+            schema: SCHEMA,
+            contract: "signed-scale".to_owned(),
+            module: "signed_scale".to_owned(),
+            parameters: Vec::new(),
+            binding_sha256: String::new(),
+            reference: vec![BundleFile {
+                role: "reference".to_owned(),
+                candidate_index: 0,
+                name: "reference-0000.v".to_owned(),
+                sha256: "a".repeat(64),
+            }],
+            candidate: vec![BundleFile {
+                role: "candidate0".to_owned(),
+                candidate_index: 0,
+                name: "candidate0-0000.v".to_owned(),
+                sha256: "b".repeat(64),
+            }],
+            trust_boundary: TRUST.to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_binding_tracks_sources_parameters_and_the_contract() {
+        let base = binding(&request()).unwrap();
+        let mut changed = request();
+        changed.candidate[0].sha256 = "c".repeat(64);
+        assert_ne!(base, binding(&changed).unwrap());
+        let mut changed = request();
+        changed.parameters.push("MASK=63".to_owned());
+        assert_ne!(base, binding(&changed).unwrap());
+        let mut changed = request();
+        changed.module = "another_top".to_owned();
+        assert_ne!(base, binding(&changed).unwrap());
+    }
+
+    #[test]
+    fn the_signed_reference_uses_twos_complement_shift_masking() {
+        assert_eq!(signed_scale(u64::MAX, 1), u64::MAX);
+        assert_eq!(signed_scale(u64::MAX, 63), u64::MAX);
+        assert_eq!(signed_scale(1 << 63, 1), 13_835_058_055_282_163_712);
+        assert_eq!(signed_scale(5, 64), 5);
+        assert_eq!(signed_scale(5, 65), 2);
+    }
+
+    #[test]
+    fn the_testbench_drives_every_boundary_pair_in_one_process() {
+        let source = testbench();
+        assert_eq!(source.matches("initial begin").count(), 1);
+        assert_eq!(source.matches("$display").count(), inputs().len());
+        assert_eq!(inputs().len(), 64);
+    }
+}

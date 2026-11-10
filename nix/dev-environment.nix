@@ -34,6 +34,7 @@ in
     (import ./bend.nix { inherit pkgs; })
     (import ./verilog.nix { inherit pkgs; }).iverilog
     (import ./verilog.nix { inherit pkgs; }).verilator
+    (import ./verilog.nix { inherit pkgs; }).yosys
     (import ./souffle.nix { inherit pkgs; }).souffle
     (import ./prolog.nix { inherit pkgs; }).swipl
     (import ./prolog.nix { inherit pkgs; }).scryer

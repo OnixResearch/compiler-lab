@@ -36,6 +36,7 @@ rec {
     bend = bend;
     iverilog = verilog.iverilog;
     verilator = verilog.verilator;
+    yosys = verilog.yosys;
     souffle = souffle.souffle;
     swipl = prolog.swipl;
     scryer-prolog = prolog.scryer;

@@ -164,6 +164,7 @@ It does not claim a javac O0/O2 optimization comparison.
 | [`src/validation/`](../src/validation/) | Compiler checks, protocol models, and external proof adapters |
 | [`src/validation/relibc.rs`](../src/validation/relibc.rs), [`nix/relibc.nix`](../nix/relibc.nix) | Pinned Linux sysroot and concrete C-library checks. |
 | [`src/validation/hardware.rs`](../src/validation/hardware.rs), [`src/validation/hardware/`](../src/validation/hardware/) | Versioned hardware contracts, frozen manifest bindings, and supplied evidence admission. |
+| [`src/validation/rtl_equivalence.rs`](../src/validation/rtl_equivalence.rs), [`src/validation/rtl_equivalence/fixtures/`](../src/validation/rtl_equivalence/fixtures/) | External combinational RTL admission with Icarus simulation and Yosys equivalence. |
 | [`src/dataset.rs`](../src/dataset.rs), [`src/dataset/partition.rs`](../src/dataset/partition.rs) | Teacher corpus records plus public feedback, private entropy-derived, and frozen comparison inputs. |
 | [`src/build_inputs.rs`](../src/build_inputs.rs) | Copies the crate inputs that self-test and coverage fixtures need. |
 | [`src/case_contract.rs`](../src/case_contract.rs) | Strict case contract JSON. |
