@@ -784,7 +784,7 @@ Ordinary Wasm execution supports buffers separately.
 The upstream binary decoder remains trusted.
 `--max-steps` bounds the upstream proof-producing interpreter and defaults to `256`.
 An admitted case needs `--timeout-ms 600000` here, because each theorem takes 75 to 109 s.
-`--generation switch` generates one fixed switch shape from the seed. Seed 21 selects the `word_wrap` shape, and it admits its theorem in 113 s. Seed 48 selects `compact`, and it reports `unsupported` at once with the span rule.
+`--generation switch` generates one fixed switch shape from the seed. A sweep over seeds 0 through 23 admits two shapes: seed 21 (`word_wrap`) proves in 113 s, and seed 22 (no arms) proves too. The other 22 seeds report `unsupported` at once with the span rule.
 The switch profile keeps one step, so `--size` does not change its case.
 A replay of the generated switch session passes in 116 s and keeps the same generator identity.
 The profile also feeds the other lanes. Four generated switch cases, seeds 21 through 24, pass on the `clif` lane, and that set includes dense shapes.
