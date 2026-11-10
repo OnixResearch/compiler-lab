@@ -650,6 +650,12 @@ An absent `native-candidate` input is an invalid argument that names its path.
 `dataset` writes `report.json` with kind `teacher_corpus` and schema 1.
 That report holds `groups`, `records`, `held_out_operation_combinations`, and `split_rule`.
 `--optimization` accepts `none`, `speed`, or `speed_and_size`. The default is `speed`.
+`--mnemonic-target` adds an experimental instruction and label view beside the exact byte directives.
+`--assembler` defaults to `clang`, and `--disassembler` defaults to `llvm-objdump`.
+The initial fragment accepts only an `aarch64-apple-darwin` target.
+The exporter reassembles that view and requires the exact finalized bytes.
+A changed byte, unsupported target, or absent tool reports `unavailable` or `non-round-tripping`.
+The byte-directive `teacher.s` and `final.bin` remain authoritative.
 `dataset` writes canonical programs, teacher artifacts, public feedback inputs, private scored inputs, and deterministic structural splits.
 Semantic identities include the ordered operations and exact constants.
 Cases with the same structure stay in one split.

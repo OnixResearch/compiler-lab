@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an opt-in mnemonic assembly target to dataset export.
+- Admit that target only when reassembly reproduces the exact finalized bytes.
 - Generate bounded-buffer cases with valid load and store boundaries.
 - Mutate buffer contents, lengths, and memory operations within case bounds.
 - Record the versioned generation profile in campaign and guided settings.

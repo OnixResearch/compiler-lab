@@ -27,6 +27,15 @@ pub struct Options {
     pub attempt_budget: u32,
     #[arg(long, default_value_t = 0)]
     pub feedback_budget: u32,
+    /// Add a round-trip-checked mnemonic assembly target beside the exact bytes.
+    #[arg(long)]
+    pub mnemonic_target: bool,
+    /// Select the pinned disassembler for the mnemonic target.
+    #[arg(long, default_value = "llvm-objdump")]
+    pub disassembler: String,
+    /// Select the pinned assembler for the mnemonic target.
+    #[arg(long, default_value = "clang")]
+    pub assembler: String,
 }
 
 pub fn digest(bytes: &[u8]) -> String {
@@ -117,6 +126,237 @@ pub fn read_case(path: &Path) -> Result<Case> {
     Ok(case)
 }
 
+/// One decoded instruction from the pinned disassembler.
+struct DecodedInstruction {
+    address: usize,
+    text: String,
+}
+
+/// Return the declared mnemonic subtree status for one teacher artifact.
+fn mnemonic_target(
+    directory: &Path,
+    entry: &str,
+    target: &str,
+    bytes: &[u8],
+    options: &Options,
+    timeout: std::time::Duration,
+) -> Result<Value> {
+    let tools = json!({
+        "assembler": crate::source_backend::tool_identity(
+            &options.assembler,
+            &["--version"],
+            timeout,
+        ),
+        "disassembler": crate::source_backend::tool_identity(
+            &options.disassembler,
+            &["--version"],
+            timeout,
+        ),
+        "target": target,
+        "entry": entry,
+        "options": ["--target", "-c", "-d", "--no-show-raw-insn", "-s", "-j __text"],
+    });
+    if !target.starts_with("aarch64-apple-darwin") {
+        return Ok(json!({
+            "status": "unavailable",
+            "reason": "The initial mnemonic fragment supports only aarch64-apple-darwin.",
+            "tools": tools,
+        }));
+    }
+    let byte_source = directory.join("teacher.s");
+    let object = directory.join("teacher.o");
+    let assembled = match std::process::Command::new(&options.assembler)
+        .arg(format!("--target={target}"))
+        .arg("-c")
+        .arg(&byte_source)
+        .arg("-o")
+        .arg(&object)
+        .output()
+    {
+        Ok(output) => output,
+        Err(error) => {
+            return Ok(json!({
+                "status": "unavailable",
+                "reason": format!("The assembler did not start: {error}"),
+                "tools": tools,
+            }));
+        }
+    };
+    if !assembled.status.success() {
+        return Ok(json!({
+            "status": "unavailable",
+            "reason": format!("The byte source did not assemble: {}", String::from_utf8_lossy(&assembled.stderr)),
+            "tools": tools,
+        }));
+    }
+    let listing = match std::process::Command::new(&options.disassembler)
+        .args(["-d", "--no-show-raw-insn"])
+        .arg(&object)
+        .output()
+    {
+        Ok(output) => output,
+        Err(error) => {
+            return Ok(json!({
+                "status": "unavailable",
+                "reason": format!("The disassembler did not start: {error}"),
+                "tools": tools,
+            }));
+        }
+    };
+    ensure!(listing.status.success(), "The pinned disassembler failed");
+    let mut decoded = Vec::new();
+    for line in String::from_utf8_lossy(&listing.stdout).lines() {
+        let trimmed = line.trim_start();
+        let Some((address, text)) = trimmed.split_once(':') else {
+            continue;
+        };
+        if address.is_empty() || !address.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            continue;
+        }
+        let Ok(address) = usize::from_str_radix(address, 16) else {
+            continue;
+        };
+        let text = text.trim();
+        if !text.is_empty() {
+            decoded.push(DecodedInstruction {
+                address,
+                text: text.to_owned(),
+            });
+        }
+    }
+    if decoded.is_empty() {
+        return Ok(json!({
+            "status": "unavailable",
+            "reason": "The disassembler decoded no instruction.",
+            "tools": tools,
+        }));
+    }
+    let addresses: BTreeSet<usize> = decoded.iter().map(|item| item.address).collect();
+    let mut source = format!(".text\n.p2align 2\n.globl {entry}\n{entry}:\n");
+    let mut invalid = None;
+    for instruction in &decoded {
+        let mut words = instruction.text.split_whitespace();
+        let mnemonic = words.next().unwrap_or_default();
+        let branch = matches!(
+            mnemonic,
+            "b" | "bl" | "cbz" | "cbnz" | "tbz" | "tbnz"
+        ) || mnemonic.starts_with("b.");
+        let mut rendered = instruction.text.clone();
+        if branch || mnemonic == "adr" || mnemonic == "adrp" {
+            let operands = instruction.text[mnemonic.len()..].to_owned();
+            let mut rest = Vec::new();
+            let mut labels = 0_usize;
+            for token in operands.split_whitespace() {
+                if token.starts_with('<') {
+                    continue;
+                }
+                if let Some(value) = token.strip_prefix("0x")
+                    && let Ok(address) = usize::from_str_radix(value, 16)
+                    && addresses.contains(&address)
+                {
+                    rest.push(format!(".L{address:x}"));
+                    labels += 1;
+                } else {
+                    rest.push(token.to_owned());
+                }
+            }
+            if branch && labels != 1 {
+                invalid = Some(format!("Ambiguous branch operand: {}", instruction.text));
+            }
+            rendered = format!("{mnemonic} {}", rest.join(" "));
+        }
+        source.push_str(&format!(
+            ".L{:x}:\n\t{rendered}\n",
+            instruction.address
+        ));
+    }
+    if let Some(reason) = invalid {
+        return Ok(json!({
+            "status": "non-round-tripping",
+            "reason": reason,
+            "tools": tools,
+        }));
+    }
+    let mnemonic_source = directory.join("teacher.mnemonic.s");
+    fs::write(&mnemonic_source, &source)?;
+    let mnemonic_object = directory.join("teacher.mnemonic.o");
+    let rebuilt = match std::process::Command::new(&options.assembler)
+        .arg(format!("--target={target}"))
+        .arg("-c")
+        .arg(&mnemonic_source)
+        .arg("-o")
+        .arg(&mnemonic_object)
+        .output()
+    {
+        Ok(output) => output,
+        Err(error) => {
+            return Ok(json!({
+                "status": "unavailable",
+                "reason": format!("The assembler did not start: {error}"),
+                "tools": tools,
+            }));
+        }
+    };
+    if !rebuilt.status.success() {
+        return Ok(json!({
+            "status": "non-round-tripping",
+            "reason": format!("The mnemonic source did not assemble: {}", String::from_utf8_lossy(&rebuilt.stderr)),
+            "tools": tools,
+        }));
+    }
+    let section = match std::process::Command::new(&options.disassembler)
+        .args(["-s", "-j", "__text"])
+        .arg(&mnemonic_object)
+        .output()
+    {
+        Ok(output) => output,
+        Err(error) => {
+            return Ok(json!({
+                "status": "unavailable",
+                "reason": format!("The disassembler did not start: {error}"),
+                "tools": tools,
+            }));
+        }
+    };
+    ensure!(section.status.success(), "The section dump failed");
+    let mut rebuilt_bytes = Vec::new();
+    for line in String::from_utf8_lossy(&section.stdout).lines() {
+        let trimmed = line.trim_start();
+        let mut words = trimmed.split_whitespace();
+        let Some(offset) = words.next() else {
+            continue;
+        };
+        if offset.len() > 4 || !offset.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            continue;
+        }
+        for word in words.take(4) {
+            if word.len() < 8 || !word.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                break;
+            }
+            rebuilt_bytes.extend(
+                (0..word.len())
+                    .step_by(2)
+                    .map(|index| u8::from_str_radix(&word[index..index + 2], 16))
+                    .collect::<Result<Vec<_>, _>>()?,
+            );
+        }
+    }
+    let admitted = rebuilt_bytes == bytes;
+    Ok(json!({
+        "status": if admitted { "admitted" } else { "non-round-tripping" },
+        "reason": if admitted {
+            "Reassembly reproduces the exact finalized artifact bytes.".to_owned()
+        } else {
+            format!("Reassembly produced {} bytes, not the {} finalized bytes.", rebuilt_bytes.len(), bytes.len())
+        },
+        "mnemonic_source": "teacher.mnemonic.s",
+        "mnemonic_sha256": digest(source.as_bytes()),
+        "rebuilt_sha256": digest(&rebuilt_bytes),
+        "instructions": decoded.len(),
+        "tools": tools,
+    }))
+}
+
 pub fn run(options: Options) -> Result<bool> {
     let session = options.common.session()?;
     let teacher_executable = file_digest(&std::env::current_exe()?)?;
@@ -177,6 +417,18 @@ pub fn run(options: Options) -> Result<bool> {
                 session.root.join(&directory).join("final.bin"),
                 &artifact.bytes,
             )?;
+            let mnemonic = if options.mnemonic_target {
+                Some(mnemonic_target(
+                    &session.root.join(&directory),
+                    entry,
+                    &artifact.target,
+                    &artifact.bytes,
+                    &options,
+                    std::time::Duration::from_millis(120_000),
+                )?)
+            } else {
+                None
+            };
             session.write(&format!("{directory}/artifact.json"), &artifact)?;
             let mut agreement = true;
             let mut evidence_case = case.clone();
@@ -230,6 +482,10 @@ pub fn run(options: Options) -> Result<bool> {
                     "bytes_sha256": digest(&artifact.bytes),
                     "specification_sha256": digest(&serde_json::to_vec(&spec)?)},
                 "assembly_format": "Exact finalized code and constants in assembler byte directives",
+                "mnemonic_target": mnemonic.clone().unwrap_or_else(|| json!({
+                    "status": "not_requested",
+                    "reason": "Pass --mnemonic-target to add the experimental mnemonic view.",
+                })),
                 "checker": "checker.json",
                 "checker_sha256": file_digest(&session.root.join(&directory).join("checker.json"))?,
                 "comparison": "comparison.json", "feedback": "feedback.json",
@@ -282,6 +538,149 @@ mod tests {
                 immediate: u64::MAX,
             }],
         }
+    }
+
+    /// A scalar and branch case round-trip their mnemonic targets.
+    #[ignore = "Needs clang, llvm-objdump, and an aarch64 Apple target"]
+    #[test]
+    fn a_mnemonic_target_round_trips_scalar_and_branch_cases() {
+        let root = tempfile::tempdir().unwrap();
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/validation/assembly_proof");
+        let options = Options {
+            common: CommonOptions {
+                out: root.path().join("dataset"),
+                toolchain: crate::PINNED_RUST.to_owned(),
+                timeout_ms: 30_000,
+                max_storage_mib: 2048,
+                min_free_mib: 128,
+                check_lifecycle: false,
+            },
+            case: vec![fixtures.join("scalar.json"), fixtures.join("branch.json")],
+            optimization: "speed".to_owned(),
+            eval_modulus: 5,
+            attempt_budget: 1,
+            feedback_budget: 0,
+            mnemonic_target: true,
+            disassembler: "llvm-objdump".to_owned(),
+            assembler: "clang".to_owned(),
+        };
+        assert!(run(options).unwrap());
+        let records: Vec<PathBuf> = ["train", "eval"]
+            .iter()
+            .filter_map(|split| {
+                fs::read_dir(root.path().join("dataset").join(split))
+                    .ok()
+                    .map(|entries| {
+                        entries
+                            .map(|entry| entry.unwrap().path().join("record.json"))
+                            .collect::<Vec<_>>()
+                    })
+            })
+            .flatten()
+            .collect();
+        assert_eq!(records.len(), 2);
+        let mut admitted = 0;
+        let mut branches = 0;
+        for path in records {
+            let record: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+            let target = &record["mnemonic_target"];
+            assert_eq!(target["status"], "admitted", "{target}");
+            assert_eq!(target["rebuilt_sha256"], record["teacher"]["bytes_sha256"]);
+            let source =
+                fs::read_to_string(path.parent().unwrap().join("teacher.mnemonic.s")).unwrap();
+            branches += source.lines().filter(|line| {
+                let line = line.trim();
+                line.starts_with("b ") || line.starts_with("b.") || line.starts_with("cbz ")
+            }).count();
+            admitted += 1;
+        }
+        assert_eq!(admitted, 2);
+        assert!(branches > 0, "The branch case keeps its target");
+    }
+
+    /// Changed bytes, unsupported targets, and absent tools stay explicit.
+    #[ignore = "Needs clang, llvm-objdump, and an aarch64 Apple target"]
+    #[test]
+    fn a_changed_artifact_does_not_round_trip() {
+        let directory = tempfile::tempdir().unwrap();
+        let case = read_case(
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("src/validation/assembly_proof/branch.json"),
+        )
+        .unwrap();
+        let (_, artifact) = NativeProgram::compile_with_artifact(&case, "speed").unwrap();
+        let entry = if artifact.target.contains("apple") {
+            "_candidate"
+        } else {
+            "candidate"
+        };
+        let mut assembly = format!(".text\n.p2align 2\n.globl {entry}\n{entry}:\n");
+        for bytes in artifact.bytes.chunks(16) {
+            assembly.push_str(".byte ");
+            assembly.push_str(
+                &bytes
+                    .iter()
+                    .map(u8::to_string)
+                    .collect::<Vec<_>>()
+                    .join(","),
+            );
+            assembly.push('\n');
+        }
+        fs::write(directory.path().join("teacher.s"), &assembly).unwrap();
+        let mut options = Options {
+            common: CommonOptions {
+                out: directory.path().join("unused"),
+                toolchain: crate::PINNED_RUST.to_owned(),
+                timeout_ms: 30_000,
+                max_storage_mib: 2048,
+                min_free_mib: 0,
+                check_lifecycle: false,
+            },
+            case: Vec::new(),
+            optimization: "speed".to_owned(),
+            eval_modulus: 5,
+            attempt_budget: 1,
+            feedback_budget: 0,
+            mnemonic_target: true,
+            disassembler: "llvm-objdump".to_owned(),
+            assembler: "clang".to_owned(),
+        };
+        if !artifact.target.starts_with("aarch64-apple-darwin") {
+            return;
+        }
+        let mut changed = artifact.bytes.clone();
+        changed[0] ^= 1;
+        let rejected = mnemonic_target(
+            directory.path(),
+            entry,
+            &artifact.target,
+            &changed,
+            &options,
+            std::time::Duration::from_millis(120_000),
+        )
+        .unwrap();
+        assert_eq!(rejected["status"], "non-round-tripping", "{rejected}");
+        let unsupported = mnemonic_target(
+            directory.path(),
+            entry,
+            "x86_64-unknown-linux-gnu",
+            &artifact.bytes,
+            &options,
+            std::time::Duration::from_millis(120_000),
+        )
+        .unwrap();
+        assert_eq!(unsupported["status"], "unavailable", "{unsupported}");
+        options.assembler = "/absent/clang".to_owned();
+        let absent = mnemonic_target(
+            directory.path(),
+            entry,
+            &artifact.target,
+            &artifact.bytes,
+            &options,
+            std::time::Duration::from_millis(120_000),
+        )
+        .unwrap();
+        assert_eq!(absent["status"], "unavailable", "{absent}");
     }
 
     #[test]
