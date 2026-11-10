@@ -1059,9 +1059,18 @@ fn decide(
     } else {
         "rejected"
     };
+    let unused: Vec<&str> = receipt
+        .evidence
+        .iter()
+        .map(|entry| entry.claim.label())
+        .filter(|label| !required.iter().any(|claim| claim.label() == *label))
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
     let admission = json!({
         "state": state,
         "required_claims": required_json,
+        "unused_claims": unused,
         "reasons": reasons,
     });
     let freshness = json!({
@@ -1071,10 +1080,16 @@ fn decide(
         "replay_prerequisites": receipt.check.replay_prerequisites,
         "note": receipt.check.note,
     });
-    let detail = if reasons.is_empty() {
+    let detail = if !reasons.is_empty() {
+        reasons.join(" ")
+    } else if unused.is_empty() {
         "The supplied receipt satisfies every required claim and binding.".to_owned()
     } else {
-        reasons.join(" ")
+        format!(
+            "The supplied receipt satisfies every required claim and binding. {} claim or claims fall outside the contract: {}.",
+            unused.len(),
+            unused.join(", ")
+        )
     };
     (
         outcome,
@@ -1228,6 +1243,41 @@ mod tests {
         let mut value: Value = serde_json::from_str(&fixture(name)).unwrap();
         edit(&mut value);
         serde_json::from_value(value).unwrap()
+    }
+
+    /// A claim outside the contract stays visible and unused.
+    #[test]
+    fn a_claim_outside_the_contract_is_named() {
+        let receipt = rewrite("combinational.receipt.json", |value| {
+            value["evidence"]
+                .as_array_mut()
+                .unwrap()
+                .push(serde_json::json!({
+                    "claim": "kernel-checked-proof",
+                    "scope": "an extra claim",
+                    "partitions": [{"id": "extra", "status": "pass"}],
+                    "trusted_components": ["nobody"],
+                }));
+        });
+        let manifest = manifest("combinational.manifest.json");
+        let binding = manifest_binding("combinational.manifest.json");
+        let (outcome, _, admission, claims, _, _, detail) = decide(
+            &manifest,
+            Some(&receipt),
+            &options("combinational.manifest.json"),
+            &binding,
+        );
+        assert_eq!(outcome, Outcome::Pass);
+        assert_eq!(
+            admission["unused_claims"],
+            serde_json::json!(["kernel-checked-proof"])
+        );
+        assert!(
+            detail.contains("claim or claims fall outside the contract: kernel-checked-proof"),
+            "The detail names the unused claim: {detail}"
+        );
+        let labels: Vec<&str> = claims.iter().map(|claim| claim.claim.label()).collect();
+        assert_eq!(labels, ["simulation-agreement", "bounded-checking"]);
     }
 
     /// Every hardware fixture appears in the inventory with one decision.

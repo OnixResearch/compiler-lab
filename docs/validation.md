@@ -431,6 +431,7 @@ The `--require-fresh` option also rejects a marker that is not fresh.
 
 Admission requires one passing partition for every required claim.
 A timeout, failure, or missing partition cannot satisfy a required claim.
+A receipt claim outside the contract stays unused, and admission names it.
 A bounded claim must reach the policy minimum depth.
 A required coverage policy rejects every omitted assertion at its stated location.
 Each coverage entry also states the frozen statement that it covers.

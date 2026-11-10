@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name every receipt claim that falls outside the hardware contract.
+
 - Bind the compared reference source into the synthesis comparability key.
 
 - Admit imported lifecycle traces before any model case, so a refusal never waits behind model work.
