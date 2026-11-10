@@ -27,6 +27,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [`relibc`](#relibc) | Host-libc and static relibc comparisons with concrete C checks. |
 | [`hardware`](#hardware) | Versioned hardware contracts and supplied evidence receipts |
 | [`rtl-equivalence`](#combinational-rtl-admission) | External combinational RTL with simulation and SAT equivalence |
+| [`rtl-protocol`](#sequential-protocol-checks) | Single-clock ready/valid and FIFO transition contracts at a finite bound |
 | `matrix` | Selected checks across rustc, cg-clif, and cg-gcc |
 | `snapshots` | Function-level MIR, LLBC, and VIR snapshots |
 | `tools` | Tool identities without translation |
@@ -434,6 +435,39 @@ A supplied device identity is never remote attestation.
 The command rejects a receipt that claims an attested device identity.
 
 Exact integers above 2^53 keep their decimal value in a receipt and in every report.
+
+### Sequential protocol checks
+
+The `rtl-protocol` command checks one versioned transition contract against retained RTL and a formal harness.
+The initial profiles are `ready-valid-v1` and `fifo-v1`.
+Each profile admits one positive-edge clock, a synchronous reset, and a fixed data width.
+
+```sh
+./target/debug/compiler-lab validate rtl-protocol \
+  --contract src/validation/rtl_protocol/fixtures/ready-valid.contract.json \
+  --rtl src/validation/rtl_protocol/fixtures/ready-valid.rtl.v \
+  --harness src/validation/rtl_protocol/fixtures/ready-valid.formal.v \
+  --out runs/rtl-protocol
+```
+
+The contract owns the environment assumptions, the reset epoch, the safety properties, and the required covers.
+It declares harness parameters, and each result binds them.
+It also names each harness monitor that starts at zero.
+The candidate registers keep an arbitrary initial value, and the reset asserts at cycle one.
+
+A pinned Yosys SAT engine checks each safety property and each cover at the requested bound.
+The requested bound cannot exceed the declared bound.
+A shallow pass reports its checked bound, and it never implies the declared bound.
+A bounded success stays bounded, and an unbounded or induction requirement reports `unsupported`.
+A progress property stays `unproved` and states its fairness assumption.
+A failed property or an unreached cover fails admission.
+
+A counterexample retains its WaveJSON trace and digest.
+Replay reads the retained request and refuses changed RTL, harness, contract, or solver bytes.
+
+The retained `defect-matrix.json` links each negative control to its obligation and evidence kind.
+A later handoff defect stays hidden below its observable bound.
+The corrected companion holds the same obligations at the small and large initialization configurations.
 
 ### Combinational RTL admission
 

@@ -1223,6 +1223,21 @@ const PROFILES: &[ProfileFact] = &[
             "A supplied device identity is not remote attestation.",
         ],
     },
+    ProfileFact {
+        id: "rtl-protocol",
+        purpose: "Check single-clock ready/valid and FIFO transition contracts at a finite bound.",
+        tools: &["yosys"],
+        prerequisites: &[
+            "A versioned transition contract with a declared bound.",
+            "Candidate RTL and a formal harness that exposes each property.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &["sequential-rtl", "multi-clock", "induction"],
+        restrictions: &[
+            "The result is one bounded SAT check, not an unbounded or kernel proof.",
+            "The initial design state is arbitrary and the harness monitors start at zero.",
+        ],
+    },
 ];
 
 /// Return whether one lane selector includes one concrete backend.

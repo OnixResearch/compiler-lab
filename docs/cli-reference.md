@@ -144,6 +144,7 @@ Validation adapters can apply check-specific limits.
 | `run`, `guided` | `10000` |
 | `self-test` | `300000` |
 | `benchmark`, validation common options | `30000` |
+| `rtl-protocol` common options | `30000` |
 
 `replay` and `reduce` use the saved case configuration.
 A bundle entry that is a directory is invalid, and the error says it is not a file at that path.

@@ -19,6 +19,10 @@
 - Accept explicit default tool values only for their consumers.
 - Give each Verilator optimization mode its own build directory and executable.
 - Reject a zero-exit Verilator build that does not produce the current executable.
+- Accept bounded ready/valid and FIFO transition contracts with a formal harness.
+- Check each safety property and required cover at a declared bound.
+- Keep a bounded pass separate from an unbounded or induction claim.
+- Refuse a changed contract, harness, RTL, or solver identity on replay.
 - Accept versioned hardware contracts with frozen manifest bindings.
 - Bind the complete required assertion collection in canonical identity order.
 - Declare a frozen expected-inventory strategy, partition set, and property map.

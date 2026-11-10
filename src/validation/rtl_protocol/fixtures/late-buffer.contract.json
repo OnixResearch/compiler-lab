@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-rtl-protocol-contract",
+  "profile": "ready-valid-v1",
+  "evidence_profile": "rtl-protocol-evidence-v1",
+  "top": "late_buffer_formal",
+  "clock": {
+    "name": "clk",
+    "edge": "posedge",
+    "count": 1
+  },
+  "reset": {
+    "name": "rst",
+    "polarity": "active-high",
+    "timing": "synchronous",
+    "state": "flushes-pending-transactions"
+  },
+  "data": {
+    "width": 32
+  },
+  "capacity": 1,
+  "environment": [
+    "The in_valid, in_data, and out_ready inputs are unconstrained.",
+    "The reset is asserted at clock cycle one.",
+    "The harness initializes for INIT_STEPS cycles before it accepts a transfer."
+  ],
+  "initial": {
+    "design": "arbitrary",
+    "monitors": [
+      "started",
+      "post_reset",
+      "prev_armed",
+      "prev_stalled",
+      "prev_data",
+      "pushed",
+      "popped",
+      "init_count",
+      "cover_completed",
+      "cover_init"
+    ]
+  },
+  "evidence": {
+    "kind": "bounded-safety",
+    "bound": 8,
+    "induction": "not-supported"
+  },
+  "properties": [
+    {
+      "id": "stable-data-during-stall",
+      "kind": "safety",
+      "signal": "property_stable_stall",
+      "description": "A stalled transfer holds the same output word."
+    },
+    {
+      "id": "no-fabricated-transfer",
+      "kind": "safety",
+      "signal": "property_no_fabricated_transfer",
+      "description": "The buffer never delivers more transfers than it accepts."
+    },
+    {
+      "id": "occupancy-bound",
+      "kind": "safety",
+      "signal": "property_occupancy_bound",
+      "description": "The one-entry capacity never holds more than one transfer."
+    },
+    {
+      "id": "no-accept-before-init",
+      "kind": "safety",
+      "signal": "property_no_accept_before_init",
+      "description": "The buffer accepts no transfer before initialization completes."
+    },
+    {
+      "id": "reset-flush",
+      "kind": "safety",
+      "signal": "property_reset_flush",
+      "description": "The first cycle after reset presents no pending transfer."
+    },
+    {
+      "id": "eventual-delivery",
+      "kind": "progress",
+      "signal": "property_eventual_delivery",
+      "description": "An accepted transfer eventually leaves the buffer.",
+      "fairness": "out_ready asserts infinitely often after reset"
+    }
+  ],
+  "covers": [
+    {
+      "id": "completed-transfer",
+      "signal": "cover_completed_transfer",
+      "description": "One push and one pop complete in the same cycle."
+    },
+    {
+      "id": "full-state",
+      "signal": "cover_full_state",
+      "description": "The buffer holds one pending transfer."
+    },
+    {
+      "id": "stalled",
+      "signal": "cover_stalled",
+      "description": "A pending transfer waits for out_ready."
+    },
+    {
+      "id": "empty-state",
+      "signal": "cover_empty_state",
+      "description": "The state is empty after a completed transfer."
+    },
+    {
+      "id": "handoff-after-init",
+      "signal": "cover_handoff_after_init",
+      "description": "A transfer follows the completed initialization."
+    }
+  ],
+  "parameters": {
+    "INIT_STEPS": 2
+  }
+}
