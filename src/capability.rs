@@ -1530,7 +1530,8 @@ fn verify(matrix: &Matrix) -> Result<()> {
     checks.sort();
     ensure!(
         profiles == checks,
-        "The capability profile table and the validation dispatch differ"
+        "The capability profile table and the validation dispatch differ: \
+         profiles {profiles:?} and checks {checks:?}"
     );
     let declared: Vec<&str> = DEPENDENCIES.iter().map(|fact| fact.id).collect();
     for tool in matrix
