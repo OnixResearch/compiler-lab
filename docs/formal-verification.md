@@ -817,7 +817,7 @@ A fuel sweep does not help either. Fuel 8 fails in 13 s, and fuel 32 and fuel 64
 The iteration count does not help either. A loop with limit 1 fails at fuel 8 and stops at 300 s at fuel 16.
 A generated case always contains a loop step, so `--seed` and `--size` reports `unsupported` at once and keeps its case in the report.
 The retained fixtures are the route that closes here.
-`src/validation/wasm_proof/inventory.json` names every retained case and its verdict. A test reads it back against the admission function.
+`src/validation/wasm_proof/inventory.json` names every retained case and its verdict. A refused case also names its cause, such as a span or split rule. A test reads the file back against the admission function.
 A larger `--max-storage-mib` moves the stop only, and the default reports `storage_limit`.
 The residue lemma decides each value in turn, so the case count does not cause this growth.
 An absent proof closure reports `unavailable`, and a buffer case reports `unsupported`.
