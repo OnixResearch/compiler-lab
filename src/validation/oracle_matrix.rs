@@ -526,28 +526,95 @@ fn split_mutant_name(name: &str, runner: bool) -> Option<(String, u32)> {
     Some((function.to_owned(), index.parse().ok()?))
 }
 
+/// Identity of the extraction that supplies a matrix contract.
+///
+/// Historical evidence keeps the earlier textual extraction identity.
+pub(super) const CONTRACT_EXTRACTION: &str = "verus-syn-2";
+
+const LEGACY_CONTRACT_EXTRACTION: &str = "text-find-1";
+
+/// Return the parsed contract of one original Verus function.
+///
+/// A comment, a string literal, or a near-matching name cannot supply the
+/// contract. Ambiguous or unsupported layouts return an error.
 fn original_contract(source: &str, name: &str) -> Result<String> {
-    let marker = format!("fn {name}");
-    let mut offset = 0;
-    while let Some(found) = source[offset..].find(&marker) {
-        let start = offset + found;
-        let after = start + marker.len();
-        let boundary = source[after..]
-            .chars()
-            .next()
-            .is_some_and(|character| character == '(' || character.is_whitespace());
-        if boundary {
-            let open = start
-                + source[start..]
-                    .find('{')
-                    .with_context(|| format!("The function {name} has no body"))?;
-            matching_brace(source, open)
-                .with_context(|| format!("The function {name} is unclosed"))?;
-            return Ok(source[start..open].trim().to_owned());
+    let declarations = declarations(source)?;
+    resolve_declaration(&declarations, name)
+}
+
+fn declarations(source: &str) -> Result<BTreeMap<String, String>> {
+    let file = verus_syn::parse_file(source).context("Parse the Verus source")?;
+    let mut output = BTreeMap::new();
+    collect_declarations(&file.items, "", &mut output)?;
+    Ok(output)
+}
+
+fn collect_declarations(
+    items: &[verus_syn::Item],
+    prefix: &str,
+    output: &mut BTreeMap<String, String>,
+) -> Result<()> {
+    for item in items {
+        match item {
+            verus_syn::Item::Macro(item) if item.mac.path.is_ident("verus") => {
+                ensure!(item.ident.is_none(), "A named Verus macro is not supported");
+                let inner: verus_syn::File = verus_syn::parse2(item.mac.tokens.clone())
+                    .context("Parse the Verus macro body")?;
+                collect_declarations(&inner.items, prefix, output)?;
+            }
+            verus_syn::Item::Fn(function) => {
+                let name = format!("{prefix}{}", function.sig.ident);
+                ensure!(
+                    output
+                        .insert(name.clone(), function.sig.to_token_stream().to_string())
+                        .is_none(),
+                    "Duplicate function {name}"
+                );
+            }
+            verus_syn::Item::Mod(module) => {
+                let Some((_, items)) = &module.content else {
+                    continue;
+                };
+                collect_declarations(items, &format!("{prefix}{}::", module.ident), output)?;
+            }
+            verus_syn::Item::Impl(_) | verus_syn::Item::Trait(_) => {
+                anyhow::bail!("Matrix contracts support free functions and inline modules");
+            }
+            _ => {}
         }
-        offset = after;
     }
-    Err(anyhow::anyhow!("The source has no function {name}"))
+    Ok(())
+}
+
+fn resolve_declaration(declarations: &BTreeMap<String, String>, name: &str) -> Result<String> {
+    if let Some(contract) = declarations.get(name) {
+        return Ok(contract.clone());
+    }
+    let qualified = declarations
+        .iter()
+        .filter(|(path, _)| path.replace("::", "_") == name)
+        .collect::<Vec<_>>();
+    let candidates = if qualified.is_empty() {
+        declarations
+            .iter()
+            .filter(|(path, _)| path.rsplit("::").next() == Some(name))
+            .collect::<Vec<_>>()
+    } else {
+        qualified
+    };
+    match candidates.as_slice() {
+        [(_, contract)] => Ok((*contract).clone()),
+        [] => Err(anyhow::anyhow!(
+            "The source has no Verus function declaration {name}"
+        )),
+        many => Err(anyhow::anyhow!(
+            "The source has several function declarations for {name}: {}",
+            many.iter()
+                .map(|(path, _)| path.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
+    }
 }
 
 fn verus_verdict(
@@ -837,6 +904,118 @@ mod tests {
             split_mutant_name("__vcheck_mutant_run_3_pack_u16", false),
             None
         );
+    }
+
+    #[test]
+    fn comments_and_string_literals_cannot_supply_the_contract() {
+        let source = r#"verus! {
+    // fn probe() {}
+    fn probe(x: u64) -> (r: u64)
+        ensures r == x
+    {
+        x
+    }
+}
+"#;
+        let contract = original_contract(source, "probe").unwrap();
+        assert!(contract.contains("x : u64"), "{contract}");
+        assert!(contract.contains("ensures r == x"), "{contract}");
+        assert!(!contract.contains("fn probe ()"), "{contract}");
+        let block = r#"verus! {
+    /* fn probe() {} */
+    fn probe(x: u64) -> (r: u64)
+        ensures r == x
+    {
+        x
+    }
+}
+"#;
+        assert_eq!(original_contract(block, "probe").unwrap(), contract);
+        let literal = r#"verus! {
+    fn probe(x: u64) -> (r: u64)
+        ensures r == x
+    {
+        let text = "fn probe() {}";
+        let _ = text;
+        x
+    }
+}
+"#;
+        assert_eq!(original_contract(literal, "probe").unwrap(), contract);
+    }
+
+    #[test]
+    fn a_block_specification_clause_is_not_truncated_at_its_brace() {
+        let source = r#"verus! {
+    fn probe(x: u64) -> (r: u64)
+        ensures { r == x },
+    {
+        x
+    }
+}
+"#;
+        let contract = original_contract(source, "probe").unwrap();
+        assert!(contract.contains("x : u64"), "{contract}");
+        assert!(contract.contains("ensures { r == x }"), "{contract}");
+    }
+
+    #[test]
+    fn near_matching_and_duplicate_names_fail_closed() {
+        let near = r#"verus! {
+    fn probe_extra() {}
+    fn probe(x: u64) -> (r: u64) ensures r == x { x }
+}"#;
+        let contract = original_contract(near, "probe").unwrap();
+        assert!(contract.contains("ensures r == x"), "{contract}");
+        let missing = original_contract(near, "probe_missing")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            missing.contains("no Verus function declaration"),
+            "{missing}"
+        );
+        let scoped = r#"verus! {
+    fn probe() {}
+    mod inner { fn probe() {} }
+}"#;
+        assert_eq!(original_contract(scoped, "probe").unwrap(), "fn probe ()");
+        let duplicate = r#"verus! {
+    mod first { fn probe() -> (r: u64) ensures r == 1 { 1 } }
+    mod second { fn probe() -> (r: u64) ensures r == 2 { 2 } }
+}"#;
+        let error = original_contract(duplicate, "probe")
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("several function declarations"), "{error}");
+        let qualified = r#"verus! {
+    fn probe() {}
+    mod inner { fn probe(x: u64) -> (r: u64) ensures r == x { x } }
+}"#;
+        let contract = original_contract(qualified, "inner_probe").unwrap();
+        assert!(contract.contains("ensures r == x"), "{contract}");
+        let unsupported = r#"struct holder {}
+impl holder { fn probe() {} }
+"#;
+        assert!(original_contract(unsupported, "probe").is_err());
+    }
+
+    #[test]
+    fn mutant_sources_use_the_parsed_contract() {
+        let source = r#"verus! {
+    // fn probe() {}
+    fn probe(x: u64) -> (r: u64)
+        ensures r == x
+    {
+        x
+    }
+}"#;
+        let contract = original_contract(source, "probe").unwrap();
+        let mutant = format!(
+            "use verus_builtin::*;\nuse verus_builtin_macros::*;\nuse vstd::prelude::*;\n\nverus! {{\n\n{contract}{{\n        x\n}}\n\n}}\n"
+        );
+        assert!(mutant.contains("fn probe"), "{mutant}");
+        assert!(mutant.contains("x : u64"), "{mutant}");
+        assert!(mutant.contains("ensures r == x"), "{mutant}");
     }
 
     #[test]

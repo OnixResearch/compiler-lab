@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Parse each oracle-matrix contract instead of its first textual name match.
+- Record the contract extraction identity, and refuse an unknown identity on replay.
 - Reduce C++ wrong results only with one agreeing non-optimized driver reference.
 - Export a standalone C-family reproduction with the exact compile and run command.
 - Keep an exported C-family reproduction unverified when a fresh run misses the wrong result.

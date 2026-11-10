@@ -184,6 +184,12 @@ The cross-version column and summary record differences between two Verus binari
 `runtime-evidence.json` retains inputs, clause witnesses, property failures, and upstream counterexamples.
 Records bind contracts, sources, dependencies, executables, and tools.
 Missing evidence remains explicit, and an absent replay artifact names its path.
+The command parses each original declaration with `verus-syn`.
+A comment or a string literal cannot supply a contract.
+An exact or uniquely qualified name selects the declaration.
+An ambiguous or unsupported layout reports an error.
+`contract_extraction` identifies the extraction that supplied `contract_blake3`.
+Old evidence with `text-find-1` keeps its historical meaning, and replay refuses an unknown extraction identity.
 
 ```sh
 ./target/debug/compiler-lab validate oracle-matrix \

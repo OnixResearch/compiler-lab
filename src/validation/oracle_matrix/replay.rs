@@ -346,6 +346,7 @@ fn parse(
             Runtime {
                 outcome,
                 contract_blake3: blake3::hash(contract.as_bytes()).to_hex().to_string(),
+                contract_extraction: super::CONTRACT_EXTRACTION.to_owned(),
                 properties,
                 distinguishing_input,
                 missing_evidence,

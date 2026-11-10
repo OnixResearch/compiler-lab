@@ -28,6 +28,9 @@ pub(super) struct Property {
 pub(super) struct Runtime {
     pub outcome: String,
     pub contract_blake3: String,
+    /// Extraction identity that supplied `contract_blake3`.
+    #[serde(default = "legacy_contract_extraction")]
+    pub contract_extraction: String,
     pub properties: Vec<Property>,
     pub distinguishing_input: Option<Witness>,
     pub missing_evidence: Vec<String>,
@@ -74,6 +77,10 @@ pub(super) fn file_digest(path: &Path) -> Result<String> {
     crate::validation::hash_file(path)
 }
 
+fn legacy_contract_extraction() -> String {
+    super::LEGACY_CONTRACT_EXTRACTION.to_owned()
+}
+
 impl Artifact {
     pub fn new(payload: Payload) -> Result<Self> {
         Ok(Self {
@@ -106,6 +113,11 @@ impl Artifact {
             "The Cargo binary identity differs"
         );
         for run in &self.payload.runs {
+            ensure!(
+                run.evidence.contract_extraction == super::CONTRACT_EXTRACTION
+                    || run.evidence.contract_extraction == super::LEGACY_CONTRACT_EXTRACTION,
+                "The contract extraction identity is unsupported"
+            );
             for witness in run.evidence.witnesses() {
                 witness.validate()?;
             }
@@ -364,6 +376,7 @@ mod tests {
                 evidence: Runtime {
                     outcome: "killed".into(),
                     contract_blake3: "test".into(),
+                    contract_extraction: super::super::CONTRACT_EXTRACTION.to_owned(),
                     properties: vec![],
                     distinguishing_input: Some(witness),
                     missing_evidence: vec![],
