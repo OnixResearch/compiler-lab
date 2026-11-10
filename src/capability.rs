@@ -1078,7 +1078,7 @@ const PROFILES: &[ProfileFact] = &[
         restrictions: &[
             "An absent proof closure reports unavailable.",
             "A switch with a label span below 256 reports unsupported.",
-            "A switch with a second branch or switch step reports unsupported.",
+            "A switch with a second branch, switch, or loop step reports unsupported.",
         ],
     },
     ProfileFact {
@@ -1831,6 +1831,17 @@ mod tests {
             wasm_proof::unsupported_case_detail(&switch_with_branch),
             Some(wasm_proof::UNSUPPORTED_SPLIT_DETAIL),
             "A switch with a second split must stay refused"
+        );
+        let mut switch_with_loop = sparse.clone();
+        switch_with_loop.steps.push(Step::Loop {
+            limit: 22,
+            op: compiler_lab::integer::Op::Add,
+            immediate: 3,
+        });
+        assert_eq!(
+            wasm_proof::unsupported_case_detail(&switch_with_loop),
+            Some(wasm_proof::UNSUPPORTED_SPLIT_DETAIL),
+            "A switch with a loop step must stay refused"
         );
     }
 
