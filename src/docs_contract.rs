@@ -470,6 +470,8 @@ mod tests {
                 "--size",
                 "6",
                 "--chicken-inject-fixnum-arithmetic",
+                "--timeout-ms",
+                "120000",
                 "--out",
                 directory.path().join("chicken").to_str().unwrap(),
             ])
@@ -5879,14 +5881,19 @@ mod tests {
         let mut bytes = String::from("{\"events\":[]}");
         bytes.push_str(&" ".repeat(70 * 1024));
         std::fs::write(&trace, bytes).expect("The oversized trace writes");
-        let status = std::process::Command::new(&binary)
+        let output = std::process::Command::new(&binary)
             .args(["validate", "lifecycle", "--trace"])
             .arg(&trace)
             .args(["--min-free-mib", "0", "--out"])
             .arg(root.path().join("out"))
-            .status()
+            .output()
             .expect("The check runs");
-        assert_eq!(status.code(), Some(1), "An oversized trace is not a pass");
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "An oversized trace is not a pass: stderr {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         let report =
             std::fs::read_to_string(root.path().join("out/report.json")).expect("The report reads");
         assert!(

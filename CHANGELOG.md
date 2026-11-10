@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Admit imported lifecycle traces before any model case, so a refusal never waits behind model work.
+- Give the documented fixnum control an explicit deadline that a real Chicken compile fits.
+
 - Share the 64-bit interface stage between RTL admission and synthesis.
 
 - Refuse a candidate whose top-module ports differ from the frozen 64-bit interface.

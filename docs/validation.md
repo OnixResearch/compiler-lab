@@ -675,6 +675,7 @@ Schema 3 separates model checks, observed executions, imported traces, deliberat
 Reports bind configurations, results, traces, counterexamples, snapshots, native identity, and the compiled lockfile Stateright version with BLAKE3.
 
 Imported schema 1 traces allow 64 KiB and 256 events.
+Every imported trace passes admission before any model case runs, so an oversized or malformed trace refuses at once.
 Unknown fields, unsupported schemas, incomplete traces, and trailing events cause rejection.
 Controls test repeated termination, absent status collection, incorrect result precedence, and incomplete OS-error traces.
 `model_replay` checks saved actions and states against the original model and configuration.

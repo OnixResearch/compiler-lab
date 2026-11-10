@@ -226,6 +226,12 @@ pub fn run(options: Options) -> Result<bool> {
 
 fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Result<()> {
     session.check_storage()?;
+    let mut traces = Vec::new();
+    for (index, path) in options.trace.iter().enumerate() {
+        let (trace, bytes) = read_trace(path)?;
+        let original = write_bytes(session, &format!("imports/{index:04}.json"), &bytes)?;
+        traces.push((trace, original));
+    }
     report.executable = Some(artifact(&std::env::current_exe()?.canonicalize()?)?);
     for (relative, source) in [
         ("main.rs", include_str!("../../main.rs")),
@@ -427,9 +433,7 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
             Some(parent.clone()),
         )?);
     }
-    for (index, path) in options.trace.iter().enumerate() {
-        let (trace, bytes) = read_trace(path)?;
-        let original = write_bytes(session, &format!("imports/{index:04}.json"), &bytes)?;
+    for (index, (trace, original)) in traces.into_iter().enumerate() {
         report.cases.push(check_trace(
             session,
             &model_source,
