@@ -29,6 +29,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [`rtl-equivalence`](#combinational-rtl-admission) | External combinational RTL with simulation and SAT equivalence |
 | [`rtl-protocol`](#sequential-protocol-checks) | Single-clock ready/valid and FIFO transition contracts at a finite bound |
 | [`rtl-synthesis`](#synthesized-netlist-measurements) | Generic Yosys synthesis, retained-netlist simulation, and SAT equivalence |
+| [`semantic-coverage`](#semantic-trace-and-input-witnesses) | Budgeted input-witness search and retained semantic traces |
 | `matrix` | Selected checks across rustc, cg-clif, and cg-gcc |
 | `snapshots` | Function-level MIR, LLBC, and VIR snapshots |
 | `tools` | Tool identities without translation |
@@ -530,6 +531,46 @@ A mismatch is a report field, not a stale report.
 A pass is a generic-netlist claim with an explicit trust boundary.
 It is not a silicon or FPGA-bitstream proof.
 It is not a timing, area, or power claim.
+
+### Semantic trace and input witnesses
+
+```sh
+./target/debug/compiler-lab validate semantic-coverage \
+  --case /tmp/gcase/case.json --out runs/semantic --max-evaluations 512
+```
+
+The profile is `semantic-trace-v1`.
+It records the program locations that the reference evaluator actually reached for one concrete input pair.
+It stays separate from compiler-region coverage, because a matched region says that syntax occurs.
+Only an executed trace says that a path ran.
+
+The trace observes branch arms, switch arms and the default arm, loop iterations, buffer loads, buffer stores, and buffer overwrites.
+A target inventory lists every location that the case structure can execute.
+The search enumerates boundary pairs first.
+It then mutates loop residues, branch pivots, and switch labels.
+No solver runs, so the search strategy stays explicit and deterministic.
+One budget counts evaluations, not seconds.
+A budget stop leaves targets `unresolved` and reports the exact count.
+The suite minimization pass keeps each witness that contributes a new target.
+Every retained witness states its input pair, its reference result, and the locations that it established.
+
+`unreachable` stays empty.
+`unreachable_evidence` states that no supported checker supplied unreachability evidence.
+A location without a witness is unresolved, and it is not an unreachability claim.
+The comparison binds the case digest, the evaluator identity, the candidate order, the targets, the witnesses, and the coverage.
+A changed program, a changed evaluator, an invented coverage event, or a redirected witness fails replay.
+Replay also accepts a guided corpus bundle, which retains `case.json` and `semantic.json` without a request record.
+
+`run --semantic-budget <count>` stores one summary per evaluated case.
+`guided --budget <count> --retention semantic` retains cases that add exercised targets.
+The `both` retention value accepts either criterion.
+`guided` writes the profile, the strategy, the budget, the seed, and the retention policy into `config.json`.
+It writes `semantic.json` into each retained bundle.
+Region coverage and semantic coverage stay separately labelled in `guided.json`.
+
+A pass is a witness and coverage claim with an explicit trust boundary.
+It is not an unreachability proof.
+It is not a Lean or HOL kernel proof.
 
 ### Checked process traces
 

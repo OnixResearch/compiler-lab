@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Track the program locations that generated-program inputs actually execute.
+- Search for input witnesses under one explicit deterministic budget.
+- Minimize the witness suite, and keep an unresolved location unresolved.
+- Retain semantic targets in guided campaigns, separately from region entries.
+- Record the semantic policy, budget, seed, and retention value in each campaign.
+- Replay one retained semantic search and refuse a changed program or witness.
 - Synthesize admitted combinational RTL with a pinned generic Yosys flow.
 - Simulate the retained netlist and prove it equivalent to the admitted RTL.
 - Record generic cell and wire counts, and keep timing and power unsupported.

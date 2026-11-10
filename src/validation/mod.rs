@@ -36,6 +36,7 @@ pub mod rtl_equivalence;
 pub mod rtl_protocol;
 pub mod rtl_source;
 pub mod rtl_synthesis;
+pub mod semantic;
 pub mod snapshots;
 pub mod source_fuzz;
 pub mod statement_audit;
@@ -115,6 +116,8 @@ pub enum Checks {
     RtlProtocol(rtl_protocol::Options),
     /// Synthesize combinational RTL and retain comparable measurements.
     RtlSynthesis(rtl_synthesis::Options),
+    /// Search for concrete inputs that execute each program location.
+    SemanticCoverage(semantic::Options),
     /// Check exact Core Wasm bytes with the pinned WasmCert model.
     WasmProof(wasm_proof::Options),
     /// Compare exact rustc and C LLVM optimization inputs.
@@ -165,6 +168,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::RtlEquivalence(options) => rtl_equivalence::run(options),
         Checks::RtlProtocol(options) => rtl_protocol::run(options),
         Checks::RtlSynthesis(options) => rtl_synthesis::run(options),
+        Checks::SemanticCoverage(options) => semantic::run(options),
         Checks::WasmProof(options) => wasm_proof::run(options),
         Checks::LlvmTranslation(options) => llvm_translation::run(options),
         Checks::BuildSystem(options) => build_system::run(options),

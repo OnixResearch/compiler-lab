@@ -27,6 +27,7 @@ pub mod source_backend;
 pub mod storage;
 pub mod swift;
 pub mod switch;
+pub mod semantic_trace;
 pub mod validation;
 pub mod verilog;
 pub mod wasm;

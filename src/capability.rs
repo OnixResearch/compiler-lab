@@ -1229,6 +1229,21 @@ const PROFILES: &[ProfileFact] = &[
         ],
     },
     ProfileFact {
+        id: "semantic-coverage",
+        purpose: "Search for concrete inputs that execute each generated-program location.",
+        tools: &[],
+        prerequisites: &[
+            "A case program with schema 1.",
+            "A positive witness-search evaluation budget.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &["unreachability-proof", "solver-backed-search"],
+        restrictions: &[
+            "A location without a witness stays unresolved. This profile proves no unreachability.",
+            "The search enumerates boundaries and targeted mutations. It runs no solver.",
+        ],
+    },
+    ProfileFact {
         id: "hardware",
         purpose: "Validate versioned hardware contracts and supplied evidence receipts.",
         tools: &[],

@@ -220,6 +220,9 @@ pub struct RunConfig {
     pub chicken_inject_fixnum_arithmetic: bool,
     pub toolchain: String,
     pub timeout_ms: u64,
+    /// Witness-search budget for the semantic coverage profile. Zero turns it off.
+    #[serde(default)]
+    pub semantic_budget: u32,
 }
 
 fn default_c_compiler() -> String {
@@ -372,6 +375,7 @@ impl Default for RunConfig {
             // Tests share one host, so their default must tolerate load.
             // Only tests read this value, and they set explicit short timeouts where needed.
             timeout_ms: if cfg!(test) { 120_000 } else { 10_000 },
+            semantic_budget: 0,
         }
     }
 }
@@ -631,6 +635,9 @@ pub struct CaseReport {
     pub(crate) seed: u64,
     pub(crate) expected: Vec<u64>,
     pub(crate) observations: Vec<Observation>,
+    /// Semantic trace summary when the configuration asks for one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) semantic: Option<serde_json::Value>,
 }
 
 impl CaseReport {
@@ -1499,6 +1506,7 @@ pub(crate) fn evaluate_retained_verilog(
         seed: case.seed,
         expected,
         observations,
+        semantic: None,
     })
 }
 
@@ -1736,7 +1744,30 @@ pub(crate) fn evaluate(
         seed: case.seed,
         expected,
         observations,
+        semantic: semantic_summary(case, config)?,
     })
+}
+
+/// Record the semantic trace summary when the configuration asks for one.
+fn semantic_summary(case: &Case, config: &RunConfig) -> Result<Option<serde_json::Value>> {
+    if config.semantic_budget == 0 {
+        return Ok(None);
+    }
+    let search = compiler_lab::semantic_trace::search(case, config.semantic_budget, case.seed)?;
+    Ok(Some(serde_json::json!({
+        "profile": search.profile,
+        "evaluator": search.evaluator,
+        "case_blake3": search.case_blake3,
+        "budget": search.budget,
+        "evaluations": search.evaluations,
+        "targets": search.targets.len(),
+        "exercised": search.exercised.len(),
+        "unresolved": search.unresolved.len(),
+        "unreachable": search.unreachable.len(),
+        "unreachable_evidence": search.unreachable_evidence,
+        "witnesses": search.witnesses.len(),
+        "termination": search.termination,
+    })))
 }
 
 fn fingerprint(observation: &Observation) -> String {
@@ -1821,7 +1852,11 @@ fn signature_diagnostic(observation: &Observation) -> Option<DiagnosticIdentity>
 }
 
 /// Return the exact failing input and its expected and observed output words.
-fn signature_witness(case: &Case, expected: &[u64], observation: &Observation) -> Option<ValueWitness> {
+fn signature_witness(
+    case: &Case,
+    expected: &[u64],
+    observation: &Observation,
+) -> Option<ValueWitness> {
     if !matches!(
         observation.outcome,
         Outcome::Mismatch | Outcome::OracleDisagreement
@@ -1840,8 +1875,8 @@ fn signature_witness(case: &Case, expected: &[u64], observation: &Observation) -
     }
     let first_mismatch_word = *mismatched_words.first()?;
     let stride = case.output_stride();
-    let input_index = (first_mismatch_word / stride < case.inputs.len())
-        .then_some(first_mismatch_word / stride);
+    let input_index =
+        (first_mismatch_word / stride < case.inputs.len()).then_some(first_mismatch_word / stride);
     let input = input_index.map(|index| case.inputs[index]);
     let window = |values: &[u64]| -> Vec<u64> {
         input_index.map_or_else(Vec::new, |index| {
@@ -2380,6 +2415,7 @@ mod tests {
                 lane: Lane::Cpp,
                 cpp_compiler: compiler.clone(),
                 timeout_ms: 10_000,
+                semantic_budget: 0,
                 ..RunConfig::default()
             };
             let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
@@ -2433,6 +2469,7 @@ mod tests {
                 lane: Lane::Cpp,
                 cpp_compiler: compiler.clone(),
                 timeout_ms: 10_000,
+                semantic_budget: 0,
                 ..RunConfig::default()
             };
             let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
@@ -2956,6 +2993,7 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
                 lane,
                 // The wrapper needs time to start before the timeout stops it.
                 timeout_ms: 10_000,
+                semantic_budget: 0,
                 ..RunConfig::default()
             };
             match language {
@@ -3166,6 +3204,7 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             lane: Lane::C,
             c_compiler: compiler.clone(),
             timeout_ms: 10_000,
+            semantic_budget: 0,
             ..RunConfig::default()
         };
         let report = evaluate(&c_fixture(), &config, root.path(), &mut None).unwrap();
@@ -3366,6 +3405,7 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             seed: 1,
             expected: vec![7],
             observations: vec![candidate],
+            semantic: None,
         };
         assert!(!report.passed());
     }
@@ -3685,7 +3725,10 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
         let mut second_case = case.clone();
         second_case.seed = 77;
         let (second_digest, _) = failure_signature(&second_case, &expected, &observation);
-        assert_eq!(first_digest, second_digest, "A seed alone cannot split one group");
+        assert_eq!(
+            first_digest, second_digest,
+            "A seed alone cannot split one group"
+        );
     }
 
     /// A truncated output keeps the length evidence and the first mismatch word.

@@ -1,0 +1,255 @@
+//! Search for concrete inputs that execute each program location.
+//!
+//! One command either runs a fresh budgeted search or replays a retained one.
+//! A witness suite is minimized and stays reviewable: each row states one
+//! input pair, its reference result, and the locations it established.
+//! Unreachability stays unproven because this profile pins no checker for it.
+
+use super::{CommonOptions, Outcome, Session, hash_file};
+use crate::case::Case;
+use crate::semantic_trace;
+use anyhow::{Context, Result, ensure};
+use clap::Args;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const SCHEMA: u32 = 1;
+const TRUST: &str = "The reference evaluator ran every retained input and recorded the program locations that it reached. A location without a witness stays unresolved. This is not a proof of unreachability, and it is not a Lean or HOL kernel proof.";
+
+#[derive(Args, Debug, Clone)]
+pub struct Options {
+    #[command(flatten)]
+    pub common: CommonOptions,
+    /// Case program to search. Omit with --replay.
+    #[arg(long, conflicts_with = "replay")]
+    pub case: Option<PathBuf>,
+    /// Witness-search evaluation budget.
+    #[arg(long, default_value_t = 512, value_parser = clap::value_parser!(u32).range(1..=100_000))]
+    pub max_evaluations: u32,
+    /// Refuse a case whose file digest differs from this value.
+    #[arg(long)]
+    pub expect_case_sha256: Option<String>,
+    /// Replay a retained search and its copied case program.
+    #[arg(long)]
+    pub replay: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Request {
+    schema: u32,
+    profile: String,
+    strategies: String,
+    evaluator: String,
+    budget: u32,
+    seed: u64,
+    case_sha256: String,
+    case_blake3: String,
+    trust_boundary: String,
+}
+
+#[derive(Debug, Serialize)]
+struct Report {
+    schema: u32,
+    profile: &'static str,
+    strategies: &'static str,
+    evaluator: String,
+    case_sha256: String,
+    case_blake3: String,
+    budget: u32,
+    evaluations: u32,
+    targets: usize,
+    exercised: usize,
+    unresolved: usize,
+    unreachable: usize,
+    unreachable_evidence: &'static str,
+    witnesses: usize,
+    termination: String,
+    replay_of: Option<PathBuf>,
+    outcome: Outcome,
+    detail: String,
+    trust_boundary: &'static str,
+}
+
+fn read_case(path: &Path) -> Result<(Case, String)> {
+    let bytes = fs::read(path).with_context(|| format!("Read {}", path.display()))?;
+    let case: Case = serde_json::from_slice(&bytes)
+        .with_context(|| format!("Decode the case program at {}", path.display()))?;
+    case.validate()?;
+    Ok((case, hash_file(path)?))
+}
+
+fn request_for(case: &Case, digest: &str, budget: u32) -> Result<Request> {
+    Ok(Request {
+        schema: SCHEMA,
+        profile: semantic_trace::PROFILE.to_owned(),
+        strategies: semantic_trace::STRATEGIES.to_owned(),
+        evaluator: semantic_trace::evaluator_identity(),
+        budget,
+        seed: case.seed,
+        case_sha256: digest.to_owned(),
+        case_blake3: semantic_trace::case_digest(case)?,
+        trust_boundary: TRUST.to_owned(),
+    })
+}
+
+fn report_for(
+    session: &mut Session,
+    request: &Request,
+    search: &semantic_trace::Search,
+    replay_of: Option<PathBuf>,
+) -> Result<bool> {
+    let unresolved = search.unresolved.clone();
+    let outcome = Outcome::Pass;
+    let detail = if unresolved.is_empty() {
+        format!(
+            "The retained suite executed all {} program locations",
+            search.targets.len()
+        )
+    } else {
+        format!(
+            "{} program locations stay unresolved after {} evaluations",
+            unresolved.len(),
+            search.evaluations
+        )
+    };
+    let report = Report {
+        schema: SCHEMA,
+        profile: semantic_trace::PROFILE,
+        strategies: semantic_trace::STRATEGIES,
+        evaluator: request.evaluator.clone(),
+        case_sha256: request.case_sha256.clone(),
+        case_blake3: request.case_blake3.clone(),
+        budget: search.budget,
+        evaluations: search.evaluations,
+        targets: search.targets.len(),
+        exercised: search.exercised.len(),
+        unresolved: unresolved.len(),
+        unreachable: search.unreachable.len(),
+        unreachable_evidence: "No supported checker supplied unreachability evidence",
+        witnesses: search.witnesses.len(),
+        termination: search.termination.clone(),
+        replay_of,
+        outcome,
+        detail,
+        trust_boundary: TRUST,
+    };
+    session.write("request.json", request)?;
+    session.write("semantic.json", search)?;
+    session.write(
+        "witnesses.json",
+        &json!({
+            "profile": semantic_trace::PROFILE,
+            "case_blake3": request.case_blake3,
+            "witnesses": search.witnesses,
+            "unresolved": unresolved,
+        }),
+    )?;
+    session.finish(&report, true)
+}
+
+pub fn run(options: Options) -> Result<bool> {
+    let mut session = options.common.session()?;
+    if let Some(replay) = &options.replay {
+        let search: semantic_trace::Search =
+            serde_json::from_slice(&fs::read(replay.join("semantic.json"))?)
+                .with_context(|| format!("Decode {}", replay.join("semantic.json").display()))?;
+        let case_path = replay.join("case.json");
+        let (case, digest) = read_case(&case_path)?;
+        // A guided corpus bundle retains no request record, so its case and
+        // search identity fields carry the whole check.
+        let request_path = replay.join("request.json");
+        let request = if request_path.is_file() {
+            let request: Request = serde_json::from_slice(&fs::read(&request_path)?)
+                .with_context(|| format!("Decode {}", request_path.display()))?;
+            ensure!(
+                request.schema == SCHEMA,
+                "The retained semantic request schema is unsupported"
+            );
+            ensure!(
+                digest == request.case_sha256,
+                "The retained case program differs from its request digest"
+            );
+            ensure!(
+                request == request_for(&case, &digest, request.budget)?,
+                "The retained semantic request differs from a fresh one"
+            );
+            request
+        } else {
+            request_for(&case, &digest, search.budget)?
+        };
+        semantic_trace::verify(&case, &search)
+            .context("The retained semantic search differs from a fresh search")?;
+        return report_for(&mut session, &request, &search, Some(replay.clone()));
+    }
+    let case_path = options.case.as_ref().context("Supply --case or --replay")?;
+    let (case, digest) = read_case(case_path)?;
+    if let Some(expected) = &options.expect_case_sha256 {
+        ensure!(
+            &digest == expected,
+            "The case program digest differs from {expected}"
+        );
+    }
+    let request = request_for(&case, &digest, options.max_evaluations)?;
+    fs::copy(case_path, session.root.join("case.json"))?;
+    let search = semantic_trace::search(&case, options.max_evaluations, case.seed)?;
+    report_for(&mut session, &request, &search, None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::case::SCHEMA as CASE_SCHEMA;
+    use crate::evaluator::Condition;
+    use crate::evaluator::Step;
+    use crate::integer::Op;
+
+    fn branch_case() -> Case {
+        Case {
+            buffers: None,
+            contract: None,
+            schema: CASE_SCHEMA,
+            seed: 5,
+            inputs: vec![[0, 0]],
+            steps: vec![
+                Step::Branch {
+                    condition: Condition::Equal,
+                    pivot: 3,
+                    then_op: Op::Add,
+                    else_op: Op::Xor,
+                    immediate: 1,
+                },
+                Step::Scalar {
+                    op: Op::Mul,
+                    immediate: 7,
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn a_search_reports_both_branch_arms_and_no_unreachable_targets() {
+        let case = branch_case();
+        let search = semantic_trace::search(&case, 256, case.seed).unwrap();
+        assert_eq!(search.targets.len(), 2, "{:?}", search.targets);
+        assert!(search.unresolved.is_empty(), "{:?}", search.unresolved);
+        assert!(search.unreachable.is_empty());
+        assert!(!search.witnesses.is_empty());
+    }
+
+    #[test]
+    fn a_tampered_case_digest_blocks_replay() {
+        let case = branch_case();
+        let digest = semantic_trace::case_digest(&case).unwrap();
+        let request = request_for(&case, "0f", 64).unwrap();
+        let mut changed = case.clone();
+        changed.steps.pop();
+        assert_ne!(digest, semantic_trace::case_digest(&changed).unwrap());
+        assert_ne!(
+            request,
+            request_for(&changed, &digest, 64).unwrap(),
+            "a case change must alter the request"
+        );
+    }
+}

@@ -61,6 +61,7 @@ Other commands can use the same option names with different defaults.
 | `--size` | `24` | `3` through `256` generated instructions |
 | `--lane` | `clif` | See [compiler lanes](../README.md#compiler-lanes), including `both`, `native`, and `all`. |
 | `--generation` | `scalar` | `scalar` keeps the existing seed mapping. `bounded-buffers` adds valid load and store operations with bounded input and output buffers |
+| `--semantic-budget` | `0` | Witness-search budget for the semantic trace. `0` turns the profile off |
 | `--toolchain` | `1.99.0` | Rust toolchain for the Rust lane. A lane without Rust rejects the option |
 | `--c-compiler` | `cc` | C compiler program name or path. A lane that generates no C rejects the option |
 | `--cpp-compiler` | `c++` | C++ compiler program name or path. A lane without C++ rejects the option |
@@ -157,6 +158,8 @@ See [storage controls](workflows.md#control-run-storage) for defaults, byte-coun
 
 `coverage`, `guided`, and `self-test` accept `--manifest-path PATH`, which defaults to `Cargo.toml`.
 `guided` also accepts `--build-cache`, `--max-cache-mib`, and `--max-reduction-evaluations`.
+`run` accepts `--semantic-budget COUNT`, which defaults to `0` and turns the semantic trace off.
+`guided` accepts `--budget COUNT` for witness search and `--retention compiler-region`, `semantic`, or `both`.
 See [compiler coverage](coverage.md) for the cache and reduction limits.
 Process and storage limits do not create a security sandbox.
 

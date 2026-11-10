@@ -1285,6 +1285,7 @@ mod tests {
             schema: 1,
             seed: case.seed,
             expected: expected.clone(),
+            semantic: None,
             observations: vec![
                 observation("clif-interpreter", expected, Outcome::Pass),
                 observation(
@@ -1820,6 +1821,7 @@ mod tests {
         CaseReport {
             schema: 1,
             seed: case.seed,
+            semantic: None,
             observations: VERILOG_BACKENDS
                 .iter()
                 .map(|backend| {

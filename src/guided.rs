@@ -11,13 +11,42 @@ use compiler_lab::{
     process::{ProcessOutput, ProcessStatus, run_command_with_budget},
     storage::{StorageBudget, StorageLimits, StorageUsage, remove_owned_tree},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
     time::{Duration, Instant},
 };
+
+/// Corpus-retention criterion for guided campaigns.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "kebab-case")]
+#[value(rename_all = "kebab-case")]
+pub enum Retention {
+    /// Retain a case when it adds executed compiler region entries.
+    #[default]
+    CompilerRegion,
+    /// Retain a case when it adds exercised semantic-trace targets.
+    Semantic,
+    /// Retain a case when either criterion adds entries.
+    Both,
+}
+
+impl Retention {
+    pub(crate) fn includes_semantic(self) -> bool {
+        matches!(self, Self::Semantic | Self::Both)
+    }
+
+    /// One retention decision for both criteria.
+    pub(crate) fn retains(self, new_regions: usize, new_targets: usize) -> bool {
+        match self {
+            Self::CompilerRegion => new_regions > 0,
+            Self::Semantic => new_targets > 0,
+            Self::Both => new_regions > 0 || new_targets > 0,
+        }
+    }
+}
 
 #[derive(Serialize)]
 pub struct Settings {
@@ -29,6 +58,9 @@ pub struct Settings {
     pub max_reduction_evaluations: u32,
     pub storage_limits: StorageLimits,
     pub cache: CacheSettings,
+    /// Witness-search budget for the semantic-trace profile. Zero turns it off.
+    pub semantic_budget: u32,
+    pub retention: Retention,
 }
 
 #[derive(Serialize)]
@@ -38,9 +70,21 @@ struct Config<'a> {
     metric: &'static str,
     source_filters: [String; 2],
     settings: &'a Settings,
+    semantic: Option<SemanticPolicy>,
     compiler: &'static str,
     host_os: &'static str,
     host_arch: &'static str,
+}
+
+/// The semantic-trace policy that one campaign records.
+#[derive(Clone, Debug, Serialize)]
+struct SemanticPolicy {
+    profile: &'static str,
+    strategies: &'static str,
+    budget: u32,
+    seed: u64,
+    retention: Retention,
+    unreachable_evidence: &'static str,
 }
 
 struct CorpusCase {
@@ -57,6 +101,8 @@ struct Trial {
     retained: bool,
     new_region_entries: usize,
     total_region_entries: usize,
+    new_semantic_targets: usize,
+    total_semantic_targets: usize,
     bundle: Option<PathBuf>,
     failure: Option<PathBuf>,
     coverage_error: Option<String>,
@@ -76,6 +122,8 @@ struct Report {
     coverage_failures: u32,
     baseline_region_entries: usize,
     covered_region_entries: usize,
+    baseline_semantic_targets: usize,
+    covered_semantic_targets: usize,
     corpus_size: usize,
     complete: bool,
     passed: bool,
@@ -92,6 +140,7 @@ struct Report {
 #[derive(Default, Serialize)]
 struct TrialTiming {
     generation_ns: u64,
+    semantic_ns: u64,
     replay_ns: u64,
     feedback: Option<FeedbackTiming>,
     report_ns: u64,
@@ -102,6 +151,7 @@ struct TrialTiming {
 struct CampaignTiming {
     total_ns: u64,
     generation_ns: u64,
+    semantic_ns: u64,
     replay_ns: u64,
     decode_ns: u64,
     evaluate_ns: u64,
@@ -113,6 +163,7 @@ struct CampaignTiming {
 impl CampaignTiming {
     fn record(&mut self, timing: &TrialTiming) {
         self.generation_ns += timing.generation_ns;
+        self.semantic_ns += timing.semantic_ns;
         self.replay_ns += timing.replay_ns;
         self.report_ns += timing.report_ns;
         if let Some(feedback) = &timing.feedback {
@@ -209,16 +260,33 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
     for name in ["instrumentation", "trials", "corpus", "failures"] {
         fs::create_dir(out.join(name))?;
     }
+    let semantic = if settings.semantic_budget > 0 {
+        Some(SemanticPolicy {
+            profile: compiler_lab::semantic_trace::PROFILE,
+            strategies: compiler_lab::semantic_trace::STRATEGIES,
+            budget: settings.semantic_budget,
+            seed: settings.seed,
+            retention: settings.retention,
+            unreachable_evidence: "No supported checker supplied unreachability evidence",
+        })
+    } else {
+        None
+    };
     lab::write_json(
         &out.join("config.json"),
         &Config {
-            schema: 5,
+            schema: 6,
             manifest: &manifest,
-            metric: "executed cranelift-codegen and frontend switch source region entries",
+            metric: if settings.semantic_budget > 0 {
+                "executed cranelift-codegen source regions and semantic-trace targets"
+            } else {
+                "executed cranelift-codegen and frontend switch source region entries"
+            },
             source_filters: compiler_lab::coverage_map::compiler_source_filters(
                 cranelift_codegen::VERSION,
             ),
             settings: &settings,
+            semantic,
             compiler: compiler_lab::coverage_map::source_package_version(
                 cranelift_codegen::VERSION,
             ),
@@ -235,9 +303,10 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         .saturating_add(Duration::from_secs(5));
     let mut corpus = Vec::<CorpusCase>::new();
     let mut coverage = HitSet::default();
+    let mut semantic_coverage = std::collections::BTreeSet::new();
     let mut compiler = None;
     let mut report = Report {
-        schema: 5,
+        schema: 6,
         requested_cases: settings.cases,
         storage_limits: settings.storage_limits,
         results: Vec::with_capacity(settings.cases as usize),
@@ -321,6 +390,8 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                 retained: false,
                 new_region_entries: 0,
                 total_region_entries: coverage.count(),
+                new_semantic_targets: 0,
+                total_semantic_targets: semantic_coverage.len(),
                 bundle: None,
                 failure: None,
                 coverage_error: None,
@@ -329,6 +400,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                 artifacts_removed: false,
                 timing: TrialTiming {
                     generation_ns,
+                    semantic_ns: 0,
                     replay_ns,
                     feedback,
                     report_ns,
@@ -389,7 +461,60 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                     Ok(observed) if passed => {
                         let new = observed.hits.difference(&coverage)?;
                         record.new_region_entries = new.count();
-                        if record.new_region_entries > 0 {
+                        if settings.semantic_budget > 0 && settings.retention.includes_semantic() {
+                            let semantic_started = Instant::now();
+                            let search = compiler_lab::semantic_trace::search(
+                                &case,
+                                settings.semantic_budget,
+                                case.seed,
+                            )?;
+                            record.new_semantic_targets = search
+                                .exercised
+                                .iter()
+                                .filter(|target| !semantic_coverage.contains(*target))
+                                .count();
+                            record.timing.semantic_ns = elapsed_ns(semantic_started);
+                            if !search.unresolved.is_empty() {
+                                eprintln!(
+                                    "case {} semantic: {} targets stay unresolved",
+                                    index + 1,
+                                    search.unresolved.len()
+                                );
+                            }
+                            if record.new_semantic_targets > 0 && corpus.is_empty() {
+                                report.baseline_semantic_targets = record.new_semantic_targets;
+                            }
+                            let retained = out.join("corpus").join(&name);
+                            let keep = settings
+                                .retention
+                                .retains(record.new_region_entries, record.new_semantic_targets);
+                            if keep {
+                                copy_bundle(&result_path, &retained)?;
+                                if record.new_region_entries > 0 {
+                                    lab::write_json(
+                                        &retained.join("new-region-entries.json"),
+                                        &serde_json::json!({
+                                            "entries": compiler.mapping.entries(&new)?
+                                        }),
+                                    )?;
+                                }
+                                if record.new_semantic_targets > 0 {
+                                    lab::write_json(&retained.join("semantic.json"), &search)?;
+                                }
+                                fs::copy(
+                                    trial.join("execution.json"),
+                                    retained.join("execution.json"),
+                                )?;
+                                fs::copy(
+                                    trial.join("feedback.bin"),
+                                    retained.join("feedback.bin"),
+                                )?;
+                                record.bundle = Some(retained);
+                                coverage.extend(new)?;
+                                semantic_coverage.extend(search.exercised.iter().cloned());
+                                record.retained = true;
+                            }
+                        } else if record.new_region_entries > 0 {
                             if corpus.is_empty() {
                                 report.baseline_region_entries = record.new_region_entries;
                             }
@@ -439,6 +564,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                 record.failure = Some(failure);
             }
             record.total_region_entries = coverage.count();
+            record.total_semantic_targets = semantic_coverage.len();
             if record.retained {
                 corpus.push(CorpusCase { index, case });
             }
@@ -455,14 +581,16 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                 eprintln!("case {} coverage: {error}", index + 1);
             }
             println!(
-                "case {}: {}, {} new region entries, {} retained cases",
+                "case {}: {}, {} new region entries, {} new semantic targets, {} retained cases",
                 index + 1,
                 status,
                 record.new_region_entries,
+                record.new_semantic_targets,
                 corpus.len()
             );
             report.completed_cases += 1;
             report.covered_region_entries = coverage.count();
+            report.covered_semantic_targets = semantic_coverage.len();
             report.corpus_size = corpus.len();
             record.timing.total_ns = elapsed_ns(trial_started);
             report.timing.record(&record.timing);
@@ -527,4 +655,35 @@ fn preserve_failure(
     copy_bundle(if has_report { result } else { input }, &failure)?;
     lab::write_json(&failure.join("execution.json"), execution)?;
     Ok(failure)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Retention;
+
+    #[test]
+    fn each_retention_policy_keeps_its_own_criterion() {
+        assert!(Retention::CompilerRegion.retains(1, 0));
+        assert!(!Retention::CompilerRegion.retains(0, 3));
+        assert!(Retention::Semantic.retains(0, 3));
+        assert!(!Retention::Semantic.retains(4, 0));
+        assert!(Retention::Both.retains(1, 0));
+        assert!(Retention::Both.retains(0, 1));
+        assert!(!Retention::Both.retains(0, 0));
+        assert!(!Retention::CompilerRegion.includes_semantic());
+        assert!(Retention::Semantic.includes_semantic());
+        assert!(Retention::Both.includes_semantic());
+    }
+
+    #[test]
+    fn the_retention_value_serializes_as_a_kebab_case_name() {
+        assert_eq!(
+            serde_json::to_string(&Retention::CompilerRegion).unwrap(),
+            "\"compiler-region\""
+        );
+        assert_eq!(
+            serde_json::from_str::<Retention>("\"both\"").unwrap(),
+            Retention::Both
+        );
+    }
 }

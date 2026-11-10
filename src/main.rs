@@ -12,7 +12,10 @@ mod self_probe;
 mod self_test;
 
 use anyhow::{Context, Result, ensure};
-use clap::{ArgMatches, Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum, parser::ValueSource};
+use clap::{
+    ArgMatches, Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum,
+    parser::ValueSource,
+};
 use compiler_lab::{
     case::{self, GenerationProfile},
     codegen::{CodegenConfig, GccConfig},
@@ -108,6 +111,8 @@ enum Commands {
         timeout_ms: u64,
         #[arg(long, default_value_t = 128, value_parser = clap::value_parser!(u32).range(1..=10000))]
         max_reduction_evaluations: u32,
+        #[command(flatten)]
+        semantics: GuidedSemanticsOptions,
         #[arg(long, default_value = "Cargo.toml")]
         manifest_path: PathBuf,
         #[arg(long)]
@@ -313,6 +318,9 @@ struct RunOptions {
     chicken_inject_fixnum_arithmetic: bool,
     #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
     timeout_ms: u64,
+    /// Witness-search budget for the semantic coverage profile. Zero turns it off.
+    #[arg(long, default_value_t = 0, value_parser = clap::value_parser!(u32).range(0..=100_000))]
+    semantic_budget: u32,
 }
 
 #[derive(Args)]
@@ -327,6 +335,17 @@ struct ProbeOptions {
     toolchain: String,
     #[arg(long, default_value_t = 300000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
     timeout_ms: u64,
+}
+
+/// Semantic-trace policy options for guided campaigns.
+#[derive(Args)]
+struct GuidedSemanticsOptions {
+    /// Witness-search budget for each case. Zero turns the profile off.
+    #[arg(long, default_value_t = 0, value_parser = clap::value_parser!(u32).range(0..=100_000))]
+    budget: u32,
+    /// Select the corpus-retention criterion.
+    #[arg(long, value_enum, default_value_t = guided::Retention::CompilerRegion)]
+    retention: guided::Retention,
 }
 
 #[derive(Args)]
@@ -633,8 +652,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                 ),
                 (
                     lane.includes_zig()
-                        || (options.compiler_matrix
-                            && (lane.includes_c() || lane.includes_cpp())),
+                        || (options.compiler_matrix && (lane.includes_c() || lane.includes_cpp())),
                     explicit.contains("zig_compiler"),
                     "--zig-compiler needs a Zig lane or a C/C++ compiler matrix",
                 ),
@@ -680,6 +698,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                 csi: options.csi,
                 chicken_inject_fixnum_arithmetic: options.chicken_inject_fixnum_arithmetic,
                 timeout_ms: options.timeout_ms,
+                semantic_budget: options.semantic_budget,
             };
             let out = out.unwrap_or_else(|| lab::default_output("run"));
             lab::campaign(
@@ -721,6 +740,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             generation,
             timeout_ms,
             max_reduction_evaluations,
+            semantics,
             manifest_path,
             out,
             storage,
@@ -741,6 +761,8 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                     max_reduction_evaluations,
                     storage_limits,
                     cache,
+                    semantic_budget: semantics.budget,
+                    retention: semantics.retention,
                 },
             )
         }
