@@ -1,4 +1,5 @@
 use crate::evaluator::{Condition, Step, evaluate};
+use clap::ValueEnum;
 use crate::integer::Op;
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -10,6 +11,27 @@ pub const MAX_INPUTS: usize = 128;
 pub const MAX_LOOP_LIMIT: u32 = 32;
 pub const MAX_SWITCH_ARMS: usize = 32;
 pub const MAX_BUFFER_WORDS: usize = 16;
+
+/// A versioned case-generation profile.
+///
+/// The scalar profile keeps the existing seed mapping.
+/// The bounded-buffer profile adds valid memory operations to the same scalar program.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ValueEnum)]
+#[serde(rename_all = "kebab-case")]
+pub enum GenerationProfile {
+    #[default]
+    Scalar,
+    BoundedBuffers,
+}
+
+impl GenerationProfile {
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Scalar => "scalar-v1",
+            Self::BoundedBuffers => "bounded-buffers-v1",
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -573,6 +595,14 @@ impl Random {
     }
 }
 
+/// Generate one case under the selected profile.
+pub fn generate_with_profile(seed: u64, size: usize, profile: GenerationProfile) -> Case {
+    match profile {
+        GenerationProfile::Scalar => generate(seed, size),
+        GenerationProfile::BoundedBuffers => generate_bounded_buffers(seed, size),
+    }
+}
+
 /// Sizes below three become three. Sizes above MAX_STEPS become MAX_STEPS.
 pub fn generate(seed: u64, size: usize) -> Case {
     let mut random = Random(seed);
@@ -623,13 +653,84 @@ pub fn generate(seed: u64, size: usize) -> Case {
     }
 }
 
+/// Generate a scalar program plus explicit bounded input and output buffers.
+pub fn generate_bounded_buffers(seed: u64, size: usize) -> Case {
+    let mut case = generate(seed, size);
+    let mut random = Random(seed ^ 0x5ca1_ab1e_d00d_f00d);
+    let input_len = match seed % 7 {
+        0 => 0,
+        1 => MAX_BUFFER_WORDS,
+        2 => 1,
+        _ => 1 + (random.next() % MAX_BUFFER_WORDS as u64) as usize,
+    };
+    let output_len = match seed % 5 {
+        0 => 0,
+        1 => MAX_BUFFER_WORDS,
+        2 => 1,
+        3 => 3,
+        _ => 1 + (random.next() % MAX_BUFFER_WORDS as u64) as usize,
+    };
+    let input = (0..input_len).map(|_| random.next()).collect();
+    let mut memory = Vec::new();
+    if input_len > 0 {
+        memory.push(Step::Load { index: 0 });
+        memory.push(Step::Load {
+            index: input_len - 1,
+        });
+    }
+    if output_len > 0 {
+        memory.push(Step::Store { index: 0 });
+        let last = Step::Store {
+            index: output_len - 1,
+        };
+        if seed.is_multiple_of(2) {
+            memory.push(last.clone());
+        }
+        memory.push(last);
+    }
+    for step in memory {
+        if case.steps.len() < MAX_STEPS {
+            let index = random.next() as usize % (case.steps.len() + 1);
+            case.steps.insert(index, step);
+        } else if !case.steps.is_empty() {
+            let index = random.next() as usize % case.steps.len();
+            case.steps[index] = step;
+        }
+    }
+    case.buffers = Some(Buffers { input, output_len });
+    case.validate().expect("The bounded-buffer profile is valid");
+    case
+}
+
+/// Remove memory operations that refer to absent or resized buffers.
+fn sanitize_buffers(case: &mut Case) {
+    let Some(buffers) = &mut case.buffers else {
+        case.steps
+            .retain(|step| !matches!(step, Step::Load { .. } | Step::Store { .. }));
+        return;
+    };
+    if buffers.input.len() > MAX_BUFFER_WORDS {
+        buffers.input.truncate(MAX_BUFFER_WORDS);
+    }
+    if buffers.output_len > MAX_BUFFER_WORDS {
+        buffers.output_len = MAX_BUFFER_WORDS;
+    }
+    let input_len = buffers.input.len();
+    let output_len = buffers.output_len;
+    case.steps.retain(|step| match step {
+        Step::Load { index } => *index < input_len,
+        Step::Store { index } => *index < output_len,
+        _ => true,
+    });
+}
+
 /// Change a valid case without exceeding its resource limits.
 pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
     parent.validate()?;
     let mut random = Random(seed ^ parent.seed.rotate_left(13));
     let mut result = parent.clone();
     result.seed = seed;
-    match random.next() % 7 {
+    match random.next() % 9 {
         0 => {
             let step = random.any_step();
             if result.steps.is_empty() {
@@ -699,6 +800,55 @@ pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
                 }
             }
         }
+        7 if result.buffers.is_some() => {
+            let buffers = result.buffers.as_mut().expect("The guard checks buffers");
+            match random.next() % 3 {
+                0 => {
+                    let len = (random.next() % (MAX_BUFFER_WORDS as u64 + 1)) as usize;
+                    buffers.input.truncate(len);
+                    buffers.input.resize(len, 0);
+                }
+                1 => {
+                    buffers.output_len =
+                        (random.next() % (MAX_BUFFER_WORDS as u64 + 1)) as usize;
+                }
+                _ if !buffers.input.is_empty() => {
+                    let index = random.next() as usize % buffers.input.len();
+                    buffers.input[index] ^= 1_u64 << (random.next() % 64);
+                }
+                _ => {
+                    buffers.output_len =
+                        (random.next() % (MAX_BUFFER_WORDS as u64 + 1)) as usize;
+                }
+            }
+        }
+        8 if result.buffers.is_some() => {
+            match random.next() % 3 {
+                0 if !result.steps.is_empty() => {
+                    let index = random.next() as usize % result.steps.len();
+                    result.steps.remove(index);
+                }
+                1 => {
+                    let buffers = result.buffers.as_ref().expect("The guard checks buffers");
+                    let step = if !buffers.input.is_empty() && random.next() % 2 == 0 {
+                        Step::Load {
+                            index: random.next() as usize % buffers.input.len(),
+                        }
+                    } else if buffers.output_len > 0 {
+                        Step::Store {
+                            index: random.next() as usize % buffers.output_len,
+                        }
+                    } else {
+                        Step::Load { index: 0 }
+                    };
+                    if result.steps.len() < MAX_STEPS {
+                        let index = random.next() as usize % (result.steps.len() + 1);
+                        result.steps.insert(index, step);
+                    }
+                }
+                _ => result.buffers = None,
+            }
+        }
         6 => {
             let step = crate::switch::step(random.next());
             if result.steps.is_empty() {
@@ -712,6 +862,13 @@ pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
             let side = random.next() as usize % 2;
             result.inputs[index][side] ^= 1_u64 << (random.next() % 64);
         }
+    }
+    sanitize_buffers(&mut result);
+    if result.buffers.is_some() && result.steps.is_empty() {
+        result.steps.push(Step::Scalar {
+            op: random.op(),
+            immediate: random.next(),
+        });
     }
     if let Some(step @ Step::Switch { .. }) = result.steps.first() {
         result.inputs = crate::switch::inputs(step, &result.inputs);
@@ -857,6 +1014,107 @@ mod tests {
         case.inputs.truncate(1);
         case.schema = SCHEMA + 1;
         assert!(case.validate().is_err());
+    }
+
+    #[test]
+    fn bounded_buffers_generate_every_memory_boundary() {
+        let mut input_lengths = std::collections::BTreeSet::new();
+        let mut output_lengths = std::collections::BTreeSet::new();
+        let mut load_zero = false;
+        let mut load_last = false;
+        let mut store_zero = false;
+        let mut store_last = false;
+        let mut repeated_store = false;
+        let mut has_arithmetic = false;
+        for seed in 0..128 {
+            let case = generate_with_profile(seed, 16, GenerationProfile::BoundedBuffers);
+            case.validate().unwrap();
+            let buffers = case.buffers.as_ref().expect("The profile adds buffers");
+            assert_eq!(case, generate_with_profile(seed, 16, GenerationProfile::BoundedBuffers));
+            input_lengths.insert(buffers.input.len());
+            output_lengths.insert(buffers.output_len);
+            assert!(
+                case.steps.iter().any(|step| !matches!(step, Step::Load { .. } | Step::Store { .. })),
+                "The harness keeps its scalar program"
+            );
+            has_arithmetic |= case
+                .steps
+                .iter()
+                .any(|step| matches!(step, Step::Scalar { .. } | Step::Loop { .. }));
+            let mut stores = Vec::new();
+            for step in &case.steps {
+                match *step {
+                    Step::Load { index } if !buffers.input.is_empty() => {
+                        load_zero |= index == 0;
+                        load_last |= index == buffers.input.len() - 1;
+                    }
+                    Step::Store { index } if buffers.output_len > 0 => {
+                        store_zero |= index == 0;
+                        store_last |= index == buffers.output_len - 1;
+                        stores.push(index);
+                    }
+                    _ => {}
+                }
+            }
+            stores.sort_unstable();
+            repeated_store |= stores.windows(2).any(|pair| pair[0] == pair[1]);
+        }
+        assert_eq!(input_lengths.first(), Some(&0));
+        assert_eq!(input_lengths.last(), Some(&MAX_BUFFER_WORDS));
+        assert_eq!(output_lengths.first(), Some(&0));
+        assert_eq!(output_lengths.last(), Some(&MAX_BUFFER_WORDS));
+        assert!(load_zero && load_last && store_zero && store_last && repeated_store);
+        assert!(has_arithmetic, "The profile keeps arithmetic or loop steps");
+        for seed in 0..128 {
+            let case = generate_with_profile(seed, 3, GenerationProfile::BoundedBuffers);
+            let buffers = case.buffers.as_ref().unwrap();
+            if buffers.input.is_empty() {
+                assert!(case.steps.iter().all(|step| !matches!(step, Step::Load { .. })));
+            }
+            if buffers.output_len == 0 {
+                assert!(case.steps.iter().all(|step| !matches!(step, Step::Store { .. })));
+            }
+        }
+    }
+
+    #[test]
+    fn buffer_mutations_stay_valid_and_replay() {
+        let parents: Vec<Case> = (0..32)
+            .map(|seed| generate_with_profile(seed, 8, GenerationProfile::BoundedBuffers))
+            .collect();
+        for parent in &parents {
+            for seed in (0..64).chain([u64::MAX]) {
+                let child = mutate(parent, seed).unwrap();
+                child.validate().unwrap();
+                assert_eq!(child, mutate(parent, seed).unwrap());
+                if let Some(buffers) = &child.buffers {
+                    assert!(buffers.input.len() <= MAX_BUFFER_WORDS);
+                    assert!(buffers.output_len <= MAX_BUFFER_WORDS);
+                    for step in &child.steps {
+                        match *step {
+                            Step::Load { index } => assert!(index < buffers.input.len()),
+                            Step::Store { index } => assert!(index < buffers.output_len),
+                            _ => {}
+                        }
+                    }
+                    assert!(!child.steps.is_empty());
+                } else {
+                    assert!(
+                        child
+                            .steps
+                            .iter()
+                            .all(|step| !matches!(step, Step::Load { .. } | Step::Store { .. })),
+                        "A removed buffer leaves no memory operation"
+                    );
+                }
+            }
+        }
+        let scalar = generate(3, 8);
+        for seed in 0..64 {
+            let child = mutate(&scalar, seed).unwrap();
+            child.validate().unwrap();
+            assert!(child.buffers.is_none(), "A scalar parent stays scalar");
+        }
     }
 
     #[test]

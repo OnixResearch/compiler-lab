@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, ensure};
 use clap::ValueEnum;
 use compiler_lab::{
-    case::{Case, generate},
+    case::{Case, GenerationProfile, generate_with_profile},
     codegen::CodegenConfig,
     coverage_runtime::{self, CounterTimings, Snapshot},
     process::{ProcessOutput, ProcessStatus, run_command},
@@ -148,6 +148,8 @@ impl Lane {
 pub struct RunConfig {
     pub schema: u32,
     pub lane: Lane,
+    #[serde(default)]
+    pub generation: GenerationProfile,
     pub daemons: Vec<RustBackend>,
     #[serde(default)]
     pub codegen_backends: Vec<RustBackend>,
@@ -328,6 +330,7 @@ impl Default for RunConfig {
         Self {
             schema: 1,
             lane: Lane::Clif,
+            generation: GenerationProfile::Scalar,
             daemons: Vec::new(),
             codegen_backends: Vec::new(),
             codegen: CodegenConfig::default(),
@@ -2074,7 +2077,11 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
         results: Vec::new(),
     };
     for index in 0..cases {
-        let case = generate(seed.wrapping_add(u64::from(index)), size);
+        let case = generate_with_profile(
+            seed.wrapping_add(u64::from(index)),
+            size,
+            report.config.generation,
+        );
         let result = evaluate(&case, &report.config, &work, &mut rust)?;
         if result.passed() {
             report.passed_cases += 1;
@@ -3259,6 +3266,29 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             compile_process: None,
             rust_run: None,
         }
+    }
+
+    /// A wrong load or store word cannot pass the buffer-aware comparison.
+    #[test]
+    fn a_wrong_buffer_emitter_is_detected() {
+        let case = compiler_lab::case::generate_with_profile(
+            1,
+            8,
+            compiler_lab::case::GenerationProfile::BoundedBuffers,
+        );
+        let expected = case.expected();
+        let stride = case.output_stride();
+        assert!(stride > 1, "The case has output words");
+        for word in [0, 1] {
+            let mut values = expected.clone();
+            values[word] ^= 1;
+            let mut observation = successful(values);
+            compare(&mut observation, &expected, false, stride);
+            assert_eq!(observation.outcome, Outcome::Mismatch, "word {word} passed");
+        }
+        let mut observation = successful(expected);
+        compare(&mut observation, &case.expected(), false, stride);
+        assert_eq!(observation.outcome, Outcome::Pass);
     }
 
     #[test]

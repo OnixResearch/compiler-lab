@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Generate bounded-buffer cases with valid load and store boundaries.
+- Mutate buffer contents, lengths, and memory operations within case bounds.
+- Record the versioned generation profile in campaign and guided settings.
 - Admit a custom Zig executable for enabled C and C++ compiler matrices.
 - Keep the Zig cc and c++ subcommands with the selected executable path.
 - Reject an explicitly supplied tool option when its lane does not use it.

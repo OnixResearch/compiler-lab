@@ -60,6 +60,7 @@ Other commands can use the same option names with different defaults.
 | `--seed` | `1` | Unsigned 64-bit decimal integer, `0` through `18446744073709551615` |
 | `--size` | `24` | `3` through `256` generated instructions |
 | `--lane` | `clif` | See [compiler lanes](../README.md#compiler-lanes), including `both`, `native`, and `all`. |
+| `--generation` | `scalar` | `scalar` keeps the existing seed mapping. `bounded-buffers` adds valid load and store operations with bounded input and output buffers |
 | `--toolchain` | `1.99.0` | Rust toolchain for the Rust lane. A lane without Rust rejects the option |
 | `--c-compiler` | `cc` | C compiler program name or path. A lane that generates no C rejects the option |
 | `--cpp-compiler` | `c++` | C++ compiler program name or path. A lane without C++ rejects the option |
@@ -98,6 +99,7 @@ Saved replay bundles keep materialized defaults for inactive tools.
 
 
 `generate`, `coverage`, `guided`, and `self-test` also accept `--seed` and `--size`.
+`generate`, `guided`, and `run` accept `--generation`.
 `coverage` and `guided` use the same case-count default and range as `run`.
 `self-test --cases` defaults to `8` and accepts `1` through `32`.
 `self-test --rust-backend` adds a candidate with `ra-jit`, `rustd`, `cg-clif`, or `cg-gcc`, and it can repeat.

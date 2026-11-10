@@ -5,7 +5,7 @@ use crate::{
 };
 use anyhow::{Context, Result, ensure};
 use compiler_lab::{
-    case::{self, Case},
+    case::{self, Case, GenerationProfile},
     coverage_map::HitSet,
     coverage_runtime::CounterTimings,
     process::{ProcessOutput, ProcessStatus, run_command_with_budget},
@@ -24,6 +24,7 @@ pub struct Settings {
     pub cases: u32,
     pub seed: u64,
     pub size: usize,
+    pub generation: GenerationProfile,
     pub timeout_ms: u64,
     pub max_reduction_evaluations: u32,
     pub storage_limits: StorageLimits,
@@ -265,7 +266,10 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                 let parent = &corpus[(index as usize - 1) % corpus.len()];
                 (case::mutate(&parent.case, seed)?, Some(parent.index))
             } else {
-                (case::generate(seed, settings.size), None)
+                (
+                    case::generate_with_profile(seed, settings.size, settings.generation),
+                    None,
+                )
             };
             let name = format!("case-{index:06}");
             let trial = out.join("trials").join(&name);

@@ -14,7 +14,7 @@ mod self_test;
 use anyhow::{Context, Result, ensure};
 use clap::{ArgMatches, Args, CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum, parser::ValueSource};
 use compiler_lab::{
-    case,
+    case::{self, GenerationProfile},
     codegen::{CodegenConfig, GccConfig},
     coverage_runtime::{self, Snapshot},
     engine,
@@ -57,6 +57,9 @@ enum Commands {
         seed: u64,
         #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(3..=256))]
         size: u32,
+        /// Select the versioned case-generation profile.
+        #[arg(long, value_enum, default_value_t = GenerationProfile::Scalar)]
+        generation: GenerationProfile,
         #[arg(long)]
         out: PathBuf,
     },
@@ -98,6 +101,9 @@ enum Commands {
         seed: u64,
         #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(3..=256))]
         size: u32,
+        /// Select the versioned case-generation profile.
+        #[arg(long, value_enum, default_value_t = GenerationProfile::Scalar)]
+        generation: GenerationProfile,
         #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
         timeout_ms: u64,
         #[arg(long, default_value_t = 128, value_parser = clap::value_parser!(u32).range(1..=10000))]
@@ -208,6 +214,9 @@ struct RunOptions {
     size: u32,
     #[arg(long, value_enum, default_value_t = lab::Lane::Clif)]
     lane: lab::Lane,
+    /// Select the versioned case-generation profile.
+    #[arg(long, value_enum, default_value_t = GenerationProfile::Scalar)]
+    generation: GenerationProfile,
     /// Add a compiler candidate to the Rust lane.
     #[arg(long, value_enum)]
     rust_backend: Vec<RustCandidate>,
@@ -449,13 +458,19 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             compiler_lab::validation::target::wasm_worker(&module)?;
             Ok(true)
         }
-        Commands::Generate { seed, size, out } => {
-            let case = case::generate(seed, size as usize);
+        Commands::Generate {
+            seed,
+            size,
+            generation,
+            out,
+        } => {
             // A saved bundle keeps the `run` default, not the bare config default.
             let config = lab::RunConfig {
+                generation,
                 timeout_ms: 10_000,
                 ..lab::RunConfig::default()
             };
+            let case = case::generate_with_profile(seed, size as usize, generation);
             lab::reserve_directory(&out)?;
             lab::save_bundle(&out, &case, &config, None)?;
             println!("Case: {}", out.display());
@@ -630,6 +645,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             let config = lab::RunConfig {
                 schema: 1,
                 lane: options.lane,
+                generation: options.generation,
                 daemons,
                 codegen_backends,
                 codegen: options.codegen.config()?,
@@ -702,6 +718,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             cases,
             seed,
             size,
+            generation,
             timeout_ms,
             max_reduction_evaluations,
             manifest_path,
@@ -719,6 +736,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                     cases,
                     seed,
                     size: size as usize,
+                    generation,
                     timeout_ms,
                     max_reduction_evaluations,
                     storage_limits,

@@ -88,6 +88,8 @@ Buffer indices must lie within their declared regions.
 Input memory stays read-only, and output memory remains separate.
 Calls, heap allocation, and aliasing buffers remain outside the case language.
 Scalar generation retains its existing instruction and input bounds.
+The bounded-buffer profile adds valid load and store steps with zero through sixteen input and output words.
+Both profiles stay deterministic for a seed and size.
 
 The CLIF builder uses block parameters at branch merges and loop boundaries.
 It verifies generated IR before compilation or interpretation.
