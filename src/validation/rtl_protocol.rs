@@ -29,7 +29,8 @@ pub const INDUCTION_UNSUPPORTED: &str = "not-supported";
 const TRUST: &str = concat!(
     "A pinned Yosys SAT engine checked the declared finite bound on the supplied RTL and harness. ",
     "The initial design state is arbitrary, and the harness monitors start at zero. ",
-    "This is not an unbounded proof, a Lean or HOL kernel proof, a silicon observation, or a whole-compiler claim.");
+    "This is not an unbounded proof, a Lean or HOL kernel proof, a silicon observation, or a whole-compiler claim."
+);
 
 #[derive(Args, Debug, Clone)]
 pub struct Options {
@@ -185,7 +186,10 @@ fn source_copy(session: &Session, role: &str, paths: &[PathBuf]) -> Result<Vec<B
     fs::create_dir_all(&directory)?;
     let mut files = Vec::with_capacity(paths.len());
     for (index, path) in paths.iter().enumerate() {
-        ensure!(!path.as_os_str().is_empty(), "A {role} source path is empty");
+        ensure!(
+            !path.as_os_str().is_empty(),
+            "A {role} source path is empty"
+        );
         ensure!(
             path.is_file(),
             "The {role} source is not a file at {}",
@@ -229,7 +233,10 @@ fn validate_contract(contract: &Contract) -> Result<Option<String>> {
         "The clock or reset name is absent"
     );
     ensure!(
-        matches!(contract.reset.polarity.as_str(), "active-high" | "active-low"),
+        matches!(
+            contract.reset.polarity.as_str(),
+            "active-high" | "active-low"
+        ),
         "The reset polarity is unknown"
     );
     ensure!(
@@ -245,16 +252,25 @@ fn validate_contract(contract: &Contract) -> Result<Option<String>> {
         "The data width is unsupported"
     );
     ensure!(contract.capacity > 0, "The capacity is zero");
-    ensure!(!contract.environment.is_empty(), "The environment assumptions are absent");
+    ensure!(
+        !contract.environment.is_empty(),
+        "The environment assumptions are absent"
+    );
     ensure!(
         contract.initial.design == "arbitrary",
         "The design initial-state policy is unsupported"
     );
-    ensure!(!contract.initial.monitors.is_empty(), "The harness monitors are absent");
+    ensure!(
+        !contract.initial.monitors.is_empty(),
+        "The harness monitors are absent"
+    );
     let mut monitors = BTreeSet::new();
     for monitor in &contract.initial.monitors {
         ensure!(!monitor.is_empty(), "A harness monitor name is empty");
-        ensure!(monitors.insert(monitor), "The harness monitor {monitor} repeats");
+        ensure!(
+            monitors.insert(monitor),
+            "The harness monitor {monitor} repeats"
+        );
     }
     if contract.evidence.induction != INDUCTION_UNSUPPORTED {
         return Ok(Some(
@@ -354,10 +370,7 @@ fn engine_identity(session: &mut Session, program: &str) -> Result<String> {
         .trim()
         .to_owned();
     ensure!(!version.is_empty(), "The pinned solver version is empty");
-    Ok(format!(
-        "{version} sha256:{}",
-        &hash_file(&path)?[..16]
-    ))
+    Ok(format!("{version} sha256:{}", &hash_file(&path)?[..16]))
 }
 
 fn script(
@@ -420,9 +433,7 @@ fn verdict(log: &str, prove: bool) -> Result<&'static str> {
     let line = log
         .lines()
         .rev()
-        .find(|line| {
-            line.contains("SAT proof finished") || line.contains("SAT solving finished")
-        })
+        .find(|line| line.contains("SAT proof finished") || line.contains("SAT solving finished"))
         .context("The solver log states no proof result")?;
     if prove {
         // A proof line ends with SUCCESS! or FAIL!, never with a bare model notice.
@@ -486,14 +497,56 @@ fn check(
         .filter(|_| !passed)
         .filter(|path| path.is_file())
         .map(|path| {
+            let raw = fs::read_to_string(path)?;
+            let normalized = normalize_wave_json(&raw);
+            if normalized != raw {
+                fs::write(path, &normalized)?;
+            }
             Ok::<_, anyhow::Error>(json!({
                 "path": path.file_name().and_then(|name| name.to_str()).unwrap_or_default(),
                 "sha256": hash_file(path)?,
+                "normalized": normalized != raw,
             }))
         })
         .transpose()?
         .map(|value| value.to_string());
     Ok((verdict, passed, retained))
+}
+
+/// Yosys writes a bare backslash in a signal name. JSON needs two of them.
+fn normalize_wave_json(text: &str) -> String {
+    let characters: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut index = 0;
+    while index < characters.len() {
+        let character = characters[index];
+        if character != '\\' || index + 1 == characters.len() {
+            out.push(character);
+            index += 1;
+            continue;
+        }
+        let next = characters[index + 1];
+        if matches!(next, '"' | '\\' | '/' | 'b' | 'f' | 'n' | 'r' | 't') {
+            out.push(character);
+            out.push(next);
+            index += 2;
+            continue;
+        }
+        let hex = index + 5 < characters.len()
+            && next == 'u'
+            && characters[index + 2..index + 6]
+                .iter()
+                .all(|digit| digit.is_ascii_hexdigit());
+        if hex {
+            out.extend(&characters[index..index + 6]);
+            index += 6;
+            continue;
+        }
+        out.push('\\');
+        out.push('\\');
+        index += 1;
+    }
+    out
 }
 
 #[derive(Debug, Serialize)]
@@ -526,8 +579,14 @@ fn request_for(replay: &Path) -> Result<Request> {
         request.schema == SCHEMA && request.evidence_profile == EVIDENCE_PROFILE,
         "The retained request schema or evidence profile differs"
     );
-    ensure!(!request.rtl.is_empty(), "The retained RTL closure is absent");
-    ensure!(!request.harness.is_empty(), "The retained harness closure is absent");
+    ensure!(
+        !request.rtl.is_empty(),
+        "The retained RTL closure is absent"
+    );
+    ensure!(
+        !request.harness.is_empty(),
+        "The retained harness closure is absent"
+    );
     for file in request.rtl.iter().chain(&request.harness) {
         let path = replay.join("source").join(&file.role).join(&file.name);
         ensure!(
@@ -568,8 +627,8 @@ pub fn run(options: Options) -> Result<bool> {
             contract_digest(&raw) == request.contract_sha256,
             "The retained contract differs from its recorded digest"
         );
-        let contract: Contract = serde_json::from_slice(&raw)
-            .context("Decode the retained contract")?;
+        let contract: Contract =
+            serde_json::from_slice(&raw).context("Decode the retained contract")?;
         ensure!(
             validate_contract(&contract)?.is_none(),
             "The retained contract is unsupported"
@@ -579,7 +638,8 @@ pub fn run(options: Options) -> Result<bool> {
             "The retained request profile or top module differs from the contract"
         );
         ensure!(
-            request.depth <= contract.evidence.bound && request.declared_bound == contract.evidence.bound,
+            request.depth <= contract.evidence.bound
+                && request.declared_bound == contract.evidence.bound,
             "The retained depth or declared bound differs from the contract"
         );
         let engine = engine_identity(&mut session, &options.yosys)?;
@@ -595,8 +655,8 @@ pub fn run(options: Options) -> Result<bool> {
             .contract
             .as_ref()
             .context("The formal transition contract is absent")?;
-        let raw = fs::read(contract_path)
-            .with_context(|| format!("Read {}", contract_path.display()))?;
+        let raw =
+            fs::read(contract_path).with_context(|| format!("Read {}", contract_path.display()))?;
         let contract: Contract = serde_json::from_slice(&raw)
             .with_context(|| format!("Decode {}", contract_path.display()))?;
         if let Some(unsupported) = validate_contract(&contract)? {
@@ -715,8 +775,7 @@ pub fn run(options: Options) -> Result<bool> {
                 "reason": "The pinned SAT engine proves only the declared bound",
             }),
             fairness: None,
-            counterexample: retained
-                .map(|text| serde_json::from_str(&text).unwrap_or(Value::Null)),
+            counterexample: retained.map(|text| serde_json::from_str(&text).unwrap_or(Value::Null)),
             detail: None,
         });
     }
@@ -820,13 +879,33 @@ struct Report {
 
 #[cfg(test)]
 mod tests {
+    /// A bare Yosys backslash becomes a JSON escape.
+    #[test]
+    fn a_bare_backslash_becomes_json() {
+        let trace = "{\"name\": \"$\\dut.mem$q\"}";
+        let normalized = normalize_wave_json(trace);
+        assert_eq!(normalized, "{\"name\": \"$\\\\dut.mem$q\"}");
+        assert!(
+            serde_json::from_str::<Value>(&normalized).is_ok(),
+            "The trace reads as JSON after normalization"
+        );
+    }
+
+    /// A valid escape and a unicodo escape stay as they are.
+    #[test]
+    fn a_valid_escape_stays() {
+        let trace = "{\"a\": \"x\\n y\", \"b\": \"\\u00e9\"}";
+        assert_eq!(normalize_wave_json(trace), trace);
+    }
+
     use super::*;
     use serde_json::Value;
     use std::path::PathBuf;
     use tempfile::TempDir;
 
     fn options(contract: &str, rtl: &str, out: PathBuf) -> Options {
-        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/validation/rtl_protocol/fixtures");
+        let fixtures =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("src/validation/rtl_protocol/fixtures");
         Options {
             common: CommonOptions {
                 out,
@@ -885,7 +964,10 @@ mod tests {
         let temp = TempDir::new().unwrap();
         for (contract, rtl) in [("ready-valid", "ready-valid"), ("fifo", "fifo")] {
             let out = temp.path().join(contract);
-            assert!(run(options(contract, rtl, out.clone())).unwrap(), "{contract}");
+            assert!(
+                run(options(contract, rtl, out.clone())).unwrap(),
+                "{contract}"
+            );
             let report = load_report(&out);
             assert_eq!(report["outcome"], "pass");
             assert_eq!(report["completeness"]["bounded"], true);
@@ -990,8 +1072,14 @@ mod tests {
         replay.harness = Vec::new();
         assert!(!run(replay.clone()).unwrap());
         let report = load_report(&temp.path().join("replay"));
-        assert_eq!(outcome_of(&report, "fifo-order"), Some("rejected".to_owned()));
-        let source = report["subject"]["rtl"][0]["sha256"].as_str().unwrap().to_owned();
+        assert_eq!(
+            outcome_of(&report, "fifo-order"),
+            Some("rejected".to_owned())
+        );
+        let source = report["subject"]["rtl"][0]["sha256"]
+            .as_str()
+            .unwrap()
+            .to_owned();
         assert_eq!(source.len(), 64);
 
         let tampered = temp.path().join("tampered");
@@ -1045,9 +1133,10 @@ mod tests {
                 Box::new(|value: &mut Value| value["evidence"]["kind"] = json!("unbounded-safety")),
             ),
         ] {
-            let mut value: Value =
-                serde_json::from_slice(&fs::read(fixtures.join("ready-valid.contract.json")).unwrap())
-                    .unwrap();
+            let mut value: Value = serde_json::from_slice(
+                &fs::read(fixtures.join("ready-valid.contract.json")).unwrap(),
+            )
+            .unwrap();
             edit(&mut value);
             let path = temp.path().join(format!("{name}.contract.json"));
             fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
@@ -1076,11 +1165,13 @@ mod tests {
     fn a_shallow_bound_never_implies_a_deeper_result() {
         let temp = TempDir::new().unwrap();
         let shallow = temp.path().join("shallow");
-        assert!(run(with_depth(
-            options("late-buffer", "late-buffer-late-handoff", shallow.clone()),
-            6
-        ))
-        .unwrap());
+        assert!(
+            run(with_depth(
+                options("late-buffer", "late-buffer-late-handoff", shallow.clone()),
+                6
+            ))
+            .unwrap()
+        );
         let report = load_report(&shallow);
         assert_eq!(report["outcome"], "pass");
         assert_eq!(report["completeness"]["checked_bound"], 6);
@@ -1088,13 +1179,18 @@ mod tests {
         assert_eq!(report["completeness"]["shallow"], true);
         assert_eq!(report["completeness"]["unbounded"], "not-established");
         let deep = temp.path().join("deep");
-        assert!(!run(options(
-            "late-buffer",
-            "late-buffer-late-handoff",
-            deep.clone()
-        ))
-        .unwrap());
-        assert_eq!(outcome_of(&load_report(&deep), "no-fabricated-transfer"), Some("rejected".to_owned()));
+        assert!(
+            !run(options(
+                "late-buffer",
+                "late-buffer-late-handoff",
+                deep.clone()
+            ))
+            .unwrap()
+        );
+        assert_eq!(
+            outcome_of(&load_report(&deep), "no-fabricated-transfer"),
+            Some("rejected".to_owned())
+        );
     }
 
     /// The corrected companion holds the same obligations at both configurations.
@@ -1103,11 +1199,14 @@ mod tests {
         let temp = TempDir::new().unwrap();
         for (contract, depth) in [("late-buffer", 8), ("late-buffer-large", 16)] {
             let out = temp.path().join(contract);
-            assert!(run(with_depth(
-                options(contract, "late-buffer", out.clone()),
-                depth
-            ))
-            .unwrap(), "{contract}");
+            assert!(
+                run(with_depth(
+                    options(contract, "late-buffer", out.clone()),
+                    depth
+                ))
+                .unwrap(),
+                "{contract}"
+            );
             let report = load_report(&out);
             assert_eq!(report["outcome"], "pass", "{contract}");
             assert_eq!(
@@ -1117,16 +1216,25 @@ mod tests {
             assert!(report["subject"]["parameters"].is_object());
         }
         let large = temp.path().join("large-defect");
-        assert!(!run(with_depth(
-            options("late-buffer-large", "late-buffer-late-handoff", large.clone()),
-            16
-        ))
-        .unwrap());
+        assert!(
+            !run(with_depth(
+                options(
+                    "late-buffer-large",
+                    "late-buffer-late-handoff",
+                    large.clone()
+                ),
+                16
+            ))
+            .unwrap()
+        );
         assert_eq!(
             outcome_of(&load_report(&large), "occupancy-bound"),
             Some("rejected".to_owned())
         );
-        assert_eq!(load_report(&large)["subject"]["parameters"]["INIT_STEPS"], 6);
+        assert_eq!(
+            load_report(&large)["subject"]["parameters"]["INIT_STEPS"],
+            6
+        );
     }
 
     /// The retained defect matrix links each defect, obligation, and replay result.
@@ -1136,7 +1244,8 @@ mod tests {
         let fixtures =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("src/validation/rtl_protocol/fixtures");
         let matrix: Value =
-            serde_json::from_slice(&fs::read(fixtures.join("defect-matrix.json")).unwrap()).unwrap();
+            serde_json::from_slice(&fs::read(fixtures.join("defect-matrix.json")).unwrap())
+                .unwrap();
         let rows = matrix["rows"].as_array().unwrap();
         assert_eq!(rows.len(), 11);
         for row in rows {
@@ -1149,12 +1258,25 @@ mod tests {
                 "unreached-cover" => "unreached",
                 other => panic!("{id} names the evidence kind {other}"),
             };
-            let depth = if contract == "late-buffer-large" { 16 } else if contract == "late-buffer" { 8 } else { 8 };
+            let depth = if contract == "late-buffer-large" {
+                16
+            } else if contract == "late-buffer" {
+                8
+            } else {
+                8
+            };
             let out = temp.path().join(id);
-            assert!(!run(with_depth(options(contract, rtl, out.clone()), depth)).unwrap(), "{id}");
+            assert!(
+                !run(with_depth(options(contract, rtl, out.clone()), depth)).unwrap(),
+                "{id}"
+            );
             let report = load_report(&out);
             assert_eq!(report["outcome"], "fail", "{id}");
-            assert_eq!(outcome_of(&report, obligation), Some(expected.to_owned()), "{id}");
+            assert_eq!(
+                outcome_of(&report, obligation),
+                Some(expected.to_owned()),
+                "{id}"
+            );
             let replay = temp.path().join(format!("{id}-replay"));
             let mut selected = options(contract, rtl, replay.clone());
             selected.contract = None;
@@ -1164,7 +1286,11 @@ mod tests {
             selected.depth = depth;
             assert!(!run(selected).unwrap(), "{id}");
             let replayed = load_report(&replay);
-            assert_eq!(outcome_of(&replayed, obligation), Some(expected.to_owned()), "{id}");
+            assert_eq!(
+                outcome_of(&replayed, obligation),
+                Some(expected.to_owned()),
+                "{id}"
+            );
             assert_eq!(
                 replayed["contract_sha256"],
                 load_report(&out)["contract_sha256"],

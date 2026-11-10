@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Make a retained protocol counterexample read as JSON, and mark its normalization.
+
 - Publish the hardware fixture verdicts in one inventory, and test them against the directory.
 
 - Refuse a synthesis bundle whose separate request record drifts from its report.

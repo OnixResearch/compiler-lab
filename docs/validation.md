@@ -474,6 +474,8 @@ The finite-width `pushed` and `popped` counters do not hold from an arbitrary in
 An unbounded route first needs a sound ghost abstraction, which is [#131](https://github.com/brittonr/compiler-lab/issues/131).
 
 A counterexample retains its WaveJSON trace and digest.
+Yosys writes a bare backslash in a signal name, so the lane doubles it and the trace reads as JSON.
+The report marks that normalization on the counterexample record.
 Replay reads the retained request and refuses changed RTL, harness, contract, or solver bytes.
 
 The retained `defect-matrix.json` links each negative control to its obligation and evidence kind.
