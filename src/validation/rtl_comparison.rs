@@ -306,6 +306,15 @@ fn record(
     })
 }
 
+/// A refused baseline keeps the record reasons that it earned.
+fn refused_baseline_detail(records: &[Record]) -> String {
+    records
+        .iter()
+        .find(|item| item.role == "baseline")
+        .map(|item| item.reasons.join(" "))
+        .unwrap_or_default()
+}
+
 fn outcome_name(outcome: Outcome) -> String {
     serde_json::to_value(outcome)
         .ok()
@@ -407,10 +416,12 @@ pub fn run(options: Options) -> Result<bool> {
         }
     }
     let admitted: Vec<&Record> = records.iter().filter(|item| item.admitted).collect();
-    let denominator = admitted
-        .iter()
-        .find(|item| item.role == "baseline")
-        .context("The evidence policy admitted no baseline record")?;
+    let Some(denominator) = admitted.iter().find(|item| item.role == "baseline") else {
+        anyhow::bail!(
+            "The evidence policy admitted no baseline record: {}",
+            refused_baseline_detail(&records)
+        );
+    };
     let mut ranked = Vec::new();
     for metric in ["generic-cells", "generic-wires"] {
         let (unit, family) = ("count", Family::SynthesisEstimate);
@@ -538,6 +549,39 @@ mod tests {
         assert!(!dominates(&point(10, 10), &point(10, 10)));
         assert!(!dominates(&point(9, 12), &point(10, 10)));
         assert!(!dominates(&point(12, 9), &point(10, 10)));
+    }
+
+    /// A refused baseline keeps the reasons that its record earned.
+    #[test]
+    fn a_refused_baseline_names_its_reasons() {
+        let record = |role: &'static str, reasons: &[&str]| Record {
+            role,
+            bundle: PathBuf::from("bundle"),
+            candidate: 0,
+            netlist: "netlist-0.v".to_owned(),
+            netlist_sha256: "0".repeat(64),
+            cells: 1,
+            wires: 1,
+            stage: "generic-synthesis".to_owned(),
+            key_sha256: "1".repeat(64),
+            admitted: reasons.is_empty(),
+            reasons: reasons.iter().map(|reason| (*reason).to_owned()).collect(),
+        };
+        let refused = record(
+            "baseline",
+            &[
+                "The bundle outcome is fail",
+                "The generic-cells measurement is missing or unsupported",
+            ],
+        );
+        assert_eq!(
+            refused_baseline_detail(&[refused]),
+            "The bundle outcome is fail The generic-cells measurement is missing or unsupported"
+        );
+        assert_eq!(
+            refused_baseline_detail(&[record("candidate", &["The bundle outcome is fail"])]),
+            ""
+        );
     }
 
     /// A bundle cannot rank against itself, even through a link.

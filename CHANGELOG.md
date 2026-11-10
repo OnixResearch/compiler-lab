@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the reasons that a refused baseline record earned.
+
 - Guard every equivalence stage marker with a fixture run.
 
 - Refuse a candidate closure that repeats an earlier candidate.
