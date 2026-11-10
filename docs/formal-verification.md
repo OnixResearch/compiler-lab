@@ -795,6 +795,9 @@ The retained branch fixtures cover all three conditions: `equal`, `unsigned_less
 Each report rejects its eight invalid controls: changed byte, changed specification, wrong result, changed claim, unexpected axiom, unsupported instruction, unsupported SIMD, and an incomplete proof.
 The loop case does not close on this host yet.
 Its parsed-module evaluation grows past 9.6 GiB of resident memory in ten minutes.
+One interpreter step does not finish in 180 s, so a larger timeout does not help.
+A generated case always contains a loop step, so `--seed` and `--size` stops like the loop fixture.
+The retained fixtures are the route that closes here.
 A larger `--max-storage-mib` moves the stop only, and the default reports `storage_limit`.
 The residue lemma decides each value in turn, so the case count does not cause this growth.
 An absent proof closure reports `unavailable`, and a buffer case reports `unsupported`.
