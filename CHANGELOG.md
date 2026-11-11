@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the failing checks in a failed matrix report.
+
 - Name the refused flags in a MIR flag-probe detail.
 
 - Refuse a malformed corpus manifest as an invalid input.

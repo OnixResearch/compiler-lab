@@ -148,17 +148,55 @@ pub fn run(options: Options) -> Result<bool> {
         });
     }
     let passed = records.iter().all(|record| record.passed);
+    let failing = failing_checks(&records);
+    let detail = (!passed && !failing.is_empty()).then(|| failed_checks_detail(&failing));
     session.finish(
         &serde_json::json!({
             "schema": 1,
             "module": "matrix",
             "request": request,
             "passed": passed,
+            "detail": detail,
             "backends": records,
             "scope": "Each check keeps its own report. Shared success needs every selected check.",
         }),
         passed,
     )
+}
+
+/// The checks that did not pass, as "backend/check" names.
+fn failing_checks(records: &[BackendRecord]) -> Vec<String> {
+    records
+        .iter()
+        .flat_map(|record| {
+            record
+                .checks
+                .iter()
+                .filter(|check| !check.passed)
+                .map(|check| format!("{}/{}", backend_name(record.backend), check.name))
+        })
+        .collect()
+}
+
+/// A failed matrix detail matches its count.
+fn failed_checks_detail(failing: &[String]) -> String {
+    if failing.len() == 1 {
+        return format!("This check did not pass: {}", failing[0]);
+    }
+    format!("These checks did not pass: {}", failing.join(", "))
+}
+
+/// A failed matrix detail matches its count.
+#[test]
+fn a_failed_matrix_detail_matches_its_count() {
+    assert_eq!(
+        failed_checks_detail(&["rustc/mir".to_owned()]),
+        "This check did not pass: rustc/mir"
+    );
+    assert_eq!(
+        failed_checks_detail(&["rustc/mir".to_owned(), "cg-clif/mir".to_owned()]),
+        "These checks did not pass: rustc/mir, cg-clif/mir"
+    );
 }
 
 fn selected_backends(requested: &[Backend]) -> Result<Vec<Backend>> {

@@ -155,6 +155,7 @@ An absent `--source` file is an invalid argument, and the lane exits `2`.
 The error names its path.
 A directory is not a file.
 `--dump-mir` retains pass output for one rustc filter.
+A failed matrix names the checks that did not pass in `detail`.
 `--backend` affects executable comparisons only.
 MIR emission and validation always use the rustc frontend.
 `--compare-executables` executes optimized and unoptimized binaries.
