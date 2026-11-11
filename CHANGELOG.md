@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the netlist testbench free of parameter overrides, because synthesis already applied them.
+
 - Join the incompatible benchmark baseline reasons as sentences.
 
 - Name the first failing benchmark row, and print each row outcome in snake_case.

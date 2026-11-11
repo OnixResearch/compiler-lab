@@ -424,14 +424,14 @@ fn netlist_equivalence(
 fn netlist_simulation(
     session: &mut Session,
     options: &Options,
-    parameters: &[String],
     candidate: usize,
     netlist: &Path,
     models: &Path,
     directory: &Path,
 ) -> Result<(Outcome, String)> {
     let bench = directory.join(format!("testbench-{candidate}.v"));
-    fs::write(&bench, testbench(parameters))?;
+    // Synthesis already applied each parameter, so the netlist declares none.
+    fs::write(&bench, testbench(&[]))?;
     let artifact = directory.join(format!("netlist-{candidate}.vvp"));
     let mut compile = Command::new(&options.iverilog);
     compile
@@ -749,7 +749,6 @@ pub fn run(mut options: Options) -> Result<bool> {
         let (simulation, detail) = netlist_simulation(
             &mut session,
             &options,
-            &parameters,
             index,
             &netlist_path,
             &models,
@@ -956,6 +955,23 @@ mod tests {
 
     fn load(path: &Path) -> Value {
         serde_json::from_slice(&fs::read(path.join("report.json")).unwrap()).unwrap()
+    }
+
+    /// A shared parameter reaches the netlist simulation.
+    #[test]
+    fn a_shared_parameter_reaches_the_netlist_simulation() {
+        let temp = TempDir::new().unwrap();
+        let mut selected = options(temp.path().join("run"), &["candidate-parameter"]);
+        selected.parameter = vec!["MASK=0".to_owned()];
+        assert!(!run(selected).unwrap());
+        let report = load(&temp.path().join("run"));
+        assert_eq!(report["outcome"], "fail");
+        let detail = report["detail"].as_str().unwrap();
+        assert!(detail.contains("netlist-simulation"), "{detail}");
+        assert!(
+            detail.contains("Retained-netlist simulation mismatch at input (1, 1)"),
+            "{detail}"
+        );
     }
 
     /// Two equivalent candidates synthesize, simulate, and prove equivalence.
