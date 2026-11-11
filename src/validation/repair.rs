@@ -143,6 +143,9 @@ struct Report {
     invoking: bool,
     external_exit_code: Option<i32>,
     external_detail: Option<String>,
+    /// The same cause at the top level, where a generic reader looks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
     summary: Summary,
     candidates: Vec<Row>,
     checker_blake3: Option<String>,
@@ -368,6 +371,7 @@ fn unavailable(session: &Session, detail: &str) -> Result<bool> {
             invoking: true,
             external_exit_code: None,
             external_detail: Some(detail.to_owned()),
+            detail: Some(detail.to_owned()),
             summary: Summary::default(),
             candidates: Vec::new(),
             checker_blake3: None,
@@ -944,6 +948,7 @@ fn finish(
         .to_owned(),
         invoking,
         external_exit_code,
+        detail: external_detail.clone(),
         external_detail,
         summary,
         candidates: rows,
@@ -1009,6 +1014,34 @@ mod tests {
         assert!(!decide("fail", "pass").0);
         assert!(!decide("pass", "unknown").0);
         assert!(!decide("pass", "unsupported").0);
+    }
+
+    /// The cause reaches the top level beside external_detail.
+    #[test]
+    fn a_report_mirrors_its_cause_at_the_top_level() {
+        let process = crate::process::ProcessOutput {
+            status: crate::process::ProcessStatus::Failure,
+            exit_code: Some(2),
+            stdout: String::new(),
+            stderr: "error: the checkout is absent\n".to_owned(),
+            elapsed_ms: 0,
+        };
+        let report = Report {
+            schema: 2,
+            outcome: Outcome::Unavailable,
+            runner: "exverus-repair".to_owned(),
+            invoking: true,
+            external_exit_code: Some(2),
+            external_detail: external_detail(&process).into(),
+            detail: external_detail(&process).into(),
+            summary: Summary::default(),
+            candidates: Vec::new(),
+            checker_blake3: None,
+            originals_manifest_blake3: None,
+        };
+        let value = serde_json::to_value(&report).unwrap();
+        assert_eq!(value["detail"], value["external_detail"]);
+        assert_eq!(value["detail"], "error: the checkout is absent");
     }
 
     #[test]

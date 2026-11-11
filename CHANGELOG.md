@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mirror the repair external cause in a top-level detail.
+
 - Name the absent reference flag and the file that is not a synthesis bundle.
 
 - Name the first failing target stage and the absent library path.
