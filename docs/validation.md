@@ -1195,6 +1195,7 @@ An RTL-equivalence pass names the simulation inputs and the equivalence proof.
 An RTL-synthesis pass names its stages, and the unsupported metrics stay named.
 An isolation pass and refusal name the cases and the part that differs.
 A revisions pass names the revision count and the cache protocol check.
+A MIR report names its outcome, and a refused flag probe names the flags.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

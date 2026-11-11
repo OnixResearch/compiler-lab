@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the MIR report outcome and the flags that a probe refused.
+
 - Name the revision count and the cache protocol check in a revisions pass.
 
 - Name the differing part in an isolation refusal and the case count in a pass.

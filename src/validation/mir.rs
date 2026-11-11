@@ -237,9 +237,37 @@ struct Report<'a> {
     configurations: &'a [Configuration],
     semantic_comparisons_requested: bool,
     semantic_scope: &'static str,
+    outcome: Outcome,
     passed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     detail: Option<String>,
+}
+
+/// The pass sentence names the configurations and the checks that ran.
+fn pass_detail(configurations: &[Configuration]) -> String {
+    let checks = configurations
+        .iter()
+        .map(|configuration| configuration.mir_checks.len())
+        .sum::<usize>();
+    format!(
+        "Every one of the {checks} MIR checks passed for {} configurations, and executable equivalence stays out of scope.",
+        configurations.len()
+    )
+}
+
+/// The report outcome follows the passing flags and the refused flags.
+fn report_outcome(passed: bool, configurations: &[Configuration]) -> Outcome {
+    if passed {
+        return Outcome::Pass;
+    }
+    let refused = configurations
+        .iter()
+        .flat_map(|configuration| &configuration.capabilities)
+        .any(|capability| capability.observation.outcome == Outcome::Unsupported);
+    if refused {
+        return Outcome::Unsupported;
+    }
+    Outcome::Fail
 }
 
 /// The flags that the selected compiler refused.
@@ -351,7 +379,7 @@ pub fn run(options: Options) -> Result<bool> {
     } else if !passed {
         first_blocked_cause(&preparation, &configurations)
     } else {
-        None
+        Some(pass_detail(&configurations))
     };
     let report = Report {
         schema: 1,
@@ -362,6 +390,7 @@ pub fn run(options: Options) -> Result<bool> {
         configurations: &configurations,
         semantic_comparisons_requested: options.compare_executables,
         semantic_scope: "MIR success does not prove executable equivalence. Executable comparisons cover only these runs.",
+        outcome: report_outcome(passed, &configurations),
         passed,
         detail,
     };
@@ -749,7 +778,7 @@ fn probe_capability(
     let result = (|| -> Result<Observation> {
         fs::create_dir(root)?;
         let process = session.run(&format!("mir-{role}-probe-{}", kind.name()), &mut command)?;
-        let mut observation = compiler_observation(process, true);
+        let mut observation = compiler_observation(process, true, &arguments);
         export_ice(
             session,
             options,
@@ -810,7 +839,7 @@ fn compile_mir(
             &format!("mir-{role}-{}-{}", source.name, kind.name()),
             &mut command,
         )?;
-        check.observation = compiler_observation(process, false);
+        check.observation = compiler_observation(process, false, &check.arguments);
         export_ice(
             session,
             options,
@@ -872,41 +901,59 @@ fn collect_artifacts(root: &Path, artifacts: &mut Vec<Artifact>) -> Result<()> {
     Ok(())
 }
 
-fn compiler_observation(process: ProcessOutput, probe: bool) -> Observation {
+/// The unsupported refusal names the flags that the compiler refused.
+fn refused_flags_detail(arguments: &[String]) -> String {
+    let mut flags: Vec<&str> = arguments
+        .iter()
+        .map(String::as_str)
+        .filter(|argument| argument.starts_with("-Z"))
+        .collect();
+    flags.sort();
+    flags.dedup();
+    if flags.is_empty() {
+        return "The selected compiler did not pass the flag probe".to_owned();
+    }
+    format!(
+        "The selected compiler does not support {}",
+        flags.join(" and ")
+    )
+}
+
+fn compiler_observation(process: ProcessOutput, probe: bool, arguments: &[String]) -> Observation {
     let mut outcome = Outcome::from_process(&process);
     let mut failure = None;
-    let detail;
+    let detail: String;
     if matches!(
         process.status,
         ProcessStatus::Timeout | ProcessStatus::StorageLimit
     ) {
         failure = Some(FailureKind::Resource);
-        detail = "Compiler resource limit reached";
+        detail = "Compiler resource limit reached".to_owned();
     } else if process_passed(&process) {
-        detail = "Compiler check succeeded";
+        detail = "Compiler check succeeded".to_owned();
     } else if ice_diagnostic(&process.stderr) {
         failure = Some(FailureKind::Ice);
         outcome = Outcome::Fail;
-        detail = "Compiler reported an internal error";
+        detail = "Compiler reported an internal error".to_owned();
     } else if unsupported_diagnostic(&process.stderr) {
         failure = Some(FailureKind::UnsupportedFlags);
         outcome = Outcome::Unsupported;
-        detail = "The selected compiler does not support these flags";
+        detail = refused_flags_detail(arguments);
     } else if process.exit_code.is_none() {
         failure = Some(FailureKind::Terminated);
-        detail = "Compiler terminated without an exit code";
+        detail = "Compiler terminated without an exit code".to_owned();
     } else {
         failure = Some(FailureKind::CompilerRejection);
         detail = if probe {
-            "Compiler rejected the capability probe"
+            "Compiler rejected the capability probe".to_owned()
         } else {
-            "Compiler rejected the source"
+            "Compiler rejected the source".to_owned()
         };
     }
     Observation {
         outcome,
         failure,
-        detail: detail.into(),
+        detail,
         process: Some(process),
     }
 }
@@ -1057,7 +1104,7 @@ fn execute_level(
             &format!("mir-{role}-{}-compile-{level}", source.name),
             &mut command,
         )?;
-        execution.compile = compiler_observation(process, false);
+        execution.compile = compiler_observation(process, false, &execution.arguments);
         export_ice(
             session,
             options,
@@ -1209,6 +1256,7 @@ mod tests {
         let observation = compiler_observation(
             process(ProcessStatus::Failure, Some(101), "error: invalid source"),
             false,
+            &[],
         );
         assert_eq!(observation.failure, Some(FailureKind::CompilerRejection));
         assert_eq!(observation.outcome, Outcome::Fail);
@@ -1219,6 +1267,7 @@ mod tests {
                 "error: internal compiler error: broken MIR",
             ),
             false,
+            &[],
         );
         assert_eq!(observation.failure, Some(FailureKind::Ice));
     }
@@ -1232,11 +1281,12 @@ mod tests {
                 "error: internal compiler error: incomplete",
             ),
             false,
+            &[],
         );
         assert_eq!(observation.outcome, Outcome::Timeout);
         assert_eq!(observation.failure, Some(FailureKind::Resource));
         let observation =
-            compiler_observation(process(ProcessStatus::StorageLimit, None, ""), false);
+            compiler_observation(process(ProcessStatus::StorageLimit, None, ""), false, &[]);
         assert_eq!(observation.outcome, Outcome::StorageLimit);
     }
 
@@ -1278,6 +1328,11 @@ mod tests {
                 "error: the option `Z` is only accepted on the nightly compiler",
             ),
             true,
+            &["-Zvalidate-mir".to_owned()],
+        );
+        assert_eq!(
+            observation.detail,
+            "The selected compiler does not support -Zvalidate-mir"
         );
         assert_eq!(observation.outcome, Outcome::Unsupported);
         assert_eq!(observation.failure, Some(FailureKind::UnsupportedFlags));
