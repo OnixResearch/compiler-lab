@@ -488,11 +488,18 @@ impl Session {
             }),
         )?;
         let passed = passed && storage_error.is_none();
-        if storage_error.is_some() {
+        if let Some(message) = &storage_error {
             let object = value.as_object_mut().expect("The report is an object");
             object.insert("passed".into(), serde_json::Value::Bool(false));
             object.insert("outcome".into(), serde_json::to_value(storage_outcome)?);
-            object.insert("storage_error".into(), serde_json::to_value(storage_error)?);
+            object.insert(
+                "storage_error".into(),
+                serde_json::Value::String(message.clone()),
+            );
+            let absent = object.get("detail").is_none_or(serde_json::Value::is_null);
+            if absent {
+                object.insert("detail".into(), serde_json::Value::String(message.clone()));
+            }
             self.write("report.json", &value)?;
         }
         let verdict = value

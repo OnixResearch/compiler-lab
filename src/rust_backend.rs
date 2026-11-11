@@ -121,13 +121,46 @@ impl std::fmt::Display for CompilerStorageStop {
         write!(
             formatter,
             "Storage limit: {}. Evidence: {}",
-            self.detail,
+            storage_cause(&self.detail),
             self.evidence.display()
         )
     }
 }
 
 impl std::error::Error for CompilerStorageStop {}
+
+/// The cause without the internal bracket or a trailing full stop.
+fn storage_cause(text: &str) -> String {
+    let trimmed = text.trim();
+    let inner = trimmed
+        .strip_prefix("[compiler-lab: ")
+        .and_then(|rest| rest.strip_suffix(']'))
+        .map(str::trim)
+        .unwrap_or(trimmed);
+    let inner = inner
+        .strip_prefix("Storage limit reached: ")
+        .map(str::trim)
+        .unwrap_or(inner);
+    let cause = inner.trim_end_matches('.').trim_end();
+    if cause.is_empty() {
+        "the storage budget stopped the command".to_owned()
+    } else {
+        cause.to_owned()
+    }
+}
+
+#[test]
+fn a_storage_cause_drops_the_internal_bracket() {
+    assert_eq!(
+        storage_cause("[compiler-lab: Storage limit reached: used 1 byte]\n"),
+        "used 1 byte"
+    );
+    assert_eq!(storage_cause("a plain cause\n"), "a plain cause");
+    assert_eq!(
+        storage_cause("\n"),
+        "the storage budget stopped the command"
+    );
+}
 
 #[derive(Clone, Copy)]
 struct BuildRequest<'a> {

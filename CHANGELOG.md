@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the storage cause without an internal bracket, and keep a report detail.
+
 - Name the first observation outcome on a failed guided case line.
 
 - Name the status and the exit state on a refused build-system or Kani command.
