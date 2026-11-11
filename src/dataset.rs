@@ -2,7 +2,7 @@
 pub mod partition;
 use crate::case::Case;
 use crate::engine::NativeProgram;
-use crate::validation::CommonOptions;
+use crate::validation::{CommonOptions, Outcome};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -237,10 +237,8 @@ fn mnemonic_target(
     for instruction in &decoded {
         let mut words = instruction.text.split_whitespace();
         let mnemonic = words.next().unwrap_or_default();
-        let branch = matches!(
-            mnemonic,
-            "b" | "bl" | "cbz" | "cbnz" | "tbz" | "tbnz"
-        ) || mnemonic.starts_with("b.");
+        let branch = matches!(mnemonic, "b" | "bl" | "cbz" | "cbnz" | "tbz" | "tbnz")
+            || mnemonic.starts_with("b.");
         let mut rendered = instruction.text.clone();
         if branch || mnemonic == "adr" || mnemonic == "adrp" {
             let operands = instruction.text[mnemonic.len()..].to_owned();
@@ -265,10 +263,7 @@ fn mnemonic_target(
             }
             rendered = format!("{mnemonic} {}", rest.join(" "));
         }
-        source.push_str(&format!(
-            ".L{:x}:\n\t{rendered}\n",
-            instruction.address
-        ));
+        source.push_str(&format!(".L{:x}:\n\t{rendered}\n", instruction.address));
     }
     if let Some(reason) = invalid {
         return Ok(json!({
@@ -509,7 +504,9 @@ pub fn run(options: Options) -> Result<bool> {
             }
         }
     }
-    session.finish(&json!({"schema": SCHEMA, "kind": "teacher_corpus", "outcome": if failed {"failure"} else {"pass"},
+    session.finish(&json!({"schema": SCHEMA, "kind": "teacher_corpus",
+        "outcome": corpus_outcome(failed).label(),
+        "detail": corpus_detail(options.case.len(), &entries, failed),
         "deduplication": "canonical instructions and final rule, without seed or checker inputs",
         "structural_deduplication": "All constant, order, and repeat-count variants of one operation combination share one group and one split",
         "held_out_operation_combinations": groups.values().filter(|group| group["split"] == "eval").collect::<Vec<_>>(),
@@ -518,6 +515,60 @@ pub fn run(options: Options) -> Result<bool> {
             "eval_modulus": options.eval_modulus, "eval_residue": 0},
         "compiler_lab_executable_sha256": teacher_executable,
         "records": entries}), !failed)
+}
+
+/// The corpus outcome in the vocabulary that every report shares.
+fn corpus_outcome(failed: bool) -> Outcome {
+    if failed { Outcome::Fail } else { Outcome::Pass }
+}
+
+/// The first teacher failure names its cause, and a pass names the record count.
+fn corpus_detail(cases: usize, entries: &[Value], failed: bool) -> String {
+    if failed
+        && let Some(entry) = entries
+            .iter()
+            .find(|entry| entry["outcome"] == "teacher_failure")
+    {
+        let identity = entry["semantic_identity"]
+            .as_str()
+            .unwrap_or("an unnamed case");
+        let cause = entry["detail"].as_str().unwrap_or("no cause");
+        return format!("The teacher failed for {identity}: {cause}");
+    }
+    let noun = if entries.len() == 1 {
+        "record"
+    } else {
+        "records"
+    };
+    let case_noun = if cases == 1 { "case" } else { "cases" };
+    format!(
+        "The teacher exported {} {noun} from {cases} {case_noun}",
+        entries.len()
+    )
+}
+
+/// A pass names its record count, and a teacher failure names its cause.
+#[test]
+fn a_corpus_detail_names_its_state() {
+    let passed = vec![json!({"outcome": "pass"})];
+    assert_eq!(corpus_outcome(false).label(), "pass");
+    assert_eq!(
+        corpus_detail(1, &passed, false),
+        "The teacher exported 1 record from 1 case"
+    );
+    assert_eq!(
+        corpus_detail(2, &passed, false),
+        "The teacher exported 1 record from 2 cases"
+    );
+    let failed = vec![
+        json!({"outcome": "pass"}),
+        json!({"outcome": "teacher_failure", "semantic_identity": "case-7", "detail": "The loop limit is zero"}),
+    ];
+    assert_eq!(corpus_outcome(true).label(), "fail");
+    assert_eq!(
+        corpus_detail(2, &failed, true),
+        "The teacher failed for case-7: The loop limit is zero"
+    );
 }
 
 #[cfg(test)]
@@ -588,10 +639,13 @@ mod tests {
             assert_eq!(target["rebuilt_sha256"], record["teacher"]["bytes_sha256"]);
             let source =
                 fs::read_to_string(path.parent().unwrap().join("teacher.mnemonic.s")).unwrap();
-            branches += source.lines().filter(|line| {
-                let line = line.trim();
-                line.starts_with("b ") || line.starts_with("b.") || line.starts_with("cbz ")
-            }).count();
+            branches += source
+                .lines()
+                .filter(|line| {
+                    let line = line.trim();
+                    line.starts_with("b ") || line.starts_with("b.") || line.starts_with("cbz ")
+                })
+                .count();
             admitted += 1;
         }
         assert_eq!(admitted, 2);

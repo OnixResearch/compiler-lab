@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Give the teacher corpus a detail and the shared outcome names.
+
 - Keep a message on a refused tool line, and trim its detail.
 
 - Name the project count on a passing corpus run.
