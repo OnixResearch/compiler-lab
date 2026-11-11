@@ -1226,6 +1226,11 @@ pub fn run(options: Options) -> Result<bool> {
         predicate.as_ref(),
         original_reproduced && standalone_reproduced,
     )?;
+    let original_detail = ["error", "note"]
+        .iter()
+        .find_map(|key| original.get(*key).and_then(serde_json::Value::as_str))
+        .map(str::to_owned);
+    let original_failed = original.get("error").is_some();
     let passed = export_passed(
         original_reproduced,
         standalone.as_ref(),
@@ -1244,7 +1249,16 @@ pub fn run(options: Options) -> Result<bool> {
             else if original_reproduced { "regression_candidate" } else { "no_reproduced_failure" },
         "selected_failure": selected, "original": original, "original_reproduced": original_reproduced,
         "standalone": standalone, "standalone_supported": supported_standalone, "standalone_reproduced": standalone_reproduced,
-        "outcome": if passed { Outcome::Pass } else if !supported_standalone { Outcome::Unsupported } else { Outcome::Fail },
+        "detail": original_detail,
+        "outcome": if passed {
+            Outcome::Pass
+        } else if original_failed {
+            Outcome::HarnessError
+        } else if !supported_standalone {
+            Outcome::Unsupported
+        } else {
+            Outcome::Fail
+        },
         "latest_nightly": nightly,
         "bisection": bisection, "diagnostic_groups": {"advisory_only": true}, "passed": passed}), passed)
 }

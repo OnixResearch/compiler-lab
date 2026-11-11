@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Label an undecodable regression record a harness error and name it in `detail`.
+
 - Name the bundle in a regression refusal that finds no record.
 
 - Record the cause under `detail` in the provenance, corpus, and revisions reports.
