@@ -1186,6 +1186,7 @@ A build-system refusal names the setup path, tool, or source that failed.
 An assembly-proof refusal names the target, address, or bound that failed.
 A binary-proof refusal names the escaping source or the control that failed.
 A RISC-V capture refusal names the mode, address, bound, or range that failed.
+An LLVM-lane refusal names the schema, kind, profile, probe, or output that failed.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

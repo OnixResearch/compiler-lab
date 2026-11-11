@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the schema, kind, profile, and probe in LLVM-lane refusals.
+
 - Name the mode, address, bound, and range in RISC-V capture refusals.
 
 - Name the escaping source and the upstream control in binary-proof refusals.

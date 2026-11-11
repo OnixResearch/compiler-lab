@@ -159,9 +159,14 @@ pub fn run(options: Options) -> Result<bool> {
         serde_json::from_slice(&raw).context("Parse the caller-supplied pair request")?;
     ensure!(
         request.schema == SCHEMA,
-        "The pair request names an earlier schema"
+        "The pair request names schema {}, and this lane needs {SCHEMA}",
+        request.schema
     );
-    ensure!(request.kind == KIND, "The pair request names another kind");
+    ensure!(
+        request.kind == KIND,
+        "The pair request names kind {}, and this lane needs {KIND}",
+        request.kind
+    );
 
     let source = fs::read(&source_path)
         .with_context(|| format!("Read the source module at {}", source_path.display()))?;
@@ -176,7 +181,9 @@ pub fn run(options: Options) -> Result<bool> {
         let current = binding_sha256(&request, &source, &target)?;
         ensure!(
             saved["profile"] == PROFILE,
-            "The retained binding names another profile"
+            "The retained binding at {} names profile {}, and this lane needs {PROFILE}",
+            retained.display(),
+            saved["profile"]
         );
         let request_differs = saved["request_sha256"]
             .as_str()

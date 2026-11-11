@@ -367,7 +367,8 @@ fn run_lane(
             .context("The C emitter has no main boundary")?;
         ensure!(
             probe.matches("static uint64_t generated(").count() == 1,
-            "The C emitter has no unique probe"
+            "The C emitter has {} probe definitions, and one is needed",
+            probe.matches("static uint64_t generated(").count()
         );
         probe
             .replace(
@@ -429,13 +430,17 @@ fn run_lane(
         let result = session.run(&format!("{name}-O{optimization}-ir"), &mut command)?;
         if !process_passed(&result) {
             lane.verdict = process_verdict(&result);
-            lane.detail =
-                format!("The {name} O{optimization} IR command failed. See command evidence.");
+            lane.detail = format!(
+                "The {name} O{optimization} IR command failed at output {}: {}",
+                output.display(),
+                first_stderr_line(&result.stderr)
+            );
             return Ok(());
         }
         ensure!(
             fs::read_to_string(output)?.contains(&format!("@{ENTRY}(")),
-            "The compiler did not emit the named probe"
+            "The {name} O{optimization} IR at {} does not define @{ENTRY}",
+            output.display()
         );
     }
     lane.inputs["O0_blake3"] = json!(hash_file(&source_ir)?);
@@ -681,4 +686,28 @@ fn replay(
         "native_O0": outputs[0], "native_O2": outputs[1], "binaries": identities,
         "harness": harness, "harness_blake3": hash_file(&harness)?}),
     )
+}
+
+/// The first non-empty stderr line, so a refusal can quote it.
+fn first_stderr_line(stderr: &str) -> &str {
+    stderr
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("no output")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A refusal quotes the first stderr line, and silence says so.
+    #[test]
+    fn a_refusal_quotes_the_first_stderr_line() {
+        assert_eq!(
+            first_stderr_line("\n  error: clang refused\nnote: later\n"),
+            "error: clang refused"
+        );
+        assert_eq!(first_stderr_line(""), "no output");
+    }
 }
