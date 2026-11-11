@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the outcome in the corpus report, and name a failing project.
+
 - Name the outcome in the reduction report.
 
 - Name the outcome in the guided report.

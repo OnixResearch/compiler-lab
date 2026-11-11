@@ -153,6 +153,16 @@ pub fn run(options: Options) -> Result<bool> {
     let passed = result.is_ok()
         && !reports.is_empty()
         && reports.iter().all(|report| report.outcome == Outcome::Pass);
+    let outcome = if passed {
+        Outcome::Pass
+    } else {
+        reports
+            .iter()
+            .map(|report| report.outcome)
+            .find(|outcome| *outcome != Outcome::Pass)
+            .unwrap_or(Outcome::Unverified)
+    };
+    let detail = error.or_else(|| failing_project_detail(&reports));
     session.finish(&serde_json::json!({
         "schema": 1,
         "request": {
@@ -168,9 +178,29 @@ pub fn run(options: Options) -> Result<bool> {
         "identity_scheme": "BLAKE3 corpus tree v1. Exclude root .git and target. Sort UTF-8 file paths. Hash domain, path length, path, executable bit, length, and raw BLAKE3 file hash. Integers use little-endian u64.",
         "test_scope": "Cargo workspace and all targets. No integer-model oracle. No doctests.",
         "projects": reports,
-        "detail": error,
+        "outcome": outcome,
+        "detail": detail,
         "setup_outcome": result.as_ref().err().map(Outcome::from_error),
     }), passed)
+}
+
+/// Name the first project that did not pass, so a refusal is not bare.
+fn failing_project_detail(reports: &[ProjectReport]) -> Option<String> {
+    let report = reports
+        .iter()
+        .find(|report| report.outcome != Outcome::Pass)?;
+    Some(match &report.error {
+        Some(error) => format!(
+            "Project {} reported {}: {error}",
+            report.project.name,
+            report.outcome.label()
+        ),
+        None => format!(
+            "Project {} reported {}",
+            report.project.name,
+            report.outcome.label()
+        ),
+    })
 }
 
 /// An absent or unreadable manifest is an invalid input, not an unavailable tool.
