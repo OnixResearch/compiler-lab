@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Count a port range width in either order.
+
 - Keep reading the top body across a commented endmodule.
 
 - Say declared rather than injected for an LLVM pair control.

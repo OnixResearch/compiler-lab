@@ -501,6 +501,7 @@ The interface stage reads every port declaration and needs one 64-bit `x`, one 6
 Both the ANSI header and separate `input`/`output` lines count.
 Only the top module body answers, so a neighbouring module cannot speak for it.
 A commented `endmodule` does not end the body, so a note in the file cannot hide a port.
+A port range counts its bits in either order, so `[0:63]` and `[63:0]` both read as 64 bits.
 A narrower or wider port reports `unsupported` with its width, so a port mistake never reads as a behavioural counterexample.
 The first behavioural stage compares 64 boundary input pairs with the Rust reference through Icarus and `vvp`.
 A candidate that Icarus cannot build reports at its own `build` stage, so a syntax error never reads as a mismatch.
@@ -546,6 +547,7 @@ The interface stage reads every port declaration and needs one 64-bit `x`, one 6
 Both the ANSI header and separate `input`/`output` lines count.
 Only the top module body answers, so a neighbouring module cannot speak for it.
 A commented `endmodule` does not end the body, so a note in the file cannot hide a port.
+A port range counts its bits in either order, so `[0:63]` and `[63:0]` both read as 64 bits.
 A narrower port reports `unsupported` with its width before any synthesis.
 Yosys runs `hierarchy -check`, `synth -top <module> -flatten`, `check -assert`, and `tee -o <stats> stat -json`, then writes `netlist-<i>.v`.
 Icarus builds the retained netlist with the Yosys simulation models, and `vvp` runs the same 64 boundary vectors.

@@ -370,13 +370,26 @@ fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
                 let (top, bottom) = span.split_once(':')?;
                 let top = top.trim().parse::<u64>().ok()?;
                 let bottom = bottom.trim().parse::<u64>().ok()?;
-                top.saturating_sub(bottom) + 1
+                top.abs_diff(bottom) + 1
             }
             _ => 1,
         };
         return Some(width);
     }
     None
+}
+
+/// A range counts its bits whatever the order.
+#[test]
+fn a_range_counts_its_bits() {
+    let ascending = "module m(input [0:63] x);\nendmodule\n";
+    assert_eq!(port_width(ascending, "input", "x"), Some(64));
+    let descending = "module m(input [63:0] x);\nendmodule\n";
+    assert_eq!(port_width(descending, "input", "x"), Some(64));
+    let byte = "module m(output [7:0] y);\nendmodule\n";
+    assert_eq!(port_width(byte, "output", "y"), Some(8));
+    let single = "module m(input z);\nendmodule\n";
+    assert_eq!(port_width(single, "input", "z"), Some(1));
 }
 
 /// The top module body alone, so a neighbouring module cannot answer for it.
