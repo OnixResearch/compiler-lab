@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bind a retained semantic seed to the case seed.
+
 - Bind the retained witness record to the semantic replay.
 
 - Record the retained bundle in an LLVM pair replay report.

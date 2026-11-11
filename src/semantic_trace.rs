@@ -450,6 +450,10 @@ pub fn verify(case: &Case, retained: &Search) -> Result<()> {
         retained.evaluator == evaluator_identity(),
         "The retained semantic trace belongs to another evaluator"
     );
+    ensure!(
+        retained.seed == case.seed,
+        "The retained semantic seed differs from the case seed"
+    );
     let fresh = search(case, retained.budget, retained.seed)?;
     ensure!(
         fresh.candidates == retained.candidates,
@@ -586,10 +590,22 @@ mod tests {
         );
     }
 
+    /// A changed seed refuses, because the case declares the seed.
+    #[test]
+    fn a_changed_seed_differs_from_the_case_seed() {
+        let case = branch_case();
+        let retained = search(&case, 256, case.seed).unwrap();
+        assert!(verify(&case, &retained).is_ok());
+        let mut changed = retained.clone();
+        changed.seed = case.seed + 96;
+        let error = verify(&case, &changed).unwrap_err();
+        assert!(format!("{error:#}").contains("The retained semantic seed differs"));
+    }
+
     #[test]
     fn a_changed_program_or_evaluator_rejects_the_retained_trace() {
         let case = branch_case();
-        let retained = search(&case, 40, 3).unwrap();
+        let retained = search(&case, 40, case.seed).unwrap();
         verify(&case, &retained).unwrap();
         let mut changed = case.clone();
         changed.steps[0] = Step::Scalar {
