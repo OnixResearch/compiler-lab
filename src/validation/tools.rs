@@ -129,7 +129,7 @@ fn absent_detail(tools: &[ToolReport]) -> Option<String> {
 }
 
 /// A list of two or more names reads with "and" before the last one.
-fn name_list(names: &[&str]) -> String {
+pub(crate) fn name_list(names: &[&str]) -> String {
     let Some((last, rest)) = names.split_last() else {
         return String::new();
     };

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the conformance fixtures on a builtin pass.
+
 - End a joined hardware refusal with one full stop.
 
 - Route the regression bundle detail through the sentence helper.

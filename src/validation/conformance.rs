@@ -384,9 +384,17 @@ fn builtin_outcome(passed: bool) -> Outcome {
 /// The builtin detail names the fixtures that ran or the first fixture that failed.
 fn builtin_detail(results: &[SemanticResult], passed: bool) -> String {
     if passed {
+        let mut fixtures: Vec<&str> = Vec::new();
+        for result in results {
+            let name = result.fixture.name();
+            if !fixtures.contains(&name) {
+                fixtures.push(name);
+            }
+        }
         return format!(
-            "Every one of the {} builtin fixture runs met its exact expected output.",
-            results.len()
+            "Every one of the {} builtin fixture runs met its exact expected output, from {}.",
+            results.len(),
+            super::tools::name_list(&fixtures)
         );
     }
     let failed = results
@@ -394,7 +402,7 @@ fn builtin_detail(results: &[SemanticResult], passed: bool) -> String {
         .find(|result| !result.passed)
         .map(|result| format!("{} at O{}", result.fixture.name(), result.optimization))
         .unwrap_or_else(|| "no fixture ran".to_owned());
-    format!("The first failing builtin fixture is {failed}")
+    format!("The first failing builtin fixture is {failed}.")
 }
 
 fn llvm_reference(options: &Options, session: &mut Session) -> Result<Compiler> {
@@ -1501,7 +1509,7 @@ mod tests {
         assert_eq!(builtin_outcome(false), Outcome::Fail);
         assert_eq!(
             builtin_detail(&[], false),
-            "The first failing builtin fixture is no fixture ran"
+            "The first failing builtin fixture is no fixture ran."
         );
     }
 
