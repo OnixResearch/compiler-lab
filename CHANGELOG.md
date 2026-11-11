@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the first failing check in a joined matrix detail.
+
 - Report a stable-compiler snapshot refusal as unsupported, not unverified.
 
 - Carry the caller dump filter into the MIR capability probe.

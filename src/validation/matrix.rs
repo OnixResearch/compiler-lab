@@ -156,7 +156,7 @@ pub fn run(options: Options) -> Result<bool> {
     let detail = (!passed && !failing.is_empty()).then(|| {
         let mut detail = failed_checks_detail(&failing);
         if let Some(cause) = first_child_cause(&session.root, &records) {
-            detail.push_str(". The check says: ");
+            detail.push_str(". The first failing check says: ");
             detail.push_str(&cause);
         }
         detail
@@ -241,6 +241,21 @@ fn a_failed_matrix_detail_matches_its_count() {
             "cg-clif/mir (unavailable)".to_owned()
         ]),
         "These checks did not pass: rustc/mir (fail), cg-clif/mir (unavailable)"
+    );
+}
+
+/// The joined detail names its single cause in the plural case too.
+#[test]
+fn a_joined_detail_names_the_first_failing_check() {
+    let failing = vec![
+        "rustc/mir (fail)".to_owned(),
+        "cg-clif/mir (unavailable)".to_owned(),
+    ];
+    let mut detail = failed_checks_detail(&failing);
+    detail.push_str(". The first failing check says: later cause");
+    assert_eq!(
+        detail,
+        "These checks did not pass: rustc/mir (fail), cg-clif/mir (unavailable). The first failing check says: later cause"
     );
 }
 
