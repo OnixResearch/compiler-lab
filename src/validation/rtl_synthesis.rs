@@ -523,7 +523,7 @@ pub fn run(options: Options) -> Result<bool> {
             &[options
                 .reference
                 .clone()
-                .context("The reference path is absent")?]
+                .context("Pass --reference to name the reference source path")?]
             .into_iter()
             .chain(options.reference_include.iter().cloned())
             .collect::<Vec<_>>(),

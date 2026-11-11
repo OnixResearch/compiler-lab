@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the absent reference flag and the file that is not a synthesis bundle.
+
 - Name the first failing target stage and the absent library path.
 
 - Name the millisecond bound in a Terrane timeout detail.

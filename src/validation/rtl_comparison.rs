@@ -143,6 +143,11 @@ struct Report {
 
 /// Read one retained bundle and refuse an inconsistent report.
 fn read_bundle(bundle: &Path) -> Result<Retained> {
+    ensure!(
+        bundle.is_dir(),
+        "The synthesis bundle {} is not a directory",
+        bundle.display()
+    );
     let retained: Retained = serde_json::from_slice(&fs::read(bundle.join("report.json"))?)
         .with_context(|| format!("Decode {}", bundle.join("report.json").display()))?;
     ensure!(
@@ -585,6 +590,16 @@ mod tests {
     }
 
     /// A bundle cannot rank against itself, even through a link.
+    /// A file is not a bundle, and the refusal names it.
+    #[test]
+    fn a_file_bundle_names_itself() {
+        let error = read_bundle(Path::new("/tmp/not-a-bundle.json")).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "The synthesis bundle /tmp/not-a-bundle.json is not a directory"
+        );
+    }
+
     #[test]
     fn a_baseline_cannot_rank_against_itself() {
         let root = tempfile::tempdir().unwrap();
