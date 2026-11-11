@@ -218,6 +218,9 @@ pub fn run(options: Options) -> Result<bool> {
 }
 
 fn validate_options(options: &Options) -> Result<()> {
+    if let Some(name) = repeated_fixture(&options.fixture) {
+        anyhow::bail!("A fixed fixture name repeats: {name}");
+    }
     match options.mode {
         Mode::Builtin | Mode::Daemon => {
             ensure!(
@@ -407,12 +410,25 @@ fn llvm_reference(options: &Options, session: &mut Session) -> Result<Compiler> 
     )
 }
 
+/// One run per fixture, so a repeated request runs nothing twice.
 fn selected_fixtures(options: &Options) -> Vec<Fixture> {
-    if options.fixture.is_empty() {
+    let mut fixtures = if options.fixture.is_empty() {
         Fixture::ALL.to_vec()
     } else {
         options.fixture.clone()
-    }
+    };
+    let mut seen = std::collections::BTreeSet::new();
+    fixtures.retain(|fixture| seen.insert(fixture.name()));
+    fixtures
+}
+
+/// A repeated fixture name would run one fixture twice.
+pub(super) fn repeated_fixture(fixtures: &[Fixture]) -> Option<&'static str> {
+    let mut seen = std::collections::BTreeSet::new();
+    fixtures
+        .iter()
+        .map(|fixture| fixture.name())
+        .find(|name| !seen.insert(*name))
 }
 
 fn materialize_sources(session: &Session, fixtures: &[Fixture]) -> Result<PathBuf> {
@@ -1467,6 +1483,17 @@ fn daemon_workspace_ready(output: &ProcessOutput, workspace: &Path) -> bool {
 mod tests {
     use super::*;
     use crate::process::ProcessStatus;
+    /// A repeated fixture name refuses, and distinct names stay.
+    #[test]
+    fn a_repeated_fixture_name_refuses() {
+        assert_eq!(
+            repeated_fixture(&[Fixture::Enums, Fixture::Enums]),
+            Some("enums")
+        );
+        assert_eq!(repeated_fixture(&[Fixture::Enums, Fixture::Generics]), None);
+        assert_eq!(repeated_fixture(&[]), None);
+    }
+
     /// The builtin outcome and its empty-run refusal.
     #[test]
     fn a_builtin_pass_names_its_fixtures() {

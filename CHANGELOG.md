@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse a repeated conformance fixture name.
+
 - Trim a padded tool program name in both RTL lanes.
 
 - Trim a padded module name, and refuse an empty one, in both RTL lanes.
