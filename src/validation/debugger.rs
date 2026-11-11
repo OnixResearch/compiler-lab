@@ -354,12 +354,25 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             }
         }
     };
-    report.detail = decoded
-        .error
-        .clone()
-        .or_else(|| decoded.cleanup_error.clone());
+    report.detail = decoded_detail(
+        &report.fixture.executable,
+        decoded
+            .error
+            .clone()
+            .or_else(|| decoded.cleanup_error.clone()),
+    );
     report.decoded = Some(decoded);
     Ok(outcome)
+}
+
+/// A decoded failure names the executable that LLDB could not inspect.
+fn decoded_detail(executable: &std::path::Path, cause: Option<String>) -> Option<String> {
+    cause.map(|cause| {
+        format!(
+            "The LLDB inspection of {} failed: {cause}",
+            executable.display()
+        )
+    })
 }
 
 fn hex_bytes(bytes: &[u8]) -> String {
@@ -663,6 +676,17 @@ mod tests {
         let mut decoded = observations();
         decoded.observations[0].hits = 2;
         assert!(!accepted(&decoded));
+    }
+
+    /// A decoded failure names the executable and the cause.
+    #[test]
+    fn a_decoded_failure_names_the_executable() {
+        let executable = std::path::Path::new("/tmp/out/debugger_fixture");
+        assert_eq!(
+            decoded_detail(executable, Some("process exited".to_owned())).unwrap(),
+            "The LLDB inspection of /tmp/out/debugger_fixture failed: process exited"
+        );
+        assert_eq!(decoded_detail(executable, None), None);
     }
 
     #[test]

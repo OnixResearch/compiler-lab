@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the executable in a refused LLDB inspection.
+
 - Name the dated detector toolchain and the unsupported host in memory refusals.
 
 - Name the first error line of a failed Miri sysroot setup.

@@ -274,6 +274,7 @@ LLDB needs the Python SB API and permission to debug child processes.
 The fixture needs two resolved breakpoints, expected source locations, three stack frames, and exact local values.
 Reports record breakpoint identifiers, hit counts, frames, local types, and values.
 Denied permission produces `unavailable` with LLDB output.
+A refused inspection names the executable that LLDB could not inspect.
 An absent or unusable debugger also produces `unavailable`, and the detail names the probe failure.
 
 ### Source mutations
