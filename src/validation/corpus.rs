@@ -145,6 +145,7 @@ struct FileIdentity {
 }
 
 pub fn run(options: Options) -> Result<bool> {
+    resolve_manifest_argument(options.manifest.as_deref())?;
     let mut session = options.common.session()?;
     let mut reports = Vec::new();
     let result = execute(&options, &mut session, &mut reports);
@@ -170,6 +171,15 @@ pub fn run(options: Options) -> Result<bool> {
         "error": error,
         "setup_outcome": result.as_ref().err().map(Outcome::from_error),
     }), passed)
+}
+
+/// An absent or unreadable manifest is an invalid input, not an unavailable tool.
+fn resolve_manifest_argument(manifest: Option<&std::path::Path>) -> Result<()> {
+    if let Some(path) = manifest {
+        fs::canonicalize(path)
+            .with_context(|| format!("Cannot resolve the corpus manifest {}", path.display()))?;
+    }
+    Ok(())
 }
 
 fn execute(
@@ -1012,6 +1022,15 @@ fn validate_cargo_paths(root: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An absent manifest is an invalid input, and the error names the path.
+    #[test]
+    fn an_absent_manifest_names_its_path() {
+        let absent = std::path::Path::new("/definitely/absent-manifest.json");
+        let error = resolve_manifest_argument(Some(absent)).unwrap_err();
+        assert!(format!("{error:#}").contains(&absent.display().to_string()));
+        assert!(resolve_manifest_argument(None).is_ok());
+    }
 
     fn manifest() -> Manifest {
         serde_json::from_str(include_str!("corpus_fixtures/manifest.json")).unwrap()

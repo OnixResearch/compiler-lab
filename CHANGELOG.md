@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse an absent corpus manifest as an invalid input.
+
 - Say one evaluation in a semantic budget stop.
 
 - Say one program location in the semantic coverage detail.
