@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the dated detector toolchain and the unsupported host in memory refusals.
+
 - Name the first error line of a failed Miri sysroot setup.
 
 - Bind the semantic evaluation count and labels to a fresh search.

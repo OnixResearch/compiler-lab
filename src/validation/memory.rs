@@ -326,7 +326,10 @@ fn prepare_detector(
 ) -> Result<DetectorIdentity> {
     if !pinned_nightly(&options.detector_toolchain) {
         report.outcome = Outcome::Unsupported;
-        anyhow::bail!("Select a date-pinned nightly detector toolchain");
+        anyhow::bail!(
+            "Select a date-pinned nightly detector toolchain, such as {}",
+            crate::PINNED_NIGHTLY
+        );
     }
     let toolchain = Toolchain::resolve(session, &options.detector_toolchain)?;
     let mut identity = DetectorIdentity {
@@ -341,12 +344,13 @@ fn prepare_detector(
         runtime_options: None,
     };
     if options.detector == DetectorMode::Address {
-        if !address_target_supported(&identity.toolchain.host) {
+        let host = identity.toolchain.host.clone();
+        if !address_target_supported(&host) {
             report.detector = Some(identity);
             report.outcome = Outcome::Unsupported;
-            return Err(missing(
-                "The address sanitizer does not support this host target",
-            ));
+            return Err(missing(format!(
+                "The address sanitizer does not support the host target {host}"
+            )));
         }
         identity.flags = vec![
             "-Zsanitizer=address".to_owned(),

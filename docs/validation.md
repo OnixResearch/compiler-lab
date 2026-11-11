@@ -329,6 +329,7 @@ Miri defaults to `nightly-2026-10-19`.
 `--detector address` selects AddressSanitizer.
 `--miri-sysroot` uses a prepared sysroot without changes.
 A failed sysroot setup names the first error line and points at the recorded process output.
+An unpinned detector toolchain refuses with a dated example.
 `--case-manifest` imports sources with explicit validity contracts.
 
 Reports separate detector rejection, control failure, reference invalidity, and candidate defect.
