@@ -1200,6 +1200,7 @@ A cache-protocol pass names its cases and generated states.
 A conformance report names its outcome, and the detail names the fixture runs.
 A matrix report names its outcome, and a refused child check names its own.
 A repair-protocol pass names its acceptance cases.
+A semantic search with an unresolved location stays unverified.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

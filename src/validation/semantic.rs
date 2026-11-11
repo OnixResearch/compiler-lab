@@ -125,7 +125,7 @@ fn report_for(
     replay_of: Option<PathBuf>,
 ) -> Result<bool> {
     let unresolved = search.unresolved.clone();
-    let outcome = Outcome::Pass;
+    let outcome = semantic_outcome(unresolved.len());
     let detail = coverage_detail(search.targets.len(), unresolved.len(), search.evaluations);
     let report = Report {
         schema: SCHEMA,
@@ -159,7 +159,23 @@ fn report_for(
             "unresolved": unresolved,
         }),
     )?;
-    session.finish(&report, true)
+    session.finish(&report, outcome == Outcome::Pass)
+}
+
+/// A search that leaves an unresolved location stays unverified.
+fn semantic_outcome(unresolved: usize) -> Outcome {
+    if unresolved == 0 {
+        Outcome::Pass
+    } else {
+        Outcome::Unverified
+    }
+}
+
+/// An unresolved location keeps the outcome unverified, and a full search passes.
+#[test]
+fn an_unresolved_location_stays_unverified() {
+    assert_eq!(semantic_outcome(0), Outcome::Pass);
+    assert_eq!(semantic_outcome(3), Outcome::Unverified);
 }
 
 /// The retained witness record must match the fresh search.
