@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep an empty benchmark selection unverified.
+
 - Name the row count in a benchmark pass detail.
 
 - Keep one period between the sentences of a joined hardware refusal.

@@ -1141,12 +1141,8 @@ pub fn run(options: Options) -> Result<bool> {
         report.outcome = Outcome::from_error(&error);
         report.detail = format!("{error:#}");
     } else {
-        report.outcome = if report.rows.iter().all(|row| row.outcome == Outcome::Pass) {
-            report.detail = pass_detail(report.rows.len());
-            Outcome::Pass
-        } else {
-            Outcome::Fail
-        };
+        report.outcome = selection_outcome(&report.rows);
+        report.detail = selection_detail(&report.rows);
     }
     if let Some(path) = &options.baseline {
         match compare(&report, path) {
@@ -1181,6 +1177,28 @@ pub fn run(options: Options) -> Result<bool> {
     }
     let passed = report.outcome == Outcome::Pass;
     session.finish(&report, passed)
+}
+
+/// An empty selection is not a pass.
+fn selection_outcome(rows: &[Row]) -> Outcome {
+    if rows.is_empty() {
+        Outcome::Unverified
+    } else if rows.iter().all(|row| row.outcome == Outcome::Pass) {
+        Outcome::Pass
+    } else {
+        Outcome::Fail
+    }
+}
+
+/// A selection detail names its absence or its row count.
+fn selection_detail(rows: &[Row]) -> String {
+    if rows.is_empty() {
+        "The request selected no latency row, so no sample exists".to_owned()
+    } else if rows.iter().all(|row| row.outcome == Outcome::Pass) {
+        pass_detail(rows.len())
+    } else {
+        String::new()
+    }
 }
 
 /// A benchmark pass names the rows that it measured.
@@ -2179,6 +2197,16 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An empty selection is not a pass, and it names its absence.
+    #[test]
+    fn an_empty_benchmark_selection_names_its_absence() {
+        assert_eq!(selection_outcome(&[]), Outcome::Unverified);
+        assert_eq!(
+            selection_detail(&[]),
+            "The request selected no latency row, so no sample exists"
+        );
+    }
 
     /// A benchmark pass names its row count in either number.
     #[test]
