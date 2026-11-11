@@ -553,7 +553,8 @@ fn validate_manifest(manifest: &Manifest) -> Result<Vec<String>> {
         );
         ensure!(
             !artifact.identity.is_empty(),
-            "An artifact identity is empty"
+            "The artifact role {} carries an empty identity",
+            artifact.role
         );
     }
     ensure!(
@@ -650,15 +651,19 @@ fn validate_manifest(manifest: &Manifest) -> Result<Vec<String>> {
             }
             ensure!(
                 matches!(combinational.signedness.as_str(), "signed" | "unsigned"),
-                "The signedness is unknown"
+                "The signedness {} is not signed or unsigned",
+                combinational.signedness
             );
             ensure!(
                 combinational.overflow == "wrapping",
-                "The overflow rule is unsupported"
+                "The overflow rule {} is not wrapping",
+                combinational.overflow
             );
             ensure!(
                 combinational.output_order.len() == combinational.output_count as usize,
-                "The output order and count differ"
+                "The output order has {} entries and the count says {}",
+                combinational.output_order.len(),
+                combinational.output_count
             );
         }
         TENSOR_PROFILE => {
@@ -678,7 +683,8 @@ fn validate_manifest(manifest: &Manifest) -> Result<Vec<String>> {
             ensure!(!tensor.shape.is_empty(), "The tensor shape is absent");
             ensure!(
                 tensor.shape.iter().all(|dimension| *dimension > 0),
-                "A tensor dimension is zero"
+                "The tensor shape {:?} holds a zero dimension",
+                tensor.shape
             );
         }
         other => bail!("The hardware profile {other} is unknown"),
@@ -1276,6 +1282,35 @@ mod tests {
     }
 
     /// A claim outside the contract stays visible and unused.
+    /// A zero tensor dimension and an unknown signedness name their values.
+    #[test]
+    fn profile_refusals_name_their_values() {
+        let mut tensor_manifest = manifest("i32-tensor.manifest.json");
+        let tensor = tensor_manifest
+            .contract
+            .tensor
+            .as_mut()
+            .expect("The tensor profile");
+        tensor.shape = vec![4, 0];
+        let error = validate_manifest(&tensor_manifest).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "The tensor shape [4, 0] holds a zero dimension"
+        );
+        let mut word_manifest = manifest("combinational.manifest.json");
+        let combinational = word_manifest
+            .contract
+            .combinational
+            .as_mut()
+            .expect("The combinational profile");
+        combinational.signedness = "unknown-sign".to_owned();
+        let error = validate_manifest(&word_manifest).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "The signedness unknown-sign is not signed or unsigned"
+        );
+    }
+
     #[test]
     fn a_claim_outside_the_contract_is_named() {
         let receipt = rewrite("combinational.receipt.json", |value| {

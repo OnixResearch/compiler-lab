@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the role, signedness, overflow rule, and shape in hardware refusals.
+
 - Name the schema, kind, profile, and probe in LLVM-lane refusals.
 
 - Name the mode, address, bound, and range in RISC-V capture refusals.
