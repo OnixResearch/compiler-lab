@@ -323,6 +323,40 @@ fn record(
 }
 
 /// A refused baseline keeps the record reasons that it earned.
+/// The frontier count agrees with its noun and verb.
+fn frontier_phrase(points: usize) -> String {
+    if points == 1 {
+        "1 point stays nondominated".to_owned()
+    } else {
+        format!("{points} points stay nondominated")
+    }
+}
+
+/// A comparison with no admitted candidate stays unverified.
+fn comparison_outcome(candidates_admitted: bool) -> Outcome {
+    if candidates_admitted {
+        Outcome::Pass
+    } else {
+        Outcome::Unverified
+    }
+}
+
+/// The first refused candidate record and its reasons.
+fn refused_candidate_detail(records: &[Record]) -> String {
+    records
+        .iter()
+        .find(|item| item.role != "baseline")
+        .map(|item| {
+            format!(
+                "candidate {} of {} is absent because {}",
+                item.candidate,
+                item.bundle.display(),
+                item.reasons.join(" ")
+            )
+        })
+        .unwrap_or_else(|| "the bundle holds no candidate record".to_owned())
+}
+
 fn refused_baseline_detail(records: &[Record]) -> String {
     records
         .iter()
@@ -496,12 +530,20 @@ pub fn run(options: Options) -> Result<bool> {
         "unsupported": unsupported.len(),
         "selection": "Every retained attempt stays listed. Dominated records stay inspectable and never disappear.",
     });
-    let outcome = Outcome::Pass;
-    let detail = format!(
-        "{} admitted records share one comparability key, and {} points stay nondominated",
-        admitted.len(),
-        frontier.len()
-    );
+    let candidates_admitted = admitted.iter().any(|item| item.role != "baseline");
+    let outcome = comparison_outcome(candidates_admitted);
+    let detail = if candidates_admitted {
+        format!(
+            "The evidence policy admitted {} records, and {}",
+            admitted.len(),
+            frontier_phrase(frontier.len())
+        )
+    } else {
+        format!(
+            "The evidence policy admitted no candidate record: {}",
+            refused_candidate_detail(&records)
+        )
+    };
     let report = Report {
         schema: SCHEMA,
         profile: PROFILE,
@@ -526,12 +568,42 @@ pub fn run(options: Options) -> Result<bool> {
         trust_boundary: TRUST,
     };
     session.write("comparison.json", &report)?;
-    session.finish(&report, true)
+    session.finish(&report, outcome == Outcome::Pass)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A refused candidate names its reason, and the outcome stays unverified.
+    #[test]
+    fn a_refused_candidate_names_its_reason() {
+        assert_eq!(frontier_phrase(1), "1 point stays nondominated");
+        assert_eq!(frontier_phrase(3), "3 points stay nondominated");
+        assert_eq!(comparison_outcome(true), Outcome::Pass);
+        assert_eq!(comparison_outcome(false), Outcome::Unverified);
+        let refused = Record {
+            role: "candidate",
+            bundle: PathBuf::from("/tmp/bA"),
+            candidate: 0,
+            netlist: "netlist.v".to_owned(),
+            netlist_sha256: String::new(),
+            cells: 0,
+            wires: 0,
+            stage: "generic-synthesis".to_owned(),
+            key_sha256: String::new(),
+            admitted: false,
+            reasons: vec!["The outcome is unsupported".to_owned()],
+        };
+        assert_eq!(
+            refused_candidate_detail(&[refused]),
+            "candidate 0 of /tmp/bA is absent because The outcome is unsupported"
+        );
+        assert_eq!(
+            refused_candidate_detail(&[]),
+            "the bundle holds no candidate record"
+        );
+    }
 
     fn point(cells: u64, wires: u64) -> Record {
         Record {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Report a comparison with no admitted candidate as unverified.
+
 - Report a semantic search with an unresolved location as unverified.
 
 - Name the acceptance cases in a repair-protocol pass.

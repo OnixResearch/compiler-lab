@@ -89,8 +89,13 @@ class RtlComparisonTests(unittest.TestCase):
                 (changed / name).write_text(json.dumps(document))
             out = root / "run"
             result = self.compare(out, baseline, [changed])
-            self.assertEqual(result.returncode, 0, result.stderr)
+            # An incomparable candidate never enters the comparison, so the run
+            # stays unverified and exits nonzero.
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("unverified", result.stdout.lower())
             report = self.report(out)
+            self.assertEqual(report["outcome"], "unverified")
+            self.assertIn("admitted no candidate record", report["detail"])
             self.assertEqual(len(report["incomparable"]), 1)
             self.assertIn("comparability key differs", report["incomparable"][0]["reason"])
 
