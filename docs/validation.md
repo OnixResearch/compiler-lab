@@ -1203,6 +1203,7 @@ A repair-protocol pass names its acceptance cases.
 A semantic search with an unresolved location stays unverified.
 A comparison with no admitted candidate record stays unverified.
 A source-fuzz campaign pass names its trials and its eligible screens.
+A source-fuzz replay pass names the trial, the seed, and the failure kind.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

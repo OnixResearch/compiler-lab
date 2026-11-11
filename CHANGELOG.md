@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the trial, seed, and failure kind in a source-fuzz replay pass.
+
 - Name the trials and eligible screens in a source-fuzz campaign pass.
 
 - Report a comparison with no admitted candidate as unverified.

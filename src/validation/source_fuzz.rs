@@ -1237,6 +1237,8 @@ fn replay(
         && reductions
             .iter()
             .all(|reduction| reduction.outcome == Outcome::Pass);
+    let pass_detail = passed
+        .then(|| replay_pass_detail(replay.trial, replay.campaign_seed, replay.failure.as_ref()));
     let report = Report {
         schema: 1,
         mode: "replay".into(),
@@ -1254,10 +1256,21 @@ fn replay(
         } else {
             replay.outcome
         },
-        detail: replay_cause(passed, replay.outcome),
+        detail: replay_cause(passed, replay.outcome).or(pass_detail),
         passed,
     };
     session.finish(&report, passed)
+}
+
+/// The pass sentence names the trial and the failure that it reproduced.
+fn replay_pass_detail(trial: u32, campaign_seed: u64, failure: Option<&Failure>) -> String {
+    match failure {
+        Some(failure) => format!(
+            "The replay reproduced trial {trial} of seed {campaign_seed} and its {} failure.",
+            failure.kind
+        ),
+        None => format!("The replay reproduced trial {trial} of seed {campaign_seed}."),
+    }
 }
 
 /// A failing replay names its outcome at the top level.
@@ -1312,6 +1325,15 @@ fn default_crate_type() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A replay pass names the trial, the seed, and the failure kind.
+    #[test]
+    fn a_replay_pass_names_the_trial() {
+        assert_eq!(
+            replay_pass_detail(7, 3, None),
+            "The replay reproduced trial 7 of seed 3."
+        );
+    }
 
     /// A campaign pass names the trials and the eligible screens.
     #[test]
