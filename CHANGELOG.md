@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Say that a boundary agreement does not establish an LLVM refinement.
+
 - Refuse a repeated shared parameter name.
 
 - Reuse the recorded parameters when a run replays.

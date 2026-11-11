@@ -271,9 +271,7 @@ pub fn run(options: Options) -> Result<bool> {
         }
         Some("agreement") => {
             report.outcome = Outcome::Unverified;
-            report.detail =
-                "Both modules agree on every boundary input pair. No relation checker ran."
-                    .to_owned();
+            report.detail = agreement_detail(&request.relation);
         }
         Some("timeout") => {
             report.outcome = Outcome::Timeout;
@@ -434,6 +432,15 @@ fn control_reasons(request: &Request) -> Vec<String> {
         None => Vec::new(),
         Some(name) if name.trim().is_empty() => vec!["The control name is empty".to_owned()],
         Some(_) => Vec::new(),
+    }
+}
+
+/// Agreement is not a refinement.
+fn agreement_detail(relation: &str) -> String {
+    if relation == "refinement" {
+        "Both modules agree on every boundary input pair. Agreement does not establish a refinement. No relation checker ran.".to_owned()
+    } else {
+        "Both modules agree on every boundary input pair. No relation checker ran.".to_owned()
     }
 }
 
@@ -729,6 +736,19 @@ mod tests {
                 .iter()
                 .any(|reason| reason.contains("external decode")),
             "{found:?}"
+        );
+    }
+
+    /// Agreement names what it does not establish.
+    #[test]
+    fn agreement_names_the_refinement_gap() {
+        assert_eq!(
+            agreement_detail("refinement"),
+            "Both modules agree on every boundary input pair. Agreement does not establish a refinement. No relation checker ran."
+        );
+        assert_eq!(
+            agreement_detail("equivalence"),
+            "Both modules agree on every boundary input pair. No relation checker ran."
         );
     }
 
