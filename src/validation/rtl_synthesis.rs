@@ -127,6 +127,9 @@ struct Report {
     replay_of: Option<PathBuf>,
     netlist_variation: Option<Value>,
     outcome: Outcome,
+    /// The first cause, so a reader of the top level sees it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
     trust_boundary: &'static str,
 }
 
@@ -138,11 +141,15 @@ impl Report {
         outcome: Outcome,
         detail: impl Into<String>,
     ) {
+        let detail = detail.into();
+        if outcome != Outcome::Pass && self.detail.is_none() {
+            self.detail = Some(format!("candidate {candidate} {stage}: {detail}"));
+        }
         self.observations.push(Observation {
             candidate,
             stage: stage.to_owned(),
             outcome,
-            detail: detail.into(),
+            detail,
         });
         if outcome != Outcome::Pass
             && (self.outcome == Outcome::Pass || self.outcome == Outcome::Unverified)
@@ -606,6 +613,7 @@ pub fn run(options: Options) -> Result<bool> {
         replay_of,
         netlist_variation: None,
         outcome: Outcome::Unverified,
+        detail: None,
         trust_boundary: TRUST,
     };
     session.write("contract.json", &report.contract)?;
@@ -791,6 +799,35 @@ pub fn run(options: Options) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The first failing observation reaches the top level.
+    #[test]
+    fn the_first_failing_observation_reaches_the_top_level() {
+        let mut report = Report {
+            schema: 1,
+            profile: "test",
+            target: "test",
+            request: serde_json::json!({}),
+            contract: serde_json::json!({}),
+            tools: serde_json::json!({}),
+            netlists: Vec::new(),
+            observations: Vec::new(),
+            measurements: Vec::new(),
+            replay_of: None,
+            netlist_variation: None,
+            outcome: Outcome::Unverified,
+            detail: None,
+            trust_boundary: "test",
+        };
+        report.observe(0, "interface", Outcome::Unsupported, "no module");
+        report.observe(1, "synthesis", Outcome::Fail, "also absent");
+        assert_eq!(
+            report.detail.as_deref(),
+            Some("candidate 0 interface: no module")
+        );
+        let value = serde_json::to_value(&report).unwrap();
+        assert_eq!(value["detail"], "candidate 0 interface: no module");
+    }
 
     /// A synthesis failure names either a candidate defect or an engine error.
     #[test]
