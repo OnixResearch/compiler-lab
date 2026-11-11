@@ -205,7 +205,7 @@ fn probe_checkout(name: &str, explicit: Option<&Path>) -> ToolReport {
         .map(|path| path.display().to_string())
         .unwrap_or_else(|| format!("checkout:{name}"));
     match explicit {
-        Some(path) if path.is_dir() => ToolReport {
+        Some(path) if holds_entries(path) => ToolReport {
             name: name.to_owned(),
             requested,
             resolved: Some(path.display().to_string()),
@@ -213,6 +213,15 @@ fn probe_checkout(name: &str, explicit: Option<&Path>) -> ToolReport {
             version: Some("checkout".to_owned()),
             blake3: None,
             error: None,
+        },
+        Some(path) if path.is_dir() => ToolReport {
+            name: name.to_owned(),
+            resolved: None,
+            available: false,
+            version: None,
+            blake3: None,
+            error: Some(format!("The {name} checkout is empty at {requested}")),
+            requested,
         },
         Some(_) => ToolReport {
             name: name.to_owned(),
@@ -235,6 +244,14 @@ fn probe_checkout(name: &str, explicit: Option<&Path>) -> ToolReport {
             error: Some(format!("The {name} checkout is absent. Use --{name}")),
         },
     }
+}
+
+/// A checkout holds at least one entry.
+fn holds_entries(path: &Path) -> bool {
+    path.is_dir()
+        && std::fs::read_dir(path)
+            .map(|mut entries| entries.next().is_some())
+            .unwrap_or(false)
 }
 
 fn probe(session: &mut Session, name: &str, explicit: Option<&Path>) -> ToolReport {
@@ -319,6 +336,16 @@ mod tests {
         );
         assert_eq!(absent_detail(&[tool("z3", true)]), None);
         assert_eq!(absent_detail(&[]), None);
+    }
+
+    /// An empty directory is not a checkout.
+    #[test]
+    fn a_checkout_needs_at_least_one_entry() {
+        let work = tempfile::tempdir().unwrap();
+        assert!(!holds_entries(work.path()));
+        std::fs::write(work.path().join("README"), "readme\n").unwrap();
+        assert!(holds_entries(work.path()));
+        assert!(!holds_entries(&work.path().join("absent")));
     }
 
     #[test]

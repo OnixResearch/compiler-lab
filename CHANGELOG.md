@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read an empty checkout directory as absent in the tools record.
+
 - Name the absent tools in the tools report detail, and read a binary that cannot start as absent.
 
 - Record a snapshot capture error under `detail`, where every reader looks.
