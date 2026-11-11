@@ -1188,6 +1188,7 @@ A binary-proof refusal names the escaping source or the control that failed.
 A RISC-V capture refusal names the mode, address, bound, or range that failed.
 An LLVM-lane refusal names the schema, kind, profile, probe, or output that failed.
 A hardware refusal names the role, signedness, overflow rule, order count, or shape that failed.
+A Verus-artifact refusal names the compiler, target, or stderr line that failed.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

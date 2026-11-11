@@ -117,7 +117,9 @@ fn capture(session: &mut Session, options: &Options) -> Result<Value> {
     )?;
     ensure!(
         process_passed(&output),
-        "The Rust compiler identity command failed"
+        "The Rust compiler {} identity command failed: {}",
+        rustc.display(),
+        first_stderr_line(&output.stderr)
     );
     let compiler = output.stdout;
     let target = compiler
@@ -125,17 +127,16 @@ fn capture(session: &mut Session, options: &Options) -> Result<Value> {
         .find_map(|line| line.strip_prefix("host: "))
         .context("The Rust compiler host is absent")?
         .to_owned();
-    ensure!(
-        target.starts_with("aarch64-"),
-        "The Rust compiler target is not AArch64"
-    );
+    require_aarch64(&target, &rustc)?;
     let sysroot = session.run(
         "verus-artifact-rustc-sysroot",
         Command::new(&rustc).args(["--print", "sysroot"]),
     )?;
     ensure!(
         process_passed(&sysroot),
-        "The Rust compiler sysroot command failed"
+        "The Rust compiler {} sysroot command failed: {}",
+        rustc.display(),
+        first_stderr_line(&sysroot.stderr)
     );
     let compiler_binary = Path::new(sysroot.stdout.trim()).join("bin/rustc");
     let tool_identity = json!({"verus": verus_identity, "rustc": rustc,
@@ -552,6 +553,25 @@ fn compile(
     )
 }
 
+/// The compiler that signs the object must target AArch64.
+fn require_aarch64(target: &str, rustc: &Path) -> Result<()> {
+    ensure!(
+        target.starts_with("aarch64-"),
+        "The Rust compiler {} targets {target}, and an aarch64- target is needed",
+        rustc.display()
+    );
+    Ok(())
+}
+
+/// The first non-empty stderr line, so a refusal can quote it.
+fn first_stderr_line(stderr: &str) -> &str {
+    stderr
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("no output")
+}
+
 fn verify(
     session: &mut Session,
     verus: &Path,
@@ -712,6 +732,26 @@ fn digest_file(path: &Path) -> Result<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    /// A foreign target names the compiler and the target.
+    #[test]
+    fn a_foreign_target_names_its_value() {
+        let error =
+            require_aarch64("x86_64-unknown-linux-gnu", Path::new("/usr/bin/rustc")).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "The Rust compiler /usr/bin/rustc targets x86_64-unknown-linux-gnu, and an aarch64- target is needed"
+        );
+        require_aarch64("aarch64-apple-darwin", Path::new("/usr/bin/rustc"))
+            .expect("An AArch64 target passes");
+        assert_eq!(
+            first_stderr_line("\n\terror: nightly refused\n"),
+            "error: nightly refused"
+        );
+        assert_eq!(first_stderr_line("  \n"), "no output");
+    }
+
     use super::*;
     #[test]
     fn process_zero_or_a_hash_is_not_hol_acceptance() {

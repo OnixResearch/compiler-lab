@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the compiler, target, and stderr line in Verus-artifact refusals.
+
 - Name the role, signedness, overflow rule, and shape in hardware refusals.
 
 - Name the schema, kind, profile, and probe in LLVM-lane refusals.
