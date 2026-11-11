@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Normalize a stored assertion diagnostic before the comparison.
+
 - Name the outcome in a regression predicate report.
 
 - Name the outcome in the corpus report, and name a failing project.

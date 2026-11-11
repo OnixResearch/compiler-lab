@@ -281,8 +281,20 @@ pub fn preserves_assertion(
     {
         return false;
     }
-    let expected = assertion_diagnostic(diagnostic).unwrap_or_else(|| diagnostic.trim().to_owned());
+    let expected =
+        assertion_diagnostic(diagnostic).unwrap_or_else(|| normalized_diagnostic(diagnostic));
     assertion_diagnostic(&execution.stderr).is_some_and(|actual| actual == expected)
+}
+
+/// Normalize a stored diagnostic the same way as an observed one.
+pub fn normalized_diagnostic(diagnostic: &str) -> String {
+    diagnostic
+        .lines()
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_owned()
 }
 
 fn evaluate(
@@ -1311,6 +1323,20 @@ mod tests {
             Some(101)
         ));
     }
+    /// A stored diagnostic with its source indentation still reproduces.
+    #[test]
+    fn an_indented_stored_assertion_reproduces() {
+        let build = output(ProcessStatus::Success, "");
+        let failure = output(
+            ProcessStatus::Failure,
+            "thread 'main' (7) panicked at assert.rs:3:5:\nassertion `left == right` failed\n  left: 42\n right: 41\nnote: run with `RUST_BACKTRACE=1`",
+        );
+        let stored = "assertion `left == right` failed\n  left: 42\n right: 41";
+        assert!(preserves_assertion(&build, &failure, stored, Some(101)));
+        let wrong = "assertion `left == right` failed\n  left: 42\n right: 40";
+        assert!(!preserves_assertion(&build, &failure, wrong, Some(101)));
+    }
+
     #[test]
     fn an_unrelated_panic_does_not_preserve_the_assertion() {
         let build = output(ProcessStatus::Success, "");
