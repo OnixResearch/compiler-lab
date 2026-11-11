@@ -215,6 +215,9 @@ pub fn run(options: Options) -> Result<bool> {
             report.detail = Some(format!("{error:#}"));
         }
     }
+    if report.outcome == Outcome::Pass {
+        report.detail = Some(pass_detail(report.cases.len()));
+    }
     session.finish(&report, report.outcome == Outcome::Pass)
 }
 
@@ -627,14 +630,64 @@ fn execute_case(
         case.network = Some(network);
     }
     if case.outcome != Outcome::Pass && case.detail.is_none() {
-        case.detail = Some(
-            "The probe result, exact bytes, permissions, or matched control differs from the expected result."
-                .to_owned(),
-        );
+        case.detail = Some(case_detail(&case));
     }
     session.write(&format!("cases/{name}.json"), &case)?;
     report.cases.push(case);
     Ok(())
+}
+
+/// The pass sentence names the cases and the checked evidence.
+fn pass_detail(cases: usize) -> String {
+    format!(
+        "Every one of the {cases} isolation cases matched its expected result, the exact bytes, and the permissions."
+    )
+}
+
+/// The expected result names its label in prose.
+fn expected_label(expected: Expected) -> &'static str {
+    match expected {
+        Expected::Allow => "allow",
+        Expected::PermissionDenied => "permission_denied",
+    }
+}
+
+/// The refusal names each part that differs from the expected result.
+fn case_detail(case: &Case) -> String {
+    let mut mismatches = Vec::new();
+    for file in &case.files {
+        if !file.bytes_match {
+            mismatches.push(format!("the bytes at {} differ", file.path.display()));
+        }
+        if !file.permissions_match {
+            mismatches.push(format!("the permissions at {} differ", file.path.display()));
+        }
+    }
+    if case
+        .network
+        .as_ref()
+        .is_some_and(|network| !network.matched)
+    {
+        mismatches.push("the network bytes did not match".to_owned());
+    }
+    if mismatches.is_empty() {
+        let probe = case
+            .probe
+            .as_ref()
+            .map(|probe| {
+                format!(
+                    "success {}, error kind {:?}",
+                    probe.success, probe.error_kind
+                )
+            })
+            .unwrap_or_else(|| "no probe result".to_owned());
+        return format!(
+            "The {} probe reports {probe}, and the expected result is {}",
+            case.name,
+            expected_label(case.expected)
+        );
+    }
+    format!("The {} case fails: {}", case.name, mismatches.join(", "))
 }
 
 fn observe_network(listener: &TcpListener, expected: Expected) -> Result<NetworkEvidence> {
@@ -675,4 +728,60 @@ fn observe_network(listener: &TcpListener, expected: Expected) -> Result<Network
         }
     }
     Ok(evidence)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn case(name: &'static str, outcome: Outcome, expected: Expected) -> Case {
+        Case {
+            name,
+            matched_controls: &["checker-frozen-write-denial"],
+            expected,
+            outcome,
+            process: None,
+            probe: None,
+            files: Vec::new(),
+            network: None,
+            detail: None,
+        }
+    }
+
+    /// A differing file names its path and the part that differs.
+    #[test]
+    fn a_differing_file_names_its_path() {
+        let mut frozen = case("frozen-write-control", Outcome::Fail, Expected::Allow);
+        frozen.files.push(FileEvidence {
+            path: "/tmp/fixtures/original.rs".into(),
+            expected_bytes: b"changed".to_vec(),
+            before: None,
+            after: None,
+            bytes_match: false,
+            permissions_match: true,
+        });
+        assert_eq!(
+            case_detail(&frozen),
+            "The frozen-write-control case fails: the bytes at /tmp/fixtures/original.rs differ"
+        );
+    }
+
+    /// A probe-only mismatch names the probe result and the expected result.
+    #[test]
+    fn a_probe_mismatch_names_both_results() {
+        let only_probe = case("network-probe", Outcome::Fail, Expected::PermissionDenied);
+        assert_eq!(
+            case_detail(&only_probe),
+            "The network-probe probe reports no probe result, and the expected result is permission_denied"
+        );
+        assert_eq!(
+            pass_detail(3),
+            "Every one of the 3 isolation cases matched its expected result, the exact bytes, and the permissions."
+        );
+        assert_eq!(expected_label(Expected::Allow), "allow");
+        assert_eq!(
+            expected_label(Expected::PermissionDenied),
+            "permission_denied"
+        );
+    }
 }

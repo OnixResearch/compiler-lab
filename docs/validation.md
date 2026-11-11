@@ -1193,6 +1193,7 @@ An RTL-protocol refusal names the checked bound and the retained counterexample 
 An RTL-protocol check shallower than the declared bound is unverified, and the verdict line names the report outcome.
 An RTL-equivalence pass names the simulation inputs and the equivalence proof.
 An RTL-synthesis pass names its stages, and the unsupported metrics stay named.
+An isolation pass and refusal name the cases and the part that differs.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the differing part in an isolation refusal and the case count in a pass.
+
 - Name the passing stages and the unsupported metrics in an RTL-synthesis pass.
 
 - Name the simulation and equivalence evidence in an RTL-equivalence pass.
