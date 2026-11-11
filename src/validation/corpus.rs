@@ -609,8 +609,15 @@ fn preserve_compiler(
     optimization: u8,
     name: &str,
 ) -> Result<()> {
-    let mut identity: serde_json::Value =
-        serde_json::from_slice(&fs::read(session.root.join("compiler.json"))?)?;
+    let mut identity: serde_json::Value = serde_json::from_slice(
+        &fs::read(session.root.join("compiler.json")).with_context(|| {
+            format!(
+                "Read the compiler identity at {}",
+                session.root.join("compiler.json").display()
+            )
+        })?,
+    )
+    .context("Decode the compiler identity")?;
     let command = cargo_command(compiler, optimization)?;
     let flags = command
         .get_envs()

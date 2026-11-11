@@ -296,14 +296,19 @@ fn check(
     verify_sources(&session.root.join("source"), pins)?;
     verify_pinned(&session.root.join("exit0.plain"), 132, BINARY)?;
     let kernel_path = session.root.join("kernel.json");
+    let metadata = fs::metadata(&kernel_path)
+        .with_context(|| format!("Read the kernel report at {}", kernel_path.display()))?;
     ensure!(
-        fs::metadata(&kernel_path)?.len() <= 65536,
-        "The kernel report is too large"
+        metadata.len() <= 65536,
+        "The kernel report at {} is too large",
+        kernel_path.display()
     );
-    let kernel: serde_json::Value = serde_json::from_slice(&fs::read(kernel_path)?)?;
+    let kernel: serde_json::Value = serde_json::from_slice(&fs::read(&kernel_path)?)
+        .with_context(|| format!("Decode the kernel report at {}", kernel_path.display()))?;
     ensure!(
         kernel["schema"] == 1 && kernel["kernel_checked"] == true,
-        "The kernel report is incomplete"
+        "The kernel report at {} is incomplete",
+        kernel_path.display()
     );
     for (field, expected) in [
         ("checker_image", IMAGE),

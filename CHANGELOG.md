@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the kernel and compiler-identity records in their refusals.
+
 - Name the case record in a regression decode refusal.
 
 - Label an undecodable regression record a harness error and name it in `detail`.

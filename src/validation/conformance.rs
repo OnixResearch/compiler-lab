@@ -273,12 +273,26 @@ fn validate_options(options: &Options) -> Result<()> {
 
 fn run_builtin(options: &Options, session: &mut Session, request: Value) -> Result<bool> {
     let candidate = Compiler::resolve(session, &options.common.toolchain, &options.compiler)?;
-    let candidate_identity: Value =
-        serde_json::from_slice(&fs::read(session.root.join("compiler.json"))?)?;
+    let candidate_identity: Value = serde_json::from_slice(
+        &fs::read(session.root.join("compiler.json")).with_context(|| {
+            format!(
+                "Read the compiler identity at {}",
+                session.root.join("compiler.json").display()
+            )
+        })?,
+    )
+    .context("Decode the compiler identity")?;
     session.write("candidate-compiler.json", &candidate_identity)?;
     let reference = llvm_reference(options, session)?;
-    let reference_identity: Value =
-        serde_json::from_slice(&fs::read(session.root.join("compiler.json"))?)?;
+    let reference_identity: Value = serde_json::from_slice(
+        &fs::read(session.root.join("compiler.json")).with_context(|| {
+            format!(
+                "Read the compiler identity at {}",
+                session.root.join("compiler.json").display()
+            )
+        })?,
+    )
+    .context("Decode the compiler identity")?;
     session.write("reference-compiler.json", &reference_identity)?;
     ensure!(
         candidate.toolchain.rustc_blake3 == reference.toolchain.rustc_blake3

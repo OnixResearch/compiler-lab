@@ -1167,6 +1167,7 @@ A refused snapshot, provenance, corpus, or revisions run keeps its cause in `det
 A regression bundle with no recognized record names its path.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.
+An unreadable or malformed lab record names its path in the refusal.
 A checkout directory without entries reads as absent.
 
 The development shell provides Icarus, Verilator, and Yosys from the pinned nixpkgs.
