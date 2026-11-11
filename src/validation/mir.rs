@@ -739,8 +739,10 @@ fn probe_capability(
         .arg(source)
         .arg("-o")
         .arg(root.join("probe.mir"));
-    if kind == CheckKind::Optimized && options.dump_mir.is_some() {
-        add_dump_flags(&mut command, "all", &root.join("dumps"));
+    if kind == CheckKind::Optimized
+        && let Some(filter) = &options.dump_mir
+    {
+        add_dump_flags(&mut command, filter, &root.join("dumps"));
     }
     command.current_dir(root);
     let arguments = command_arguments(&command);
@@ -1256,6 +1258,15 @@ mod tests {
             flag_probe_detail(&[], 1),
             "The selected compiler did not pass the flag probe for 1 MIR check"
         );
+    }
+
+    /// The dump probe carries the filter that the caller set.
+    #[test]
+    fn the_dump_probe_carries_the_caller_filter() {
+        let mut command = Command::new("rustc");
+        add_dump_flags(&mut command, "[", Path::new("/tmp/dumps"));
+        let arguments = command_arguments(&command);
+        assert_eq!(arguments, vec!["-Zdump-mir=[", "-Zdump-mir-dir=/tmp/dumps"]);
     }
 
     #[test]

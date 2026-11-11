@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Carry the caller dump filter into the MIR capability probe.
+
 - Carry the child cause into a matrix detail and name the blocked MIR prerequisite.
 
 - Mirror the pipeline error and the source-fuzz replay cause in detail.
