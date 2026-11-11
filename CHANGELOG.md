@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the matrix outcome, and the child report names its own outcome.
+
 - Name the conformance outcome and the fixture runs that passed or failed.
 
 - Name the cases and generated states in a cache-protocol pass.

@@ -166,6 +166,7 @@ pub fn run(options: Options) -> Result<bool> {
             "schema": 1,
             "module": "matrix",
             "request": request,
+            "outcome": matrix_outcome(passed, &records),
             "passed": passed,
             "detail": detail,
             "backends": records,
@@ -173,6 +174,19 @@ pub fn run(options: Options) -> Result<bool> {
         }),
         passed,
     )
+}
+
+/// The matrix outcome follows the passing flag and the first refused check.
+fn matrix_outcome(passed: bool, records: &[BackendRecord]) -> Outcome {
+    if passed {
+        return Outcome::Pass;
+    }
+    records
+        .iter()
+        .flat_map(|record| record.checks.iter())
+        .map(|check| check.outcome)
+        .find(|outcome| *outcome != Outcome::Pass)
+        .unwrap_or(Outcome::Fail)
 }
 
 /// The first failing check that names its own cause.
@@ -441,6 +455,36 @@ fn execute_check(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The matrix outcome follows the first refused check.
+    #[test]
+    fn a_blocked_matrix_names_the_first_outcome() {
+        assert_eq!(matrix_outcome(true, &[]), Outcome::Pass);
+        assert_eq!(matrix_outcome(false, &[]), Outcome::Fail);
+        let records = vec![BackendRecord {
+            backend: Backend::Rustc,
+            passed: false,
+            checks: vec![
+                CheckRecord {
+                    name: "mir",
+                    outcome: Outcome::Fail,
+                    passed: false,
+                    elapsed_ms: 0,
+                    report: PathBuf::from("rustc/mir"),
+                    error: None,
+                },
+                CheckRecord {
+                    name: "top",
+                    outcome: Outcome::Unavailable,
+                    passed: false,
+                    elapsed_ms: 0,
+                    report: PathBuf::from("rustc/top"),
+                    error: None,
+                },
+            ],
+        }];
+        assert_eq!(matrix_outcome(false, &records), Outcome::Fail);
+    }
 
     #[test]
     fn selections_reject_duplicates_and_keep_order() {
