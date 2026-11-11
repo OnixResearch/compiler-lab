@@ -304,6 +304,14 @@ fn pinned_nightly(name: &str) -> bool {
             }
         })
 }
+/// The first error line of a failed process, for a refusal.
+fn first_error_line(stderr: &str) -> Option<&str> {
+    stderr
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && line.contains("error"))
+}
+
 fn missing(detail: impl Into<String>) -> anyhow::Error {
     UnavailableTool {
         tool: "memory detector".to_owned(),
@@ -405,6 +413,7 @@ fn prepare_detector(
         let output = session.run("memory-miri-setup", &mut setup)?;
         let succeeded = process_passed(&output);
         let outcome = Outcome::from_process(&output);
+        let failure = first_error_line(&output.stderr).map(str::to_owned);
         report.detector_setup = Some(output);
         if !succeeded {
             report.outcome = if outcome == Outcome::Fail {
@@ -412,9 +421,12 @@ fn prepare_detector(
             } else {
                 outcome
             };
-            return Err(missing(
-                "Miri sysroot setup failed. Inspect the recorded process output",
-            ));
+            return Err(missing(match failure {
+                Some(line) => format!(
+                    "Miri sysroot setup failed: {line}. Inspect the recorded process output"
+                ),
+                None => "Miri sysroot setup failed. Inspect the recorded process output".to_owned(),
+            }));
         }
     }
     Ok(identity)
@@ -913,6 +925,17 @@ fn import_cases(manifest_path: &Path) -> Result<Vec<Case>> {
             })
         })
         .collect()
+}
+
+/// The refusal quotes the first error line of the failed setup.
+#[test]
+fn the_first_error_line_names_the_setup_failure() {
+    assert_eq!(
+        first_error_line("Preparing a sysroot\nerror: no matching package\nnote: offline"),
+        Some("error: no matching package")
+    );
+    assert_eq!(first_error_line("\n\n"), None);
+    assert_eq!(first_error_line("Preparing a sysroot"), None);
 }
 
 #[cfg(test)]

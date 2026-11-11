@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the first error line of a failed Miri sysroot setup.
+
 - Bind the semantic evaluation count and labels to a fresh search.
 
 - Bind a retained semantic seed to the case seed.
