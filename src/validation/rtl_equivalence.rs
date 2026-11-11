@@ -116,7 +116,9 @@ impl Report {
             self.outcome = outcome;
         }
         if outcome != Outcome::Pass && self.detail.is_none() {
-            self.detail = Some(format!("candidate {candidate} {stage}: {detail}"));
+            self.detail = Some(super::sentence(format!(
+                "candidate {candidate} {stage}: {detail}"
+            )));
         }
     }
 }
@@ -1112,12 +1114,12 @@ mod tests {
         report.observe(1, "build", Outcome::Fail, "another error");
         assert_eq!(
             report.detail.as_deref(),
-            Some("candidate 0 build: Icarus build: syntax error")
+            Some("candidate 0 build: Icarus build: syntax error.")
         );
         let value = serde_json::to_value(&report).unwrap();
         assert_eq!(
             value["detail"],
-            "candidate 0 build: Icarus build: syntax error"
+            "candidate 0 build: Icarus build: syntax error."
         );
         report.detail = None;
         let value = serde_json::to_value(&report).unwrap();

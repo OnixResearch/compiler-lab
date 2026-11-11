@@ -1256,6 +1256,7 @@ A regression predicate report names its verdict in the detail.
 A regression bundle detail ends with one full stop.
 A joined hardware refusal ends with one full stop.
 A builtin conformance pass names its fixtures and ends its refusal with a stop.
+An RTL equivalence observation detail ends with one full stop.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.
