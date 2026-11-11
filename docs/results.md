@@ -35,7 +35,7 @@ Compare requested and completed counts before you treat the campaign as complete
 | `tools` | Requested paths, executable identities, version commands, and native version output. |
 | `seed`, `size` | Initial seed and generated instruction count |
 | `requested_cases`, `completed_cases` | Requested workload and recorded progress |
-| `passed_cases`, `failed_cases` | Completed case classifications |
+| `passed_cases`, `failed_cases`, `unverified_cases` | Completed case classifications |
 | `failure_groups` | Bundle names grouped under a 16-character digest of backend, outcome, phase, and exit codes |
 | `failure_subgroups` | Bundle names grouped under a 16-character digest of the versioned failure signature |
 | `failure_signatures` | Each digest and its inspectable backend, phase, outcome, process status, normalized diagnostic, and value witness |
@@ -63,7 +63,8 @@ For the four-case quick start, this projection describes a successful complete c
   "requested_cases": 4,
   "completed_cases": 4,
   "passed_cases": 4,
-  "failed_cases": 0
+  "failed_cases": 0,
+  "unverified_cases": 0
 }
 ```
 
@@ -78,7 +79,8 @@ import sys
 
 with open(sys.argv[1], encoding="utf-8") as stream:
     report = json.load(stream)
-keys = ("requested_cases", "completed_cases", "passed_cases", "failed_cases")
+keys = ("requested_cases", "completed_cases", "passed_cases", "failed_cases",
+        "unverified_cases")
 print(json.dumps({key: report[key] for key in keys}, indent=2))
 PY
 ```

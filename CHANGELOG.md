@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document the unverified case count in the campaign report guide.
+
 - Keep an unreached cover or a shallow bound at unverified in the protocol lane.
 
 - Refuse a repeated RTL or harness input in the protocol lane.
