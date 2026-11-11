@@ -4065,7 +4065,7 @@ mod tests {
         )
         .expect("The validation guide reads");
         assert!(
-            text.contains("An absent or unreadable manifest is an invalid input, and the error names its path."),
+            text.contains("An absent, unreadable, or malformed manifest is an invalid input, and the error names its path."),
             "The guide keeps the manifest rule"
         );
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")

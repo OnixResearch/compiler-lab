@@ -175,10 +175,15 @@ pub fn run(options: Options) -> Result<bool> {
 
 /// An absent or unreadable manifest is an invalid input, not an unavailable tool.
 fn resolve_manifest_argument(manifest: Option<&std::path::Path>) -> Result<()> {
-    if let Some(path) = manifest {
-        fs::canonicalize(path)
-            .with_context(|| format!("Cannot resolve the corpus manifest {}", path.display()))?;
-    }
+    let Some(requested) = manifest else {
+        return Ok(());
+    };
+    let path = fs::canonicalize(requested)
+        .with_context(|| format!("Cannot resolve the corpus manifest {}", requested.display()))?;
+    let bytes = fs::read(&path)
+        .with_context(|| format!("Cannot read the corpus manifest {}", requested.display()))?;
+    serde_json::from_slice::<Manifest>(&bytes)
+        .with_context(|| format!("Cannot parse the corpus manifest {}", requested.display()))?;
     Ok(())
 }
 
@@ -1030,6 +1035,13 @@ mod tests {
         let error = resolve_manifest_argument(Some(absent)).unwrap_err();
         assert!(format!("{error:#}").contains(&absent.display().to_string()));
         assert!(resolve_manifest_argument(None).is_ok());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let malformed = work.path().join("malformed.json");
+        std::fs::write(&malformed, b"{\"schema\": 1, \"projects\": \"not-a-list\"}").unwrap();
+        let error = resolve_manifest_argument(Some(&malformed)).unwrap_err();
+        let text = format!("{error:#}");
+        assert!(text.contains("Cannot parse the corpus manifest"));
+        assert!(text.contains(&malformed.display().to_string()));
     }
 
     fn manifest() -> Manifest {
