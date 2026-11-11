@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the exit state of a refused native candidate command.
+
 - Give the teacher corpus a detail and the shared outcome names.
 
 - Keep a message on a refused tool line, and trim its detail.

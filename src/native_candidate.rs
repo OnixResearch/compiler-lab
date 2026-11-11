@@ -100,6 +100,26 @@ fn stop(outcome: &'static str, detail: impl Into<String>) -> anyhow::Error {
     .into()
 }
 
+/// A refused command names its exit state, and an empty message keeps a sentence.
+#[test]
+fn a_refused_command_names_its_exit_state() {
+    let output = |exit_code: Option<i32>, stderr: &str| ProcessOutput {
+        status: ProcessStatus::Failure,
+        exit_code,
+        stdout: String::new(),
+        stderr: stderr.to_owned(),
+        elapsed_ms: 0,
+    };
+    assert_eq!(
+        exit_detail(&output(None, "\n")),
+        "Command ended by a signal, and it captured no message"
+    );
+    assert_eq!(
+        exit_detail(&output(Some(1), "segmentation fault\n")),
+        "Command exit 1: segmentation fault"
+    );
+}
+
 fn proof_complete(proof: &Value) -> bool {
     proof["outcome"] == "pass"
         && proof["kernel_runs"].as_u64().is_some_and(|runs| runs >= 2)
@@ -146,10 +166,21 @@ fn classify(output: &ProcessOutput, failure: &'static str) -> Result<()> {
             "resource_stop",
             "The storage budget stopped the owned process",
         )),
-        ProcessStatus::Failure => Err(stop(
-            failure,
-            format!("Command exit {:?}: {}", output.exit_code, output.stderr),
-        )),
+        ProcessStatus::Failure => Err(stop(failure, exit_detail(output))),
+    }
+}
+
+/// The exit state of a refused command, with a sentence when it captured no message.
+fn exit_detail(output: &ProcessOutput) -> String {
+    let message = output.stderr.trim();
+    let exit = match output.exit_code {
+        Some(code) => format!("Command exit {code}"),
+        None => "Command ended by a signal".to_owned(),
+    };
+    if message.is_empty() {
+        format!("{exit}, and it captured no message")
+    } else {
+        format!("{exit}: {message}")
     }
 }
 
