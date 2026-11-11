@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the netlist-less bundle and its outcome in a comparison refusal.
+
 - Name the first failing synthesis observation at the top level.
 
 - Mirror the memory error in a top-level detail and name detector_setup.stderr.

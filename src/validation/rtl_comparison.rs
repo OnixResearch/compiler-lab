@@ -259,6 +259,11 @@ fn value_of(retained: &Retained, candidate: usize, metric: &str) -> Option<(u64,
     Some((measurement.value?, measurement.stage.clone()))
 }
 
+/// The label that the report itself uses for an outcome.
+fn outcome_label(outcome: Outcome) -> &'static str {
+    outcome.label()
+}
+
 fn record(
     role: &'static str,
     bundle: &Path,
@@ -270,7 +275,13 @@ fn record(
         .netlists
         .iter()
         .find(|netlist| netlist.candidate == candidate)
-        .with_context(|| format!("The bundle has no netlist for candidate {candidate}"))?;
+        .with_context(|| {
+            format!(
+                "The bundle {} is {} and has no netlist for candidate {candidate}",
+                bundle.display(),
+                outcome_label(retained.outcome)
+            )
+        })?;
     let mut reasons = Vec::new();
     if !retained.passed || retained.outcome != Outcome::Pass {
         reasons.push(format!(
@@ -597,6 +608,38 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "The synthesis bundle /tmp/not-a-bundle.json is not a directory"
+        );
+    }
+
+    /// A bundle without a netlist names itself and its outcome.
+    #[test]
+    fn a_netlistless_bundle_names_itself_and_its_outcome() {
+        let retained = Retained {
+            schema: 1,
+            profile: "test".to_owned(),
+            target: "test".to_owned(),
+            request: Request {
+                schema: 1,
+                contract: "test".to_owned(),
+                module: "test".to_owned(),
+                parameters: Vec::new(),
+                target: "test".to_owned(),
+                binding_sha256: "test".to_owned(),
+                reference: Vec::new(),
+                candidate: Vec::new(),
+                trust_boundary: "test".to_owned(),
+            },
+            contract: serde_json::json!({}),
+            netlists: Vec::new(),
+            measurements: Vec::new(),
+            outcome: Outcome::Unsupported,
+            passed: false,
+            trust_boundary: "test".to_owned(),
+        };
+        let error = record("baseline", Path::new("/tmp/bA"), &retained, 0, "key").unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "The bundle /tmp/bA is unsupported and has no netlist for candidate 0"
         );
     }
 
