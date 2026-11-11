@@ -192,7 +192,9 @@ fn check(
                 .with_context(|| format!("Resolve source {name}"))?;
             ensure!(
                 resolved.starts_with(&root),
-                "The source path leaves its directory"
+                "The source {name} at {} leaves its directory {}",
+                resolved.display(),
+                root.display()
             );
             let bytes = read_pinned(&resolved, pin.bytes, &pin.sha256)?;
             write_bytes(session, &format!("source/{name}"), &bytes)?;
@@ -324,13 +326,23 @@ fn check(
             "The kernel identity differs: {field}"
         );
     }
-    ensure!(
-        kernel["upstream_controls_passed"] == true,
-        "The upstream controls did not pass"
-    );
+    require_controls(&kernel)?;
     report.kernel = Some(kernel);
     report.detail = "Rocq checked the upstream theorem. Upstream controls rejected changed statements and extra axioms.".to_owned();
     Ok(Outcome::Pass)
+}
+
+/// The kernel record must report that its upstream controls passed.
+fn require_controls(kernel: &serde_json::Value) -> Result<()> {
+    ensure!(
+        kernel["upstream_controls_passed"] == true,
+        "The upstream controls did not pass: {}",
+        kernel
+            .get("upstream_controls")
+            .and_then(|value| value.as_str())
+            .unwrap_or("the kernel record names no control")
+    );
+    Ok(())
 }
 
 fn verify_sources(root: &Path, pins: &Pins) -> Result<()> {
@@ -411,6 +423,27 @@ fn write_bytes(session: &Session, name: &str, content: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The controls refusal names the recorded control text.
+    #[test]
+    fn a_controls_refusal_names_the_control_text() {
+        let kernel = serde_json::json!({
+            "upstream_controls_passed": false,
+            "upstream_controls": "changed statement admitted",
+        });
+        let error = require_controls(&kernel).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "The upstream controls did not pass: changed statement admitted"
+        );
+        let silent = serde_json::json!({"upstream_controls_passed": false});
+        assert_eq!(
+            require_controls(&silent).unwrap_err().to_string(),
+            "The upstream controls did not pass: the kernel record names no control"
+        );
+        let passed = serde_json::json!({"upstream_controls_passed": true});
+        assert!(require_controls(&passed).is_ok());
+    }
 
     #[test]
     fn an_absent_source_option_is_a_usage_error() {
