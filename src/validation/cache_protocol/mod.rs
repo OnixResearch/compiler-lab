@@ -152,7 +152,22 @@ pub fn run(options: Options) -> Result<bool> {
         report.outcome = Outcome::from_error(&error);
         report.detail = Some(format!("{error:#}"));
     }
+    if report.outcome == Outcome::Pass {
+        let states = report
+            .cases
+            .iter()
+            .map(|case| case.check.generated_states)
+            .sum::<usize>();
+        report.detail = Some(pass_detail(report.cases.len(), states));
+    }
     session.finish(&report, report.outcome == Outcome::Pass)
+}
+
+/// The pass sentence names the cases and the generated states.
+fn pass_detail(cases: usize, states: usize) -> String {
+    format!(
+        "Every one of the {cases} cache cases passed, and they generated {states} states within the finite bounds."
+    )
 }
 
 fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Result<()> {
@@ -529,5 +544,19 @@ impl Recordings {
                 })
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The pass sentence counts the cases and the generated states.
+    #[test]
+    fn a_cache_pass_names_its_states() {
+        assert_eq!(
+            pass_detail(2, 1355),
+            "Every one of the 2 cache cases passed, and they generated 1355 states within the finite bounds."
+        );
     }
 }

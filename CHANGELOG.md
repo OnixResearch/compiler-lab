@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the cases and generated states in a cache-protocol pass.
+
 - Name the MIR report outcome and the flags that a probe refused.
 
 - Name the revision count and the cache protocol check in a revisions pass.
