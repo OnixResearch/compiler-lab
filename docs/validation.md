@@ -1217,6 +1217,7 @@ A padded module name reaches the lane trimmed, and an empty one refuses.
 A padded tool program name reaches the lane trimmed.
 A repeated conformance fixture name refuses before any run.
 A hardware request with a narrower claim set names the contract claim that it skips.
+A rejected receipt claim stays visible even when the request does not require it.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

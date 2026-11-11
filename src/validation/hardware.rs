@@ -875,6 +875,17 @@ fn claim_count_detail(claims: &[&str], singular: &str, plural: &str) -> String {
     }
 }
 
+/// A rejected claim that the request does not require stays visible.
+fn rejected_detail(claims: &[&str]) -> String {
+    if claims.is_empty() {
+        return String::new();
+    }
+    format!(
+        " The supplied evidence rejects {}, which this request does not require.",
+        claims.join(", ")
+    )
+}
+
 /// A contract claim that this request does not require reads so.
 fn unrequired_detail(claims: &[&str]) -> String {
     let names = claims.join(", ");
@@ -1136,11 +1147,19 @@ fn decide(
         .filter(|label| declared.contains(*label) && !wanted.contains(*label))
         .copied()
         .collect();
+    let rejected_unrequired: Vec<&str> = receipt
+        .evidence
+        .iter()
+        .filter(|entry| unrequired.contains(&entry.claim.label()))
+        .filter(|entry| claim_state(entry.claim, entry, policy).state != "accepted")
+        .map(|entry| entry.claim.label())
+        .collect();
     let admission = json!({
         "state": state,
         "required_claims": required_json,
         "unused_claims": unused,
         "unrequired_claims": unrequired,
+        "rejected_unrequired_claims": rejected_unrequired,
         "reasons": reasons,
     });
     let freshness = json!({
@@ -1156,8 +1175,9 @@ fn decide(
         "The supplied receipt satisfies every required claim and binding.".to_owned()
     } else if unused.is_empty() {
         format!(
-            "The supplied receipt satisfies every required claim and binding. {}",
-            unrequired_detail(&unrequired)
+            "The supplied receipt satisfies every required claim and binding. {}{}",
+            unrequired_detail(&unrequired),
+            rejected_detail(&rejected_unrequired)
         )
     } else {
         format!(
@@ -1170,7 +1190,11 @@ fn decide(
             if unrequired.is_empty() {
                 String::new()
             } else {
-                format!(" {}", unrequired_detail(&unrequired))
+                format!(
+                    " {}{}",
+                    unrequired_detail(&unrequired),
+                    rejected_detail(&rejected_unrequired)
+                )
             }
         )
     };
@@ -1391,6 +1415,33 @@ mod tests {
         assert_eq!(admission["unrequired_claims"], serde_json::json!([]));
         let labels: Vec<&str> = claims.iter().map(|claim| claim.claim.label()).collect();
         assert_eq!(labels, ["simulation-agreement", "bounded-checking"]);
+    }
+
+    /// A rejected claim that the request does not require stays visible.
+    #[test]
+    fn a_rejected_unrequired_claim_stays_visible() {
+        let receipt = rewrite("combinational.receipt.json", |value| {
+            for entry in value["evidence"].as_array_mut().unwrap() {
+                if entry["claim"] == "bounded-checking" {
+                    entry["partitions"][0]["status"] = "fail".into();
+                }
+            }
+        });
+        let manifest = manifest("combinational.manifest.json");
+        let binding = manifest_binding("combinational.manifest.json");
+        let mut narrowed = options("combinational.manifest.json");
+        narrowed.require = vec![ClaimId::SimulationAgreement];
+        let (outcome, _, admission, _, _, _, detail) =
+            decide(&manifest, Some(&receipt), &narrowed, &binding);
+        assert_eq!(outcome, Outcome::Pass);
+        assert_eq!(
+            admission["rejected_unrequired_claims"],
+            serde_json::json!(["bounded-checking"])
+        );
+        assert!(
+            detail.contains("The supplied evidence rejects bounded-checking"),
+            "{detail}"
+        );
     }
 
     /// A narrowed requirement names the contract claim it skips.
