@@ -117,12 +117,16 @@ pub fn run(options: Options) -> Result<bool> {
             let result = execute_check(check, &options, &compiler, &fixtures, report.clone());
             let (outcome, passed, error) = match result {
                 Ok(passed) => (
-                    if passed { Outcome::Pass } else { Outcome::Fail },
+                    if passed {
+                        Outcome::Pass
+                    } else {
+                        child_outcome(&report).unwrap_or(Outcome::Fail)
+                    },
                     passed,
                     None,
                 ),
                 Err(error) => (
-                    Outcome::from_error(&error),
+                    child_outcome(&report).unwrap_or_else(|| Outcome::from_error(&error)),
                     false,
                     Some(format!("{error:#}")),
                 ),
@@ -173,7 +177,14 @@ fn failing_checks(records: &[BackendRecord]) -> Vec<String> {
                 .checks
                 .iter()
                 .filter(|check| !check.passed)
-                .map(|check| format!("{}/{}", backend_name(record.backend), check.name))
+                .map(|check| {
+                    format!(
+                        "{}/{} ({})",
+                        backend_name(record.backend),
+                        check.name,
+                        check.outcome.label()
+                    )
+                })
         })
         .collect()
 }
@@ -190,12 +201,15 @@ fn failed_checks_detail(failing: &[String]) -> String {
 #[test]
 fn a_failed_matrix_detail_matches_its_count() {
     assert_eq!(
-        failed_checks_detail(&["rustc/mir".to_owned()]),
-        "This check did not pass: rustc/mir"
+        failed_checks_detail(&["rustc/mir (fail)".to_owned()]),
+        "This check did not pass: rustc/mir (fail)"
     );
     assert_eq!(
-        failed_checks_detail(&["rustc/mir".to_owned(), "cg-clif/mir".to_owned()]),
-        "These checks did not pass: rustc/mir, cg-clif/mir"
+        failed_checks_detail(&[
+            "rustc/mir (fail)".to_owned(),
+            "cg-clif/mir (unavailable)".to_owned()
+        ]),
+        "These checks did not pass: rustc/mir (fail), cg-clif/mir (unavailable)"
     );
 }
 
@@ -240,6 +254,45 @@ fn backend_name(backend: Backend) -> &'static str {
         Backend::CgClif => "cg-clif",
         Backend::CgGcc => "cg-gcc",
     }
+}
+
+/// The outcome that the child lane wrote, which reads better than a guess.
+fn child_outcome(report: &Path) -> Option<Outcome> {
+    let bytes = std::fs::read(report.join("report.json")).ok()?;
+    let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    for key in ["outcome", "setup_outcome"] {
+        let found = value.get(key).filter(|found| found.is_string());
+        if let Some(outcome) = found.and_then(|found| serde_json::from_value(found.clone()).ok()) {
+            return Some(outcome);
+        }
+    }
+    let capabilities: Vec<&serde_json::Value> = value["configurations"]
+        .as_array()
+        .map(|configurations| {
+            configurations
+                .iter()
+                .flat_map(|configuration| {
+                    configuration["capabilities"]
+                        .as_array()
+                        .map(Vec::as_slice)
+                        .unwrap_or_default()
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let all = |label: &str| {
+        !capabilities.is_empty()
+            && capabilities
+                .iter()
+                .all(|capability| capability["observation"]["outcome"] == label)
+    };
+    if all("unavailable") {
+        return Some(Outcome::Unavailable);
+    }
+    if all("unsupported") {
+        return Some(Outcome::Unsupported);
+    }
+    None
 }
 
 fn relative_report(session: &Session, report: &Path) -> PathBuf {

@@ -156,6 +156,8 @@ The error names its path.
 A directory is not a file.
 `--dump-mir` retains pass output for one rustc filter.
 A failed matrix names the checks that did not pass in `detail`.
+Each name carries its outcome, such as `rustc/mir (fail)`.
+The matrix keeps the outcome that the child lane wrote.
 `--backend` affects executable comparisons only.
 MIR emission and validation always use the rustc frontend.
 `--compare-executables` executes optimized and unoptimized binaries.

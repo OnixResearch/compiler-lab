@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the child lane's outcome in a matrix record, and label each failing check.
+
 - Name the failing checks in a failed matrix report.
 
 - Name the refused flags in a MIR flag-probe detail.
