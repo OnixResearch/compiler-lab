@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the stage that a pair replay timeout or storage limit stopped.
+
 - Name the failing stage and error line when a pair module does not build.
 
 - Name the boundary sample count in an LLVM pair agreement.

@@ -1001,6 +1001,7 @@ An agreeing pair stays `unverified`, because no relation checker runs here.
 The detail names the sample count, so a reader sees that 16 boundary pairs ran and not every u64 pair.
 A refinement agreement also says that agreement does not establish a refinement.
 A module that fails to build or link reports `unsupported` and names its first error line.
+A process that hits the timeout or the storage limit names its stage.
 The obligation and the binding both move when the relation or its direction changes.
 A target module in bitcode reports `unsupported` because this profile reads textual IR only.
 An equivalence request needs the `both` direction. A refinement request names one direction.

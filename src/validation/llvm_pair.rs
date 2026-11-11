@@ -276,11 +276,11 @@ pub fn run(options: Options) -> Result<bool> {
         }
         Some("timeout") => {
             report.outcome = Outcome::Timeout;
-            report.detail = "The replay stopped at the process timeout.".to_owned();
+            report.detail = stopped_detail(&replay, "process timeout");
         }
         Some("storage_limit") => {
             report.outcome = Outcome::StorageLimit;
-            report.detail = "The replay stopped at the storage limit.".to_owned();
+            report.detail = stopped_detail(&replay, "storage limit");
         }
         Some("unavailable") => {
             report.outcome = Outcome::Unavailable;
@@ -434,6 +434,14 @@ fn control_reasons(request: &Request) -> Vec<String> {
         Some(name) if name.trim().is_empty() => vec!["The control name is empty".to_owned()],
         Some(_) => Vec::new(),
     }
+}
+
+/// A stopped process names its stage too.
+fn stopped_detail(replay: &Value, limit: &str) -> String {
+    format!(
+        "The {} stage stopped at the {limit}.",
+        replay["stage"].as_str().unwrap_or("unknown")
+    )
 }
 
 /// A build failure names its stage and its first error line.
@@ -756,6 +764,24 @@ mod tests {
                 .iter()
                 .any(|reason| reason.contains("external decode")),
             "{found:?}"
+        );
+    }
+
+    /// A stopped process names its stage.
+    #[test]
+    fn a_stopped_process_names_its_stage() {
+        let replay = serde_json::json!({
+            "stage": "target",
+            "compile": {"status": "timeout", "exit_code": null},
+        });
+        assert_eq!(
+            stopped_detail(&replay, "process timeout"),
+            "The target stage stopped at the process timeout."
+        );
+        let quiet = serde_json::json!({"compile": {}});
+        assert_eq!(
+            stopped_detail(&quiet, "storage limit"),
+            "The unknown stage stopped at the storage limit."
         );
     }
 
