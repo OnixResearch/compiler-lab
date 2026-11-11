@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the checked bound and the retained counterexample in RTL-protocol refusals.
+
 - Name the compiler, target, and stderr line in Verus-artifact refusals.
 
 - Name the role, signedness, overflow rule, and shape in hardware refusals.

@@ -171,6 +171,25 @@ struct Request {
 }
 
 /// A joined refusal reads as separate sentences.
+/// The counterexample path and digest, so a refusal names where the trace lives.
+fn counterexample_summary(path: &Path, retained: &str) -> String {
+    let value: serde_json::Value =
+        serde_json::from_str(retained).unwrap_or(serde_json::Value::Null);
+    let digest = value
+        .get("sha256")
+        .and_then(|value| value.as_str())
+        .unwrap_or("no digest");
+    format!("{} with sha256 {digest}", path.display())
+}
+
+/// The refusal names the property, its outcome, the checked bound, and the counterexample.
+fn property_reason(id: &str, outcome: &str, depth: u64, retained: Option<&str>) -> String {
+    format!(
+        "The safety property {id} reports {outcome} within the checked bound of {depth} cycles, at {}",
+        retained.unwrap_or("no counterexample")
+    )
+}
+
 fn reasons_detail(reasons: &[String]) -> String {
     reasons.join(". ")
 }
@@ -779,9 +798,14 @@ pub fn run(options: Options) -> Result<bool> {
             Some(&counterexample),
         )?;
         if !admitted {
-            reasons.push(format!(
-                "The safety property {} reports {outcome} at bound {}",
-                property.id, request.depth
+            reasons.push(property_reason(
+                &property.id,
+                &outcome,
+                request.depth,
+                retained
+                    .as_deref()
+                    .map(|text| counterexample_summary(&counterexample, text))
+                    .as_deref(),
             ));
         }
         safety.push(PropertyResult {
@@ -815,7 +839,7 @@ pub fn run(options: Options) -> Result<bool> {
         )?;
         if !admitted {
             reasons.push(format!(
-                "The required cover {} reports {outcome} at bound {}",
+                "The required cover {} reports {outcome} within the checked bound of {} cycles",
                 cover.id, request.depth
             ));
         }
@@ -1283,12 +1307,15 @@ mod tests {
     #[test]
     fn a_joined_refusal_reads_as_sentences() {
         let reasons = vec![
-            "The required cover a reports unreached at bound 2".to_owned(),
-            "The required cover b reports unreached at bound 2".to_owned(),
+            "The required cover a reports unreached within the checked bound of 2 cycles"
+                .to_owned(),
+            "The required cover b reports unreached within the checked bound of 2 cycles"
+                .to_owned(),
         ];
         assert_eq!(
             reasons_detail(&reasons),
-            "The required cover a reports unreached at bound 2. The required cover b reports unreached at bound 2"
+            "The required cover a reports unreached within the checked bound of 2 cycles. \
+             The required cover b reports unreached within the checked bound of 2 cycles"
         );
         assert_eq!(
             holds_detail(1),
@@ -1297,6 +1324,36 @@ mod tests {
         assert_eq!(
             holds_detail(8),
             "Every safety property and required cover hold through the checked bound of 8 cycles."
+        );
+    }
+
+    /// A rejected property names its retained counterexample.
+    #[test]
+    fn a_property_refusal_names_the_counterexample() {
+        let reason = property_reason(
+            "stable-data-during-stall",
+            "rejected",
+            8,
+            Some("/tmp/out/counterexamples/stable-data-during-stall.json with sha256 abc"),
+        );
+        assert_eq!(
+            reason,
+            "The safety property stable-data-during-stall reports rejected within the checked bound of 8 cycles, at /tmp/out/counterexamples/stable-data-during-stall.json with sha256 abc"
+        );
+        assert_eq!(
+            counterexample_summary(
+                Path::new("/tmp/out/counterexamples/trace.json"),
+                r#"{"path":"trace.json","sha256":"deadbeef"}"#
+            ),
+            "/tmp/out/counterexamples/trace.json with sha256 deadbeef"
+        );
+        assert_eq!(
+            counterexample_summary(Path::new("/tmp/trace.json"), "not json"),
+            "/tmp/trace.json with sha256 no digest"
+        );
+        assert_eq!(
+            property_reason("reset-flush", "unproved", 8, None),
+            "The safety property reset-flush reports unproved within the checked bound of 8 cycles, at no counterexample"
         );
     }
 
