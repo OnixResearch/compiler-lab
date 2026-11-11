@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the project count on a passing corpus run.
+
 - Keep the Terrane runtime cause in the top-level detail.
 
 - Keep the MIR source preparation outcome when the preparation fails.

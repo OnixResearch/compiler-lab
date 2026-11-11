@@ -162,7 +162,9 @@ pub fn run(options: Options) -> Result<bool> {
             .find(|outcome| *outcome != Outcome::Pass)
             .unwrap_or(Outcome::Unverified)
     };
-    let detail = error.or_else(|| failing_project_detail(&reports));
+    let detail = error
+        .or_else(|| failing_project_detail(&reports))
+        .or_else(|| passing_detail(reports.len()));
     session.finish(&serde_json::json!({
         "schema": 1,
         "request": {
@@ -182,6 +184,33 @@ pub fn run(options: Options) -> Result<bool> {
         "detail": detail,
         "setup_outcome": result.as_ref().err().map(Outcome::from_error),
     }), passed)
+}
+
+/// Name the project count that passed, so a pass is not bare.
+fn passing_detail(projects: usize) -> Option<String> {
+    if projects == 0 {
+        return None;
+    }
+    let noun = if projects == 1 {
+        "corpus project"
+    } else {
+        "corpus projects"
+    };
+    Some(format!("Every one of the {projects} {noun} passed"))
+}
+
+/// A project count on a pass agrees with its noun.
+#[test]
+fn a_passing_corpus_names_its_project_count() {
+    assert_eq!(passing_detail(0), None);
+    assert_eq!(
+        passing_detail(1),
+        Some("Every one of the 1 corpus project passed".to_owned())
+    );
+    assert_eq!(
+        passing_detail(2),
+        Some("Every one of the 2 corpus projects passed".to_owned())
+    );
 }
 
 /// Name the first project that did not pass, so a refusal is not bare.
