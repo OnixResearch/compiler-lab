@@ -3,6 +3,7 @@
 //! The lane uses oft, Rocq, and LPS. It does not define machine semantics.
 
 use super::{CommonOptions, Outcome, Session, hash_file, process_passed, tools};
+use crate::validation::sentence;
 use anyhow::{Context, Result, ensure};
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
@@ -153,7 +154,7 @@ pub fn run(options: Options) -> Result<bool> {
             } else {
                 Outcome::from_error(&error)
             };
-            report.detail = format!("{error:#}");
+            report.detail = sentence(format!("{error:#}"));
         }
     }
     session.finish(&report, report.outcome == Outcome::Pass)

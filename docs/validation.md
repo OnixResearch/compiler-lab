@@ -1249,6 +1249,7 @@ A Kani and tool inventory detail ends with a full stop, and the absent tool name
 A dataset, native candidate, frontier, and netlist mismatch detail ends with a full stop.
 The self-test line prints its outcome name and the report keeps a detail.
 A refused native command ends its detail with a full stop.
+A proof lane error detail ends with one full stop.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

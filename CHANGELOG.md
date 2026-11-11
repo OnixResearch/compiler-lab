@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Route a proof lane error detail through one sentence helper.
+
 - End the native exit detail with a single full stop.
 
 - Print the self-test outcome name, and keep a self-test detail.

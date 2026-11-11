@@ -17,6 +17,7 @@ mod x86_driver;
 use super::{CommonOptions, Outcome, Session, process_passed};
 use crate::case::{Case, generate};
 use crate::engine::{NativeArtifact, NativeProgram};
+use crate::validation::sentence;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use setup::{Tools, prepare};
@@ -248,7 +249,7 @@ pub fn run(options: Options) -> Result<bool> {
     })();
     if let Err(error) = work {
         report.outcome = Outcome::from_error(&error);
-        report.detail = format!("{error:#}");
+        report.detail = sentence(format!("{error:#}"));
     } else if !report.results.is_empty()
         && report
             .results

@@ -532,6 +532,16 @@ pub enum Outcome {
     HarnessError,
 }
 
+/// A user-facing detail that ends with one full stop.
+pub(crate) fn sentence(text: String) -> String {
+    let trimmed = text.trim_end();
+    match trimmed.chars().last() {
+        None => String::new(),
+        Some('.' | '!' | '?') => trimmed.to_owned(),
+        Some(_) => format!("{trimmed}."),
+    }
+}
+
 impl Outcome {
     pub fn from_process(process: &ProcessOutput) -> Self {
         match process.status {
@@ -805,6 +815,23 @@ fn require_tool_output(output: &ProcessOutput, name: &str) -> Result<()> {
 }
 
 /// The captured streams of a refused tool, and a sentence when both are empty.
+/// A user-facing detail that ends with one full stop.
+#[cfg(test)]
+mod sentence_tests {
+    use super::sentence;
+
+    #[test]
+    fn a_sentence_ends_with_one_full_stop() {
+        assert_eq!(sentence("A cause".to_owned()), "A cause.");
+        assert_eq!(sentence("A cause.\n".to_owned()), "A cause.");
+        assert_eq!(sentence("Is it?".to_owned()), "Is it?");
+        assert_eq!(
+            sentence("No such file (os error 2)".to_owned()),
+            "No such file (os error 2)."
+        );
+    }
+}
+
 fn tool_output_detail(output: &ProcessOutput) -> String {
     let mut detail = String::new();
     for stream in [&output.stdout, &output.stderr] {
