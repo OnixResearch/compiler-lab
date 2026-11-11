@@ -142,15 +142,22 @@ struct Report {
     artifacts: Vec<Artifact>,
     observations: Vec<Observation>,
     outcome: Outcome,
+    /// The first cause, so a reader of the top level sees it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
     passed: bool,
 }
 
 impl Report {
     fn observe(&mut self, stage: &str, outcome: Outcome, detail: impl Into<String>) {
+        let detail = detail.into();
+        if outcome != Outcome::Pass && self.detail.is_none() {
+            self.detail = Some(format!("{stage}: {detail}"));
+        }
         self.observations.push(Observation {
             stage: stage.to_owned(),
             outcome,
-            detail: detail.into(),
+            detail,
         });
         if outcome != Outcome::Pass {
             self.outcome = outcome;
@@ -206,6 +213,7 @@ pub fn run(options: Options) -> Result<bool> {
         artifacts: Vec::new(),
         observations: Vec::new(),
         outcome: Outcome::Unverified,
+        detail: None,
         passed: false,
     };
     match execute(&options, &mut session, &mut report) {
@@ -267,7 +275,10 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         report.observe(
             "target-libraries",
             Outcome::Unavailable,
-            "target libraries are absent",
+            format!(
+                "The target library directory {} is absent",
+                libdir.display()
+            ),
         );
         return Ok(());
     }
@@ -821,6 +832,38 @@ fn wasm_error(error: wasmtime::Error) -> anyhow::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The first failing stage reaches the top level.
+    #[test]
+    fn the_first_failing_stage_reaches_the_top_level() {
+        let mut report = Report {
+            schema: 1,
+            request: serde_json::json!({}),
+            host: None,
+            target: "wasm32-unknown-unknown".to_owned(),
+            evidence_mode: EvidenceMode::WasmRuntime,
+            native_hardware_proof: false,
+            sysroot: None,
+            target_library_directory: None,
+            target_libraries: Vec::new(),
+            linker: None,
+            runner: None,
+            runtime: None,
+            endpoint: None,
+            remote_directory: None,
+            source: None,
+            artifacts: Vec::new(),
+            observations: Vec::new(),
+            outcome: Outcome::Unverified,
+            detail: None,
+            passed: false,
+        };
+        report.observe("target-libraries", Outcome::Unavailable, "absent");
+        report.observe("runner", Outcome::Unavailable, "also absent");
+        assert_eq!(report.detail.as_deref(), Some("target-libraries: absent"));
+        let value = serde_json::to_value(&report).unwrap();
+        assert_eq!(value["detail"], "target-libraries: absent");
+    }
 
     #[test]
     fn native_mode_rejects_a_non_host_target() {

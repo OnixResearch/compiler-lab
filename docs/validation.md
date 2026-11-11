@@ -1167,6 +1167,7 @@ A refused snapshot, provenance, corpus, or revisions run keeps its cause in `det
 A regression bundle with no recognized record names its path.
 A report with no cause keeps no `detail` field, and it never holds an empty string.
 A Terrane timeout names the millisecond bound that the caller set.
+A target run names its first failing stage at the top level.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

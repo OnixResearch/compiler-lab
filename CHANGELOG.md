@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the first failing target stage and the absent library path.
+
 - Name the millisecond bound in a Terrane timeout detail.
 
 - Drop the empty `detail` field from a passing isolation report and from each passing case.
