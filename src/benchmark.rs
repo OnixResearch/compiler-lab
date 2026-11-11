@@ -1142,6 +1142,7 @@ pub fn run(options: Options) -> Result<bool> {
         report.detail = format!("{error:#}");
     } else {
         report.outcome = if report.rows.iter().all(|row| row.outcome == Outcome::Pass) {
+            report.detail = pass_detail(report.rows.len());
             Outcome::Pass
         } else {
             Outcome::Fail
@@ -1180,6 +1181,17 @@ pub fn run(options: Options) -> Result<bool> {
     }
     let passed = report.outcome == Outcome::Pass;
     session.finish(&report, passed)
+}
+
+/// A benchmark pass names the rows that it measured.
+fn pass_detail(rows: usize) -> String {
+    if rows == 1 {
+        "One latency row ran to completion, and its samples met the policy".to_owned()
+    } else {
+        format!(
+            "Every one of the {rows} latency rows ran to completion, and their samples met the policy"
+        )
+    }
 }
 
 fn campaign(
@@ -2167,6 +2179,13 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A benchmark pass names its row count in either number.
+    #[test]
+    fn a_benchmark_pass_names_its_row_count() {
+        assert!(pass_detail(1).starts_with("One latency row ran to completion"));
+        assert!(pass_detail(8).starts_with("Every one of the 8 latency rows ran"));
+    }
 
     #[test]
     fn linux_cpu_identity_accepts_model_names_and_arm_identifiers() {

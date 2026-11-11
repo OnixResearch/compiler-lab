@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the row count in a benchmark pass detail.
+
 - Keep one period between the sentences of a joined hardware refusal.
 
 - Name a rejected hardware receipt claim that the request does not require.

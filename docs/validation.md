@@ -1219,6 +1219,7 @@ A repeated conformance fixture name refuses before any run.
 A hardware request with a narrower claim set names the contract claim that it skips.
 A rejected receipt claim stays visible even when the request does not require it.
 A joined hardware refusal holds one period between its sentences.
+A benchmark pass names its row count beside its outcome.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.
