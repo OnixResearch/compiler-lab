@@ -114,15 +114,15 @@ pub fn capture(
     case.validate()?;
     ensure!(
         matches!(optimization, "none" | "speed" | "speed_and_size"),
-        "The optimization mode is invalid"
+        "The optimization mode {optimization} is not none, speed, or speed_and_size"
     );
     ensure!(
         code_address.is_multiple_of(4),
-        "The model code address is not four-byte aligned"
+        "The model code address {code_address:#x} is not four-byte aligned"
     );
     ensure!(
         (1..=1_000_000).contains(&max_steps),
-        "The proof bound is invalid"
+        "The proof bound {max_steps} is outside 1..=1000000"
     );
     let mut flags = settings::builder();
     flags.set("opt_level", optimization)?;
@@ -152,7 +152,8 @@ pub fn capture(
         .context("The model code range exceeds u64")?;
     ensure!(
         end <= (1_u64 << 56),
-        "The model code range exceeds the RV64 physical address limit"
+        "The model code range {:#x}..{end:#x} exceeds the RV64 physical address limit",
+        code_address
     );
     let traps = compiled
         .buffer
@@ -270,7 +271,7 @@ pub fn run(options: Options) -> Result<bool> {
         } else {
             ensure!(
                 !options.optimization.is_empty(),
-                "No optimization mode exists"
+                "Pass --optimization with none, speed, or speed_and_size"
             );
             let case = match &options.case {
                 Some(path) => read_json(path)?,
@@ -443,6 +444,27 @@ fn sha256(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A rejected bound, address, or mode names its value.
+    #[test]
+    fn capture_refusals_name_their_values() {
+        let case: Case = serde_json::from_str(include_str!("assembly_proof/scalar.json")).unwrap();
+        let error = capture(&case, "turbo", 4096, 4096).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "The optimization mode turbo is not none, speed, or speed_and_size"
+        );
+        let error = capture(&case, "speed", 4098, 4096).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "The model code address 0x1002 is not four-byte aligned"
+        );
+        let error = capture(&case, "speed", 4096, 0).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "The proof bound 0 is outside 1..=1000000"
+        );
+    }
 
     #[test]
     fn capture_scalar_branch_and_loop_without_host_execution() {

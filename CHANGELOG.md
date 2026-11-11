@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the mode, address, bound, and range in RISC-V capture refusals.
+
 - Name the escaping source and the upstream control in binary-proof refusals.
 
 - Name the target, code address, and search bound in assembly-proof refusals.
