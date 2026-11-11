@@ -167,6 +167,9 @@ struct Report {
     trials: Vec<PathBuf>,
     reductions: Vec<Reduction>,
     outcome: Outcome,
+    /// The first cause, so a reader of the top level sees it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
     passed: bool,
 }
 
@@ -206,6 +209,7 @@ pub fn run(options: Options) -> Result<bool> {
                 trials: Vec::new(),
                 reductions: Vec::new(),
                 outcome: Outcome::Pass,
+                detail: None,
                 passed: true,
             };
             let mut eligible = Vec::new();
@@ -301,6 +305,10 @@ pub fn run(options: Options) -> Result<bool> {
             session.write("screens.json", &report.screens)?;
             if eligible.is_empty() {
                 report.passed = false;
+                report.detail = Some(format!(
+                    "No screen is eligible across {} seeds",
+                    report.screens.len()
+                ));
                 if report.outcome == Outcome::Pass {
                     report.outcome = Outcome::Unverified;
                 }
@@ -332,6 +340,10 @@ pub fn run(options: Options) -> Result<bool> {
                         } else {
                             trial.outcome
                         };
+                        if report.detail.is_none() {
+                            report.detail =
+                                Some(format!("Trial {trial_index} {}", report.outcome.label()));
+                        }
                     }
                     if trial
                         .failure
@@ -1225,9 +1237,15 @@ fn replay(
         } else {
             replay.outcome
         },
+        detail: replay_cause(passed, replay.outcome),
         passed,
     };
     session.finish(&report, passed)
+}
+
+/// A failing replay names its outcome at the top level.
+fn replay_cause(passed: bool, outcome: Outcome) -> Option<String> {
+    (!passed).then(|| format!("The replay recorded {}", outcome.label()))
 }
 
 fn source_exclusion(source: &str) -> Result<Option<String>> {
@@ -1277,6 +1295,16 @@ fn default_crate_type() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A failing replay names its outcome, and a passing replay keeps no cause.
+    #[test]
+    fn a_failing_replay_names_its_outcome() {
+        assert_eq!(
+            replay_cause(false, Outcome::Fail).as_deref(),
+            Some("The replay recorded fail")
+        );
+        assert_eq!(replay_cause(true, Outcome::Pass), None);
+    }
 
     fn input(source: &str) -> Input {
         let (manifest, _) = load_manifest(None).unwrap();

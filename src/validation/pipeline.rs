@@ -116,6 +116,7 @@ pub fn run(options: Options) -> Result<bool> {
                 &serde_json::json!({
                     "schema": 1,
                     "outcome": Outcome::Unavailable,
+                    "detail": errors.first(),
                     "errors": errors,
                 }),
                 false,
@@ -130,6 +131,7 @@ pub fn run(options: Options) -> Result<bool> {
                 &serde_json::json!({
                     "schema": 1,
                     "outcome": Outcome::Unavailable,
+                    "detail": format!("{error:#}"),
                     "errors": [format!("{error:#}")],
                 }),
                 false,

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mirror the pipeline error and the source-fuzz replay cause in detail.
+
 - Name the absent spec project and the first failing build adapter.
 
 - Name the netlist-less bundle and its outcome in a comparison refusal.
