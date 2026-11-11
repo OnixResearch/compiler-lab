@@ -216,7 +216,7 @@ Each comparison row under `comparison.rows` keeps `key`, `baseline_p50_ns`, `cur
 The top-level `rows` list keeps the workload outcomes, and its `outcome` names the result, such as `pass` or `fail`.
 A top-level row carries no percentage change.
 A positive change means greater latency.
-Incompatible host, profile, or measurement settings, such as the cache mode, prevent numeric comparison.
+Incompatible host, profile, or measurement settings, such as the cache mode, a compiler path, or the backend selection, prevent numeric comparison.
 Such a comparison stops with exit `1` and names the differing setting.
 The report detail and `comparison.reasons` both name it.
 The `outcome` field uses `compared`, `new_workload`, `missing_current_workload`, `different_workload`, `non_success`, or `incompatible_run`.

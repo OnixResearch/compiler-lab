@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare every compiler path and the backend selection in a benchmark baseline.
+
 - Compare the cache mode of a benchmark baseline and a current run.
 
 - Name an absent capability program without the lane prefix.
