@@ -209,6 +209,7 @@ Prepare a clean Rust checkout with the exact commit and necessary submodules:
 An absent Rust checkout or suite path is an invalid input, and the error names the path.
 A checkout identity command that fails reports `harness_error` and names its own error line.
 A revision mismatch names the checkout revision and the pin.
+A dirty checkout names its first porcelain line.
 `--python`, `--llvm-config`, and `--llvm-filecheck` belong to `--mode compiletest`. Other modes reject them.
 Bootstrap can download its pinned CI LLVM archive.
 On macOS, bootstrap sets `DYLD_LIBRARY_PATH` to stage0 compiler libraries.

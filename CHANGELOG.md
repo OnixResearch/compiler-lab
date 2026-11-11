@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the first dirty path in a checkout error.
+
 - Name the checkout revision and the pin in a mismatch error.
 
 - Report a failed checkout identity command as a harness error.

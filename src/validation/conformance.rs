@@ -805,6 +805,33 @@ fn harness_outcome(process: &ProcessOutput, summaries: &[HarnessSummary]) -> Out
     Outcome::Pass
 }
 
+/// A dirty checkout names its first porcelain line.
+#[test]
+fn a_dirty_checkout_names_its_first_change() {
+    let dirty = ProcessOutput {
+        status: super::ProcessStatus::Success,
+        exit_code: Some(0),
+        stdout: "?? untracked.txt\n M src/lib.rs\n".into(),
+        stderr: String::new(),
+        elapsed_ms: 1,
+    };
+    assert_eq!(
+        dirty_checkout_detail(&dirty),
+        "The pinned Rust checkout must be clean: ?? untracked.txt"
+    );
+    let quiet = ProcessOutput {
+        status: super::ProcessStatus::Success,
+        exit_code: Some(0),
+        stdout: String::new(),
+        stderr: String::new(),
+        elapsed_ms: 1,
+    };
+    assert_eq!(
+        dirty_checkout_detail(&quiet),
+        "The pinned Rust checkout must be clean"
+    );
+}
+
 /// A mismatch names both revisions.
 #[test]
 fn a_mismatch_names_both_revisions() {
@@ -917,6 +944,16 @@ fn copy_source_tree(
     Ok(())
 }
 
+/// A dirty checkout names its first porcelain line.
+fn dirty_checkout_detail(status: &ProcessOutput) -> String {
+    let first = status.stdout.lines().next().unwrap_or_default().trim();
+    if first.is_empty() {
+        "The pinned Rust checkout must be clean".to_owned()
+    } else {
+        format!("The pinned Rust checkout must be clean: {first}")
+    }
+}
+
 /// A mismatch names both revisions.
 fn revision_mismatch(actual: &str, pin: &str) -> String {
     format!("The Rust checkout revision {actual} does not match the pin {pin}")
@@ -982,7 +1019,9 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
     if !process_passed(&status) || !status.stdout.is_empty() {
         return session.finish(&json!({
             "schema": 1, "request": request, "checkout": checkout, "identity": identity, "status": status,
-            "outcome": Outcome::Unverified, "error": "The pinned Rust checkout must be clean", "passed": false,
+            "outcome": Outcome::Unverified,
+            "error": dirty_checkout_detail(&status),
+            "passed": false,
         }), false);
     }
     let bootstrap = checked_checkout_path(&checkout, Path::new("x.py"))?;
