@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the baseline comparability digest on a key refusal.
+
 - Reword a comparison refusal for a bundle without its netlist.
 
 - Read an absent comparison candidate as its own sentence.

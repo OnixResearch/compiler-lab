@@ -419,7 +419,7 @@ pub fn run(options: Options) -> Result<bool> {
     if let Some(expected) = &options.expect_key_sha256 {
         ensure!(
             &key_sha256 == expected,
-            "The baseline comparability key differs from {expected}"
+            "The baseline comparability key differs from {expected}: it is {key_sha256}"
         );
     }
     let mut records = (0..baseline.request.candidate.len())
