@@ -664,7 +664,31 @@ fn copy_sources(from: &Path, into: &Session, request: &Request) -> Result<()> {
     Ok(())
 }
 
+/// The first path that repeats in one closure.
+fn repeated_path(paths: &[PathBuf]) -> Option<&PathBuf> {
+    let mut seen = std::collections::BTreeSet::new();
+    paths.iter().find(|path| !seen.insert(path.as_path()))
+}
+
+/// A repeated input names its path rather than judging a broken closure.
+#[test]
+fn a_repeated_input_names_its_path() {
+    assert_eq!(repeated_path(&[]), None);
+    let one = PathBuf::from("/tmp/fifo.rtl.v");
+    assert_eq!(repeated_path(std::slice::from_ref(&one)), None);
+    let twice = vec![one.clone(), one.clone()];
+    assert_eq!(repeated_path(&twice), Some(&one));
+}
+
 pub fn run(options: Options) -> Result<bool> {
+    for (noun, paths) in [
+        ("candidate RTL file", &options.rtl),
+        ("harness file", &options.harness),
+    ] {
+        if let Some(path) = repeated_path(paths) {
+            anyhow::bail!("A {noun} repeats: {}", path.display());
+        }
+    }
     let mut session = options.common.session()?;
     let (request, contract) = if let Some(replay) = &options.replay {
         let request = request_for(replay)?;

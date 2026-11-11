@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse a repeated RTL or harness input in the protocol lane.
+
 - Name the comparison count on a passing native candidate.
 
 - Name the first non-pass outcome on a replay line.
