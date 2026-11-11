@@ -666,10 +666,28 @@ struct CampaignReport {
     completed_cases: usize,
     passed_cases: usize,
     failed_cases: usize,
+    outcome: Outcome,
     failure_groups: BTreeMap<String, Vec<String>>,
     failure_subgroups: BTreeMap<String, Vec<String>>,
     failure_signatures: BTreeMap<String, FailureSignature>,
     results: Vec<CaseReport>,
+}
+
+/// The campaign outcome takes the first observation that is not a pass.
+fn campaign_outcome(complete: bool, results: &[CaseReport]) -> Outcome {
+    if let Some(outcome) = results
+        .iter()
+        .flat_map(|case| case.observations.iter())
+        .map(|observation| observation.outcome)
+        .find(|outcome| *outcome != Outcome::Pass)
+    {
+        return outcome;
+    }
+    if complete {
+        Outcome::Pass
+    } else {
+        Outcome::Unverified
+    }
 }
 
 pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
@@ -2133,6 +2151,7 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
         completed_cases: 0,
         passed_cases: 0,
         failed_cases: 0,
+        outcome: Outcome::Unverified,
         failure_groups: BTreeMap::new(),
         failure_subgroups: BTreeMap::new(),
         failure_signatures: BTreeMap::new(),
@@ -2182,6 +2201,10 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
             if result.passed() { "pass" } else { "failure" }
         ));
         report.results.push(result);
+        report.outcome = campaign_outcome(
+            report.completed_cases == report.requested_cases as usize,
+            &report.results,
+        );
         write_json(&out.join("campaign.json"), &report)?;
     }
     crate::output::line(format_args!(
@@ -2252,6 +2275,13 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A campaign outcome takes the first observation that is not a pass.
+    #[test]
+    fn a_campaign_outcome_names_the_first_mismatch() {
+        assert_eq!(campaign_outcome(true, &[]), Outcome::Pass);
+        assert_eq!(campaign_outcome(false, &[]), Outcome::Unverified);
+    }
 
     /// The documented Python snippet indexes these four counts by name.
     #[test]

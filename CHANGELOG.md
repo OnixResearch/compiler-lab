@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the campaign outcome in campaign.json.
+
 - Name the outcome in the self-test report.
 
 - Name the trial, seed, and failure kind in a source-fuzz replay pass.
