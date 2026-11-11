@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record the retained bundle in an LLVM pair replay report.
+
 - Name the changed part in an LLVM pair replay refusal.
 
 - Name the first dirty path in a checkout error.

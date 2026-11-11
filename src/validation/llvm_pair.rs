@@ -116,6 +116,9 @@ struct Report {
     modules: Vec<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     replay: Option<Value>,
+    /// The retained bundle that this run replayed, when it replayed one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    replay_of: Option<std::path::PathBuf>,
     trust_boundary: &'static str,
 }
 
@@ -223,6 +226,7 @@ pub fn run(options: Options) -> Result<bool> {
         obligation: obligation(&request),
         reasons: reasons.clone(),
         replay: None,
+        replay_of: options.replay.clone(),
         modules: vec![
             json!({"side": "source", "path": request.source_module.path,
                    "blake3": hash_file(&source_path)?, "entry": request.source_module.entry}),
@@ -710,6 +714,33 @@ fn a_changed_binding_names_the_changed_part() {
         binding_difference_detail(false, false),
         "The retained binding differs from its recorded digest"
     );
+}
+
+/// A replayed report names its retained bundle.
+#[test]
+fn a_replayed_report_names_its_bundle() {
+    let report = Report {
+        schema: SCHEMA,
+        kind: KIND,
+        profile: PROFILE,
+        outcome: Outcome::Unverified,
+        detail: String::new(),
+        binding_sha256: String::new(),
+        obligation: String::new(),
+        reasons: Vec::new(),
+        modules: Vec::new(),
+        replay: None,
+        replay_of: Some(std::path::PathBuf::from("/tmp/retained")),
+        trust_boundary: "",
+    };
+    let value = serde_json::to_value(&report).unwrap();
+    assert_eq!(value["replay_of"], "/tmp/retained");
+    let fresh = Report {
+        replay_of: None,
+        ..report
+    };
+    let value = serde_json::to_value(&fresh).unwrap();
+    assert!(value.get("replay_of").is_none());
 }
 
 /// The request alone, so a replay can name what changed.

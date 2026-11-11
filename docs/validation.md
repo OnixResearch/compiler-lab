@@ -1004,6 +1004,7 @@ Any other domain reports `unsupported`, so descriptive metadata never narrows a 
 
 A written request retains `request.json` and both module copies under `source/` and `target/`.
 `--replay <RETAINED>` reads those copies and their binding. A changed module or request refuses before any check.
+A replayed report names its retained bundle in `replay_of`.
 The refusal names the part that changed: the request, the modules, or both.
 An older binding without part digests reports that the binding differs from its recorded digest.
 
