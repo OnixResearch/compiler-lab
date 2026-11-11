@@ -159,6 +159,7 @@ A directory is not a file.
 MIR emission and validation always use the rustc frontend.
 `--compare-executables` executes optimized and unoptimized binaries.
 A failed report carries `detail` when the compiler lacks the flag probe.
+The detail names the refused flags, such as `-Zvalidate-mir`.
 
 `--debug-toolchain` repeats checks with a linked debug-assertion compiler.
 It also needs a build record through `--debug-provenance`.

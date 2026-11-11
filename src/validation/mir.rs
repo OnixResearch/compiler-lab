@@ -242,6 +242,35 @@ struct Report<'a> {
     detail: Option<String>,
 }
 
+/// The flags that the selected compiler refused.
+fn unsupported_flags(configurations: &[Configuration]) -> Vec<String> {
+    let mut flags: Vec<String> = configurations
+        .iter()
+        .flat_map(|configuration| &configuration.capabilities)
+        .filter(|capability| capability.observation.outcome == Outcome::Unsupported)
+        .flat_map(|capability| capability.arguments.iter())
+        .filter(|argument| argument.starts_with("-Z"))
+        .cloned()
+        .collect();
+    flags.sort();
+    flags.dedup();
+    flags
+}
+
+/// The flag probe names the flag that the compiler refused.
+fn flag_probe_detail(flags: &[String], unsupported: usize) -> String {
+    let noun = if unsupported == 1 { "check" } else { "checks" };
+    if flags.is_empty() {
+        return format!(
+            "The selected compiler did not pass the flag probe for {unsupported} MIR {noun}"
+        );
+    }
+    format!(
+        "The selected compiler does not support {}, so {unsupported} MIR {noun} stay unsupported",
+        flags.join(" and ")
+    )
+}
+
 pub fn run(options: Options) -> Result<bool> {
     ensure!(
         options.debug_toolchain.is_some() == options.debug_provenance.is_some(),
@@ -316,9 +345,8 @@ pub fn run(options: Options) -> Result<bool> {
         .filter(|check| check.kind == CheckKind::Validate)
         .filter(|check| check.observation.outcome == Outcome::Unsupported)
         .count();
-    let detail = (!passed && unsupported > 0).then(|| {
-        format!("The selected compiler did not pass the flag probe for {unsupported} MIR checks")
-    });
+    let flags = unsupported_flags(&configurations);
+    let detail = (!passed && unsupported > 0).then(|| flag_probe_detail(&flags, unsupported));
     let report = Report {
         schema: 1,
         module: "mir",
@@ -1181,6 +1209,26 @@ mod tests {
         let observation =
             compiler_observation(process(ProcessStatus::StorageLimit, None, ""), false);
         assert_eq!(observation.outcome, Outcome::StorageLimit);
+    }
+
+    /// The flag probe detail names the refused flags.
+    #[test]
+    fn a_flag_probe_detail_names_the_refused_flags() {
+        assert_eq!(
+            flag_probe_detail(&["-Zvalidate-mir".to_owned()], 3),
+            "The selected compiler does not support -Zvalidate-mir, so 3 MIR checks stay unsupported"
+        );
+        assert_eq!(
+            flag_probe_detail(
+                &["-Zmir-opt-level=4".to_owned(), "-Zvalidate-mir".to_owned()],
+                3
+            ),
+            "The selected compiler does not support -Zmir-opt-level=4 and -Zvalidate-mir, so 3 MIR checks stay unsupported"
+        );
+        assert_eq!(
+            flag_probe_detail(&[], 1),
+            "The selected compiler did not pass the flag probe for 1 MIR check"
+        );
     }
 
     #[test]

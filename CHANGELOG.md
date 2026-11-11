@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the refused flags in a MIR flag-probe detail.
+
 - Refuse a malformed corpus manifest as an invalid input.
 
 - Refuse an absent corpus manifest as an invalid input.

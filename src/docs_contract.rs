@@ -5497,7 +5497,7 @@ mod tests {
             .as_str()
             .expect("The report names a detail");
         assert!(
-            detail.contains("flag probe"),
+            detail.contains("flag probe") || detail.contains("-Z"),
             "The detail names the flag probe: {detail}"
         );
     }
