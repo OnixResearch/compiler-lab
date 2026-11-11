@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep one period between the sentences of a joined hardware refusal.
+
 - Name a rejected hardware receipt claim that the request does not require.
 
 - Separate a claim outside the hardware contract from a claim that the request does not require.

@@ -863,7 +863,11 @@ pub(crate) fn partition_label(state: PartitionState) -> &'static str {
 
 /// A joined refusal reads as separate sentences.
 fn reasons_detail(reasons: &[String]) -> String {
-    reasons.join(". ")
+    reasons
+        .iter()
+        .map(|reason| reason.trim().trim_end_matches('.'))
+        .collect::<Vec<_>>()
+        .join(". ")
 }
 
 /// A counted claim list names its number, its noun, and its verb.
@@ -1441,6 +1445,19 @@ mod tests {
         assert!(
             detail.contains("The supplied evidence rejects bounded-checking"),
             "{detail}"
+        );
+    }
+
+    /// A joined refusal holds no doubled period.
+    #[test]
+    fn a_joined_refusal_keeps_one_period() {
+        let reasons = vec![
+            "The provider did not import this SVA assertion.".to_owned(),
+            "The assertion must import the property".to_owned(),
+        ];
+        assert_eq!(
+            reasons_detail(&reasons),
+            "The provider did not import this SVA assertion. The assertion must import the property"
         );
     }
 
