@@ -364,7 +364,15 @@ pub fn run(options: Options) -> Result<bool> {
         report.outcome = Outcome::from_error(&error);
         report.detail = Some(format!("{error:#}"));
     }
+    if report.outcome == Outcome::Pass {
+        report.detail = Some(pass_detail(report.cases.len()));
+    }
     session.finish(&report, report.outcome == Outcome::Pass)
+}
+
+/// The pass sentence names the acceptance cases.
+fn pass_detail(cases: usize) -> String {
+    format!("Every one of the {cases} repair acceptance cases passed within the finite model.")
 }
 
 fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Result<()> {
@@ -616,4 +624,18 @@ fn controls() -> Vec<(String, Trace, bool)> {
     rejected.events.push(Event::Rejected {});
     cases.push(("valid-early-rejection".into(), rejected, true));
     cases
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The pass sentence names the acceptance cases.
+    #[test]
+    fn a_repair_pass_names_its_cases() {
+        assert_eq!(
+            pass_detail(36),
+            "Every one of the 36 repair acceptance cases passed within the finite model."
+        );
+    }
 }

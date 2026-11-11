@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the acceptance cases in a repair-protocol pass.
+
 - Name the matrix outcome, and the child report names its own outcome.
 
 - Name the conformance outcome and the fixture runs that passed or failed.
