@@ -1265,6 +1265,7 @@ A refused comparability key names the digest that the baseline holds.
 A replay report and each executed bundle report name their outcome, their verdict, and their first cause, and the cause reads as one sentence.
 A campaign result names the same three fields.
 A guided trial names its outcome.
+A blocked LLVM translation lane names its cause, and a shared cause appears once.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

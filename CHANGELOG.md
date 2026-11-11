@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the cause of blocked LLVM translation lanes in the report.
+
 - Name the outcome on each guided trial.
 
 - Name the outcome, the verdict, and the cause on each campaign result.

@@ -284,13 +284,17 @@ pub fn run(options: Options) -> Result<bool> {
     } else {
         Outcome::Unverified
     };
-    session.finish(&json!({
+    let mut report = json!({
         "schema": 1, "outcome": outcome, "control_passed": passed,
         "scope": "All concrete u64 input pairs. Rust uses the declared ABI and helper-expansion trust boundary. This check does not prove preprocessing or machine code.",
         "lanes": lanes,
         "phase_two": {"outcome": "unavailable", "evidence": "phase-two-evidence.json",
             "reason": "Public Vellvm supplies Rocq execution definitions. The Lean gate still needs a checked semantics bridge and a captured-program refinement theorem."}
-    }), passed)
+    });
+    if let Some(detail) = lanes_detail(&lanes) {
+        report["detail"] = json!(detail);
+    }
+    session.finish(&report, passed)
 }
 
 fn identify(
@@ -697,9 +701,70 @@ fn first_stderr_line(stderr: &str) -> &str {
         .unwrap_or("no output")
 }
 
+/// The blocked lanes, joined, with a shared cause named once.
+fn lanes_detail(lanes: &[Lane]) -> Option<String> {
+    let blocked = lanes
+        .iter()
+        .filter(|lane| lane.verdict != Verdict::Correct && !lane.detail.trim().is_empty())
+        .collect::<Vec<_>>();
+    let first = blocked.first()?;
+    let shared = blocked
+        .iter()
+        .all(|lane| lane.detail.trim() == first.detail.trim());
+    if blocked.len() == 1 {
+        return Some(format!(
+            "The {} lane stops: {}",
+            first.lane,
+            crate::validation::sentence(first.detail.trim().to_owned())
+        ));
+    }
+    if shared {
+        let names = blocked
+            .iter()
+            .map(|lane| lane.lane.as_str())
+            .collect::<Vec<_>>();
+        return Some(format!(
+            "The {} lanes stop with one cause: {}",
+            crate::validation::tools::name_list(&names),
+            crate::validation::sentence(first.detail.trim().to_owned())
+        ));
+    }
+    Some(format!(
+        "The first blocked lane is {}: {}",
+        first.lane,
+        crate::validation::sentence(first.detail.trim().to_owned())
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A shared lane cause is named once, and each blocked lane joins with "and".
+    #[test]
+    fn blocked_lanes_name_their_cause_once() {
+        let mut rustc = Lane::new(7, "rustc", false);
+        rustc.verdict = Verdict::Unavailable;
+        rustc.detail = "The alive-tv binary is not on PATH".to_owned();
+        let mut c = Lane::new(7, "c", false);
+        c.verdict = Verdict::Unavailable;
+        c.detail = "The alive-tv binary is not on PATH".to_owned();
+        assert_eq!(
+            lanes_detail(&[rustc, c]).unwrap(),
+            "The rustc and c lanes stop with one cause: The alive-tv binary is not on PATH."
+        );
+        let mut other = Lane::new(7, "c", false);
+        other.verdict = Verdict::Timeout;
+        other.detail = "The alive-tv run timed out".to_owned();
+        let mut rustc = Lane::new(7, "rustc", false);
+        rustc.verdict = Verdict::Unavailable;
+        rustc.detail = "The alive-tv binary is not on PATH".to_owned();
+        assert_eq!(
+            lanes_detail(&[rustc, other]).unwrap(),
+            "The first blocked lane is rustc: The alive-tv binary is not on PATH."
+        );
+        assert_eq!(lanes_detail(&[]).is_none(), true);
+    }
 
     /// A refusal quotes the first stderr line, and silence says so.
     #[test]
