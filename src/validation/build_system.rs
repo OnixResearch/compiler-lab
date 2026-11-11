@@ -83,11 +83,21 @@ pub fn run(mut options: Options) -> Result<bool> {
         && adapters
             .iter()
             .all(|report| report.outcome == Outcome::Pass);
+    let outcome = if passed {
+        Outcome::Pass
+    } else {
+        result
+            .as_ref()
+            .err()
+            .map(reports::error_outcome)
+            .unwrap_or_else(|| adapter_outcome(&adapters))
+    };
+    let error = result.err().map(|error| format!("{error:#}"));
     session.finish(&serde_json::json!({
         "schema": 1, "kind": "build-system", "phase": options.phase,
-        "outcome": if passed { Outcome::Pass } else { result.as_ref().err().map(reports::error_outcome).unwrap_or_else(|| adapter_outcome(&adapters)) },
+        "outcome": outcome,
         "adapters": adapters,
-        "error": result.err().map(|error| format!("{error:#}")),
+        "detail": error,
         "reference": "Direct Cargo with the same compiler, source, lockfile, target, profile, and feature selection",
         "trust_boundary": "Native reports describe upstream observations. The lab checks products separately. These checks do not prove compiler correctness, global reproducibility, or sandbox completeness.",
         "acquisition": "Prefetch permits downloads. Validation forbids downloads and remote substitution. Prefetch success is not a validation verdict.",

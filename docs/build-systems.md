@@ -47,7 +47,7 @@ nix develop --command ./target/debug/compiler-lab validate build-system \
 Select one adapter or a comma-separated list.
 Selections must be unique.
 `--phase` defaults to `validate`.
-`--setup` defaults to `.tools/build-system/setup.json`.
+`--setup` defaults to `.tools/build-system/setup.json`. An absent setup refuses as `unavailable`, and the report names the path and the setup script.
 `--source` defaults to `.`, the current directory.
 `--profile` accepts `dev` or `release` and defaults to `release`.
 

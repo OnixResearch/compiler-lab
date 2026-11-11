@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record the build-system error under `detail`, where every reader looks.
+
 - Name the executable in a refused LLDB inspection.
 
 - Name the dated detector toolchain and the unsupported host in memory refusals.
