@@ -184,10 +184,13 @@ fn counterexample_summary(path: &Path, retained: &str) -> String {
 
 /// The refusal names the property, its outcome, the checked bound, and the counterexample.
 fn property_reason(id: &str, outcome: &str, depth: u64, retained: Option<&str>) -> String {
-    format!(
-        "The safety property {id} reports {outcome} within the checked bound of {depth} cycles, at {}",
-        retained.unwrap_or("no counterexample")
-    )
+    let at = match retained {
+        Some(retained) => retained.to_owned(),
+        None => "no counterexample".to_owned(),
+    };
+    super::sentence(format!(
+        "The safety property {id} reports {outcome} within the checked bound of {depth} cycles, at {at}"
+    ))
 }
 
 /// A defect is a fail. An unreached cover or a shallow bound is unverified.
@@ -215,7 +218,29 @@ fn a_shallow_bound_stays_unverified() {
 }
 
 fn reasons_detail(reasons: &[String]) -> String {
-    reasons.join(". ")
+    let joined = reasons
+        .iter()
+        .map(|reason| reason.trim().trim_end_matches('.'))
+        .collect::<Vec<_>>()
+        .join(". ");
+    if joined.is_empty() {
+        joined
+    } else {
+        format!("{joined}.")
+    }
+}
+
+/// A joined protocol refusal keeps one period between reasons and at the end.
+#[test]
+fn a_joined_protocol_refusal_keeps_one_period() {
+    let reasons = vec![
+        "The safety property a reports rejected.".to_owned(),
+        "The required cover b reports unreached".to_owned(),
+    ];
+    assert_eq!(
+        reasons_detail(&reasons),
+        "The safety property a reports rejected. The required cover b reports unreached."
+    );
 }
 
 /// A shallow check names the depth it reached and the bound the contract declares.
@@ -1377,7 +1402,7 @@ mod tests {
         assert_eq!(
             reasons_detail(&reasons),
             "The required cover a reports unreached within the checked bound of 2 cycles. \
-             The required cover b reports unreached within the checked bound of 2 cycles"
+             The required cover b reports unreached within the checked bound of 2 cycles."
         );
         assert_eq!(
             holds_detail(1),
@@ -1400,7 +1425,7 @@ mod tests {
         );
         assert_eq!(
             reason,
-            "The safety property stable-data-during-stall reports rejected within the checked bound of 8 cycles, at /tmp/out/counterexamples/stable-data-during-stall.json with sha256 abc"
+            "The safety property stable-data-during-stall reports rejected within the checked bound of 8 cycles, at /tmp/out/counterexamples/stable-data-during-stall.json with sha256 abc."
         );
         assert_eq!(
             counterexample_summary(
@@ -1415,7 +1440,7 @@ mod tests {
         );
         assert_eq!(
             property_reason("reset-flush", "unproved", 8, None),
-            "The safety property reset-flush reports unproved within the checked bound of 8 cycles, at no counterexample"
+            "The safety property reset-flush reports unproved within the checked bound of 8 cycles, at no counterexample."
         );
     }
 

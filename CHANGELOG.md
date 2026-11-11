@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep one period in a joined protocol refusal.
+
 - Route an RTL synthesis observation detail through the sentence helper.
 
 - Route an RTL equivalence observation detail through the sentence helper.
