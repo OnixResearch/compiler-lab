@@ -94,6 +94,25 @@ fn request_for(case: &Case, digest: &str, budget: u32) -> Result<Request> {
     })
 }
 
+/// A count of one location reads in the singular.
+fn coverage_detail(targets: usize, unresolved: usize, evaluations: u32) -> String {
+    if unresolved == 0 {
+        let noun = if targets == 1 {
+            "location"
+        } else {
+            "locations"
+        };
+        format!("The retained suite executed all {targets} program {noun}")
+    } else {
+        let (noun, verb) = if unresolved == 1 {
+            ("location", "stays")
+        } else {
+            ("locations", "stay")
+        };
+        format!("{unresolved} program {noun} {verb} unresolved after {evaluations} evaluations")
+    }
+}
+
 fn report_for(
     session: &mut Session,
     request: &Request,
@@ -102,18 +121,7 @@ fn report_for(
 ) -> Result<bool> {
     let unresolved = search.unresolved.clone();
     let outcome = Outcome::Pass;
-    let detail = if unresolved.is_empty() {
-        format!(
-            "The retained suite executed all {} program locations",
-            search.targets.len()
-        )
-    } else {
-        format!(
-            "{} program locations stay unresolved after {} evaluations",
-            unresolved.len(),
-            search.evaluations
-        )
-    };
+    let detail = coverage_detail(search.targets.len(), unresolved.len(), search.evaluations);
     let report = Report {
         schema: SCHEMA,
         profile: semantic_trace::PROFILE,
@@ -226,6 +234,27 @@ mod tests {
                 },
             ],
         }
+    }
+
+    /// A count of one location reads in the singular.
+    #[test]
+    fn a_coverage_count_matches_its_noun() {
+        assert_eq!(
+            coverage_detail(1, 0, 198),
+            "The retained suite executed all 1 program location"
+        );
+        assert_eq!(
+            coverage_detail(4, 0, 198),
+            "The retained suite executed all 4 program locations"
+        );
+        assert_eq!(
+            coverage_detail(4, 1, 198),
+            "1 program location stays unresolved after 198 evaluations"
+        );
+        assert_eq!(
+            coverage_detail(4, 3, 198),
+            "3 program locations stay unresolved after 198 evaluations"
+        );
     }
 
     #[test]

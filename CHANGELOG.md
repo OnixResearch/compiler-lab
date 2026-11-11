@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Say one program location in the semantic coverage detail.
+
 - Let a port after a comma inherit the range before it.
 
 - Count a port range width in either order.
