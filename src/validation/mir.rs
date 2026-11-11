@@ -346,7 +346,13 @@ pub fn run(options: Options) -> Result<bool> {
         .filter(|check| check.observation.outcome == Outcome::Unsupported)
         .count();
     let flags = unsupported_flags(&configurations);
-    let detail = (!passed && unsupported > 0).then(|| flag_probe_detail(&flags, unsupported));
+    let detail = if !passed && unsupported > 0 {
+        Some(flag_probe_detail(&flags, unsupported))
+    } else if !passed {
+        first_blocked_cause(&preparation, &configurations)
+    } else {
+        None
+    };
     let report = Report {
         schema: 1,
         module: "mir",
@@ -360,6 +366,23 @@ pub fn run(options: Options) -> Result<bool> {
         detail,
     };
     session.finish(&report, passed)
+}
+
+/// The first cause that a blocked run recorded.
+fn first_blocked_cause(
+    preparation: &Observation,
+    configurations: &[Configuration],
+) -> Option<String> {
+    std::iter::once(preparation)
+        .chain(configurations.iter().map(|item| &item.resolution))
+        .chain(
+            configurations
+                .iter()
+                .flat_map(|item| item.capabilities.iter())
+                .map(|item| &item.observation),
+        )
+        .find(|item| item.outcome != Outcome::Pass && !item.detail.is_empty())
+        .map(|item| item.detail.clone())
 }
 
 fn prepare_sources(session: &mut Session, options: &Options) -> Result<Vec<Source>> {
@@ -628,18 +651,22 @@ fn requested_flags(options: &Options, kind: CheckKind) -> Vec<String> {
 
 fn record_blocked_checks(configuration: &mut Configuration, options: &Options, sources: &[Source]) {
     let outcome = configuration.resolution.outcome;
+    let cause = format!(
+        "The compiler prerequisite did not pass: {}",
+        configuration.resolution.detail
+    );
     for kind in KINDS {
         configuration.capabilities.push(Capability {
             kind,
             arguments: requested_flags(options, kind),
-            observation: Observation::absent(outcome, "The compiler prerequisite did not pass"),
+            observation: Observation::absent(outcome, &cause),
         });
         for source in sources {
             configuration.mir_checks.push(MirCheck {
                 source: source.name.clone(),
                 kind,
                 arguments: requested_flags(options, kind),
-                observation: Observation::absent(outcome, "The compiler prerequisite did not pass"),
+                observation: Observation::absent(outcome, &cause),
                 mir: None,
                 dumps: Vec::new(),
             });
@@ -650,7 +677,7 @@ fn record_blocked_checks(configuration: &mut Configuration, options: &Options, s
             configuration.semantic_checks.push(SemanticCheck {
                 source: source.name.clone(),
                 outcome,
-                detail: "The compiler prerequisite did not pass".into(),
+                detail: cause.clone(),
                 executions: Vec::new(),
             });
         }

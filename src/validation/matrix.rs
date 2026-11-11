@@ -153,7 +153,14 @@ pub fn run(options: Options) -> Result<bool> {
     }
     let passed = records.iter().all(|record| record.passed);
     let failing = failing_checks(&records);
-    let detail = (!passed && !failing.is_empty()).then(|| failed_checks_detail(&failing));
+    let detail = (!passed && !failing.is_empty()).then(|| {
+        let mut detail = failed_checks_detail(&failing);
+        if let Some(cause) = first_child_cause(&session.root, &records) {
+            detail.push_str(". The check says: ");
+            detail.push_str(&cause);
+        }
+        detail
+    });
     session.finish(
         &serde_json::json!({
             "schema": 1,
@@ -166,6 +173,30 @@ pub fn run(options: Options) -> Result<bool> {
         }),
         passed,
     )
+}
+
+/// The first failing check that names its own cause.
+fn first_child_cause(root: &Path, records: &[BackendRecord]) -> Option<String> {
+    records
+        .iter()
+        .flat_map(|record| record.checks.iter())
+        .filter(|check| !check.passed)
+        .find_map(|check| {
+            let path = root.join(&check.report).join("report.json");
+            let bytes = fs::read(&path).ok()?;
+            let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+            ["detail", "error"]
+                .into_iter()
+                .filter_map(|key| value.get(key))
+                .find_map(|item| match item {
+                    serde_json::Value::String(text) if !text.is_empty() => Some(text.clone()),
+                    serde_json::Value::Array(items) => items
+                        .first()
+                        .and_then(|first| first.as_str())
+                        .map(str::to_owned),
+                    _ => None,
+                })
+        })
 }
 
 /// The checks that did not pass, as "backend/check" names.
@@ -211,6 +242,36 @@ fn a_failed_matrix_detail_matches_its_count() {
         ]),
         "These checks did not pass: rustc/mir (fail), cg-clif/mir (unavailable)"
     );
+}
+
+/// A child cause reaches the matrix detail, and a missing report keeps none.
+#[test]
+fn a_child_cause_reaches_the_matrix_detail() {
+    let root = std::env::temp_dir().join(format!("matrix-cause-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("cg-clif/mir")).unwrap();
+    std::fs::write(
+        root.join("cg-clif/mir/report.json"),
+        r#"{"detail":"unavailable tool cg-clif: the backend directory is absent"}"#,
+    )
+    .unwrap();
+    let records = vec![BackendRecord {
+        backend: Backend::CgClif,
+        passed: false,
+        checks: vec![CheckRecord {
+            name: "mir",
+            outcome: Outcome::Unavailable,
+            passed: false,
+            elapsed_ms: 1,
+            report: PathBuf::from("cg-clif/mir"),
+            error: None,
+        }],
+    }];
+    assert_eq!(
+        first_child_cause(&root, &records).as_deref(),
+        Some("unavailable tool cg-clif: the backend directory is absent")
+    );
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 fn selected_backends(requested: &[Backend]) -> Result<Vec<Backend>> {
