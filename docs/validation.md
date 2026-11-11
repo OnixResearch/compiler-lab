@@ -1182,6 +1182,7 @@ A matrix detail names its first failing check.
 A closed output pipe is not a run failure, and the verdict lines stay quiet.
 Every verdict line of coverage, guided, benchmark, reduce, lab, self-test, and build-system corpus uses that rule.
 A diagnostic line on stderr follows the same rule.
+A build-system refusal names the setup path, tool, or source that failed.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

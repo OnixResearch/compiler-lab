@@ -107,6 +107,25 @@ pub fn run(mut options: Options) -> Result<bool> {
     }), passed)
 }
 
+/// A setup path must be absolute, and the refusal names it.
+fn require_absolute(label: &str, path: &Path) -> Result<()> {
+    ensure!(
+        path.is_absolute(),
+        "The setup {label} path is not absolute at {}",
+        path.display()
+    );
+    Ok(())
+}
+
+/// The first non-empty stderr line, so a refusal can quote it.
+fn first_stderr_line(stderr: &str) -> &str {
+    stderr
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("no output")
+}
+
 /// The first adapter that did not pass, with its cause.
 fn adapter_cause(adapters: &[AdapterReport]) -> Option<String> {
     adapters
@@ -139,10 +158,13 @@ fn campaign(
     let setup: Setup =
         serde_json::from_slice(&bytes).context("Read build-system setup schema 1")?;
     ensure!(setup.schema == 1, "Unsupported build-system setup schema");
-    ensure!(
-        setup.root.is_absolute() && setup.toolchain.is_absolute() && setup.cargo_home.is_absolute(),
-        "Setup paths must be absolute"
-    );
+    for (label, path) in [
+        ("root", &setup.root),
+        ("toolchain", &setup.toolchain),
+        ("cargo_home", &setup.cargo_home),
+    ] {
+        require_absolute(label, path)?;
+    }
     session.write("setup.json", &setup)?;
     let rustc = setup.toolchain.join("bin/rustc");
     let cargo = setup.toolchain.join("bin/cargo");
@@ -153,7 +175,9 @@ fn campaign(
         let process = session.run(label, Command::new(tool).args(arguments))?;
         ensure!(
             process_passed(&process),
-            "The declared compiler tool is unavailable"
+            "The declared tool {label} at {} did not answer: {}",
+            tool.display(),
+            first_stderr_line(&process.stderr)
         );
         if label == "compiler-under-test" {
             ensure!(
@@ -176,7 +200,12 @@ fn campaign(
             &serde_json::json!({"path": tool, "blake3": hash_file(tool)?, "version": process}),
         )?;
     }
-    let source = fs::canonicalize(&options.source)?;
+    let source = fs::canonicalize(&options.source).with_context(|| {
+        format!(
+            "The build-system source is absent at {}",
+            options.source.display()
+        )
+    })?;
     let lab = session.root.join("snapshots/compiler-lab");
     let setup_root = setup.root.canonicalize().with_context(|| {
         format!(
@@ -189,10 +218,13 @@ fn campaign(
         &lab,
         &[session.root.as_path(), setup_root.as_path()],
     )?;
-    ensure!(
-        lab.join("Cargo.lock").is_file() && lab.join("nix/package.nix").is_file(),
-        "The source must be the compiler-lab workspace"
-    );
+    for needed in ["Cargo.lock", "nix/package.nix"] {
+        ensure!(
+            lab.join(needed).is_file(),
+            "The source at {} is not the compiler-lab workspace, which needs {needed}",
+            options.source.display()
+        );
+    }
     corpus::preserve_identity(session, &lab, "compiler-lab")?;
     let revisions = corpus::revisions();
     let mut snapshots = BTreeMap::new();
@@ -784,6 +816,29 @@ fn adapter_outcome(adapters: &[AdapterReport]) -> Outcome {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    /// A relative setup path is refused with its name and value.
+    #[test]
+    fn a_relative_setup_path_names_itself() {
+        let error = require_absolute("toolchain", Path::new("relative/toolchain")).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "The setup toolchain path is not absolute at relative/toolchain"
+        );
+        assert!(require_absolute("toolchain", Path::new("/opt/toolchain")).is_ok());
+    }
+
+    /// A refusal quotes the first stderr line, and silence says so.
+    #[test]
+    fn a_refusal_quotes_the_first_stderr_line() {
+        assert_eq!(
+            first_stderr_line("\n  error: the tool refused\nnote: later\n"),
+            "error: the tool refused"
+        );
+        assert_eq!(first_stderr_line(""), "no output");
+    }
+
     use super::*;
 
     /// The first adapter that did not pass supplies the top-level cause.
