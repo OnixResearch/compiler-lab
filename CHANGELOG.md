@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse a repeated shared parameter name.
+
 - Reuse the recorded parameters when a run replays.
 
 - Send a shared RTL parameter to Icarus and Yosys in the equivalence lane.

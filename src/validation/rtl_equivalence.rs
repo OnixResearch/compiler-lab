@@ -276,8 +276,21 @@ fn unproven_cells(stderr: &str) -> bool {
     stderr.contains("unproven $equiv cells in 'equiv_status -assert'")
 }
 
+/// A shared parameter name occurs once.
+pub(super) fn repeated_parameter(parameters: &[String]) -> Option<String> {
+    let mut names = std::collections::BTreeSet::new();
+    for parameter in parameters {
+        if let Some((name, _)) = parameter.split_once('=')
+            && !names.insert(name.trim())
+        {
+            return Some(name.trim().to_owned());
+        }
+    }
+    None
+}
+
 /// A shared parameter carries one nonempty name and value.
-fn parameter_problems(parameters: &[String]) -> Vec<String> {
+pub(super) fn parameter_problems(parameters: &[String]) -> Vec<String> {
     parameters
         .iter()
         .filter(|parameter| match parameter.split_once('=') {
@@ -535,6 +548,9 @@ pub fn run(options: Options) -> Result<bool> {
             parameter_problems(&options.parameter).is_empty(),
             "Every shared parameter needs a NAME=VALUE form"
         );
+        if let Some(name) = repeated_parameter(&options.parameter) {
+            anyhow::bail!("A shared parameter name repeats: {name}");
+        }
         let request = Request {
             schema: SCHEMA,
             contract: options.contract.clone(),
@@ -761,6 +777,25 @@ mod tests {
         assert_eq!(
             replayed["contract"]["parameters"],
             serde_json::json!(["MASK=0"])
+        );
+    }
+
+    /// A repeated parameter name refuses before any tool runs.
+    #[test]
+    fn a_repeated_parameter_name_refuses() {
+        assert_eq!(repeated_parameter(&[]), None);
+        assert_eq!(repeated_parameter(&["MASK=63".to_owned()]), None);
+        assert_eq!(
+            repeated_parameter(&["MASK=63".to_owned(), "MASK=0".to_owned()]),
+            Some("MASK".to_owned())
+        );
+        assert_eq!(
+            repeated_parameter(&["MASK=63".to_owned(), " MASK=0".to_owned()]),
+            Some("MASK".to_owned())
+        );
+        assert_eq!(
+            repeated_parameter(&["MASK=63".to_owned(), "WIDTH=8".to_owned()]),
+            None
         );
     }
 

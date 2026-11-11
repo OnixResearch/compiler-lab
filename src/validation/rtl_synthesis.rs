@@ -7,8 +7,8 @@
 //! and power stay unsupported because this profile pins no part or cell library.
 
 use super::rtl_equivalence::{
-    declares_module, inputs, interface_reasons, repeated_candidate, same_closure, signed_scale,
-    testbench,
+    declares_module, inputs, interface_reasons, parameter_problems, repeated_candidate,
+    repeated_parameter, same_closure, signed_scale, testbench,
 };
 use super::rtl_source::{
     BundleFile, binding as digest_binding, retained_files, source_copy, verify_retained,
@@ -548,6 +548,13 @@ pub fn run(options: Options) -> Result<bool> {
                 index,
                 files,
             )?);
+        }
+        ensure!(
+            parameter_problems(&options.parameter).is_empty(),
+            "Every shared parameter needs a NAME=VALUE form"
+        );
+        if let Some(name) = repeated_parameter(&options.parameter) {
+            anyhow::bail!("A shared parameter name repeats: {name}");
         }
         let request = Request {
             schema: SCHEMA,
