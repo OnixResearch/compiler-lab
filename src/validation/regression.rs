@@ -1095,7 +1095,8 @@ pub fn run(options: Options) -> Result<bool> {
                 "The regression bundle holds no failure.json, trial.json, or case.json at {}",
                 bundle.display()
             );
-            let case: Case = serde_json::from_slice(&fs::read(&case_path)?)?;
+            let case: Case = serde_json::from_slice(&fs::read(&case_path)?)
+                .with_context(|| format!("Decode the case program at {}", case_path.display()))?;
             case.validate()?;
             let config = read_json(&bundle.join("config.json"))?;
             let saved = read_json(&bundle.join("report.json"))?;

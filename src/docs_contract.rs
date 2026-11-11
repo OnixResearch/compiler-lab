@@ -4245,6 +4245,30 @@ mod tests {
         );
     }
 
+    /// A malformed case record names its path.
+    #[test]
+    fn a_malformed_regression_case_names_its_path() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let bundle = work.path().join("case-bundle");
+        std::fs::create_dir(&bundle).expect("The bundle directory forms");
+        std::fs::write(bundle.join("case.json"), b"x").expect("The record writes");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "regression", "--bundle"])
+            .arg(&bundle)
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The check starts");
+        assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("Decode the case program at") && stderr.contains("case.json"),
+            "The refusal names the record: {stderr}"
+        );
+    }
+
     /// A bundle record that does not decode reports a harness error.
     #[test]
     fn a_bundle_record_that_does_not_decode_reports_a_harness_error() {

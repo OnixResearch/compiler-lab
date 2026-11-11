@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the case record in a regression decode refusal.
+
 - Label an undecodable regression record a harness error and name it in `detail`.
 
 - Name the bundle in a regression refusal that finds no record.
