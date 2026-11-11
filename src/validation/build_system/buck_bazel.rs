@@ -207,7 +207,7 @@ fn failed(output: &ProcessOutput, phase: &str, native_report: Value) -> BuildRes
         tests_passed: false,
         native_report,
         reuse: json!({"granularity": "unverified", "phase": phase}),
-        detail: format!("{phase}: {:?}", output.status),
+        detail: format!("{phase}: {}", output.status.label()),
     }
 }
 

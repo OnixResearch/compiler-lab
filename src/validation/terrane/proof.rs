@@ -390,7 +390,10 @@ fn run_stage(
         process.status,
         ProcessStatus::Timeout | ProcessStatus::StorageLimit
     ) {
-        stage.detail = format!("The {phase} command did not complete: {:?}", process.status);
+        stage.detail = format!(
+            "The {phase} command did not complete: {}",
+            process.status.label()
+        );
         return Ok(stage);
     }
     let bytes = super::read_bounded(&path, 16 * 1024 * 1024)?;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the process status on a proof stage and on a Buck or Bazel command.
+
 - Name the exit state of a refused native candidate command.
 
 - Give the teacher corpus a detail and the shared outcome names.
