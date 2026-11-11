@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Print the self-test outcome name, and keep a self-test detail.
+
 - End four more lane details with a full stop.
 
 - Join the absent tool names with "and" and end the Kani detail with a stop.

@@ -1247,6 +1247,7 @@ A declared control detail ends with a full stop.
 A benchmark, lifecycle, or corpus pass detail ends with a full stop.
 A Kani and tool inventory detail ends with a full stop, and the absent tool names join with "and".
 A dataset, native candidate, frontier, and netlist mismatch detail ends with a full stop.
+The self-test line prints its outcome name and the report keeps a detail.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

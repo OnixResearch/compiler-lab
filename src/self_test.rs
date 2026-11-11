@@ -124,7 +124,33 @@ struct Report<'a> {
     note: String,
     complete: bool,
     storage_limits: StorageLimits,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
     results: &'a [Observation],
+}
+
+/// The first backend that did not pass, so a refusal names its cause.
+fn first_cause(results: &[Observation]) -> Option<String> {
+    results
+        .iter()
+        .find(|result| result.outcome != Outcome::Pass)
+        .map(|result| {
+            format!(
+                "{} O{}: {}.",
+                result.backend.name(),
+                result.opt_level,
+                result.outcome.name()
+            )
+        })
+}
+
+/// A self-test pass names its backend count.
+fn pass_detail(count: usize) -> String {
+    if count == 1 {
+        "One backend self-test passed.".to_owned()
+    } else {
+        format!("Every one of the {count} backend self-tests passed.")
+    }
 }
 
 fn requests(daemons: &[RustBackend], codegen_backends: &[RustBackend]) -> Vec<Request> {
@@ -477,6 +503,7 @@ fn save_report(
         },
         complete,
         storage_limits,
+        detail: first_cause(results).or_else(|| passed.then(|| pass_detail(results.len()))),
         results,
     };
     let path = out.join("report.json");
@@ -490,10 +517,7 @@ fn save_report(
                 result.outcome.name()
             ));
         }
-        crate::output::line(format_args!(
-            "Self-test: {}",
-            if report.passed { "pass" } else { "fail" }
-        ));
+        crate::output::line(format_args!("Self-test: {}", report.outcome.name()));
         crate::output::line(format_args!("Report: {}", path.display()));
     }
     Ok(report.passed)
@@ -709,6 +733,15 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings<'_>) -> Result<bool> 
         save_report(&out, &mut results, storage_limits, false)?;
     }
     save_report(&out, &mut results, storage_limits, true)
+}
+
+#[test]
+fn a_self_test_pass_names_its_backend_count() {
+    assert_eq!(pass_detail(1), "One backend self-test passed.");
+    assert_eq!(
+        pass_detail(3),
+        "Every one of the 3 backend self-tests passed."
+    );
 }
 
 #[cfg(test)]
