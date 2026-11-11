@@ -1238,6 +1238,7 @@ A replay line names its first outcome that is not a pass.
 A passing native candidate names the comparison count that agreed.
 A repeated RTL or harness input names its path rather than judging a broken closure.
 A shallow protocol bound stays unverified, and only a rejected safety property fails.
+A refused build-system command names its status and its exit state.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

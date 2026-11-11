@@ -647,10 +647,10 @@ fn execute_harness(
             outcome: ResultKind::ToolError,
             checks: 0,
             failed_checks: vec![],
-            detail: format!(
-                "The verifier exited with {:?}: {}",
-                process.exit_code, process.stderr
-            ),
+            detail: match process.exit_code {
+                Some(code) => format!("The verifier exited with {code}: {}", process.stderr.trim()),
+                None => format!("The verifier ended by a signal: {}", process.stderr.trim()),
+            },
         },
         _ => {
             let evidence = (|| -> Result<Parsed> {

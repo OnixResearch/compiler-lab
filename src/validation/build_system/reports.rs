@@ -20,16 +20,50 @@ impl std::fmt::Display for ProcessFailure {
 
 impl std::error::Error for ProcessFailure {}
 
+/// A refused command names its status, its exit state, and any captured message.
+fn command_failure_detail(label: &str, output: &crate::process::ProcessOutput) -> String {
+    let exit = match output.exit_code {
+        Some(code) => format!("exit code {code}"),
+        None => "no exit code".to_owned(),
+    };
+    let message = output.stderr.trim();
+    if message.is_empty() {
+        format!(
+            "{label}: {}, {exit}, and it captured no message",
+            output.status.label()
+        )
+    } else {
+        format!("{label}: {}, {exit}: {message}", output.status.label())
+    }
+}
+
+/// A refused command shows the status name, and an absent exit code reads in words.
+#[test]
+fn a_command_failure_names_its_exit_state() {
+    let output = |exit_code: Option<i32>, stderr: &str| crate::process::ProcessOutput {
+        status: crate::process::ProcessStatus::Failure,
+        exit_code,
+        stdout: String::new(),
+        stderr: stderr.to_owned(),
+        elapsed_ms: 0,
+    };
+    assert_eq!(
+        command_failure_detail("validate", &output(None, "\n")),
+        "validate: failure, no exit code, and it captured no message"
+    );
+    assert_eq!(
+        command_failure_detail("validate", &output(Some(1), "error: absent\n")),
+        "validate: failure, exit code 1: error: absent"
+    );
+}
+
 pub fn check_process(output: &crate::process::ProcessOutput, label: &str) -> Result<()> {
     if process_passed(output) {
         return Ok(());
     }
     Err(ProcessFailure {
         outcome: super::super::Outcome::from_process(output),
-        detail: format!(
-            "{label}: {:?}, exit {:?}: {}",
-            output.status, output.exit_code, output.stderr
-        ),
+        detail: command_failure_detail(label, output),
     }
     .into())
 }
