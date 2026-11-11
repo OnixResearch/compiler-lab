@@ -866,6 +866,25 @@ fn reasons_detail(reasons: &[String]) -> String {
     reasons.join(". ")
 }
 
+/// A counted claim list names its number, its noun, and its verb.
+fn claim_count_detail(claims: &[&str], singular: &str, plural: &str) -> String {
+    if claims.len() == 1 {
+        format!("1 claim {singular}: {}.", claims[0])
+    } else {
+        format!("{} claims {plural}: {}.", claims.len(), claims.join(", "))
+    }
+}
+
+/// A contract claim that this request does not require reads so.
+fn unrequired_detail(claims: &[&str]) -> String {
+    let names = claims.join(", ");
+    if claims.len() == 1 {
+        format!("The contract declares {names}, and this request does not require it.")
+    } else {
+        format!("The contract declares {names}, and this request does not require them.")
+    }
+}
+
 /// A counted claim names its absence or its repeat.
 fn missing_claim_detail(claim: &str, count: usize) -> String {
     if count == 0 {
@@ -1095,18 +1114,33 @@ fn decide(
     } else {
         "rejected"
     };
-    let unused: Vec<&str> = receipt
+    let declared: std::collections::BTreeSet<&str> = policy
+        .required_claims
+        .iter()
+        .map(|claim| claim.label())
+        .collect();
+    let labels: std::collections::BTreeSet<&str> = receipt
         .evidence
         .iter()
         .map(|entry| entry.claim.label())
-        .filter(|label| !required.iter().any(|claim| claim.label() == *label))
-        .collect::<std::collections::BTreeSet<_>>()
-        .into_iter()
+        .collect();
+    let wanted: std::collections::BTreeSet<&str> =
+        required.iter().map(|claim| claim.label()).collect();
+    let unused: Vec<&str> = labels
+        .iter()
+        .filter(|label| !declared.contains(*label))
+        .copied()
+        .collect();
+    let unrequired: Vec<&str> = labels
+        .iter()
+        .filter(|label| declared.contains(*label) && !wanted.contains(*label))
+        .copied()
         .collect();
     let admission = json!({
         "state": state,
         "required_claims": required_json,
         "unused_claims": unused,
+        "unrequired_claims": unrequired,
         "reasons": reasons,
     });
     let freshness = json!({
@@ -1118,13 +1152,26 @@ fn decide(
     });
     let detail = if !reasons.is_empty() {
         reasons_detail(&reasons)
-    } else if unused.is_empty() {
+    } else if unused.is_empty() && unrequired.is_empty() {
         "The supplied receipt satisfies every required claim and binding.".to_owned()
+    } else if unused.is_empty() {
+        format!(
+            "The supplied receipt satisfies every required claim and binding. {}",
+            unrequired_detail(&unrequired)
+        )
     } else {
         format!(
-            "The supplied receipt satisfies every required claim and binding. {} claim or claims fall outside the contract: {}.",
-            unused.len(),
-            unused.join(", ")
+            "The supplied receipt satisfies every required claim and binding. {}{}",
+            claim_count_detail(
+                &unused,
+                "falls outside the contract",
+                "fall outside the contract"
+            ),
+            if unrequired.is_empty() {
+                String::new()
+            } else {
+                format!(" {}", unrequired_detail(&unrequired))
+            }
         )
     };
     (
@@ -1338,11 +1385,36 @@ mod tests {
             serde_json::json!(["kernel-checked-proof"])
         );
         assert!(
-            detail.contains("claim or claims fall outside the contract: kernel-checked-proof"),
+            detail.contains("falls outside the contract: kernel-checked-proof"),
             "The detail names the unused claim: {detail}"
         );
+        assert_eq!(admission["unrequired_claims"], serde_json::json!([]));
         let labels: Vec<&str> = claims.iter().map(|claim| claim.claim.label()).collect();
         assert_eq!(labels, ["simulation-agreement", "bounded-checking"]);
+    }
+
+    /// A narrowed requirement names the contract claim it skips.
+    #[test]
+    fn a_narrowed_requirement_names_the_claim_it_skips() {
+        let receipt = receipt("combinational.receipt.json");
+        let manifest = manifest("combinational.manifest.json");
+        let binding = manifest_binding("combinational.manifest.json");
+        let mut narrowed = options("combinational.manifest.json");
+        narrowed.require = vec![ClaimId::SimulationAgreement];
+        let (outcome, _, admission, _, _, _, detail) =
+            decide(&manifest, Some(&receipt), &narrowed, &binding);
+        assert_eq!(outcome, Outcome::Pass);
+        assert_eq!(admission["unused_claims"], serde_json::json!([]));
+        assert_eq!(
+            admission["unrequired_claims"],
+            serde_json::json!(["bounded-checking"])
+        );
+        assert!(
+            detail.contains(
+                "The contract declares bounded-checking, and this request does not require it."
+            ),
+            "{detail}"
+        );
     }
 
     /// Every hardware fixture appears in the inventory with one decision.

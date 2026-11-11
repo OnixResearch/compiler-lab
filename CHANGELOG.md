@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Separate a claim outside the hardware contract from a claim that the request does not require.
+
 - Refuse a repeated conformance fixture name.
 
 - Trim a padded tool program name in both RTL lanes.
