@@ -469,6 +469,7 @@ The candidate registers keep an arbitrary initial value, and the reset asserts a
 
 A pinned Yosys SAT engine checks each safety property and each cover at the requested bound.
 The requested bound cannot exceed the declared bound.
+A failed admission joins its reasons as separate sentences.
 A shallow pass reports its checked bound, and it never implies the declared bound.
 A bounded success stays bounded, and an unbounded or induction requirement reports `unsupported`.
 A progress property stays `unproved` and states its fairness assumption.

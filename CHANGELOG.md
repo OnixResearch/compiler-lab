@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Join protocol refusal reasons as separate sentences.
+
 - Keep the child lane's outcome in a matrix record, and label each failing check.
 
 - Name the failing checks in a failed matrix report.

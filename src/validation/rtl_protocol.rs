@@ -170,6 +170,19 @@ struct Request {
     harness: Vec<BundleFile>,
 }
 
+/// A joined refusal reads as separate sentences.
+fn reasons_detail(reasons: &[String]) -> String {
+    reasons.join(". ")
+}
+
+/// The bound sentence agrees with its count.
+fn holds_detail(depth: u64) -> String {
+    let cycles = if depth == 1 { "cycle" } else { "cycles" };
+    format!(
+        "Every safety property and required cover hold through the checked bound of {depth} {cycles}."
+    )
+}
+
 fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> {
     ensure!(
         path.is_file(),
@@ -850,12 +863,9 @@ pub fn run(options: Options) -> Result<bool> {
         }),
         trust_boundary: TRUST,
         detail: if reasons.is_empty() {
-            format!(
-                "Every safety property and required cover holds through the checked bound of {} cycles.",
-                request.depth
-            )
+            holds_detail(request.depth)
         } else {
-            reasons.join(" ")
+            reasons_detail(&reasons)
         },
     };
     session.finish(&report, outcome == Outcome::Pass)
@@ -1234,6 +1244,27 @@ mod tests {
         assert_eq!(
             load_report(&large)["subject"]["parameters"]["INIT_STEPS"],
             6
+        );
+    }
+
+    /// A joined refusal reads as separate sentences.
+    #[test]
+    fn a_joined_refusal_reads_as_sentences() {
+        let reasons = vec![
+            "The required cover a reports unreached at bound 2".to_owned(),
+            "The required cover b reports unreached at bound 2".to_owned(),
+        ];
+        assert_eq!(
+            reasons_detail(&reasons),
+            "The required cover a reports unreached at bound 2. The required cover b reports unreached at bound 2"
+        );
+        assert_eq!(
+            holds_detail(1),
+            "Every safety property and required cover hold through the checked bound of 1 cycle."
+        );
+        assert_eq!(
+            holds_detail(8),
+            "Every safety property and required cover hold through the checked bound of 8 cycles."
         );
     }
 
