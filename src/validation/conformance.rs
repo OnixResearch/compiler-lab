@@ -805,6 +805,15 @@ fn harness_outcome(process: &ProcessOutput, summaries: &[HarnessSummary]) -> Out
     Outcome::Pass
 }
 
+/// A mismatch names both revisions.
+#[test]
+fn a_mismatch_names_both_revisions() {
+    assert_eq!(
+        revision_mismatch("6d5c28a", "1111111"),
+        "The Rust checkout revision 6d5c28a does not match the pin 1111111"
+    );
+}
+
 /// A failed identity command names its own error line.
 #[test]
 fn a_failed_identity_command_names_its_error_line() {
@@ -908,6 +917,11 @@ fn copy_source_tree(
     Ok(())
 }
 
+/// A mismatch names both revisions.
+fn revision_mismatch(actual: &str, pin: &str) -> String {
+    format!("The Rust checkout revision {actual} does not match the pin {pin}")
+}
+
 /// A failed checkout identity command names its own error line.
 fn identity_error(identity: &ProcessOutput) -> String {
     let first = identity.stderr.lines().next().unwrap_or_default().trim();
@@ -946,11 +960,16 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
         }), false);
     }
     if !actual_revision.eq_ignore_ascii_case(revision) {
-        return session.finish(&json!({
-            "schema": 1, "request": request, "checkout": checkout,
-            "actual_revision": actual_revision, "identity": identity,
-            "outcome": Outcome::Fail, "error": "The Rust checkout revision does not match the pin", "passed": false,
-        }), false);
+        return session.finish(
+            &json!({
+                "schema": 1, "request": request, "checkout": checkout,
+                "actual_revision": actual_revision, "identity": identity,
+                "outcome": Outcome::Fail,
+                "error": revision_mismatch(actual_revision, revision),
+                "passed": false,
+            }),
+            false,
+        );
     }
     let mut status = Command::new(&git);
     status.arg("-C").arg(&checkout).args([

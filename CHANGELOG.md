@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the checkout revision and the pin in a mismatch error.
+
 - Report a failed checkout identity command as a harness error.
 
 - Name the absent Rust checkout or suite path in a conformance error.
