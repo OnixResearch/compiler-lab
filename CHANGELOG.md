@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Join the incompatible benchmark baseline reasons as sentences.
+
 - Name the first failing benchmark row, and print each row outcome in snake_case.
 
 - Keep an empty benchmark selection unverified.

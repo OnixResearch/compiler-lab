@@ -1151,7 +1151,7 @@ pub fn run(options: Options) -> Result<bool> {
                     report.outcome = Outcome::Unverified;
                     report.detail = format!(
                         "The baseline comparison is incompatible: {}",
-                        comparison.reasons.join(", ")
+                        comparison.reasons.join(". ")
                     );
                 }
                 report.comparison = Some(comparison);
