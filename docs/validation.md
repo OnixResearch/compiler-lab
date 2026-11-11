@@ -1233,6 +1233,7 @@ A refused tool keeps a message, so its line never ends with a colon.
 A teacher corpus names its record count, and its outcome uses the shared vocabulary.
 A refused native command names its exit state or its signal.
 A proof stage names its process status, and it never shows a Rust debug name.
+A campaign counts an unresolved case apart, and it exits successfully only on a pass.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

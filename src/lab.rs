@@ -686,6 +686,8 @@ struct CampaignReport {
     completed_cases: usize,
     passed_cases: usize,
     failed_cases: usize,
+    /// Cases that neither passed nor recorded a defect.
+    unverified_cases: usize,
     outcome: Outcome,
     failure_groups: BTreeMap<String, Vec<String>>,
     failure_subgroups: BTreeMap<String, Vec<String>>,
@@ -2171,6 +2173,7 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
         completed_cases: 0,
         passed_cases: 0,
         failed_cases: 0,
+        unverified_cases: 0,
         outcome: Outcome::Unverified,
         failure_groups: BTreeMap::new(),
         failure_subgroups: BTreeMap::new(),
@@ -2187,7 +2190,11 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
         if result.passed() {
             report.passed_cases += 1;
         } else {
-            report.failed_cases += 1;
+            if unverified_case(&result) {
+                report.unverified_cases += 1;
+            } else {
+                report.failed_cases += 1;
+            }
             let name = format!("case-{index:06}-seed-{}", case.seed);
             let bundle = out.join("failures").join(&name);
             fs::create_dir(&bundle)?;
@@ -2228,14 +2235,18 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
         write_json(&out.join("campaign.json"), &report)?;
     }
     crate::output::line(format_args!(
-        "Cases: {} pass, {} fail",
-        report.passed_cases, report.failed_cases
+        "{}",
+        cases_line(
+            report.passed_cases,
+            report.failed_cases,
+            report.unverified_cases
+        )
     ));
     crate::output::line(format_args!(
         "Report: {}",
         out.join("campaign.json").display()
     ));
-    Ok(report.failed_cases == 0)
+    Ok(report.outcome == Outcome::Pass)
 }
 
 pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
@@ -2292,6 +2303,23 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
     Ok(result.passed())
 }
 
+/// A case that reached neither a pass nor a defect.
+fn unverified_case(report: &CaseReport) -> bool {
+    matches!(
+        case_status(report),
+        "unverified" | "unavailable" | "unsupported"
+    )
+}
+
+/// The summary counts a pass, a defect, and an unresolved case apart.
+fn cases_line(passed: usize, failed: usize, unverified: usize) -> String {
+    if unverified == 0 {
+        format!("Cases: {passed} pass, {failed} fail")
+    } else {
+        format!("Cases: {passed} pass, {failed} fail, {unverified} unverified")
+    }
+}
+
 /// The printed status of one case names its first cause that is not a pass.
 fn case_status(report: &CaseReport) -> &'static str {
     match report
@@ -2308,6 +2336,33 @@ fn case_status(report: &CaseReport) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An unresolved case is not a defect, and the summary says so.
+    #[test]
+    fn an_unresolved_case_is_not_a_defect() {
+        fn report(outcome: Outcome) -> CaseReport {
+            CaseReport {
+                schema: 1,
+                seed: 1,
+                expected: vec![1],
+                observations: vec![Observation {
+                    backend: "ra-jit".to_owned(),
+                    phase: "execute".to_owned(),
+                    outcome,
+                    values: Some(vec![1]),
+                    note: "note".to_owned(),
+                    process: None,
+                    compile_process: None,
+                    rust_run: None,
+                }],
+                semantic: None,
+            }
+        }
+        assert!(unverified_case(&report(Outcome::Unverified)));
+        assert!(!unverified_case(&report(Outcome::Mismatch)));
+        assert_eq!(cases_line(0, 0, 1), "Cases: 0 pass, 0 fail, 1 unverified");
+        assert_eq!(cases_line(2, 0, 0), "Cases: 2 pass, 0 fail");
+    }
 
     /// A case line names the cause rather than a bare failure.
     #[test]

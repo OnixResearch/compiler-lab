@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Count an unresolved campaign case apart, and exit successfully only on a pass.
+
 - Name the process status on a proof stage and on a Buck or Bazel command.
 
 - Name the exit state of a refused native candidate command.
