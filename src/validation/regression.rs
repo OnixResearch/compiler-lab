@@ -1046,6 +1046,7 @@ pub fn run(options: Options) -> Result<bool> {
         let passed = observation.reproduced;
         return session.finish(
             &json!({"schema": 1, "outcome": observation.outcome, "predicate": predicate,
+                "detail": super::sentence(observation.note.clone()),
                 "observation": observation, "passed": passed}),
             passed,
         );

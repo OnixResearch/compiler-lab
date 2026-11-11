@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the regression predicate verdict in the report detail.
+
 - Route the provenance details through the sentence helper.
 
 - Route five more lane details through the sentence helper.
