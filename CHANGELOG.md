@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the outcome, the verdict, and the cause in each executed bundle report.
+
 - Read the replay cause as one sentence.
 
 - Name the outcome, the verdict, and the first cause in a replay report.

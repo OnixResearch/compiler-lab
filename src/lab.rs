@@ -805,7 +805,7 @@ pub fn save_bundle(
         )?;
     }
     if let Some(report) = report {
-        write_json(&directory.join("report.json"), report)?;
+        write_json(&directory.join("report.json"), &case_summary(report))?;
     }
     Ok(())
 }
@@ -2314,7 +2314,7 @@ fn case_summary(report: &CaseReport) -> serde_json::Value {
         if status != "pass" {
             object.insert(
                 "detail".into(),
-                serde_json::json!(format!("The replay ended with {status}.")),
+                serde_json::json!(format!("The case ended with {status}.")),
             );
         }
     }
@@ -2343,7 +2343,7 @@ fn a_replay_report_names_its_status() {
     let value = case_summary(&report);
     assert_eq!(value["outcome"], "timeout");
     assert_eq!(value["passed"], false);
-    assert_eq!(value["detail"], "The replay ended with timeout.");
+    assert_eq!(value["detail"], "The case ended with timeout.");
     assert_eq!(value["observations"].as_array().map(Vec::len), Some(1));
 }
 

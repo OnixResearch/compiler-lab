@@ -1262,8 +1262,7 @@ A joined protocol refusal keeps one period between reasons and at the end.
 An absent comparison candidate reads as its own sentence.
 A bundle without its netlist names its outcome and the cause.
 A refused comparability key names the digest that the baseline holds.
-A replay report names its outcome, its verdict, and its first cause.
-The replay cause reads as one sentence and the paths stay in the observations.
+A replay report and each executed bundle report name their outcome, their verdict, and their first cause, and the cause reads as one sentence.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.
