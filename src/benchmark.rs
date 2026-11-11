@@ -1167,12 +1167,15 @@ pub fn run(options: Options) -> Result<bool> {
     }
     for row in &report.rows {
         if let Some(total) = row.distributions.get("total") {
-            println!(
+            crate::output::line(format_args!(
                 "{}: p50 {:.0} ns/{}, p99 {:.0} ns/{}",
                 row.key, total.p50_ns, row.unit, total.p99_ns, row.unit
-            );
+            ));
         } else {
-            println!("{}: {:?}: {}", row.key, row.outcome, row.detail);
+            crate::output::line(format_args!(
+                "{}: {:?}: {}",
+                row.key, row.outcome, row.detail
+            ));
         }
     }
     let passed = report.outcome == Outcome::Pass;

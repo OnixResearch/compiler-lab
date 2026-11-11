@@ -2175,20 +2175,23 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
             }
         }
         report.completed_cases += 1;
-        println!(
+        crate::output::line(format_args!(
             "case {} seed {}: {}",
             index + 1,
             case.seed,
             if result.passed() { "pass" } else { "failure" }
-        );
+        ));
         report.results.push(result);
         write_json(&out.join("campaign.json"), &report)?;
     }
-    println!(
+    crate::output::line(format_args!(
         "Cases: {} pass, {} fail",
         report.passed_cases, report.failed_cases
-    );
-    println!("Report: {}", out.join("campaign.json").display());
+    ));
+    crate::output::line(format_args!(
+        "Report: {}",
+        out.join("campaign.json").display()
+    ));
     Ok(report.failed_cases == 0)
 }
 
@@ -2233,12 +2236,15 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
     lean::preserve(&work, &out, &case)?;
     write_json(&out.join("tools.json"), &tool_identities(&config))?;
     if !coverage_runtime::is_collecting() {
-        println!(
+        crate::output::line(format_args!(
             "Replay seed {}: {}",
             case.seed,
             if result.passed() { "pass" } else { "failure" }
-        );
-        println!("Report: {}", out.join("report.json").display());
+        ));
+        crate::output::line(format_args!(
+            "Report: {}",
+            out.join("report.json").display()
+        ));
     }
     Ok(result.passed())
 }

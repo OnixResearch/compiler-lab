@@ -161,7 +161,7 @@ pub fn materialize(root: &Path, revision: &Revision) -> Result<()> {
 }}
 fn main() {{
     let mut buffer = itoa::Buffer::new();
-    println!("{{}}", buffer.format(value()));
+    crate::output::line(format_args!("{{}}", buffer.format(value())));
 }}
 #[cfg(test)]
 mod tests {{

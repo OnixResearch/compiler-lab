@@ -6,6 +6,7 @@ mod coverage_cache;
 mod docs_contract;
 mod guided;
 mod lab;
+mod output;
 mod panic_probe;
 mod reduce;
 mod self_probe;
@@ -492,7 +493,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             let case = case::generate_with_profile(seed, size as usize, generation);
             lab::reserve_directory(&out)?;
             lab::save_bundle(&out, &case, &config, None)?;
-            println!("Case: {}", out.display());
+            crate::output::line(format_args!("Case: {}", out.display()));
             Ok(true)
         }
         Commands::Run { options, out } => {

@@ -580,14 +580,14 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             if let Some(error) = &record.coverage_error {
                 eprintln!("case {} coverage: {error}", index + 1);
             }
-            println!(
+            crate::output::line(format_args!(
                 "case {}: {}, {} new region entries, {} new semantic targets, {} retained cases",
                 index + 1,
                 status,
                 record.new_region_entries,
                 record.new_semantic_targets,
                 corpus.len()
-            );
+            ));
             report.completed_cases += 1;
             report.covered_region_entries = coverage.count();
             report.covered_semantic_targets = semantic_coverage.len();
@@ -639,7 +639,10 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
     report.timing.report_ns += elapsed_ns(report_started);
     report.timing.total_ns = elapsed_ns(started);
     lab::write_json(&out.join("timing.json"), &report.timing)?;
-    println!("Report: {}", out.join("guided.json").display());
+    crate::output::line(format_args!(
+        "Report: {}",
+        out.join("guided.json").display()
+    ));
     Ok(report.passed)
 }
 

@@ -164,17 +164,20 @@ pub fn collect(
         let summary = summarize(&value)?;
         write_json(&out.join("summary.json"), &summary)?;
         budget.check()?;
-        println!("Scope: {}", summary.scope);
-        println!("Lines: {}/{}", summary.lines.covered, summary.lines.count);
-        println!(
+        crate::output::line(format_args!("Scope: {}", summary.scope));
+        crate::output::line(format_args!(
+            "Lines: {}/{}",
+            summary.lines.covered, summary.lines.count
+        ));
+        crate::output::line(format_args!(
             "Regions: {}/{}",
             summary.regions.covered, summary.regions.count
-        );
-        println!(
+        ));
+        crate::output::line(format_args!(
             "Functions: {}/{}",
             summary.functions.covered, summary.functions.count
-        );
-        println!("Coverage: {}", raw.display());
+        ));
+        crate::output::line(format_args!("Coverage: {}", raw.display()));
         Ok(true)
     })();
     let cleanup = remove_owned_tree(&out, &target);

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Send every verdict line through one quiet writer.
+
 - Keep a lane quiet when the reader closes the output pipe.
 
 - Name the first failing check in a joined matrix detail.

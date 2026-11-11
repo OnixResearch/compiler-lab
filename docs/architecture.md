@@ -159,6 +159,7 @@ It does not claim a javac O0/O2 optimization comparison.
 | [`src/coverage.rs`](../src/coverage.rs), [`src/guided.rs`](../src/guided.rs) | Fixed coverage and guided selection |
 | [`src/coverage_cache.rs`](../src/coverage_cache.rs), [`src/coverage_map.rs`](../src/coverage_map.rs), [`src/coverage_runtime.rs`](../src/coverage_runtime.rs) | Instrumented build reuse, mappings, and live counters |
 | [`src/reduce.rs`](../src/reduce.rs), [`src/self_test.rs`](../src/self_test.rs) | Failure reduction and compiler-lab self-comparison |
+| [`src/output.rs`](../src/output.rs) | One quiet writer for the verdict lines |
 | [`src/benchmark.rs`](../src/benchmark.rs) | Repeatable component and compiler measurements |
 | [`src/capability.rs`](../src/capability.rs) | Versioned capability discovery for execution, reduction, benchmarks, and validation profiles |
 | [`src/validation/`](../src/validation/) | Compiler checks, protocol models, and external proof adapters |

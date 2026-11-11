@@ -477,15 +477,18 @@ fn save_report(
     lab::write_json(&path, &report)?;
     if complete {
         for result in report.results {
-            println!(
+            crate::output::line(format_args!(
                 "{} O{}: {}",
                 result.backend.name(),
                 result.opt_level,
                 result.outcome.name()
-            );
+            ));
         }
-        println!("Self-test: {}", if report.passed { "pass" } else { "fail" });
-        println!("Report: {}", path.display());
+        crate::output::line(format_args!(
+            "Self-test: {}",
+            if report.passed { "pass" } else { "fail" }
+        ));
+        crate::output::line(format_args!("Report: {}", path.display()));
     }
     Ok(report.passed)
 }

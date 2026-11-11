@@ -1196,24 +1196,31 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         evidence.reproduction = Some(reproduction.clone());
     }
     lab::write_json(&out.join("reduction.json"), &evidence)?;
-    println!("{}", evidence.status);
-    println!(
+    crate::output::line(format_args!("{}", evidence.status));
+    crate::output::line(format_args!(
         "Inputs: {} -> {}",
         case.inputs.len(),
         final_case.inputs.len()
-    );
-    println!("Steps: {} -> {}", case.steps.len(), final_case.steps.len());
-    println!(
+    ));
+    crate::output::line(format_args!(
+        "Steps: {} -> {}",
+        case.steps.len(),
+        final_case.steps.len()
+    ));
+    crate::output::line(format_args!(
         "Evaluations: {} / {}",
         evidence.evaluations, max_evaluations
-    );
-    println!("Report: {}", out.join("reduction.json").display());
+    ));
+    crate::output::line(format_args!(
+        "Report: {}",
+        out.join("reduction.json").display()
+    ));
     if let Some(reproduction) = &reproduction {
-        println!(
+        crate::output::line(format_args!(
             "Reproduction: {} ({})",
             reproduction["command"].as_str().unwrap_or_default(),
             reproduction["status"].as_str().unwrap_or_default()
-        );
+        ));
     }
     Ok(evidence.success)
 }
