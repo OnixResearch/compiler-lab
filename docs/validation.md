@@ -1227,6 +1227,7 @@ A synthesis parameter reaches the netlist simulation, so the retained netlist ho
 A guided case line matches every count to its noun.
 A campaign case line names its first outcome that is not a pass.
 A MIR source preparation failure keeps its own outcome rather than a bare fail.
+A refused Terrane runtime keeps the cause that its evidence recorded.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

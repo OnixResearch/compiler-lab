@@ -233,8 +233,11 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         if let Some(runtime) = &report.runtime
             && runtime.outcome != Outcome::Pass
         {
-            let hint = timeout_hint(runtime.outcome, options.common.timeout_ms);
-            reasons.push(format!("runtime {}{hint}", runtime.outcome.label()));
+            reasons.push(runtime_reason(
+                runtime.outcome,
+                &runtime.detail,
+                options.common.timeout_ms,
+            ));
         }
         if !control_passed {
             reasons.push("no checker control rejection".to_owned());
@@ -261,6 +264,30 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     } else {
         non_pass_outcome(report)
     })
+}
+
+/// A refused runtime names its outcome and keeps the recorded cause.
+fn runtime_reason(outcome: Outcome, detail: &str, bound_ms: u64) -> String {
+    let hint = timeout_hint(outcome, bound_ms);
+    let detail = detail.trim().trim_end_matches('.');
+    if detail.is_empty() {
+        format!("runtime {}{hint}", outcome.label())
+    } else {
+        format!("runtime {}{hint}: {detail}", outcome.label())
+    }
+}
+
+/// A refused runtime keeps the cause it recorded.
+#[test]
+fn a_refused_runtime_keeps_its_cause() {
+    assert_eq!(
+        runtime_reason(Outcome::Fail, "The std-only driver compile failed.", 30_000),
+        "runtime fail: The std-only driver compile failed"
+    );
+    assert_eq!(
+        runtime_reason(Outcome::Timeout, "  ", 30_000),
+        "runtime timeout within the 30000 ms bound, raise --timeout-ms"
+    );
 }
 
 /// A timeout names the bound that the caller set.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the Terrane runtime cause in the top-level detail.
+
 - Keep the MIR source preparation outcome when the preparation fails.
 
 - Name the first non-pass outcome on each campaign case line.
