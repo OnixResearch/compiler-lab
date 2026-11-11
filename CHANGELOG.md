@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the passing stages and the unsupported metrics in an RTL-synthesis pass.
+
 - Name the simulation and equivalence evidence in an RTL-equivalence pass.
 
 - Report a shallow RTL-protocol check as unverified, and print the report outcome.

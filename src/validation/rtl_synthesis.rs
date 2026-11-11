@@ -793,7 +793,23 @@ pub fn run(options: Options) -> Result<bool> {
             .observations
             .iter()
             .all(|item| item.outcome == Outcome::Pass);
+    if passed {
+        report.detail = Some(pass_detail(&report.observations));
+    }
     session.finish(&report, passed)
+}
+
+/// The pass sentence names the stages, the counts, and the unsupported metrics.
+fn pass_detail(observations: &[Observation]) -> String {
+    let stages: Vec<&str> = observations
+        .iter()
+        .map(|observation| observation.stage.as_str())
+        .collect();
+    format!(
+        "Every candidate passed {} stages: {}. The site use, routed timing, and power estimate stay unsupported.",
+        stages.len(),
+        stages.join(", ")
+    )
 }
 
 #[cfg(test)]
