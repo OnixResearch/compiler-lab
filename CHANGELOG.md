@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the target, code address, and search bound in assembly-proof refusals.
+
 - Name the setup path, the declared tool, and the source in build-system refusals.
 
 - Quiet a diagnostic line on stderr as well.

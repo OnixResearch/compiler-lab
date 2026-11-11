@@ -196,7 +196,7 @@ pub fn run(options: Options) -> Result<bool> {
                 .transpose()?;
             ensure!(
                 !options.optimization.is_empty(),
-                "No optimization mode exists"
+                "Pass --optimization with none, speed, or speed_and_size"
             );
             ensure!(
                 options
@@ -387,7 +387,8 @@ fn validate(bundle: &Bundle) -> Result<()> {
     } else {
         ensure!(
             bundle.artifact.target.starts_with("aarch64"),
-            "The artifact target has no selected ISA proof"
+            "The artifact target {} has no selected ISA proof",
+            bundle.artifact.target
         );
         ensure!(
             !bundle.artifact.bytes.is_empty()
@@ -397,12 +398,14 @@ fn validate(bundle: &Bundle) -> Result<()> {
         );
         ensure!(
             bundle.artifact.code_address.is_multiple_of(4),
-            "The code address is not aligned"
+            "The code address {:#x} is not aligned",
+            bundle.artifact.code_address
         );
     }
     ensure!(
         bundle.max_steps > 0 && bundle.max_steps <= 1_000_000,
-        "The proof search bound is invalid"
+        "The proof search bound {} is outside 1..=1000000",
+        bundle.max_steps
     );
     Ok(())
 }
@@ -1493,6 +1496,23 @@ mod tests {
             contract: None,
             supplement: None,
         }
+    }
+
+    /// An out-of-range bound and an unaligned address name their values.
+    #[test]
+    fn bundle_refusals_name_their_values() {
+        let mut bundle = bundle();
+        bundle.max_steps = 0;
+        assert_eq!(
+            validate(&bundle).unwrap_err().to_string(),
+            "The proof search bound 0 is outside 1..=1000000"
+        );
+        bundle.max_steps = 4096;
+        bundle.artifact.code_address = 4098;
+        assert_eq!(
+            validate(&bundle).unwrap_err().to_string(),
+            "The code address 0x1002 is not aligned"
+        );
     }
 
     #[test]
