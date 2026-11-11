@@ -82,7 +82,7 @@ struct Request {
     input_domain: String,
     poison_policy: String,
     permitted_externals: Vec<String>,
-    /// An injected control that this pair must refute
+    /// A declared control that this pair must refute
     #[serde(default)]
     control: Option<String>,
 }
@@ -303,7 +303,16 @@ fn failure_name(status: &ProcessStatus) -> &'static str {
     }
 }
 
-/// A named injected control must refute the pair.
+/// A control claim says declared, not injected.
+fn control_detail(control: &str, refused: bool) -> String {
+    if refused {
+        format!("The declared control {control} was refuted as expected")
+    } else {
+        format!("The declared control {control} changed no boundary result")
+    }
+}
+
+/// A declared control must refute the pair.
 fn finish_control(
     session: Session,
     report: &Report,
@@ -317,12 +326,21 @@ fn finish_control(
     } else {
         Outcome::Fail
     };
-    report.detail = if refused {
-        format!("The injected control {control} was refuted as expected")
-    } else {
-        format!("The injected control {control} changed no boundary result")
-    };
+    report.detail = control_detail(control, refused);
     session.finish(&report, refused)
+}
+
+/// A control claim says declared, not injected.
+#[test]
+fn a_control_claim_says_declared() {
+    assert_eq!(
+        control_detail("anything", true),
+        "The declared control anything was refuted as expected"
+    );
+    assert_eq!(
+        control_detail("anything", false),
+        "The declared control anything changed no boundary result"
+    );
 }
 
 /// The boundary input pairs that the executable replay compares.

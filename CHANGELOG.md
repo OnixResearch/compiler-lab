@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Say declared rather than injected for an LLVM pair control.
+
 - Name the stage that a pair replay timeout or storage limit stopped.
 
 - Name the failing stage and error line when a pair module does not build.

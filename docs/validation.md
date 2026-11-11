@@ -990,10 +990,11 @@ The calling convention starts with the single value `ccc`.
 An attribute outside `nounwind`, `noundef`, `signext`, and `zeroext` reports `unsupported`.
 A module definition that names another convention reports `unsupported`.
 
-A request may name one injected `control`.
+A request may declare one `control` by name.
+The caller supplies both modules, so the control is a declared pair and not an injected mutation.
 That control must refute the pair for `pass`, and a pair that still agrees reports `fail`.
 A discovered disagreement keeps the name `fail`.
-So an injected control never hides a defect.
+So a declared control never hides a defect.
 
 The report states its `obligation` in words.
 An equivalence request reads `both directions`. A refinement request names its one direction.
