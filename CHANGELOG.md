@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare the cache mode of a benchmark baseline and a current run.
+
 - Name an absent capability program without the lane prefix.
 
 - Name the cause of blocked LLVM translation lanes in the report.

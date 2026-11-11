@@ -1150,8 +1150,13 @@ pub fn run(options: Options) -> Result<bool> {
                 if !comparison.compatible {
                     report.outcome = Outcome::Unverified;
                     report.detail = format!(
-                        "The baseline comparison is incompatible: {}",
-                        comparison.reasons.join(". ")
+                        "The baseline comparison is incompatible. {}.",
+                        comparison
+                            .reasons
+                            .iter()
+                            .map(|reason| reason.trim().trim_end_matches('.'))
+                            .collect::<Vec<_>>()
+                            .join(". ")
                     );
                 }
                 report.comparison = Some(comparison);
@@ -2127,6 +2132,7 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
         "iterations",
         "group",
         "lane",
+        "cache",
         "warmup",
         "samples",
         "toolchain",
