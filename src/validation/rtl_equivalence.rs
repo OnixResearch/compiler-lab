@@ -351,6 +351,11 @@ pub(super) fn same_closure(
 }
 
 /// A build failure is not a behavioural mismatch.
+/// The pass sentence names the evidence that holds.
+fn pass_detail() -> &'static str {
+    "Every candidate agreed on the boundary inputs, and Yosys proved each candidate equivalent to the reference on every input valuation."
+}
+
 fn failure_stage(detail: &str) -> &'static str {
     if detail.starts_with("Icarus build:") {
         "build"
@@ -732,12 +737,24 @@ pub fn run(options: Options) -> Result<bool> {
             .observations
             .iter()
             .all(|item| item.outcome == Outcome::Pass);
+    if passed {
+        report.detail = Some(pass_detail().to_owned());
+    }
     session.finish(&report, passed)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The pass sentence names the evidence that holds.
+    #[test]
+    fn a_pass_names_its_stages() {
+        assert_eq!(
+            pass_detail(),
+            "Every candidate agreed on the boundary inputs, and Yosys proved each candidate equivalent to the reference on every input valuation."
+        );
+    }
 
     fn request() -> Request {
         Request {

@@ -1191,6 +1191,7 @@ A hardware refusal names the role, signedness, overflow rule, order count, or sh
 A Verus-artifact refusal names the compiler, target, or stderr line that failed.
 An RTL-protocol refusal names the checked bound and the retained counterexample path.
 An RTL-protocol check shallower than the declared bound is unverified, and the verdict line names the report outcome.
+An RTL-equivalence pass names the simulation inputs and the equivalence proof.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the simulation and equivalence evidence in an RTL-equivalence pass.
+
 - Report a shallow RTL-protocol check as unverified, and print the report outcome.
 
 - Name the checked bound and the retained counterexample in RTL-protocol refusals.
