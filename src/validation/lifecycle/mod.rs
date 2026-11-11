@@ -445,6 +445,7 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         )?);
     }
     report.outcome = if report.cases.iter().all(|case| case.matched) {
+        report.detail = Some(pass_detail(report.cases.len()));
         Outcome::Pass
     } else {
         report
@@ -456,6 +457,18 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
             .unwrap_or(Outcome::Fail)
     };
     session.check_storage()
+}
+
+/// Name the case count in a lifecycle pass.
+fn pass_detail(cases: usize) -> String {
+    if cases == 1 {
+        "One lifecycle case matched its expected result, and each finite model check completed"
+            .to_owned()
+    } else {
+        format!(
+            "Every one of the {cases} lifecycle cases matched its expected result, and each finite model check completed"
+        )
+    }
 }
 
 fn forge_success(trace: &mut ProcessTrace) {
@@ -644,4 +657,19 @@ fn checker_identity() -> Result<CheckerIdentity> {
         name: "stateright",
         version: version.to_owned(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pass_detail;
+
+    /// A lifecycle pass names its case count in either number.
+    #[test]
+    fn a_lifecycle_pass_names_its_case_count() {
+        assert_eq!(
+            pass_detail(1),
+            "One lifecycle case matched its expected result, and each finite model check completed"
+        );
+        assert!(pass_detail(23).starts_with("Every one of the 23 lifecycle cases matched"));
+    }
 }

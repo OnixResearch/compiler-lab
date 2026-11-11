@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the case count in a lifecycle pass detail.
+
 - Normalize a stored assertion diagnostic before the comparison.
 
 - Name the outcome in a regression predicate report.
