@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a declared control detail with a full stop.
+
 - End a semantic coverage detail with a full stop.
 
 - Name the absent synthesis report path on a comparison refusal.

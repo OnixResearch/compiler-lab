@@ -334,9 +334,9 @@ fn failure_name(status: &ProcessStatus) -> &'static str {
 /// A control claim says declared, not injected.
 fn control_detail(control: &str, refused: bool) -> String {
     if refused {
-        format!("The declared control {control} was refuted as expected")
+        format!("The declared control {control} was refuted as expected.")
     } else {
-        format!("The declared control {control} changed no boundary result")
+        format!("The declared control {control} changed no boundary result.")
     }
 }
 
@@ -363,11 +363,11 @@ fn finish_control(
 fn a_control_claim_says_declared() {
     assert_eq!(
         control_detail("anything", true),
-        "The declared control anything was refuted as expected"
+        "The declared control anything was refuted as expected."
     );
     assert_eq!(
         control_detail("anything", false),
-        "The declared control anything changed no boundary result"
+        "The declared control anything changed no boundary result."
     );
 }
 
