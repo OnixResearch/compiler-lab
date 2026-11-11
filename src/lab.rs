@@ -2232,7 +2232,7 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
             report.completed_cases == report.requested_cases as usize,
             &report.results,
         );
-        write_json(&out.join("campaign.json"), &report)?;
+        write_json(&out.join("campaign.json"), &campaign_summary(&report))?;
     }
     crate::output::line(format_args!(
         "{}",
@@ -2302,6 +2302,20 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
         ));
     }
     Ok(result.passed())
+}
+
+/// The campaign report with each case result carrying its own status.
+fn campaign_summary(report: &CampaignReport) -> serde_json::Value {
+    let mut value = serde_json::to_value(report).unwrap_or(serde_json::Value::Null);
+    if let Some(results) = value
+        .get_mut("results")
+        .and_then(|results| results.as_array_mut())
+    {
+        for (result, case) in results.iter_mut().zip(&report.results) {
+            *result = case_summary(case);
+        }
+    }
+    value
 }
 
 /// The case report with its status and its first cause at the top level.
