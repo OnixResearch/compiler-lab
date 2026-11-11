@@ -367,9 +367,31 @@ fn run_builtin(options: &Options, session: &mut Session, request: Value) -> Resu
     let passed = !results.is_empty() && results.iter().all(|result| result.passed);
     session.finish(
         &json!({ "schema": 1, "request": request, "results": results,
-        "source_failures": exports, "passed": passed }),
+        "source_failures": exports, "outcome": builtin_outcome(passed),
+        "detail": builtin_detail(&results, passed), "passed": passed }),
         passed,
     )
+}
+
+/// The builtin outcome follows the fixture results.
+fn builtin_outcome(passed: bool) -> Outcome {
+    if passed { Outcome::Pass } else { Outcome::Fail }
+}
+
+/// The builtin detail names the fixtures that ran or the first fixture that failed.
+fn builtin_detail(results: &[SemanticResult], passed: bool) -> String {
+    if passed {
+        return format!(
+            "Every one of the {} builtin fixture runs met its exact expected output.",
+            results.len()
+        );
+    }
+    let failed = results
+        .iter()
+        .find(|result| !result.passed)
+        .map(|result| format!("{} at O{}", result.fixture.name(), result.optimization))
+        .unwrap_or_else(|| "no fixture ran".to_owned());
+    format!("The first failing builtin fixture is {failed}")
 }
 
 fn llvm_reference(options: &Options, session: &mut Session) -> Result<Compiler> {
@@ -1260,9 +1282,15 @@ fn run_daemon(options: &Options, session: &mut Session, request: Value) -> Resul
         && shutdown.as_ref().is_ok_and(|passed| *passed)
         && !results.is_empty()
         && results.iter().all(|result| result.passed);
+    let detail = attempt
+        .as_ref()
+        .err()
+        .map(|error| format!("{error:#}"))
+        .or_else(|| shutdown.as_ref().err().map(|error| format!("{error:#}")));
     session.finish(&json!({
         "schema": 1, "request": request, "daemon": kind, "daemon_codegen": options.daemon_codegen,
         "reference_toolchain": reference.toolchain, "results": results,
+        "outcome": builtin_outcome(passed), "detail": detail,
         "error": attempt.err().map(|error| format!("{error:#}")),
         "shutdown_passed": shutdown.as_ref().is_ok_and(|passed| *passed),
         "shutdown_error": shutdown.err().map(|error| format!("{error:#}")), "passed": passed,
@@ -1439,6 +1467,16 @@ fn daemon_workspace_ready(output: &ProcessOutput, workspace: &Path) -> bool {
 mod tests {
     use super::*;
     use crate::process::ProcessStatus;
+    /// The builtin outcome and its empty-run refusal.
+    #[test]
+    fn a_builtin_pass_names_its_fixtures() {
+        assert_eq!(builtin_outcome(true), Outcome::Pass);
+        assert_eq!(builtin_outcome(false), Outcome::Fail);
+        assert_eq!(
+            builtin_detail(&[], false),
+            "The first failing builtin fixture is no fixture ran"
+        );
+    }
 
     fn process(stdout: &str) -> ProcessOutput {
         ProcessOutput {

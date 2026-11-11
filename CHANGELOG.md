@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the conformance outcome and the fixture runs that passed or failed.
+
 - Name the cases and generated states in a cache-protocol pass.
 
 - Name the MIR report outcome and the flags that a probe refused.
