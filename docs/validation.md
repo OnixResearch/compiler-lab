@@ -1170,6 +1170,7 @@ A Terrane timeout names the millisecond bound that the caller set.
 A target run names its first failing stage at the top level.
 A refusal names the argument path that the caller supplied.
 A repair report mirrors its cause at the top level.
+A memory report mirrors its error and names the setup record.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

@@ -134,6 +134,9 @@ struct Report {
     cases: Vec<CaseReport>,
     outcome: Outcome,
     error: Option<String>,
+    /// The same cause at the top level, where a generic reader looks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
     passed: bool,
 }
 
@@ -163,6 +166,7 @@ pub fn run(options: Options) -> Result<bool> {
         cases: Vec::new(),
         outcome: Outcome::Unverified,
         error: None,
+        detail: None,
         passed: false,
     };
     if let Err(error) = execute(&options, &mut session, &mut report) {
@@ -170,6 +174,7 @@ pub fn run(options: Options) -> Result<bool> {
             report.outcome = Outcome::from_error(&error);
         }
         report.error = Some(format!("{error:#}"));
+        report.detail = report.error.clone();
         report.passed = false;
     }
     session.finish(&report, report.passed)
@@ -255,6 +260,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         report.outcome = Outcome::Unsupported;
         report.error =
             Some("Detector, reference, and candidate host targets must match".to_owned());
+        report.detail = report.error.clone();
         return Ok(());
     }
     let detector_evidence = serde_json::json!({
@@ -426,10 +432,10 @@ fn prepare_detector(
                 outcome
             };
             return Err(missing(match failure {
-                Some(line) => format!(
-                    "Miri sysroot setup failed: {line}. Inspect the recorded process output"
-                ),
-                None => "Miri sysroot setup failed. Inspect the recorded process output".to_owned(),
+                Some(line) => {
+                    format!("Miri sysroot setup failed: {line}. Inspect detector_setup.stderr")
+                }
+                None => "Miri sysroot setup failed. Inspect detector_setup.stderr".to_owned(),
             }));
         }
     }
@@ -954,6 +960,32 @@ mod tests {
             elapsed_ms: 1,
         }
     }
+    /// The cause reaches the top level beside error.
+    #[test]
+    fn a_report_mirrors_its_cause_at_the_top_level() {
+        let mut report = Report {
+            schema: 1,
+            area: "memory",
+            request: serde_json::json!({}),
+            detector: None,
+            reference: None,
+            candidate: None,
+            detector_setup: None,
+            cases: Vec::new(),
+            limitations: "",
+            outcome: Outcome::Unavailable,
+            error: Some("the detector is absent".to_owned()),
+            detail: Some("the detector is absent".to_owned()),
+            passed: false,
+        };
+        let value = serde_json::to_value(&report).unwrap();
+        assert_eq!(value["detail"], value["error"]);
+        report.error = None;
+        report.detail = None;
+        let value = serde_json::to_value(&report).unwrap();
+        assert!(value.get("detail").is_none());
+    }
+
     #[test]
     fn invalid_control_needs_a_detector_diagnostic() {
         let rejected = output(

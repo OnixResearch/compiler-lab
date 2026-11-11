@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mirror the memory error in a top-level detail and name detector_setup.stderr.
+
 - Mirror the repair external cause in a top-level detail.
 
 - Name the absent reference flag and the file that is not a synthesis bundle.
