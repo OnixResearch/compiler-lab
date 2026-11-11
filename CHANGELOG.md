@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the outcome on each guided trial.
+
 - Name the outcome, the verdict, and the cause on each campaign result.
 
 - Name the outcome, the verdict, and the cause in each executed bundle report.

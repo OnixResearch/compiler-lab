@@ -98,6 +98,7 @@ struct Trial {
     seed: u64,
     parent: Option<u32>,
     passed: bool,
+    outcome: String,
     retained: bool,
     new_region_entries: usize,
     total_region_entries: usize,
@@ -414,6 +415,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                 seed,
                 parent,
                 passed,
+                outcome: String::new(),
                 retained: false,
                 new_region_entries: 0,
                 total_region_entries: coverage.count(),
@@ -610,6 +612,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                 }))
                 .unwrap_or("failure")
             };
+            record.outcome = status.to_owned();
             if let Some(error) = &record.coverage_error {
                 crate::output::error_line(format_args!("case {} coverage: {error}", index + 1));
             }
