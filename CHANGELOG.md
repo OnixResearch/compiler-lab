@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record a snapshot capture error under `detail`, where every reader looks.
+
 - Name the record in a source-fuzz replay refusal.
 
 - Record the build-system error under `detail`, where every reader looks.
