@@ -1101,6 +1101,14 @@ fn reduce(
     Ok(result)
 }
 
+/// The refusal names the record that holds no failure contract.
+fn failure_contract_detail(record: &Path) -> String {
+    format!(
+        "Replay needs a saved failure contract, and {} holds none",
+        record.display()
+    )
+}
+
 fn replay(
     session: &mut Session,
     compiler: &Compiler,
@@ -1123,10 +1131,7 @@ fn replay(
         original.schema == 1 && original.source == "source.rs",
         "Unsupported source trial schema"
     );
-    ensure!(
-        original.failure.is_some(),
-        "Replay needs a saved failure contract"
-    );
+    ensure!(original.failure.is_some(), failure_contract_detail(&record));
     ensure!(
         compiler.toolchain.rustc_blake3 == original.compiler.rustc_blake3
             && compiler.toolchain.version == original.compiler.version
@@ -1380,6 +1385,15 @@ mod tests {
         let file = syn::parse_file(&reduced).unwrap();
         assert_eq!(file.items.len(), 1);
         assert!(matches!(&file.items[0], syn::Item::Fn(function) if function.sig.ident == "main"));
+    }
+
+    /// The refusal names the record that holds no failure contract.
+    #[test]
+    fn a_trial_without_a_failure_contract_names_its_record() {
+        assert_eq!(
+            failure_contract_detail(std::path::Path::new("/tmp/trials/000000/trial.json")),
+            "Replay needs a saved failure contract, and /tmp/trials/000000/trial.json holds none"
+        );
     }
 
     #[test]
