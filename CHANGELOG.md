@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Report a shallow RTL-protocol check as unverified, and print the report outcome.
+
 - Name the checked bound and the retained counterexample in RTL-protocol refusals.
 
 - Name the compiler, target, and stderr line in Verus-artifact refusals.

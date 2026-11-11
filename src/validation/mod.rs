@@ -495,10 +495,11 @@ impl Session {
             object.insert("storage_error".into(), serde_json::to_value(storage_error)?);
             self.write("report.json", &value)?;
         }
-        announce(
-            if passed { "pass" } else { "fail" },
-            &self.root.join("report.json"),
-        );
+        let verdict = value
+            .get("outcome")
+            .and_then(|outcome| outcome.as_str())
+            .unwrap_or("fail");
+        announce(verdict, &self.root.join("report.json"));
         Ok(passed)
     }
 }

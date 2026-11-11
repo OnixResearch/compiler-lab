@@ -194,6 +194,13 @@ fn reasons_detail(reasons: &[String]) -> String {
     reasons.join(". ")
 }
 
+/// A shallow check names the depth it reached and the bound the contract declares.
+fn shallow_detail(depth: u64, declared: u64) -> String {
+    format!(
+        "The checked bound of {depth} cycles is shallower than the declared bound of {declared} cycles, so later cycles stay unverified."
+    )
+}
+
 /// The bound sentence agrees with its count.
 fn holds_detail(depth: u64) -> String {
     let cycles = if depth == 1 { "cycle" } else { "cycles" };
@@ -852,10 +859,13 @@ pub fn run(options: Options) -> Result<bool> {
             detail: None,
         });
     }
-    let outcome = if reasons.is_empty() {
-        Outcome::Pass
-    } else {
+    let shallow = request.depth < request.declared_bound;
+    let outcome = if !reasons.is_empty() {
         Outcome::Fail
+    } else if shallow {
+        Outcome::Unverified
+    } else {
+        Outcome::Pass
     };
     let report = Report {
         schema: SCHEMA,
@@ -894,10 +904,12 @@ pub fn run(options: Options) -> Result<bool> {
             "trusted": ["verilog frontend", "yosys lowering passes", "SAT engine"],
         }),
         trust_boundary: TRUST,
-        detail: if reasons.is_empty() {
-            holds_detail(request.depth)
-        } else {
+        detail: if !reasons.is_empty() {
             reasons_detail(&reasons)
+        } else if shallow {
+            shallow_detail(request.depth, request.declared_bound)
+        } else {
+            holds_detail(request.depth)
         },
     };
     session.finish(&report, outcome == Outcome::Pass)
@@ -1202,20 +1214,24 @@ mod tests {
         assert!(run(selected).is_err());
     }
 
-    /// A shallow bound passes without implying that the later defect is absent.
+    /// A shallow bound stays unverified, so the later defect never reads as absent.
     #[test]
     fn a_shallow_bound_never_implies_a_deeper_result() {
         let temp = TempDir::new().unwrap();
         let shallow = temp.path().join("shallow");
         assert!(
-            run(with_depth(
+            !run(with_depth(
                 options("late-buffer", "late-buffer-late-handoff", shallow.clone()),
                 6
             ))
             .unwrap()
         );
         let report = load_report(&shallow);
-        assert_eq!(report["outcome"], "pass");
+        assert_eq!(report["outcome"], "unverified");
+        assert_eq!(
+            report["detail"],
+            "The checked bound of 6 cycles is shallower than the declared bound of 8 cycles, so later cycles stay unverified."
+        );
         assert_eq!(report["completeness"]["checked_bound"], 6);
         assert_eq!(report["completeness"]["declared_bound"], 8);
         assert_eq!(report["completeness"]["shallow"], true);
