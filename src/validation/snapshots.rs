@@ -300,10 +300,15 @@ fn capture(
     let snapshot = match snapshot {
         Ok(snapshot) => snapshot,
         Err(error) => {
+            let outcome = if error.downcast_ref::<UnsupportedCompiler>().is_some() {
+                Outcome::Unsupported
+            } else {
+                Outcome::Unverified
+            };
             session.finish(
                 &serde_json::json!({
                     "schema": SCHEMA,
-                    "outcome": Outcome::Unverified,
+                    "outcome": outcome,
                     "detail": format!("{error:#}"),
                 }),
                 false,
@@ -325,6 +330,18 @@ fn capture(
     )
 }
 
+/// A compiler that refuses the unstable flags cannot produce a snapshot.
+#[derive(Debug)]
+struct UnsupportedCompiler(String);
+
+impl std::fmt::Display for UnsupportedCompiler {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for UnsupportedCompiler {}
+
 fn capture_mir(
     session: &mut Session,
     common: &CommonOptions,
@@ -343,11 +360,16 @@ fn capture_mir(
         ])
         .arg(session.root.join("source.rs"));
     let output = session.run("snapshot-mir", &mut command)?;
-    ensure!(
-        process_passed(&output),
-        "The compiler did not produce MIR: {}",
-        first_stderr(&output)
-    );
+    if !process_passed(&output) {
+        let message = format!(
+            "The compiler did not produce MIR: {}",
+            first_stderr(&output)
+        );
+        if super::mir::unsupported_diagnostic(&output.stderr) {
+            return Err(UnsupportedCompiler(message).into());
+        }
+        return Err(anyhow::anyhow!(message));
+    }
     let source_path = session.root.join("source.rs");
     let normalized = output
         .stdout
@@ -1381,6 +1403,20 @@ mod tests {
                 })
                 .collect(),
         }
+    }
+
+    /// A stable compiler refusal is unsupported, and another error stays unverified.
+    #[test]
+    fn a_stable_refusal_is_marked_unsupported() {
+        let stable: anyhow::Error =
+            UnsupportedCompiler("The compiler did not produce MIR: nightly only".to_owned()).into();
+        assert!(stable.downcast_ref::<UnsupportedCompiler>().is_some());
+        let other: anyhow::Error = anyhow::anyhow!("The MIR output contains no functions");
+        assert!(other.downcast_ref::<UnsupportedCompiler>().is_none());
+        assert_eq!(
+            stable.to_string(),
+            "The compiler did not produce MIR: nightly only"
+        );
     }
 
     #[test]

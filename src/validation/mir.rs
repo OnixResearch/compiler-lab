@@ -987,7 +987,7 @@ fn ice_diagnostic(stderr: &str) -> bool {
         || (stderr.contains("thread 'rustc") && stderr.contains("panicked at"))
 }
 
-fn unsupported_diagnostic(stderr: &str) -> bool {
+pub(super) fn unsupported_diagnostic(stderr: &str) -> bool {
     stderr.contains("only accepted on the nightly compiler")
         || stderr.contains("unknown unstable option:")
         || stderr.contains("Unrecognized option:")

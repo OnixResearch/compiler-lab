@@ -1177,6 +1177,7 @@ A build-system and an oracle-matrix refusal name their adapter or path.
 A pipeline and a source-fuzz report carry their first cause in detail.
 A matrix and a blocked MIR run carry their cause, and a blocked check names its prerequisite.
 The MIR dump probe carries the filter that the caller set.
+A snapshot on a compiler without unstable flags reports unsupported.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

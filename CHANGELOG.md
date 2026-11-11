@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Report a stable-compiler snapshot refusal as unsupported, not unverified.
+
 - Carry the caller dump filter into the MIR capability probe.
 
 - Carry the child cause into a matrix detail and name the blocked MIR prerequisite.
