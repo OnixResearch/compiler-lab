@@ -88,6 +88,9 @@ struct Report {
     tools: Value,
     observations: Vec<Observation>,
     outcome: Outcome,
+    /// The first cause, so a reader of the top level sees it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
     trust_boundary: &'static str,
     replay_of: Option<PathBuf>,
 }
@@ -100,16 +103,20 @@ impl Report {
         outcome: Outcome,
         detail: impl Into<String>,
     ) {
+        let detail = detail.into();
         self.observations.push(Observation {
             candidate,
             stage: stage.to_owned(),
             outcome,
-            detail: detail.into(),
+            detail: detail.clone(),
         });
         if outcome != Outcome::Pass
             && (self.outcome == Outcome::Pass || self.outcome == Outcome::Unverified)
         {
             self.outcome = outcome;
+        }
+        if outcome != Outcome::Pass && self.detail.is_none() {
+            self.detail = Some(format!("candidate {candidate} {stage}: {detail}"));
         }
     }
 }
@@ -634,6 +641,7 @@ pub fn run(options: Options) -> Result<bool> {
         tools: json!({}),
         observations: Vec::new(),
         outcome: Outcome::Unverified,
+        detail: None,
         trust_boundary: TRUST,
         replay_of,
     };
@@ -919,6 +927,37 @@ mod tests {
 
     /// A build failure names its own stage.
     #[test]
+    /// A failing observation reaches the top level.
+    #[test]
+    fn a_failing_observation_reaches_the_top_level() {
+        let mut report = Report {
+            schema: SCHEMA,
+            profile: PROFILE,
+            request: serde_json::json!({}),
+            contract: serde_json::json!({}),
+            tools: serde_json::json!({}),
+            observations: Vec::new(),
+            outcome: Outcome::Pass,
+            detail: None,
+            trust_boundary: TRUST,
+            replay_of: None,
+        };
+        report.observe(0, "build", Outcome::Fail, "Icarus build: syntax error");
+        report.observe(1, "build", Outcome::Fail, "another error");
+        assert_eq!(
+            report.detail.as_deref(),
+            Some("candidate 0 build: Icarus build: syntax error")
+        );
+        let value = serde_json::to_value(&report).unwrap();
+        assert_eq!(
+            value["detail"],
+            "candidate 0 build: Icarus build: syntax error"
+        );
+        report.detail = None;
+        let value = serde_json::to_value(&report).unwrap();
+        assert!(value.get("detail").is_none());
+    }
+
     fn a_build_failure_names_the_build_stage() {
         assert_eq!(failure_stage("Icarus build: line 2: syntax error"), "build");
         assert_eq!(

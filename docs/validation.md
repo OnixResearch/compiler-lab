@@ -1172,6 +1172,7 @@ A checkout directory without entries reads as absent.
 
 The development shell provides Icarus, Verilator, and Yosys from the pinned nixpkgs.
 The `rtl-equivalence` route uses Yosys for all-input equivalence and Icarus for simulation.
+The report keeps each candidate observation, and `detail` names the first cause.
 
 The [validation shell](../nix/validation.nix) pins `nightly-2026-10-19` with rust-src, Miri, cg-clif preview, and `wasm32-unknown-unknown`.
 It also supplies Python and cargo-bisect-rustc.

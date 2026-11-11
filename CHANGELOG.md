@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the first candidate cause in the RTL equivalence report detail.
+
 - Name the kernel and compiler-identity records in their refusals.
 
 - Name the case record in a regression decode refusal.
