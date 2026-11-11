@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep an unreached cover or a shallow bound at unverified in the protocol lane.
+
 - Refuse a repeated RTL or harness input in the protocol lane.
 
 - Name the comparison count on a passing native candidate.

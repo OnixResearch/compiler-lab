@@ -190,6 +190,30 @@ fn property_reason(id: &str, outcome: &str, depth: u64, retained: Option<&str>) 
     )
 }
 
+/// A defect is a fail. An unreached cover or a shallow bound is unverified.
+fn protocol_outcome(defects: &[String], unreached: &[String], shallow: bool) -> Outcome {
+    if !defects.is_empty() {
+        Outcome::Fail
+    } else if !unreached.is_empty() || shallow {
+        Outcome::Unverified
+    } else {
+        Outcome::Pass
+    }
+}
+
+/// A shallow bound never claims a defect, and a rejected property always does.
+#[test]
+fn a_shallow_bound_stays_unverified() {
+    let none: Vec<String> = Vec::new();
+    let cover = vec!["The required cover a reports unreached".to_owned()];
+    let defect = vec!["The safety property a reports rejected".to_owned()];
+    assert_eq!(protocol_outcome(&none, &none, false), Outcome::Pass);
+    assert_eq!(protocol_outcome(&none, &none, true), Outcome::Unverified);
+    assert_eq!(protocol_outcome(&none, &cover, true), Outcome::Unverified);
+    assert_eq!(protocol_outcome(&none, &cover, false), Outcome::Unverified);
+    assert_eq!(protocol_outcome(&defect, &cover, false), Outcome::Fail);
+}
+
 fn reasons_detail(reasons: &[String]) -> String {
     reasons.join(". ")
 }
@@ -788,7 +812,9 @@ pub fn run(options: Options) -> Result<bool> {
     fs::create_dir_all(&script_directory)?;
     let mut safety = Vec::new();
     let mut covers = Vec::new();
-    let mut reasons = Vec::new();
+    // A rejected safety property is a defect. An unreached cover names the bound.
+    let mut defects: Vec<String> = Vec::new();
+    let mut unreached: Vec<String> = Vec::new();
     for property in &contract.properties {
         if property.kind == PropertyKind::Progress {
             safety.push(PropertyResult {
@@ -829,7 +855,7 @@ pub fn run(options: Options) -> Result<bool> {
             Some(&counterexample),
         )?;
         if !admitted {
-            reasons.push(property_reason(
+            defects.push(property_reason(
                 &property.id,
                 &outcome,
                 request.depth,
@@ -869,7 +895,7 @@ pub fn run(options: Options) -> Result<bool> {
             None,
         )?;
         if !admitted {
-            reasons.push(format!(
+            unreached.push(format!(
                 "The required cover {} reports {outcome} within the checked bound of {} cycles",
                 cover.id, request.depth
             ));
@@ -884,13 +910,7 @@ pub fn run(options: Options) -> Result<bool> {
         });
     }
     let shallow = request.depth < request.declared_bound;
-    let outcome = if !reasons.is_empty() {
-        Outcome::Fail
-    } else if shallow {
-        Outcome::Unverified
-    } else {
-        Outcome::Pass
-    };
+    let outcome = protocol_outcome(&defects, &unreached, shallow);
     let report = Report {
         schema: SCHEMA,
         outcome,
@@ -928,8 +948,10 @@ pub fn run(options: Options) -> Result<bool> {
             "trusted": ["verilog frontend", "yosys lowering passes", "SAT engine"],
         }),
         trust_boundary: TRUST,
-        detail: if !reasons.is_empty() {
-            reasons_detail(&reasons)
+        detail: if !defects.is_empty() {
+            reasons_detail(&defects)
+        } else if !unreached.is_empty() {
+            reasons_detail(&unreached)
         } else if shallow {
             shallow_detail(request.depth, request.declared_bound)
         } else {
