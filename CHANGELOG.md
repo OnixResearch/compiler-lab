@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the first non-pass outcome on each campaign case line.
+
 - Match each guided case count to its noun.
 
 - Keep the netlist testbench free of parameter overrides, because synthesis already applied them.

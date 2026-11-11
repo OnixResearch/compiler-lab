@@ -459,6 +459,25 @@ pub(crate) enum Outcome {
     HarnessError,
 }
 
+impl Outcome {
+    /// The snake_case name that the reports and the printed lines share.
+    pub(crate) fn label(&self) -> &'static str {
+        match self {
+            Self::Pass => "pass",
+            Self::Mismatch => "mismatch",
+            Self::OracleDisagreement => "oracle_disagreement",
+            Self::CompilerFailure => "compiler_failure",
+            Self::ExecutionFailure => "execution_failure",
+            Self::Timeout => "timeout",
+            Self::StorageLimit => "storage_limit",
+            Self::Unavailable => "unavailable",
+            Self::Unverified => "unverified",
+            Self::InvalidOutput => "invalid_output",
+            Self::HarnessError => "harness_error",
+        }
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub(crate) struct Observation {
     pub(crate) backend: String,
@@ -2199,7 +2218,7 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
             "case {} seed {}: {}",
             index + 1,
             case.seed,
-            if result.passed() { "pass" } else { "failure" }
+            case_status(&result)
         ));
         report.results.push(result);
         report.outcome = campaign_outcome(
@@ -2273,9 +2292,52 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
     Ok(result.passed())
 }
 
+/// The printed status of one case names its first cause that is not a pass.
+fn case_status(report: &CaseReport) -> &'static str {
+    match report
+        .observations
+        .iter()
+        .find(|observation| observation.outcome != Outcome::Pass)
+    {
+        Some(observation) => observation.outcome.label(),
+        None if report.passed() => "pass",
+        None => "failure",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A case line names the cause rather than a bare failure.
+    #[test]
+    fn a_case_line_names_the_cause() {
+        fn report(outcome: Outcome, values: Option<Vec<u64>>) -> CaseReport {
+            CaseReport {
+                schema: 1,
+                seed: 1,
+                expected: vec![1],
+                observations: vec![Observation {
+                    backend: "clif".to_owned(),
+                    phase: "execute".to_owned(),
+                    outcome,
+                    values,
+                    note: "note".to_owned(),
+                    process: None,
+                    compile_process: None,
+                    rust_run: None,
+                }],
+                semantic: None,
+            }
+        }
+        assert_eq!(case_status(&report(Outcome::Timeout, None)), "timeout");
+        assert_eq!(
+            case_status(&report(Outcome::Mismatch, Some(vec![0]))),
+            "mismatch"
+        );
+        assert_eq!(case_status(&report(Outcome::Pass, Some(vec![1]))), "pass");
+        assert_eq!(Outcome::HarnessError.label(), "harness_error");
+    }
 
     /// A campaign outcome takes the first observation that is not a pass.
     #[test]
