@@ -495,10 +495,20 @@ impl Session {
             object.insert("storage_error".into(), serde_json::to_value(storage_error)?);
             self.write("report.json", &value)?;
         }
-        println!("Validation: {}", if passed { "pass" } else { "fail" });
-        println!("Report: {}", self.root.join("report.json").display());
+        announce(
+            if passed { "pass" } else { "fail" },
+            &self.root.join("report.json"),
+        );
         Ok(passed)
     }
+}
+
+/// Print the verdict and report path. A closed pipe is not a run failure.
+fn announce(verdict: &str, report: &Path) {
+    use std::io::Write;
+    let mut stdout = std::io::stdout().lock();
+    let _ = writeln!(stdout, "Validation: {verdict}");
+    let _ = writeln!(stdout, "Report: {}", report.display());
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

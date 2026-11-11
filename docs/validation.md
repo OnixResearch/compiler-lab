@@ -1179,6 +1179,7 @@ A matrix and a blocked MIR run carry their cause, and a blocked check names its 
 The MIR dump probe carries the filter that the caller set.
 A snapshot on a compiler without unstable flags reports unsupported.
 A matrix detail names its first failing check.
+A closed output pipe is not a run failure, and the verdict lines stay quiet.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

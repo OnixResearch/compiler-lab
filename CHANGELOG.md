@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep a lane quiet when the reader closes the output pipe.
+
 - Name the first failing check in a joined matrix detail.
 
 - Report a stable-compiler snapshot refusal as unsupported, not unverified.
