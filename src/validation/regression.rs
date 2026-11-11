@@ -1032,7 +1032,11 @@ pub fn run(options: Options) -> Result<bool> {
             fs::write(session.root.join("predicate-baseline"), b"baseline\n")?;
         }
         let passed = observation.reproduced;
-        return session.finish(&json!({"schema": 1, "predicate": predicate, "observation": observation, "passed": passed}), passed);
+        return session.finish(
+            &json!({"schema": 1, "outcome": observation.outcome, "predicate": predicate,
+                "observation": observation, "passed": passed}),
+            passed,
+        );
     }
     let mut original_reproduced = false;
     let mut selected = Value::Null;

@@ -1209,6 +1209,7 @@ A campaign report names its outcome beside its case counts.
 A guided report names its outcome beside its case counts.
 A reduction report names its outcome beside its status text.
 A corpus report names its outcome, and a stopped corpus names the failing project.
+A regression predicate report names its outcome beside its observation.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.
