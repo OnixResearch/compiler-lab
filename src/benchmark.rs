@@ -1186,14 +1186,22 @@ pub fn run(options: Options) -> Result<bool> {
     session.finish(&report, passed)
 }
 
-/// An empty selection is not a pass.
+/// An empty selection is not a pass, and one failure kind keeps its own name.
 fn selection_outcome(rows: &[Row]) -> Outcome {
     if rows.is_empty() {
-        Outcome::Unverified
-    } else if rows.iter().all(|row| row.outcome == Outcome::Pass) {
-        Outcome::Pass
-    } else {
-        Outcome::Fail
+        return Outcome::Unverified;
+    }
+    if rows.iter().all(|row| row.outcome == Outcome::Pass) {
+        return Outcome::Pass;
+    }
+    let failed = rows
+        .iter()
+        .filter(|row| row.outcome != Outcome::Pass)
+        .map(|row| row.outcome)
+        .collect::<Vec<_>>();
+    match failed.split_first() {
+        Some((first, rest)) if rest.iter().all(|outcome| outcome == first) => *first,
+        _ => Outcome::Fail,
     }
 }
 
@@ -2248,11 +2256,39 @@ mod tests {
             distributions: Default::default(),
             repeated_workload: None,
         };
-        assert_eq!(selection_outcome(std::slice::from_ref(&row)), Outcome::Fail);
+        assert_eq!(
+            selection_outcome(std::slice::from_ref(&row)),
+            Outcome::Timeout
+        );
         assert_eq!(
             selection_detail(std::slice::from_ref(&row)),
             "The first failing row is compiler/zig-Debug/seed-1/size-3/cold (timeout): The benchmark worker did not complete"
         );
+    }
+
+    /// One failure kind stays, and two kinds become a fail.
+    #[test]
+    fn a_mixed_selection_reads_as_fail() {
+        let mut row = Row {
+            key: "compiler/zig-Debug/seed-1/size-3/cold".to_owned(),
+            group: "compiler".to_owned(),
+            backend: "zig-Debug".to_owned(),
+            seed: 1,
+            size: 3,
+            cache: "cold".to_owned(),
+            cache_boundary: "not_applicable".to_owned(),
+            unit: "case".to_owned(),
+            case_blake3: String::new(),
+            outcome: Outcome::Fail,
+            detail: "The candidate output differs".to_owned(),
+            samples: Vec::new(),
+            distributions: Default::default(),
+            repeated_workload: None,
+        };
+        let mut timeout = row.clone();
+        timeout.outcome = Outcome::Timeout;
+        assert_eq!(selection_outcome(&[row.clone(), timeout]), Outcome::Fail);
+        assert_eq!(selection_outcome(&[row]), Outcome::Fail);
     }
 
     /// An empty selection is not a pass, and it names its absence.

@@ -213,7 +213,7 @@ nix develop --command ./target/release/compiler-lab benchmark \
 `--baseline` needs a `report.json` file, not its directory.
 The comparison reports percentage changes in median total latency for matching workloads.
 Each comparison row under `comparison.rows` keeps `key`, `baseline_p50_ns`, `current_p50_ns`, `percent_change`, and `outcome`.
-The top-level `rows` list keeps the workload outcomes, and its `outcome` names the result, such as `pass` or `fail`.
+The top-level `rows` list keeps the workload outcomes, and its `outcome` names the result, such as `pass`, `fail`, or `timeout`. A row failure kind that every failing row shares stays at the top level.
 A top-level row carries no percentage change.
 A positive change means greater latency.
 Incompatible host, profile, or measurement settings, such as the cache mode, a compiler path, or the backend selection, prevent numeric comparison.

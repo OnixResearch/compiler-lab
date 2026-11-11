@@ -1269,6 +1269,7 @@ A blocked LLVM translation lane names its cause, and a shared cause appears once
 A capability matrix names an absent program without the lane prefix.
 A benchmark comparison of two cache modes is incompatible, and its detail reads as sentences.
 A comparison of two compiler-path or backend selections is incompatible too.
+A benchmark whose rows share one failure kind keeps that name at the top level.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.
