@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the failing stage and error line when a pair module does not build.
+
 - Name the boundary sample count in an LLVM pair agreement.
 
 - Say that a boundary agreement does not establish an LLVM refinement.

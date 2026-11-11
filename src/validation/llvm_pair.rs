@@ -288,7 +288,7 @@ pub fn run(options: Options) -> Result<bool> {
         }
         _ => {
             report.outcome = Outcome::Unsupported;
-            report.detail = "The replay could not run both modules to agreement.".to_owned();
+            report.detail = build_failure_detail(&replay);
         }
     }
     session.finish(&report, false)
@@ -433,6 +433,23 @@ fn control_reasons(request: &Request) -> Vec<String> {
         None => Vec::new(),
         Some(name) if name.trim().is_empty() => vec!["The control name is empty".to_owned()],
         Some(_) => Vec::new(),
+    }
+}
+
+/// A build failure names its stage and its first error line.
+fn build_failure_detail(replay: &Value) -> String {
+    let stage = replay["stage"].as_str().unwrap_or("unknown");
+    let first = replay["compile"]["stderr"]
+        .as_str()
+        .unwrap_or_default()
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim();
+    if first.is_empty() {
+        format!("The {stage} module did not build or link.")
+    } else {
+        format!("The {stage} module did not build or link: {first}")
     }
 }
 
@@ -739,6 +756,24 @@ mod tests {
                 .iter()
                 .any(|reason| reason.contains("external decode")),
             "{found:?}"
+        );
+    }
+
+    /// A failed build names its stage and its first error line.
+    #[test]
+    fn a_failed_build_names_the_stderr_line() {
+        let replay = serde_json::json!({
+            "stage": "source",
+            "compile": {"stderr": "Undefined symbols for architecture arm64:\n  \"_decode\"\n", "exit_code": 1},
+        });
+        assert_eq!(
+            build_failure_detail(&replay),
+            "The source module did not build or link: Undefined symbols for architecture arm64:"
+        );
+        let quiet = serde_json::json!({"stage": "target", "compile": {"stderr": ""}});
+        assert_eq!(
+            build_failure_detail(&quiet),
+            "The target module did not build or link."
         );
     }
 
