@@ -249,14 +249,26 @@ fn pass_detail(configurations: &[Configuration]) -> String {
         .iter()
         .map(|configuration| configuration.mir_checks.len())
         .sum::<usize>();
+    let noun = if configurations.len() == 1 {
+        "configuration"
+    } else {
+        "configurations"
+    };
     format!(
-        "Every one of the {checks} MIR checks passed for {} configurations, and executable equivalence stays out of scope.",
+        "Every one of the {checks} MIR checks passed for {} {noun}, and executable equivalence stays out of scope.",
         configurations.len()
     )
 }
 
-/// The report outcome follows the passing flags and the refused flags.
-fn report_outcome(passed: bool, configurations: &[Configuration]) -> Outcome {
+/// The report outcome follows the source preparation, the passing flags, and the refused flags.
+fn report_outcome(
+    preparation: &Observation,
+    passed: bool,
+    configurations: &[Configuration],
+) -> Outcome {
+    if !preparation.passed() {
+        return preparation.outcome;
+    }
     if passed {
         return Outcome::Pass;
     }
@@ -268,6 +280,18 @@ fn report_outcome(passed: bool, configurations: &[Configuration]) -> Outcome {
         return Outcome::Unsupported;
     }
     Outcome::Fail
+}
+
+/// A preparation failure keeps its own outcome rather than a bare fail.
+#[test]
+fn a_preparation_failure_keeps_its_outcome() {
+    let preparation = Observation::absent(Outcome::HarnessError, "Cannot open the MIR input");
+    assert_eq!(
+        report_outcome(&preparation, false, &[]),
+        Outcome::HarnessError
+    );
+    let ready = Observation::absent(Outcome::Pass, "Sources retained");
+    assert_eq!(report_outcome(&ready, false, &[]), Outcome::Fail);
 }
 
 /// The flags that the selected compiler refused.
@@ -390,7 +414,7 @@ pub fn run(options: Options) -> Result<bool> {
         configurations: &configurations,
         semantic_comparisons_requested: options.compare_executables,
         semantic_scope: "MIR success does not prove executable equivalence. Executable comparisons cover only these runs.",
-        outcome: report_outcome(passed, &configurations),
+        outcome: report_outcome(&preparation, passed, &configurations),
         passed,
         detail,
     };
