@@ -117,6 +117,7 @@ struct Observation {
 #[derive(Serialize)]
 struct Report<'a> {
     schema: u32,
+    outcome: Outcome,
     passed: bool,
     numeric_accepted: bool,
     reference_valid: bool,
@@ -459,6 +460,11 @@ fn save_report(
             .all(|result| result.outcome == Outcome::Pass && result.cleanup.error.is_none());
     let report = Report {
         schema: 4,
+        outcome: results
+            .iter()
+            .map(|result| result.outcome)
+            .find(|outcome| *outcome != Outcome::Pass)
+            .unwrap_or(Outcome::Pass),
         passed,
         numeric_accepted: complete
             && reference_valid
