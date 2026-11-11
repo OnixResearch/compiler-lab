@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Let a port after a comma inherit the range before it.
+
 - Count a port range width in either order.
 
 - Keep reading the top body across a commented endmodule.

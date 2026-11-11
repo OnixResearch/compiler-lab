@@ -354,32 +354,46 @@ fn failure_stage(detail: &str) -> &'static str {
 
 /// One declared width for one named port in the top module body.
 fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
+    const DIRECTIONS: [&str; 3] = ["input", "output", "inout"];
     for (index, _) in text.match_indices(direction) {
-        let rest = &text[index + direction.len()..];
-        let end = rest.find([',', ';', ')']).unwrap_or(rest.len());
-        let segment = rest[..end].trim();
-        if !segment
-            .split(|character: char| !character.is_alphanumeric() && character != '_')
-            .any(|token| token == name)
-        {
-            continue;
-        }
-        let width = match (segment.find('['), segment.find(']')) {
-            (Some(open), Some(close)) if open < close => {
-                let span = &segment[open + 1..close];
-                let (top, bottom) = span.split_once(':')?;
-                let top = top.trim().parse::<u64>().ok()?;
-                let bottom = bottom.trim().parse::<u64>().ok()?;
-                top.abs_diff(bottom) + 1
+        let tail = &text[index + direction.len()..];
+        let end = DIRECTIONS
+            .iter()
+            .filter_map(|other| tail.find(other))
+            .min()
+            .unwrap_or(tail.len());
+        let mut width = 1;
+        for chunk in tail[..end].split(',') {
+            let chunk = chunk.trim_matches(|character: char| {
+                !character.is_alphanumeric()
+                    && character != '_'
+                    && character != '['
+                    && character != ']'
+                    && character != ':'
+            });
+            if let Some(found) = range_width(chunk) {
+                width = found;
             }
-            _ => 1,
-        };
-        return Some(width);
+            let tokens =
+                chunk.split(|character: char| !character.is_alphanumeric() && character != '_');
+            if tokens.into_iter().any(|token| token == name) {
+                return Some(width);
+            }
+        }
     }
     None
 }
 
-/// A range counts its bits whatever the order.
+/// The bit span that a bracket range names.
+fn range_width(text: &str) -> Option<u64> {
+    let span = &text[text.find('[')? + 1..text.find(']')?];
+    let (top, bottom) = span.split_once(':')?;
+    let top = top.trim().parse::<u64>().ok()?;
+    let bottom = bottom.trim().parse::<u64>().ok()?;
+    Some(top.abs_diff(bottom) + 1)
+}
+
+/// A range counts its bits whatever the order, and a later name inherits.
 #[test]
 fn a_range_counts_its_bits() {
     let ascending = "module m(input [0:63] x);\nendmodule\n";
@@ -390,6 +404,10 @@ fn a_range_counts_its_bits() {
     assert_eq!(port_width(byte, "output", "y"), Some(8));
     let single = "module m(input z);\nendmodule\n";
     assert_eq!(port_width(single, "input", "z"), Some(1));
+    let continued = "module m(input [63:0] x, y, output out);\nendmodule\n";
+    assert_eq!(port_width(continued, "input", "y"), Some(64));
+    let mixed = "module m(input [63:0] x, input [7:0] y);\nendmodule\n";
+    assert_eq!(port_width(mixed, "input", "y"), Some(8));
 }
 
 /// The top module body alone, so a neighbouring module cannot answer for it.
