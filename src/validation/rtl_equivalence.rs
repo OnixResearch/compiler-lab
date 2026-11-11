@@ -387,11 +387,18 @@ fn top_body<'a>(text: &'a str, module: &str) -> Option<&'a str> {
         let start = from + found;
         let after = text[start + needle.len()..].chars().next();
         if matches!(after, Some('(' | ' ' | '\t' | '\n') | None) {
-            let rest = &text[start + needle.len()..];
-            return match rest.find("endmodule") {
-                Some(end) => Some(&text[start..start + needle.len() + end]),
-                None => None,
-            };
+            let mut search = start + needle.len();
+            while let Some(found) = text[search..].find("endmodule") {
+                let at = search + found;
+                let line_start = text[..at].rfind('\n').map_or(0, |index| index + 1);
+                let prefix = &text[line_start..at];
+                if prefix.contains("//") || prefix.contains("/*") {
+                    search = at + "endmodule".len();
+                    continue;
+                }
+                return Some(&text[start..at]);
+            }
+            return None;
         }
         from = start + needle.len();
     }

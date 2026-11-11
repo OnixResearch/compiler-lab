@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep reading the top body across a commented endmodule.
+
 - Say declared rather than injected for an LLVM pair control.
 
 - Name the stage that a pair replay timeout or storage limit stopped.
