@@ -1241,6 +1241,7 @@ A shallow protocol bound stays unverified, and only a rejected safety property f
 A refused build-system command names its status and its exit state.
 A failed guided trial names its first observation outcome.
 A storage stop names its cause without the internal bracket, and the report always holds a detail.
+A comparison bundle without its report names the absent report path.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

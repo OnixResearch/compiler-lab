@@ -148,8 +148,11 @@ fn read_bundle(bundle: &Path) -> Result<Retained> {
         "The synthesis bundle {} is not a directory",
         bundle.display()
     );
-    let retained: Retained = serde_json::from_slice(&fs::read(bundle.join("report.json"))?)
-        .with_context(|| format!("Decode {}", bundle.join("report.json").display()))?;
+    let report_path = bundle.join("report.json");
+    let bytes = fs::read(&report_path)
+        .with_context(|| format!("Read the synthesis bundle report {}", report_path.display()))?;
+    let retained: Retained = serde_json::from_slice(&bytes)
+        .with_context(|| format!("Decode {}", report_path.display()))?;
     ensure!(
         retained.schema == SCHEMA,
         "The synthesis bundle schema is unsupported"

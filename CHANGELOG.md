@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the absent synthesis report path on a comparison refusal.
+
 - Name the comparison row list in the benchmark guide.
 
 - Name the storage cause without an internal bracket, and keep a report detail.
