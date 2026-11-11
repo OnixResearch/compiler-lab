@@ -4960,7 +4960,9 @@ mod tests {
         )
         .expect("The benchmark guide reads");
         assert!(
-            text.contains("Each row keeps `key`, `baseline_p50_ns`, `current_p50_ns`, `percent_change`, and `outcome`."),
+            text.contains(
+                "Each comparison row under `comparison.rows` keeps `key`, `baseline_p50_ns`, `current_p50_ns`, `percent_change`, and `outcome`."
+            ),
             "The guide keeps the row fields"
         );
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
@@ -5020,6 +5022,13 @@ mod tests {
             row["percent_change"].is_number(),
             "The row keeps a numeric change"
         );
+        let top = report["rows"].as_array().expect("The workload rows exist");
+        assert!(!top.is_empty(), "The report keeps a workload row");
+        assert!(
+            top[0].get("baseline_p50_ns").is_none(),
+            "A top-level row carries no percentage change"
+        );
+        assert_eq!(top[0]["outcome"], "pass");
     }
 
     /// The revisions report keeps its cache evidence.

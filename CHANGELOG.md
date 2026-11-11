@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the comparison row list in the benchmark guide.
+
 - Name the storage cause without an internal bracket, and keep a report detail.
 
 - Name the first observation outcome on a failed guided case line.

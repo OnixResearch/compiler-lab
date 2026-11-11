@@ -37,7 +37,7 @@ impl fmt::Display for StorageLimitError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
-            "Storage limit reached: used {} bytes, maximum {} bytes, free {} bytes, minimum free {} bytes",
+            "Storage limit reached: used {} bytes, maximum {} bytes, free {} bytes, minimum free {} bytes.",
             self.usage.used_bytes,
             self.limits.max_bytes,
             self.usage.free_bytes,
@@ -483,7 +483,7 @@ mod tests {
         };
         assert_eq!(
             error.to_string(),
-            "Storage limit reached: used 236 bytes, maximum 2147483648 bytes, free 3423051776 bytes, minimum free 104857600000000 bytes"
+            "Storage limit reached: used 236 bytes, maximum 2147483648 bytes, free 3423051776 bytes, minimum free 104857600000000 bytes."
         );
     }
 
