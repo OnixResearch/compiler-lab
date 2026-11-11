@@ -196,7 +196,7 @@ fn passing_detail(projects: usize) -> Option<String> {
     } else {
         "corpus projects"
     };
-    Some(format!("Every one of the {projects} {noun} passed"))
+    Some(format!("Every one of the {projects} {noun} passed."))
 }
 
 /// A project count on a pass agrees with its noun.
@@ -205,11 +205,11 @@ fn a_passing_corpus_names_its_project_count() {
     assert_eq!(passing_detail(0), None);
     assert_eq!(
         passing_detail(1),
-        Some("Every one of the 1 corpus project passed".to_owned())
+        Some("Every one of the 1 corpus project passed.".to_owned())
     );
     assert_eq!(
         passing_detail(2),
-        Some("Every one of the 2 corpus projects passed".to_owned())
+        Some("Every one of the 2 corpus projects passed.".to_owned())
     );
 }
 

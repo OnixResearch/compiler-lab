@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a benchmark, lifecycle, or corpus pass detail with a full stop.
+
 - End a declared control detail with a full stop.
 
 - End a semantic coverage detail with a full stop.

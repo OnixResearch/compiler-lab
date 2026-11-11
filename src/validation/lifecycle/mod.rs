@@ -462,11 +462,11 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
 /// Name the case count in a lifecycle pass.
 fn pass_detail(cases: usize) -> String {
     if cases == 1 {
-        "One lifecycle case matched its expected result, and each finite model check completed"
+        "One lifecycle case matched its expected result, and each finite model check completed."
             .to_owned()
     } else {
         format!(
-            "Every one of the {cases} lifecycle cases matched its expected result, and each finite model check completed"
+            "Every one of the {cases} lifecycle cases matched its expected result, and each finite model check completed."
         )
     }
 }
@@ -668,7 +668,7 @@ mod tests {
     fn a_lifecycle_pass_names_its_case_count() {
         assert_eq!(
             pass_detail(1),
-            "One lifecycle case matched its expected result, and each finite model check completed"
+            "One lifecycle case matched its expected result, and each finite model check completed."
         );
         assert!(pass_detail(23).starts_with("Every one of the 23 lifecycle cases matched"));
     }

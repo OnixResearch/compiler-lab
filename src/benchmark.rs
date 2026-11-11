@@ -1221,10 +1221,10 @@ fn selection_detail(rows: &[Row]) -> String {
 /// A benchmark pass names the rows that it measured.
 fn pass_detail(rows: usize) -> String {
     if rows == 1 {
-        "One latency row ran to completion, and its samples met the policy".to_owned()
+        "One latency row ran to completion, and its samples met the policy.".to_owned()
     } else {
         format!(
-            "Every one of the {rows} latency rows ran to completion, and their samples met the policy"
+            "Every one of the {rows} latency rows ran to completion, and their samples met the policy."
         )
     }
 }

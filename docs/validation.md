@@ -1244,6 +1244,7 @@ A storage stop names its cause without the internal bracket, and the report alwa
 A comparison bundle without its report names the absent report path.
 A coverage detail ends with a full stop.
 A declared control detail ends with a full stop.
+A benchmark, lifecycle, or corpus pass detail ends with a full stop.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.
