@@ -92,7 +92,10 @@ pub fn run(mut options: Options) -> Result<bool> {
             .map(reports::error_outcome)
             .unwrap_or_else(|| adapter_outcome(&adapters))
     };
-    let error = result.err().map(|error| format!("{error:#}"));
+    let error = result
+        .err()
+        .map(|error| format!("{error:#}"))
+        .or_else(|| adapter_cause(&adapters));
     session.finish(&serde_json::json!({
         "schema": 1, "kind": "build-system", "phase": options.phase,
         "outcome": outcome,
@@ -102,6 +105,14 @@ pub fn run(mut options: Options) -> Result<bool> {
         "trust_boundary": "Native reports describe upstream observations. The lab checks products separately. These checks do not prove compiler correctness, global reproducibility, or sandbox completeness.",
         "acquisition": "Prefetch permits downloads. Validation forbids downloads and remote substitution. Prefetch success is not a validation verdict.",
     }), passed)
+}
+
+/// The first adapter that did not pass, with its cause.
+fn adapter_cause(adapters: &[AdapterReport]) -> Option<String> {
+    adapters
+        .iter()
+        .find(|report| report.outcome != Outcome::Pass)
+        .map(|report| format!("{:?}: {}", report.adapter, report.detail))
 }
 
 fn campaign(
@@ -769,4 +780,33 @@ fn adapter_outcome(adapters: &[AdapterReport]) -> Outcome {
     .into_iter()
     .find(|outcome| outcomes.contains(outcome))
     .unwrap_or(Outcome::Fail)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The first adapter that did not pass supplies the top-level cause.
+    #[test]
+    fn the_first_failing_adapter_reaches_the_top_level() {
+        let adapters = vec![
+            AdapterReport {
+                adapter: Adapter::Mantle,
+                stages: Vec::new(),
+                outcome: Outcome::Unavailable,
+                detail: "needs x86_64 Linux".to_owned(),
+            },
+            AdapterReport {
+                adapter: Adapter::Crane,
+                stages: Vec::new(),
+                outcome: Outcome::Fail,
+                detail: "later failure".to_owned(),
+            },
+        ];
+        assert_eq!(
+            adapter_cause(&adapters).as_deref(),
+            Some("Mantle: needs x86_64 Linux")
+        );
+        assert_eq!(adapter_cause(&[]), None);
+    }
 }

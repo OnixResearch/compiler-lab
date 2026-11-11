@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the absent spec project and the first failing build adapter.
+
 - Name the netlist-less bundle and its outcome in a comparison refusal.
 
 - Name the first failing synthesis observation at the top level.

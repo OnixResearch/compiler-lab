@@ -1173,6 +1173,7 @@ A repair report mirrors its cause at the top level.
 A memory report mirrors its error and names the setup record.
 A synthesis report names its first failing observation at the top level.
 A bundle refusal names the bundle and its outcome.
+A build-system and an oracle-matrix refusal name their adapter or path.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

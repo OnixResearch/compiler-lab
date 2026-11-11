@@ -101,16 +101,23 @@ pub fn run(options: Options) -> Result<bool> {
     if let Some(path) = &options.replay {
         return replay::run(&mut session, &options, path);
     }
-    let project = options
+    let project_path = options
         .spec_project
         .as_deref()
-        .context("The matrix requires a spec project")?
-        .canonicalize()?;
-    let vermilion = options
+        .context("The matrix requires a spec project")?;
+    let project = project_path
+        .canonicalize()
+        .with_context(|| format!("The spec project is absent at {}", project_path.display()))?;
+    let vermilion_path = options
         .vermilion_root
         .as_deref()
-        .context("The matrix requires a Vermilion checkout")?
-        .canonicalize()?;
+        .context("The matrix requires a Vermilion checkout")?;
+    let vermilion = vermilion_path.canonicalize().with_context(|| {
+        format!(
+            "The Vermilion checkout is absent at {}",
+            vermilion_path.display()
+        )
+    })?;
     session.write(
         "request.json",
         &serde_json::json!({
