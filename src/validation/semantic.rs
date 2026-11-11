@@ -102,7 +102,7 @@ fn coverage_detail(targets: usize, unresolved: usize, evaluations: u32) -> Strin
         } else {
             "locations"
         };
-        format!("The retained suite executed all {targets} program {noun}")
+        format!("The retained suite executed all {targets} program {noun}.")
     } else {
         let (noun, verb) = if unresolved == 1 {
             ("location", "stays")
@@ -114,7 +114,7 @@ fn coverage_detail(targets: usize, unresolved: usize, evaluations: u32) -> Strin
         } else {
             "evaluations"
         };
-        format!("{unresolved} program {noun} {verb} unresolved after {evaluations} {trials}")
+        format!("{unresolved} program {noun} {verb} unresolved after {evaluations} {trials}.")
     }
 }
 
@@ -284,23 +284,23 @@ mod tests {
     fn a_coverage_count_matches_its_noun() {
         assert_eq!(
             coverage_detail(1, 0, 198),
-            "The retained suite executed all 1 program location"
+            "The retained suite executed all 1 program location."
         );
         assert_eq!(
             coverage_detail(4, 0, 198),
-            "The retained suite executed all 4 program locations"
+            "The retained suite executed all 4 program locations."
         );
         assert_eq!(
             coverage_detail(4, 1, 198),
-            "1 program location stays unresolved after 198 evaluations"
+            "1 program location stays unresolved after 198 evaluations."
         );
         assert_eq!(
             coverage_detail(4, 3, 198),
-            "3 program locations stay unresolved after 198 evaluations"
+            "3 program locations stay unresolved after 198 evaluations."
         );
         assert_eq!(
             coverage_detail(2, 65, 1),
-            "65 program locations stay unresolved after 1 evaluation"
+            "65 program locations stay unresolved after 1 evaluation."
         );
     }
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a semantic coverage detail with a full stop.
+
 - Name the absent synthesis report path on a comparison refusal.
 
 - Name the comparison row list in the benchmark guide.
