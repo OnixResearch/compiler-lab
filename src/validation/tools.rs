@@ -55,6 +55,9 @@ struct ToolReport {
 struct Report {
     schema: u32,
     outcome: Outcome,
+    /// The absent tools, in record order, so a reader sees the cause.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
     tools: Vec<ToolReport>,
 }
 
@@ -104,10 +107,25 @@ pub fn run(options: Options) -> Result<bool> {
         &Report {
             schema: 1,
             outcome,
+            detail: absent_detail(&tools),
             tools,
         },
         passed,
     )
+}
+
+/// The absent tools, so a reader of the top level sees the cause.
+fn absent_detail(tools: &[ToolReport]) -> Option<String> {
+    let absent = tools
+        .iter()
+        .filter(|tool| !tool.available)
+        .map(|tool| tool.name.as_str())
+        .collect::<Vec<_>>();
+    match absent.len() {
+        0 => None,
+        1 => Some(format!("1 tool is absent: {}", absent[0])),
+        count => Some(format!("{count} tools are absent: {}", absent.join(", "))),
+    }
 }
 
 pub(crate) fn locate(explicit: Option<&Path>, name: &str) -> Result<PathBuf> {
@@ -137,18 +155,35 @@ pub(crate) fn locate(explicit: Option<&Path>, name: &str) -> Result<PathBuf> {
 }
 
 pub(crate) fn version(session: &mut Session, name: &str, binary: &Path) -> Result<String> {
+    version_probe(session, name, binary).1
+}
+
+/// The version, and whether the binary started at all.
+pub(crate) fn version_probe(
+    session: &mut Session,
+    name: &str,
+    binary: &Path,
+) -> (bool, Result<String>) {
     let mut command = Command::new(binary);
     command.arg(if name == "aeneas" {
         "-version"
     } else {
         "--version"
     });
-    let mut output = session.run(&format!("{name}-version"), &mut command)?;
+    let mut output = match session.run(&format!("{name}-version"), &mut command) {
+        Ok(output) => output,
+        Err(error) => return (false, Err(error)),
+    };
     if !super::process_passed(&output) {
         let mut fallback = Command::new(binary);
         fallback.arg("version");
-        output = session.run(&format!("{name}-version-fallback"), &mut fallback)?;
-        ensure!(super::process_passed(&output), "The {name} version failed");
+        output = match session.run(&format!("{name}-version-fallback"), &mut fallback) {
+            Ok(output) => output,
+            Err(error) => return (true, Err(error)),
+        };
+        if !super::process_passed(&output) {
+            return (true, Err(anyhow::anyhow!("The {name} version failed")));
+        }
     }
     let version = output
         .stdout
@@ -159,8 +194,10 @@ pub(crate) fn version(session: &mut Session, name: &str, binary: &Path) -> Resul
         .take(3)
         .collect::<Vec<_>>()
         .join(" | ");
-    ensure!(!version.is_empty(), "The {name} version is empty");
-    Ok(version)
+    if version.is_empty() {
+        return (true, Err(anyhow::anyhow!("The {name} version is empty")));
+    }
+    (true, Ok(version))
 }
 
 fn probe_checkout(name: &str, explicit: Option<&Path>) -> ToolReport {
@@ -232,7 +269,8 @@ fn probe(session: &mut Session, name: &str, explicit: Option<&Path>) -> ToolRepo
             };
         }
     };
-    match version(session, name, &resolved) {
+    let (started, probe) = version_probe(session, name, &resolved);
+    match probe {
         Ok(version) => ToolReport {
             name: name.to_owned(),
             requested,
@@ -246,7 +284,7 @@ fn probe(session: &mut Session, name: &str, explicit: Option<&Path>) -> ToolRepo
             name: name.to_owned(),
             requested,
             resolved: Some(resolved.display().to_string()),
-            available: true,
+            available: started,
             version: None,
             blake3: Some(blake3),
             error: Some(format!("Version probe failed: {error:#}")),
@@ -257,6 +295,31 @@ fn probe(session: &mut Session, name: &str, explicit: Option<&Path>) -> ToolRepo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An absent tool reads as absent, and a supplied one reads as present.
+    #[test]
+    fn the_absent_summary_names_each_absent_tool() {
+        let tool = |name: &str, available: bool| ToolReport {
+            name: name.to_owned(),
+            requested: String::new(),
+            resolved: None,
+            available,
+            version: None,
+            blake3: None,
+            error: None,
+        };
+        let all_absent = vec![tool("charon", false), tool("lean", false)];
+        assert_eq!(
+            absent_detail(&all_absent).unwrap(),
+            "2 tools are absent: charon, lean"
+        );
+        assert_eq!(
+            absent_detail(&[tool("charon", false)]).unwrap(),
+            "1 tool is absent: charon"
+        );
+        assert_eq!(absent_detail(&[tool("z3", true)]), None);
+        assert_eq!(absent_detail(&[]), None);
+    }
 
     #[test]
     fn explicit_missing_binary_is_unavailable() {

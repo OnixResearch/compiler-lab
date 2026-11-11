@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the absent tools in the tools report detail, and read a binary that cannot start as absent.
+
 - Record a snapshot capture error under `detail`, where every reader looks.
 
 - Name the record in a source-fuzz replay refusal.

@@ -3874,6 +3874,32 @@ mod tests {
         );
     }
 
+    /// A binary that cannot start reads as absent.
+    #[test]
+    fn a_binary_that_cannot_start_reads_as_absent() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .args(["validate", "tools", "--z3", "/etc/hosts"])
+            .arg("--out")
+            .arg(work.path().join("out"))
+            .output()
+            .expect("The probe runs");
+        assert_eq!(output.status.code(), Some(1), "It is not a pass");
+        let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
+        let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
+        let z3 = report["tools"]
+            .as_array()
+            .expect("The tools list exists")
+            .iter()
+            .find(|tool| tool["name"] == "z3")
+            .expect("The z3 entry exists");
+        assert_eq!(z3["available"], false, "The binary cannot start");
+        let detail = report["detail"].as_str().expect("The detail exists");
+        assert!(detail.contains("z3"), "The detail names z3: {detail}");
+    }
+
     /// A failed version probe keeps the binary available.
     #[test]
     fn a_failed_version_probe_keeps_the_binary_available() {
