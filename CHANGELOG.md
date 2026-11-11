@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the comparison count on a passing native candidate.
+
 - Name the first non-pass outcome on a replay line.
 
 - Count an unresolved campaign case apart, and exit successfully only on a pass.

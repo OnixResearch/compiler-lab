@@ -170,6 +170,30 @@ fn classify(output: &ProcessOutput, failure: &'static str) -> Result<()> {
     }
 }
 
+/// A pass names the comparison count that agreed.
+fn pass_detail(comparisons: &Value) -> String {
+    let count = comparisons.as_array().map_or(0, |items| items.len());
+    let noun = if count == 1 {
+        "comparison"
+    } else {
+        "comparisons"
+    };
+    format!("The candidate agreed with the reference on all {count} {noun}")
+}
+
+/// A pass names its comparison count, and the noun agrees with it.
+#[test]
+fn a_passing_candidate_names_its_comparison_count() {
+    assert_eq!(
+        pass_detail(&serde_json::json!([{"equal": true}])),
+        "The candidate agreed with the reference on all 1 comparison"
+    );
+    assert_eq!(
+        pass_detail(&serde_json::json!([{"equal": true}, {"equal": true}])),
+        "The candidate agreed with the reference on all 2 comparisons"
+    );
+}
+
 /// The exit state of a refused command, with a sentence when it captured no message.
 fn exit_detail(output: &ProcessOutput) -> String {
     let message = output.stderr.trim();
@@ -607,6 +631,7 @@ fn evaluate(session: &mut Session, options: &Options, report: &mut Value) -> Res
         }
     }
     report["outcome"] = json!("pass");
+    report["detail"] = json!(pass_detail(&report["comparisons"]));
     Ok(())
 }
 
