@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bind the retained witness record to the semantic replay.
+
 - Record the retained bundle in an LLVM pair replay report.
 
 - Name the changed part in an LLVM pair replay refusal.

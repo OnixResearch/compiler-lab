@@ -646,6 +646,7 @@ A count of one location or one evaluation reads in the singular.
 A location without a witness is unresolved, and it is not an unreachability claim.
 The comparison binds the case digest, the evaluator identity, the candidate order, the targets, the witnesses, and the coverage.
 A changed program, a changed evaluator, an invented coverage event, or a redirected witness fails replay.
+The replay also compares the retained witness record with a fresh search.
 Replay also accepts a guided corpus bundle, which retains `case.json` and `semantic.json` without a request record.
 
 `run --semantic-budget <count>` stores one summary per evaluated case.

@@ -162,6 +162,27 @@ fn report_for(
     session.finish(&report, true)
 }
 
+/// The retained witness record must match the fresh search.
+fn ensure_witness_record(replay: &std::path::Path, search: &semantic_trace::Search) -> Result<()> {
+    let path = replay.join("witnesses.json");
+    if !path.is_file() {
+        return Ok(());
+    }
+    let retained: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)
+        .with_context(|| format!("Decode {}", path.display()))?;
+    let fresh = serde_json::json!({
+        "profile": semantic_trace::PROFILE,
+        "case_blake3": search.case_blake3,
+        "witnesses": search.witnesses,
+        "unresolved": search.unresolved,
+    });
+    ensure!(
+        retained == fresh,
+        "The retained witness record differs from a fresh search"
+    );
+    Ok(())
+}
+
 pub fn run(options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
     if let Some(replay) = &options.replay {
@@ -194,6 +215,7 @@ pub fn run(options: Options) -> Result<bool> {
         };
         semantic_trace::verify(&case, &search)
             .context("The retained semantic search differs from a fresh search")?;
+        ensure_witness_record(replay, &search)?;
         return report_for(&mut session, &request, &search, Some(replay.clone()));
     }
     let case_path = options.case.as_ref().context("Supply --case or --replay")?;
@@ -274,6 +296,35 @@ mod tests {
         assert!(search.unresolved.is_empty(), "{:?}", search.unresolved);
         assert!(search.unreachable.is_empty());
         assert!(!search.witnesses.is_empty());
+    }
+
+    /// A redirected witness record blocks replay.
+    #[test]
+    fn a_redirected_witness_record_blocks_replay() {
+        let case = branch_case();
+        let search = semantic_trace::search(&case, 256, case.seed).unwrap();
+        let work = tempfile::tempdir().unwrap();
+        let clean = serde_json::json!({
+            "profile": semantic_trace::PROFILE,
+            "case_blake3": search.case_blake3,
+            "witnesses": search.witnesses,
+            "unresolved": search.unresolved,
+        });
+        std::fs::write(
+            work.path().join("witnesses.json"),
+            serde_json::to_vec(&clean).unwrap(),
+        )
+        .unwrap();
+        assert!(ensure_witness_record(work.path(), &search).is_ok());
+        let mut tampered = clean.clone();
+        tampered["witnesses"][0]["result"] = serde_json::json!(12345);
+        std::fs::write(
+            work.path().join("witnesses.json"),
+            serde_json::to_vec(&tampered).unwrap(),
+        )
+        .unwrap();
+        let error = ensure_witness_record(work.path(), &search).unwrap_err();
+        assert!(format!("{error:#}").contains("The retained witness record differs"));
     }
 
     #[test]
