@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse a protocol contract that declares no safety property or cover.
+
 - Join protocol refusal reasons as separate sentences.
 
 - Keep the child lane's outcome in a matrix record, and label each failing check.

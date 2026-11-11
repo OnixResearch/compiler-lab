@@ -266,6 +266,14 @@ fn validate_contract(contract: &Contract) -> Result<Option<String>> {
     );
     ensure!(contract.capacity > 0, "The capacity is zero");
     ensure!(
+        !contract.properties.is_empty(),
+        "The contract declares no safety property"
+    );
+    ensure!(
+        !contract.covers.is_empty(),
+        "The contract declares no required cover"
+    );
+    ensure!(
         !contract.environment.is_empty(),
         "The environment assumptions are absent"
     );
@@ -1245,6 +1253,30 @@ mod tests {
             load_report(&large)["subject"]["parameters"]["INIT_STEPS"],
             6
         );
+    }
+
+    /// A contract that declares no obligation cannot pass.
+    #[test]
+    fn an_empty_contract_set_is_refused() {
+        let mut contract: Contract = serde_json::from_slice(
+            &fs::read(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("src/validation/rtl_protocol/fixtures/ready-valid.contract.json"),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        contract.covers.clear();
+        let error = validate_contract(&contract).unwrap_err();
+        assert!(format!("{error:#}").contains("declares no required cover"));
+        contract.covers.push(super::Cover {
+            id: "restored".into(),
+            signal: contract.clock.name.clone(),
+            description: "The cover returns to the idle state".into(),
+        });
+        contract.properties.clear();
+        let error = validate_contract(&contract).unwrap_err();
+        assert!(format!("{error:#}").contains("declares no safety property"));
     }
 
     /// A joined refusal reads as separate sentences.

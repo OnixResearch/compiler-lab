@@ -463,6 +463,7 @@ Each profile admits one positive-edge clock, a synchronous reset, and a fixed da
 ```
 
 The contract owns the environment assumptions, the reset epoch, the safety properties, and the required covers.
+A contract that declares no safety property or no cover is an invalid input.
 It declares harness parameters, and each result binds them.
 It also names each harness monitor that starts at zero.
 The candidate registers keep an arbitrary initial value, and the reset asserts at cycle one.
