@@ -176,7 +176,8 @@ struct Report {
     executables: BTreeMap<PathBuf, String>,
     source_snapshots: BTreeMap<String, String>,
     cases: Vec<Case>,
-    detail: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
 }
 
 pub fn run(options: Options) -> Result<bool> {
@@ -189,7 +190,7 @@ pub fn run(options: Options) -> Result<bool> {
         executables: BTreeMap::new(),
         source_snapshots: BTreeMap::new(),
         cases: Vec::new(),
-        detail: String::new(),
+        detail: None,
     };
     match check(&mut session, &mut report) {
         Ok(()) => {
@@ -210,7 +211,7 @@ pub fn run(options: Options) -> Result<bool> {
         }
         Err(error) => {
             report.outcome = Outcome::from_error(&error);
-            report.detail = format!("{error:#}");
+            report.detail = Some(format!("{error:#}"));
         }
     }
     session.finish(&report, report.outcome == Outcome::Pass)

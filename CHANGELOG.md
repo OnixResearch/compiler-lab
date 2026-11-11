@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Drop the empty `detail` field from a passing isolation report.
+
 - Name the first candidate cause in the RTL equivalence report detail.
 
 - Name the kernel and compiler-identity records in their refusals.

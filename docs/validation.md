@@ -1165,6 +1165,7 @@ A failed version probe preserves binary availability and records its error.
 A binary that cannot start reads as absent.
 A refused snapshot, provenance, corpus, or revisions run keeps its cause in `detail`.
 A regression bundle with no recognized record names its path.
+A report with no cause keeps no `detail` field, and it never holds an empty string.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.
 An unreadable or malformed lab record names its path in the refusal.
