@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the absent Rust checkout or suite path in a conformance error.
+
 - Join hardware refusal reasons as sentences, and say an absent claim.
 
 - Refuse a protocol contract that declares no safety property or cover.

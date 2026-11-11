@@ -805,13 +805,30 @@ fn harness_outcome(process: &ProcessOutput, summaries: &[HarnessSummary]) -> Out
     Outcome::Pass
 }
 
+/// An absent checkout path names the path.
+#[test]
+fn an_absent_checkout_path_names_the_path() {
+    let error = checked_checkout_path(Path::new("/tmp/no-checkout"), Path::new("tests/ui/x.rs"))
+        .unwrap_err();
+    let text = format!("{error:#}");
+    assert!(text.contains("tests/ui/x.rs"), "{text}");
+    assert!(text.contains("/tmp/no-checkout"), "{text}");
+}
+
 fn checked_checkout_path(checkout: &Path, relative: &Path) -> Result<PathBuf> {
     safe_relative(relative)?;
     let mut current = checkout.to_owned();
     for component in relative.components() {
         current.push(component);
+        let present = fs::symlink_metadata(&current).with_context(|| {
+            format!(
+                "The checkout source path {} is absent beneath {}",
+                relative.display(),
+                checkout.display()
+            )
+        })?;
         ensure!(
-            !fs::symlink_metadata(&current)?.file_type().is_symlink(),
+            !present.file_type().is_symlink(),
             "The checkout source path must not contain symbolic links"
         );
     }
@@ -865,11 +882,13 @@ fn copy_source_tree(
 }
 
 fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> Result<bool> {
-    let checkout = options
+    let requested = options
         .rust_checkout
         .as_ref()
-        .context("Missing Rust checkout")?
-        .canonicalize()?;
+        .context("Missing Rust checkout")?;
+    let checkout = requested
+        .canonicalize()
+        .with_context(|| format!("The Rust checkout {} is absent", requested.display()))?;
     let revision = options
         .rust_revision
         .as_deref()
