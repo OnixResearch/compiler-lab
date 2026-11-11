@@ -2310,15 +2310,12 @@ fn case_summary(report: &CaseReport) -> serde_json::Value {
     if let Some(object) = value.as_object_mut() {
         object.insert("outcome".into(), serde_json::json!(case_status(report)));
         object.insert("passed".into(), serde_json::json!(report.passed()));
-        if let Some(observation) = report
-            .observations
-            .iter()
-            .find(|observation| observation.outcome != Outcome::Pass)
-        {
-            let note = observation.note.trim();
-            if !note.is_empty() {
-                object.insert("detail".into(), serde_json::json!(note));
-            }
+        let status = case_status(report);
+        if status != "pass" {
+            object.insert(
+                "detail".into(),
+                serde_json::json!(format!("The replay ended with {status}.")),
+            );
         }
     }
     value
@@ -2346,7 +2343,7 @@ fn a_replay_report_names_its_status() {
     let value = case_summary(&report);
     assert_eq!(value["outcome"], "timeout");
     assert_eq!(value["passed"], false);
-    assert_eq!(value["detail"], "The compiler timed out");
+    assert_eq!(value["detail"], "The replay ended with timeout.");
     assert_eq!(value["observations"].as_array().map(Vec::len), Some(1));
 }
 

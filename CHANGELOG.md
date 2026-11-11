@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read the replay cause as one sentence.
+
 - Name the outcome, the verdict, and the first cause in a replay report.
 
 - Name the baseline comparability digest on a key refusal.
