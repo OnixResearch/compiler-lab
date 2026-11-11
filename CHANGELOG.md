@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep no detail field on a benchmark row that passed.
+
 - Keep a shared benchmark row failure kind at the top-level outcome.
 
 - Compare every compiler path and the backend selection in a benchmark baseline.

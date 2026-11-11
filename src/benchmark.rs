@@ -327,6 +327,7 @@ struct Row {
     unit: String,
     case_blake3: String,
     outcome: Outcome,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     detail: String,
     samples: Vec<Sample>,
     distributions: BTreeMap<String, Distribution>,
