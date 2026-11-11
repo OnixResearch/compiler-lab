@@ -143,7 +143,9 @@ impl Report {
     ) {
         let detail = detail.into();
         if outcome != Outcome::Pass && self.detail.is_none() {
-            self.detail = Some(format!("candidate {candidate} {stage}: {detail}"));
+            self.detail = Some(super::sentence(format!(
+                "candidate {candidate} {stage}: {detail}"
+            )));
         }
         self.observations.push(Observation {
             candidate,
@@ -851,10 +853,10 @@ mod tests {
         report.observe(1, "synthesis", Outcome::Fail, "also absent");
         assert_eq!(
             report.detail.as_deref(),
-            Some("candidate 0 interface: no module")
+            Some("candidate 0 interface: no module.")
         );
         let value = serde_json::to_value(&report).unwrap();
-        assert_eq!(value["detail"], "candidate 0 interface: no module");
+        assert_eq!(value["detail"], "candidate 0 interface: no module.");
     }
 
     /// A synthesis failure names either a candidate defect or an engine error.

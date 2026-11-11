@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Route an RTL synthesis observation detail through the sentence helper.
+
 - Route an RTL equivalence observation detail through the sentence helper.
 
 - Name the conformance fixtures on a builtin pass.
