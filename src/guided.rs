@@ -602,7 +602,13 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             } else if passed {
                 "pass"
             } else {
-                "failure"
+                first_non_pass(result.iter().flat_map(|report| {
+                    report
+                        .observations
+                        .iter()
+                        .map(|observation| observation.outcome)
+                }))
+                .unwrap_or("failure")
             };
             if let Some(error) = &record.coverage_error {
                 crate::output::error_line(format_args!("case {} coverage: {error}", index + 1));
@@ -678,6 +684,28 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         out.join("guided.json").display()
     ));
     Ok(report.passed)
+}
+
+/// The first observation outcome that is not a pass.
+fn first_non_pass(outcomes: impl IntoIterator<Item = lab::Outcome>) -> Option<&'static str> {
+    outcomes
+        .into_iter()
+        .find(|outcome| *outcome != lab::Outcome::Pass)
+        .map(|outcome| outcome.label())
+}
+
+#[test]
+fn a_failed_trial_names_its_first_outcome() {
+    assert_eq!(
+        first_non_pass([lab::Outcome::Pass, lab::Outcome::Timeout]),
+        Some("timeout")
+    );
+    assert_eq!(
+        first_non_pass([lab::Outcome::Mismatch, lab::Outcome::Timeout]),
+        Some("mismatch")
+    );
+    assert_eq!(first_non_pass([lab::Outcome::Pass]), None);
+    assert_eq!(first_non_pass([]), None);
 }
 
 fn preserve_failure(

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the first observation outcome on a failed guided case line.
+
 - Name the status and the exit state on a refused build-system or Kani command.
 
 - Document the unverified case count in the campaign report guide.
