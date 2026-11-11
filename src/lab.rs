@@ -2285,7 +2285,8 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
     let work = out.join("work");
     fs::create_dir(&work)?;
     let result = evaluate(&case, &config, &work, &mut None)?;
-    save_bundle(&out, &case, &config, Some(&result))?;
+    save_bundle(&out, &case, &config, None)?;
+    write_json(&out.join("report.json"), &case_summary(&result))?;
     extraction::preserve(&work, &out, &case)?;
     lean::preserve(&work, &out, &case)?;
     write_json(&out.join("tools.json"), &tool_identities(&config))?;
@@ -2301,6 +2302,52 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
         ));
     }
     Ok(result.passed())
+}
+
+/// The case report with its status and its first cause at the top level.
+fn case_summary(report: &CaseReport) -> serde_json::Value {
+    let mut value = serde_json::to_value(report).unwrap_or(serde_json::Value::Null);
+    if let Some(object) = value.as_object_mut() {
+        object.insert("outcome".into(), serde_json::json!(case_status(report)));
+        object.insert("passed".into(), serde_json::json!(report.passed()));
+        if let Some(observation) = report
+            .observations
+            .iter()
+            .find(|observation| observation.outcome != Outcome::Pass)
+        {
+            let note = observation.note.trim();
+            if !note.is_empty() {
+                object.insert("detail".into(), serde_json::json!(note));
+            }
+        }
+    }
+    value
+}
+
+/// A replay report names its status, its verdict, and its first cause.
+#[test]
+fn a_replay_report_names_its_status() {
+    let report = CaseReport {
+        schema: 1,
+        seed: 7,
+        expected: vec![1],
+        observations: vec![Observation {
+            backend: "clif".to_owned(),
+            phase: "execute".to_owned(),
+            outcome: Outcome::Timeout,
+            values: None,
+            note: "The compiler timed out".to_owned(),
+            process: None,
+            compile_process: None,
+            rust_run: None,
+        }],
+        semantic: None,
+    };
+    let value = case_summary(&report);
+    assert_eq!(value["outcome"], "timeout");
+    assert_eq!(value["passed"], false);
+    assert_eq!(value["detail"], "The compiler timed out");
+    assert_eq!(value["observations"].as_array().map(Vec::len), Some(1));
 }
 
 /// A case that reached neither a pass nor a defect.

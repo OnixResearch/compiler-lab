@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the outcome, the verdict, and the first cause in a replay report.
+
 - Name the baseline comparability digest on a key refusal.
 
 - Reword a comparison refusal for a bundle without its netlist.
