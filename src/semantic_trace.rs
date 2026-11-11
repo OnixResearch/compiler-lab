@@ -475,6 +475,22 @@ pub fn verify(case: &Case, retained: &Search) -> Result<()> {
         fresh.unreachable == retained.unreachable,
         "The retained unreachable set differs"
     );
+    ensure!(
+        fresh.evaluations == retained.evaluations,
+        "The retained evaluation count differs"
+    );
+    ensure!(
+        fresh.strategies == retained.strategies,
+        "The retained search strategies differ"
+    );
+    ensure!(
+        fresh.unreachable_evidence == retained.unreachable_evidence,
+        "The retained unreachability evidence differs"
+    );
+    ensure!(
+        fresh.termination == retained.termination,
+        "The retained termination differs"
+    );
     Ok(())
 }
 
@@ -587,6 +603,36 @@ mod tests {
                 .iter()
                 .all(|target| search.targets.contains(target)),
             "a budget stop cannot invent coverage"
+        );
+    }
+
+    /// Every recorded count and label stays bound to a fresh search.
+    #[test]
+    fn a_changed_count_or_label_differs_from_a_fresh_search() {
+        let case = branch_case();
+        let retained = search(&case, 256, case.seed).unwrap();
+        let mut changed = retained.clone();
+        changed.evaluations += 1;
+        assert!(
+            format!("{:#}", verify(&case, &changed).unwrap_err())
+                .contains("evaluation count differs")
+        );
+        let mut changed = retained.clone();
+        changed.strategies = String::from("another");
+        assert!(
+            format!("{:#}", verify(&case, &changed).unwrap_err())
+                .contains("search strategies differ")
+        );
+        let mut changed = retained.clone();
+        changed.unreachable_evidence = String::from("proof absent");
+        assert!(
+            format!("{:#}", verify(&case, &changed).unwrap_err())
+                .contains("unreachability evidence differs")
+        );
+        let mut changed = retained.clone();
+        changed.termination = String::from("bounded");
+        assert!(
+            format!("{:#}", verify(&case, &changed).unwrap_err()).contains("termination differs")
         );
     }
 

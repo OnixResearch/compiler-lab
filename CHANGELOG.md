@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bind the semantic evaluation count and labels to a fresh search.
+
 - Bind a retained semantic seed to the case seed.
 
 - Bind the retained witness record to the semantic replay.
