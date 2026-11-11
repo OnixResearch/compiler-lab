@@ -863,11 +863,16 @@ pub(crate) fn partition_label(state: PartitionState) -> &'static str {
 
 /// A joined refusal reads as separate sentences.
 fn reasons_detail(reasons: &[String]) -> String {
-    reasons
+    let joined = reasons
         .iter()
         .map(|reason| reason.trim().trim_end_matches('.'))
         .collect::<Vec<_>>()
-        .join(". ")
+        .join(". ");
+    if joined.is_empty() {
+        joined
+    } else {
+        format!("{joined}.")
+    }
 }
 
 /// A counted claim list names its number, its noun, and its verb.
@@ -917,7 +922,7 @@ fn a_joined_hardware_refusal_reads_as_sentences() {
     ];
     assert_eq!(
         reasons_detail(&reasons),
-        "The required claim a is absent. The required claim b is absent"
+        "The required claim a is absent. The required claim b is absent."
     );
     assert_eq!(
         missing_claim_detail("a", 0),
@@ -1457,7 +1462,7 @@ mod tests {
         ];
         assert_eq!(
             reasons_detail(&reasons),
-            "The provider did not import this SVA assertion. The assertion must import the property"
+            "The provider did not import this SVA assertion. The assertion must import the property."
         );
     }
 

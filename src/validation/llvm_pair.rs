@@ -5,6 +5,7 @@
 //! It refuses unsupported mappings and externals before any check.
 //! No independent pair checker exists on this host, so the relation stays unproved.
 
+use super::sentence;
 use super::{CommonOptions, Outcome, Session, hash_file, process_passed, tools};
 use crate::process::ProcessStatus;
 use anyhow::{Context, Result, ensure};
@@ -259,10 +260,10 @@ pub fn run(options: Options) -> Result<bool> {
         }),
     )?;
     if !report.reasons.is_empty() {
-        report.detail = format!(
+        report.detail = sentence(format!(
             "The pair admission refused the request: {}",
             report.reasons[0]
-        );
+        ));
         return session.finish(&report, false);
     }
     let mut session = session;

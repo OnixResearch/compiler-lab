@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a joined hardware refusal with one full stop.
+
 - Route the regression bundle detail through the sentence helper.
 
 - Name the regression predicate verdict in the report detail.

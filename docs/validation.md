@@ -1254,6 +1254,7 @@ A debugger, isolation, native artifact, and source fetch detail ends with one fu
 A provenance detail ends with one full stop.
 A regression predicate report names its verdict in the detail.
 A regression bundle detail ends with one full stop.
+A joined hardware refusal ends with one full stop.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.
