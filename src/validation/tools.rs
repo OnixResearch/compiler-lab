@@ -123,8 +123,20 @@ fn absent_detail(tools: &[ToolReport]) -> Option<String> {
         .collect::<Vec<_>>();
     match absent.len() {
         0 => None,
-        1 => Some(format!("1 tool is absent: {}", absent[0])),
-        count => Some(format!("{count} tools are absent: {}", absent.join(", "))),
+        1 => Some(format!("1 tool is absent: {}.", absent[0])),
+        count => Some(format!("{count} tools are absent: {}.", name_list(&absent))),
+    }
+}
+
+/// A list of two or more names reads with "and" before the last one.
+fn name_list(names: &[&str]) -> String {
+    let Some((last, rest)) = names.split_last() else {
+        return String::new();
+    };
+    match rest {
+        [] => (*last).to_owned(),
+        [only] => format!("{only} and {last}"),
+        _ => format!("{} and {last}", rest.join(", ")),
     }
 }
 
@@ -328,11 +340,20 @@ mod tests {
         let all_absent = vec![tool("charon", false), tool("lean", false)];
         assert_eq!(
             absent_detail(&all_absent).unwrap(),
-            "2 tools are absent: charon, lean"
+            "2 tools are absent: charon and lean."
         );
         assert_eq!(
             absent_detail(&[tool("charon", false)]).unwrap(),
-            "1 tool is absent: charon"
+            "1 tool is absent: charon."
+        );
+        let three = vec![
+            tool("charon", false),
+            tool("lean", false),
+            tool("verus", false),
+        ];
+        assert_eq!(
+            absent_detail(&three).unwrap(),
+            "3 tools are absent: charon, lean and verus."
         );
         assert_eq!(absent_detail(&[tool("z3", true)]), None);
         assert_eq!(absent_detail(&[]), None);

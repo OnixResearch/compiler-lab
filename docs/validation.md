@@ -1245,6 +1245,7 @@ A comparison bundle without its report names the absent report path.
 A coverage detail ends with a full stop.
 A declared control detail ends with a full stop.
 A benchmark, lifecycle, or corpus pass detail ends with a full stop.
+A Kani and tool inventory detail ends with a full stop, and the absent tool names join with "and".
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.
