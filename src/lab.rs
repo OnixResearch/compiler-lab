@@ -2293,7 +2293,7 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
         crate::output::line(format_args!(
             "Replay seed {}: {}",
             case.seed,
-            if result.passed() { "pass" } else { "failure" }
+            case_status(&result)
         ));
         crate::output::line(format_args!(
             "Report: {}",
@@ -2362,6 +2362,28 @@ mod tests {
         assert!(!unverified_case(&report(Outcome::Mismatch)));
         assert_eq!(cases_line(0, 0, 1), "Cases: 0 pass, 0 fail, 1 unverified");
         assert_eq!(cases_line(2, 0, 0), "Cases: 2 pass, 0 fail");
+    }
+
+    /// A replay line names the cause rather than a bare failure.
+    #[test]
+    fn a_replay_line_names_the_cause() {
+        let report = CaseReport {
+            schema: 1,
+            seed: 1,
+            expected: vec![1],
+            observations: vec![Observation {
+                backend: "rustc-O0".to_owned(),
+                phase: "execute".to_owned(),
+                outcome: Outcome::Timeout,
+                values: None,
+                note: "note".to_owned(),
+                process: None,
+                compile_process: None,
+                rust_run: None,
+            }],
+            semantic: None,
+        };
+        assert_eq!(case_status(&report), "timeout");
     }
 
     /// A case line names the cause rather than a bare failure.

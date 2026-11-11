@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the first non-pass outcome on a replay line.
+
 - Count an unresolved campaign case apart, and exit successfully only on a pass.
 
 - Name the process status on a proof stage and on a Buck or Bazel command.
