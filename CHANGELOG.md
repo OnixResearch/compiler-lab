@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End the native exit detail with a single full stop.
+
 - Print the self-test outcome name, and keep a self-test detail.
 
 - End four more lane details with a full stop.

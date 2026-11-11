@@ -112,11 +112,15 @@ fn a_refused_command_names_its_exit_state() {
     };
     assert_eq!(
         exit_detail(&output(None, "\n")),
-        "Command ended by a signal, and it captured no message"
+        "Command ended by a signal, and it captured no message."
     );
     assert_eq!(
         exit_detail(&output(Some(1), "segmentation fault\n")),
-        "Command exit 1: segmentation fault"
+        "Command exit 1: segmentation fault."
+    );
+    assert_eq!(
+        exit_detail(&output(Some(1), "error: absent.\n")),
+        "Command exit 1: error: absent."
     );
 }
 
@@ -202,9 +206,10 @@ fn exit_detail(output: &ProcessOutput) -> String {
         None => "Command ended by a signal".to_owned(),
     };
     if message.is_empty() {
-        format!("{exit}, and it captured no message")
+        format!("{exit}, and it captured no message.")
     } else {
-        format!("{exit}: {message}")
+        let cause = message.trim_end_matches('.').trim_end();
+        format!("{exit}: {cause}.")
     }
 }
 
