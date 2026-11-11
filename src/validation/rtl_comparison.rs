@@ -350,14 +350,19 @@ fn refused_candidate_detail(records: &[Record]) -> String {
         .iter()
         .find(|item| item.role != "baseline")
         .map(|item| {
+            let reasons = item
+                .reasons
+                .iter()
+                .map(|reason| reason.trim().trim_end_matches('.'))
+                .collect::<Vec<_>>()
+                .join(". ");
             format!(
-                "candidate {} of {} is absent because {}",
+                "candidate {} of {} is absent. {reasons}.",
                 item.candidate,
-                item.bundle.display(),
-                item.reasons.join(" ")
+                item.bundle.display()
             )
         })
-        .unwrap_or_else(|| "the bundle holds no candidate record".to_owned())
+        .unwrap_or_else(|| "the bundle holds no candidate record.".to_owned())
 }
 
 fn refused_baseline_detail(records: &[Record]) -> String {
@@ -600,11 +605,11 @@ mod tests {
         };
         assert_eq!(
             refused_candidate_detail(&[refused]),
-            "candidate 0 of /tmp/bA is absent because The outcome is unsupported"
+            "candidate 0 of /tmp/bA is absent. The outcome is unsupported."
         );
         assert_eq!(
             refused_candidate_detail(&[]),
-            "the bundle holds no candidate record"
+            "the bundle holds no candidate record."
         );
     }
 

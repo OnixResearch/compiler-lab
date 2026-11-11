@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read an absent comparison candidate as its own sentence.
+
 - Keep one period in a joined protocol refusal.
 
 - Route an RTL synthesis observation detail through the sentence helper.
