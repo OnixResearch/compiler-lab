@@ -165,7 +165,8 @@ struct Case {
     probe: Option<ProbeEvidence>,
     files: Vec<FileEvidence>,
     network: Option<NetworkEvidence>,
-    detail: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -515,7 +516,7 @@ fn execute_case(
         probe: None,
         files: Vec::new(),
         network: None,
-        detail: String::new(),
+        detail: None,
     };
     match session.run(name, &mut command) {
         Ok(process) => {
@@ -576,7 +577,9 @@ fn execute_case(
                         case.probe = Some(probe);
                     }
                     Err(error) => {
-                        case.detail = format!("The child did not return valid probe JSON: {error}")
+                        case.detail = Some(format!(
+                            "The child did not return valid probe JSON: {error}"
+                        ))
                     }
                 }
             } else {
@@ -584,14 +587,15 @@ fn execute_case(
                     Outcome::Fail => Outcome::HarnessError,
                     outcome => outcome,
                 };
-                case.detail =
-                    "The probe did not complete. A launch failure is not a denial.".into();
+                case.detail = Some(
+                    "The probe did not complete. A launch failure is not a denial.".to_owned(),
+                );
             }
             case.process = Some(process);
         }
         Err(error) => {
             case.outcome = Outcome::from_error(&error);
-            case.detail = format!("The probe did not complete: {error:#}");
+            case.detail = Some(format!("The probe did not complete: {error:#}"));
         }
     }
     if let Some((path, bytes)) = file {
@@ -622,8 +626,11 @@ fn execute_case(
         }
         case.network = Some(network);
     }
-    if case.outcome != Outcome::Pass && case.detail.is_empty() {
-        case.detail = "The probe result, exact bytes, permissions, or matched control differs from the expected result.".into();
+    if case.outcome != Outcome::Pass && case.detail.is_none() {
+        case.detail = Some(
+            "The probe result, exact bytes, permissions, or matched control differs from the expected result."
+                .to_owned(),
+        );
     }
     session.write(&format!("cases/{name}.json"), &case)?;
     report.cases.push(case);
