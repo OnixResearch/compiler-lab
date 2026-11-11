@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name an absent capability program without the lane prefix.
+
 - Name the cause of blocked LLVM translation lanes in the report.
 
 - Name the outcome on each guided trial.

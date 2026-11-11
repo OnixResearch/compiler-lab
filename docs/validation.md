@@ -1266,6 +1266,7 @@ A replay report and each executed bundle report name their outcome, their verdic
 A campaign result names the same three fields.
 A guided trial names its outcome.
 A blocked LLVM translation lane names its cause, and a shared cause appears once.
+A capability matrix names an absent program without the lane prefix.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

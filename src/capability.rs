@@ -1346,7 +1346,7 @@ fn host(fact: &DependencyFact, users: usize) -> Dependency {
     let (state, detail) = match fact.program {
         Some(program) => match compiler_lab::validation::find_tool(program) {
             Ok(path) => ("present", format!("Found at {}", path.display())),
-            Err(error) => ("absent", format!("{error:#}")),
+            Err(error) => ("absent", absent_detail(program, &format!("{error:#}"))),
         },
         None => (
             "not_probed",
@@ -1605,6 +1605,12 @@ pub fn run(options: Options) -> Result<bool> {
     std::io::Write::write_all(&mut stdout, &bytes)?;
     std::io::Write::write_all(&mut stdout, b"\n")?;
     Ok(true)
+}
+
+/// The matrix names the probe error without the lane prefix.
+fn absent_detail(program: &str, error: &str) -> String {
+    let prefix = format!("unavailable tool {program}: ");
+    error.strip_prefix(&prefix).unwrap_or(error).to_owned()
 }
 
 #[cfg(test)]
