@@ -169,7 +169,7 @@ pub fn run(options: Options) -> Result<bool> {
     };
     session.finish(&serde_json::json!({
         "schema": REPORT_SCHEMA, "kind": "revisions", "passed": passed, "outcome": outcome,
-        "error": error, "observations": observations, "cache_protocol": cache_protocol,
+        "detail": error, "observations": observations, "cache_protocol": cache_protocol,
         "observer": observer,
         "compilers": compilers, "history": "sequence.json", "reference": "non-incremental observations",
         "flags": base_flags(), "compiler_execution": "Direct rustc executes for every crate at every revision",

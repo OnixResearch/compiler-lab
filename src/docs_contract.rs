@@ -1320,10 +1320,10 @@ mod tests {
         );
         let raw = std::fs::read(work.path().join("out/report.json")).expect("The report reads");
         let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
-        let error = report["error"].as_str().expect("The error exists");
+        let error = report["detail"].as_str().expect("The detail exists");
         assert!(
             error.contains("Decode the revision sequence at") && error.contains("sequence.json"),
-            "The error names the file: {error}"
+            "The detail names the file: {error}"
         );
         assert!(
             text.contains("An absent revision sequence names its path in the report."),
@@ -1342,7 +1342,7 @@ mod tests {
         );
         let raw = std::fs::read(work.path().join("absent/report.json")).expect("The report reads");
         let report: serde_json::Value = serde_json::from_slice(&raw).expect("It decodes");
-        let error = report["error"].as_str().expect("The error exists");
+        let error = report["detail"].as_str().expect("The detail exists");
         assert!(
             error.contains("The revision sequence is absent at /definitely/absent.json"),
             "The error names the absent path: {error}"

@@ -300,7 +300,7 @@ fn records(
                 &serde_json::json!({
                     "schema": SCHEMA,
                     "outcome": Outcome::Unavailable,
-                    "error": format!("{error:#}"),
+                    "detail": format!("{error:#}"),
                 }),
                 false,
             )?;
@@ -482,7 +482,7 @@ fn attrib(
                 &serde_json::json!({
                     "schema": SCHEMA,
                     "outcome": Outcome::Unavailable,
-                    "error": format!("{error:#}"),
+                    "detail": format!("{error:#}"),
                 }),
                 false,
             )?;

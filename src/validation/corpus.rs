@@ -168,7 +168,7 @@ pub fn run(options: Options) -> Result<bool> {
         "identity_scheme": "BLAKE3 corpus tree v1. Exclude root .git and target. Sort UTF-8 file paths. Hash domain, path length, path, executable bit, length, and raw BLAKE3 file hash. Integers use little-endian u64.",
         "test_scope": "Cargo workspace and all targets. No integer-model oracle. No doctests.",
         "projects": reports,
-        "error": error,
+        "detail": error,
         "setup_outcome": result.as_ref().err().map(Outcome::from_error),
     }), passed)
 }

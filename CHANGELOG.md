@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record the cause under `detail` in the provenance, corpus, and revisions reports.
+
 - Read an empty checkout directory as absent in the tools record.
 
 - Name the absent tools in the tools report detail, and read a binary that cannot start as absent.

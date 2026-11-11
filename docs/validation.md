@@ -1163,6 +1163,7 @@ Reports retain resolved paths, BLAKE3 hashes, versions, and exact missing-tool e
 Missing tools produce `unavailable` and exit 1.
 A failed version probe preserves binary availability and records its error.
 A binary that cannot start reads as absent.
+A refused snapshot, provenance, corpus, or revisions run keeps its cause in `detail`.
 A checkout directory without entries reads as absent.
 
 The development shell provides Icarus, Verilator, and Yosys from the pinned nixpkgs.
