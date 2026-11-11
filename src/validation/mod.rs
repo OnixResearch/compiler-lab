@@ -791,10 +791,50 @@ fn require_tool_output(output: &ProcessOutput, name: &str) -> Result<()> {
         .into()),
         ProcessStatus::Failure => Err(UnavailableTool {
             tool: name.to_owned(),
-            detail: format!("{}\n{}", output.stdout, output.stderr),
+            detail: tool_output_detail(output),
         }
         .into()),
     }
+}
+
+/// The captured streams of a refused tool, and a sentence when both are empty.
+fn tool_output_detail(output: &ProcessOutput) -> String {
+    let mut detail = String::new();
+    for stream in [&output.stdout, &output.stderr] {
+        let trimmed = stream.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if !detail.is_empty() {
+            detail.push('\n');
+        }
+        detail.push_str(trimmed);
+    }
+    if detail.is_empty() {
+        return "The tool exited unsuccessfully and captured no message".to_owned();
+    }
+    detail
+}
+
+/// A refused tool keeps a message, so the summary does not end with a colon.
+#[test]
+fn a_refused_tool_keeps_a_message() {
+    let output = |stdout: &str, stderr: &str| ProcessOutput {
+        status: ProcessStatus::Failure,
+        exit_code: Some(1),
+        stdout: stdout.to_owned(),
+        stderr: stderr.to_owned(),
+        elapsed_ms: 0,
+    };
+    assert_eq!(
+        tool_output_detail(&output("", "\n")),
+        "The tool exited unsuccessfully and captured no message"
+    );
+    assert_eq!(
+        tool_output_detail(&output("first\n", "second\n")),
+        "first\nsecond"
+    );
+    assert_eq!(tool_output_detail(&output("only\n", " ")), "only");
 }
 
 pub fn find_tool(name: &str) -> Result<PathBuf> {

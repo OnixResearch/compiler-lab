@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep a message on a refused tool line, and trim its detail.
+
 - Name the project count on a passing corpus run.
 
 - Keep the Terrane runtime cause in the top-level detail.
