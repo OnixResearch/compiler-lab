@@ -1089,7 +1089,13 @@ pub fn run(options: Options) -> Result<bool> {
                 }
             }
         } else {
-            let case: Case = serde_json::from_slice(&fs::read(bundle.join("case.json"))?)?;
+            let case_path = bundle.join("case.json");
+            ensure!(
+                case_path.is_file(),
+                "The regression bundle holds no failure.json, trial.json, or case.json at {}",
+                bundle.display()
+            );
+            let case: Case = serde_json::from_slice(&fs::read(&case_path)?)?;
             case.validate()?;
             let config = read_json(&bundle.join("config.json"))?;
             let saved = read_json(&bundle.join("report.json"))?;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the bundle in a regression refusal that finds no record.
+
 - Record the cause under `detail` in the provenance, corpus, and revisions reports.
 
 - Read an empty checkout directory as absent in the tools record.
