@@ -535,10 +535,16 @@ pub enum Outcome {
 /// A user-facing detail that ends with one full stop.
 pub(crate) fn sentence(text: String) -> String {
     let trimmed = text.trim_end();
-    match trimmed.chars().last() {
-        None => String::new(),
-        Some('.' | '!' | '?') => trimmed.to_owned(),
-        Some(_) => format!("{trimmed}."),
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let mut chars = trimmed.chars().rev();
+    let last = chars.next();
+    let closed = matches!(chars.next(), Some('.' | '!' | '?')) && matches!(last, Some(')' | ']'));
+    if closed || matches!(last, Some('.' | '!' | '?')) {
+        trimmed.to_owned()
+    } else {
+        format!("{trimmed}.")
     }
 }
 
@@ -828,6 +834,10 @@ mod sentence_tests {
         assert_eq!(
             sentence("No such file (os error 2)".to_owned()),
             "No such file (os error 2)."
+        );
+        assert_eq!(
+            sentence("Permission denied (debug processes.)".to_owned()),
+            "Permission denied (debug processes.)"
         );
     }
 }

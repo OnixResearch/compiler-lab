@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Route five more lane details through the sentence helper.
+
 - Route a proof lane error detail through one sentence helper.
 
 - End the native exit detail with a single full stop.

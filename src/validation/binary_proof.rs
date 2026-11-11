@@ -205,7 +205,7 @@ fn check(
         let python = match tools::locate(options.python.as_deref(), "python3") {
             Ok(path) => path,
             Err(error) => {
-                report.detail = format!("The source fetch needs Python 3: {error:#}");
+                report.detail = sentence(format!("The source fetch needs Python 3: {error:#}"));
                 return Ok(Outcome::Unavailable);
             }
         };
@@ -226,7 +226,7 @@ fn check(
     let runtime = match tools::locate(options.runtime_bin.as_deref(), options.runtime.name()) {
         Ok(path) => path,
         Err(error) => {
-            report.detail = format!("The container runtime is absent: {error:#}");
+            report.detail = sentence(format!("The container runtime is absent: {error:#}"));
             return Ok(Outcome::Unavailable);
         }
     };

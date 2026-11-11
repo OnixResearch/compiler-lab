@@ -217,7 +217,9 @@ pub fn run(options: Options) -> Result<bool> {
                                 outcome: Outcome::Unverified,
                                 kernel_runs: 0,
                                 controls: Vec::new(),
-                                detail: format!("Native artifact capture failed: {error:#}"),
+                                detail: sentence(format!(
+                                    "Native artifact capture failed: {error:#}"
+                                )),
                                 first_attempt_outcome: None,
                                 supplement_applied: options.supplement.is_some(),
                                 machine_proof: "not-started",

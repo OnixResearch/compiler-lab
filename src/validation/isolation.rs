@@ -212,7 +212,7 @@ pub fn run(options: Options) -> Result<bool> {
         }
         Err(error) => {
             report.outcome = Outcome::from_error(&error);
-            report.detail = Some(format!("{error:#}"));
+            report.detail = Some(super::sentence(format!("{error:#}")));
         }
     }
     if report.outcome == Outcome::Pass {

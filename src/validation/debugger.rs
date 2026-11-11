@@ -198,7 +198,7 @@ pub fn run(options: Options) -> Result<bool> {
         Ok(outcome) => report.outcome = outcome,
         Err(error) => {
             report.outcome = Outcome::from_error(&error);
-            report.detail = Some(format!("{error:#}"));
+            report.detail = Some(super::sentence(format!("{error:#}")));
         }
     }
     report.passed = report.outcome == Outcome::Pass;
