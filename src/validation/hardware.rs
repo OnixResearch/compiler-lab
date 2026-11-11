@@ -855,6 +855,40 @@ pub(crate) fn partition_label(state: PartitionState) -> &'static str {
     }
 }
 
+/// A joined refusal reads as separate sentences.
+fn reasons_detail(reasons: &[String]) -> String {
+    reasons.join(". ")
+}
+
+/// A counted claim names its absence or its repeat.
+fn missing_claim_detail(claim: &str, count: usize) -> String {
+    if count == 0 {
+        return format!("The required claim {claim} is absent");
+    }
+    format!("The required claim {claim} occurs {count} times")
+}
+
+/// A joined refusal reads as separate sentences, and an absent claim reads so.
+#[test]
+fn a_joined_hardware_refusal_reads_as_sentences() {
+    let reasons = vec![
+        "The required claim a is absent".to_owned(),
+        "The required claim b is absent".to_owned(),
+    ];
+    assert_eq!(
+        reasons_detail(&reasons),
+        "The required claim a is absent. The required claim b is absent"
+    );
+    assert_eq!(
+        missing_claim_detail("a", 0),
+        "The required claim a is absent"
+    );
+    assert_eq!(
+        missing_claim_detail("a", 2),
+        "The required claim a occurs 2 times"
+    );
+}
+
 fn claim_state(
     claim: ClaimId,
     evidence: &ClaimEvidence,
@@ -983,11 +1017,7 @@ fn decide(
             .filter(|entry| entry.claim == *claim)
             .collect();
         if entries.len() != 1 {
-            reasons.push(format!(
-                "The required claim {} occurs {} times",
-                claim.label(),
-                entries.len()
-            ));
+            reasons.push(missing_claim_detail(claim.label(), entries.len()));
             claims.push(ClaimSummary {
                 claim: *claim,
                 state: "missing",
@@ -1081,7 +1111,7 @@ fn decide(
         "note": receipt.check.note,
     });
     let detail = if !reasons.is_empty() {
-        reasons.join(" ")
+        reasons_detail(&reasons)
     } else if unused.is_empty() {
         "The supplied receipt satisfies every required claim and binding.".to_owned()
     } else {
@@ -1151,7 +1181,7 @@ pub fn run(options: Options) -> Result<bool> {
                 Vec::new(),
                 Vec::new(),
                 json!({"state": "not_admitted"}),
-                unsupported.join(" "),
+                reasons_detail(&unsupported),
             )
         };
     let report = Report {

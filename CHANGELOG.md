@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Join hardware refusal reasons as sentences, and say an absent claim.
+
 - Refuse a protocol contract that declares no safety property or cover.
 
 - Join protocol refusal reasons as separate sentences.

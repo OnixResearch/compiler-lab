@@ -391,6 +391,7 @@ Use `validate hardware` to check one versioned hardware contract and one supplie
 `inventory.json` names every fixture with its decision, and a test compares the table with the directory.
 The command does not run a simulator, solver, checker, or device.
 Every report states this trust boundary.
+A refused receipt joins its reasons as separate sentences, and an absent claim reads so.
 
 ```sh
 ./target/debug/compiler-lab validate hardware \
