@@ -127,6 +127,7 @@ struct Report {
     corpus_size: usize,
     complete: bool,
     passed: bool,
+    outcome: lab::Outcome,
     storage_limits: StorageLimits,
     storage_usage: Option<StorageUsage>,
     storage_limited: bool,
@@ -308,6 +309,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
     let mut report = Report {
         schema: 6,
         requested_cases: settings.cases,
+        outcome: lab::Outcome::Unverified,
         storage_limits: settings.storage_limits,
         results: Vec::with_capacity(settings.cases as usize),
         ..Default::default()
@@ -625,6 +627,11 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         && report.failed_cases == 0
         && report.coverage_failures == 0
         && !corpus.is_empty();
+    report.outcome = if report.passed {
+        lab::Outcome::Pass
+    } else {
+        lab::Outcome::Unverified
+    };
     let entries = match compiler {
         Some(compiler) if coverage.count() > 0 => compiler.mapping.entries(&coverage)?,
         _ => Default::default(),

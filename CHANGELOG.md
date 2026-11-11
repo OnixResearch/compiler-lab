@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the outcome in the guided report.
+
 - Name the campaign outcome in campaign.json.
 
 - Name the outcome in the self-test report.

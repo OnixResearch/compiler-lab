@@ -1206,6 +1206,7 @@ A source-fuzz campaign pass names its trials and its eligible screens.
 A source-fuzz replay pass names the trial, the seed, and the failure kind.
 The self-test report names its outcome beside its results.
 A campaign report names its outcome beside its case counts.
+A guided report names its outcome beside its case counts.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.
