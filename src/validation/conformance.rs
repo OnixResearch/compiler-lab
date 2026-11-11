@@ -805,6 +805,33 @@ fn harness_outcome(process: &ProcessOutput, summaries: &[HarnessSummary]) -> Out
     Outcome::Pass
 }
 
+/// A failed identity command names its own error line.
+#[test]
+fn a_failed_identity_command_names_its_error_line() {
+    let failed = ProcessOutput {
+        status: super::ProcessStatus::Failure,
+        exit_code: Some(128),
+        stdout: String::new(),
+        stderr: "fatal: not a git repository (or any of the parent directories): .git\n".into(),
+        elapsed_ms: 1,
+    };
+    assert_eq!(
+        identity_error(&failed),
+        "The checkout identity command failed: fatal: not a git repository (or any of the parent directories): .git"
+    );
+    let quiet = ProcessOutput {
+        status: super::ProcessStatus::Failure,
+        exit_code: Some(1),
+        stdout: String::new(),
+        stderr: String::new(),
+        elapsed_ms: 1,
+    };
+    assert_eq!(
+        identity_error(&quiet),
+        "The checkout identity command failed"
+    );
+}
+
 /// An absent checkout path names the path.
 #[test]
 fn an_absent_checkout_path_names_the_path() {
@@ -881,6 +908,16 @@ fn copy_source_tree(
     Ok(())
 }
 
+/// A failed checkout identity command names its own error line.
+fn identity_error(identity: &ProcessOutput) -> String {
+    let first = identity.stderr.lines().next().unwrap_or_default().trim();
+    if first.is_empty() {
+        "The checkout identity command failed".to_owned()
+    } else {
+        format!("The checkout identity command failed: {first}")
+    }
+}
+
 fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> Result<bool> {
     let requested = options
         .rust_checkout
@@ -901,7 +938,14 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
         .args(["rev-parse", "HEAD"]);
     let identity = session.run("compiletest-checkout-head", &mut identity)?;
     let actual_revision = identity.stdout.trim();
-    if !process_passed(&identity) || !actual_revision.eq_ignore_ascii_case(revision) {
+    if !process_passed(&identity) {
+        return session.finish(&json!({
+            "schema": 1, "request": request, "checkout": checkout,
+            "actual_revision": actual_revision, "identity": identity,
+            "outcome": Outcome::HarnessError, "error": identity_error(&identity), "passed": false,
+        }), false);
+    }
+    if !actual_revision.eq_ignore_ascii_case(revision) {
         return session.finish(&json!({
             "schema": 1, "request": request, "checkout": checkout,
             "actual_revision": actual_revision, "identity": identity,

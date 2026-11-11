@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Report a failed checkout identity command as a harness error.
+
 - Name the absent Rust checkout or suite path in a conformance error.
 
 - Join hardware refusal reasons as sentences, and say an absent claim.
