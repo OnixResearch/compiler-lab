@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Route the provenance details through the sentence helper.
+
 - Route five more lane details through the sentence helper.
 
 - Route a proof lane error detail through one sentence helper.

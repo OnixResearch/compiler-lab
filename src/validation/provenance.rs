@@ -4,7 +4,7 @@
 //! compares two records. It names the first observation that changed.
 
 use super::snapshots::{self, FunctionSnapshot, VirStage};
-use super::{CommonOptions, Outcome, Session, process_passed, tools};
+use super::{CommonOptions, Outcome, Session, process_passed, sentence, tools};
 use anyhow::{Context, Result, ensure};
 use clap::Subcommand;
 use serde::{Deserialize, Serialize};
@@ -300,7 +300,7 @@ fn records(
                 &serde_json::json!({
                     "schema": SCHEMA,
                     "outcome": Outcome::Unavailable,
-                    "detail": format!("{error:#}"),
+                    "detail": sentence(format!("{error:#}")),
                 }),
                 false,
             )?;
@@ -424,7 +424,7 @@ fn records(
             Err(error) => {
                 observations.mutation = Observation {
                     outcome: "fail".to_owned(),
-                    detail: format!("{error:#}"),
+                    detail: sentence(format!("{error:#}")),
                 };
                 passed = false;
             }
@@ -482,7 +482,7 @@ fn attrib(
                 &serde_json::json!({
                     "schema": SCHEMA,
                     "outcome": Outcome::Unavailable,
-                    "detail": format!("{error:#}"),
+                    "detail": sentence(format!("{error:#}")),
                 }),
                 false,
             )?;
