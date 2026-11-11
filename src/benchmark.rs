@@ -1170,8 +1170,10 @@ pub fn run(options: Options) -> Result<bool> {
             ));
         } else {
             crate::output::line(format_args!(
-                "{}: {:?}: {}",
-                row.key, row.outcome, row.detail
+                "{}: {}: {}",
+                row.key,
+                row.outcome.label(),
+                row.detail
             ));
         }
     }
@@ -1197,7 +1199,22 @@ fn selection_detail(rows: &[Row]) -> String {
     } else if rows.iter().all(|row| row.outcome == Outcome::Pass) {
         pass_detail(rows.len())
     } else {
-        String::new()
+        match rows.iter().find(|row| row.outcome != Outcome::Pass) {
+            Some(row) if row.detail.trim().is_empty() => {
+                format!(
+                    "The first failing row is {} ({})",
+                    row.key,
+                    row.outcome.label()
+                )
+            }
+            Some(row) => format!(
+                "The first failing row is {} ({}): {}",
+                row.key,
+                row.outcome.label(),
+                row.detail.trim()
+            ),
+            None => String::new(),
+        }
     }
 }
 
@@ -2197,6 +2214,32 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A failing selection names its first failing row.
+    #[test]
+    fn a_failing_selection_names_its_first_row() {
+        let row = Row {
+            key: "compiler/zig-Debug/seed-1/size-3/cold".to_owned(),
+            group: "compiler".to_owned(),
+            backend: "zig-Debug".to_owned(),
+            seed: 1,
+            size: 3,
+            cache: "cold".to_owned(),
+            cache_boundary: "not_applicable".to_owned(),
+            unit: "case".to_owned(),
+            case_blake3: String::new(),
+            outcome: Outcome::Timeout,
+            detail: "The benchmark worker did not complete".to_owned(),
+            samples: Vec::new(),
+            distributions: Default::default(),
+            repeated_workload: None,
+        };
+        assert_eq!(selection_outcome(std::slice::from_ref(&row)), Outcome::Fail);
+        assert_eq!(
+            selection_detail(std::slice::from_ref(&row)),
+            "The first failing row is compiler/zig-Debug/seed-1/size-3/cold (timeout): The benchmark worker did not complete"
+        );
+    }
 
     /// An empty selection is not a pass, and it names its absence.
     #[test]

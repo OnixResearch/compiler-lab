@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the first failing benchmark row, and print each row outcome in snake_case.
+
 - Keep an empty benchmark selection unverified.
 
 - Name the row count in a benchmark pass detail.
