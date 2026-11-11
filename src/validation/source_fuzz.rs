@@ -364,6 +364,9 @@ pub fn run(options: Options) -> Result<bool> {
                     }
                 }
             }
+            if report.passed {
+                report.detail = Some(campaign_pass_detail(&report.trials, &report.screens));
+            }
             session.finish(&report, report.passed)
         }
         Action::Replay {
@@ -371,6 +374,20 @@ pub fn run(options: Options) -> Result<bool> {
             reduce_steps,
         } => replay(&mut session, &compiler, bundle, *reduce_steps),
     }
+}
+
+/// The pass sentence names the trials and the eligible screens.
+fn campaign_pass_detail(trials: &[PathBuf], screens: &[Screen]) -> String {
+    let eligible = screens.iter().filter(|screen| screen.eligible).count();
+    if trials.len() == 1 {
+        return format!(
+            "The one mutation trial ran from {eligible} eligible screens, and it recorded no failure."
+        );
+    }
+    format!(
+        "Every one of the {} mutation trials ran from {eligible} eligible screens, and no trial recorded a failure.",
+        trials.len()
+    )
 }
 
 fn digest(source: &str) -> String {
@@ -1295,6 +1312,15 @@ fn default_crate_type() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A campaign pass names the trials and the eligible screens.
+    #[test]
+    fn a_campaign_pass_names_its_trials() {
+        assert_eq!(
+            campaign_pass_detail(&[PathBuf::from("trials/000000")], &[]),
+            "The one mutation trial ran from 0 eligible screens, and it recorded no failure."
+        );
+    }
 
     /// A failing replay names its outcome, and a passing replay keeps no cause.
     #[test]

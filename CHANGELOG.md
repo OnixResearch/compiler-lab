@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the trials and eligible screens in a source-fuzz campaign pass.
+
 - Report a comparison with no admitted candidate as unverified.
 
 - Report a semantic search with an unresolved location as unverified.
