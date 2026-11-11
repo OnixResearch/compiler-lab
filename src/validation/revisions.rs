@@ -167,9 +167,10 @@ pub fn run(options: Options) -> Result<bool> {
             Vec::new()
         }
     };
+    let detail = error.or_else(|| passed.then(|| pass_detail(observations.len())));
     session.finish(&serde_json::json!({
         "schema": REPORT_SCHEMA, "kind": "revisions", "passed": passed, "outcome": outcome,
-        "detail": error, "observations": observations, "cache_protocol": cache_protocol,
+        "detail": detail, "observations": observations, "cache_protocol": cache_protocol,
         "observer": observer,
         "compilers": compilers, "history": "sequence.json", "reference": "non-incremental observations",
         "flags": base_flags(), "compiler_execution": "Direct rustc executes for every crate at every revision",
@@ -182,6 +183,13 @@ pub fn run(options: Options) -> Result<bool> {
             "https://github.com/rust-lang/rust/blob/main/compiler/rustc_incremental/src/persist/clean.rs"
         ],
     }), passed)
+}
+
+/// The pass sentence names the revisions, the execution, and the cache protocol.
+fn pass_detail(revisions: usize) -> String {
+    format!(
+        "Every one of the {revisions} revisions matched its expected result as a direct rustc execution, and the cache protocol check is valid."
+    )
 }
 
 fn campaign(
@@ -1094,6 +1102,17 @@ fn internal_assertions(session: &mut Session, name: &str) -> Result<bool> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    /// The pass sentence names the revisions and the cache protocol.
+    #[test]
+    fn a_revisions_pass_names_its_revisions() {
+        assert_eq!(
+            pass_detail(6),
+            "Every one of the 6 revisions matched its expected result as a direct rustc execution, and the cache protocol check is valid."
+        );
+    }
+
     use super::*;
 
     #[test]

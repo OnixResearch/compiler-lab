@@ -1194,6 +1194,7 @@ An RTL-protocol check shallower than the declared bound is unverified, and the v
 An RTL-equivalence pass names the simulation inputs and the equivalence proof.
 An RTL-synthesis pass names its stages, and the unsupported metrics stay named.
 An isolation pass and refusal name the cases and the part that differs.
+A revisions pass names the revision count and the cache protocol check.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

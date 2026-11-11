@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the revision count and the cache protocol check in a revisions pass.
+
 - Name the differing part in an isolation refusal and the case count in a pass.
 
 - Name the passing stages and the unsupported metrics in an RTL-synthesis pass.
