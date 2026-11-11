@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the changed part in an LLVM pair replay refusal.
+
 - Name the first dirty path in a checkout error.
 
 - Name the checkout revision and the pin in a mismatch error.

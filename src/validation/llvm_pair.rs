@@ -172,8 +172,18 @@ pub fn run(options: Options) -> Result<bool> {
         .context("Parse the retained binding")?;
         let current = binding_sha256(&request, &source, &target)?;
         ensure!(
-            saved["binding_sha256"] == current.as_str() && saved["profile"] == PROFILE,
-            "The retained modules or request differ from their recorded binding"
+            saved["profile"] == PROFILE,
+            "The retained binding names another profile"
+        );
+        let request_differs = saved["request_sha256"]
+            .as_str()
+            .is_some_and(|recorded| recorded != request_sha256(&request));
+        let modules_differ = saved["modules_sha256"]
+            .as_str()
+            .is_some_and(|recorded| recorded != modules_sha256(&source, &target));
+        ensure!(
+            saved["binding_sha256"] == current.as_str(),
+            binding_difference_detail(request_differs, modules_differ)
         );
     }
 
@@ -228,7 +238,14 @@ pub fn run(options: Options) -> Result<bool> {
     fs::write(session.root.join("target/module.ll"), &target)?;
     session.write(
         "binding.json",
-        &json!({"schema": SCHEMA, "profile": PROFILE, "binding_sha256": binding, "reasons": reasons}),
+        &json!({
+            "schema": SCHEMA,
+            "profile": PROFILE,
+            "binding_sha256": binding,
+            "request_sha256": request_sha256(&request),
+            "modules_sha256": modules_sha256(&source, &target),
+            "reasons": reasons,
+        }),
     )?;
     if !report.reasons.is_empty() {
         report.detail = format!(
@@ -672,6 +689,55 @@ fn called_names(body: &str) -> Vec<String> {
         }
     }
     names
+}
+
+/// A changed binding names the changed part.
+#[test]
+fn a_changed_binding_names_the_changed_part() {
+    assert_eq!(
+        binding_difference_detail(true, false),
+        "The retained request differs from its recorded binding"
+    );
+    assert_eq!(
+        binding_difference_detail(false, true),
+        "The retained modules differ from their recorded binding"
+    );
+    assert_eq!(
+        binding_difference_detail(true, true),
+        "The retained modules and request differ from their recorded binding"
+    );
+    assert_eq!(
+        binding_difference_detail(false, false),
+        "The retained binding differs from its recorded digest"
+    );
+}
+
+/// The request alone, so a replay can name what changed.
+fn request_sha256(request: &Request) -> String {
+    let mut canonical = serde_json::to_value(request).unwrap_or_default();
+    if let Value::Object(map) = &mut canonical {
+        map.remove("schema");
+    }
+    sha256(
+        serde_json::to_string(&canonical)
+            .unwrap_or_default()
+            .as_bytes(),
+    )
+}
+
+/// The two modules alone, so a replay can name what changed.
+fn modules_sha256(source: &[u8], target: &[u8]) -> String {
+    sha256(format!("{}:{}", sha256(source), sha256(target)).as_bytes())
+}
+
+/// A changed binding names the changed part.
+fn binding_difference_detail(request_differs: bool, modules_differ: bool) -> &'static str {
+    match (request_differs, modules_differ) {
+        (true, false) => "The retained request differs from its recorded binding",
+        (false, true) => "The retained modules differ from their recorded binding",
+        (true, true) => "The retained modules and request differ from their recorded binding",
+        (false, false) => "The retained binding differs from its recorded digest",
+    }
 }
 
 fn binding_sha256(request: &Request, source: &[u8], target: &[u8]) -> Result<String> {
