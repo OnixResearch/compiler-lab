@@ -1224,6 +1224,7 @@ A benchmark selection with no row stays unverified.
 A failing benchmark names its first failing row, and each row prints the snake_case outcome name.
 An incompatible benchmark baseline joins its reasons as separate sentences.
 A synthesis parameter reaches the netlist simulation, so the retained netlist holds no parameter override.
+A guided case line matches every count to its noun.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

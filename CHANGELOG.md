@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Match each guided case count to its noun.
+
 - Keep the netlist testbench free of parameter overrides, because synthesis already applied them.
 
 - Join the incompatible benchmark baseline reasons as sentences.

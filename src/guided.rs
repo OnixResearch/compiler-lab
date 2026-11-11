@@ -184,6 +184,31 @@ impl CampaignTiming {
     }
 }
 
+/// One count with the noun that agrees with it.
+fn counted(count: usize, singular: &str, plural: &str) -> String {
+    if count == 1 {
+        format!("1 {singular}")
+    } else {
+        format!("{count} {plural}")
+    }
+}
+
+/// One guided case line, and every count agrees with its noun.
+fn case_line(
+    index: usize,
+    status: &str,
+    entries: usize,
+    targets: usize,
+    retained: usize,
+) -> String {
+    format!(
+        "case {index}: {status}, {}, {}, {}",
+        counted(entries, "new region entry", "new region entries"),
+        counted(targets, "new semantic target", "new semantic targets"),
+        counted(retained, "retained case", "retained cases")
+    )
+}
+
 fn elapsed_ns(started: Instant) -> u64 {
     started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
 }
@@ -583,12 +608,14 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                 crate::output::error_line(format_args!("case {} coverage: {error}", index + 1));
             }
             crate::output::line(format_args!(
-                "case {}: {}, {} new region entries, {} new semantic targets, {} retained cases",
-                index + 1,
-                status,
-                record.new_region_entries,
-                record.new_semantic_targets,
-                corpus.len()
+                "{}",
+                case_line(
+                    (index + 1) as usize,
+                    status,
+                    record.new_region_entries,
+                    record.new_semantic_targets,
+                    corpus.len()
+                )
             ));
             report.completed_cases += 1;
             report.covered_region_entries = coverage.count();
@@ -669,6 +696,21 @@ fn preserve_failure(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    /// Every count on a case line agrees with its noun.
+    #[test]
+    fn a_case_line_agrees_with_each_count() {
+        assert_eq!(
+            case_line(2, "pass", 1, 0, 1),
+            "case 2: pass, 1 new region entry, 0 new semantic targets, 1 retained case"
+        );
+        assert_eq!(
+            case_line(3, "failure", 11231, 4, 2),
+            "case 3: failure, 11231 new region entries, 4 new semantic targets, 2 retained cases"
+        );
+    }
+
     use super::Retention;
 
     #[test]
