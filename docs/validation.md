@@ -628,7 +628,7 @@ A budget stop leaves targets `unresolved` and reports the exact count.
 The suite minimization pass keeps each witness that contributes a new target.
 Every retained witness states its input pair, its reference result, and the locations that it established.
 
-A count of one location reads in the singular.
+A count of one location or one evaluation reads in the singular.
 `unreachable` stays empty.
 `unreachable_evidence` states that no supported checker supplied unreachability evidence.
 A location without a witness is unresolved, and it is not an unreachability claim.

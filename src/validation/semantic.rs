@@ -109,7 +109,12 @@ fn coverage_detail(targets: usize, unresolved: usize, evaluations: u32) -> Strin
         } else {
             ("locations", "stay")
         };
-        format!("{unresolved} program {noun} {verb} unresolved after {evaluations} evaluations")
+        let trials = if evaluations == 1 {
+            "evaluation"
+        } else {
+            "evaluations"
+        };
+        format!("{unresolved} program {noun} {verb} unresolved after {evaluations} {trials}")
     }
 }
 
@@ -254,6 +259,10 @@ mod tests {
         assert_eq!(
             coverage_detail(4, 3, 198),
             "3 program locations stay unresolved after 198 evaluations"
+        );
+        assert_eq!(
+            coverage_detail(2, 65, 1),
+            "65 program locations stay unresolved after 1 evaluation"
         );
     }
 
