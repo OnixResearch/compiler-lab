@@ -1260,6 +1260,7 @@ An RTL equivalence observation detail ends with one full stop.
 An RTL synthesis observation detail does the same.
 A joined protocol refusal keeps one period between reasons and at the end.
 An absent comparison candidate reads as its own sentence.
+A bundle without its netlist names its outcome and the cause.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

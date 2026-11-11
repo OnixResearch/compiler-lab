@@ -280,7 +280,7 @@ fn record(
         .find(|netlist| netlist.candidate == candidate)
         .with_context(|| {
             format!(
-                "The bundle {} is {} and has no netlist for candidate {candidate}",
+                "The bundle {} is {}, so it holds no netlist for candidate {candidate}",
                 bundle.display(),
                 outcome_label(retained.outcome)
             )
@@ -719,7 +719,7 @@ mod tests {
         let error = record("baseline", Path::new("/tmp/bA"), &retained, 0, "key").unwrap_err();
         assert_eq!(
             error.to_string(),
-            "The bundle /tmp/bA is unsupported and has no netlist for candidate 0"
+            "The bundle /tmp/bA is unsupported, so it holds no netlist for candidate 0"
         );
     }
 
