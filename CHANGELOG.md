@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the outcome in the reduction report.
+
 - Name the outcome in the guided report.
 
 - Name the campaign outcome in campaign.json.

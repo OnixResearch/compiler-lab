@@ -483,6 +483,8 @@ struct ReductionReport {
     /// RTL witness mode and simulator closure for one Verilog target.
     #[serde(skip_serializing_if = "Option::is_none")]
     rtl: Option<serde_json::Value>,
+    /// The overall verdict, so a machine reader needs no status text.
+    outcome: &'static str,
 }
 
 impl ReductionReport {
@@ -503,6 +505,7 @@ impl ReductionReport {
             final_evaluation: None,
             reproduction: None,
             rtl: None,
+            outcome: "unverified",
         }
     }
 
@@ -828,6 +831,11 @@ where
         evidence.success = true;
     }
     evidence.final_evaluation = Some(evidence.evaluations);
+    evidence.outcome = if evidence.success {
+        "pass"
+    } else {
+        "unverified"
+    };
     evidence.status = if !evidence.success {
         "The final failure does not reproduce"
     } else if evidence.local_minimum {
