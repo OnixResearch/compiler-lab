@@ -533,7 +533,7 @@ fn corpus_detail(cases: usize, entries: &[Value], failed: bool) -> String {
             .as_str()
             .unwrap_or("an unnamed case");
         let cause = entry["detail"].as_str().unwrap_or("no cause");
-        return format!("The teacher failed for {identity}: {cause}");
+        return format!("The teacher failed for {identity}: {cause}.");
     }
     let noun = if entries.len() == 1 {
         "record"
@@ -542,7 +542,7 @@ fn corpus_detail(cases: usize, entries: &[Value], failed: bool) -> String {
     };
     let case_noun = if cases == 1 { "case" } else { "cases" };
     format!(
-        "The teacher exported {} {noun} from {cases} {case_noun}",
+        "The teacher exported {} {noun} from {cases} {case_noun}.",
         entries.len()
     )
 }
@@ -554,11 +554,11 @@ fn a_corpus_detail_names_its_state() {
     assert_eq!(corpus_outcome(false).label(), "pass");
     assert_eq!(
         corpus_detail(1, &passed, false),
-        "The teacher exported 1 record from 1 case"
+        "The teacher exported 1 record from 1 case."
     );
     assert_eq!(
         corpus_detail(2, &passed, false),
-        "The teacher exported 1 record from 2 cases"
+        "The teacher exported 1 record from 2 cases."
     );
     let failed = vec![
         json!({"outcome": "pass"}),
@@ -567,7 +567,7 @@ fn a_corpus_detail_names_its_state() {
     assert_eq!(corpus_outcome(true).label(), "fail");
     assert_eq!(
         corpus_detail(2, &failed, true),
-        "The teacher failed for case-7: The loop limit is zero"
+        "The teacher failed for case-7: The loop limit is zero."
     );
 }
 

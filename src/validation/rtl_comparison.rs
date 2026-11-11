@@ -329,9 +329,9 @@ fn record(
 /// The frontier count agrees with its noun and verb.
 fn frontier_phrase(points: usize) -> String {
     if points == 1 {
-        "1 point stays nondominated".to_owned()
+        "1 point stays nondominated.".to_owned()
     } else {
-        format!("{points} points stay nondominated")
+        format!("{points} points stay nondominated.")
     }
 }
 
@@ -581,8 +581,8 @@ mod tests {
     /// A refused candidate names its reason, and the outcome stays unverified.
     #[test]
     fn a_refused_candidate_names_its_reason() {
-        assert_eq!(frontier_phrase(1), "1 point stays nondominated");
-        assert_eq!(frontier_phrase(3), "3 points stay nondominated");
+        assert_eq!(frontier_phrase(1), "1 point stays nondominated.");
+        assert_eq!(frontier_phrase(3), "3 points stay nondominated.");
         assert_eq!(comparison_outcome(true), Outcome::Pass);
         assert_eq!(comparison_outcome(false), Outcome::Unverified);
         let refused = Record {

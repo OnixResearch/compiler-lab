@@ -178,7 +178,7 @@ fn pass_detail(comparisons: &Value) -> String {
     } else {
         "comparisons"
     };
-    format!("The candidate agreed with the reference on all {count} {noun}")
+    format!("The candidate agreed with the reference on all {count} {noun}.")
 }
 
 /// A pass names its comparison count, and the noun agrees with it.
@@ -186,11 +186,11 @@ fn pass_detail(comparisons: &Value) -> String {
 fn a_passing_candidate_names_its_comparison_count() {
     assert_eq!(
         pass_detail(&serde_json::json!([{"equal": true}])),
-        "The candidate agreed with the reference on all 1 comparison"
+        "The candidate agreed with the reference on all 1 comparison."
     );
     assert_eq!(
         pass_detail(&serde_json::json!([{"equal": true}, {"equal": true}])),
-        "The candidate agreed with the reference on all 2 comparisons"
+        "The candidate agreed with the reference on all 2 comparisons."
     );
 }
 

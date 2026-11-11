@@ -485,7 +485,7 @@ fn netlist_simulation(
         return Ok((
             Outcome::Fail,
             format!(
-                "Retained-netlist simulation mismatch at input {:?}: expected {}, observed {}",
+                "Retained-netlist simulation mismatch at input {:?}: expected {}, observed {}.",
                 inputs()[index],
                 expected[index],
                 decoded[index]

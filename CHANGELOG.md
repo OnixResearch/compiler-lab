@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End four more lane details with a full stop.
+
 - Join the absent tool names with "and" and end the Kani detail with a stop.
 
 - End a benchmark, lifecycle, or corpus pass detail with a full stop.
