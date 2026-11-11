@@ -489,6 +489,7 @@ The `rtl-equivalence` command admits external combinational RTL against the froz
 The contract reads 64-bit `x` and `y` inputs, and it writes a 64-bit `out`.
 It states signed two's complement semantics, a shift mask of 63 bits, and no precondition over all 2^128 input valuations.
 A shared `NAME=VALUE` parameter reaches Icarus as a `defparam` and Yosys as `chparam -set`, so the proof and the simulation use one configuration.
+A replay reuses the parameters that the recorded request holds.
 The reference is a Rust bit-vector right shift in the command.
 
 Each candidate closure passes four stages.

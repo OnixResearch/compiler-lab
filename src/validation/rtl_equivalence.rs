@@ -217,12 +217,13 @@ fn expected() -> Vec<u64> {
 fn simulated(
     session: &mut Session,
     options: &Options,
+    parameters: &[String],
     candidate: usize,
     files: &[PathBuf],
     directory: &Path,
 ) -> Result<(Outcome, String)> {
     let testbench_path = directory.join(format!("testbench-{candidate}.v"));
-    fs::write(&testbench_path, testbench(&options.parameter))?;
+    fs::write(&testbench_path, testbench(parameters))?;
     let artifact = directory.join(format!("candidate-{candidate}.vvp"));
     let mut compile = Command::new(&options.iverilog);
     compile
@@ -405,6 +406,7 @@ pub(super) fn interface_reasons(text: &str, module: &str) -> Vec<String> {
 fn equivalence(
     session: &mut Session,
     options: &Options,
+    parameters: &[String],
     candidate: usize,
     reference: &[PathBuf],
     files: &[PathBuf],
@@ -416,7 +418,7 @@ fn equivalence(
     for path in reference {
         writeln!(text, "read_verilog {}", path.display()).unwrap();
     }
-    for parameter in &options.parameter {
+    for parameter in parameters {
         if let Some((name, value)) = parameter.split_once('=') {
             writeln!(text, "chparam -set {name} {value} {}", options.module).unwrap();
         }
@@ -427,7 +429,7 @@ fn equivalence(
     for path in files {
         writeln!(text, "read_verilog {}", path.display()).unwrap();
     }
-    for parameter in &options.parameter {
+    for parameter in parameters {
         if let Some((name, value)) = parameter.split_once('=') {
             writeln!(text, "chparam -set {name} {value} {}", options.module).unwrap();
         }
@@ -596,6 +598,7 @@ pub fn run(options: Options) -> Result<bool> {
         }
     };
     report.outcome = Outcome::Pass;
+    let parameters = request.parameters.clone();
     for (index, files) in candidate_files.iter().enumerate() {
         let candidate: Vec<super::rtl_source::BundleFile> = request
             .candidate
@@ -642,13 +645,21 @@ pub fn run(options: Options) -> Result<bool> {
             );
             continue;
         }
-        let (simulation, detail) = simulated(&mut session, &options, index, files, &root)?;
+        let (simulation, detail) =
+            simulated(&mut session, &options, &parameters, index, files, &root)?;
         report.observe(index, failure_stage(&detail), simulation, detail);
         if simulation != Outcome::Pass {
             continue;
         }
-        let (equivalence, detail) =
-            equivalence(&mut session, &options, index, &reference, files, &root)?;
+        let (equivalence, detail) = equivalence(
+            &mut session,
+            &options,
+            &parameters,
+            index,
+            &reference,
+            files,
+            &root,
+        )?;
         report.observe(index, "equivalence", equivalence, detail);
     }
     if report.observations.is_empty() {
@@ -697,6 +708,60 @@ mod tests {
         let elaboration = "ERROR: Module `nope' not found!";
         assert!(unproven_cells(counterexample));
         assert!(!unproven_cells(elaboration));
+    }
+
+    /// A replay must reuse the parameters that the run recorded.
+    #[test]
+    fn a_replay_reuses_the_recorded_parameters() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/validation/rtl_equivalence/fixtures");
+        let first = directory.path().join("first");
+        let options = Options {
+            common: CommonOptions {
+                out: first.clone(),
+                toolchain: crate::PINNED_RUST.to_owned(),
+                timeout_ms: 120_000,
+                max_storage_mib: 2048,
+                min_free_mib: 1024,
+                check_lifecycle: false,
+            },
+            reference: Some(root.join("reference.v")),
+            reference_include: Vec::new(),
+            candidate: vec![root.join("candidate-parameter.v")],
+            candidate_include: Vec::new(),
+            module: "signed_scale".to_owned(),
+            contract: "signed-scale".to_owned(),
+            expect_binding_sha256: None,
+            parameter: vec!["MASK=0".to_owned()],
+            replay: None,
+            yosys: "yosys".to_owned(),
+            iverilog: "iverilog".to_owned(),
+            vvp: "vvp".to_owned(),
+        };
+        assert!(!run(options.clone()).unwrap());
+        let recorded: Value =
+            serde_json::from_slice(&fs::read(first.join("report.json")).unwrap()).unwrap();
+        assert_eq!(recorded["outcome"], "fail");
+        assert_eq!(recorded["observations"][0]["stage"], "simulation");
+        let mut replay = Options {
+            reference: None,
+            candidate: Vec::new(),
+            parameter: Vec::new(),
+            ..options.clone()
+        };
+        replay.common.out = directory.path().join("replay");
+        replay.replay = Some(first.clone());
+        assert!(!run(replay).unwrap());
+        let replayed: Value =
+            serde_json::from_slice(&fs::read(directory.path().join("replay/report.json")).unwrap())
+                .unwrap();
+        assert_eq!(replayed["outcome"], "fail");
+        assert_eq!(replayed["observations"][0]["stage"], "simulation");
+        assert_eq!(
+            replayed["contract"]["parameters"],
+            serde_json::json!(["MASK=0"])
+        );
     }
 
     /// A shared parameter must reach the simulation and the proof.

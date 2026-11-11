@@ -274,6 +274,7 @@ fn tool_report(session: &mut Session, options: &Options) -> Result<Value> {
 fn synthesize(
     session: &mut Session,
     options: &Options,
+    parameters: &[String],
     candidate: usize,
     files: &[PathBuf],
     directory: &Path,
@@ -287,7 +288,7 @@ fn synthesize(
         writeln!(text, "read_verilog {}", path.display()).unwrap();
     }
     writeln!(text, "hierarchy -check -top {}", options.module).unwrap();
-    for parameter in &options.parameter {
+    for parameter in parameters {
         let (name, value) = parameter
             .split_once('=')
             .with_context(|| format!("The parameter {parameter} has no value"))?;
@@ -417,13 +418,14 @@ fn netlist_equivalence(
 fn netlist_simulation(
     session: &mut Session,
     options: &Options,
+    parameters: &[String],
     candidate: usize,
     netlist: &Path,
     models: &Path,
     directory: &Path,
 ) -> Result<(Outcome, String)> {
     let bench = directory.join(format!("testbench-{candidate}.v"));
-    fs::write(&bench, testbench(&options.parameter))?;
+    fs::write(&bench, testbench(parameters))?;
     let artifact = directory.join(format!("netlist-{candidate}.vvp"));
     let mut compile = Command::new(&options.iverilog);
     compile
@@ -614,6 +616,7 @@ pub fn run(options: Options) -> Result<bool> {
         }
     };
     report.outcome = Outcome::Pass;
+    let parameters = request.parameters.clone();
     for (index, files) in candidate_files.iter().enumerate() {
         let directory = root.join(format!("candidate{index}"));
         fs::create_dir_all(&directory)?;
@@ -662,8 +665,14 @@ pub fn run(options: Options) -> Result<bool> {
             );
             continue;
         }
-        let (netlist, outcome, detail) =
-            synthesize(&mut session, &options, index, files, &directory)?;
+        let (netlist, outcome, detail) = synthesize(
+            &mut session,
+            &options,
+            &parameters,
+            index,
+            files,
+            &directory,
+        )?;
         report.observe(index, "synthesis", outcome, detail);
         if outcome != Outcome::Pass {
             continue;
@@ -712,6 +721,7 @@ pub fn run(options: Options) -> Result<bool> {
         let (simulation, detail) = netlist_simulation(
             &mut session,
             &options,
+            &parameters,
             index,
             &netlist_path,
             &models,
