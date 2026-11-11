@@ -2,8 +2,7 @@ use std::env;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use verified_logic::constant_folding::{
-    ConstLat, OPCODE_ADD, OPCODE_AND, OPCODE_MUL, OPCODE_OR, OPCODE_SUB, OPCODE_XOR,
-    fold_expr,
+    ConstLat, OPCODE_ADD, OPCODE_AND, OPCODE_MUL, OPCODE_OR, OPCODE_SUB, OPCODE_XOR, fold_expr,
 };
 
 fn execute() -> Result<(), Box<dyn std::error::Error>> {
@@ -28,9 +27,11 @@ fn execute() -> Result<(), Box<dyn std::error::Error>> {
             return Err(format!("Record {line_index} has extra fields").into());
         }
         let [id, case, pair, opcode, a, b] = record;
-        let operation = [OPCODE_ADD, OPCODE_SUB, OPCODE_MUL, OPCODE_AND, OPCODE_OR, OPCODE_XOR]
-            .into_iter()
-            .find(|candidate| u64::from(*candidate) == opcode);
+        let operation = [
+            OPCODE_ADD, OPCODE_SUB, OPCODE_MUL, OPCODE_AND, OPCODE_OR, OPCODE_XOR,
+        ]
+        .into_iter()
+        .find(|candidate| u64::from(*candidate) == opcode);
         let (status, value) = match operation {
             Some(operation) => match fold_expr(operation, a, b) {
                 ConstLat::Const(value) => (0_u8, value),
@@ -39,7 +40,10 @@ fn execute() -> Result<(), Box<dyn std::error::Error>> {
             },
             None => (3, 0),
         };
-        writeln!(output, "{id} {case} {pair} {opcode} {a} {b} {status} {value}")?;
+        writeln!(
+            output,
+            "{id} {case} {pair} {opcode} {a} {b} {status} {value}"
+        )?;
     }
     output.flush()?;
     Ok(())
@@ -47,7 +51,7 @@ fn execute() -> Result<(), Box<dyn std::error::Error>> {
 
 fn main() {
     if let Err(error) = execute() {
-        eprintln!("Terrane driver error: {error}");
+        crate::output::error_line(format_args!("Terrane driver error: {error}"));
         std::process::exit(1);
     }
 }

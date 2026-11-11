@@ -939,7 +939,7 @@ fn main() -> ExitCode {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(1),
         Err(error) => {
-            eprintln!("error: {error:#}");
+            crate::output::error_line(format_args!("error: {error:#}"));
             ExitCode::from(2)
         }
     }

@@ -146,7 +146,7 @@ pub fn collect(
         let execution = run_command_with_budget(&mut command, Duration::from_secs(3600), &budget)?;
         write_json(&out.join("command.json"), &execution)?;
         if execution.status != ProcessStatus::Success {
-            eprintln!("{}", execution.stderr);
+            crate::output::error_line(format_args!("{}", execution.stderr));
             if execution.status == ProcessStatus::StorageLimit {
                 let usage = budget.usage()?;
                 stop_note = Some(format!(
@@ -199,7 +199,7 @@ pub fn collect(
     cleanup?;
     match result {
         Err(error) if error.downcast_ref::<StorageLimitError>().is_some() => {
-            eprintln!("{error:#}");
+            crate::output::error_line(format_args!("{error:#}"));
             Ok(false)
         }
         result => result,

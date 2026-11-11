@@ -475,11 +475,11 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                                 .count();
                             record.timing.semantic_ns = elapsed_ns(semantic_started);
                             if !search.unresolved.is_empty() {
-                                eprintln!(
+                                crate::output::error_line(format_args!(
                                     "case {} semantic: {} targets stay unresolved",
                                     index + 1,
                                     search.unresolved.len()
-                                );
+                                ));
                             }
                             if record.new_semantic_targets > 0 && corpus.is_empty() {
                                 report.baseline_semantic_targets = record.new_semantic_targets;
@@ -578,7 +578,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                 "failure"
             };
             if let Some(error) = &record.coverage_error {
-                eprintln!("case {} coverage: {error}", index + 1);
+                crate::output::error_line(format_args!("case {} coverage: {error}", index + 1));
             }
             crate::output::line(format_args!(
                 "case {}: {}, {} new region entries, {} new semantic targets, {} retained cases",
@@ -610,13 +610,13 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
     if let Err(error) = campaign {
         report.storage_limited |= is_storage_stop(&error);
         report.stop_reason = Some(format!("{error:#}"));
-        eprintln!("{error:#}");
+        crate::output::error_line(format_args!("{error:#}"));
     }
     match budget.usage() {
         Ok(usage) => report.storage_usage = Some(usage),
         Err(error) => {
             report.stop_reason = Some(format!("Storage accounting failed: {error:#}"));
-            eprintln!("{error:#}");
+            crate::output::error_line(format_args!("{error:#}"));
         }
     }
     report.complete =

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Quiet a diagnostic line on stderr as well.
+
 - Send every verdict line through one quiet writer.
 
 - Keep a lane quiet when the reader closes the output pipe.
