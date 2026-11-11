@@ -1267,7 +1267,7 @@ pub fn run(options: Options) -> Result<bool> {
             else if original_reproduced { "regression_candidate" } else { "no_reproduced_failure" },
         "selected_failure": selected, "original": original, "original_reproduced": original_reproduced,
         "standalone": standalone, "standalone_supported": supported_standalone, "standalone_reproduced": standalone_reproduced,
-        "detail": original_detail,
+        "detail": original_detail.as_deref().map(|detail| super::sentence(detail.to_owned())),
         "outcome": if passed {
             Outcome::Pass
         } else if original_failed {

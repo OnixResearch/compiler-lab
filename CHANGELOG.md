@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Route the regression bundle detail through the sentence helper.
+
 - Name the regression predicate verdict in the report detail.
 
 - Route the provenance details through the sentence helper.
