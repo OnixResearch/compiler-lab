@@ -197,7 +197,7 @@ pub(super) fn testbench(parameters: &[String]) -> String {
         "module lab_tb; reg [63:0] x; reg [63:0] y; wire [63:0] out; signed_scale dut(x,y,out);\n",
     );
     for parameter in parameters {
-        let Some((name, value)) = parameter.split_once('=') else {
+        let Some((name, value)) = parameter_binding(parameter) else {
             continue;
         };
         writeln!(source, "defparam dut.{name} = {value};").unwrap();
@@ -244,7 +244,13 @@ fn simulated(
     )?;
     let outcome = Outcome::from_process(&output);
     if outcome != Outcome::Pass {
-        return Ok((outcome, format!("Icarus build: {}", output.stderr.trim())));
+        let stderr = output.stderr.trim();
+        let outcome = if undeclared_parameter(stderr) {
+            Outcome::HarnessError
+        } else {
+            outcome
+        };
+        return Ok((outcome, format!("Icarus build: {stderr}")));
     }
     let mut execute = Command::new(&options.vvp);
     execute.arg(&artifact);
@@ -281,6 +287,13 @@ fn simulated(
 /// The Yosys assert failure names the unproven cells.
 fn unproven_cells(stderr: &str) -> bool {
     stderr.contains("unproven $equiv cells in 'equiv_status -assert'")
+}
+
+/// A shared parameter carries one trimmed name and value for tool text.
+pub(super) fn parameter_binding(parameter: &str) -> Option<(&str, &str)> {
+    parameter
+        .split_once('=')
+        .map(|(name, value)| (name.trim(), value.trim()))
 }
 
 /// A shared parameter name occurs once.
@@ -354,6 +367,11 @@ pub(super) fn same_closure(
 /// The pass sentence names the evidence that holds.
 fn pass_detail() -> &'static str {
     "Every candidate agreed on the boundary inputs, and Yosys proved each candidate equivalent to the reference on every input valuation."
+}
+
+/// A shared parameter that no module declares is a caller argument.
+pub(super) fn undeclared_parameter(stderr: &str) -> bool {
+    stderr.contains("not found in `lab_tb.dut")
 }
 
 fn failure_stage(detail: &str) -> &'static str {
@@ -482,7 +500,7 @@ fn equivalence(
         writeln!(text, "read_verilog {}", path.display()).unwrap();
     }
     for parameter in parameters {
-        if let Some((name, value)) = parameter.split_once('=') {
+        if let Some((name, value)) = parameter_binding(parameter) {
             writeln!(text, "chparam -set {name} {value} {}", options.module).unwrap();
         }
     }
@@ -493,7 +511,7 @@ fn equivalence(
         writeln!(text, "read_verilog {}", path.display()).unwrap();
     }
     for parameter in parameters {
-        if let Some((name, value)) = parameter.split_once('=') {
+        if let Some((name, value)) = parameter_binding(parameter) {
             writeln!(text, "chparam -set {name} {value} {}", options.module).unwrap();
         }
     }
@@ -874,6 +892,52 @@ mod tests {
 
     /// Each refusal and each behavioural claim keeps its own stage.
     #[test]
+    /// A padded shared parameter reaches the tools without its padding.
+    #[test]
+    fn a_padded_shared_parameter_reaches_the_testbench_trimmed() {
+        let source = testbench(&[" MASK=63 ".to_owned()]);
+        assert!(source.contains("defparam dut.MASK = 63;"), "{source}");
+        assert!(!source.contains("dut. MASK"), "{source}");
+    }
+
+    /// A shared parameter that no module declares is a caller argument.
+    #[test]
+    fn an_undeclared_shared_parameter_is_a_harness_error() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/validation/rtl_equivalence/fixtures");
+        let directory = tempfile::tempdir().unwrap();
+        let out = directory.path().join("run");
+        let options = Options {
+            common: CommonOptions {
+                out: out.clone(),
+                toolchain: crate::PINNED_RUST.to_owned(),
+                timeout_ms: 120_000,
+                max_storage_mib: 2048,
+                min_free_mib: 1024,
+                check_lifecycle: false,
+            },
+            reference: Some(root.join("reference.v")),
+            reference_include: Vec::new(),
+            candidate: vec![root.join("candidate-direct.v")],
+            candidate_include: Vec::new(),
+            module: "signed_scale".to_owned(),
+            contract: "signed-scale".to_owned(),
+            expect_binding_sha256: None,
+            parameter: vec!["MASK=63".to_owned()],
+            replay: None,
+            yosys: "yosys".to_owned(),
+            iverilog: "iverilog".to_owned(),
+            vvp: "vvp".to_owned(),
+        };
+        let passed = run(options).unwrap();
+        assert!(!passed);
+        let report: Value =
+            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+        assert_eq!(report["outcome"], "harness_error");
+        let detail = report["detail"].as_str().unwrap();
+        assert!(detail.contains("not found in `lab_tb.dut"), "{detail}");
+    }
+
     fn the_candidate_stages_keep_their_markers() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("src/validation/rtl_equivalence/fixtures");

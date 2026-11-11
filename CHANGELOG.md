@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Trim shared RTL parameters, and classify an undeclared parameter as a harness error.
+
 - Name the case count in a lifecycle pass detail.
 
 - Normalize a stored assertion diagnostic before the comparison.

@@ -296,8 +296,7 @@ fn synthesize(
     }
     writeln!(text, "hierarchy -check -top {}", options.module).unwrap();
     for parameter in parameters {
-        let (name, value) = parameter
-            .split_once('=')
+        let (name, value) = super::rtl_equivalence::parameter_binding(parameter)
             .with_context(|| format!("The parameter {parameter} has no value"))?;
         writeln!(text, "chparam -set {name} {value} {}", options.module).unwrap();
     }
@@ -447,9 +446,15 @@ fn netlist_simulation(
     )?;
     let outcome = Outcome::from_process(&output);
     if outcome != Outcome::Pass {
+        let stderr = output.stderr.trim();
+        let outcome = if super::rtl_equivalence::undeclared_parameter(stderr) {
+            Outcome::HarnessError
+        } else {
+            outcome
+        };
         return Ok((
             outcome,
-            format!("Icarus did not build the netlist: {}", output.stderr.trim()),
+            format!("Icarus did not build the netlist: {stderr}"),
         ));
     }
     let mut execute = Command::new(&options.vvp);

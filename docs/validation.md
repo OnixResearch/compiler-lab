@@ -1212,6 +1212,7 @@ A corpus report names its outcome, and a stopped corpus names the failing projec
 A regression predicate report names its outcome beside its observation.
 A stored assertion diagnostic keeps its source indentation and still matches the observed message.
 A lifecycle pass names its case count beside its outcome.
+A shared RTL parameter reaches the tools without padding, and a parameter that no module declares is a harness error.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.
