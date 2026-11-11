@@ -998,7 +998,8 @@ So an injected control never hides a defect.
 The report states its `obligation` in words.
 An equivalence request reads `both directions`. A refinement request names its one direction.
 An agreeing pair stays `unverified`, because no relation checker runs here.
-A refinement agreement says that agreement does not establish a refinement.
+The detail names the sample count, so a reader sees that 16 boundary pairs ran and not every u64 pair.
+A refinement agreement also says that agreement does not establish a refinement.
 The obligation and the binding both move when the relation or its direction changes.
 A target module in bitcode reports `unsupported` because this profile reads textual IR only.
 An equivalence request needs the `both` direction. A refinement request names one direction.

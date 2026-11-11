@@ -271,7 +271,8 @@ pub fn run(options: Options) -> Result<bool> {
         }
         Some("agreement") => {
             report.outcome = Outcome::Unverified;
-            report.detail = agreement_detail(&request.relation);
+            let pairs = replay["samples"].as_array().map_or(0, Vec::len);
+            report.detail = agreement_detail(&request.relation, pairs);
         }
         Some("timeout") => {
             report.outcome = Outcome::Timeout;
@@ -436,11 +437,13 @@ fn control_reasons(request: &Request) -> Vec<String> {
 }
 
 /// Agreement is not a refinement.
-fn agreement_detail(relation: &str) -> String {
+fn agreement_detail(relation: &str, pairs: usize) -> String {
     if relation == "refinement" {
-        "Both modules agree on every boundary input pair. Agreement does not establish a refinement. No relation checker ran.".to_owned()
+        format!(
+            "Both modules agree on {pairs} boundary input pairs. Agreement does not establish a refinement. No relation checker ran."
+        )
     } else {
-        "Both modules agree on every boundary input pair. No relation checker ran.".to_owned()
+        format!("Both modules agree on {pairs} boundary input pairs. No relation checker ran.")
     }
 }
 
@@ -743,12 +746,12 @@ mod tests {
     #[test]
     fn agreement_names_the_refinement_gap() {
         assert_eq!(
-            agreement_detail("refinement"),
-            "Both modules agree on every boundary input pair. Agreement does not establish a refinement. No relation checker ran."
+            agreement_detail("refinement", 16),
+            "Both modules agree on 16 boundary input pairs. Agreement does not establish a refinement. No relation checker ran."
         );
         assert_eq!(
-            agreement_detail("equivalence"),
-            "Both modules agree on every boundary input pair. No relation checker ran."
+            agreement_detail("equivalence", 16),
+            "Both modules agree on 16 boundary input pairs. No relation checker ran."
         );
     }
 

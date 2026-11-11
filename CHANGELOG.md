@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the boundary sample count in an LLVM pair agreement.
+
 - Say that a boundary agreement does not establish an LLVM refinement.
 
 - Refuse a repeated shared parameter name.
