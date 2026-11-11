@@ -501,7 +501,12 @@ fn netlist_simulation(
     ))
 }
 
-pub fn run(options: Options) -> Result<bool> {
+pub fn run(mut options: Options) -> Result<bool> {
+    ensure!(
+        !options.module.trim().is_empty(),
+        "The --module name needs a nonempty value"
+    );
+    options.module = options.module.trim().to_owned();
     let mut session = options.common.session()?;
     let replay_of = options.replay.clone();
     let (request, reference, candidate_files) = if let Some(root) = &options.replay {

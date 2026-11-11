@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Trim a padded module name, and refuse an empty one, in both RTL lanes.
+
 - Trim shared RTL parameters, and classify an undeclared parameter as a harness error.
 
 - Name the case count in a lifecycle pass detail.
