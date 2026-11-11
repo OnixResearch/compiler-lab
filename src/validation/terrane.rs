@@ -233,11 +233,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         if let Some(runtime) = &report.runtime
             && runtime.outcome != Outcome::Pass
         {
-            let hint = if runtime.outcome == Outcome::Timeout {
-                ", raise --timeout-ms"
-            } else {
-                ""
-            };
+            let hint = timeout_hint(runtime.outcome, options.common.timeout_ms);
             reasons.push(format!("runtime {}{hint}", runtime.outcome.label()));
         }
         if !control_passed {
@@ -265,6 +261,14 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     } else {
         non_pass_outcome(report)
     })
+}
+
+/// A timeout names the bound that the caller set.
+fn timeout_hint(outcome: Outcome, bound_ms: u64) -> String {
+    match outcome {
+        Outcome::Timeout => format!(" within the {bound_ms} ms bound, raise --timeout-ms"),
+        _ => String::new(),
+    }
 }
 
 fn non_pass_outcome(report: &Report) -> Outcome {
@@ -428,4 +432,20 @@ fn collect_artifacts(directory: &Path, artifacts: &mut Vec<Artifact>) -> Result<
     }
     artifacts.sort_by(|left, right| left.path.cmp(&right.path));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A timeout hint names the caller's bound.
+    #[test]
+    fn a_timeout_hint_names_the_bound() {
+        assert_eq!(
+            timeout_hint(Outcome::Timeout, 30000),
+            " within the 30000 ms bound, raise --timeout-ms"
+        );
+        assert_eq!(timeout_hint(Outcome::Fail, 30000), "");
+        assert_eq!(timeout_hint(Outcome::Unavailable, 900), "");
+    }
 }

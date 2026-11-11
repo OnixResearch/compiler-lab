@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the millisecond bound in a Terrane timeout detail.
+
 - Drop the empty `detail` field from a passing isolation report and from each passing case.
 
 - Name the first candidate cause in the RTL equivalence report detail.
