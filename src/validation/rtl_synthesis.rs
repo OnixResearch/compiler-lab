@@ -507,6 +507,9 @@ pub fn run(mut options: Options) -> Result<bool> {
         "The --module name needs a nonempty value"
     );
     options.module = options.module.trim().to_owned();
+    for program in [&mut options.yosys, &mut options.iverilog, &mut options.vvp] {
+        *program = program.trim().to_owned();
+    }
     let mut session = options.common.session()?;
     let replay_of = options.replay.clone();
     let (request, reference, candidate_files) = if let Some(root) = &options.replay {

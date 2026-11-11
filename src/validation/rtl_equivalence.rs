@@ -564,6 +564,9 @@ fn refusals(options: &Options) -> Result<()> {
 pub fn run(mut options: Options) -> Result<bool> {
     refusals(&options)?;
     options.module = options.module.trim().to_owned();
+    for program in [&mut options.yosys, &mut options.iverilog, &mut options.vvp] {
+        *program = program.trim().to_owned();
+    }
     let mut session = options.common.session()?;
     let replay_of = options.replay.clone();
     let (request, reference, candidate_files) = if let Some(root) = &options.replay {
@@ -903,6 +906,42 @@ mod tests {
 
     /// Each refusal and each behavioural claim keeps its own stage.
     #[test]
+    /// A padded tool program name reaches the lane trimmed.
+    #[test]
+    fn a_padded_tool_program_name_still_runs() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/validation/rtl_equivalence/fixtures");
+        let directory = tempfile::tempdir().unwrap();
+        let out = directory.path().join("run");
+        let options = Options {
+            common: CommonOptions {
+                out: out.clone(),
+                toolchain: crate::PINNED_RUST.to_owned(),
+                timeout_ms: 120_000,
+                max_storage_mib: 2048,
+                min_free_mib: 1024,
+                check_lifecycle: false,
+            },
+            reference: Some(root.join("reference.v")),
+            reference_include: Vec::new(),
+            candidate: vec![root.join("candidate-direct.v")],
+            candidate_include: Vec::new(),
+            module: "signed_scale".to_owned(),
+            contract: "signed-scale".to_owned(),
+            expect_binding_sha256: None,
+            parameter: Vec::new(),
+            replay: None,
+            yosys: " yosys ".to_owned(),
+            iverilog: " iverilog ".to_owned(),
+            vvp: " vvp ".to_owned(),
+        };
+        assert!(run(options).unwrap());
+        let report: Value =
+            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+        assert_eq!(report["outcome"], "pass");
+        assert_eq!(report["tools"]["yosys"]["outcome"], "pass");
+    }
+
     /// A padded module name reaches the lane trimmed.
     #[test]
     fn a_padded_module_name_still_runs() {
