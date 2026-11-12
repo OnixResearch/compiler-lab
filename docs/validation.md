@@ -614,6 +614,8 @@ The report names that reason and states no percentage.
 
 `generic-cells` and `generic-wires` belong to the `synthesis-estimate` family.
 Both metrics declare `lower-is-better` and the `generic-synthesis` stage.
+The admission check tests each metric's stage separately.
+An empty or different stage excludes the record from ranking.
 The improvement value is exact: `(baseline - candidate) * 1000000 / baseline`, truncated toward zero.
 The pinned flow declares no uncertainty, so the report states that limit instead of an interval.
 `mapped-site-use`, `routed-timing`, and `power-estimate` stay `unsupported` and never enter a frontier.

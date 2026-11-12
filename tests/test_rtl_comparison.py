@@ -73,6 +73,63 @@ class RtlComparisonTests(unittest.TestCase):
             self.assertEqual(len(report["unsupported"]), 3)
             self.assertEqual(report["search_accounting"]["admitted"], 2)
 
+    def test_missing_or_other_measurement_stages_never_rank(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            result = self.synthesize(baseline, "candidate-barrel.v")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            candidate = root / "candidate"
+            result = self.synthesize(candidate, "candidate-direct.v")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            expected_wires = self.report(baseline)["netlists"][0]["wires"]
+            for role in ("baseline", "candidate"):
+                for kind, stage in (("empty", ""), ("other", "post-implementation")):
+                    for scope, metrics in (
+                        ("cells", ("generic-cells",)),
+                        ("wires", ("generic-wires",)),
+                        ("both", ("generic-cells", "generic-wires")),
+                    ):
+                        with self.subTest(role=role, stage=stage, metrics=metrics):
+                            name = f"{role}-{kind}-{scope}"
+                            changed = root / f"changed-{name}"
+                            shutil.copytree(
+                                baseline if role == "baseline" else candidate, changed
+                            )
+                            document = self.report(changed)
+                            for measurement in document["measurements"]:
+                                if (
+                                    measurement["candidate"] == 0
+                                    and measurement["metric"] in metrics
+                                ):
+                                    measurement["stage"] = stage
+                            (changed / "report.json").write_text(json.dumps(document))
+                            out = root / f"comparison-{name}"
+                            result = self.compare(
+                                out,
+                                changed if role == "baseline" else baseline,
+                                [changed if role == "candidate" else candidate],
+                            )
+                            if role == "baseline":
+                                self.assertEqual(result.returncode, 2, result.stderr)
+                                self.assertFalse((out / "report.json").exists())
+                            else:
+                                self.assertEqual(result.returncode, 1, result.stderr)
+                                report = self.report(out)
+                                self.assertEqual(report["outcome"], "unverified")
+                                self.assertFalse(report["records"][1]["admitted"])
+                                self.assertEqual(
+                                    report["search_accounting"]["admitted"], 1
+                                )
+                                self.assertEqual(
+                                    [
+                                        item["value"]
+                                        for item in report["ranked"]
+                                        if item["metric"] == "generic-wires"
+                                    ],
+                                    [expected_wires],
+                                )
+
     def test_inconsistent_counts_never_enter_the_ranking(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -301,20 +301,20 @@ fn record(
             Some((value, _)) if value != expected => reasons.push(format!(
                 "The {metric} measurement {value} differs from the retained netlist count {expected}"
             )),
-            Some((_, observed)) if stage.is_empty() => stage = observed,
-            Some((_, observed)) if observed != stage => {
-                reasons.push(format!(
-                    "The {metric} stage differs from the other metric stage"
-                ));
+            Some((_, observed)) => {
+                if observed != STAGE {
+                    reasons.push(format!(
+                        "The {metric} stage {observed:?} differs from {STAGE}"
+                    ));
+                }
+                if stage.is_empty() {
+                    stage = observed;
+                }
             }
-            Some(_) => {}
             None => reasons.push(format!(
                 "The {metric} measurement is missing or unsupported"
             )),
         }
-    }
-    if !stage.is_empty() && stage != STAGE {
-        reasons.push(format!("The observed stage {stage} differs from {STAGE}"));
     }
     Ok(Record {
         role,
