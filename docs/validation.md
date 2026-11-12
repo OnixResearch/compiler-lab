@@ -1029,7 +1029,7 @@ The signature reader checks the supported scalar shape, not the complete LLVM in
 
 The body checks include instructions after `{` on the definition line.
 The same refusal rules apply to source modules, target modules, and retained replay.
-The token checks match opcode words, not substrings in names or labels.
+The token checks ignore comments and quoted data, and match opcode words outside names and labels.
 Tabs, line breaks, and type punctuation do not hide a restricted opcode.
 An opcode can directly follow a label or precede a named type.
 The word check is not a complete LLVM parser.
@@ -1037,7 +1037,7 @@ The word check is not a complete LLVM parser.
 The profile reads UTF-8 LLVM text.
 External permissions compare decoded symbol names.
 Symbols such as `@abs`, `@"abs"`, and `@"a\62s"` share the permission name `abs`.
-The external-name reader ignores comments and quoted data.
+One lexical scan identifies opcode words and external references.
 Invalid text, malformed name escapes, and non-UTF-8 symbol names report `unsupported` before replay.
 The comparison does not change the retained module bytes.
 

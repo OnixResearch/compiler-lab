@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ignore comments and quoted names when LLVM pair admission checks restricted opcodes.
+
 - Check quoted and escaped LLVM external names against the permission list before replay.
 
 - Match LLVM opcode boundaries across whitespace and type punctuation without rejecting local names or labels.

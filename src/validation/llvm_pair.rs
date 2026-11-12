@@ -680,52 +680,31 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
         ));
     }
     let body = function_body(text);
-    let mut found_loops = [false; LOOP_TOKENS.len()];
-    let mut found_memory = [false; MEMORY_TOKENS.len()];
-    let separator = |character: char| {
-        !character.is_ascii_alphanumeric() && !matches!(character, '_' | '.' | '$' | '-' | '"')
+    let features = match scan_body(body) {
+        Ok(features) => features,
+        Err(error) => {
+            reasons.push(format!("The {side} external name is unsupported: {error}"));
+            return reasons;
+        }
     };
-    let mut named = false;
-    for part in body.split_inclusive(separator) {
-        let suffix = part.chars().next_back();
-        let identifier = named || suffix == Some(':');
-        named = matches!(suffix, Some('%' | '@' | '!'));
-        if identifier {
-            continue;
-        }
-        let word = part.trim_end_matches(separator);
-        if word.is_empty() {
-            continue;
-        }
-        if let Some(index) = LOOP_TOKENS.iter().position(|token| *token == word) {
-            found_loops[index] = true;
-        } else if let Some(index) = MEMORY_TOKENS.iter().position(|token| *token == word) {
-            found_memory[index] = true;
-        }
-    }
-    for (token, found) in LOOP_TOKENS.into_iter().zip(found_loops) {
+    for (token, found) in LOOP_TOKENS.into_iter().zip(features.loops) {
         if found {
             reasons.push(format!("The {side} body holds the loop token {token}"));
         }
     }
-    for (token, found) in MEMORY_TOKENS.into_iter().zip(found_memory) {
+    for (token, found) in MEMORY_TOKENS.into_iter().zip(features.memory) {
         if found {
             reasons.push(format!("The {side} body holds the memory token {token}"));
         }
     }
-    match called_names(body) {
-        Ok(names) => {
-            for name in names {
-                if !request
-                    .permitted_externals
-                    .iter()
-                    .any(|allowed| allowed == name.as_ref())
-                {
-                    reasons.push(format!("The {side} body calls the external {name}"));
-                }
-            }
+    for name in features.externals {
+        if !request
+            .permitted_externals
+            .iter()
+            .any(|allowed| allowed == name.as_ref())
+        {
+            reasons.push(format!("The {side} body calls the external {name}"));
         }
-        Err(error) => reasons.push(format!("The {side} external name is unsupported: {error}")),
     }
     reasons
 }
@@ -823,9 +802,16 @@ fn function_body(text: &str) -> &str {
     start.map_or("", |start| &text[start..])
 }
 
-fn called_names(body: &str) -> Result<Vec<Cow<'_, str>>> {
+#[derive(Default)]
+struct BodyFeatures<'a> {
+    loops: [bool; LOOP_TOKENS.len()],
+    memory: [bool; MEMORY_TOKENS.len()],
+    externals: Vec<Cow<'a, str>>,
+}
+
+fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
     let bytes = body.as_bytes();
-    let mut names = Vec::new();
+    let mut features = BodyFeatures::default();
     let mut position = 0;
     while position < bytes.len() {
         match bytes[position] {
@@ -836,6 +822,12 @@ fn called_names(body: &str) -> Result<Vec<Cow<'_, str>>> {
                 }
             }
             b'"' => position = quoted_end(body, position)? + 1,
+            b'%' | b'!' => {
+                position += 1;
+                while position < bytes.len() && name_byte(bytes[position]) {
+                    position += 1;
+                }
+            }
             b'@' => {
                 position += 1;
                 let name = if bytes.get(position) == Some(&b'"') {
@@ -845,23 +837,40 @@ fn called_names(body: &str) -> Result<Vec<Cow<'_, str>>> {
                     name
                 } else {
                     let start = position;
-                    while position < bytes.len()
-                        && (bytes[position].is_ascii_alphanumeric()
-                            || matches!(bytes[position], b'_' | b'.' | b'$' | b'-'))
-                    {
+                    while position < bytes.len() && name_byte(bytes[position]) {
                         position += 1;
                     }
                     Cow::Borrowed(&body[start..position])
                 };
                 ensure!(!name.is_empty(), "An external name is empty or unreadable");
-                if !names.contains(&name) {
-                    names.push(name);
+                if !features.externals.contains(&name) {
+                    features.externals.push(name);
+                }
+            }
+            byte if name_byte(byte) => {
+                let start = position;
+                position += 1;
+                while position < bytes.len() && name_byte(bytes[position]) {
+                    position += 1;
+                }
+                if bytes.get(position) == Some(&b':') {
+                    continue;
+                }
+                let word = &body[start..position];
+                if let Some(index) = LOOP_TOKENS.iter().position(|token| *token == word) {
+                    features.loops[index] = true;
+                } else if let Some(index) = MEMORY_TOKENS.iter().position(|token| *token == word) {
+                    features.memory[index] = true;
                 }
             }
             _ => position += 1,
         }
     }
-    Ok(names)
+    Ok(features)
+}
+
+fn name_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'$' | b'-')
 }
 
 fn quoted_end(text: &str, start: usize) -> Result<usize> {
@@ -1123,6 +1132,14 @@ mod tests {
                 "%p=alloca%T\n  store%T{i64 7},ptr %p\n  %x=load%T,ptr %p\n  %v=extractvalue%T %x,0\n  ret i64 %v\n}",
             ),
             (
+                "quoted-result-memory",
+                "\n  %\"value; label\" = alloca i64\n  ret i64 %a\n}",
+            ),
+            (
+                "comment-before-memory",
+                "\n; @not_an_external\r  %p = alloca i64\n  ret i64 %a\n}",
+            ),
+            (
                 "quoted-external",
                 "\n  %ignored = call i32 @\"abs\"(i32 0)\n  ret i64 %a\n}",
             ),
@@ -1196,6 +1213,12 @@ mod tests {
         let named = format!(
             "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\nphi:\n  %load = add i64 %a, %b\n  %br = shl i64 %load, 2\n  %store = or i64 %br, 0\n; @not_an_external\n  %\"value @not_an_external\" = or i64 %store, 0\n  ret i64 %\"value @not_an_external\"\n}}\n"
         );
+        let comments = format!(
+            "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n; load store alloca getelementptr memset memcpy memmove\n; br switch phi indirectbr invoke callbr\n  %sum = add i64 %a, %b\n  %scaled = shl i64 %sum, 2\n  ret i64 %scaled\n}}\n"
+        );
+        let quoted = format!(
+            "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n\"block load store\":\n  %\"value; load store alloca br phi\" = add i64 %a, %b\n  %scaled = shl i64 %\"value; load store alloca br phi\", 2\n  ret i64 %scaled\n}}\n"
+        );
         let external = |spelling: &str| {
             format!(
                 "{preamble}declare i32 @{spelling}(i32)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %ignored = call i32 @{spelling}(i32 0)\n  %sum = add i64 %a, %b\n  %scaled = shl i64 %sum, 2\n  ret i64 %scaled\n}}\n"
@@ -1203,6 +1226,8 @@ mod tests {
         };
         for (name, source, allowed) in [
             ("local-names", named, Vec::new()),
+            ("comment-words", comments, Vec::new()),
+            ("quoted-words", quoted, Vec::new()),
             ("quoted", external("\"abs\""), vec!["abs".to_owned()]),
             ("escaped", external("\"a\\62s\""), vec!["abs".to_owned()]),
         ] {
