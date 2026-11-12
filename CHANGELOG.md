@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read the Terrane detail as separate sentences.
+
 - Report a missing RISC-V proof library as unavailable.
 
 - Name the resolved proof source path in a refusal.

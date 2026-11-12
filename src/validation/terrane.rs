@@ -230,14 +230,15 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         "Fresh local proofs and concrete arithmetic comparisons passed. No upstream metadata established proof success.".into()
     } else {
         let mut reasons = Vec::new();
+        let mut runtime_cause = None;
         if let Some(runtime) = &report.runtime
             && runtime.outcome != Outcome::Pass
         {
-            reasons.push(runtime_reason(
-                runtime.outcome,
-                &runtime.detail,
-                options.common.timeout_ms,
-            ));
+            reasons.push(runtime_reason(runtime.outcome, options.common.timeout_ms));
+            let cause = runtime.detail.trim();
+            if !cause.is_empty() {
+                runtime_cause = Some(cause.to_owned());
+            }
         }
         if !control_passed {
             reasons.push("no checker control rejection".to_owned());
@@ -257,7 +258,18 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         if reasons.is_empty() {
             reasons.push("no admitted surface".to_owned());
         }
-        format!("Required evidence is absent: {}.", reasons.join(", "))
+        let mut detail = format!("Required evidence is absent: {}.", reasons.join(", "));
+        if let Some(cause) = runtime_cause {
+            detail.push_str(&format!(" {cause}"));
+        }
+        if report
+            .runtime
+            .as_ref()
+            .is_some_and(|runtime| runtime.outcome == Outcome::Timeout)
+        {
+            detail.push_str(" Raise --timeout-ms to give the runtime more time.");
+        }
+        detail
     };
     Ok(if passed {
         Outcome::Pass
@@ -266,34 +278,26 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     })
 }
 
-/// A refused runtime names its outcome and keeps the recorded cause.
-fn runtime_reason(outcome: Outcome, detail: &str, bound_ms: u64) -> String {
+/// A refused runtime names its outcome and the bound that the caller set.
+fn runtime_reason(outcome: Outcome, bound_ms: u64) -> String {
     let hint = timeout_hint(outcome, bound_ms);
-    let detail = detail.trim().trim_end_matches('.');
-    if detail.is_empty() {
-        format!("runtime {}{hint}", outcome.label())
-    } else {
-        format!("runtime {}{hint}: {detail}", outcome.label())
-    }
+    format!("runtime {}{hint}", outcome.label())
 }
 
-/// A refused runtime keeps the cause it recorded.
+/// A refused runtime names its outcome and the bound.
 #[test]
-fn a_refused_runtime_keeps_its_cause() {
+fn a_refused_runtime_names_its_outcome() {
+    assert_eq!(runtime_reason(Outcome::Fail, 30_000), "runtime fail");
     assert_eq!(
-        runtime_reason(Outcome::Fail, "The std-only driver compile failed.", 30_000),
-        "runtime fail: The std-only driver compile failed"
-    );
-    assert_eq!(
-        runtime_reason(Outcome::Timeout, "  ", 30_000),
-        "runtime timeout within the 30000 ms bound, raise --timeout-ms"
+        runtime_reason(Outcome::Timeout, 30_000),
+        "runtime timeout within the 30000 ms bound"
     );
 }
 
 /// A timeout names the bound that the caller set.
 fn timeout_hint(outcome: Outcome, bound_ms: u64) -> String {
     match outcome {
-        Outcome::Timeout => format!(" within the {bound_ms} ms bound, raise --timeout-ms"),
+        Outcome::Timeout => format!(" within the {bound_ms} ms bound"),
         _ => String::new(),
     }
 }
@@ -470,7 +474,7 @@ mod tests {
     fn a_timeout_hint_names_the_bound() {
         assert_eq!(
             timeout_hint(Outcome::Timeout, 30000),
-            " within the 30000 ms bound, raise --timeout-ms"
+            " within the 30000 ms bound"
         );
         assert_eq!(timeout_hint(Outcome::Fail, 30000), "");
         assert_eq!(timeout_hint(Outcome::Unavailable, 900), "");
