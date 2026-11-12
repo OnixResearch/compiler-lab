@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Count actual LLVM function definitions before replay, without counting comments or quoted data.
+
 - Read actual LLVM target declarations, reject repeated declarations, and ignore comments or quoted data.
 
 - Ignore comments and quoted names when LLVM pair admission checks restricted opcodes.

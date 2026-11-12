@@ -597,7 +597,16 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
         reasons.push(format!("The {side} module text is not UTF-8"));
         return reasons;
     };
-    let declares = text.matches("define ").count();
+    let declarations = match module_declarations(text) {
+        Ok(declarations) => declarations,
+        Err(error) => {
+            reasons.push(format!(
+                "The {side} module did not pass declaration admission. {error}"
+            ));
+            return reasons;
+        }
+    };
+    let declares = declarations.definition_count;
     if declares != 1 {
         reasons.push(format!(
             "The {side} module holds {declares} function definitions"
@@ -661,15 +670,6 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             request.result
         ));
     }
-    let declarations = match target_declarations(text) {
-        Ok(declarations) => declarations,
-        Err(error) => {
-            reasons.push(format!(
-                "The {side} module did not pass target admission. {error}"
-            ));
-            return reasons;
-        }
-    };
     let triple = declarations.triple;
     if triple != module.triple {
         reasons.push(format!(
@@ -775,16 +775,18 @@ fn split_signature(line: &str) -> Option<ModuleSignature<'_>> {
     })
 }
 
-struct TargetDeclarations<'a> {
+struct ModuleDeclarations<'a> {
     triple: &'a str,
     data_layout: &'a str,
+    definition_count: usize,
 }
 
-fn target_declarations(text: &str) -> Result<TargetDeclarations<'_>> {
+fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
     let mut position = 0;
     let mut groups = 0_usize;
     let mut triple = None;
     let mut data_layout = None;
+    let mut definition_count = 0;
     while let Some(token) = next_llvm_token(text, &mut position)? {
         match token {
             LlvmToken::Symbol(b'{') => groups += 1,
@@ -793,6 +795,7 @@ fn target_declarations(text: &str) -> Result<TargetDeclarations<'_>> {
                     .checked_sub(1)
                     .context("A closing brace has no opening brace")?;
             }
+            LlvmToken::Word("define") if groups == 0 => definition_count += 1,
             LlvmToken::Word("target") if groups == 0 => {
                 let (setting, slot) = match next_llvm_token(text, &mut position)? {
                     Some(LlvmToken::Word("triple")) => ("triple", &mut triple),
@@ -816,9 +819,10 @@ fn target_declarations(text: &str) -> Result<TargetDeclarations<'_>> {
         }
     }
     ensure!(groups == 0, "An opening brace has no closing brace");
-    Ok(TargetDeclarations {
+    Ok(ModuleDeclarations {
         triple: triple.context("The target triple is absent")?,
         data_layout: data_layout.context("The data layout is absent")?,
+        definition_count,
     })
 }
 
@@ -1277,6 +1281,69 @@ mod tests {
     }
 
     #[test]
+    fn extra_definitions_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let helper = |separator: &str| {
+            format!(
+                "{template}\ndefine{separator}i64 @helper(i64 %a, i64 %b) {{\n  %sum = add i64 %a, %b\n  %scaled = shl i64 %sum, 2\n  ret i64 %scaled\n}}\n"
+            )
+        };
+        let memory = format!(
+            "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  %value = call i64 @helper(i64 %a, i64 %b)\n  ret i64 %value\n}}\ndefine\ti64 @helper(i64 %a, i64 %b) {{\n  %p = alloca i64\n  store i64 %a, ptr %p\n  %value = load i64, ptr %p\n  %sum = add i64 %value, %b\n  %scaled = shl i64 %sum, 2\n  ret i64 %scaled\n}}\n"
+        );
+        for (name, module, allowed) in [
+            ("tabbed-helper", helper("\t"), Vec::new()),
+            ("newline-helper", helper("\n"), Vec::new()),
+            ("memory-helper", memory, vec!["helper".to_owned()]),
+        ] {
+            let mut request = request();
+            request.permitted_externals = allowed;
+            for (side, target_only) in [("source", false), ("target", true)] {
+                let case_root = directory.path().join(format!("{name}-{side}"));
+                fs::create_dir(&case_root).unwrap();
+                fs::write(
+                    case_root.join("source.ll"),
+                    if target_only { &template } else { &module },
+                )
+                .unwrap();
+                fs::write(
+                    case_root.join("target.ll"),
+                    if target_only { &module } else { &template },
+                )
+                .unwrap();
+                let request_path = case_root.join("request.json");
+                fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                let out = case_root.join("out");
+                assert!(
+                    !run(Options {
+                        common: CommonOptions {
+                            out: out.clone(),
+                            toolchain: crate::PINNED_RUST.to_owned(),
+                            timeout_ms: 30_000,
+                            max_storage_mib: 64,
+                            min_free_mib: 0,
+                            check_lifecycle: false,
+                        },
+                        request: Some(request_path),
+                        replay: None,
+                    })
+                    .unwrap()
+                );
+                let report: Value =
+                    serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+                assert_eq!(report["outcome"], "unsupported", "{name}-{side}: {report}");
+                assert!(report.get("replay").is_none());
+                assert!(report["reasons"].as_array().unwrap().iter().any(|reason| {
+                    let reason = reason.as_str().unwrap();
+                    reason.contains(side) && reason.contains("2 function definitions")
+                }));
+            }
+        }
+    }
+
+    #[test]
     fn misleading_target_declarations_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -1401,6 +1468,30 @@ mod tests {
             ("local-names", named, Vec::new()),
             ("comment-words", comments, Vec::new()),
             ("quoted-words", quoted, Vec::new()),
+            (
+                "definition-comment",
+                format!("; define i64 @not_a_definition() {{}}\n{template}"),
+                Vec::new(),
+            ),
+            (
+                "definition-filename",
+                format!("source_filename = \"define another function\"\n{template}"),
+                Vec::new(),
+            ),
+            (
+                "definition-constant",
+                template.replacen(
+                    "define ",
+                    "@text = private constant [7 x i8] c\"define \"\ndefine ",
+                    1,
+                ),
+                Vec::new(),
+            ),
+            (
+                "definition-global-name",
+                template.replacen("define ", "declare void @\"define note\"()\ndefine ", 1),
+                Vec::new(),
+            ),
             ("commented-targets", commented_targets, Vec::new()),
             ("tabbed-targets", tabbed_targets, Vec::new()),
             ("quoted-filename", quoted_filename, Vec::new()),
