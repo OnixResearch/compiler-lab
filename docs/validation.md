@@ -1063,6 +1063,16 @@ Tabs, line breaks, and type punctuation do not hide a restricted opcode.
 An opcode can directly follow a label or precede a named type.
 The word check is not a complete LLVM parser.
 
+The memory rule also checks decoded LLVM intrinsic names.
+LLVM `memcpy`, `memmove`, and `memset` intrinsics report `unsupported` before driver creation.
+Overloaded and inline forms follow the same rule.
+`permitted_externals` cannot override this memory restriction.
+
+The declaration lexer retains function bounds, including inline functions and aggregate prefix data.
+The body checks stop before later declarations.
+An unused intrinsic declaration does not add a body memory operation.
+Integer-only intrinsics such as `llvm.bswap` remain eligible for replay.
+
 The profile reads UTF-8 LLVM text.
 External permissions compare decoded symbol names.
 Symbols such as `@abs`, `@"abs"`, and `@"a\62s"` share the permission name `abs`.

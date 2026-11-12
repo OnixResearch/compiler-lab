@@ -695,8 +695,7 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             "The {side} data layout differs from its declaration"
         ));
     }
-    let body = function_body(text);
-    let features = match scan_body(body) {
+    let features = match scan_body(declarations.body) {
         Ok(features) => features,
         Err(error) => {
             reasons.push(format!("The {side} external name is unsupported: {error}"));
@@ -824,6 +823,7 @@ struct ModuleDeclarations<'a> {
     data_layout: &'a str,
     definition_count: usize,
     has_assembly: bool,
+    body: &'a str,
 }
 
 fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
@@ -833,16 +833,41 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
     let mut data_layout = None;
     let mut definition_count = 0;
     let mut has_assembly = false;
+    let mut in_definition = false;
+    let mut body_start = None;
+    let mut body = None;
+    let mut has_terminator = false;
     while let Some(token) = next_llvm_token(text, &mut position)? {
         match token {
-            LlvmToken::Symbol(b'{') => groups += 1,
+            LlvmToken::Symbol(b'{') => {
+                if groups == 0 && in_definition && body_start.is_none() {
+                    body_start = Some(position);
+                }
+                groups += 1;
+            }
             LlvmToken::Symbol(b'}') => {
                 groups = groups
                     .checked_sub(1)
                     .context("A closing brace has no opening brace")?;
+                if groups == 0 && in_definition && has_terminator {
+                    if let Some(start) = body_start.take() {
+                        body = Some(&text[start..position - 1]);
+                    }
+                    in_definition = false;
+                }
             }
             LlvmToken::Word("asm") => has_assembly = true,
-            LlvmToken::Word("define") if groups == 0 => definition_count += 1,
+            LlvmToken::Word("define") if groups == 0 => {
+                definition_count += 1;
+                in_definition = true;
+                body_start = None;
+                has_terminator = false;
+            }
+            // Aggregate prefix data can precede the function body.
+            LlvmToken::Word(
+                "ret" | "br" | "switch" | "indirectbr" | "invoke" | "callbr" | "resume"
+                | "catchswitch" | "catchret" | "cleanupret" | "unreachable",
+            ) if in_definition => has_terminator = true,
             LlvmToken::Word("target") if groups == 0 => {
                 let (setting, slot) = match next_llvm_token(text, &mut position)? {
                     Some(LlvmToken::Word("triple")) => ("triple", &mut triple),
@@ -871,23 +896,8 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
         data_layout: data_layout.context("The data layout is absent")?,
         definition_count,
         has_assembly,
+        body: body.unwrap_or_else(|| body_start.map_or("", |start| &text[start..])),
     })
-}
-
-fn function_body(text: &str) -> &str {
-    let mut start = None;
-    let mut offset = 0;
-    for line in text.split_inclusive('\n') {
-        match start {
-            None if line.trim_start().starts_with("define ") => {
-                start = Some(offset + line.find('{').map_or(line.len(), |open| open + 1));
-            }
-            Some(start) if line.trim() == "}" => return &text[start..offset],
-            _ => {}
-        }
-        offset += line.len();
-    }
-    start.map_or("", |start| &text[start..])
 }
 
 #[derive(Default)]
@@ -906,6 +916,12 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
             LlvmToken::Global(spelling) => {
                 let name = decoded_external_name(spelling)?;
                 ensure!(!name.is_empty(), "An external name is empty or unreadable");
+                if let Some(intrinsic) = name.strip_prefix("llvm.")
+                    && let Some(operation) = intrinsic.split('.').next()
+                    && let Some(index) = MEMORY_TOKENS.iter().position(|token| *token == operation)
+                {
+                    features.memory[index] = true;
+                }
                 if !features.externals.contains(&name) {
                     features.externals.push(name);
                 }
@@ -1478,6 +1494,117 @@ mod tests {
     }
 
     #[test]
+    fn memory_intrinsics_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let (preamble, function) = template.split_once("define ").unwrap();
+        for (name, spelling, canonical, arguments, parameters) in [
+            (
+                "memset",
+                "llvm.memset.p0.i64",
+                "llvm.memset.p0.i64",
+                "ptr, i8, i64, i1 immarg",
+                "ptr @destination, i8 0, i64 8, i1 true",
+            ),
+            (
+                "memcpy",
+                "llvm.memcpy.p0.p0.i64",
+                "llvm.memcpy.p0.p0.i64",
+                "ptr, ptr, i64, i1 immarg",
+                "ptr @destination, ptr @origin, i64 8, i1 true",
+            ),
+            (
+                "memmove",
+                "llvm.memmove.p0.p0.i64",
+                "llvm.memmove.p0.p0.i64",
+                "ptr, ptr, i64, i1 immarg",
+                "ptr @destination, ptr @origin, i64 8, i1 true",
+            ),
+            (
+                "memcpy-inline",
+                "llvm.memcpy.inline.p0.p0.i64",
+                "llvm.memcpy.inline.p0.p0.i64",
+                "ptr, ptr, i64 immarg, i1 immarg",
+                "ptr @destination, ptr @origin, i64 8, i1 true",
+            ),
+            (
+                "quoted-memset",
+                r#""llvm.memset.p0.i64""#,
+                "llvm.memset.p0.i64",
+                "ptr, i8, i64, i1 immarg",
+                "ptr @destination, i8 0, i64 8, i1 true",
+            ),
+            (
+                "escaped-memset",
+                r#""llvm.mem\73et.p0.i64""#,
+                "llvm.memset.p0.i64",
+                "ptr, i8, i64, i1 immarg",
+                "ptr @destination, i8 0, i64 8, i1 true",
+            ),
+        ] {
+            let function = function.replacen(
+                "  %sum =",
+                &format!("  call void @{spelling}({parameters})\n  %sum ="),
+                1,
+            );
+            let memory = format!(
+                "{preamble}@destination = internal global i64 1, align 8\n@origin = private constant i64 7, align 8\ndeclare void @{spelling}({arguments})\n\ndefine {function}"
+            );
+            let mut request = request();
+            request.permitted_externals = vec![
+                "destination".to_owned(),
+                "origin".to_owned(),
+                canonical.to_owned(),
+            ];
+            for (header, memory) in [
+                ("plain", memory.clone()),
+                (
+                    "prefix",
+                    memory.replacen(") {", ") prefix {i64} {i64 0} {", 1),
+                ),
+            ] {
+                for side in ["source", "target"] {
+                    let case_root = directory.path().join(format!("{name}-{header}-{side}"));
+                    fs::create_dir(&case_root).unwrap();
+                    for role in ["source", "target"] {
+                        fs::write(
+                            case_root.join(format!("{role}.ll")),
+                            if role == side { &memory } else { &template },
+                        )
+                        .unwrap();
+                    }
+                    let request_path = case_root.join("request.json");
+                    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                    let out = case_root.join("out");
+                    assert!(
+                        !run(Options {
+                            common: CommonOptions {
+                                out: out.clone(),
+                                toolchain: crate::PINNED_RUST.to_owned(),
+                                timeout_ms: 30_000,
+                                max_storage_mib: 64,
+                                min_free_mib: 0,
+                                check_lifecycle: false,
+                            },
+                            request: Some(request_path),
+                            replay: None,
+                        })
+                        .unwrap()
+                    );
+                    let report: Value =
+                        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                            .unwrap();
+                    assert_eq!(
+                        report["outcome"], "unsupported",
+                        "{name}-{header}-{side}: {report}"
+                    );
+                    assert!(report.get("replay").is_none());
+                }
+            }
+        }
+    }
+
+    #[test]
     fn token_boundaries_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -1773,6 +1900,74 @@ mod tests {
             ("local-names", named, Vec::new()),
             ("comment-words", comments, Vec::new()),
             ("quoted-words", quoted, Vec::new()),
+            (
+                "integer-intrinsic",
+                format!(
+                    "{preamble}declare i64 @llvm.bswap.i64(i64)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %swapped = call i64 @llvm.bswap.i64(i64 %a)\n  %restored = call i64 @llvm.bswap.i64(i64 %swapped)\n  %sum = add i64 %restored, %b\n  %scaled = shl i64 %sum, 2\n  ret i64 %scaled\n}}\n"
+                ),
+                vec!["llvm.bswap.i64".to_owned()],
+            ),
+            (
+                "inline-unused-memory-intrinsic",
+                format!(
+                    "{preamble}define {}\ndeclare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)\n",
+                    template.split_once("define ").unwrap().1.replace('\n', " ")
+                ),
+                vec!["llvm.memset.p0.i64".to_owned()],
+            ),
+            (
+                "aggregate-prefix-inline-unused-memory-intrinsic",
+                format!(
+                    "{preamble}define {}\ndeclare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)\n",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace(") {", ") prefix {i64} {i64 0} {")
+                        .replace('\n', " ")
+                ),
+                vec!["llvm.memset.p0.i64".to_owned()],
+            ),
+            (
+                "nested-aggregate-types",
+                format!(
+                    "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  %pair = insertvalue {{i64, i64}} zeroinitializer, i64 %a, 0\n  %left = extractvalue {{i64, i64}} %pair, 0\n  %sum = add i64 %left, %b\n  %scaled = shl i64 %sum, 2\n  ret i64 %scaled\n}}\n"
+                ),
+                Vec::new(),
+            ),
+            (
+                "quoted-brace-name",
+                template.replace("%sum", "%\"value }\""),
+                Vec::new(),
+            ),
+            (
+                "unused-memory-intrinsic",
+                format!(
+                    "{preamble}declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)\n\ndefine {}",
+                    template.split_once("define ").unwrap().1
+                ),
+                Vec::new(),
+            ),
+            (
+                "intrinsic-local-name",
+                template.replace("%sum", "%llvm.memcpy.p0.p0.i64"),
+                Vec::new(),
+            ),
+            (
+                "intrinsic-quoted-local-name",
+                template.replace("%sum", "%\"value llvm.memset.p0.i64\""),
+                Vec::new(),
+            ),
+            (
+                "intrinsic-label",
+                template.replacen("{\n", "{\nllvm.memmove.p0.p0.i64:\n", 1),
+                Vec::new(),
+            ),
+            (
+                "intrinsic-comment",
+                format!("; llvm.memcpy.p0.p0.i64 llvm.memset.p0.i64\n{template}"),
+                Vec::new(),
+            ),
             (
                 "symbolic-local-names",
                 template
