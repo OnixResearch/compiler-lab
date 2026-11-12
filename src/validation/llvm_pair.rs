@@ -26,7 +26,7 @@ const LOOP_TOKENS: [&str; 6] = ["br", "switch", "phi", "indirectbr", "invoke", "
 const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
 const VALUE_ATTRIBUTES: [&str; 3] = ["noundef", "signext", "zeroext"];
 const SYMBOLIC_VALUES: [&str; 2] = ["poison", "undef"];
-const MEMORY_TOKENS: [&str; 7] = [
+const MEMORY_TOKENS: [&str; 10] = [
     "load",
     "store",
     "alloca",
@@ -34,6 +34,9 @@ const MEMORY_TOKENS: [&str; 7] = [
     "memset",
     "memcpy",
     "memmove",
+    "atomicrmw",
+    "cmpxchg",
+    "fence",
 ];
 const UNPROVED_DETAIL: &str =
     "The pair admission holds, but this host has no independent LLVM pair checker.";
@@ -1494,6 +1497,64 @@ mod tests {
     }
 
     #[test]
+    fn atomic_memory_operations_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let (preamble, function) = template.split_once("define ").unwrap();
+        for (name, instruction) in [
+            (
+                "atomicrmw",
+                "%previous = atomicrmw add ptr @cell, i64 %a seq_cst, align 8",
+            ),
+            (
+                "cmpxchg",
+                "%exchanged = cmpxchg ptr @cell, i64 1, i64 %a seq_cst seq_cst, align 8",
+            ),
+            ("fence", "fence seq_cst"),
+        ] {
+            let memory = format!(
+                "{preamble}@cell = internal global i64 1, align 8\n\ndefine {}",
+                function.replacen("  %sum =", &format!("  {instruction}\n  %sum ="), 1)
+            );
+            let mut request = request();
+            request.permitted_externals = vec!["cell".to_owned()];
+            for side in ["source", "target"] {
+                let case_root = directory.path().join(format!("{name}-{side}"));
+                fs::create_dir(&case_root).unwrap();
+                for role in ["source", "target"] {
+                    fs::write(
+                        case_root.join(format!("{role}.ll")),
+                        if role == side { &memory } else { &template },
+                    )
+                    .unwrap();
+                }
+                let request_path = case_root.join("request.json");
+                fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                let out = case_root.join("out");
+                assert!(
+                    !run(Options {
+                        common: CommonOptions {
+                            out: out.clone(),
+                            toolchain: crate::PINNED_RUST.to_owned(),
+                            timeout_ms: 30_000,
+                            max_storage_mib: 64,
+                            min_free_mib: 0,
+                            check_lifecycle: false,
+                        },
+                        request: Some(request_path),
+                        replay: None,
+                    })
+                    .unwrap()
+                );
+                let report: Value =
+                    serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+                assert_eq!(report["outcome"], "unsupported", "{name}-{side}: {report}");
+                assert!(report.get("replay").is_none());
+            }
+        }
+    }
+
+    #[test]
     fn memory_intrinsics_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -1900,6 +1961,21 @@ mod tests {
             ("local-names", named, Vec::new()),
             ("comment-words", comments, Vec::new()),
             ("quoted-words", quoted, Vec::new()),
+            (
+                "atomic-label-names",
+                template
+                    .replace("%sum", "%atomicrmw")
+                    .replace("%scaled", "%cmpxchg")
+                    .replacen("{\n", "{\nfence:\n", 1),
+                Vec::new(),
+            ),
+            (
+                "atomic-quoted-comment",
+                template
+                    .replace("%sum", "%\"atomicrmw cmpxchg fence\"")
+                    .replacen("{\n", "{\n; atomicrmw cmpxchg fence\n", 1),
+                Vec::new(),
+            ),
             (
                 "integer-intrinsic",
                 format!(

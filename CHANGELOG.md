@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject atomic memory and fence instructions before LLVM pair replay, without rejecting names, labels, or comments.
+
 - Reject LLVM memory intrinsics before pair replay, and keep unused declarations outside function body checks.
 
 - Reject explicit LLVM `poison` and `undef` values before native replay, including symbolic literals used by `freeze`.

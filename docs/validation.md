@@ -1068,6 +1068,9 @@ LLVM `memcpy`, `memmove`, and `memset` intrinsics report `unsupported` before dr
 Overloaded and inline forms follow the same rule.
 `permitted_externals` cannot override this memory restriction.
 
+The memory-free profile rejects `atomicrmw`, `cmpxchg`, and `fence` before driver creation.
+This rule also applies when `permitted_externals` lists the referenced global.
+
 The declaration lexer retains function bounds, including inline functions and aggregate prefix data.
 The body checks stop before later declarations.
 An unused intrinsic declaration does not add a body memory operation.
