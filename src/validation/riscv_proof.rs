@@ -346,7 +346,7 @@ pub fn run(options: Options) -> Result<bool> {
             };
             (outcome, detail)
         }
-        Err(error) => (Outcome::from_error(&error), format!("{error:#}")),
+        Err(error) => (proof::error_outcome(&error), format!("{error:#}")),
     };
     let kernel_runs: u64 = results
         .iter()

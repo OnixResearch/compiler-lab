@@ -133,10 +133,13 @@ pub fn prepare(session: &mut Session, root: &Path) -> Result<PathBuf> {
     let root = root
         .canonicalize()
         .with_context(|| format!("The Sail proof library is absent at {}", root.display()))?;
-    ensure!(
-        root.starts_with("/nix/store"),
-        "The Sail proof library is not in the Nix store"
-    );
+    if !root.starts_with("/nix/store") {
+        return Err(SetupFailure(
+            Outcome::Unavailable,
+            "The Sail proof library is not in the Nix store".to_owned(),
+        )
+        .into());
+    }
     for &(relative, text, executable) in SETUP_FILES {
         let relative = format!("tooling/{relative}");
         write(session, &relative, text)?;

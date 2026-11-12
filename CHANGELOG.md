@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Report a missing RISC-V proof library as unavailable.
+
 - Name the resolved proof source path in a refusal.
 
 - Keep no detail field on a benchmark row that passed.
