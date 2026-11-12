@@ -565,6 +565,11 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings<'_>) -> Result<bool> 
             .all(|backend| matches!(backend, RustBackend::CgClif | RustBackend::CgGcc)),
         "The codegen list must contain only cg-clif or cg-gcc"
     );
+    ensure!(
+        manifest.is_file(),
+        "The manifest is not a file at {}",
+        manifest.display()
+    );
     let manifest = manifest
         .canonicalize()
         .with_context(|| format!("Find manifest {}", manifest.display()))?;
@@ -749,6 +754,35 @@ mod tests {
     use super::*;
     use crate::self_probe::ProbeCase;
     use compiler_lab::process::ProcessOutput;
+
+    #[test]
+    fn invalid_manifest_paths_do_not_create_a_session() {
+        let directory = tempfile::tempdir().unwrap();
+        let out = directory.path().join("out");
+        for manifest in [
+            directory.path().to_path_buf(),
+            directory.path().join("missing.toml"),
+        ] {
+            let error = run(
+                &manifest,
+                &out,
+                Settings {
+                    cases: 1,
+                    seed: 1,
+                    size: 3,
+                    toolchain: "unused",
+                    timeout: Duration::from_secs(1),
+                    daemons: Vec::new(),
+                    codegen_backends: Vec::new(),
+                    codegen: CodegenConfig::default(),
+                    storage_limits: StorageLimits::default(),
+                },
+            )
+            .unwrap_err();
+            assert!(error.to_string().contains(&manifest.display().to_string()));
+            assert!(!out.exists());
+        }
+    }
 
     fn probe(value: u64) -> ProbeReport {
         ProbeReport {

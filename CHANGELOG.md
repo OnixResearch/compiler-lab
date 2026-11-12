@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse a self-test manifest that is not a file.
+
 - Refuse an RTL equivalence source that is not a file.
 
 - Name the formal transition contract in a refusal.

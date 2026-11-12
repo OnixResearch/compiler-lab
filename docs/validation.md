@@ -1278,6 +1278,7 @@ A replay or reduction bundle that is an existing file refuses as a non-directory
 A semantic case path that is not a file refuses before the read.
 A formal transition contract that is not a file refuses by its role.
 An RTL equivalence source that is not a file refuses by its role.
+A self-test manifest that is not a file refuses with the supplied path.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.
