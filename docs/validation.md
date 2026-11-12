@@ -1087,13 +1087,19 @@ LLVM `memcpy`, `memmove`, and `memset` intrinsics report `unsupported` before dr
 Overloaded and inline forms follow the same rule.
 `permitted_externals` cannot override this memory restriction.
 
+Masked and vector-predicated loads, stores, gathers, and scatters follow this rule.
+Masked `expandload` and `compressstore` also report `unsupported` before driver creation.
+The check includes `llvm.experimental.vp.strided.load` and `llvm.experimental.vp.strided.store`.
+Plain, quoted, and hexadecimal symbol spellings follow the same rule.
+The [LLVM Language Reference](https://llvm.org/docs/LangRef.html#masked-vector-load-and-store-intrinsics) defines these vector memory operations.
+
 The memory-free profile rejects `atomicrmw`, `cmpxchg`, and `fence` before driver creation.
 This rule also applies when `permitted_externals` lists the referenced global.
 
 The declaration lexer retains function bounds, including inline functions and aggregate prefix data.
 The body checks stop before later declarations.
 An unused intrinsic declaration does not add a body memory operation.
-Integer-only intrinsics such as `llvm.bswap` remain eligible for replay.
+Integer-only intrinsics such as `llvm.bswap` and `llvm.vp.add` remain eligible for replay.
 
 The profile reads UTF-8 LLVM text.
 External permissions compare decoded symbol names.

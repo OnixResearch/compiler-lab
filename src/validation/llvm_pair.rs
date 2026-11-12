@@ -26,7 +26,7 @@ const LOOP_TOKENS: [&str; 6] = ["br", "switch", "phi", "indirectbr", "invoke", "
 const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
 const VALUE_ATTRIBUTES: [&str; 3] = ["noundef", "signext", "zeroext"];
 const SYMBOLIC_VALUES: [&str; 2] = ["poison", "undef"];
-const MEMORY_TOKENS: [&str; 10] = [
+const MEMORY_TOKENS: [&str; 14] = [
     "load",
     "store",
     "alloca",
@@ -37,6 +37,10 @@ const MEMORY_TOKENS: [&str; 10] = [
     "atomicrmw",
     "cmpxchg",
     "fence",
+    "gather",
+    "scatter",
+    "expandload",
+    "compressstore",
 ];
 const UNPROVED_DETAIL: &str =
     "The pair admission holds, but this host has no independent LLVM pair checker.";
@@ -930,6 +934,18 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
     })
 }
 
+fn intrinsic_memory_index(name: &str) -> Option<usize> {
+    let intrinsic = name.strip_prefix("llvm.")?;
+    let operation = intrinsic
+        .strip_prefix("masked.")
+        .or_else(|| intrinsic.strip_prefix("vp."))
+        .or_else(|| intrinsic.strip_prefix("experimental.vp.strided."))
+        .unwrap_or(intrinsic)
+        .split('.')
+        .next()?;
+    MEMORY_TOKENS.iter().position(|token| *token == operation)
+}
+
 #[derive(Default)]
 struct BodyFeatures<'a> {
     loops: [bool; LOOP_TOKENS.len()],
@@ -946,10 +962,7 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
             LlvmToken::Global(spelling) => {
                 let name = decoded_llvm_string(spelling)?;
                 ensure!(!name.is_empty(), "An external name is empty or unreadable");
-                if let Some(intrinsic) = name.strip_prefix("llvm.")
-                    && let Some(operation) = intrinsic.split('.').next()
-                    && let Some(index) = MEMORY_TOKENS.iter().position(|token| *token == operation)
-                {
+                if let Some(index) = intrinsic_memory_index(&name) {
                     features.memory[index] = true;
                 }
                 if !features.externals.contains(&name) {
@@ -1633,6 +1646,146 @@ mod tests {
     }
 
     #[test]
+    fn vector_memory_intrinsics_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (canonical, result, arguments, parameters) in [
+            (
+                "llvm.masked.load.v2i64.p0",
+                "<2 x i64>",
+                "ptr, i32, <2 x i1>, <2 x i64>",
+                "ptr @data, i32 8, <2 x i1> <i1 true, i1 true>, <2 x i64> zeroinitializer",
+            ),
+            (
+                "llvm.masked.store.v2i64.p0",
+                "void",
+                "<2 x i64>, ptr, i32, <2 x i1>",
+                "<2 x i64> <i64 4, i64 8>, ptr @data, i32 8, <2 x i1> <i1 true, i1 true>",
+            ),
+            (
+                "llvm.masked.gather.v2i64.v2p0",
+                "<2 x i64>",
+                "<2 x ptr>, i32, <2 x i1>, <2 x i64>",
+                "<2 x ptr> <ptr @first, ptr @second>, i32 8, <2 x i1> <i1 true, i1 true>, <2 x i64> zeroinitializer",
+            ),
+            (
+                "llvm.masked.scatter.v2i64.v2p0",
+                "void",
+                "<2 x i64>, <2 x ptr>, i32, <2 x i1>",
+                "<2 x i64> <i64 4, i64 8>, <2 x ptr> <ptr @first, ptr @second>, i32 8, <2 x i1> <i1 true, i1 true>",
+            ),
+            (
+                "llvm.masked.expandload.v2i64",
+                "<2 x i64>",
+                "ptr, <2 x i1>, <2 x i64>",
+                "ptr @data, <2 x i1> <i1 true, i1 true>, <2 x i64> zeroinitializer",
+            ),
+            (
+                "llvm.masked.compressstore.v2i64",
+                "void",
+                "<2 x i64>, ptr, <2 x i1>",
+                "<2 x i64> <i64 4, i64 8>, ptr @data, <2 x i1> <i1 true, i1 true>",
+            ),
+            (
+                "llvm.vp.load.v2i64.p0",
+                "<2 x i64>",
+                "ptr, <2 x i1>, i32",
+                "ptr @data, <2 x i1> <i1 true, i1 true>, i32 2",
+            ),
+            (
+                "llvm.vp.store.v2i64.p0",
+                "void",
+                "<2 x i64>, ptr, <2 x i1>, i32",
+                "<2 x i64> <i64 4, i64 8>, ptr @data, <2 x i1> <i1 true, i1 true>, i32 2",
+            ),
+            (
+                "llvm.vp.gather.v2i64.v2p0",
+                "<2 x i64>",
+                "<2 x ptr>, <2 x i1>, i32",
+                "<2 x ptr> <ptr @first, ptr @second>, <2 x i1> <i1 true, i1 true>, i32 2",
+            ),
+            (
+                "llvm.vp.scatter.v2i64.v2p0",
+                "void",
+                "<2 x i64>, <2 x ptr>, <2 x i1>, i32",
+                "<2 x i64> <i64 4, i64 8>, <2 x ptr> <ptr @first, ptr @second>, <2 x i1> <i1 true, i1 true>, i32 2",
+            ),
+            (
+                "llvm.experimental.vp.strided.load.v2i64.p0.i64",
+                "<2 x i64>",
+                "ptr, i64, <2 x i1>, i32",
+                "ptr @data, i64 8, <2 x i1> <i1 true, i1 true>, i32 2",
+            ),
+            (
+                "llvm.experimental.vp.strided.store.v2i64.p0.i64",
+                "void",
+                "<2 x i64>, ptr, i64, <2 x i1>, i32",
+                "<2 x i64> <i64 4, i64 8>, ptr @data, i64 8, <2 x i1> <i1 true, i1 true>, i32 2",
+            ),
+        ] {
+            for (spelling_name, spelling) in [
+                ("plain", canonical.to_owned()),
+                ("quoted", format!("\"{canonical}\"")),
+                (
+                    "escaped",
+                    format!("\"{}\"", canonical.replacen('.', r"\2e", 1)),
+                ),
+            ] {
+                let memory = format!(
+                    "{preamble}@data = internal global <2 x i64> <i64 4, i64 8>\n@first = internal global i64 4\n@second = internal global i64 8\ndeclare {result} @{spelling}({arguments})\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  call {result} @{spelling}({parameters})\n  ret i64 0\n}}\n"
+                );
+                let mut request = request();
+                request.permitted_externals = vec![
+                    canonical.to_owned(),
+                    "data".to_owned(),
+                    "first".to_owned(),
+                    "second".to_owned(),
+                ];
+                for side in ["source", "target"] {
+                    let case_root = directory
+                        .path()
+                        .join(format!("{canonical}-{spelling_name}-{side}"));
+                    fs::create_dir(&case_root).unwrap();
+                    for role in ["source", "target"] {
+                        fs::write(
+                            case_root.join(format!("{role}.ll")),
+                            if role == side { &memory } else { &template },
+                        )
+                        .unwrap();
+                    }
+                    let request_path = case_root.join("request.json");
+                    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                    let out = case_root.join("out");
+                    assert!(
+                        !run(Options {
+                            common: CommonOptions {
+                                out: out.clone(),
+                                toolchain: crate::PINNED_RUST.to_owned(),
+                                timeout_ms: 30_000,
+                                max_storage_mib: 64,
+                                min_free_mib: 0,
+                                check_lifecycle: false,
+                            },
+                            request: Some(request_path),
+                            replay: None,
+                        })
+                        .unwrap()
+                    );
+                    let report: Value =
+                        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                            .unwrap();
+                    assert_eq!(
+                        report["outcome"], "unsupported",
+                        "{canonical}-{spelling_name}-{side}: {report}"
+                    );
+                    assert!(report.get("replay").is_none());
+                }
+            }
+        }
+    }
+
+    #[test]
     fn memory_intrinsics_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -2056,6 +2209,20 @@ mod tests {
             )
         };
         for (name, source, allowed) in [
+            (
+                "vp-integer-add",
+                format!(
+                    "{preamble}declare <2 x i64> @llvm.vp.add.v2i64(<2 x i64>, <2 x i64>, <2 x i1>, i32)\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %sum = add i64 %a, %b\n  %vector = insertelement <2 x i64> zeroinitializer, i64 %sum, i32 0\n  %doubled = call <2 x i64> @llvm.vp.add.v2i64(<2 x i64> %vector, <2 x i64> %vector, <2 x i1> <i1 true, i1 true>, i32 2)\n  %word = extractelement <2 x i64> %doubled, i32 0\n  %scaled = shl i64 %word, 1\n  ret i64 %scaled\n}}\n"
+                ),
+                vec!["llvm.vp.add.v2i64".to_owned()],
+            ),
+            (
+                "unused-vector-memory-declaration",
+                format!(
+                    "{template}\ndeclare <2 x i64> @llvm.masked.load.v2i64.p0(ptr, i32, <2 x i1>, <2 x i64>)\n"
+                ),
+                Vec::new(),
+            ),
             (
                 "tab-definition",
                 template.replacen("define ", "define\t", 1),
