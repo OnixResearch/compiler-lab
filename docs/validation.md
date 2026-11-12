@@ -611,6 +611,7 @@ A candidate bundle that is the baseline bundle refuses, because such a ranking p
 A refused baseline names the reasons that its record earned.
 A key that differs from the baseline key makes the whole candidate bundle `incomparable`.
 The report names that reason and states no percentage.
+The comparison detail names the key mismatch when all candidate bundles are incomparable.
 
 `generic-cells` and `generic-wires` belong to the `synthesis-estimate` family.
 Both metrics declare `lower-is-better` and the `generic-synthesis` stage.

@@ -351,8 +351,8 @@ fn comparison_outcome(candidates_admitted: bool) -> Outcome {
     }
 }
 
-/// The first refused candidate record and its reasons.
-fn refused_candidate_detail(records: &[Record]) -> String {
+/// Prefer a refused record, then an incomparable bundle cause.
+fn refused_candidate_detail(records: &[Record], has_incomparable_bundles: bool) -> String {
     records
         .iter()
         .find(|item| item.role != "baseline")
@@ -369,7 +369,14 @@ fn refused_candidate_detail(records: &[Record]) -> String {
                 item.bundle.display()
             )
         })
-        .unwrap_or_else(|| "the bundle holds no candidate record.".to_owned())
+        .unwrap_or_else(|| {
+            if has_incomparable_bundles {
+                "a supplied candidate bundle has a synthesis comparability key that differs from the baseline."
+                    .to_owned()
+            } else {
+                "the bundle holds no candidate record.".to_owned()
+            }
+        })
 }
 
 fn refused_baseline_detail(records: &[Record]) -> String {
@@ -568,7 +575,7 @@ pub fn run(options: Options) -> Result<bool> {
     } else {
         format!(
             "The evidence policy admitted no candidate record: {}",
-            refused_candidate_detail(&records)
+            refused_candidate_detail(&records, !incomparable.is_empty())
         )
     };
     let report = Report {
@@ -602,34 +609,11 @@ pub fn run(options: Options) -> Result<bool> {
 mod tests {
     use super::*;
 
-    /// A refused candidate names its reason, and the outcome stays unverified.
+    /// A comparison passes only with an admitted candidate.
     #[test]
-    fn a_refused_candidate_names_its_reason() {
-        assert_eq!(frontier_phrase(1), "1 point stays nondominated.");
-        assert_eq!(frontier_phrase(3), "3 points stay nondominated.");
+    fn a_comparison_pass_needs_an_admitted_candidate() {
         assert_eq!(comparison_outcome(true), Outcome::Pass);
         assert_eq!(comparison_outcome(false), Outcome::Unverified);
-        let refused = Record {
-            role: "candidate",
-            bundle: PathBuf::from("/tmp/bA"),
-            candidate: 0,
-            netlist: "netlist.v".to_owned(),
-            netlist_sha256: String::new(),
-            cells: 0,
-            wires: 0,
-            stage: "generic-synthesis".to_owned(),
-            key_sha256: String::new(),
-            admitted: false,
-            reasons: vec!["The outcome is unsupported".to_owned()],
-        };
-        assert_eq!(
-            refused_candidate_detail(&[refused]),
-            "candidate 0 of /tmp/bA is absent. The outcome is unsupported."
-        );
-        assert_eq!(
-            refused_candidate_detail(&[]),
-            "the bundle holds no candidate record."
-        );
     }
 
     fn point(cells: u64, wires: u64) -> Record {

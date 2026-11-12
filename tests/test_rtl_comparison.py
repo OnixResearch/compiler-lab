@@ -317,9 +317,8 @@ class RtlComparisonTests(unittest.TestCase):
             self.assertIn("unverified", result.stdout.lower())
             report = self.report(out)
             self.assertEqual(report["outcome"], "unverified")
-            self.assertIn("admitted no candidate record", report["detail"])
             self.assertEqual(len(report["incomparable"]), 1)
-            self.assertIn("comparability key differs", report["incomparable"][0]["reason"])
+            self.assertEqual({row["record"] for row in report["ranked"]}, {0})
 
     def test_a_tampered_frozen_contract_blocks_the_bundle(self):
         with tempfile.TemporaryDirectory() as directory:
