@@ -1036,6 +1036,11 @@ The lexer counts top-level `define` tokens, not text inside comments, strings, o
 Tabs and line breaks do not hide extra function definitions.
 `permitted_externals` does not change this definition limit.
 
+Inline assembly and module assembly are outside this scalar profile.
+Both forms report `unsupported` before driver creation, including retained replay.
+`permitted_externals` cannot admit assembly.
+The lexer does not treat `asm` in comments, strings, names, or labels as assembly.
+
 Each module must declare exactly one top-level target triple and one data layout.
 The declaration values must match the request.
 Comments and quoted data do not supply declarations.

@@ -607,6 +607,12 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             return reasons;
         }
     };
+    if declarations.has_assembly {
+        reasons.push(format!(
+            "The {side} module contains assembly outside the scalar replay profile"
+        ));
+        return reasons;
+    }
     let declares = declarations.definition_count;
     if declares != 1 {
         reasons.push(format!(
@@ -809,6 +815,7 @@ struct ModuleDeclarations<'a> {
     triple: &'a str,
     data_layout: &'a str,
     definition_count: usize,
+    has_assembly: bool,
 }
 
 fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
@@ -817,6 +824,7 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
     let mut triple = None;
     let mut data_layout = None;
     let mut definition_count = 0;
+    let mut has_assembly = false;
     while let Some(token) = next_llvm_token(text, &mut position)? {
         match token {
             LlvmToken::Symbol(b'{') => groups += 1,
@@ -825,6 +833,7 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
                     .checked_sub(1)
                     .context("A closing brace has no opening brace")?;
             }
+            LlvmToken::Word("asm") => has_assembly = true,
             LlvmToken::Word("define") if groups == 0 => definition_count += 1,
             LlvmToken::Word("target") if groups == 0 => {
                 let (setting, slot) = match next_llvm_token(text, &mut position)? {
@@ -853,6 +862,7 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
         triple: triple.context("The target triple is absent")?,
         data_layout: data_layout.context("The data layout is absent")?,
         definition_count,
+        has_assembly,
     })
 }
 
@@ -1151,6 +1161,77 @@ mod tests {
             assert_eq!(signature.entry, "scale_add");
             assert_eq!(signature.arguments, ["i64", "i64"]);
             assert_eq!(signature.result, "i64");
+        }
+    }
+
+    #[test]
+    fn assembly_refuses_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let (preamble, function) = template.split_once("define ").unwrap();
+        for (name, declarations, instruction, externals) in [
+            (
+                "inline-memory",
+                "",
+                r#"call void asm sideeffect "str xzr, [sp, #-16]!\0Aadd sp, sp, #16", "~{memory}"()"#,
+                Vec::new(),
+            ),
+            (
+                "inline-value",
+                "",
+                r#"%ignored = call i64 asm sideeffect "mov $0, $1", "=r,r"(i64 %a)"#,
+                Vec::new(),
+            ),
+            (
+                "module-memory",
+                "module asm \".text\\0A.p2align 2\\0A.globl _compiler_lab_asm_helper\\0A_compiler_lab_asm_helper:\\0Astr xzr, [sp, #-16]!\\0Aadd sp, sp, #16\\0Aret\"\ndeclare void @compiler_lab_asm_helper()\n",
+                "call void @compiler_lab_asm_helper()",
+                vec!["compiler_lab_asm_helper".to_owned()],
+            ),
+            (
+                "module-directive",
+                "module asm \".p2align 2\"\n",
+                "",
+                Vec::new(),
+            ),
+        ] {
+            let function = function.replacen("{\n", &format!("{{\n  {instruction}\n"), 1);
+            let assembly = format!("{preamble}{declarations}\ndefine {function}");
+            let mut request = request();
+            request.permitted_externals = externals;
+            for side in ["source", "target"] {
+                let case_root = directory.path().join(format!("{name}-{side}"));
+                fs::create_dir(&case_root).unwrap();
+                for role in ["source", "target"] {
+                    fs::write(
+                        case_root.join(format!("{role}.ll")),
+                        if role == side { &assembly } else { &template },
+                    )
+                    .unwrap();
+                }
+                let request_path = case_root.join("request.json");
+                fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                let out = case_root.join("out");
+                assert!(
+                    !run(Options {
+                        common: CommonOptions {
+                            out: out.clone(),
+                            toolchain: crate::PINNED_RUST.to_owned(),
+                            timeout_ms: 30_000,
+                            max_storage_mib: 64,
+                            min_free_mib: 0,
+                            check_lifecycle: false,
+                        },
+                        request: Some(request_path),
+                        replay: None,
+                    })
+                    .unwrap()
+                );
+                let report: Value =
+                    serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+                assert_eq!(report["outcome"], "unsupported", "{name}-{side}: {report}");
+                assert!(report.get("replay").is_none());
+            }
         }
     }
 
@@ -1621,6 +1702,34 @@ mod tests {
             ("local-names", named, Vec::new()),
             ("comment-words", comments, Vec::new()),
             ("quoted-words", quoted, Vec::new()),
+            (
+                "assembly-local-name",
+                template.replace("%sum", "%asm"),
+                Vec::new(),
+            ),
+            (
+                "assembly-label",
+                template.replacen("{\n", "{\nasm:\n", 1),
+                Vec::new(),
+            ),
+            (
+                "assembly-quoted-name",
+                template.replace("%sum", "%\"asm value\""),
+                Vec::new(),
+            ),
+            (
+                "assembly-comment",
+                format!("; module asm \"asm\"\n{template}"),
+                Vec::new(),
+            ),
+            (
+                "assembly-global-name",
+                format!(
+                    "{preamble}@asm = global i64 0\ndefine {}",
+                    template.split_once("define ").unwrap().1
+                ),
+                Vec::new(),
+            ),
             (
                 "definition-comment",
                 format!("; define i64 @not_a_definition() {{}}\n{template}"),

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject inline assembly and module assembly before LLVM pair replay, without rejecting names, labels, or comments.
+
 - Reject unsupported LLVM integer parameter attributes before native replay, without rejecting supported attributes or local names.
 
 - Count actual LLVM function definitions before replay, without counting comments or quoted data.
