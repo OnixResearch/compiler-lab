@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse a replay or reduction bundle that is a file.
+
 - Read the Terrane detail as separate sentences.
 
 - Report a missing RISC-V proof library as unavailable.

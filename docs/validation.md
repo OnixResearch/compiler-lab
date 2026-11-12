@@ -1274,6 +1274,7 @@ A benchmark row with no cause keeps no detail field.
 A proof source refusal names the resolved path that it needs.
 A missing RISC-V proof library reports unavailable.
 A Terrane timeout keeps its bound, its recorded cause, and one advice sentence apart.
+A replay or reduction bundle that is an existing file refuses as a non-directory.
 Each isolation case follows the same rule.
 A regression record that does not decode reports `harness_error`, and the detail names the record.
 A malformed regression case program names its path.

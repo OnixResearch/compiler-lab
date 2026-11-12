@@ -2250,6 +2250,13 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
 }
 
 pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
+    if bundle.exists() {
+        ensure!(
+            bundle.is_dir(),
+            "The replay bundle is not a directory at {}",
+            bundle.display()
+        );
+    }
     let case_path = bundle.join("case.json");
     ensure!(
         !case_path.exists() || case_path.is_file(),

@@ -1026,6 +1026,13 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         max_evaluations != 0,
         "The evaluation limit must be positive"
     );
+    if bundle.exists() {
+        ensure!(
+            bundle.is_dir(),
+            "The reduction bundle is not a directory at {}",
+            bundle.display()
+        );
+    }
     ensure!(
         !bundle.join("case.json").exists() || bundle.join("case.json").is_file(),
         "The reduction bundle case.json is not a file at {}",
