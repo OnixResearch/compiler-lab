@@ -55,6 +55,19 @@ struct Request {
     trust_boundary: String,
 }
 
+impl Request {
+    fn candidate_indices(&self) -> impl Iterator<Item = usize> {
+        let mut indices: Vec<usize> = self
+            .candidate
+            .iter()
+            .map(|file| file.candidate_index)
+            .collect();
+        indices.sort_unstable();
+        indices.dedup();
+        indices.into_iter()
+    }
+}
+
 #[derive(Debug, Deserialize)]
 struct Measurement {
     candidate: usize,
@@ -436,7 +449,9 @@ pub fn run(options: Options) -> Result<bool> {
             "The baseline comparability key differs from {expected}: it is {key_sha256}"
         );
     }
-    let mut records = (0..baseline.request.candidate.len())
+    let mut records = baseline
+        .request
+        .candidate_indices()
         .map(|candidate| {
             record(
                 "baseline",
@@ -463,7 +478,7 @@ pub fn run(options: Options) -> Result<bool> {
             }));
             continue;
         }
-        for candidate in 0..retained.request.candidate.len() {
+        for candidate in retained.request.candidate_indices() {
             records.push(record(
                 "candidate",
                 bundle,

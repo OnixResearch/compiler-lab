@@ -16,11 +16,13 @@ TOOLS = all(shutil.which(tool) for tool in ("yosys", "iverilog", "vvp"))
 
 @unittest.skipUnless(TOOLS, "yosys, iverilog, and vvp are absent")
 class RtlComparisonTests(unittest.TestCase):
-    def synthesize(self, out, *candidates):
+    def synthesize(self, out, *candidates, includes=()):
         arguments = [str(LAB), "validate", "rtl-synthesis"]
         arguments += ["--reference", str(FIXTURES / "reference.v")]
         for name in candidates:
             arguments += ["--candidate", str(FIXTURES / name)]
+        for include in includes:
+            arguments += ["--candidate-include", str(include)]
         arguments += ["--out", str(out), "--min-free-mib", "128"]
         return subprocess.run(
             arguments, cwd=ROOT, capture_output=True, text=True, timeout=600
@@ -72,6 +74,90 @@ class RtlComparisonTests(unittest.TestCase):
             self.assertEqual(report["incomparable"], [])
             self.assertEqual(len(report["unsupported"]), 3)
             self.assertEqual(report["search_accounting"]["admitted"], 2)
+
+    def test_multi_file_closures_rank_each_implementation_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            helper = ROOT / "src/validation/rtl_equivalence/fixtures/helper.v"
+            extra_helper = root / "extra-helper.v"
+            extra_helper.write_text(
+                helper.read_text().replace("signed_scale_helper", "signed_scale_extra_helper")
+            )
+            for name, candidates, includes in (
+                ("baseline", ("candidate-barrel.v",), ()),
+                ("candidate", ("candidate-direct.v",), ()),
+                ("baseline-closure", ("candidate-barrel.v",), (helper,)),
+                ("candidate-closure", ("candidate-direct.v",), (helper,)),
+                ("multiple", ("candidate-barrel.v", "candidate-direct.v"), (helper,)),
+                (
+                    "extra-closure", ("candidate-direct.v",),
+                    (helper, extra_helper),
+                ),
+            ):
+                result = self.synthesize(root / name, *candidates, includes=includes)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+            for name, baseline, candidate, indices, wires, frontier, dominated in (
+                (
+                    "baseline-include", "baseline-closure", "candidate",
+                    [("baseline", 0), ("candidate", 0)],
+                    [325, 319], [1], [0],
+                ),
+                (
+                    "candidate-include", "baseline", "candidate-closure",
+                    [("baseline", 0), ("candidate", 0)],
+                    [325, 319], [1], [0],
+                ),
+                (
+                    "both-includes", "baseline-closure", "candidate-closure",
+                    [("baseline", 0), ("candidate", 0)],
+                    [325, 319], [1], [0],
+                ),
+                (
+                    "multiple-candidates", "baseline", "multiple",
+                    [("baseline", 0), ("candidate", 0), ("candidate", 1)],
+                    [325, 325, 319], [2], [0, 1],
+                ),
+                (
+                    "multiple-baselines", "multiple", "candidate",
+                    [("baseline", 0), ("baseline", 1), ("candidate", 0)],
+                    [325, 319, 319], [1, 2], [0],
+                ),
+                (
+                    "extra-includes", "baseline", "extra-closure",
+                    [("baseline", 0), ("candidate", 0)],
+                    [325, 319], [1], [0],
+                ),
+            ):
+                with self.subTest(case=name):
+                    out = root / f"comparison-{name}"
+                    result = self.compare(
+                        out, root / baseline, [root / candidate]
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    report = self.report(out)
+                    self.assertEqual(
+                        [(item["role"], item["candidate"]) for item in report["records"]],
+                        indices,
+                    )
+                    rows = [
+                        row for row in report["ranked"]
+                        if row["metric"] == "generic-wires"
+                    ]
+                    self.assertEqual(
+                        [
+                            (row["record"], row["value"], row["improvement_ppm"])
+                            for row in rows
+                        ],
+                        [
+                            (index, value, 0 if value == 325 else 18461)
+                            for index, value in enumerate(wires)
+                        ],
+                    )
+                    self.assertEqual(report["frontier"], frontier)
+                    self.assertEqual(report["dominated"], dominated)
+                    self.assertEqual(report["search_accounting"]["records"], len(indices))
+                    self.assertEqual(report["search_accounting"]["admitted"], len(indices))
 
     def test_pareto_positions_keep_original_records_after_refusals(self):
         with tempfile.TemporaryDirectory() as directory:

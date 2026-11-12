@@ -602,6 +602,12 @@ Each bundle needs a passing outcome, a retained request binding, retained source
 A changed netlist, request, or contract record fails the bundle before ranking.
 The separate `request.json` must equal the request inside the report, so the two records cannot drift apart.
 
+Each implementation can contain several source files.
+The consumer reads the distinct `candidate_index` values from the retained request in numeric order.
+All files with the same index belong to one comparison record.
+This rule applies to baseline and candidate bundles.
+`--candidate-include` adds source files, not implementations.
+
 Each generic measurement value must match the corresponding count in its candidate's retained netlist record.
 A disagreement keeps the record inspectable but excludes it from percentage results and the Pareto frontier.
 Consistency between report fields does not independently verify a count.
