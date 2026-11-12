@@ -774,7 +774,6 @@ struct ModuleSignature<'a> {
 
 fn split_signature(line: &str) -> Option<ModuleSignature<'_>> {
     let open = line.find('(')?;
-    let close = line.rfind(')')?;
     let (prefix, _) = line.get(..open)?.rsplit_once('@')?;
     let mut position = prefix.len();
     let Some(LlvmToken::Global(spelling)) = next_llvm_token(line, &mut position).ok()? else {
@@ -787,36 +786,38 @@ fn split_signature(line: &str) -> Option<ModuleSignature<'_>> {
         .trim_end()
         .strip_suffix(result)?
         .trim();
-    let arguments = line.get(open + 1..close)?;
+    if !matches!(
+        next_llvm_token(line, &mut position).ok()?,
+        Some(LlvmToken::Symbol(b'('))
+    ) {
+        return None;
+    }
+    let mut arguments = Vec::new();
     let mut unsupported_parameter_attribute = None;
-    let arguments = if arguments.trim().is_empty() {
-        Vec::new()
-    } else {
-        arguments
-            .split(',')
-            .map(|argument| {
-                let mut position = 0;
-                let Some(LlvmToken::Word(argument_type)) =
-                    next_llvm_token(argument, &mut position).ok()?
-                else {
-                    return None;
-                };
-                while let Some(token) = next_llvm_token(argument, &mut position).ok()? {
-                    match token {
-                        LlvmToken::Word(attribute) => {
-                            if !VALUE_ATTRIBUTES.contains(&attribute) {
-                                unsupported_parameter_attribute.get_or_insert(attribute);
-                                break;
-                            }
-                        }
-                        LlvmToken::Symbol(b'%') => break,
-                        _ => return None,
-                    }
+    let mut expecting_type = true;
+    let mut has_name = false;
+    loop {
+        match next_llvm_token(line, &mut position).ok()? {
+            Some(LlvmToken::Word(argument_type)) if expecting_type => {
+                arguments.push(argument_type);
+                expecting_type = false;
+            }
+            Some(LlvmToken::Word(attribute)) if !has_name => {
+                if !VALUE_ATTRIBUTES.contains(&attribute) {
+                    unsupported_parameter_attribute.get_or_insert(attribute);
                 }
-                Some(argument_type)
-            })
-            .collect::<Option<Vec<_>>>()?
-    };
+            }
+            Some(LlvmToken::Symbol(b'%')) if !expecting_type && !has_name => {
+                has_name = true;
+            }
+            Some(LlvmToken::Symbol(b',')) if !expecting_type => {
+                expecting_type = true;
+                has_name = false;
+            }
+            Some(LlvmToken::Symbol(b')')) if !expecting_type || arguments.is_empty() => break,
+            _ => return None,
+        }
+    }
     Some(ModuleSignature {
         entry,
         prefix,
@@ -1510,6 +1511,9 @@ mod tests {
         let template = module("source.ll");
         let preamble = template.split_once("define ").unwrap().0;
         for (name, arguments, result, target_only) in [
+            ("no-arguments", "", "i64", false),
+            ("three-arguments", "i64 %a, i64 %b, i64 %c", "i64", false),
+            ("trailing-comma", "i64 %a, i64 %b,", "i64", false),
             ("i32-arguments", "i32 %a, i32 %b", "i32", false),
             ("i32-result", "i64 %a, i64 %b", "i32", false),
             ("one-argument", "i64 %a", "i64", false),
@@ -2034,6 +2038,30 @@ mod tests {
             )
         };
         for (name, source, allowed) in [
+            (
+                "comma-first-parameter",
+                template.replace("%a", "%\"left, operand\""),
+                Vec::new(),
+            ),
+            (
+                "comma-second-parameter",
+                template.replace("%b", "%\"right, operand\""),
+                Vec::new(),
+            ),
+            (
+                "comma-parentheses-parameters",
+                template
+                    .replace("%a", "%\"left, (operand)\"")
+                    .replace("%b", "%\"right, (operand)\""),
+                Vec::new(),
+            ),
+            (
+                "inline-unnamed-call",
+                format!(
+                    "{preamble}declare i64 @llvm.bswap.i64(i64)\n\ndefine i64 @scale_add(i64, i64) {{ %swapped = call i64 @llvm.bswap.i64(i64 %0) %restored = call i64 @llvm.bswap.i64(i64 %swapped) %sum = add i64 %restored, %1 %scaled = shl i64 %sum, 2 ret i64 %scaled }}\n"
+                ),
+                vec!["llvm.bswap.i64".to_owned()],
+            ),
             (
                 "quoted-definition-entry",
                 template.replace("@scale_add(", r#"@"scale_add"("#),

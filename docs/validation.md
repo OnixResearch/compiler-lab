@@ -1036,6 +1036,11 @@ The integer parameter attributes are `noundef`, `signext`, and `zeroext`.
 Other parameter attributes report `unsupported` before driver creation.
 The parameter reader uses lexical tokens, so local names and quoted names do not supply attributes.
 
+Quoted parameter names can contain commas and parentheses.
+Those characters do not change the argument count.
+The parameter reader stops at the closing parenthesis of the formal parameter list.
+Calls in an inline body do not change the signature.
+
 The native profile does not admit explicit `poison` or `undef` values.
 Under `exclude` or `preserve-symbolic`, either value reports `unsupported` before driver creation.
 This also applies to a literal used by `freeze`.

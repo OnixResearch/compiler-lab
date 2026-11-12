@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read LLVM formal parameters with lexical delimiters, without splitting quoted names or reading calls in an inline body.
+
 - Compare decoded LLVM definition entry names with the request before native replay.
 
 - Compare decoded LLVM target declaration strings, without changing retained module bytes.
