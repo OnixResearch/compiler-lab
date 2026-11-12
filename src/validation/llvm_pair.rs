@@ -753,6 +753,12 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
         }
     }
     for name in features.externals {
+        if name == "llvm.assume" {
+            reasons.push(format!(
+                "The {side} body uses llvm.assume outside the native replay profile"
+            ));
+            continue;
+        }
         if !request
             .permitted_externals
             .iter()
@@ -1583,6 +1589,62 @@ mod tests {
                         fs::write(
                             case_root.join(format!("{role}.ll")),
                             if role == side { &flagged } else { &plain },
+                        )
+                        .unwrap();
+                    }
+                    let request_path = case_root.join("request.json");
+                    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                    let out = case_root.join("out");
+                    assert!(
+                        !run(Options {
+                            common: CommonOptions {
+                                out: out.clone(),
+                                toolchain: crate::PINNED_RUST.to_owned(),
+                                timeout_ms: 30_000,
+                                max_storage_mib: 64,
+                                min_free_mib: 0,
+                                check_lifecycle: false,
+                            },
+                            request: Some(request_path),
+                            replay: None,
+                        })
+                        .unwrap()
+                    );
+                    let report: Value =
+                        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                            .unwrap();
+                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn llvm_assume_refuses_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let plain =
+            format!("{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 %a\n}}\n");
+        for (spelling, symbol) in [("plain", "llvm.assume"), ("escaped", r#""llvm.\61ssume""#)] {
+            let assumed = format!(
+                "{preamble}declare void @{symbol}(i1)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %condition = icmp ult i64 %a, 9223372036854775808\n  call void @{symbol}(i1 %condition)\n  ret i64 %a\n}}\n"
+            );
+            for policy in ["exclude", "preserve-symbolic"] {
+                for side in ["source", "target"] {
+                    let mut request = request();
+                    request.relation = "refinement".to_owned();
+                    request.direction = "source-to-target".to_owned();
+                    request.poison_policy = policy.to_owned();
+                    request.permitted_externals = vec!["llvm.assume".to_owned()];
+                    let name = format!("{spelling}-{policy}-{side}");
+                    let case_root = directory.path().join(&name);
+                    fs::create_dir(&case_root).unwrap();
+                    for role in ["source", "target"] {
+                        fs::write(
+                            case_root.join(format!("{role}.ll")),
+                            if role == side { &assumed } else { &plain },
                         )
                         .unwrap();
                     }
@@ -2810,6 +2872,19 @@ mod tests {
             ("local-names", named, Vec::new()),
             ("comment-words", comments, Vec::new()),
             ("quoted-words", quoted, Vec::new()),
+            (
+                "assume-names-and-unused-declaration",
+                format!(
+                    "{preamble}declare void @llvm.assume(i1)\n\ndefine {}",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace("%sum", "%\"value llvm.assume\"")
+                        .replacen("{\n", "{\nllvm.assume:\n; @llvm.assume\n", 1)
+                ),
+                Vec::new(),
+            ),
             (
                 "poison-flag-names",
                 template

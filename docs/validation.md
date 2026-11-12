@@ -1137,6 +1137,13 @@ The lane does not infer divisor bounds from other instructions.
 The rule preserves `all-u64-pairs` and original module bytes.
 LLVM defines [division by zero and signed-minimum overflow](https://llvm.org/docs/LangRef.html#sdiv-instruction) as undefined behavior.
 
+`llvm.assume` in a function body reports `unsupported` before driver creation.
+The rule applies to either module, both poison policies, and fresh or retained replay.
+`permitted_externals` cannot override the refusal.
+Native replay does not enforce the assumption over `all-u64-pairs`.
+Unused declarations, names, labels, and comments do not supply an intrinsic call.
+LLVM defines [undefined behavior if the assumption is false](https://llvm.org/docs/LangRef.html#llvm-assume-intrinsic).
+
 `freeze` with an ordinary operand remains supported.
 This guard does not establish general LLVM definedness.
 
