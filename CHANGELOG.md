@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check quoted and escaped LLVM external names against the permission list before replay.
+
 - Match LLVM opcode boundaries across whitespace and type punctuation without rejecting local names or labels.
 
 - Check first-line LLVM body instructions before native replay.

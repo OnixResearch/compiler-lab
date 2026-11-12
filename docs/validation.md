@@ -1034,6 +1034,13 @@ Tabs, line breaks, and type punctuation do not hide a restricted opcode.
 An opcode can directly follow a label or precede a named type.
 The word check is not a complete LLVM parser.
 
+The profile reads UTF-8 LLVM text.
+External permissions compare decoded symbol names.
+Symbols such as `@abs`, `@"abs"`, and `@"a\62s"` share the permission name `abs`.
+The external-name reader ignores comments and quoted data.
+Invalid text, malformed name escapes, and non-UTF-8 symbol names report `unsupported` before replay.
+The comparison does not change the retained module bytes.
+
 A request may declare one `control` by name.
 The caller supplies both modules, so the control is a declared pair and not an injected mutation.
 That control must refute the pair for `pass`, and a pair that still agrees reports `fail`.

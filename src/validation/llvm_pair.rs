@@ -12,6 +12,7 @@ use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use std::borrow::Cow;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -592,7 +593,10 @@ fn shape_reasons(request: &Request) -> Vec<String> {
 
 fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) -> Vec<String> {
     let mut reasons = Vec::new();
-    let text = String::from_utf8_lossy(bytes);
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        reasons.push(format!("The {side} module text is not UTF-8"));
+        return reasons;
+    };
     let declares = text.matches("define ").count();
     if declares != 1 {
         reasons.push(format!(
@@ -657,7 +661,7 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             request.result
         ));
     }
-    let Some(triple) = target_triple(&text) else {
+    let Some(triple) = target_triple(text) else {
         reasons.push(format!("The {side} module declares no target triple"));
         return reasons;
     };
@@ -666,7 +670,7 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             "The {side} triple {triple} differs from its declaration"
         ));
     }
-    let Some(layout) = data_layout(&text) else {
+    let Some(layout) = data_layout(text) else {
         reasons.push(format!("The {side} module declares no data layout"));
         return reasons;
     };
@@ -675,7 +679,7 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             "The {side} data layout differs from its declaration"
         ));
     }
-    let body = function_body(&text);
+    let body = function_body(text);
     let mut found_loops = [false; LOOP_TOKENS.len()];
     let mut found_memory = [false; MEMORY_TOKENS.len()];
     let separator = |character: char| {
@@ -709,10 +713,19 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             reasons.push(format!("The {side} body holds the memory token {token}"));
         }
     }
-    for name in called_names(body) {
-        if !request.permitted_externals.contains(&name) {
-            reasons.push(format!("The {side} body calls the external {name}"));
+    match called_names(body) {
+        Ok(names) => {
+            for name in names {
+                if !request
+                    .permitted_externals
+                    .iter()
+                    .any(|allowed| allowed == name.as_ref())
+                {
+                    reasons.push(format!("The {side} body calls the external {name}"));
+                }
+            }
         }
+        Err(error) => reasons.push(format!("The {side} external name is unsupported: {error}")),
     }
     reasons
 }
@@ -810,21 +823,79 @@ fn function_body(text: &str) -> &str {
     start.map_or("", |start| &text[start..])
 }
 
-fn called_names(body: &str) -> Vec<String> {
+fn called_names(body: &str) -> Result<Vec<Cow<'_, str>>> {
+    let bytes = body.as_bytes();
     let mut names = Vec::new();
-    for (index, _) in body.match_indices('@') {
-        let rest = &body[index + 1..];
-        let name: String = rest
-            .chars()
-            .take_while(|character| {
-                character.is_alphanumeric() || *character == '_' || *character == '.'
-            })
-            .collect();
-        if !name.is_empty() && !names.contains(&name) {
-            names.push(name);
+    let mut position = 0;
+    while position < bytes.len() {
+        match bytes[position] {
+            b';' => {
+                position += 1;
+                while position < bytes.len() && !matches!(bytes[position], b'\r' | b'\n') {
+                    position += 1;
+                }
+            }
+            b'"' => position = quoted_end(body, position)? + 1,
+            b'@' => {
+                position += 1;
+                let name = if bytes.get(position) == Some(&b'"') {
+                    let end = quoted_end(body, position)?;
+                    let name = decoded_external_name(&body[position + 1..end])?;
+                    position = end + 1;
+                    name
+                } else {
+                    let start = position;
+                    while position < bytes.len()
+                        && (bytes[position].is_ascii_alphanumeric()
+                            || matches!(bytes[position], b'_' | b'.' | b'$' | b'-'))
+                    {
+                        position += 1;
+                    }
+                    Cow::Borrowed(&body[start..position])
+                };
+                ensure!(!name.is_empty(), "An external name is empty or unreadable");
+                if !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+            _ => position += 1,
         }
     }
-    names
+    Ok(names)
+}
+
+fn quoted_end(text: &str, start: usize) -> Result<usize> {
+    text[start + 1..]
+        .find('"')
+        .map(|offset| start + 1 + offset)
+        .context("A quoted LLVM name or string has no closing quote")
+}
+
+fn decoded_external_name(spelling: &str) -> Result<Cow<'_, str>> {
+    if !spelling.contains('\\') {
+        return Ok(Cow::Borrowed(spelling));
+    }
+    let bytes = spelling.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut position = 0;
+    while position < bytes.len() {
+        if bytes[position] == b'\\' {
+            let digit = |offset| {
+                bytes
+                    .get(offset)
+                    .and_then(|byte| char::from(*byte).to_digit(16))
+                    .context("An external name escape needs two hexadecimal digits")
+            };
+            decoded.push(((digit(position + 1)? << 4) | digit(position + 2)?) as u8);
+            position += 3;
+        } else {
+            decoded.push(bytes[position]);
+            position += 1;
+        }
+    }
+    Ok(Cow::Owned(
+        String::from_utf8(decoded).context("The decoded external name is not UTF-8")?,
+    ))
 }
 
 /// A changed binding names the changed part.
@@ -1051,6 +1122,26 @@ mod tests {
                 "named-type-memory",
                 "%p=alloca%T\n  store%T{i64 7},ptr %p\n  %x=load%T,ptr %p\n  %v=extractvalue%T %x,0\n  ret i64 %v\n}",
             ),
+            (
+                "quoted-external",
+                "\n  %ignored = call i32 @\"abs\"(i32 0)\n  ret i64 %a\n}",
+            ),
+            (
+                "escaped-external",
+                "\n  %ignored = call i32 @\"a\\62s\"(i32 0)\n  ret i64 %a\n}",
+            ),
+            (
+                "malformed-external-escape",
+                "\n  %ignored = call i32 @\"a\\Q0s\"(i32 0)\n  ret i64 %a\n}",
+            ),
+            (
+                "non-utf8-external-name",
+                "\n  %ignored = call i32 @\"a\\FFs\"(i32 0)\n  ret i64 %a\n}",
+            ),
+            (
+                "comment-before-external",
+                "\n; @not_an_external\r  %ignored = call i32 @\"abs\"(i32 0)\n  ret i64 %a\n}",
+            ),
         ] {
             for (side, target_only) in [("source", false), ("target", true)] {
                 let case_root = directory.path().join(format!("{name}-{side}"));
@@ -1095,7 +1186,7 @@ mod tests {
     }
 
     #[test]
-    fn token_names_preserve_integer_results() {
+    fn external_names_preserve_integer_results() {
         if tools::locate(None, "clang").is_err() {
             return;
         }
@@ -1103,10 +1194,84 @@ mod tests {
         let template = module("source.ll");
         let preamble = template.split_once("define ").unwrap().0;
         let named = format!(
-            "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\nphi:\n  %load = add i64 %a, %b\n  %br = shl i64 %load, 2\n  %store = or i64 %br, 0\n  ret i64 %store\n}}\n"
+            "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\nphi:\n  %load = add i64 %a, %b\n  %br = shl i64 %load, 2\n  %store = or i64 %br, 0\n; @not_an_external\n  %\"value @not_an_external\" = or i64 %store, 0\n  ret i64 %\"value @not_an_external\"\n}}\n"
         );
-        fs::write(directory.path().join("source.ll"), &named).unwrap();
-        fs::write(directory.path().join("target.ll"), &named).unwrap();
+        let external = |spelling: &str| {
+            format!(
+                "{preamble}declare i32 @{spelling}(i32)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %ignored = call i32 @{spelling}(i32 0)\n  %sum = add i64 %a, %b\n  %scaled = shl i64 %sum, 2\n  ret i64 %scaled\n}}\n"
+            )
+        };
+        for (name, source, allowed) in [
+            ("local-names", named, Vec::new()),
+            ("quoted", external("\"abs\""), vec!["abs".to_owned()]),
+            ("escaped", external("\"a\\62s\""), vec!["abs".to_owned()]),
+        ] {
+            let case_root = directory.path().join(name);
+            fs::create_dir(&case_root).unwrap();
+            fs::write(case_root.join("source.ll"), &source).unwrap();
+            fs::write(case_root.join("target.ll"), &source).unwrap();
+            let mut request = request();
+            request.permitted_externals = allowed;
+            let request_path = case_root.join("request.json");
+            fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+            let out = case_root.join("out");
+            assert!(
+                !run(Options {
+                    common: CommonOptions {
+                        out: out.clone(),
+                        toolchain: crate::PINNED_RUST.to_owned(),
+                        timeout_ms: 30_000,
+                        max_storage_mib: 64,
+                        min_free_mib: 0,
+                        check_lifecycle: false,
+                    },
+                    request: Some(request_path),
+                    replay: None,
+                })
+                .unwrap()
+            );
+            let report: Value =
+                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+            assert_eq!(report["replay"]["outcome"], "agreement");
+            let observed = report["replay"]["samples"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|sample| {
+                    (
+                        [
+                            sample["input"][0].as_u64().unwrap(),
+                            sample["input"][1].as_u64().unwrap(),
+                        ],
+                        sample["source"].as_str().unwrap().parse::<u64>().unwrap(),
+                        sample["target"].as_str().unwrap().parse::<u64>().unwrap(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            let expected = boundary_pairs()
+                .into_iter()
+                .map(|input| {
+                    let result = input[0].wrapping_add(input[1]).wrapping_mul(4);
+                    (input, result, result)
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(observed, expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn non_utf8_modules_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let mut source = format!("{preamble}declare i32 @\"a").into_bytes();
+        source.push(0xff);
+        source.extend_from_slice(
+            b"s\"(i32)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {\n  ret i64 %a\n}\n",
+        );
+        fs::write(directory.path().join("source.ll"), source).unwrap();
+        fs::write(directory.path().join("target.ll"), template).unwrap();
         let request_path = directory.path().join("request.json");
         fs::write(&request_path, serde_json::to_vec(&request()).unwrap()).unwrap();
         let out = directory.path().join("out");
@@ -1127,31 +1292,15 @@ mod tests {
         );
         let report: Value =
             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
-        assert_eq!(report["outcome"], "unverified");
-        assert_eq!(report["replay"]["outcome"], "agreement");
-        let observed = report["replay"]["samples"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|sample| {
-                (
-                    [
-                        sample["input"][0].as_u64().unwrap(),
-                        sample["input"][1].as_u64().unwrap(),
-                    ],
-                    sample["source"].as_str().unwrap().parse::<u64>().unwrap(),
-                    sample["target"].as_str().unwrap().parse::<u64>().unwrap(),
-                )
-            })
-            .collect::<Vec<_>>();
-        let expected = boundary_pairs()
-            .into_iter()
-            .map(|input| {
-                let result = input[0].wrapping_add(input[1]).wrapping_mul(4);
-                (input, result, result)
-            })
-            .collect::<Vec<_>>();
-        assert_eq!(observed, expected);
+        assert_eq!(report["outcome"], "unsupported");
+        assert!(report.get("replay").is_none());
+    }
+
+    #[test]
+    fn external_name_escapes_need_two_hexadecimal_digits() {
+        for spelling in ["a\\+1s", "a\\6"] {
+            assert!(decoded_external_name(spelling).is_err(), "{spelling}");
+        }
     }
 
     #[test]
