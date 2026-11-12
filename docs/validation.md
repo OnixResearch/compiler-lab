@@ -1096,6 +1096,19 @@ The lane does not infer bounds from other instructions.
 LLVM returns [poison for an oversized shift](https://llvm.org/docs/LangRef.html#shl-instruction).
 The rule does not change `all-u64-pairs`.
 
+Native replay admits `udiv`, `sdiv`, `urem`, and `srem` only with a supported scalar integer type and a constant divisor.
+The divisor must be a decimal integer that fits the operand width.
+Unsigned operations reject zero.
+Signed operations also reject the all-ones bit pattern, which represents `-1`.
+This prevents signed-minimum overflow without a new input precondition.
+Boolean `i1` constants follow the same bit-pattern rules.
+
+Variable divisors, constant expressions, and vector operations report `unsupported` before driver creation.
+Both modules and both poison policies follow the rule, including retained replay.
+The lane does not infer divisor bounds from other instructions.
+The rule preserves `all-u64-pairs` and original module bytes.
+LLVM defines [division by zero and signed-minimum overflow](https://llvm.org/docs/LangRef.html#sdiv-instruction) as undefined behavior.
+
 `freeze` with an ordinary operand remains supported.
 This guard does not establish general LLVM definedness.
 

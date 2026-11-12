@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject unsafe LLVM division and remainder divisors before native pair replay.
+
 - Reject RTL comparison records without complete passing observations for their own implementation.
 
 - Compare RTL implementations by retained candidate index instead of source file count.

@@ -28,6 +28,7 @@ const VALUE_ATTRIBUTES: [&str; 3] = ["noundef", "signext", "zeroext"];
 const SYMBOLIC_VALUES: [&str; 2] = ["poison", "undef"];
 const POISON_FLAGS: [&str; 3] = ["nuw", "nsw", "exact"];
 const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
+const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const MEMORY_TOKENS: [&str; 18] = [
     "load",
     "store",
@@ -741,6 +742,16 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
+    for (operation, found) in DIVISION_OPERATIONS
+        .into_iter()
+        .zip(features.unsafe_divisors)
+    {
+        if found {
+            reasons.push(format!(
+                "The {side} {operation} divisor is outside the safe-constant native replay profile"
+            ));
+        }
+    }
     for name in features.externals {
         if !request
             .permitted_externals
@@ -966,7 +977,7 @@ fn intrinsic_memory_index(name: &str) -> Option<usize> {
     MEMORY_TOKENS.iter().position(|token| *token == operation)
 }
 
-fn shift_has_constant_bound(body: &str, mut position: usize) -> Result<bool> {
+fn scalar_binary_operand(body: &str, mut position: usize) -> Result<Option<(u32, &str)>> {
     let mut token = next_llvm_token(body, &mut position)?;
     while let Some(LlvmToken::Word(flag)) = token {
         if !POISON_FLAGS.contains(&flag) {
@@ -975,10 +986,10 @@ fn shift_has_constant_bound(body: &str, mut position: usize) -> Result<bool> {
         token = next_llvm_token(body, &mut position)?;
     }
     let Some(LlvmToken::Word(integer)) = token else {
-        return Ok(false);
+        return Ok(None);
     };
     if !INTEGER_TYPES.contains(&integer) {
-        return Ok(false);
+        return Ok(None);
     }
     let width = integer[1..].parse::<u32>()?;
     next_llvm_token(body, &mut position)?;
@@ -986,15 +997,47 @@ fn shift_has_constant_bound(body: &str, mut position: usize) -> Result<bool> {
         next_llvm_token(body, &mut position)?,
         Some(LlvmToken::Symbol(b','))
     ) {
-        return Ok(false);
+        return Ok(None);
     }
-    let amount = match next_llvm_token(body, &mut position)? {
-        Some(LlvmToken::Word("false")) => Some(0),
-        Some(LlvmToken::Word("true")) => Some(1),
-        Some(LlvmToken::Word(amount)) => amount.parse::<u32>().ok(),
-        _ => None,
+    let Some(LlvmToken::Word(value)) = next_llvm_token(body, &mut position)? else {
+        return Ok(None);
+    };
+    Ok(Some((width, value)))
+}
+
+fn shift_has_constant_bound(body: &str, position: usize) -> Result<bool> {
+    let Some((width, amount)) = scalar_binary_operand(body, position)? else {
+        return Ok(false);
+    };
+    let amount = match amount {
+        "false" => Some(0),
+        "true" => Some(1),
+        amount => amount.parse::<u32>().ok(),
     };
     Ok(amount.is_some_and(|amount| amount < width))
+}
+
+fn division_has_safe_divisor(body: &str, position: usize, signed: bool) -> Result<bool> {
+    let Some((width, divisor)) = scalar_binary_operand(body, position)? else {
+        return Ok(false);
+    };
+    let mask = u128::MAX >> (128 - width);
+    let bits = match divisor {
+        "false" => Some(0),
+        "true" => Some(1),
+        literal => {
+            if let Some(magnitude) = literal.strip_prefix('-') {
+                magnitude
+                    .parse::<u128>()
+                    .ok()
+                    .filter(|value| *value <= 1_u128 << (width - 1))
+                    .map(|value| value.wrapping_neg() & mask)
+            } else {
+                literal.parse::<u128>().ok().filter(|value| *value <= mask)
+            }
+        }
+    };
+    Ok(bits.is_some_and(|bits| bits != 0 && (!signed || bits != mask)))
 }
 
 #[derive(Default)]
@@ -1004,6 +1047,7 @@ struct BodyFeatures<'a> {
     symbolic_values: [bool; SYMBOLIC_VALUES.len()],
     poison_flags: [bool; POISON_FLAGS.len()],
     unbounded_shifts: [bool; SHIFT_OPERATIONS.len()],
+    unsafe_divisors: [bool; DIVISION_OPERATIONS.len()],
     externals: Vec<Cow<'a, str>>,
 }
 
@@ -1037,6 +1081,12 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                     .position(|operation| *operation == word)
                 {
                     features.unbounded_shifts[index] |= !shift_has_constant_bound(body, position)?;
+                } else if let Some(index) = DIVISION_OPERATIONS
+                    .iter()
+                    .position(|operation| *operation == word)
+                {
+                    features.unsafe_divisors[index] |=
+                        !division_has_safe_divisor(body, position, word.starts_with('s'))?;
                 }
             }
             _ => {}
@@ -1312,6 +1362,132 @@ mod tests {
         }
         assert!(shift_has_constant_bound("i1 true, false", 0).unwrap());
         assert!(!shift_has_constant_bound("i1 false, true", 0).unwrap());
+    }
+
+    #[test]
+    fn constant_divisors_exclude_zero_and_signed_overflow() {
+        for (integer, all_ones, outside, minimum) in [
+            ("i1", "1", "2", "-1"),
+            ("i8", "255", "256", "-128"),
+            ("i16", "65535", "65536", "-32768"),
+            ("i32", "4294967295", "4294967296", "-2147483648"),
+            (
+                "i64",
+                "18446744073709551615",
+                "18446744073709551616",
+                "-9223372036854775808",
+            ),
+            (
+                "i128",
+                "340282366920938463463374607431768211455",
+                "340282366920938463463374607431768211456",
+                "-170141183460469231731687303715884105728",
+            ),
+        ] {
+            for divisor in ["0", "%b", outside] {
+                let body = format!("{integer} %a, {divisor}");
+                assert!(
+                    !division_has_safe_divisor(&body, 0, false).unwrap(),
+                    "{body}"
+                );
+                assert!(
+                    !division_has_safe_divisor(&body, 0, true).unwrap(),
+                    "{body}"
+                );
+            }
+            for divisor in ["-1", all_ones] {
+                let body = format!("{integer} %a, {divisor}");
+                assert!(
+                    division_has_safe_divisor(&body, 0, false).unwrap(),
+                    "{body}"
+                );
+                assert!(
+                    !division_has_safe_divisor(&body, 0, true).unwrap(),
+                    "{body}"
+                );
+            }
+            for divisor in ["1", minimum] {
+                let body = format!("{integer} %a, {divisor}");
+                assert!(
+                    division_has_safe_divisor(&body, 0, false).unwrap(),
+                    "{body}"
+                );
+                assert_eq!(
+                    division_has_safe_divisor(&body, 0, true).unwrap(),
+                    integer != "i1",
+                    "{body}"
+                );
+            }
+        }
+        assert!(division_has_safe_divisor("i1 false, true", 0, false).unwrap());
+        assert!(!division_has_safe_divisor("i1 false, true", 0, true).unwrap());
+        assert!(!division_has_safe_divisor("i1 true, false", 0, false).unwrap());
+        assert!(!division_has_safe_divisor("i8 %a, -129", 0, false).unwrap());
+        assert!(!division_has_safe_divisor("<2 x i64> %a, <i64 1, i64 1>", 0, false).unwrap());
+    }
+
+    #[test]
+    fn unsafe_divisors_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for operation in ["udiv", "sdiv", "urem", "srem"] {
+            for (kind, divisor) in [
+                ("zero", "0"),
+                ("variable", "%b"),
+                ("out-of-range", "18446744073709551616"),
+                ("minus-one", "-1"),
+                ("minus-one-bits", "18446744073709551615"),
+            ] {
+                if operation.starts_with('u') && kind.starts_with("minus-one") {
+                    continue;
+                }
+                let divided = format!(
+                    "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  %value = {operation} i64 %a, {divisor}\n  ret i64 %value\n}}\n"
+                );
+                for policy in ["exclude", "preserve-symbolic"] {
+                    for side in ["source", "target"] {
+                        let mut request = request();
+                        request.relation = "refinement".to_owned();
+                        request.direction = "source-to-target".to_owned();
+                        request.poison_policy = policy.to_owned();
+                        let name = format!("{operation}-{kind}-{policy}-{side}");
+                        let case_root = directory.path().join(&name);
+                        fs::create_dir(&case_root).unwrap();
+                        for role in ["source", "target"] {
+                            fs::write(
+                                case_root.join(format!("{role}.ll")),
+                                if role == side { &divided } else { &template },
+                            )
+                            .unwrap();
+                        }
+                        let request_path = case_root.join("request.json");
+                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                        let out = case_root.join("out");
+                        assert!(
+                            !run(Options {
+                                common: CommonOptions {
+                                    out: out.clone(),
+                                    toolchain: crate::PINNED_RUST.to_owned(),
+                                    timeout_ms: 30_000,
+                                    max_storage_mib: 64,
+                                    min_free_mib: 0,
+                                    check_lifecycle: false,
+                                },
+                                request: Some(request_path),
+                                replay: None,
+                            })
+                            .unwrap()
+                        );
+                        let report: Value =
+                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                .unwrap();
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]
