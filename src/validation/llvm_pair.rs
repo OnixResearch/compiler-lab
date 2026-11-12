@@ -25,6 +25,7 @@ const INTEGER_TYPES: [&str; 6] = ["i1", "i8", "i16", "i32", "i64", "i128"];
 const LOOP_TOKENS: [&str; 6] = ["br", "switch", "phi", "indirectbr", "invoke", "callbr"];
 const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
 const VALUE_ATTRIBUTES: [&str; 3] = ["noundef", "signext", "zeroext"];
+const SYMBOLIC_VALUES: [&str; 2] = ["poison", "undef"];
 const MEMORY_TOKENS: [&str; 7] = [
     "load",
     "store",
@@ -712,6 +713,13 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             reasons.push(format!("The {side} body holds the memory token {token}"));
         }
     }
+    for (value, found) in SYMBOLIC_VALUES.into_iter().zip(features.symbolic_values) {
+        if found {
+            reasons.push(format!(
+                "The {side} body holds the symbolic value {value} outside the native replay profile"
+            ));
+        }
+    }
     for name in features.externals {
         if !request
             .permitted_externals
@@ -886,6 +894,7 @@ fn function_body(text: &str) -> &str {
 struct BodyFeatures<'a> {
     loops: [bool; LOOP_TOKENS.len()],
     memory: [bool; MEMORY_TOKENS.len()],
+    symbolic_values: [bool; SYMBOLIC_VALUES.len()],
     externals: Vec<Cow<'a, str>>,
 }
 
@@ -906,6 +915,9 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                     features.loops[index] = true;
                 } else if let Some(index) = MEMORY_TOKENS.iter().position(|token| *token == word) {
                     features.memory[index] = true;
+                } else if let Some(index) = SYMBOLIC_VALUES.iter().position(|value| *value == word)
+                {
+                    features.symbolic_values[index] = true;
                 }
             }
             _ => {}
@@ -1161,6 +1173,65 @@ mod tests {
             assert_eq!(signature.entry, "scale_add");
             assert_eq!(signature.arguments, ["i64", "i64"]);
             assert_eq!(signature.result, "i64");
+        }
+    }
+
+    #[test]
+    fn symbolic_values_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for value in ["poison", "undef"] {
+            for frozen in [false, true] {
+                let body = if frozen {
+                    format!("%frozen = freeze i64 {value}\n  ret i64 %frozen")
+                } else {
+                    format!("ret i64 {value}")
+                };
+                let symbolic =
+                    format!("{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  {body}\n}}\n");
+                for policy in ["exclude", "preserve-symbolic"] {
+                    let mut request = request();
+                    request.relation = "refinement".to_owned();
+                    request.direction = "source-to-target".to_owned();
+                    request.poison_policy = policy.to_owned();
+                    for side in ["source", "target"] {
+                        let name = format!("{value}-{frozen}-{policy}-{side}");
+                        let case_root = directory.path().join(&name);
+                        fs::create_dir(&case_root).unwrap();
+                        for role in ["source", "target"] {
+                            fs::write(
+                                case_root.join(format!("{role}.ll")),
+                                if role == side { &symbolic } else { &template },
+                            )
+                            .unwrap();
+                        }
+                        let request_path = case_root.join("request.json");
+                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                        let out = case_root.join("out");
+                        assert!(
+                            !run(Options {
+                                common: CommonOptions {
+                                    out: out.clone(),
+                                    toolchain: crate::PINNED_RUST.to_owned(),
+                                    timeout_ms: 30_000,
+                                    max_storage_mib: 64,
+                                    min_free_mib: 0,
+                                    check_lifecycle: false,
+                                },
+                                request: Some(request_path),
+                                replay: None,
+                            })
+                            .unwrap()
+                        );
+                        let report: Value =
+                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                .unwrap();
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none());
+                    }
+                }
+            }
         }
     }
 
@@ -1702,6 +1773,41 @@ mod tests {
             ("local-names", named, Vec::new()),
             ("comment-words", comments, Vec::new()),
             ("quoted-words", quoted, Vec::new()),
+            (
+                "symbolic-local-names",
+                template
+                    .replace("%sum", "%poison")
+                    .replace("%scaled", "%undef"),
+                Vec::new(),
+            ),
+            (
+                "symbolic-poison-label",
+                template.replacen("{\n", "{\npoison:\n", 1),
+                Vec::new(),
+            ),
+            (
+                "symbolic-undef-label",
+                template.replacen("{\n", "{\nundef:\n", 1),
+                Vec::new(),
+            ),
+            (
+                "symbolic-quoted-name",
+                template.replace("%sum", "%\"poison undef\""),
+                Vec::new(),
+            ),
+            (
+                "symbolic-comment",
+                format!("; poison undef\n{template}"),
+                Vec::new(),
+            ),
+            (
+                "concrete-freeze",
+                template.replace(
+                    "  %scaled = shl i64 %sum, 2",
+                    "  %frozen = freeze i64 %sum\n  %scaled = shl i64 %frozen, 2",
+                ),
+                Vec::new(),
+            ),
             (
                 "assembly-local-name",
                 template.replace("%sum", "%asm"),

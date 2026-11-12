@@ -1031,6 +1031,15 @@ The integer parameter attributes are `noundef`, `signext`, and `zeroext`.
 Other parameter attributes report `unsupported` before driver creation.
 The parameter reader uses lexical tokens, so local names and quoted names do not supply attributes.
 
+The native profile does not admit explicit `poison` or `undef` values.
+Under `exclude` or `preserve-symbolic`, either value reports `unsupported` before driver creation.
+This also applies to a literal used by `freeze`.
+The retained module bytes keep the symbolic value, without numeric comparison samples.
+Names, labels, quoted data, and comments do not supply symbolic values.
+
+`freeze` with an ordinary operand remains supported.
+This guard does not establish general LLVM definedness.
+
 This profile admits exactly one function definition per module.
 The lexer counts top-level `define` tokens, not text inside comments, strings, or symbol names.
 Tabs and line breaks do not hide extra function definitions.
