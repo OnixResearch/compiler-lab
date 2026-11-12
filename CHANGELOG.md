@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject unsupported LLVM integer parameter attributes before native replay, without rejecting supported attributes or local names.
+
 - Count actual LLVM function definitions before replay, without counting comments or quoted data.
 
 - Read actual LLVM target declarations, reject repeated declarations, and ignore comments or quoted data.

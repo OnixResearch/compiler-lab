@@ -1027,6 +1027,10 @@ The actual argument types and result type must match the request.
 A different argument count, a variadic entry, or a different result type reports `unsupported` before native replay.
 The signature reader checks the supported scalar shape, not the complete LLVM interface or ABI.
 
+The integer parameter attributes are `noundef`, `signext`, and `zeroext`.
+Other parameter attributes report `unsupported` before driver creation.
+The parameter reader uses lexical tokens, so local names and quoted names do not supply attributes.
+
 This profile admits exactly one function definition per module.
 The lexer counts top-level `define` tokens, not text inside comments, strings, or symbol names.
 Tabs and line breaks do not hide extra function definitions.

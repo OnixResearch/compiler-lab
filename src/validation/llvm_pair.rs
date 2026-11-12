@@ -24,6 +24,7 @@ const BITCODE_MAGIC: [u8; 4] = [0x42, 0x43, 0xc0, 0xde];
 const INTEGER_TYPES: [&str; 6] = ["i1", "i8", "i16", "i32", "i64", "i128"];
 const LOOP_TOKENS: [&str; 6] = ["br", "switch", "phi", "indirectbr", "invoke", "callbr"];
 const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
+const VALUE_ATTRIBUTES: [&str; 3] = ["noundef", "signext", "zeroext"];
 const MEMORY_TOKENS: [&str; 7] = [
     "load",
     "store",
@@ -649,6 +650,11 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
     if let Some(reason) = prefix_reason(side, signature.prefix) {
         reasons.push(reason);
     }
+    if let Some(attribute) = signature.unsupported_parameter_attribute {
+        reasons.push(format!(
+            "The {side} parameter attribute {attribute} is outside the replay profile"
+        ));
+    }
     if signature
         .arguments
         .iter()
@@ -717,7 +723,8 @@ fn prefix_reason(side: &str, prefix: &str) -> Option<String> {
     while let Some(word) = words.next() {
         match word {
             "ccc" | "external" | "dso_local" | "dso_preemptable" | "default" | "hidden"
-            | "protected" | "noundef" | "signext" | "zeroext" => {}
+            | "protected" => {}
+            word if VALUE_ATTRIBUTES.contains(&word) => {}
             "cc" => match words.next() {
                 Some("0") => {}
                 Some(value) => {
@@ -745,6 +752,7 @@ struct ModuleSignature<'a> {
     entry: &'a str,
     prefix: &'a str,
     arguments: Vec<&'a str>,
+    unsupported_parameter_attribute: Option<&'a str>,
     result: &'a str,
 }
 
@@ -759,18 +767,40 @@ fn split_signature(line: &str) -> Option<ModuleSignature<'_>> {
         .strip_suffix(result)?
         .trim();
     let arguments = line.get(open + 1..close)?;
+    let mut unsupported_parameter_attribute = None;
     let arguments = if arguments.trim().is_empty() {
         Vec::new()
     } else {
         arguments
             .split(',')
-            .map(|argument| argument.split_whitespace().next())
+            .map(|argument| {
+                let mut position = 0;
+                let Some(LlvmToken::Word(argument_type)) =
+                    next_llvm_token(argument, &mut position).ok()?
+                else {
+                    return None;
+                };
+                while let Some(token) = next_llvm_token(argument, &mut position).ok()? {
+                    match token {
+                        LlvmToken::Word(attribute) => {
+                            if !VALUE_ATTRIBUTES.contains(&attribute) {
+                                unsupported_parameter_attribute.get_or_insert(attribute);
+                                break;
+                            }
+                        }
+                        LlvmToken::Symbol(b'%') => break,
+                        _ => return None,
+                    }
+                }
+                Some(argument_type)
+            })
             .collect::<Option<Vec<_>>>()?
     };
     Some(ModuleSignature {
         entry: entry.trim(),
         prefix,
         arguments,
+        unsupported_parameter_attribute,
         result,
     })
 }
@@ -1121,6 +1151,129 @@ mod tests {
             assert_eq!(signature.entry, "scale_add");
             assert_eq!(signature.arguments, ["i64", "i64"]);
             assert_eq!(signature.result, "i64");
+        }
+    }
+
+    #[test]
+    fn unsupported_parameter_attributes_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        for (name, parameter, attribute) in [
+            ("first-inreg", "i64 %a", "inreg"),
+            ("second-inreg", "i64 %b", "inreg"),
+            ("returned", "i64 %a", "returned"),
+        ] {
+            let unsupported = template.replacen(
+                parameter,
+                &parameter.replace("i64 ", &format!("i64 {attribute} ")),
+                1,
+            );
+            for side in ["source", "target"] {
+                let case_root = directory.path().join(format!("{name}-{side}"));
+                fs::create_dir(&case_root).unwrap();
+                for role in ["source", "target"] {
+                    fs::write(
+                        case_root.join(format!("{role}.ll")),
+                        if role == side {
+                            &unsupported
+                        } else {
+                            &template
+                        },
+                    )
+                    .unwrap();
+                }
+                let request_path = case_root.join("request.json");
+                fs::write(&request_path, serde_json::to_vec(&request()).unwrap()).unwrap();
+                let out = case_root.join("out");
+                assert!(
+                    !run(Options {
+                        common: CommonOptions {
+                            out: out.clone(),
+                            toolchain: crate::PINNED_RUST.to_owned(),
+                            timeout_ms: 30_000,
+                            max_storage_mib: 64,
+                            min_free_mib: 0,
+                            check_lifecycle: false,
+                        },
+                        request: Some(request_path),
+                        replay: None,
+                    })
+                    .unwrap()
+                );
+                let report: Value =
+                    serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+                assert_eq!(report["outcome"], "unsupported", "{name}-{side}: {report}");
+                assert!(report.get("replay").is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn parameter_attributes_preserve_integer_results() {
+        if tools::locate(None, "clang").is_err() {
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        for (name, source) in [
+            ("noundef", template.replacen("i64 %a", "i64 noundef %a", 1)),
+            ("signext", template.replacen("i64 %a", "i64 signext %a", 1)),
+            ("zeroext", template.replacen("i64 %a", "i64 zeroext %a", 1)),
+            ("compact", template.replacen("i64 %a", "i64 noundef%a", 1)),
+            ("local-name", template.replace("%a", "%inreg")),
+            (
+                "quoted-name",
+                template.replace("%a", "%\"value inreg name\""),
+            ),
+        ] {
+            let case_root = directory.path().join(name);
+            fs::create_dir(&case_root).unwrap();
+            fs::write(case_root.join("source.ll"), &source).unwrap();
+            fs::write(case_root.join("target.ll"), &source).unwrap();
+            let request_path = case_root.join("request.json");
+            fs::write(&request_path, serde_json::to_vec(&request()).unwrap()).unwrap();
+            let out = case_root.join("out");
+            assert!(
+                !run(Options {
+                    common: CommonOptions {
+                        out: out.clone(),
+                        toolchain: crate::PINNED_RUST.to_owned(),
+                        timeout_ms: 30_000,
+                        max_storage_mib: 64,
+                        min_free_mib: 0,
+                        check_lifecycle: false,
+                    },
+                    request: Some(request_path),
+                    replay: None,
+                })
+                .unwrap()
+            );
+            let report: Value =
+                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+            let observed = report["replay"]["samples"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|sample| {
+                    (
+                        [
+                            sample["input"][0].as_u64().unwrap(),
+                            sample["input"][1].as_u64().unwrap(),
+                        ],
+                        sample["source"].as_str().unwrap().parse::<u64>().unwrap(),
+                        sample["target"].as_str().unwrap().parse::<u64>().unwrap(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            let expected = boundary_pairs()
+                .into_iter()
+                .map(|input| {
+                    let result = input[0].wrapping_add(input[1]).wrapping_mul(4);
+                    (input, result, result)
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(observed, expected, "{name}");
         }
     }
 
