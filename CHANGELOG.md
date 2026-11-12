@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the resolved proof source path in a refusal.
+
 - Keep no detail field on a benchmark row that passed.
 
 - Keep a shared benchmark row failure kind at the top-level outcome.

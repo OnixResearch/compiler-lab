@@ -190,7 +190,7 @@ fn check(
             let path = root.join(name);
             let resolved = path
                 .canonicalize()
-                .with_context(|| format!("Resolve source {name}"))?;
+                .with_context(|| format!("Resolve the source {name} at {}", path.display()))?;
             ensure!(
                 resolved.starts_with(&root),
                 "The source {name} at {} leaves its directory {}",
