@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check the full LLVM definition prefix before native replay, and reject unsupported calling conventions.
+
 - Reject LLVM pair modules whose argument or result types differ from the request.
 
 - Call each declared LLVM entry through a separate retained replay driver.

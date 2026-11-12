@@ -30,17 +30,6 @@ const LOOP_TOKENS: [&str; 6] = [
     "callbr ",
 ];
 const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
-const CALLING_CONVENTIONS: [&str; 9] = [
-    "fastcc",
-    "coldcc",
-    "tailcc",
-    "cfguard_checkcc",
-    "swiftcc",
-    "swifttailcc",
-    "ghccc",
-    "anyregcc",
-    "preserve_mostcc",
-];
 const MEMORY_TOKENS: [&str; 7] = [
     "load ",
     "store ",
@@ -651,11 +640,8 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             signature.result, request.result
         ));
     }
-    let first = line.trim_start_matches("define ").split_whitespace().next();
-    if let Some(word) = first
-        && CALLING_CONVENTIONS.contains(&word)
-    {
-        reasons.push(format!("The {side} definition names the convention {word}"));
+    if let Some(reason) = prefix_reason(side, signature.prefix) {
+        reasons.push(reason);
     }
     if signature
         .arguments
@@ -721,8 +707,38 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
     reasons
 }
 
+fn prefix_reason(side: &str, prefix: &str) -> Option<String> {
+    let mut words = prefix.split_whitespace();
+    while let Some(word) = words.next() {
+        match word {
+            "ccc" | "external" | "dso_local" | "dso_preemptable" | "default" | "hidden"
+            | "protected" | "noundef" | "signext" | "zeroext" => {}
+            "cc" => match words.next() {
+                Some("0") => {}
+                Some(value) => {
+                    return Some(format!(
+                        "The {side} definition uses cc {value}, but this replay profile needs ccc"
+                    ));
+                }
+                None => {
+                    return Some(format!(
+                        "The {side} definition has no numeric calling convention after cc"
+                    ));
+                }
+            },
+            _ => {
+                return Some(format!(
+                    "The {side} definition prefix token {word} is outside the ccc replay profile"
+                ));
+            }
+        }
+    }
+    None
+}
+
 struct ModuleSignature<'a> {
     entry: &'a str,
+    prefix: &'a str,
     arguments: Vec<&'a str>,
     result: &'a str,
 }
@@ -732,6 +748,11 @@ fn split_signature(line: &str) -> Option<ModuleSignature<'_>> {
     let close = line.rfind(')')?;
     let (prefix, entry) = line.get(..open)?.rsplit_once('@')?;
     let result = prefix.split_whitespace().next_back()?;
+    let prefix = prefix
+        .strip_prefix("define ")?
+        .trim_end()
+        .strip_suffix(result)?
+        .trim();
     let arguments = line.get(open + 1..close)?;
     let arguments = if arguments.trim().is_empty() {
         Vec::new()
@@ -743,6 +764,7 @@ fn split_signature(line: &str) -> Option<ModuleSignature<'_>> {
     };
     Some(ModuleSignature {
         entry: entry.trim(),
+        prefix,
         arguments,
         result,
     })
@@ -962,6 +984,77 @@ mod tests {
             )
             .unwrap();
             fs::write(case_root.join("target.ll"), &mismatch).unwrap();
+            let request_path = case_root.join("request.json");
+            fs::write(&request_path, serde_json::to_vec(&request()).unwrap()).unwrap();
+            let out = case_root.join("out");
+            assert!(
+                !run(Options {
+                    common: CommonOptions {
+                        out: out.clone(),
+                        toolchain: crate::PINNED_RUST.to_owned(),
+                        timeout_ms: 30_000,
+                        max_storage_mib: 64,
+                        min_free_mib: 0,
+                        check_lifecycle: false,
+                    },
+                    request: Some(request_path),
+                    replay: None,
+                })
+                .unwrap()
+            );
+            let report: Value =
+                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+            assert!(report.get("replay").is_none());
+        }
+    }
+
+    #[test]
+    fn ccc_prefixes_preserve_supported_visibility_and_return_attributes() {
+        for prefix in [
+            "",
+            "ccc",
+            "dso_local ccc",
+            "dso_local cc 0",
+            "dso_local hidden ccc noundef",
+            "external dso_preemptable protected ccc signext",
+        ] {
+            let source = module("source.ll").replace("define i64", &format!("define {prefix} i64"));
+            let found = reasons(&source, &module("target.ll"));
+            assert!(found.is_empty(), "{prefix}: {found:?}");
+        }
+    }
+
+    #[test]
+    fn unsupported_prefixes_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (name, prefix, target_only) in [
+            ("hidden-fastcc", "dso_local fastcc", false),
+            ("numeric-convention", "dso_local cc 8", false),
+            (
+                "visibility-and-attribute",
+                "dso_local hidden fastcc noundef",
+                false,
+            ),
+            ("spir-convention", "spir_func", false),
+            ("unknown-prefix", "futurecc", false),
+            ("internal-entry", "internal", false),
+            ("missing-numeric-convention", "cc", false),
+            ("target-only", "dso_local fastcc", true),
+        ] {
+            let case_root = directory.path().join(name);
+            fs::create_dir(&case_root).unwrap();
+            let unsupported = format!(
+                "{preamble}define {prefix} i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 0\n}}\n"
+            );
+            fs::write(
+                case_root.join("source.ll"),
+                if target_only { &template } else { &unsupported },
+            )
+            .unwrap();
+            fs::write(case_root.join("target.ll"), &unsupported).unwrap();
             let request_path = case_root.join("request.json");
             fs::write(&request_path, serde_json::to_vec(&request()).unwrap()).unwrap();
             let out = case_root.join("out");

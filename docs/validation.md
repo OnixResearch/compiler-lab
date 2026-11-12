@@ -1015,9 +1015,14 @@ A replayed report names its retained bundle in `replay_of`.
 The refusal names the part that changed: the request, the modules, or both.
 An older binding without part digests reports that the binding differs from its recorded digest.
 
-The calling convention starts with the single value `ccc`.
+The request calling convention is `ccc`.
 An attribute outside `nounwind`, `noundef`, `signext`, and `zeroext` reports `unsupported`.
-A module definition that names another convention reports `unsupported`.
+Other module conventions and unknown definition prefix tokens report `unsupported` before native replay.
+
+A module definition may omit its convention or name `ccc` or numeric `cc 0`.
+The lane checks the complete prefix, so linkage and visibility cannot hide a different convention.
+Internal or unknown linkage forms also remain unsupported.
+
 The actual argument types and result type must match the request.
 A different argument count, a variadic entry, or a different result type reports `unsupported` before native replay.
 The signature reader checks the supported scalar shape, not the complete LLVM interface or ABI.
