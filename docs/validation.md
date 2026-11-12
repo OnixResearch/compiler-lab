@@ -622,6 +622,8 @@ The pinned flow declares no uncertainty, so the report states that limit instead
 Physical observations, device latency, and cross-device ranking stay outside this profile.
 
 The Pareto frontier keeps every point that no other admitted point dominates on both metrics.
+Both `frontier` and `dominated` use zero-based positions in `records`.
+Refused records retain their positions but do not enter either set.
 Dominated records stay inspectable in `records` and `search_accounting`.
 A baseline with no admitted record refuses the whole comparison.
 

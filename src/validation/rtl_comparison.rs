@@ -523,12 +523,8 @@ pub fn run(options: Options) -> Result<bool> {
     }
     let mut frontier = Vec::new();
     let mut dominated = Vec::new();
-    for (position, item) in admitted.iter().enumerate() {
-        if admitted
-            .iter()
-            .enumerate()
-            .any(|(other, rival)| other != position && dominates(rival, item))
-        {
+    for (position, item) in records.iter().enumerate().filter(|(_, item)| item.admitted) {
+        if admitted.iter().any(|rival| dominates(rival, item)) {
             dominated.push(position);
         } else {
             frontier.push(position);

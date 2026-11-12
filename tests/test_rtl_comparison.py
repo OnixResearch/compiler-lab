@@ -73,6 +73,64 @@ class RtlComparisonTests(unittest.TestCase):
             self.assertEqual(len(report["unsupported"]), 3)
             self.assertEqual(report["search_accounting"]["admitted"], 2)
 
+    def test_pareto_positions_keep_original_records_after_refusals(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            result = self.synthesize(baseline, "candidate-barrel.v")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            candidate = root / "candidate"
+            result = self.synthesize(candidate, "candidate-direct.v")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            slower = root / "slower"
+            shutil.copytree(baseline, slower)
+            refused = root / "refused"
+            shutil.copytree(candidate, refused)
+            document = self.report(refused)
+            next(
+                item
+                for item in document["measurements"]
+                if item["metric"] == "generic-cells"
+            )["stage"] = ""
+            (refused / "report.json").write_text(json.dumps(document))
+            for position in range(3):
+                with self.subTest(refused_position=position):
+                    candidates = [candidate, slower]
+                    candidates.insert(position, refused)
+                    out = root / f"comparison-{position}"
+                    result = self.compare(out, baseline, candidates)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    report = self.report(out)
+                    self.assertEqual(
+                        report["frontier"], [1 + candidates.index(candidate)]
+                    )
+                    self.assertEqual(
+                        report["dominated"], [0, 1 + candidates.index(slower)]
+                    )
+                    for index in report["frontier"] + report["dominated"]:
+                        self.assertTrue(report["records"][index]["admitted"])
+
+            with self.subTest(refused_role="baseline"):
+                mixed = root / "mixed-baseline"
+                result = self.synthesize(
+                    mixed, "candidate-barrel.v", "candidate-direct.v"
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                document = self.report(mixed)
+                next(
+                    item
+                    for item in document["measurements"]
+                    if item["candidate"] == 0 and item["metric"] == "generic-cells"
+                )["stage"] = ""
+                (mixed / "report.json").write_text(json.dumps(document))
+                out = root / "comparison-baseline"
+                result = self.compare(out, mixed, [baseline])
+                self.assertEqual(result.returncode, 0, result.stderr)
+                report = self.report(out)
+                self.assertFalse(report["records"][0]["admitted"])
+                self.assertEqual(report["frontier"], [1])
+                self.assertEqual(report["dominated"], [2])
+
     def test_missing_or_other_measurement_stages_never_rank(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

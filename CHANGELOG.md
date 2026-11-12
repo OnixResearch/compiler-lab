@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve original record positions in RTL comparison frontiers and dominated sets.
+
 - Reject RTL comparison records with an empty or different measurement stage.
 
 - Reject RTL comparison records when their measurement and retained netlist counts disagree.
