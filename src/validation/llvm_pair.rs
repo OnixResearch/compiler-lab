@@ -26,7 +26,7 @@ const LOOP_TOKENS: [&str; 6] = ["br", "switch", "phi", "indirectbr", "invoke", "
 const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
 const VALUE_ATTRIBUTES: [&str; 3] = ["noundef", "signext", "zeroext"];
 const SYMBOLIC_VALUES: [&str; 2] = ["poison", "undef"];
-const MEMORY_TOKENS: [&str; 14] = [
+const MEMORY_TOKENS: [&str; 18] = [
     "load",
     "store",
     "alloca",
@@ -41,6 +41,10 @@ const MEMORY_TOKENS: [&str; 14] = [
     "scatter",
     "expandload",
     "compressstore",
+    "va_arg",
+    "va_start",
+    "va_copy",
+    "va_end",
 ];
 const UNPROVED_DETAIL: &str =
     "The pair admission holds, but this host has no independent LLVM pair checker.";
@@ -1588,6 +1592,98 @@ mod tests {
     }
 
     #[test]
+    fn variadic_memory_operations_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let values = ["i64 4"; 16].join(", ");
+        for (name, canonical, arguments, parameters) in [
+            ("va_arg", None, "", ""),
+            ("va_start", Some("llvm.va_start.p0"), "ptr", "ptr @cursor"),
+            (
+                "va_copy",
+                Some("llvm.va_copy.p0.p0"),
+                "ptr, ptr",
+                "ptr @copy, ptr @cursor",
+            ),
+            ("va_end", Some("llvm.va_end.p0"), "ptr", "ptr @cursor"),
+        ] {
+            let spellings = if let Some(canonical) = canonical {
+                vec![
+                    ("plain", canonical.to_owned()),
+                    ("quoted", format!("\"{canonical}\"")),
+                    (
+                        "escaped",
+                        format!("\"{}\"", canonical.replacen('.', r"\2e", 1)),
+                    ),
+                ]
+            } else {
+                vec![("instruction", String::new())]
+            };
+            for (spelling_name, spelling) in spellings {
+                let (declaration, body) = if canonical.is_some() {
+                    (
+                        format!("declare void @{spelling}({arguments})\n"),
+                        format!("call void @{spelling}({parameters})\n  ret i64 0"),
+                    )
+                } else {
+                    (
+                        String::new(),
+                        "%value = va_arg ptr @cursor, i64\n  ret i64 %value".to_owned(),
+                    )
+                };
+                let memory = format!(
+                    "{preamble}@data = private constant [16 x i64] [{values}], align 8\n@cursor = internal global ptr @data, align 8\n@copy = internal global ptr null, align 8\n{declaration}define i64 @scale_add(i64 %a, i64 %b) {{\n  {body}\n}}\n"
+                );
+                let mut request = request();
+                request.permitted_externals = vec!["cursor".to_owned(), "copy".to_owned()];
+                if let Some(canonical) = canonical {
+                    request.permitted_externals.push(canonical.to_owned());
+                }
+                for side in ["source", "target"] {
+                    let case_root = directory
+                        .path()
+                        .join(format!("{name}-{spelling_name}-{side}"));
+                    fs::create_dir(&case_root).unwrap();
+                    for role in ["source", "target"] {
+                        fs::write(
+                            case_root.join(format!("{role}.ll")),
+                            if role == side { &memory } else { &template },
+                        )
+                        .unwrap();
+                    }
+                    let request_path = case_root.join("request.json");
+                    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                    let out = case_root.join("out");
+                    assert!(
+                        !run(Options {
+                            common: CommonOptions {
+                                out: out.clone(),
+                                toolchain: crate::PINNED_RUST.to_owned(),
+                                timeout_ms: 30_000,
+                                max_storage_mib: 64,
+                                min_free_mib: 0,
+                                check_lifecycle: false,
+                            },
+                            request: Some(request_path),
+                            replay: None,
+                        })
+                        .unwrap()
+                    );
+                    let report: Value =
+                        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                            .unwrap();
+                    assert_eq!(
+                        report["outcome"], "unsupported",
+                        "{name}-{spelling_name}-{side}: {report}"
+                    );
+                    assert!(report.get("replay").is_none());
+                }
+            }
+        }
+    }
+
+    #[test]
     fn atomic_memory_operations_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -2209,6 +2305,22 @@ mod tests {
             )
         };
         for (name, source, allowed) in [
+            (
+                "variadic-names-and-comments",
+                template.replace("%sum", "%va_arg").replacen(
+                    "{\n",
+                    "{\nva_copy:\n; va_arg @llvm.va_start.p0 @llvm.va_copy.p0.p0 @llvm.va_end.p0\n",
+                    1,
+                ),
+                Vec::new(),
+            ),
+            (
+                "unused-variadic-declarations",
+                format!(
+                    "{template}\ndeclare void @llvm.va_start.p0(ptr)\ndeclare void @llvm.va_copy.p0.p0(ptr, ptr)\ndeclare void @llvm.va_end.p0(ptr)\n"
+                ),
+                Vec::new(),
+            ),
             (
                 "vp-integer-add",
                 format!(

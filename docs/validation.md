@@ -1096,6 +1096,11 @@ The [LLVM Language Reference](https://llvm.org/docs/LangRef.html#masked-vector-l
 The memory-free profile rejects `atomicrmw`, `cmpxchg`, and `fence` before driver creation.
 This rule also applies when `permitted_externals` lists the referenced global.
 
+The profile rejects the `va_arg` instruction and the LLVM `va_start`, `va_copy`, and `va_end` intrinsics before driver creation.
+Variadic argument state is outside the memory-free profile.
+Plain, quoted, and escaped intrinsic names follow the same rule.
+Unused declarations, local names, labels, and comments do not add variadic state operations.
+
 The declaration lexer retains function bounds, including inline functions and aggregate prefix data.
 The body checks stop before later declarations.
 An unused intrinsic declaration does not add a body memory operation.

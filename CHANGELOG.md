@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM variadic argument state operations before pair replay, including quoted and escaped intrinsic names.
+
 - Reject masked, vector-predicated, and strided LLVM memory intrinsics before pair replay, including quoted and escaped names.
 
 - Read LLVM definition headers with lexical tokens across tabs, line breaks, and comments.
