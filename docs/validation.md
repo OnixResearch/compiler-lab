@@ -533,9 +533,15 @@ The report keeps simulation and equivalence observations separate.
 
 Repeat `--candidate` for independent implementations.
 Use `--reference-include` and `--candidate-include` for source files that the top module reads.
-The request binds the roles, names, and SHA-256 digests of every source file, the module, the contract, and shared parameters.
+The request binds the roles, names, and file digests of every source file, the module, the contract, and shared parameters.
 Supply `--expect-binding-sha256` to refuse a changed closure, a substituted reference, or a changed parameter set.
 Supply `--replay <RETAINED>` to rerun the retained source copies and their binding.
+
+The RTL replay lanes resolve retained requests and source files under the canonical bundle root.
+Only normal relative path components are valid.
+A symbolic link may name another file inside the bundle, but not an external file.
+These path checks do not provide an OS sandbox or prevent concurrent file changes.
+
 Use `--yosys`, `--iverilog`, and `--vvp` to name each engine.
 A missing engine produces `unavailable`.
 
@@ -584,6 +590,9 @@ Replay reruns the whole flow from the retained closure.
 Replay records whether each fresh netlist digest matches the retained digest.
 A mismatch is a report field, not a stale report.
 
+Optional `synthesis.json` metadata contributes digest comparisons only when its file resolves inside the bundle.
+Otherwise, replay runs fresh checks without old digest comparisons.
+
 A pass is a generic-netlist claim with an explicit trust boundary.
 It is not a silicon or FPGA-bitstream proof.
 It is not a timing, area, or power claim.
@@ -601,6 +610,9 @@ It consumes retained `rtl-synthesis` bundles and runs no synthesis of its own.
 Each bundle needs a passing outcome, a retained request binding, retained sources, retained netlists, a frozen contract record, and both generic counts at one stage.
 A changed netlist, request, or contract record fails the bundle before ranking.
 The separate `request.json` must equal the request inside the report, so the two records cannot drift apart.
+
+The comparison checks `report.json`, `request.json`, `contract.json`, source files, and netlists under the same bundle path rules.
+An external link or an invalid inventory path refuses the bundle before ranking.
 
 Each implementation can contain several source files.
 The consumer reads the distinct `candidate_index` values from the retained request in numeric order.

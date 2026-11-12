@@ -1,14 +1,14 @@
-//! Shared source-closure helpers for the external RTL lanes.
+//! Shared retained-file helpers for the external RTL lanes.
 //!
-//! Each lane copies the supplied closure into its own run directory and
-//! records one digest per file. A retained replay checks those digests.
+//! Each lane copies the supplied source closure into its run directory.
+//! Replay and comparison check retained paths and file digests.
 
 use super::{Session, hash_file};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct BundleFile {
@@ -83,17 +83,69 @@ pub(super) fn retained_files(
     Ok(files)
 }
 
-/// Reject a retained source file whose bytes differ from its digest.
-pub(super) fn verify_retained(root: &Path, files: &[BundleFile]) -> Result<()> {
-    for file in files {
-        let path = root.join("source").join(&file.role).join(&file.name);
+/// A canonical bundle root for retained-file reads.
+pub(super) struct BundleRoot {
+    root: PathBuf,
+}
+
+impl BundleRoot {
+    pub(super) fn new(root: &Path) -> Result<Self> {
+        let root = root
+            .canonicalize()
+            .with_context(|| format!("Resolve the retained bundle {}", root.display()))?;
+        Ok(Self { root })
+    }
+
+    pub(super) fn file(&self, relative: impl AsRef<Path>) -> Result<PathBuf> {
+        let relative = relative.as_ref();
         ensure!(
-            hash_file(&path)? == file.sha256,
-            "The retained source {} differs from its recorded digest",
+            !relative.as_os_str().is_empty()
+                && relative
+                    .components()
+                    .all(|part| matches!(part, Component::Normal(_))),
+            "The retained path {} is not a normal relative file path.",
+            relative.display()
+        );
+        let path = self.root.join(relative);
+        let resolved = path
+            .canonicalize()
+            .with_context(|| format!("Resolve the retained file {}", path.display()))?;
+        ensure!(
+            resolved.starts_with(&self.root),
+            "The retained file {} resolves outside its bundle {}.",
+            path.display(),
+            self.root.display()
+        );
+        ensure!(
+            resolved.is_file(),
+            "The retained path {} is not a file.",
             path.display()
         );
+        Ok(resolved)
     }
-    Ok(())
+
+    pub(super) fn verify_file(&self, relative: impl AsRef<Path>, expected: &str) -> Result<()> {
+        let path = self.file(relative)?;
+        ensure!(
+            hash_file(&path)? == expected,
+            "The retained file {} differs from its recorded digest",
+            path.display()
+        );
+        Ok(())
+    }
+
+    pub(super) fn verify_sources<'a>(
+        &self,
+        files: impl IntoIterator<Item = &'a BundleFile>,
+    ) -> Result<()> {
+        for file in files {
+            self.verify_file(
+                Path::new("source").join(&file.role).join(&file.name),
+                &file.sha256,
+            )?;
+        }
+        Ok(())
+    }
 }
 
 /// Digest one declared binding object as canonical JSON.
@@ -101,4 +153,32 @@ pub(super) fn binding(value: &impl Serialize) -> Result<String> {
     let mut digest = Sha256::new();
     digest.update(serde_json::to_vec(value)?);
     Ok(format!("{:x}", digest.finalize()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inventory_paths_cannot_name_parent_or_absolute_files() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("bundle");
+        fs::create_dir(&root).unwrap();
+        fs::create_dir(root.join("nested")).unwrap();
+        fs::write(root.join("inside.v"), "module inside; endmodule\n").unwrap();
+        fs::write(
+            directory.path().join("outside.v"),
+            "module outside; endmodule\n",
+        )
+        .unwrap();
+        let bundle = BundleRoot::new(&root).unwrap();
+        for path in [
+            PathBuf::new(),
+            PathBuf::from("../outside.v"),
+            PathBuf::from("nested/../inside.v"),
+            root.join("inside.v"),
+        ] {
+            assert!(bundle.file(&path).is_err(), "{}", path.display());
+        }
+    }
 }

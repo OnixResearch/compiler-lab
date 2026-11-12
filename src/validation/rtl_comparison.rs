@@ -5,8 +5,8 @@
 //! direction of improvement. A changed key prevents a percentage claim.
 //! Physical observations stay absent because this profile observes none.
 
-use super::rtl_source::{BundleFile, binding, verify_retained};
-use super::{CommonOptions, Outcome, hash_file};
+use super::rtl_source::{BundleFile, BundleRoot, binding};
+use super::{CommonOptions, Outcome};
 use anyhow::{Context, Result, ensure};
 use clap::Args;
 use serde::{Deserialize, Serialize};
@@ -173,7 +173,8 @@ fn read_bundle(bundle: &Path) -> Result<Retained> {
         "The synthesis bundle {} is not a directory",
         bundle.display()
     );
-    let report_path = bundle.join("report.json");
+    let root = BundleRoot::new(bundle)?;
+    let report_path = root.file("report.json")?;
     let bytes = fs::read(&report_path)
         .with_context(|| format!("Read the synthesis bundle report {}", report_path.display()))?;
     let mut retained: Retained = serde_json::from_slice(&bytes)
@@ -204,38 +205,33 @@ fn read_bundle(bundle: &Path) -> Result<Retained> {
             }))?,
         "The retained request differs from its binding"
     );
-    let separate: Value = serde_json::from_slice(&fs::read(bundle.join("request.json"))?)
-        .with_context(|| format!("Decode {}", bundle.join("request.json").display()))?;
+    let request_path = root.file("request.json")?;
+    let separate: Value = serde_json::from_slice(&fs::read(&request_path)?)
+        .with_context(|| format!("Decode {}", request_path.display()))?;
     ensure!(
         separate == serde_json::to_value(&retained.request)?,
         "The separate request record differs from the report request"
     );
-    verify_retained(
-        bundle,
-        &retained
+    root.verify_sources(
+        retained
             .request
             .reference
             .iter()
-            .chain(&retained.request.candidate)
-            .cloned()
-            .collect::<Vec<_>>(),
+            .chain(&retained.request.candidate),
     )?;
     for netlist in &retained.netlists {
-        let path = bundle
-            .join(format!("candidate{}", netlist.candidate))
-            .join(&netlist.file);
-        ensure!(
-            path.is_file() && hash_file(&path)? == netlist.sha256,
-            "The retained netlist {} differs from its recorded digest",
-            path.display()
-        );
+        root.verify_file(
+            Path::new(&format!("candidate{}", netlist.candidate)).join(&netlist.file),
+            &netlist.sha256,
+        )?;
     }
     ensure!(
         !retained.trust_boundary.is_empty(),
         "The synthesis bundle declares no trust boundary"
     );
-    let frozen: Value = serde_json::from_slice(&fs::read(bundle.join("contract.json"))?)
-        .with_context(|| format!("Decode {}", bundle.join("contract.json").display()))?;
+    let contract_path = root.file("contract.json")?;
+    let frozen: Value = serde_json::from_slice(&fs::read(&contract_path)?)
+        .with_context(|| format!("Decode {}", contract_path.display()))?;
     ensure!(
         frozen == retained.contract,
         "The retained contract record differs from its frozen contract"

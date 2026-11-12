@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject external retained-file links before RTL comparison, and limit replay to files inside its bundle.
+
 - Reject unsafe LLVM division and remainder divisors before native pair replay.
 
 - Reject RTL comparison records without complete passing observations for their own implementation.

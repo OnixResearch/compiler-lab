@@ -11,7 +11,7 @@ use super::rtl_equivalence::{
     repeated_parameter, same_closure, signed_scale, testbench,
 };
 use super::rtl_source::{
-    BundleFile, binding as digest_binding, retained_files, source_copy, verify_retained,
+    BundleFile, BundleRoot, binding as digest_binding, retained_files, source_copy,
 };
 use super::{CommonOptions, Outcome, Session, find_tool, hash_file};
 use crate::process::{ProcessOutput, ProcessStatus};
@@ -209,22 +209,15 @@ fn binding(request: &Request) -> Result<String> {
     }))
 }
 
-fn request_for(replay: &Path) -> Result<Request> {
-    let request: Request = serde_json::from_slice(&fs::read(replay.join("request.json"))?)
-        .with_context(|| format!("Decode {}", replay.join("request.json").display()))?;
+fn request_for(root: &BundleRoot) -> Result<Request> {
+    let request_path = root.file("request.json")?;
+    let request: Request = serde_json::from_slice(&fs::read(&request_path)?)
+        .with_context(|| format!("Decode {}", request_path.display()))?;
     ensure!(
         binding(&request)? == request.binding_sha256,
         "The retained source closure differs from its binding"
     );
-    verify_retained(
-        replay,
-        &request
-            .reference
-            .iter()
-            .chain(&request.candidate)
-            .cloned()
-            .collect::<Vec<_>>(),
-    )?;
+    root.verify_sources(request.reference.iter().chain(&request.candidate))?;
     Ok(request)
 }
 
@@ -514,8 +507,10 @@ pub fn run(mut options: Options) -> Result<bool> {
     }
     let mut session = options.common.session()?;
     let replay_of = options.replay.clone();
-    let (request, reference, candidate_files) = if let Some(root) = &options.replay {
-        let request = request_for(root)?;
+    let retained_root = options.replay.as_deref().map(BundleRoot::new).transpose()?;
+    let retained_inputs = options.replay.as_ref().zip(retained_root.as_ref());
+    let (request, reference, candidate_files) = if let Some((root, bundle)) = retained_inputs {
+        let request = request_for(bundle)?;
         ensure!(
             request.contract == options.contract && request.module == options.module,
             "The replay request differs from the current contract"
@@ -774,9 +769,10 @@ pub fn run(mut options: Options) -> Result<bool> {
         report.outcome = Outcome::Unverified;
     }
     session.write("synthesis.json", &report)?;
-    if let Some(root) = &options.replay {
+    if let Some(root) = &retained_root {
         let mut variation = Vec::new();
-        if let Ok(bytes) = fs::read(root.join("synthesis.json"))
+        if let Ok(path) = root.file("synthesis.json")
+            && let Ok(bytes) = fs::read(path)
             && let Ok(retained) = serde_json::from_slice::<Value>(&bytes)
             && let Some(files) = retained.get("netlists").and_then(Value::as_array)
         {

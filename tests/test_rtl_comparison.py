@@ -1,6 +1,7 @@
 """Check synthesis comparisons keep one comparability key and every attempt."""
 
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -560,6 +561,93 @@ class RtlComparisonTests(unittest.TestCase):
             result = self.compare(root / "run", baseline, [baseline])
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("frozen contract", result.stderr)
+
+    @unittest.skipUnless(os.name == "posix", "This check needs POSIX symbolic links.")
+    def test_external_retained_files_cannot_enter_the_ranking(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            self.assertEqual(
+                self.synthesize(baseline, "candidate-barrel.v").returncode, 0
+            )
+            self.assertEqual(
+                self.synthesize(candidate, "candidate-direct.v").returncode, 0
+            )
+            for role in ("baseline", "candidate"):
+                for kind in (
+                    "reference", "candidate", "netlist",
+                    "report.json", "request.json", "contract.json",
+                ):
+                    with self.subTest(role=role, kind=kind):
+                        changed = root / f"{role}-{kind}"
+                        shutil.copytree(baseline if role == "baseline" else candidate, changed)
+                        document = self.report(changed)
+                        if kind == "netlist":
+                            entry = document["netlists"][0]
+                            path = changed / f"candidate{entry['candidate']}" / entry["file"]
+                        elif kind.endswith(".json"):
+                            path = changed / kind
+                        else:
+                            entry = document["request"][kind][0]
+                            path = changed / "source" / entry["role"] / entry["name"]
+                        external = root / f"{changed.name}-external.v"
+                        external.write_bytes(path.read_bytes())
+                        path.unlink()
+                        path.symlink_to(external)
+                        out = root / f"run-{role}-{kind}"
+                        result = self.compare(
+                            out,
+                            changed if role == "baseline" else baseline,
+                            [changed if role == "candidate" else candidate],
+                        )
+                        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                        self.assertFalse((out / "report.json").exists())
+
+    @unittest.skipUnless(os.name == "posix", "This check needs POSIX symbolic links.")
+    def test_internal_retained_file_links_preserve_the_ranked_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            self.assertEqual(
+                self.synthesize(baseline, "candidate-barrel.v").returncode, 0
+            )
+            self.assertEqual(
+                self.synthesize(candidate, "candidate-direct.v").returncode, 0
+            )
+            control_out = root / "control"
+            control_result = self.compare(control_out, baseline, [candidate])
+            self.assertEqual(control_result.returncode, 0, control_result.stderr)
+            control = self.report(control_out)
+            for bundle in (baseline, candidate):
+                document = self.report(bundle)
+                paths = [
+                    bundle / "source" / item["role"] / item["name"]
+                    for item in document["request"]["reference"] + document["request"]["candidate"]
+                ]
+                paths += [
+                    bundle / f"candidate{item['candidate']}" / item["file"]
+                    for item in document["netlists"]
+                ]
+                paths += [
+                    bundle / name
+                    for name in ("report.json", "request.json", "contract.json")
+                ]
+                copies = bundle / "copies"
+                copies.mkdir()
+                for index, path in enumerate(paths):
+                    copy = copies / f"{index}.v"
+                    copy.write_bytes(path.read_bytes())
+                    path.unlink()
+                    path.symlink_to(Path(os.path.relpath(copy, path.parent)))
+            out = root / "run"
+            result = self.compare(out, baseline, [candidate])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = self.report(out)
+            self.assertEqual(report["ranked"], control["ranked"])
+            self.assertEqual(report["frontier"], control["frontier"])
+            self.assertEqual(report["dominated"], control["dominated"])
 
     def test_a_tampered_netlist_or_request_is_refused(self):
         with tempfile.TemporaryDirectory() as directory:

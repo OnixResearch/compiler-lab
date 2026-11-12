@@ -5,7 +5,7 @@
 //! This command does not inherit the lab's Lean or HOL kernel classification.
 
 use super::rtl_source::{
-    BundleFile, binding as digest_binding, retained_files, source_copy, verify_retained,
+    BundleFile, BundleRoot, binding as digest_binding, retained_files, source_copy,
 };
 use super::{CommonOptions, Outcome, Session, find_tool, hash_file};
 use anyhow::{Context, Result, ensure};
@@ -150,22 +150,16 @@ fn binding(request: &Request) -> Result<String> {
 }
 
 fn request_for(replay: &Path) -> Result<Request> {
-    let request: Request = serde_json::from_slice(&fs::read(replay.join("request.json"))?)
-        .with_context(|| format!("Decode {}", replay.join("request.json").display()))?;
+    let root = BundleRoot::new(replay)?;
+    let request_path = root.file("request.json")?;
+    let request: Request = serde_json::from_slice(&fs::read(&request_path)?)
+        .with_context(|| format!("Decode {}", request_path.display()))?;
     let actual = binding(&request)?;
     ensure!(
         actual == request.binding_sha256,
         "The retained source closure differs from its binding"
     );
-    verify_retained(
-        replay,
-        &request
-            .reference
-            .iter()
-            .chain(&request.candidate)
-            .cloned()
-            .collect::<Vec<_>>(),
-    )?;
+    root.verify_sources(request.reference.iter().chain(&request.candidate))?;
     Ok(request)
 }
 
