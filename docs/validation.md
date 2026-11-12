@@ -1018,6 +1018,9 @@ An older binding without part digests reports that the binding differs from its 
 The calling convention starts with the single value `ccc`.
 An attribute outside `nounwind`, `noundef`, `signext`, and `zeroext` reports `unsupported`.
 A module definition that names another convention reports `unsupported`.
+The actual argument types and result type must match the request.
+A different argument count, a variadic entry, or a different result type reports `unsupported` before native replay.
+The signature reader checks the supported scalar shape, not the complete LLVM interface or ABI.
 
 A request may declare one `control` by name.
 The caller supplies both modules, so the control is a declared pair and not an injected mutation.

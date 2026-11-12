@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM pair modules whose argument or result types differ from the request.
+
 - Call each declared LLVM entry through a separate retained replay driver.
 
 - Reject missing, extra, malformed, and out-of-range LLVM pair replay output before any comparison.

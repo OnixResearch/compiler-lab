@@ -622,16 +622,33 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
         .lines()
         .find(|line| line.trim_start().starts_with("define "))
         .unwrap_or_default()
-        .trim()
-        .to_owned();
-    let Some((signature, name)) = split_signature(&line) else {
+        .trim();
+    let Some(signature) = split_signature(line) else {
         reasons.push(format!("The {side} definition has no readable signature"));
         return reasons;
     };
-    if name != module.entry {
+    if signature.entry != module.entry {
         reasons.push(format!(
-            "The {side} entry names {name} rather than {}",
-            module.entry
+            "The {side} entry names {} rather than {}",
+            signature.entry, module.entry
+        ));
+    }
+    if !signature
+        .arguments
+        .iter()
+        .copied()
+        .eq(request.arguments.iter().map(String::as_str))
+    {
+        reasons.push(format!(
+            "The {side} argument types ({}) differ from the request ({})",
+            signature.arguments.join(", "),
+            request.arguments.join(", ")
+        ));
+    }
+    if signature.result != request.result {
+        reasons.push(format!(
+            "The {side} result type {} differs from the requested {}",
+            signature.result, request.result
         ));
     }
     let first = line.trim_start_matches("define ").split_whitespace().next();
@@ -640,7 +657,12 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
     {
         reasons.push(format!("The {side} definition names the convention {word}"));
     }
-    if signature.contains("ptr") && !request.attributes.is_empty() {
+    if signature
+        .arguments
+        .iter()
+        .any(|argument| argument.contains("ptr"))
+        && !request.attributes.is_empty()
+    {
         reasons.push(format!("The {side} signature reads an attribute set"));
     }
     for argument in &request.arguments {
@@ -699,18 +721,31 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
     reasons
 }
 
-fn split_signature(line: &str) -> Option<(String, String)> {
+struct ModuleSignature<'a> {
+    entry: &'a str,
+    arguments: Vec<&'a str>,
+    result: &'a str,
+}
+
+fn split_signature(line: &str) -> Option<ModuleSignature<'_>> {
     let open = line.find('(')?;
     let close = line.rfind(')')?;
-    let head = line.get(..open)?;
-    let name = head.rsplit('@').next()?.trim().to_owned();
+    let (prefix, entry) = line.get(..open)?.rsplit_once('@')?;
+    let result = prefix.split_whitespace().next_back()?;
     let arguments = line.get(open + 1..close)?;
-    let mut types = Vec::new();
-    for argument in arguments.split(',') {
-        let word = argument.split_whitespace().next()?.to_owned();
-        types.push(word);
-    }
-    Some((types.join(","), name))
+    let arguments = if arguments.trim().is_empty() {
+        Vec::new()
+    } else {
+        arguments
+            .split(',')
+            .map(|argument| argument.split_whitespace().next())
+            .collect::<Option<Vec<_>>>()?
+    };
+    Some(ModuleSignature {
+        entry: entry.trim(),
+        arguments,
+        result,
+    })
 }
 
 fn target_triple(text: &str) -> Option<String> {
@@ -888,6 +923,68 @@ mod tests {
 
     fn module(name: &str) -> String {
         fs::read_to_string(fixture(name)).unwrap()
+    }
+
+    #[test]
+    fn scalar_signature_types_do_not_depend_on_parameter_names_or_attributes() {
+        for line in [
+            "define i64 @scale_add(i64 %a, i64 %b) {",
+            "define i64 @scale_add(i64, i64) {",
+            "define noundef i64 @scale_add(i64 noundef %a, i64 %b) nounwind {",
+        ] {
+            let signature = split_signature(line).unwrap();
+            assert_eq!(signature.entry, "scale_add");
+            assert_eq!(signature.arguments, ["i64", "i64"]);
+            assert_eq!(signature.result, "i64");
+        }
+    }
+
+    #[test]
+    fn mismatched_scalar_signatures_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (name, arguments, result, target_only) in [
+            ("i32-arguments", "i32 %a, i32 %b", "i32", false),
+            ("i32-result", "i64 %a, i64 %b", "i32", false),
+            ("one-argument", "i64 %a", "i64", false),
+            ("variadic", "i64 %a, i64 %b, ...", "i64", false),
+            ("target-only", "i32 %a, i32 %b", "i32", true),
+        ] {
+            let case_root = directory.path().join(name);
+            fs::create_dir(&case_root).unwrap();
+            let mismatch = format!(
+                "{preamble}define {result} @scale_add({arguments}) {{\n  ret {result} 0\n}}\n"
+            );
+            fs::write(
+                case_root.join("source.ll"),
+                if target_only { &template } else { &mismatch },
+            )
+            .unwrap();
+            fs::write(case_root.join("target.ll"), &mismatch).unwrap();
+            let request_path = case_root.join("request.json");
+            fs::write(&request_path, serde_json::to_vec(&request()).unwrap()).unwrap();
+            let out = case_root.join("out");
+            assert!(
+                !run(Options {
+                    common: CommonOptions {
+                        out: out.clone(),
+                        toolchain: crate::PINNED_RUST.to_owned(),
+                        timeout_ms: 30_000,
+                        max_storage_mib: 64,
+                        min_free_mib: 0,
+                        check_lifecycle: false,
+                    },
+                    request: Some(request_path),
+                    replay: None,
+                })
+                .unwrap()
+            );
+            let report: Value =
+                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+            assert!(report.get("replay").is_none());
+        }
     }
 
     #[test]
