@@ -1029,6 +1029,10 @@ The signature reader checks the supported scalar shape, not the complete LLVM in
 
 The body checks include instructions after `{` on the definition line.
 The same refusal rules apply to source modules, target modules, and retained replay.
+The token checks match opcode words, not substrings in names or labels.
+Tabs, line breaks, and type punctuation do not hide a restricted opcode.
+An opcode can directly follow a label or precede a named type.
+The word check is not a complete LLVM parser.
 
 A request may declare one `control` by name.
 The caller supplies both modules, so the control is a declared pair and not an injected mutation.

@@ -21,23 +21,16 @@ const KIND: &str = "compiler-lab-llvm-pair-request";
 const PROFILE: &str = "llvm-pair-v1";
 const BITCODE_MAGIC: [u8; 4] = [0x42, 0x43, 0xc0, 0xde];
 const INTEGER_TYPES: [&str; 6] = ["i1", "i8", "i16", "i32", "i64", "i128"];
-const LOOP_TOKENS: [&str; 6] = [
-    "br ",
-    "switch ",
-    "phi ",
-    "indirectbr ",
-    "invoke ",
-    "callbr ",
-];
+const LOOP_TOKENS: [&str; 6] = ["br", "switch", "phi", "indirectbr", "invoke", "callbr"];
 const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
 const MEMORY_TOKENS: [&str; 7] = [
-    "load ",
-    "store ",
-    "alloca ",
-    "getelementptr ",
-    "memset ",
-    "memcpy ",
-    "memmove ",
+    "load",
+    "store",
+    "alloca",
+    "getelementptr",
+    "memset",
+    "memcpy",
+    "memmove",
 ];
 const UNPROVED_DETAIL: &str =
     "The pair admission holds, but this host has no independent LLVM pair checker.";
@@ -683,20 +676,37 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
         ));
     }
     let body = function_body(&text);
-    for token in LOOP_TOKENS {
-        if body.contains(token) {
-            reasons.push(format!(
-                "The {side} body holds the loop token {}",
-                token.trim()
-            ));
+    let mut found_loops = [false; LOOP_TOKENS.len()];
+    let mut found_memory = [false; MEMORY_TOKENS.len()];
+    let separator = |character: char| {
+        !character.is_ascii_alphanumeric() && !matches!(character, '_' | '.' | '$' | '-' | '"')
+    };
+    let mut named = false;
+    for part in body.split_inclusive(separator) {
+        let suffix = part.chars().next_back();
+        let identifier = named || suffix == Some(':');
+        named = matches!(suffix, Some('%' | '@' | '!'));
+        if identifier {
+            continue;
+        }
+        let word = part.trim_end_matches(separator);
+        if word.is_empty() {
+            continue;
+        }
+        if let Some(index) = LOOP_TOKENS.iter().position(|token| *token == word) {
+            found_loops[index] = true;
+        } else if let Some(index) = MEMORY_TOKENS.iter().position(|token| *token == word) {
+            found_memory[index] = true;
         }
     }
-    for token in MEMORY_TOKENS {
-        if body.contains(token) {
-            reasons.push(format!(
-                "The {side} body holds the memory token {}",
-                token.trim()
-            ));
+    for (token, found) in LOOP_TOKENS.into_iter().zip(found_loops) {
+        if found {
+            reasons.push(format!("The {side} body holds the loop token {token}"));
+        }
+    }
+    for (token, found) in MEMORY_TOKENS.into_iter().zip(found_memory) {
+        if found {
+            reasons.push(format!("The {side} body holds the memory token {token}"));
         }
     }
     for name in called_names(body) {
@@ -1005,7 +1015,7 @@ mod tests {
     }
 
     #[test]
-    fn first_line_instructions_refuse_before_native_replay() {
+    fn token_boundaries_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
         let preamble = template.split_once("define ").unwrap().0;
@@ -1023,12 +1033,30 @@ mod tests {
                 "first-line-external",
                 "%ignored = call i32 @abs(i32 0)\n  ret i64 %a\n}",
             ),
+            (
+                "tab-memory",
+                "%p=alloca\ti64\n  store\ti64 %a, ptr %p\n  %v=load\ti64, ptr %p\n  ret i64 %v\n}",
+            ),
+            (
+                "newline-memory",
+                "%p=alloca\ni64\n  store\ni64 %a, ptr %p\n  %v=load\ni64, ptr %p\n  ret i64 %v\n}",
+            ),
+            (
+                "aggregate-memory",
+                "%p=alloca{i64}\n  store{i64}{i64 7},ptr %p\n  %x=load{i64},ptr %p\n  %v=extractvalue{i64} %x,0\n  ret i64 %v\n}",
+            ),
+            ("tab-branch", "br\tlabel %done\ndone:\n  ret i64 %a\n}"),
+            ("label-memory", "entry:alloca i64\n  ret i64 0\n}"),
+            (
+                "named-type-memory",
+                "%p=alloca%T\n  store%T{i64 7},ptr %p\n  %x=load%T,ptr %p\n  %v=extractvalue%T %x,0\n  ret i64 %v\n}",
+            ),
         ] {
             for (side, target_only) in [("source", false), ("target", true)] {
                 let case_root = directory.path().join(format!("{name}-{side}"));
                 fs::create_dir(&case_root).unwrap();
                 let unsupported = format!(
-                    "{preamble}declare i32 @abs(i32)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{ {body}\n"
+                    "{preamble}%T=type{{i64}}\ndeclare i32 @abs(i32)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{ {body}\n"
                 );
                 fs::write(
                     case_root.join("source.ll"),
@@ -1064,6 +1092,66 @@ mod tests {
                 assert!(report.get("replay").is_none());
             }
         }
+    }
+
+    #[test]
+    fn token_names_preserve_integer_results() {
+        if tools::locate(None, "clang").is_err() {
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let named = format!(
+            "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\nphi:\n  %load = add i64 %a, %b\n  %br = shl i64 %load, 2\n  %store = or i64 %br, 0\n  ret i64 %store\n}}\n"
+        );
+        fs::write(directory.path().join("source.ll"), &named).unwrap();
+        fs::write(directory.path().join("target.ll"), &named).unwrap();
+        let request_path = directory.path().join("request.json");
+        fs::write(&request_path, serde_json::to_vec(&request()).unwrap()).unwrap();
+        let out = directory.path().join("out");
+        assert!(
+            !run(Options {
+                common: CommonOptions {
+                    out: out.clone(),
+                    toolchain: crate::PINNED_RUST.to_owned(),
+                    timeout_ms: 30_000,
+                    max_storage_mib: 64,
+                    min_free_mib: 0,
+                    check_lifecycle: false,
+                },
+                request: Some(request_path),
+                replay: None,
+            })
+            .unwrap()
+        );
+        let report: Value =
+            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+        assert_eq!(report["outcome"], "unverified");
+        assert_eq!(report["replay"]["outcome"], "agreement");
+        let observed = report["replay"]["samples"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|sample| {
+                (
+                    [
+                        sample["input"][0].as_u64().unwrap(),
+                        sample["input"][1].as_u64().unwrap(),
+                    ],
+                    sample["source"].as_str().unwrap().parse::<u64>().unwrap(),
+                    sample["target"].as_str().unwrap().parse::<u64>().unwrap(),
+                )
+            })
+            .collect::<Vec<_>>();
+        let expected = boundary_pairs()
+            .into_iter()
+            .map(|input| {
+                let result = input[0].wrapping_add(input[1]).wrapping_mul(4);
+                (input, result, result)
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(observed, expected);
     }
 
     #[test]

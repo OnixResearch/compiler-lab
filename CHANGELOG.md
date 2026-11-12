@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Match LLVM opcode boundaries across whitespace and type punctuation without rejecting local names or labels.
+
 - Check first-line LLVM body instructions before native replay.
 
 - Check the full LLVM definition prefix before native replay, and reject unsupported calling conventions.
