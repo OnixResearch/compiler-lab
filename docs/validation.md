@@ -1015,6 +1015,11 @@ A replayed report names its retained bundle in `replay_of`.
 The refusal names the part that changed: the request, the modules, or both.
 An older binding without part digests reports that the binding differs from its recorded digest.
 
+The definition check compares decoded LLVM entry names with the request.
+`@scale_add`, `@"scale_add"`, and `@"scale_\61dd"` name the same entry.
+A different decoded name reports `unsupported` before replay.
+Malformed escapes or decoded non-UTF-8 entry names also report `unsupported` before replay.
+
 The request calling convention is `ccc`.
 An attribute outside `nounwind`, `noundef`, `signext`, and `zeroext` reports `unsupported`.
 Other module conventions and unknown definition prefix tokens report `unsupported` before native replay.

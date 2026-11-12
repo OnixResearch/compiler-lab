@@ -633,7 +633,7 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
         reasons.push(format!("The {side} definition has no readable signature"));
         return reasons;
     };
-    if signature.entry != module.entry {
+    if signature.entry.as_ref() != module.entry {
         reasons.push(format!(
             "The {side} entry names {} rather than {}",
             signature.entry, module.entry
@@ -765,7 +765,7 @@ fn prefix_reason(side: &str, prefix: &str) -> Option<String> {
 }
 
 struct ModuleSignature<'a> {
-    entry: &'a str,
+    entry: Cow<'a, str>,
     prefix: &'a str,
     arguments: Vec<&'a str>,
     unsupported_parameter_attribute: Option<&'a str>,
@@ -775,7 +775,12 @@ struct ModuleSignature<'a> {
 fn split_signature(line: &str) -> Option<ModuleSignature<'_>> {
     let open = line.find('(')?;
     let close = line.rfind(')')?;
-    let (prefix, entry) = line.get(..open)?.rsplit_once('@')?;
+    let (prefix, _) = line.get(..open)?.rsplit_once('@')?;
+    let mut position = prefix.len();
+    let Some(LlvmToken::Global(spelling)) = next_llvm_token(line, &mut position).ok()? else {
+        return None;
+    };
+    let entry = decoded_llvm_string(spelling).ok()?;
     let result = prefix.split_whitespace().next_back()?;
     let prefix = prefix
         .strip_prefix("define ")?
@@ -813,7 +818,7 @@ fn split_signature(line: &str) -> Option<ModuleSignature<'_>> {
             .collect::<Option<Vec<_>>>()?
     };
     Some(ModuleSignature {
-        entry: entry.trim(),
+        entry,
         prefix,
         arguments,
         unsupported_parameter_attribute,
@@ -1452,6 +1457,54 @@ mod tests {
     }
 
     #[test]
+    fn unmatched_definition_entries_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let request = request();
+        for (name, spelling) in [
+            ("quoted-other", r#""scale_sub""#),
+            ("escaped-other", r#""scale\5Fsub""#),
+            ("malformed-escape", r#""scale_\+1dd""#),
+            ("non-utf8-escape", r#""scale_\FFdd""#),
+        ] {
+            let definition = template.replace("@scale_add(", &format!("@{spelling}("));
+            for side in ["source", "target"] {
+                let case_root = directory.path().join(format!("{name}-{side}"));
+                fs::create_dir(&case_root).unwrap();
+                for role in ["source", "target"] {
+                    fs::write(
+                        case_root.join(format!("{role}.ll")),
+                        if role == side { &definition } else { &template },
+                    )
+                    .unwrap();
+                }
+                let request_path = case_root.join("request.json");
+                fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                let out = case_root.join("out");
+                assert!(
+                    !run(Options {
+                        common: CommonOptions {
+                            out: out.clone(),
+                            toolchain: crate::PINNED_RUST.to_owned(),
+                            timeout_ms: 30_000,
+                            max_storage_mib: 64,
+                            min_free_mib: 0,
+                            check_lifecycle: false,
+                        },
+                        request: Some(request_path),
+                        replay: None,
+                    })
+                    .unwrap()
+                );
+                let report: Value =
+                    serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+                assert_eq!(report["outcome"], "unsupported", "{name}-{side}: {report}");
+                assert!(report.get("replay").is_none());
+            }
+        }
+    }
+
+    #[test]
     fn mismatched_scalar_signatures_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -1981,6 +2034,21 @@ mod tests {
             )
         };
         for (name, source, allowed) in [
+            (
+                "quoted-definition-entry",
+                template.replace("@scale_add(", r#"@"scale_add"("#),
+                Vec::new(),
+            ),
+            (
+                "escaped-definition-entry",
+                template.replace("@scale_add(", r#"@"scale_\61dd"("#),
+                Vec::new(),
+            ),
+            (
+                "escaped-uppercase-definition-entry",
+                template.replace("@scale_add(", r#"@"scale\5Fadd"("#),
+                Vec::new(),
+            ),
             (
                 "escaped-target-triple",
                 template.replace("aarch64", r"aarch\36\34"),

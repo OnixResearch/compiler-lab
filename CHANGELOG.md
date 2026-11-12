@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare decoded LLVM definition entry names with the request before native replay.
+
 - Compare decoded LLVM target declaration strings, without changing retained module bytes.
 
 - Reject atomic memory and fence instructions before LLVM pair replay, without rejecting names, labels, or comments.
