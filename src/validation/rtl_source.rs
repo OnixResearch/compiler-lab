@@ -18,6 +18,14 @@ pub(super) struct BundleFile {
     pub sha256: String,
 }
 
+/// A role name with a space before its candidate number.
+fn role_label(role: &str) -> String {
+    match role.strip_prefix("candidate") {
+        Some(index) if !index.is_empty() => format!("candidate {index}"),
+        _ => role.to_owned(),
+    }
+}
+
 /// Copy one source closure into the run directory.
 pub(super) fn source_copy(
     session: &mut Session,
@@ -30,7 +38,14 @@ pub(super) fn source_copy(
             !path.as_os_str().is_empty(),
             "A {role} source path is empty"
         );
-        let bytes = fs::read(path).with_context(|| format!("Read {}", path.display()))?;
+        ensure!(
+            path.is_file(),
+            "The {} source is not a file at {}",
+            role_label(role),
+            path.display()
+        );
+        let bytes = fs::read(path)
+            .with_context(|| format!("Read the {role} source at {}", path.display()))?;
         let name = format!("{role}-{index:04}.v");
         let relative = format!("source/{role}/{name}");
         fs::create_dir_all(session.root.join("source").join(role))?;
