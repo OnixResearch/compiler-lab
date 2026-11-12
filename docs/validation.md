@@ -1056,6 +1056,10 @@ Comments and quoted data do not supply declarations.
 Repeated target declarations report `unsupported` before replay.
 Tabs, line breaks, and trailing comments do not change the declaration values.
 
+The declaration check decodes hexadecimal LLVM string escapes before comparison.
+It preserves the original module bytes.
+Malformed escapes and decoded strings outside UTF-8 report `unsupported` before replay.
+
 The body checks include instructions after `{` on the definition line.
 The same refusal rules apply to source modules, target modules, and retained replay.
 The token checks ignore comments and quoted data, and match opcode words outside names and labels.

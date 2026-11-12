@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare decoded LLVM target declaration strings, without changing retained module bytes.
+
 - Reject atomic memory and fence instructions before LLVM pair replay, without rejecting names, labels, or comments.
 
 - Reject LLVM memory intrinsics before pair replay, and keep unused declarations outside function body checks.

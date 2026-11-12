@@ -606,7 +606,7 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
         Ok(declarations) => declarations,
         Err(error) => {
             reasons.push(format!(
-                "The {side} module did not pass declaration admission. {error}"
+                "The {side} module did not pass declaration admission. {error:#}"
             ));
             return reasons;
         }
@@ -686,13 +686,13 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             request.result
         ));
     }
-    let triple = declarations.triple;
+    let triple = declarations.triple.as_ref();
     if triple != module.triple {
         reasons.push(format!(
             "The {side} triple {triple} differs from its declaration"
         ));
     }
-    let layout = declarations.data_layout;
+    let layout = declarations.data_layout.as_ref();
     if layout != module.data_layout {
         reasons.push(format!(
             "The {side} data layout differs from its declaration"
@@ -822,8 +822,8 @@ fn split_signature(line: &str) -> Option<ModuleSignature<'_>> {
 }
 
 struct ModuleDeclarations<'a> {
-    triple: &'a str,
-    data_layout: &'a str,
+    triple: Cow<'a, str>,
+    data_layout: Cow<'a, str>,
     definition_count: usize,
     has_assembly: bool,
     body: &'a str,
@@ -888,7 +888,10 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
                 let Some(LlvmToken::Quoted(value)) = next_llvm_token(text, &mut position)? else {
                     anyhow::bail!("The target {setting} declaration has no quoted value");
                 };
-                *slot = Some(value);
+                *slot = Some(
+                    decoded_llvm_string(value)
+                        .with_context(|| format!("The target {setting} string is unreadable"))?,
+                );
             }
             _ => {}
         }
@@ -917,7 +920,7 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
     while let Some(token) = next_llvm_token(body, &mut position)? {
         match token {
             LlvmToken::Global(spelling) => {
-                let name = decoded_external_name(spelling)?;
+                let name = decoded_llvm_string(spelling)?;
                 ensure!(!name.is_empty(), "An external name is empty or unreadable");
                 if let Some(intrinsic) = name.strip_prefix("llvm.")
                     && let Some(operation) = intrinsic.split('.').next()
@@ -1029,7 +1032,7 @@ fn quoted_end(text: &str, start: usize) -> Result<usize> {
         .context("A quoted LLVM name or string has no closing quote")
 }
 
-fn decoded_external_name(spelling: &str) -> Result<Cow<'_, str>> {
+fn decoded_llvm_string(spelling: &str) -> Result<Cow<'_, str>> {
     if !spelling.contains('\\') {
         return Ok(Cow::Borrowed(spelling));
     }
@@ -1042,7 +1045,7 @@ fn decoded_external_name(spelling: &str) -> Result<Cow<'_, str>> {
                 bytes
                     .get(offset)
                     .and_then(|byte| char::from(*byte).to_digit(16))
-                    .context("An external name escape needs two hexadecimal digits")
+                    .context("An LLVM string escape needs two hexadecimal digits")
             };
             decoded.push(((digit(position + 1)? << 4) | digit(position + 2)?) as u8);
             position += 3;
@@ -1052,7 +1055,7 @@ fn decoded_external_name(spelling: &str) -> Result<Cow<'_, str>> {
         }
     }
     Ok(Cow::Owned(
-        String::from_utf8(decoded).context("The decoded external name is not UTF-8")?,
+        String::from_utf8(decoded).context("The decoded LLVM string is not UTF-8")?,
     ))
 }
 
@@ -1875,6 +1878,26 @@ mod tests {
                 template.replace(&layout_line, &format!("{layout_line}\n{other_layout}")),
                 "layout",
             ),
+            (
+                "escaped-wrong-triple",
+                template.replace("aarch64", r"\78\38\36_64"),
+                "triple",
+            ),
+            (
+                "escaped-wrong-layout",
+                template.replace("i64:64", r"i64:\33\32"),
+                "layout",
+            ),
+            (
+                "malformed-triple-escape",
+                template.replace("aarch64", r"aarch\+1"),
+                "triple",
+            ),
+            (
+                "non-utf8-layout-escape",
+                template.replace("e-m:e", r"\FF-m:e"),
+                "layout",
+            ),
         ] {
             for (side, target_only) in [("source", false), ("target", true)] {
                 let case_root = directory.path().join(format!("{name}-{side}"));
@@ -1958,6 +1981,23 @@ mod tests {
             )
         };
         for (name, source, allowed) in [
+            (
+                "escaped-target-triple",
+                template.replace("aarch64", r"aarch\36\34"),
+                Vec::new(),
+            ),
+            (
+                "escaped-target-layout",
+                template.replace("e-m:e", r"\65-m:e"),
+                Vec::new(),
+            ),
+            (
+                "escaped-target-declarations",
+                template
+                    .replace("aarch64", r"aarch\36\34")
+                    .replace("e-m:e", r"\65-m:e"),
+                Vec::new(),
+            ),
             ("local-names", named, Vec::new()),
             ("comment-words", comments, Vec::new()),
             ("quoted-words", quoted, Vec::new()),
@@ -2231,7 +2271,7 @@ mod tests {
     #[test]
     fn external_name_escapes_need_two_hexadecimal_digits() {
         for spelling in ["a\\+1s", "a\\6"] {
-            assert!(decoded_external_name(spelling).is_err(), "{spelling}");
+            assert!(decoded_llvm_string(spelling).is_err(), "{spelling}");
         }
     }
 
