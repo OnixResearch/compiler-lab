@@ -109,6 +109,32 @@ class RtlComparisonTests(unittest.TestCase):
                     )
                     for index in report["frontier"] + report["dominated"]:
                         self.assertTrue(report["records"][index]["admitted"])
+                    for metric, expected in (
+                        (
+                            "generic-cells",
+                            {
+                                0: 378,
+                                1 + candidates.index(candidate): 378,
+                                1 + candidates.index(slower): 378,
+                            },
+                        ),
+                        (
+                            "generic-wires",
+                            {
+                                0: 325,
+                                1 + candidates.index(candidate): 319,
+                                1 + candidates.index(slower): 325,
+                            },
+                        ),
+                    ):
+                        self.assertEqual(
+                            {
+                                row["record"]: row["value"]
+                                for row in report["ranked"]
+                                if row["metric"] == metric
+                            },
+                            expected,
+                        )
 
             with self.subTest(refused_role="baseline"):
                 mixed = root / "mixed-baseline"
@@ -130,6 +156,18 @@ class RtlComparisonTests(unittest.TestCase):
                 self.assertFalse(report["records"][0]["admitted"])
                 self.assertEqual(report["frontier"], [1])
                 self.assertEqual(report["dominated"], [2])
+                for metric, expected in (
+                    ("generic-cells", {1: 378, 2: 378}),
+                    ("generic-wires", {1: 319, 2: 325}),
+                ):
+                    self.assertEqual(
+                        {
+                            row["record"]: row["value"]
+                            for row in report["ranked"]
+                            if row["metric"] == metric
+                        },
+                        expected,
+                    )
 
     def test_missing_or_other_measurement_stages_never_rank(self):
         with tempfile.TemporaryDirectory() as directory:

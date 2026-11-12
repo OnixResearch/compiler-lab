@@ -105,9 +105,10 @@ struct Record {
     reasons: Vec<String>,
 }
 
-/// One ranked metric value with its declared direction and denominator.
+/// One ranked metric value with its record, direction, and denominator.
 #[derive(Debug, Serialize)]
 struct Ranked {
+    record: usize,
     metric: &'static str,
     family: Family,
     unit: &'static str,
@@ -479,8 +480,16 @@ pub fn run(options: Options) -> Result<bool> {
             }));
         }
     }
-    let admitted: Vec<&Record> = records.iter().filter(|item| item.admitted).collect();
-    let Some(denominator) = admitted.iter().find(|item| item.role == "baseline") else {
+    let admitted: Vec<usize> = records
+        .iter()
+        .enumerate()
+        .filter_map(|(position, item)| item.admitted.then_some(position))
+        .collect();
+    let Some(denominator) = admitted
+        .iter()
+        .map(|&position| &records[position])
+        .find(|item| item.role == "baseline")
+    else {
         anyhow::bail!(
             "The evidence policy admitted no baseline record: {}",
             refused_baseline_detail(&records)
@@ -489,13 +498,15 @@ pub fn run(options: Options) -> Result<bool> {
     let mut ranked = Vec::new();
     for metric in ["generic-cells", "generic-wires"] {
         let (unit, family) = ("count", Family::SynthesisEstimate);
-        for item in &admitted {
+        for &record in &admitted {
+            let item = &records[record];
             let value = if metric == "generic-cells" {
                 item.cells
             } else {
                 item.wires
             };
             ranked.push(Ranked {
+                record,
                 metric,
                 family,
                 unit,
@@ -523,8 +534,12 @@ pub fn run(options: Options) -> Result<bool> {
     }
     let mut frontier = Vec::new();
     let mut dominated = Vec::new();
-    for (position, item) in records.iter().enumerate().filter(|(_, item)| item.admitted) {
-        if admitted.iter().any(|rival| dominates(rival, item)) {
+    for &position in &admitted {
+        let item = &records[position];
+        if admitted
+            .iter()
+            .any(|&other| dominates(&records[other], item))
+        {
             dominated.push(position);
         } else {
             frontier.push(position);
@@ -540,7 +555,9 @@ pub fn run(options: Options) -> Result<bool> {
         "unsupported": unsupported.len(),
         "selection": "Every retained attempt stays listed. Dominated records stay inspectable and never disappear.",
     });
-    let candidates_admitted = admitted.iter().any(|item| item.role != "baseline");
+    let candidates_admitted = admitted
+        .iter()
+        .any(|&position| records[position].role != "baseline");
     let outcome = comparison_outcome(candidates_admitted);
     let detail = if candidates_admitted {
         format!(

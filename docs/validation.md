@@ -621,6 +621,10 @@ The pinned flow declares no uncertainty, so the report states that limit instead
 `mapped-site-use`, `routed-timing`, and `power-estimate` stay `unsupported` and never enter a frontier.
 Physical observations, device latency, and cross-device ranking stay outside this profile.
 
+Each `ranked` row names its zero-based `record` position in `records`.
+This reference identifies the bundle, role, candidate, and retained netlist digest.
+The row's `candidate` remains the number within its bundle, not a unique record identity.
+
 The Pareto frontier keeps every point that no other admitted point dominates on both metrics.
 Both `frontier` and `dominated` use zero-based positions in `records`.
 Refused records retain their positions but do not enter either set.
