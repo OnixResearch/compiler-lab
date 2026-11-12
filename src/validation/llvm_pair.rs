@@ -699,7 +699,7 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
-    for name in called_names(&body) {
+    for name in called_names(body) {
         if !request.permitted_externals.contains(&name) {
             reasons.push(format!("The {side} body calls the external {name}"));
         }
@@ -784,25 +784,20 @@ fn data_layout(text: &str) -> Option<String> {
     Some(value.trim().trim_matches('"').to_owned())
 }
 
-fn function_body(text: &str) -> String {
-    let mut body = String::new();
-    let mut inside = false;
-    for line in text.lines() {
-        let trimmed = line.trim();
-        if trimmed.starts_with("define ") {
-            inside = true;
-            continue;
+fn function_body(text: &str) -> &str {
+    let mut start = None;
+    let mut offset = 0;
+    for line in text.split_inclusive('\n') {
+        match start {
+            None if line.trim_start().starts_with("define ") => {
+                start = Some(offset + line.find('{').map_or(line.len(), |open| open + 1));
+            }
+            Some(start) if line.trim() == "}" => return &text[start..offset],
+            _ => {}
         }
-        if !inside {
-            continue;
-        }
-        if trimmed == "}" {
-            break;
-        }
-        body.push_str(line);
-        body.push('\n');
+        offset += line.len();
     }
-    body
+    start.map_or("", |start| &text[start..])
 }
 
 fn called_names(body: &str) -> Vec<String> {
@@ -1006,6 +1001,68 @@ mod tests {
                 serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
             assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
             assert!(report.get("replay").is_none());
+        }
+    }
+
+    #[test]
+    fn first_line_instructions_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (name, body) in [
+            (
+                "inline-memory",
+                "%p = alloca i64 store i64 %a, ptr %p %v = load i64, ptr %p ret i64 %v }",
+            ),
+            ("first-line-allocation", "%p = alloca i64\n  ret i64 %a\n}"),
+            (
+                "first-line-branch",
+                "br label %done\ndone:\n  ret i64 %a\n}",
+            ),
+            (
+                "first-line-external",
+                "%ignored = call i32 @abs(i32 0)\n  ret i64 %a\n}",
+            ),
+        ] {
+            for (side, target_only) in [("source", false), ("target", true)] {
+                let case_root = directory.path().join(format!("{name}-{side}"));
+                fs::create_dir(&case_root).unwrap();
+                let unsupported = format!(
+                    "{preamble}declare i32 @abs(i32)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{ {body}\n"
+                );
+                fs::write(
+                    case_root.join("source.ll"),
+                    if target_only { &template } else { &unsupported },
+                )
+                .unwrap();
+                fs::write(
+                    case_root.join("target.ll"),
+                    if target_only { &unsupported } else { &template },
+                )
+                .unwrap();
+                let request_path = case_root.join("request.json");
+                fs::write(&request_path, serde_json::to_vec(&request()).unwrap()).unwrap();
+                let out = case_root.join("out");
+                assert!(
+                    !run(Options {
+                        common: CommonOptions {
+                            out: out.clone(),
+                            toolchain: crate::PINNED_RUST.to_owned(),
+                            timeout_ms: 30_000,
+                            max_storage_mib: 64,
+                            min_free_mib: 0,
+                            check_lifecycle: false,
+                        },
+                        request: Some(request_path),
+                        replay: None,
+                    })
+                    .unwrap()
+                );
+                let report: Value =
+                    serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+                assert_eq!(report["outcome"], "unsupported", "{name}-{side}: {report}");
+                assert!(report.get("replay").is_none());
+            }
         }
     }
 

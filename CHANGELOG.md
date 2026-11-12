@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check first-line LLVM body instructions before native replay.
+
 - Check the full LLVM definition prefix before native replay, and reject unsupported calling conventions.
 
 - Reject LLVM pair modules whose argument or result types differ from the request.

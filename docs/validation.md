@@ -1027,6 +1027,9 @@ The actual argument types and result type must match the request.
 A different argument count, a variadic entry, or a different result type reports `unsupported` before native replay.
 The signature reader checks the supported scalar shape, not the complete LLVM interface or ABI.
 
+The body checks include instructions after `{` on the definition line.
+The same refusal rules apply to source modules, target modules, and retained replay.
+
 A request may declare one `control` by name.
 The caller supplies both modules, so the control is a declared pair and not an injected mutation.
 That control must refute the pair for `pass`, and a pair that still agrees reports `fail`.
