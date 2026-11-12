@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read LLVM definition headers with lexical tokens across tabs, line breaks, and comments.
+
 - Read LLVM formal parameters with lexical delimiters, without splitting quoted names or reading calls in an inline body.
 
 - Compare decoded LLVM definition entry names with the request before native replay.

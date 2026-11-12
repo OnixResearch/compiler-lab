@@ -1028,6 +1028,11 @@ A module definition may omit its convention or name `ccc` or numeric `cc 0`.
 The lane checks the complete prefix, so linkage and visibility cannot hide a different convention.
 Internal or unknown linkage forms also remain unsupported.
 
+The signature reader starts at the top-level `define` token.
+Tabs, line breaks, and comments can separate the definition header tokens.
+Comments do not supply entry names, parameter delimiters, or calling conventions.
+The reader checks the original module text.
+
 The actual argument types and result type must match the request.
 A different argument count, a variadic entry, or a different result type reports `unsupported` before native replay.
 The signature reader checks the supported scalar shape, not the complete LLVM interface or ABI.

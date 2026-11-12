@@ -624,12 +624,7 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
         ));
         return reasons;
     }
-    let line = text
-        .lines()
-        .find(|line| line.trim_start().starts_with("define "))
-        .unwrap_or_default()
-        .trim();
-    let Some(signature) = split_signature(line) else {
+    let Some(signature) = split_signature(declarations.definition) else {
         reasons.push(format!("The {side} definition has no readable signature"));
         return reasons;
     };
@@ -735,20 +730,29 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
 }
 
 fn prefix_reason(side: &str, prefix: &str) -> Option<String> {
-    let mut words = prefix.split_whitespace();
-    while let Some(word) = words.next() {
+    let mut position = 0;
+    loop {
+        let word = match next_llvm_token(prefix, &mut position) {
+            Ok(Some(LlvmToken::Word(word))) => word,
+            Ok(None) => return None,
+            _ => {
+                return Some(format!(
+                    "The {side} definition prefix is outside the ccc replay profile"
+                ));
+            }
+        };
         match word {
             "ccc" | "external" | "dso_local" | "dso_preemptable" | "default" | "hidden"
             | "protected" => {}
             word if VALUE_ATTRIBUTES.contains(&word) => {}
-            "cc" => match words.next() {
-                Some("0") => {}
-                Some(value) => {
+            "cc" => match next_llvm_token(prefix, &mut position) {
+                Ok(Some(LlvmToken::Word("0"))) => {}
+                Ok(Some(LlvmToken::Word(value))) => {
                     return Some(format!(
                         "The {side} definition uses cc {value}, but this replay profile needs ccc"
                     ));
                 }
-                None => {
+                _ => {
                     return Some(format!(
                         "The {side} definition has no numeric calling convention after cc"
                     ));
@@ -761,7 +765,6 @@ fn prefix_reason(side: &str, prefix: &str) -> Option<String> {
             }
         }
     }
-    None
 }
 
 struct ModuleSignature<'a> {
@@ -772,22 +775,33 @@ struct ModuleSignature<'a> {
     result: &'a str,
 }
 
-fn split_signature(line: &str) -> Option<ModuleSignature<'_>> {
-    let open = line.find('(')?;
-    let (prefix, _) = line.get(..open)?.rsplit_once('@')?;
-    let mut position = prefix.len();
-    let Some(LlvmToken::Global(spelling)) = next_llvm_token(line, &mut position).ok()? else {
-        return None;
-    };
-    let entry = decoded_llvm_string(spelling).ok()?;
-    let result = prefix.split_whitespace().next_back()?;
-    let prefix = prefix
-        .strip_prefix("define ")?
-        .trim_end()
-        .strip_suffix(result)?
-        .trim();
+fn split_signature(definition: &str) -> Option<ModuleSignature<'_>> {
+    let mut position = 0;
     if !matches!(
-        next_llvm_token(line, &mut position).ok()?,
+        next_llvm_token(definition, &mut position).ok()?,
+        Some(LlvmToken::Word("define"))
+    ) {
+        return None;
+    }
+    let prefix_start = position;
+    let mut result = None;
+    let (entry, prefix, result) = loop {
+        let token_start = position;
+        match next_llvm_token(definition, &mut position).ok()? {
+            Some(LlvmToken::Word(word)) => result = Some((word, token_start)),
+            Some(LlvmToken::Global(spelling)) => {
+                let (result, result_start) = result?;
+                break (
+                    decoded_llvm_string(spelling).ok()?,
+                    &definition[prefix_start..result_start],
+                    result,
+                );
+            }
+            _ => return None,
+        }
+    };
+    if !matches!(
+        next_llvm_token(definition, &mut position).ok()?,
         Some(LlvmToken::Symbol(b'('))
     ) {
         return None;
@@ -797,7 +811,7 @@ fn split_signature(line: &str) -> Option<ModuleSignature<'_>> {
     let mut expecting_type = true;
     let mut has_name = false;
     loop {
-        match next_llvm_token(line, &mut position).ok()? {
+        match next_llvm_token(definition, &mut position).ok()? {
             Some(LlvmToken::Word(argument_type)) if expecting_type => {
                 arguments.push(argument_type);
                 expecting_type = false;
@@ -832,6 +846,7 @@ struct ModuleDeclarations<'a> {
     data_layout: Cow<'a, str>,
     definition_count: usize,
     has_assembly: bool,
+    definition: &'a str,
     body: &'a str,
 }
 
@@ -842,6 +857,7 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
     let mut data_layout = None;
     let mut definition_count = 0;
     let mut has_assembly = false;
+    let mut definition = "";
     let mut in_definition = false;
     let mut body_start = None;
     let mut body = None;
@@ -868,6 +884,7 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
             LlvmToken::Word("asm") => has_assembly = true,
             LlvmToken::Word("define") if groups == 0 => {
                 definition_count += 1;
+                definition = &text[position - "define".len()..];
                 in_definition = true;
                 body_start = None;
                 has_terminator = false;
@@ -908,6 +925,7 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
         data_layout: data_layout.context("The data layout is absent")?,
         definition_count,
         has_assembly,
+        definition,
         body: body.unwrap_or_else(|| body_start.map_or("", |start| &text[start..])),
     })
 }
@@ -2039,6 +2057,47 @@ mod tests {
         };
         for (name, source, allowed) in [
             (
+                "tab-definition",
+                template.replacen("define ", "define\t", 1),
+                Vec::new(),
+            ),
+            (
+                "newline-definition",
+                template.replacen("define ", "define\n  ", 1),
+                Vec::new(),
+            ),
+            (
+                "multiline-parameters",
+                template.replace("(i64 %a, i64 %b)", "(\n  i64 %a,\n  i64 %b\n)"),
+                Vec::new(),
+            ),
+            (
+                "prefix-comment",
+                template.replacen(
+                    "define i64",
+                    "define dso_local ; ignored ( @not_entry )\n  ccc\n  i64",
+                    1,
+                ),
+                Vec::new(),
+            ),
+            (
+                "parameter-comment",
+                template.replace(
+                    "i64 %a, i64 %b",
+                    "i64 %a, ; ignored , ) @not_entry\n  i64 %b",
+                ),
+                Vec::new(),
+            ),
+            (
+                "numeric-cc-comment",
+                template.replacen(
+                    "define i64",
+                    "define cc ; ignored ( @not_entry )\n  0 i64",
+                    1,
+                ),
+                Vec::new(),
+            ),
+            (
                 "comma-first-parameter",
                 template.replace("%a", "%\"left, operand\""),
                 Vec::new(),
@@ -2395,6 +2454,26 @@ mod tests {
         for (name, prefix, target_only) in [
             ("hidden-fastcc", "dso_local fastcc", false),
             ("numeric-convention", "dso_local cc 8", false),
+            (
+                "comment-before-fastcc",
+                "dso_local ; ignored ccc i64 @not_entry(\n  fastcc",
+                false,
+            ),
+            (
+                "target-comment-before-fastcc",
+                "dso_local ; ignored ccc i64 @not_entry(\n  fastcc",
+                true,
+            ),
+            (
+                "comment-in-numeric-convention",
+                "dso_local cc ; ignored 0 i64 @not_entry(\n  8",
+                false,
+            ),
+            (
+                "target-comment-in-numeric-convention",
+                "dso_local cc ; ignored 0 i64 @not_entry(\n  8",
+                true,
+            ),
             (
                 "visibility-and-attribute",
                 "dso_local hidden fastcc noundef",
