@@ -1070,6 +1070,16 @@ This applies under either poison policy and to either module, including retained
 The lane does not check their overflow or exactness conditions.
 Names, labels, quoted names, and comments do not supply these flags.
 
+Native replay admits `shl`, `lshr`, and `ashr` only with a supported scalar integer type and a constant amount.
+The amount must be a nonnegative decimal integer below the operand width.
+Zero remains valid, including the `i1 false` amount.
+Variable amounts and vector shifts report `unsupported` before driver creation.
+This applies under both poison policies and to either module, including retained replay.
+The lane does not infer bounds from other instructions.
+
+LLVM returns [poison for an oversized shift](https://llvm.org/docs/LangRef.html#shl-instruction).
+The rule does not change `all-u64-pairs`.
+
 `freeze` with an ordinary operand remains supported.
 This guard does not establish general LLVM definedness.
 

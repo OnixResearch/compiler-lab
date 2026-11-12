@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM pair shifts without a constant amount below the scalar integer width before native replay.
+
 - Reject LLVM `nuw`, `nsw`, and `exact` flags before native pair replay, without numeric poison samples.
 
 - Name the key mismatch when every RTL comparison candidate bundle is incomparable.

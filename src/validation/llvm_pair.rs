@@ -27,6 +27,7 @@ const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
 const VALUE_ATTRIBUTES: [&str; 3] = ["noundef", "signext", "zeroext"];
 const SYMBOLIC_VALUES: [&str; 2] = ["poison", "undef"];
 const POISON_FLAGS: [&str; 3] = ["nuw", "nsw", "exact"];
+const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const MEMORY_TOKENS: [&str; 18] = [
     "load",
     "store",
@@ -733,6 +734,13 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
+    for (operation, found) in SHIFT_OPERATIONS.into_iter().zip(features.unbounded_shifts) {
+        if found {
+            reasons.push(format!(
+                "The {side} {operation} shift amount is outside the constant-bound native replay profile"
+            ));
+        }
+    }
     for name in features.externals {
         if !request
             .permitted_externals
@@ -958,12 +966,44 @@ fn intrinsic_memory_index(name: &str) -> Option<usize> {
     MEMORY_TOKENS.iter().position(|token| *token == operation)
 }
 
+fn shift_has_constant_bound(body: &str, mut position: usize) -> Result<bool> {
+    let mut token = next_llvm_token(body, &mut position)?;
+    while let Some(LlvmToken::Word(flag)) = token {
+        if !POISON_FLAGS.contains(&flag) {
+            break;
+        }
+        token = next_llvm_token(body, &mut position)?;
+    }
+    let Some(LlvmToken::Word(integer)) = token else {
+        return Ok(false);
+    };
+    if !INTEGER_TYPES.contains(&integer) {
+        return Ok(false);
+    }
+    let width = integer[1..].parse::<u32>()?;
+    next_llvm_token(body, &mut position)?;
+    if !matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Symbol(b','))
+    ) {
+        return Ok(false);
+    }
+    let amount = match next_llvm_token(body, &mut position)? {
+        Some(LlvmToken::Word("false")) => Some(0),
+        Some(LlvmToken::Word("true")) => Some(1),
+        Some(LlvmToken::Word(amount)) => amount.parse::<u32>().ok(),
+        _ => None,
+    };
+    Ok(amount.is_some_and(|amount| amount < width))
+}
+
 #[derive(Default)]
 struct BodyFeatures<'a> {
     loops: [bool; LOOP_TOKENS.len()],
     memory: [bool; MEMORY_TOKENS.len()],
     symbolic_values: [bool; SYMBOLIC_VALUES.len()],
     poison_flags: [bool; POISON_FLAGS.len()],
+    unbounded_shifts: [bool; SHIFT_OPERATIONS.len()],
     externals: Vec<Cow<'a, str>>,
 }
 
@@ -992,6 +1032,11 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                     features.symbolic_values[index] = true;
                 } else if let Some(index) = POISON_FLAGS.iter().position(|flag| *flag == word) {
                     features.poison_flags[index] = true;
+                } else if let Some(index) = SHIFT_OPERATIONS
+                    .iter()
+                    .position(|operation| *operation == word)
+                {
+                    features.unbounded_shifts[index] |= !shift_has_constant_bound(body, position)?;
                 }
             }
             _ => {}
@@ -1247,6 +1292,80 @@ mod tests {
             assert_eq!(signature.entry, "scale_add");
             assert_eq!(signature.arguments, ["i64", "i64"]);
             assert_eq!(signature.result, "i64");
+        }
+    }
+
+    #[test]
+    fn constant_shift_bounds_follow_integer_widths() {
+        for integer in INTEGER_TYPES {
+            let width = integer[1..].parse::<u32>().unwrap();
+            let first = format!("{integer} %a, 0");
+            assert!(shift_has_constant_bound(&first, 0).unwrap(), "{first}");
+            if width > 1 {
+                let last = format!("{integer} %a, {}", width - 1);
+                assert!(shift_has_constant_bound(&last, 0).unwrap(), "{last}");
+            }
+            for amount in [width.to_string(), "-1".to_owned(), "%b".to_owned()] {
+                let body = format!("{integer} %a, {amount}");
+                assert!(!shift_has_constant_bound(&body, 0).unwrap(), "{body}");
+            }
+        }
+        assert!(shift_has_constant_bound("i1 true, false", 0).unwrap());
+        assert!(!shift_has_constant_bound("i1 false, true", 0).unwrap());
+    }
+
+    #[test]
+    fn unbounded_shifts_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for operation in ["shl", "lshr", "ashr"] {
+            for (kind, amount) in [("variable", "%b"), ("width", "64"), ("negative", "-1")] {
+                let shifted = format!(
+                    "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  %value = {operation} i64 %a, {amount}\n  ret i64 %value\n}}\n"
+                );
+                for policy in ["exclude", "preserve-symbolic"] {
+                    for side in ["source", "target"] {
+                        let mut request = request();
+                        request.relation = "refinement".to_owned();
+                        request.direction = "source-to-target".to_owned();
+                        request.poison_policy = policy.to_owned();
+                        let name = format!("{operation}-{kind}-{policy}-{side}");
+                        let case_root = directory.path().join(&name);
+                        fs::create_dir(&case_root).unwrap();
+                        for role in ["source", "target"] {
+                            fs::write(
+                                case_root.join(format!("{role}.ll")),
+                                if role == side { &shifted } else { &template },
+                            )
+                            .unwrap();
+                        }
+                        let request_path = case_root.join("request.json");
+                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                        let out = case_root.join("out");
+                        assert!(
+                            !run(Options {
+                                common: CommonOptions {
+                                    out: out.clone(),
+                                    toolchain: crate::PINNED_RUST.to_owned(),
+                                    timeout_ms: 30_000,
+                                    max_storage_mib: 64,
+                                    min_free_mib: 0,
+                                    check_lifecycle: false,
+                                },
+                                request: Some(request_path),
+                                replay: None,
+                            })
+                            .unwrap()
+                        );
+                        let report: Value =
+                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                .unwrap();
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
+                }
+            }
         }
     }
 
