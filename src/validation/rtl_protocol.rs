@@ -775,10 +775,23 @@ pub fn run(options: Options) -> Result<bool> {
             .contract
             .as_ref()
             .context("The formal transition contract is absent")?;
-        let raw =
-            fs::read(contract_path).with_context(|| format!("Read {}", contract_path.display()))?;
-        let contract: Contract = serde_json::from_slice(&raw)
-            .with_context(|| format!("Decode {}", contract_path.display()))?;
+        ensure!(
+            contract_path.is_file(),
+            "The formal transition contract is not a file at {}",
+            contract_path.display()
+        );
+        let raw = fs::read(contract_path).with_context(|| {
+            format!(
+                "Read the formal transition contract at {}",
+                contract_path.display()
+            )
+        })?;
+        let contract: Contract = serde_json::from_slice(&raw).with_context(|| {
+            format!(
+                "Decode the formal transition contract at {}",
+                contract_path.display()
+            )
+        })?;
         if let Some(unsupported) = validate_contract(&contract)? {
             let report = json!({
                 "schema": SCHEMA,
