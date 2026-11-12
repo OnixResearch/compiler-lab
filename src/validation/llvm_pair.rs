@@ -26,7 +26,7 @@ const LOOP_TOKENS: [&str; 6] = ["br", "switch", "phi", "indirectbr", "invoke", "
 const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
 const VALUE_ATTRIBUTES: [&str; 3] = ["noundef", "signext", "zeroext"];
 const SYMBOLIC_VALUES: [&str; 2] = ["poison", "undef"];
-const POISON_FLAGS: [&str; 3] = ["nuw", "nsw", "exact"];
+const POISON_FLAGS: [&str; 6] = ["nuw", "nsw", "exact", "disjoint", "nneg", "samesign"];
 const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const MEMORY_TOKENS: [&str; 18] = [
@@ -1550,13 +1550,24 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
         let preamble = template.split_once("define ").unwrap().0;
-        for (flag, instruction) in [
-            ("nuw", "add nuw i64 %a, %b"),
-            ("nsw", "add nsw i64 %a, %b"),
-            ("exact", "lshr exact i64 %a, 1"),
+        for (flag, instruction, result) in [
+            ("nuw", "add nuw i64 %a, %b", "value"),
+            ("nsw", "add nsw i64 %a, %b", "value"),
+            ("exact", "lshr exact i64 %a, 1", "value"),
+            ("disjoint", "or disjoint i64 %a, %b", "value"),
+            (
+                "nneg",
+                "trunc i64 %a to i8\n  %extended = zext nneg i8 %value to i64",
+                "extended",
+            ),
+            (
+                "samesign",
+                "icmp samesign ult i64 %a, %b\n  %extended = zext i1 %value to i64",
+                "extended",
+            ),
         ] {
             let flagged = format!(
-                "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  %value = {instruction}\n  ret i64 %value\n}}\n"
+                "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  %value = {instruction}\n  ret i64 %{result}\n}}\n"
             );
             let plain = flagged.replace(&format!("{flag} "), "");
             for policy in ["exclude", "preserve-symbolic"] {
@@ -2799,6 +2810,14 @@ mod tests {
             ("local-names", named, Vec::new()),
             ("comment-words", comments, Vec::new()),
             ("quoted-words", quoted, Vec::new()),
+            (
+                "poison-flag-names",
+                template
+                    .replace("%sum", "%\"disjoint nneg samesign\"")
+                    .replace("%scaled", "%nneg")
+                    .replacen("{\n", "{\nsamesign:\n; disjoint nneg samesign\n", 1),
+                Vec::new(),
+            ),
             (
                 "atomic-label-names",
                 template

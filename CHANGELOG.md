@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM `disjoint`, `nneg`, and `samesign` flags before native pair replay, without numeric poison samples.
+
 - Reject RTL synthesis bundles with duplicate netlist records for one implementation before comparison ranking.
 
 - Reject unsupported retained RTL request schemas before replay or comparison, even when request bindings match.
