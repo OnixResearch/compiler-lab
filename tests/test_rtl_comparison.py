@@ -455,6 +455,41 @@ class RtlComparisonTests(unittest.TestCase):
                     self.assertEqual(report["dominated"], dominated)
                     self.assertEqual(report["search_accounting"]["admitted"], 2)
 
+    def test_duplicate_netlist_identities_refuse_the_bundle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            for bundle in (baseline, candidate):
+                result = self.synthesize(
+                    bundle, "candidate-barrel.v", "candidate-direct.v"
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+            for role in ("baseline", "candidate"):
+                with self.subTest(role=role):
+                    changed = root / f"duplicate-{role}"
+                    shutil.copytree(
+                        baseline if role == "baseline" else candidate, changed
+                    )
+                    document = self.report(changed)
+                    alternate = dict(document["netlists"][1])
+                    shutil.copyfile(
+                        changed / "candidate1" / alternate["file"],
+                        changed / "candidate0/alternate-netlist.v",
+                    )
+                    alternate["candidate"] = 0
+                    alternate["file"] = "alternate-netlist.v"
+                    document["netlists"].append(alternate)
+                    (changed / "report.json").write_text(json.dumps(document))
+                    out = root / f"comparison-{role}"
+                    result = self.compare(
+                        out,
+                        changed if role == "baseline" else baseline,
+                        [changed if role == "candidate" else candidate],
+                    )
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertFalse((out / "report.json").exists())
+
     def test_inconsistent_counts_never_enter_the_ranking(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

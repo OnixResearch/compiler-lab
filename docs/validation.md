@@ -627,6 +627,11 @@ All files with the same index belong to one comparison record.
 This rule applies to baseline and candidate bundles.
 `--candidate-include` adds source files, not implementations.
 
+Each `netlists` entry identifies one implementation through its `candidate` field.
+The comparison rejects two entries with the same `candidate` value before ranking.
+This error causes exit `2`, even when both netlist digests match their files.
+The inventory order does not change implementation identity.
+
 A top-level `pass` does not replace an implementation's stage evidence.
 Each implementation needs exactly one `pass` observation for each of `synthesis`, `netlist-simulation`, and `netlist-equivalence`.
 A missing or duplicate observation for those stages excludes the record.

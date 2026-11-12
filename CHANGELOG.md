@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject RTL synthesis bundles with duplicate netlist records for one implementation before comparison ranking.
+
 - Reject unsupported retained RTL request schemas before replay or comparison, even when request bindings match.
 
 - Reject external retained-file links before RTL comparison, and limit replay to files inside its bundle.

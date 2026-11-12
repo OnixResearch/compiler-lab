@@ -225,6 +225,16 @@ fn read_bundle(bundle: &Path) -> Result<Retained> {
             .iter()
             .chain(&retained.request.candidate),
     )?;
+    retained
+        .netlists
+        .sort_unstable_by_key(|netlist| netlist.candidate);
+    for pair in retained.netlists.windows(2) {
+        ensure!(
+            pair[0].candidate != pair[1].candidate,
+            "The synthesis bundle has duplicate netlist records for candidate {}.",
+            pair[0].candidate
+        );
+    }
     for netlist in &retained.netlists {
         root.verify_file(
             Path::new(&format!("candidate{}", netlist.candidate)).join(&netlist.file),
