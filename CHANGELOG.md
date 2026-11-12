@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject unsupported retained RTL request schemas before replay or comparison, even when request bindings match.
+
 - Reject external retained-file links before RTL comparison, and limit replay to files inside its bundle.
 
 - Reject unsafe LLVM division and remainder divisors before native pair replay.

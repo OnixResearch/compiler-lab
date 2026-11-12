@@ -180,8 +180,14 @@ fn read_bundle(bundle: &Path) -> Result<Retained> {
     let mut retained: Retained = serde_json::from_slice(&bytes)
         .with_context(|| format!("Decode {}", report_path.display()))?;
     ensure!(
-        retained.schema == SCHEMA,
+        retained.schema == super::rtl_synthesis::SCHEMA,
         "The synthesis bundle schema is unsupported"
+    );
+    ensure!(
+        retained.request.schema == super::rtl_synthesis::SCHEMA,
+        "The retained request schema {} is unsupported. This profile supports schema {}.",
+        retained.request.schema,
+        super::rtl_synthesis::SCHEMA
     );
     ensure!(
         retained.profile == super::rtl_synthesis::PROFILE

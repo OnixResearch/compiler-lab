@@ -542,6 +542,10 @@ Only normal relative path components are valid.
 A symbolic link may name another file inside the bundle, but not an external file.
 These path checks do not provide an OS sandbox or prevent concurrent file changes.
 
+Both RTL replay lanes accept retained request schema `1` only.
+Other versions cause exit `2` before source checks or tool execution.
+A matching request digest does not make an unsupported schema valid.
+
 Use `--yosys`, `--iverilog`, and `--vvp` to name each engine.
 A missing engine produces `unavailable`.
 
@@ -613,6 +617,9 @@ The separate `request.json` must equal the request inside the report, so the two
 
 The comparison checks `report.json`, `request.json`, `contract.json`, source files, and netlists under the same bundle path rules.
 An external link or an invalid inventory path refuses the bundle before ranking.
+
+Comparison checks report and request schemas against the synthesis format.
+An unsupported request schema refuses admission even when its digest and separate request record agree.
 
 Each implementation can contain several source files.
 The consumer reads the distinct `candidate_index` values from the retained request in numeric order.

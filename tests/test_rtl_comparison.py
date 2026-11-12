@@ -1,5 +1,6 @@
 """Check synthesis comparisons keep one comparability key and every attempt."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -685,6 +686,94 @@ class RtlComparisonTests(unittest.TestCase):
             result = self.compare(root / "drift", rebuilt, [rebuilt])
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("separate request", result.stderr)
+
+    def test_unknown_request_schemas_cannot_replay_or_rank(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            equivalence = root / "equivalence"
+            self.assertEqual(
+                self.synthesize(baseline, "candidate-barrel.v").returncode, 0
+            )
+            self.assertEqual(
+                self.synthesize(candidate, "candidate-direct.v").returncode, 0
+            )
+            result = subprocess.run(
+                [
+                    str(LAB), "validate", "rtl-equivalence",
+                    "--reference", str(FIXTURES / "reference.v"),
+                    "--candidate", str(FIXTURES / "candidate-direct.v"),
+                    "--out", str(equivalence), "--min-free-mib", "128",
+                ],
+                cwd=ROOT, capture_output=True, text=True, timeout=600,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            control_out = root / "control"
+            control_result = self.compare(control_out, baseline, [candidate])
+            self.assertEqual(control_result.returncode, 0, control_result.stderr)
+            control = self.report(control_out)
+            for version in (1, 0, 2, 4294967295):
+                changed = {}
+                for role, original in (
+                    ("baseline", baseline),
+                    ("candidate", candidate),
+                    ("equivalence", equivalence),
+                ):
+                    selected = root / f"schema-{version}-{role}"
+                    shutil.copytree(original, selected)
+                    request = json.loads((selected / "request.json").read_text())
+                    request["schema"] = version
+                    keys = ["schema", "contract", "module", "parameters", "reference", "candidate"]
+                    if "target" in request:
+                        keys.append("target")
+                    payload = {key: request[key] for key in keys}
+                    request["binding_sha256"] = hashlib.sha256(
+                        json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+                    ).hexdigest()
+                    (selected / "request.json").write_text(json.dumps(request))
+                    for name in ("report.json", "synthesis.json"):
+                        path = selected / name
+                        if path.is_file():
+                            document = json.loads(path.read_text())
+                            document["request"] = request
+                            path.write_text(json.dumps(document))
+                    changed[role] = selected
+                expected = 0 if version == 1 else 2
+                for lane, role in (
+                    ("rtl-synthesis", "candidate"),
+                    ("rtl-equivalence", "equivalence"),
+                ):
+                    with self.subTest(version=version, lane=lane):
+                        out = root / f"replay-{version}-{lane}"
+                        result = subprocess.run(
+                            [
+                                str(LAB), "validate", lane,
+                                "--replay", str(changed[role]),
+                                "--out", str(out), "--min-free-mib", "128",
+                            ],
+                            cwd=ROOT, capture_output=True, text=True, timeout=600,
+                        )
+                        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                        if version == 1:
+                            self.assertEqual(self.report(out)["outcome"], "pass")
+                        else:
+                            self.assertFalse((out / "report.json").exists())
+                for role in ("baseline", "candidate"):
+                    with self.subTest(version=version, role=role):
+                        out = root / f"compare-{version}-{role}"
+                        result = self.compare(
+                            out,
+                            changed[role] if role == "baseline" else baseline,
+                            [changed[role] if role == "candidate" else candidate],
+                        )
+                        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                        if version == 1:
+                            report = self.report(out)
+                            self.assertEqual(report["key_sha256"], control["key_sha256"])
+                            self.assertEqual(report["ranked"], control["ranked"])
+                        else:
+                            self.assertFalse((out / "report.json").exists())
 
     def test_an_unadmitted_baseline_admits_no_comparison(self):
         with tempfile.TemporaryDirectory() as directory:

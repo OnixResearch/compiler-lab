@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
-const SCHEMA: u32 = 1;
+pub(super) const SCHEMA: u32 = 1;
 pub(super) const PROFILE: &str = "synthesized-netlist-v1";
 pub(super) const TARGET: &str = "yosys-generic-synth-v1";
 const TRUST: &str = "Yosys mapped the supplied RTL to generic internal cells, and the netlist passed simulation and a SAT miter. This is not a silicon, FPGA-bitstream, or timing proof. It is not a Lean or HOL kernel proof.";
@@ -213,6 +213,12 @@ fn request_for(root: &BundleRoot) -> Result<Request> {
     let request_path = root.file("request.json")?;
     let request: Request = serde_json::from_slice(&fs::read(&request_path)?)
         .with_context(|| format!("Decode {}", request_path.display()))?;
+    ensure!(
+        request.schema == SCHEMA,
+        "The retained request schema {} is unsupported. This profile supports schema {}.",
+        request.schema,
+        SCHEMA
+    );
     ensure!(
         binding(&request)? == request.binding_sha256,
         "The retained source closure differs from its binding"

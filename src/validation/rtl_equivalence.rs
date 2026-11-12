@@ -154,6 +154,12 @@ fn request_for(replay: &Path) -> Result<Request> {
     let request_path = root.file("request.json")?;
     let request: Request = serde_json::from_slice(&fs::read(&request_path)?)
         .with_context(|| format!("Decode {}", request_path.display()))?;
+    ensure!(
+        request.schema == SCHEMA,
+        "The retained request schema {} is unsupported. This profile supports schema {}.",
+        request.schema,
+        SCHEMA
+    );
     let actual = binding(&request)?;
     ensure!(
         actual == request.binding_sha256,
