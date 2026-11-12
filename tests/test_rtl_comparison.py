@@ -73,6 +73,75 @@ class RtlComparisonTests(unittest.TestCase):
             self.assertEqual(len(report["unsupported"]), 3)
             self.assertEqual(report["search_accounting"]["admitted"], 2)
 
+    def test_inconsistent_counts_never_enter_the_ranking(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            result = self.synthesize(baseline, "candidate-barrel.v")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            candidate = root / "candidate"
+            result = self.synthesize(candidate, "candidate-direct.v")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            baseline_report = self.report(baseline)
+            expected_counts = {
+                "generic-cells": baseline_report["netlists"][0]["cells"],
+                "generic-wires": baseline_report["netlists"][0]["wires"],
+            }
+            for role in ("baseline", "candidate"):
+                for owner in ("netlist", "measurement"):
+                    for metric, field in (
+                        ("generic-cells", "cells"),
+                        ("generic-wires", "wires"),
+                    ):
+                        with self.subTest(role=role, owner=owner, metric=metric):
+                            name = f"{role}-{owner}-{field}"
+                            changed = root / f"changed-{name}"
+                            shutil.copytree(
+                                baseline if role == "baseline" else candidate, changed
+                            )
+                            document = self.report(changed)
+                            if owner == "netlist":
+                                document["netlists"][0][field] += 1
+                            else:
+                                measurement = next(
+                                    item
+                                    for item in document["measurements"]
+                                    if item["candidate"] == 0 and item["metric"] == metric
+                                )
+                                measurement["value"] += 1
+                            (changed / "report.json").write_text(json.dumps(document))
+                            out = root / f"comparison-{name}"
+                            result = self.compare(
+                                out,
+                                changed if role == "baseline" else baseline,
+                                [changed if role == "candidate" else candidate],
+                            )
+                            if role == "baseline":
+                                self.assertEqual(result.returncode, 2, result.stderr)
+                                self.assertFalse((out / "report.json").exists())
+                            else:
+                                self.assertEqual(result.returncode, 1, result.stderr)
+                                report = self.report(out)
+                                self.assertEqual(report["outcome"], "unverified")
+                                self.assertFalse(report["records"][1]["admitted"])
+                                self.assertEqual(
+                                    report["search_accounting"]["admitted"], 1
+                                )
+                                self.assertEqual(
+                                    {
+                                        metric: [
+                                            item["value"]
+                                            for item in report["ranked"]
+                                            if item["metric"] == metric
+                                        ]
+                                        for metric in expected_counts
+                                    },
+                                    {
+                                        metric: [value]
+                                        for metric, value in expected_counts.items()
+                                    },
+                                )
+
     def test_a_changed_cell_model_prevents_the_comparison(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

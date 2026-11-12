@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject RTL comparison records when their measurement and retained netlist counts disagree.
+
 - Reject LLVM variadic argument state operations before pair replay, including quoted and escaped intrinsic names.
 
 - Reject masked, vector-predicated, and strided LLVM memory intrinsics before pair replay, including quoted and escaped names.

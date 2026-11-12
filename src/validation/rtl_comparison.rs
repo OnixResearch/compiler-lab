@@ -293,8 +293,14 @@ fn record(
         ));
     }
     let mut stage = String::new();
-    for metric in ["generic-cells", "generic-wires"] {
+    for (metric, expected) in [
+        ("generic-cells", netlist.cells),
+        ("generic-wires", netlist.wires),
+    ] {
         match value_of(retained, candidate, metric) {
+            Some((value, _)) if value != expected => reasons.push(format!(
+                "The {metric} measurement {value} differs from the retained netlist count {expected}"
+            )),
             Some((_, observed)) if stage.is_empty() => stage = observed,
             Some((_, observed)) if observed != stage => {
                 reasons.push(format!(
@@ -556,7 +562,7 @@ pub fn run(options: Options) -> Result<bool> {
         schema: SCHEMA,
         profile: PROFILE,
         policy: json!({
-            "admission": "Each bundle needs a passing outcome, a retained request binding, retained sources, retained netlists, and both generic counts at one stage.",
+            "admission": "Each bundle needs a passing outcome, a retained request binding, retained sources and netlists, and measurements that match the netlist counts at one stage.",
             "denominator": "The first admitted baseline record of the baseline bundle.",
             "direction": "Lower generic cell and wire counts are better.",
             "families": "Synthesis estimates stay apart from physical observations.",

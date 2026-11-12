@@ -602,6 +602,10 @@ Each bundle needs a passing outcome, a retained request binding, retained source
 A changed netlist, request, or contract record fails the bundle before ranking.
 The separate `request.json` must equal the request inside the report, so the two records cannot drift apart.
 
+Each generic measurement value must match the corresponding count in its candidate's retained netlist record.
+A disagreement keeps the record inspectable but excludes it from percentage results and the Pareto frontier.
+Consistency between report fields does not independently verify a count.
+
 The comparability key freezes the schema, profile, target, contract identity, cell model, constraints, implementation seed, module, parameter set, reference source names and digests, and stage.
 A candidate bundle that is the baseline bundle refuses, because such a ranking proves nothing.
 A refused baseline names the reasons that its record earned.
