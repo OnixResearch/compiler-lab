@@ -1041,8 +1041,12 @@ A changed input domain, relation, direction, triple, argument list, result, attr
 The report retains the binding and both module identities.
 
 An admitted pair then receives one executable replay.
-Both modules compile through the recorded Clang at `-O2` against one generated driver.
-The driver runs 16 boundary input pairs: both words from `0`, `1`, `2^63`, and `2^64−1`.
+Both modules compile through the recorded Clang at `-O2`, each against its own generated driver.
+The drivers call the source and target entries that the request names.
+They remain in `replay-source.c` and `replay-target.c`.
+Each replay identity records the called entry and the driver digest.
+The `renamed-entry.json` fixture uses distinct entry names.
+Each driver runs 16 boundary input pairs: both words from `0`, `1`, `2^63`, and `2^64−1`.
 Each side must return exactly 16 unsigned decimal output records within the u64 range.
 Missing, extra, malformed, or out-of-range records report `harness_error`.
 The replay retains the failed execution output and creates no comparison samples.

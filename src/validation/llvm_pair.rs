@@ -406,23 +406,26 @@ fn replay(
         return Ok(json!({"outcome": "unavailable"}));
     };
     let pairs = boundary_pairs();
-    let mut harness = String::from(
-        "#include <stdint.h>\n#include <inttypes.h>\n#include <stdio.h>\nextern uint64_t ",
-    );
-    harness.push_str(&request.source_module.entry);
-    harness.push_str("(uint64_t, uint64_t);\nint main(void) {\n");
-    for pair in &pairs {
-        harness.push_str(&format!(
-            "  printf(\"%\" PRIu64 \"\\n\", {}(UINT64_C({}), UINT64_C({})));\n",
-            request.source_module.entry, pair[0], pair[1]
-        ));
-    }
-    harness.push_str("  return 0;\n}\n");
-    let harness_path = session.root.join("replay.c");
-    fs::write(&harness_path, harness)?;
-    let mut outputs = Vec::new();
-    let mut identities = Vec::new();
-    for (label, module) in [("source", source_path), ("target", target_path)] {
+    let mut outputs = Vec::with_capacity(2);
+    let mut identities = Vec::with_capacity(2);
+    for (label, module, entry) in [
+        ("source", source_path, request.source_module.entry.as_str()),
+        ("target", target_path, request.target_module.entry.as_str()),
+    ] {
+        let mut harness = String::from(
+            "#include <stdint.h>\n#include <inttypes.h>\n#include <stdio.h>\nextern uint64_t ",
+        );
+        harness.push_str(entry);
+        harness.push_str("(uint64_t, uint64_t);\nint main(void) {\n");
+        for pair in &pairs {
+            harness.push_str(&format!(
+                "  printf(\"%\" PRIu64 \"\\n\", {}(UINT64_C({}), UINT64_C({})));\n",
+                entry, pair[0], pair[1]
+            ));
+        }
+        harness.push_str("  return 0;\n}\n");
+        let harness_path = session.root.join(format!("replay-{label}.c"));
+        fs::write(&harness_path, harness)?;
         let binary = session.root.join(format!("replay-{label}"));
         let mut command = Command::new(&clang);
         command
@@ -439,8 +442,13 @@ fn replay(
                 "compile": compiled}),
             );
         }
-        identities.push(json!({"side": label, "binary": hash_file(&binary)?,
-            "module": hash_file(module)?}));
+        identities.push(json!({
+            "side": label,
+            "entry": entry,
+            "driver": hash_file(&harness_path)?,
+            "binary": hash_file(&binary)?,
+            "module": hash_file(module)?,
+        }));
         let executed = session.run(
             &format!("llvm-pair-{label}-execute"),
             &mut Command::new(&binary),
@@ -943,6 +951,63 @@ mod tests {
             assert_eq!(report["replay"]["stage"], "source");
             assert_eq!(report["replay"]["execute"]["stdout"], "");
             assert!(report["replay"].get("samples").is_none());
+        }
+    }
+
+    #[test]
+    fn replay_calls_each_declared_entry() {
+        if tools::locate(None, "clang").is_err() {
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let initial: Request =
+            serde_json::from_slice(&fs::read(fixture("renamed-entry.json")).unwrap()).unwrap();
+        for (name, source_entry, factor, outcome, target_value) in [
+            ("agreement", "scale_add", 4, "unverified", "4"),
+            ("disagreement", "scale_add", 5, "fail", "5"),
+            ("library-collision", "labs", 4, "unverified", "4"),
+        ] {
+            let case_root = directory.path().join(name);
+            fs::create_dir(&case_root).unwrap();
+            let source = module("source.ll").replace("@scale_add(", &format!("@{source_entry}("));
+            let target = module("target-renamed.ll").replace(", 4", &format!(", {factor}"));
+            fs::write(case_root.join("source.ll"), source).unwrap();
+            fs::write(case_root.join("target.ll"), target).unwrap();
+            let mut request = initial.clone();
+            request.source_module.entry = source_entry.to_owned();
+            request.target_module.path = "target.ll".to_owned();
+            let request_path = case_root.join("request.json");
+            fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+            let out = case_root.join("out");
+            assert!(
+                !run(Options {
+                    common: CommonOptions {
+                        out: out.clone(),
+                        toolchain: crate::PINNED_RUST.to_owned(),
+                        timeout_ms: 30_000,
+                        max_storage_mib: 64,
+                        min_free_mib: 0,
+                        check_lifecycle: false,
+                    },
+                    request: Some(request_path),
+                    replay: None,
+                })
+                .unwrap()
+            );
+            let report: Value =
+                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+            assert_eq!(report["outcome"], outcome, "{name}: {report}");
+            let samples = report["replay"]["samples"].as_array().unwrap();
+            let sample = samples
+                .iter()
+                .find(|sample| sample["input"][0] == 0 && sample["input"][1] == 1)
+                .unwrap();
+            assert_eq!(sample["source"], "4");
+            assert_eq!(sample["target"], target_value);
+            assert_eq!(
+                samples.iter().all(|sample| sample["agree"] == true),
+                factor == 4
+            );
         }
     }
 

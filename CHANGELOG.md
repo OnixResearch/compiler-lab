@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Call each declared LLVM entry through a separate retained replay driver.
+
 - Reject missing, extra, malformed, and out-of-range LLVM pair replay output before any comparison.
 
 - Refuse a self-test manifest that is not a file.
