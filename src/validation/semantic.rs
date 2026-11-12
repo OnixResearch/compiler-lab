@@ -73,6 +73,11 @@ struct Report {
 }
 
 fn read_case(path: &Path) -> Result<(Case, String)> {
+    ensure!(
+        path.is_file(),
+        "The case program is not a file at {}",
+        path.display()
+    );
     let bytes = fs::read(path).with_context(|| format!("Read {}", path.display()))?;
     let case: Case = serde_json::from_slice(&bytes)
         .with_context(|| format!("Decode the case program at {}", path.display()))?;

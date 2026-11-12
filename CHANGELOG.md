@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse a semantic case path that is not a file.
+
 - Refuse a replay or reduction bundle that is a file.
 
 - Read the Terrane detail as separate sentences.
