@@ -1043,6 +1043,10 @@ The report retains the binding and both module identities.
 An admitted pair then receives one executable replay.
 Both modules compile through the recorded Clang at `-O2` against one generated driver.
 The driver runs 16 boundary input pairs: both words from `0`, `1`, `2^63`, and `2^64−1`.
+Each side must return exactly 16 unsigned decimal output records within the u64 range.
+Missing, extra, malformed, or out-of-range records report `harness_error`.
+The replay retains the failed execution output and creates no comparison samples.
+A declared control cannot turn an output error into a refutation.
 A disagreement reports `fail` with the input pair and both results.
 A process timeout reports `timeout`, and a storage stop reports `storage_limit`.
 Neither becomes an agreement, and a full sample still stays `unverified`.

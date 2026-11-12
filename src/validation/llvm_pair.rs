@@ -269,7 +269,12 @@ pub fn run(options: Options) -> Result<bool> {
     let mut session = session;
     let replay = replay(&mut session, &request, &source_path, &target_path)?;
     report.replay = Some(replay.clone());
-    if let Some(control) = &request.control {
+    if let Some(control) = &request.control
+        && matches!(
+            replay["outcome"].as_str(),
+            Some("agreement" | "disagreement")
+        )
+    {
         return finish_control(session, &report, &replay, control);
     }
     match replay["outcome"].as_str() {
@@ -310,6 +315,13 @@ pub fn run(options: Options) -> Result<bool> {
         Some("storage_limit") => {
             report.outcome = Outcome::StorageLimit;
             report.detail = stopped_detail(&replay, "storage limit");
+        }
+        Some("invalid_output") => {
+            report.outcome = Outcome::HarnessError;
+            report.detail = replay["detail"]
+                .as_str()
+                .unwrap_or("The replay output is invalid.")
+                .to_owned();
         }
         Some("unavailable") => {
             report.outcome = Outcome::Unavailable;
@@ -439,16 +451,30 @@ fn replay(
                 "execute": executed}),
             );
         }
-        outputs.push(executed.stdout.trim().to_owned());
+        outputs.push(executed);
     }
-    let mut samples = Vec::new();
-    let source_values = outputs[0].lines().collect::<Vec<_>>();
-    let target_values = outputs[1].lines().collect::<Vec<_>>();
+    let mut values = Vec::with_capacity(outputs.len());
+    for (side, executed) in ["source", "target"].into_iter().zip(&outputs) {
+        match replay_values(side, &executed.stdout, pairs.len()) {
+            Ok(parsed) => values.push(parsed),
+            Err(error) => {
+                return Ok(json!({
+                    "outcome": "invalid_output",
+                    "stage": side,
+                    "detail": sentence(format!("{error:#}")),
+                    "execute": executed,
+                    "identities": identities,
+                    "tool": clang,
+                }));
+            }
+        }
+    }
+    let mut samples = Vec::with_capacity(pairs.len());
     for (index, pair) in pairs.iter().enumerate() {
-        let source = source_values.get(index).copied().unwrap_or("absent");
-        let target = target_values.get(index).copied().unwrap_or("absent");
+        let (source, source_word) = values[0][index];
+        let (target, target_word) = values[1][index];
         samples.push(
-            json!({"input": pair, "source": source, "target": target, "agree": source == target}),
+            json!({"input": pair, "source": source, "target": target, "agree": source_word == target_word}),
         );
     }
     let disagreement = samples
@@ -459,6 +485,34 @@ fn replay(
         json!({"outcome": if disagreement.is_some() { "disagreement" } else { "agreement" },
         "samples": samples, "identities": identities, "tool": clang}),
     )
+}
+
+fn replay_values<'a>(side: &str, stdout: &'a str, expected: usize) -> Result<Vec<(&'a str, u64)>> {
+    let mut values = Vec::with_capacity(expected);
+    for (index, line) in stdout.lines().enumerate() {
+        ensure!(
+            index < expected,
+            "The {side} replay returned more than {expected} output records."
+        );
+        ensure!(
+            !line.is_empty() && line.bytes().all(|byte| byte.is_ascii_digit()),
+            "The {side} replay output record {} is not an unsigned decimal integer.",
+            index + 1
+        );
+        let value = line.parse::<u64>().map_err(|_| {
+            anyhow::anyhow!(
+                "The {side} replay output record {} is outside the u64 range.",
+                index + 1
+            )
+        })?;
+        values.push((line, value));
+    }
+    ensure!(
+        values.len() == expected,
+        "The {side} replay returned {} output records, but expected {expected}.",
+        values.len()
+    );
+    Ok(values)
 }
 
 fn request_reasons(request: &Request) -> Vec<String> {
@@ -826,6 +880,70 @@ mod tests {
 
     fn module(name: &str) -> String {
         fs::read_to_string(fixture(name)).unwrap()
+    }
+
+    #[test]
+    fn replay_output_accepts_complete_u64_records() {
+        assert_eq!(
+            replay_values("source", "0\n18446744073709551615\n", 2).unwrap(),
+            [("0", 0), ("18446744073709551615", u64::MAX)]
+        );
+    }
+
+    #[test]
+    fn replay_output_rejects_missing_extra_and_invalid_records() {
+        for stdout in [
+            "",
+            "0\n",
+            "0\n1\n2\n",
+            "0\nabsent\n",
+            "0\n-1\n",
+            "0\n18446744073709551616\n",
+            "0\n\n",
+            "0\n 1\n",
+        ] {
+            assert!(replay_values("target", stdout, 2).is_err(), "{stdout:?}");
+        }
+    }
+
+    #[test]
+    fn empty_replay_output_never_counts_as_agreement_or_refutation() {
+        if tools::locate(None, "clang").is_err() {
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        for (name, control) in [("pair", None), ("control", Some("missing-output"))] {
+            let mut request = request();
+            request.source_module.path = fixture("exit-before-output.ll").display().to_string();
+            request.target_module.path = request.source_module.path.clone();
+            request.permitted_externals = vec!["exit".to_owned()];
+            request.control = control.map(str::to_owned);
+            let request_path = directory.path().join(format!("{name}.json"));
+            fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+            let out = directory.path().join(name);
+            assert!(
+                !run(Options {
+                    common: CommonOptions {
+                        out: out.clone(),
+                        toolchain: crate::PINNED_RUST.to_owned(),
+                        timeout_ms: 30_000,
+                        max_storage_mib: 64,
+                        min_free_mib: 0,
+                        check_lifecycle: false,
+                    },
+                    request: Some(request_path),
+                    replay: None,
+                })
+                .unwrap()
+            );
+            let report: Value =
+                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+            assert_eq!(report["outcome"], "harness_error");
+            assert_eq!(report["replay"]["outcome"], "invalid_output");
+            assert_eq!(report["replay"]["stage"], "source");
+            assert_eq!(report["replay"]["execute"]["stdout"], "");
+            assert!(report["replay"].get("samples").is_none());
+        }
     }
 
     fn reasons(source: &str, target: &str) -> Vec<String> {

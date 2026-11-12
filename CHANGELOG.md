@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject missing, extra, malformed, and out-of-range LLVM pair replay output before any comparison.
+
 - Refuse a self-test manifest that is not a file.
 
 - Refuse an RTL equivalence source that is not a file.
