@@ -661,19 +661,22 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             request.result
         ));
     }
-    let Some(triple) = target_triple(text) else {
-        reasons.push(format!("The {side} module declares no target triple"));
-        return reasons;
+    let declarations = match target_declarations(text) {
+        Ok(declarations) => declarations,
+        Err(error) => {
+            reasons.push(format!(
+                "The {side} module did not pass target admission. {error}"
+            ));
+            return reasons;
+        }
     };
+    let triple = declarations.triple;
     if triple != module.triple {
         reasons.push(format!(
             "The {side} triple {triple} differs from its declaration"
         ));
     }
-    let Some(layout) = data_layout(text) else {
-        reasons.push(format!("The {side} module declares no data layout"));
-        return reasons;
-    };
+    let layout = declarations.data_layout;
     if layout != module.data_layout {
         reasons.push(format!(
             "The {side} data layout differs from its declaration"
@@ -772,18 +775,51 @@ fn split_signature(line: &str) -> Option<ModuleSignature<'_>> {
     })
 }
 
-fn target_triple(text: &str) -> Option<String> {
-    let line = text.lines().find(|line| line.contains("target triple"))?;
-    let (_, value) = line.split_once('=')?;
-    Some(value.trim().trim_matches('"').to_owned())
+struct TargetDeclarations<'a> {
+    triple: &'a str,
+    data_layout: &'a str,
 }
 
-fn data_layout(text: &str) -> Option<String> {
-    let line = text
-        .lines()
-        .find(|line| line.contains("target datalayout"))?;
-    let (_, value) = line.split_once('=')?;
-    Some(value.trim().trim_matches('"').to_owned())
+fn target_declarations(text: &str) -> Result<TargetDeclarations<'_>> {
+    let mut position = 0;
+    let mut groups = 0_usize;
+    let mut triple = None;
+    let mut data_layout = None;
+    while let Some(token) = next_llvm_token(text, &mut position)? {
+        match token {
+            LlvmToken::Symbol(b'{') => groups += 1,
+            LlvmToken::Symbol(b'}') => {
+                groups = groups
+                    .checked_sub(1)
+                    .context("A closing brace has no opening brace")?;
+            }
+            LlvmToken::Word("target") if groups == 0 => {
+                let (setting, slot) = match next_llvm_token(text, &mut position)? {
+                    Some(LlvmToken::Word("triple")) => ("triple", &mut triple),
+                    Some(LlvmToken::Word("datalayout")) => ("datalayout", &mut data_layout),
+                    _ => continue,
+                };
+                ensure!(slot.is_none(), "The target {setting} declaration repeats");
+                ensure!(
+                    matches!(
+                        next_llvm_token(text, &mut position)?,
+                        Some(LlvmToken::Symbol(b'='))
+                    ),
+                    "The target {setting} declaration has no equals sign"
+                );
+                let Some(LlvmToken::Quoted(value)) = next_llvm_token(text, &mut position)? else {
+                    anyhow::bail!("The target {setting} declaration has no quoted value");
+                };
+                *slot = Some(value);
+            }
+            _ => {}
+        }
+    }
+    ensure!(groups == 0, "An opening brace has no closing brace");
+    Ok(TargetDeclarations {
+        triple: triple.context("The target triple is absent")?,
+        data_layout: data_layout.context("The data layout is absent")?,
+    })
 }
 
 fn function_body(text: &str) -> &str {
@@ -810,63 +846,101 @@ struct BodyFeatures<'a> {
 }
 
 fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
-    let bytes = body.as_bytes();
     let mut features = BodyFeatures::default();
     let mut position = 0;
-    while position < bytes.len() {
-        match bytes[position] {
-            b';' => {
-                position += 1;
-                while position < bytes.len() && !matches!(bytes[position], b'\r' | b'\n') {
-                    position += 1;
-                }
-            }
-            b'"' => position = quoted_end(body, position)? + 1,
-            b'%' | b'!' => {
-                position += 1;
-                while position < bytes.len() && name_byte(bytes[position]) {
-                    position += 1;
-                }
-            }
-            b'@' => {
-                position += 1;
-                let name = if bytes.get(position) == Some(&b'"') {
-                    let end = quoted_end(body, position)?;
-                    let name = decoded_external_name(&body[position + 1..end])?;
-                    position = end + 1;
-                    name
-                } else {
-                    let start = position;
-                    while position < bytes.len() && name_byte(bytes[position]) {
-                        position += 1;
-                    }
-                    Cow::Borrowed(&body[start..position])
-                };
+    while let Some(token) = next_llvm_token(body, &mut position)? {
+        match token {
+            LlvmToken::Global(spelling) => {
+                let name = decoded_external_name(spelling)?;
                 ensure!(!name.is_empty(), "An external name is empty or unreadable");
                 if !features.externals.contains(&name) {
                     features.externals.push(name);
                 }
             }
-            byte if name_byte(byte) => {
-                let start = position;
-                position += 1;
-                while position < bytes.len() && name_byte(bytes[position]) {
-                    position += 1;
-                }
-                if bytes.get(position) == Some(&b':') {
-                    continue;
-                }
-                let word = &body[start..position];
+            LlvmToken::Word(word) => {
                 if let Some(index) = LOOP_TOKENS.iter().position(|token| *token == word) {
                     features.loops[index] = true;
                 } else if let Some(index) = MEMORY_TOKENS.iter().position(|token| *token == word) {
                     features.memory[index] = true;
                 }
             }
-            _ => position += 1,
+            _ => {}
         }
     }
     Ok(features)
+}
+
+enum LlvmToken<'a> {
+    Word(&'a str),
+    Global(&'a str),
+    Quoted(&'a str),
+    Symbol(u8),
+}
+
+fn next_llvm_token<'a>(text: &'a str, position: &mut usize) -> Result<Option<LlvmToken<'a>>> {
+    let bytes = text.as_bytes();
+    while *position < bytes.len() {
+        let byte = bytes[*position];
+        match byte {
+            b';' => {
+                *position += 1;
+                while *position < bytes.len() && !matches!(bytes[*position], b'\r' | b'\n') {
+                    *position += 1;
+                }
+            }
+            byte if byte.is_ascii_whitespace() => *position += 1,
+            b'"' => {
+                let start = *position + 1;
+                let end = quoted_end(text, *position)?;
+                *position = end + 1;
+                return Ok(Some(LlvmToken::Quoted(&text[start..end])));
+            }
+            b'%' | b'!' => {
+                *position += 1;
+                if bytes.get(*position) == Some(&b'"') {
+                    *position = quoted_end(text, *position)? + 1;
+                } else {
+                    while *position < bytes.len() && name_byte(bytes[*position]) {
+                        *position += 1;
+                    }
+                }
+                return Ok(Some(LlvmToken::Symbol(byte)));
+            }
+            b'@' => {
+                *position += 1;
+                let name = if bytes.get(*position) == Some(&b'"') {
+                    let start = *position + 1;
+                    let end = quoted_end(text, *position)?;
+                    *position = end + 1;
+                    &text[start..end]
+                } else {
+                    let start = *position;
+                    while *position < bytes.len() && name_byte(bytes[*position]) {
+                        *position += 1;
+                    }
+                    &text[start..*position]
+                };
+                return Ok(Some(LlvmToken::Global(name)));
+            }
+            byte if name_byte(byte) => {
+                let start = *position;
+                *position += 1;
+                while *position < bytes.len() && name_byte(bytes[*position]) {
+                    *position += 1;
+                }
+                if bytes.get(*position) == Some(&b':') {
+                    *position += 1;
+                    return Ok(Some(LlvmToken::Symbol(b':')));
+                }
+                return Ok(Some(LlvmToken::Word(&text[start..*position])));
+            }
+            _ => {
+                *position += 1;
+                return Ok(Some(LlvmToken::Symbol(byte)));
+            }
+        }
+    }
+    Ok(None)
 }
 
 fn name_byte(byte: u8) -> bool {
@@ -1203,6 +1277,89 @@ mod tests {
     }
 
     #[test]
+    fn misleading_target_declarations_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let request = request();
+        let triple_line = format!("target triple = \"{}\"", request.source_module.triple);
+        let layout_line = format!(
+            "target datalayout = \"{}\"",
+            request.source_module.data_layout
+        );
+        let other_triple = "target triple = \"x86_64-unknown-linux-gnu\"";
+        let other_layout = layout_line.replace("i64:64", "i64:32");
+        for (name, module, field) in [
+            (
+                "comment-triple",
+                format!(
+                    "; {triple_line}\n{}",
+                    template.replace(&triple_line, other_triple)
+                ),
+                "triple",
+            ),
+            (
+                "comment-layout",
+                format!(
+                    "; {layout_line}\n{}",
+                    template.replace(&layout_line, &other_layout)
+                ),
+                "layout",
+            ),
+            (
+                "duplicate-triple",
+                template.replace(&triple_line, &format!("{triple_line}\n{other_triple}")),
+                "triple",
+            ),
+            (
+                "duplicate-layout",
+                template.replace(&layout_line, &format!("{layout_line}\n{other_layout}")),
+                "layout",
+            ),
+        ] {
+            for (side, target_only) in [("source", false), ("target", true)] {
+                let case_root = directory.path().join(format!("{name}-{side}"));
+                fs::create_dir(&case_root).unwrap();
+                fs::write(
+                    case_root.join("source.ll"),
+                    if target_only { &template } else { &module },
+                )
+                .unwrap();
+                fs::write(
+                    case_root.join("target.ll"),
+                    if target_only { &module } else { &template },
+                )
+                .unwrap();
+                let request_path = case_root.join("request.json");
+                fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                let out = case_root.join("out");
+                assert!(
+                    !run(Options {
+                        common: CommonOptions {
+                            out: out.clone(),
+                            toolchain: crate::PINNED_RUST.to_owned(),
+                            timeout_ms: 30_000,
+                            max_storage_mib: 64,
+                            min_free_mib: 0,
+                            check_lifecycle: false,
+                        },
+                        request: Some(request_path),
+                        replay: None,
+                    })
+                    .unwrap()
+                );
+                let report: Value =
+                    serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+                assert_eq!(report["outcome"], "unsupported", "{name}-{side}: {report}");
+                assert!(report.get("replay").is_none());
+                assert!(report["reasons"].as_array().unwrap().iter().any(|reason| {
+                    let reason = reason.as_str().unwrap();
+                    reason.contains(side) && reason.contains(field)
+                }));
+            }
+        }
+    }
+
+    #[test]
     fn external_names_preserve_integer_results() {
         if tools::locate(None, "clang").is_err() {
             return;
@@ -1219,6 +1376,22 @@ mod tests {
         let quoted = format!(
             "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n\"block load store\":\n  %\"value; load store alloca br phi\" = add i64 %a, %b\n  %scaled = shl i64 %\"value; load store alloca br phi\", 2\n  ret i64 %scaled\n}}\n"
         );
+        let commented_targets = template
+            .lines()
+            .map(|line| {
+                if line.starts_with("target ") {
+                    format!("{line} ; retained target\n")
+                } else {
+                    format!("{line}\n")
+                }
+            })
+            .collect::<String>();
+        let tabbed_targets = template
+            .replace("target triple =", "target\ttriple\t=")
+            .replace("target datalayout =", "target\tdatalayout\t=");
+        let quoted_filename =
+            format!("source_filename = \"target triple target datalayout\"\n{template}");
+        let same_line_targets = template.replacen("\ntarget triple", " target triple", 1);
         let external = |spelling: &str| {
             format!(
                 "{preamble}declare i32 @{spelling}(i32)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %ignored = call i32 @{spelling}(i32 0)\n  %sum = add i64 %a, %b\n  %scaled = shl i64 %sum, 2\n  ret i64 %scaled\n}}\n"
@@ -1228,6 +1401,10 @@ mod tests {
             ("local-names", named, Vec::new()),
             ("comment-words", comments, Vec::new()),
             ("quoted-words", quoted, Vec::new()),
+            ("commented-targets", commented_targets, Vec::new()),
+            ("tabbed-targets", tabbed_targets, Vec::new()),
+            ("quoted-filename", quoted_filename, Vec::new()),
+            ("same-line-targets", same_line_targets, Vec::new()),
             ("quoted", external("\"abs\""), vec!["abs".to_owned()]),
             ("escaped", external("\"a\\62s\""), vec!["abs".to_owned()]),
         ] {

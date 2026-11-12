@@ -1027,6 +1027,12 @@ The actual argument types and result type must match the request.
 A different argument count, a variadic entry, or a different result type reports `unsupported` before native replay.
 The signature reader checks the supported scalar shape, not the complete LLVM interface or ABI.
 
+Each module must declare exactly one top-level target triple and one data layout.
+The declaration values must match the request.
+Comments and quoted data do not supply declarations.
+Repeated target declarations report `unsupported` before replay.
+Tabs, line breaks, and trailing comments do not change the declaration values.
+
 The body checks include instructions after `{` on the definition line.
 The same refusal rules apply to source modules, target modules, and retained replay.
 The token checks ignore comments and quoted data, and match opcode words outside names and labels.

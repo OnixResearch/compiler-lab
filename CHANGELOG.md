@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Read actual LLVM target declarations, reject repeated declarations, and ignore comments or quoted data.
+
 - Ignore comments and quoted names when LLVM pair admission checks restricted opcodes.
 
 - Check quoted and escaped LLVM external names against the permission list before replay.
