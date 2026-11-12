@@ -608,6 +608,16 @@ All files with the same index belong to one comparison record.
 This rule applies to baseline and candidate bundles.
 `--candidate-include` adds source files, not implementations.
 
+A top-level `pass` does not replace an implementation's stage evidence.
+Each implementation needs exactly one `pass` observation for each of `synthesis`, `netlist-simulation`, and `netlist-equivalence`.
+A missing or duplicate observation for those stages excludes the record.
+Any non-pass observation for the implementation also excludes it.
+Observations from other implementations do not satisfy those checks.
+Missing or empty `observations` arrays supply no stage evidence.
+
+These checks do not independently verify a tool result.
+The consumer does not rerun simulation or equivalence checks.
+
 Each generic measurement value must match the corresponding count in its candidate's retained netlist record.
 A disagreement keeps the record inspectable but excludes it from percentage results and the Pareto frontier.
 Consistency between report fields does not independently verify a count.

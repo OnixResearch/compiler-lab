@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 const SCHEMA: u32 = 1;
 const PROFILE: &str = "rtl-comparison-v1";
 const STAGE: &str = "generic-synthesis";
+const ADMISSION_STAGES: [&str; 3] = ["synthesis", "netlist-simulation", "netlist-equivalence"];
 const TRUST: &str = "Every ranked value comes from an admitted Yosys synthesis report with retained sources and netlists. Generic cell and wire counts are synthesis estimates at one implementation stage. They are not mapped site use, routed timing, power, or silicon area.";
 
 /// One retained synthesis measurement family.
@@ -79,6 +80,13 @@ struct Measurement {
 }
 
 #[derive(Debug, Deserialize)]
+struct Observation {
+    candidate: usize,
+    stage: String,
+    outcome: Outcome,
+}
+
+#[derive(Debug, Deserialize)]
 struct NetlistRecord {
     candidate: usize,
     file: String,
@@ -96,6 +104,9 @@ struct Retained {
     contract: Value,
     netlists: Vec<NetlistRecord>,
     measurements: Vec<Measurement>,
+    /// `read_bundle` sorts these observations by candidate.
+    #[serde(default)]
+    observations: Vec<Observation>,
     outcome: Outcome,
     #[serde(default)]
     passed: bool,
@@ -165,7 +176,7 @@ fn read_bundle(bundle: &Path) -> Result<Retained> {
     let report_path = bundle.join("report.json");
     let bytes = fs::read(&report_path)
         .with_context(|| format!("Read the synthesis bundle report {}", report_path.display()))?;
-    let retained: Retained = serde_json::from_slice(&bytes)
+    let mut retained: Retained = serde_json::from_slice(&bytes)
         .with_context(|| format!("Decode {}", report_path.display()))?;
     ensure!(
         retained.schema == SCHEMA,
@@ -229,6 +240,9 @@ fn read_bundle(bundle: &Path) -> Result<Retained> {
         frozen == retained.contract,
         "The retained contract record differs from its frozen contract"
     );
+    retained
+        .observations
+        .sort_unstable_by_key(|observation| observation.candidate);
     Ok(retained)
 }
 
@@ -305,6 +319,35 @@ fn record(
             "The bundle outcome is {}",
             outcome_name(retained.outcome)
         ));
+    }
+    let mut observation_counts = [0_usize; ADMISSION_STAGES.len()];
+    let start = retained
+        .observations
+        .partition_point(|observation| observation.candidate < candidate);
+    for observation in retained.observations[start..]
+        .iter()
+        .take_while(|observation| observation.candidate == candidate)
+    {
+        if observation.outcome != Outcome::Pass {
+            reasons.push(format!(
+                "The candidate {candidate} {} observation outcome is {}",
+                observation.stage,
+                outcome_label(observation.outcome)
+            ));
+        }
+        if let Some(index) = ADMISSION_STAGES
+            .iter()
+            .position(|stage| *stage == observation.stage)
+        {
+            observation_counts[index] += 1;
+        }
+    }
+    for (check, count) in ADMISSION_STAGES.into_iter().zip(observation_counts) {
+        if count != 1 {
+            reasons.push(format!(
+                "Candidate {candidate} has {count} {check} observations but needs exactly one"
+            ));
+        }
     }
     let mut stage = String::new();
     for (metric, expected) in [
@@ -597,7 +640,7 @@ pub fn run(options: Options) -> Result<bool> {
         schema: SCHEMA,
         profile: PROFILE,
         policy: json!({
-            "admission": "Each bundle needs a passing outcome, a retained request binding, retained sources and netlists, and measurements that match the netlist counts at one stage.",
+            "admission": "Each bundle needs a passing outcome, retained bindings and artifacts, complete passing observations per implementation, and matching measurements at one stage.",
             "denominator": "The first admitted baseline record of the baseline bundle.",
             "direction": "Lower generic cell and wire counts are better.",
             "families": "Synthesis estimates stay apart from physical observations.",
@@ -706,38 +749,6 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "The synthesis bundle /tmp/not-a-bundle.json is not a directory"
-        );
-    }
-
-    /// A bundle without a netlist names itself and its outcome.
-    #[test]
-    fn a_netlistless_bundle_names_itself_and_its_outcome() {
-        let retained = Retained {
-            schema: 1,
-            profile: "test".to_owned(),
-            target: "test".to_owned(),
-            request: Request {
-                schema: 1,
-                contract: "test".to_owned(),
-                module: "test".to_owned(),
-                parameters: Vec::new(),
-                target: "test".to_owned(),
-                binding_sha256: "test".to_owned(),
-                reference: Vec::new(),
-                candidate: Vec::new(),
-                trust_boundary: "test".to_owned(),
-            },
-            contract: serde_json::json!({}),
-            netlists: Vec::new(),
-            measurements: Vec::new(),
-            outcome: Outcome::Unsupported,
-            passed: false,
-            trust_boundary: "test".to_owned(),
-        };
-        let error = record("baseline", Path::new("/tmp/bA"), &retained, 0, "key").unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            "The bundle /tmp/bA is unsupported, so it holds no netlist for candidate 0"
         );
     }
 

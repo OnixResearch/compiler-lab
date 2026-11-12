@@ -312,6 +312,147 @@ class RtlComparisonTests(unittest.TestCase):
                                     [expected_wires],
                                 )
 
+    def test_missing_failed_or_duplicate_observations_never_rank(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            result = self.synthesize(baseline, "candidate-barrel.v")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            candidate = root / "candidate"
+            result = self.synthesize(candidate, "candidate-direct.v")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            cases = [
+                (stage, fault)
+                for stage in ("synthesis", "netlist-simulation", "netlist-equivalence")
+                for fault in (
+                    "fail", "unavailable", "unsupported", "unverified",
+                    "timeout", "storage_limit", "harness_error",
+                    "missing", "duplicate", "foreign",
+                )
+            ]
+            cases += [
+                ("all", "empty"), ("all", "absent"), ("all", "extra-failure")
+            ]
+            for role in ("baseline", "candidate"):
+                for stage, fault in cases:
+                    with self.subTest(role=role, stage=stage, fault=fault):
+                        changed = root / f"changed-{role}-{stage}-{fault}"
+                        shutil.copytree(
+                            baseline if role == "baseline" else candidate, changed
+                        )
+                        document = self.report(changed)
+                        if fault == "empty":
+                            document["observations"] = []
+                        elif fault == "absent":
+                            del document["observations"]
+                        elif fault == "extra-failure":
+                            document["observations"].append({
+                                "candidate": 0,
+                                "stage": "interface",
+                                "outcome": "unsupported",
+                                "detail": "Injected observation admission control.",
+                            })
+                        elif fault == "missing":
+                            document["observations"] = [
+                                item for item in document["observations"]
+                                if item["stage"] != stage
+                            ]
+                        else:
+                            observation = next(
+                                item for item in document["observations"]
+                                if item["stage"] == stage
+                            )
+                            if fault == "duplicate":
+                                document["observations"].append(dict(observation))
+                            elif fault == "foreign":
+                                observation["candidate"] = 1
+                            else:
+                                observation["outcome"] = fault
+                        (changed / "report.json").write_text(json.dumps(document))
+                        out = root / f"comparison-{role}-{stage}-{fault}"
+                        result = self.compare(
+                            out,
+                            changed if role == "baseline" else baseline,
+                            [changed if role == "candidate" else candidate],
+                        )
+                        if role == "baseline":
+                            self.assertEqual(result.returncode, 2, result.stderr)
+                            self.assertFalse((out / "report.json").exists())
+                        else:
+                            self.assertEqual(result.returncode, 1, result.stderr)
+                            report = self.report(out)
+                            self.assertEqual(report["outcome"], "unverified")
+                            self.assertFalse(report["records"][1]["admitted"])
+                            self.assertEqual(
+                                [
+                                    (row["record"], row["metric"], row["value"])
+                                    for row in report["ranked"]
+                                ],
+                                [(0, "generic-cells", 378), (0, "generic-wires", 325)],
+                            )
+                            self.assertEqual(report["frontier"], [0])
+                            self.assertEqual(report["dominated"], [])
+                            self.assertEqual(report["search_accounting"]["admitted"], 1)
+
+    def test_observations_stay_with_their_implementation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            result = self.synthesize(baseline, "candidate-barrel.v")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            candidate = root / "candidate"
+            result = self.synthesize(candidate, "candidate-direct.v")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            multiple = root / "multiple"
+            result = self.synthesize(
+                multiple, "candidate-barrel.v", "candidate-direct.v"
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for role, admitted, wires, frontier, dominated in (
+                (
+                    "baseline", [False, True, True],
+                    [(1, 319, 0), (2, 319, 0)], [1, 2], [],
+                ),
+                (
+                    "candidate", [True, False, True],
+                    [(0, 325, 0), (2, 319, 18461)], [2], [0],
+                ),
+            ):
+                with self.subTest(role=role):
+                    changed = root / f"changed-{role}"
+                    shutil.copytree(multiple, changed)
+                    document = self.report(changed)
+                    document["observations"] = [
+                        item for item in document["observations"]
+                        if not (
+                            item["candidate"] == 0
+                            and item["stage"] == "netlist-equivalence"
+                        )
+                    ]
+                    (changed / "report.json").write_text(json.dumps(document))
+                    out = root / f"comparison-{role}"
+                    result = self.compare(
+                        out,
+                        changed if role == "baseline" else baseline,
+                        [changed if role == "candidate" else candidate],
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    report = self.report(out)
+                    self.assertEqual(
+                        [item["admitted"] for item in report["records"]], admitted
+                    )
+                    self.assertEqual(
+                        [
+                            (row["record"], row["value"], row["improvement_ppm"])
+                            for row in report["ranked"]
+                            if row["metric"] == "generic-wires"
+                        ],
+                        wires,
+                    )
+                    self.assertEqual(report["frontier"], frontier)
+                    self.assertEqual(report["dominated"], dominated)
+                    self.assertEqual(report["search_accounting"]["admitted"], 2)
+
     def test_inconsistent_counts_never_enter_the_ranking(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject RTL comparison records without complete passing observations for their own implementation.
+
 - Compare RTL implementations by retained candidate index instead of source file count.
 
 - Reject LLVM pair shifts without a constant amount below the scalar integer width before native replay.
