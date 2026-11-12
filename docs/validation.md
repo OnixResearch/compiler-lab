@@ -1065,6 +1065,11 @@ This also applies to a literal used by `freeze`.
 The retained module bytes keep the symbolic value, without numeric comparison samples.
 Names, labels, quoted data, and comments do not supply symbolic values.
 
+`nuw`, `nsw`, and `exact` report `unsupported` before native replay.
+This applies under either poison policy and to either module, including retained replay.
+The lane does not check their overflow or exactness conditions.
+Names, labels, quoted names, and comments do not supply these flags.
+
 `freeze` with an ordinary operand remains supported.
 This guard does not establish general LLVM definedness.
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM `nuw`, `nsw`, and `exact` flags before native pair replay, without numeric poison samples.
+
 - Name the key mismatch when every RTL comparison candidate bundle is incomparable.
 
 - Bind each ranked RTL comparison value to its retained record.

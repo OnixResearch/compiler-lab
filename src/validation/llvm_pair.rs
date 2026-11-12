@@ -26,6 +26,7 @@ const LOOP_TOKENS: [&str; 6] = ["br", "switch", "phi", "indirectbr", "invoke", "
 const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
 const VALUE_ATTRIBUTES: [&str; 3] = ["noundef", "signext", "zeroext"];
 const SYMBOLIC_VALUES: [&str; 2] = ["poison", "undef"];
+const POISON_FLAGS: [&str; 3] = ["nuw", "nsw", "exact"];
 const MEMORY_TOKENS: [&str; 18] = [
     "load",
     "store",
@@ -725,6 +726,13 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
+    for (flag, found) in POISON_FLAGS.into_iter().zip(features.poison_flags) {
+        if found {
+            reasons.push(format!(
+                "The {side} body uses the poison flag {flag} outside the native replay profile"
+            ));
+        }
+    }
     for name in features.externals {
         if !request
             .permitted_externals
@@ -955,6 +963,7 @@ struct BodyFeatures<'a> {
     loops: [bool; LOOP_TOKENS.len()],
     memory: [bool; MEMORY_TOKENS.len()],
     symbolic_values: [bool; SYMBOLIC_VALUES.len()],
+    poison_flags: [bool; POISON_FLAGS.len()],
     externals: Vec<Cow<'a, str>>,
 }
 
@@ -981,6 +990,8 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                 } else if let Some(index) = SYMBOLIC_VALUES.iter().position(|value| *value == word)
                 {
                     features.symbolic_values[index] = true;
+                } else if let Some(index) = POISON_FLAGS.iter().position(|flag| *flag == word) {
+                    features.poison_flags[index] = true;
                 }
             }
             _ => {}
@@ -1236,6 +1247,64 @@ mod tests {
             assert_eq!(signature.entry, "scale_add");
             assert_eq!(signature.arguments, ["i64", "i64"]);
             assert_eq!(signature.result, "i64");
+        }
+    }
+
+    #[test]
+    fn poison_flags_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (flag, instruction) in [
+            ("nuw", "add nuw i64 %a, %b"),
+            ("nsw", "add nsw i64 %a, %b"),
+            ("exact", "lshr exact i64 %a, 1"),
+        ] {
+            let flagged = format!(
+                "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  %value = {instruction}\n  ret i64 %value\n}}\n"
+            );
+            let plain = flagged.replace(&format!("{flag} "), "");
+            for policy in ["exclude", "preserve-symbolic"] {
+                for side in ["source", "target"] {
+                    let mut request = request();
+                    request.relation = "refinement".to_owned();
+                    request.direction = "source-to-target".to_owned();
+                    request.poison_policy = policy.to_owned();
+                    let name = format!("{flag}-{policy}-{side}");
+                    let case_root = directory.path().join(&name);
+                    fs::create_dir(&case_root).unwrap();
+                    for role in ["source", "target"] {
+                        fs::write(
+                            case_root.join(format!("{role}.ll")),
+                            if role == side { &flagged } else { &plain },
+                        )
+                        .unwrap();
+                    }
+                    let request_path = case_root.join("request.json");
+                    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                    let out = case_root.join("out");
+                    assert!(
+                        !run(Options {
+                            common: CommonOptions {
+                                out: out.clone(),
+                                toolchain: crate::PINNED_RUST.to_owned(),
+                                timeout_ms: 30_000,
+                                max_storage_mib: 64,
+                                min_free_mib: 0,
+                                check_lifecycle: false,
+                            },
+                            request: Some(request_path),
+                            replay: None,
+                        })
+                        .unwrap()
+                    );
+                    let report: Value =
+                        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                            .unwrap();
+                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                }
+            }
         }
     }
 
