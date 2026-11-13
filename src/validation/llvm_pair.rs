@@ -846,6 +846,12 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
         }
     }
     for name in features.externals {
+        if name.as_ref() != module.entry && !name.starts_with("llvm.") {
+            reasons.push(format!(
+                "The {side} external {name} has no native replay model"
+            ));
+            continue;
+        }
         if let Some(declaration) = declarations
             .function_declarations
             .iter()
@@ -3759,6 +3765,71 @@ mod tests {
     }
 
     #[test]
+    fn unmodeled_external_symbols_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (index, (name, callee, cast)) in [
+            ("getpid", "getpid", false),
+            ("getpid", r#""\67etpid""#, false),
+            ("getpid", "getpid", true),
+            ("getppid", "getppid", false),
+            ("llvmish", "llvmish", false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let operand = if cast {
+                format!("bitcast (ptr @{callee} to ptr)")
+            } else {
+                format!("@{callee}")
+            };
+            let external = format!(
+                "{preamble}declare i32 @{callee}()\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %pid = call i32 {operand}()\n  %value = zext i32 %pid to i64\n  ret i64 %value\n}}\n"
+            );
+            for policy in ["exclude", "preserve-symbolic"] {
+                for side in ["source", "target"] {
+                    let case_root = directory.path().join(format!("{index}-{policy}-{side}"));
+                    fs::create_dir(&case_root).unwrap();
+                    for role in ["source", "target"] {
+                        fs::write(
+                            case_root.join(format!("{role}.ll")),
+                            if role == side { &external } else { &template },
+                        )
+                        .unwrap();
+                    }
+                    let mut request = request();
+                    request.poison_policy = policy.to_owned();
+                    request.permitted_externals = vec![name.to_owned()];
+                    let request_path = case_root.join("request.json");
+                    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                    let out = case_root.join("out");
+                    assert!(
+                        !run(Options {
+                            common: CommonOptions {
+                                out: out.clone(),
+                                toolchain: crate::PINNED_RUST.to_owned(),
+                                timeout_ms: 30_000,
+                                max_storage_mib: 64,
+                                min_free_mib: 0,
+                                check_lifecycle: false,
+                            },
+                            request: Some(request_path),
+                            replay: None,
+                        })
+                        .unwrap()
+                    );
+                    let report: Value =
+                        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                            .unwrap();
+                    assert_eq!(report["outcome"], "unsupported", "{index}-{side}: {report}");
+                    assert!(report.get("replay").is_none(), "{index}-{side}: {report}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn llvm_assume_refuses_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -5044,6 +5115,22 @@ mod tests {
         };
         for (name, source, allowed) in [
             (
+                "retained-entry-reference",
+                template.replace(
+                    "ret i64 %scaled",
+                    "%nonnull = icmp ne ptr @scale_add, null\n  %value = select i1 %nonnull, i64 %scaled, i64 99\n  ret i64 %value",
+                ),
+                vec!["scale_add".to_owned()],
+            ),
+            (
+                "unused-host-declarations",
+                format!(
+                    "{preamble}declare i32 @getpid()\ndefine {}\ndeclare i32 @\"getppid\"()\n",
+                    template.split_once("define ").unwrap().1
+                ),
+                Vec::new(),
+            ),
+            (
                 "variadic-names-and-comments",
                 template.replace("%sum", "%va_arg").replacen(
                     "{\n",
@@ -5755,8 +5842,16 @@ mod tests {
             ("tabbed-targets", tabbed_targets, Vec::new()),
             ("quoted-filename", quoted_filename, Vec::new()),
             ("same-line-targets", same_line_targets, Vec::new()),
-            ("quoted", external("\"abs\""), vec!["abs".to_owned()]),
-            ("escaped", external("\"a\\62s\""), vec!["abs".to_owned()]),
+            (
+                "quoted-intrinsic",
+                external("\"llvm.bitreverse.i32\""),
+                vec!["llvm.bitreverse.i32".to_owned()],
+            ),
+            (
+                "escaped-intrinsic",
+                external(r#""llvm.\62itreverse.i32""#),
+                vec!["llvm.bitreverse.i32".to_owned()],
+            ),
         ] {
             let case_root = directory.path().join(name);
             fs::create_dir(&case_root).unwrap();
@@ -5971,43 +6066,27 @@ mod tests {
     }
 
     #[test]
-    fn empty_replay_output_never_counts_as_agreement_or_refutation() {
+    fn native_replay_rejects_empty_process_output() {
         if tools::locate(None, "clang").is_err() {
             return;
         }
         let directory = tempfile::tempdir().unwrap();
-        for (name, control) in [("pair", None), ("control", Some("missing-output"))] {
-            let mut request = request();
-            request.source_module.path = fixture("exit-before-output.ll").display().to_string();
-            request.target_module.path = request.source_module.path.clone();
-            request.permitted_externals = vec!["exit".to_owned()];
-            request.control = control.map(str::to_owned);
-            let request_path = directory.path().join(format!("{name}.json"));
-            fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
-            let out = directory.path().join(name);
-            assert!(
-                !run(Options {
-                    common: CommonOptions {
-                        out: out.clone(),
-                        toolchain: crate::PINNED_RUST.to_owned(),
-                        timeout_ms: 30_000,
-                        max_storage_mib: 64,
-                        min_free_mib: 0,
-                        check_lifecycle: false,
-                    },
-                    request: Some(request_path),
-                    replay: None,
-                })
-                .unwrap()
-            );
-            let report: Value =
-                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
-            assert_eq!(report["outcome"], "harness_error");
-            assert_eq!(report["replay"]["outcome"], "invalid_output");
-            assert_eq!(report["replay"]["stage"], "source");
-            assert_eq!(report["replay"]["execute"]["stdout"], "");
-            assert!(report["replay"].get("samples").is_none());
+        let mut session = CommonOptions {
+            out: directory.path().join("out"),
+            toolchain: crate::PINNED_RUST.to_owned(),
+            timeout_ms: 30_000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
         }
+        .session()
+        .unwrap();
+        let module = fixture("exit-before-output.ll");
+        let replay = replay(&mut session, &request(), &module, &module).unwrap();
+        assert_eq!(replay["outcome"], "invalid_output");
+        assert_eq!(replay["stage"], "source");
+        assert_eq!(replay["execute"]["stdout"], "");
+        assert!(replay.get("samples").is_none());
     }
 
     #[test]

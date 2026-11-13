@@ -1085,6 +1085,13 @@ A path resolves against the request directory.
 The input domain is machine-readable and starts with the single value `all-u64-pairs`.
 Any other domain reports `unsupported`, so descriptive metadata never narrows a checked claim.
 
+Native replay rejects body references to non-intrinsic external symbols before driver creation.
+`permitted_externals` does not define an ABI or shared process state for host functions.
+References to the retained entry still use the caller's permission list.
+Permitted LLVM intrinsics still use the existing admission rules.
+Both modules and both poison policies use this rule, including retained replay.
+Unused declarations, names, labels, comments, and metadata strings do not supply external references.
+
 A written request retains `request.json` and both module copies under `source/` and `target/`.
 `--replay <RETAINED>` reads those copies and their binding. A changed module or request refuses before any check.
 A replayed report names its retained bundle in `replay_of`.
