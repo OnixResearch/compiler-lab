@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM `nsz` flags before native pair replay, without numeric failure claims for allowed zero signs.
+
 - Reject LLVM `contract` flags and `llvm.fmuladd` calls before native pair replay, without numeric claims from optional fused operations.
   Keep block comment text outside flag and call checks.
 

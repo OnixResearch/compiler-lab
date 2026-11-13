@@ -30,6 +30,7 @@ const VALUE_CONSTRAINTS: [&str; 2] = ["range", "nofpclass"];
 const POISON_FLAGS: [&str; 9] = [
     "nuw", "nsw", "exact", "disjoint", "nneg", "samesign", "nnan", "ninf", "fast",
 ];
+const UNSUPPORTED_FLOAT_FLAGS: [&str; 2] = ["contract", "nsz"];
 const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
@@ -755,10 +756,15 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
-    if features.floating_contraction {
-        reasons.push(format!(
-            "The {side} body uses the contract flag outside the native replay profile"
-        ));
+    for (flag, found) in UNSUPPORTED_FLOAT_FLAGS
+        .into_iter()
+        .zip(features.unsupported_float_flags)
+    {
+        if found {
+            reasons.push(format!(
+                "The {side} body uses the {flag} flag outside the native replay profile"
+            ));
+        }
     }
     for (constraint, found) in VALUE_CONSTRAINTS
         .into_iter()
@@ -1292,7 +1298,7 @@ struct BodyFeatures<'a> {
     memory: [bool; MEMORY_TOKENS.len()],
     symbolic_values: [bool; SYMBOLIC_VALUES.len()],
     poison_flags: [bool; POISON_FLAGS.len()],
-    floating_contraction: bool,
+    unsupported_float_flags: [bool; UNSUPPORTED_FLOAT_FLAGS.len()],
     value_constraints: [bool; VALUE_CONSTRAINTS.len()],
     unbounded_shifts: [bool; SHIFT_OPERATIONS.len()],
     unsafe_divisors: [bool; DIVISION_OPERATIONS.len()],
@@ -1356,8 +1362,11 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                     features.symbolic_values[index] = true;
                 } else if let Some(index) = POISON_FLAGS.iter().position(|flag| *flag == word) {
                     features.poison_flags[index] = true;
-                } else if word == "contract" {
-                    features.floating_contraction = true;
+                } else if let Some(index) = UNSUPPORTED_FLOAT_FLAGS
+                    .iter()
+                    .position(|flag| *flag == word)
+                {
+                    features.unsupported_float_flags[index] = true;
                 } else if let Some(index) = SHIFT_OPERATIONS
                     .iter()
                     .position(|operation| *operation == word)
@@ -2799,6 +2808,76 @@ mod tests {
                     request.poison_policy = policy.to_owned();
                     if !callee.is_empty() {
                         request.permitted_externals = vec!["llvm.fmuladd.f64".to_owned()];
+                    }
+                    let name = format!("{kind}-{policy}-{side}");
+                    let case_root = directory.path().join(&name);
+                    fs::create_dir(&case_root).unwrap();
+                    for role in ["source", "target"] {
+                        fs::write(
+                            case_root.join(format!("{role}.ll")),
+                            if role == side { &selected } else { &plain },
+                        )
+                        .unwrap();
+                    }
+                    let request_path = case_root.join("request.json");
+                    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                    let out = case_root.join("out");
+                    assert!(
+                        !run(Options {
+                            common: CommonOptions {
+                                out: out.clone(),
+                                toolchain: crate::PINNED_RUST.to_owned(),
+                                timeout_ms: 30_000,
+                                max_storage_mib: 64,
+                                min_free_mib: 0,
+                                check_lifecycle: false,
+                            },
+                            request: Some(request_path),
+                            replay: None,
+                        })
+                        .unwrap()
+                    );
+                    let report: Value =
+                        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                            .unwrap();
+                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn zero_sign_relaxation_refuses_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let plain =
+            format!("{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 0\n}}\n");
+        for (kind, declaration, instruction) in [
+            ("arithmetic", "", "%value = fadd nsz double -0.0, -0.0"),
+            (
+                "intrinsic",
+                "declare double @llvm.minnum.f64(double, double)\n",
+                "%value = call nsz double @llvm.minnum.f64(double 0.0, double -0.0)",
+            ),
+        ] {
+            let selected = format!(
+                "{preamble}{declaration}\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  {instruction}\n  %bits = bitcast double %value to i64\n  ret i64 %bits\n}}\n"
+            );
+            for policy in ["exclude", "preserve-symbolic"] {
+                for side in ["source", "target"] {
+                    let mut request = request();
+                    request.relation = "refinement".to_owned();
+                    request.direction = if side == "source" {
+                        "source-to-target"
+                    } else {
+                        "target-to-source"
+                    }
+                    .to_owned();
+                    request.poison_policy = policy.to_owned();
+                    if !declaration.is_empty() {
+                        request.permitted_externals = vec!["llvm.minnum.f64".to_owned()];
                     }
                     let name = format!("{kind}-{policy}-{side}");
                     let case_root = directory.path().join(&name);
@@ -4403,6 +4482,23 @@ mod tests {
                 Vec::new(),
             ),
             (
+                "zero-sign-names-and-unused-declaration",
+                format!(
+                    "{preamble}declare double @nsz(double, double)\n\ndefine {}",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace(
+                            "%sum = add i64 %a, %b",
+                            "%sum = add i64 %a, %b, !annotation !{!\"nsz\"}",
+                        )
+                        .replace("%sum", "%\"value nsz\"")
+                        .replacen("{\n", "{\nnsz:\n; nsz @nsz\n/* nsz */\n", 1)
+                ),
+                Vec::new(),
+            ),
+            (
                 "body-block-comment",
                 template.replacen(
                     "{\n",
@@ -4646,6 +4742,7 @@ mod tests {
                 "floating-flag-names",
                 template
                     .replace("%sum", "%\"nnan ninf fast\"")
+                    .replace("%scaled", "%nsz")
                     .replace("%a", "%nnan")
                     .replace("%b", "%ninf")
                     .replacen("{\n", "{\nfast:\n; nnan ninf fast\n", 1),
