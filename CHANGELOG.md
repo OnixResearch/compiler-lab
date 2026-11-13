@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM `nofpclass` constraints before native pair replay, without numeric poison samples.
+
 - Reject RTL comparison evidence without a matching retained source implementation before ranking.
 
 - Reject range constraints on referenced LLVM function declarations before native pair replay, and keep unused declarations.

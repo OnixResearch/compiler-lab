@@ -26,6 +26,7 @@ const LOOP_TOKENS: [&str; 6] = ["br", "switch", "phi", "indirectbr", "invoke", "
 const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
 const VALUE_ATTRIBUTES: [&str; 3] = ["noundef", "signext", "zeroext"];
 const SYMBOLIC_VALUES: [&str; 2] = ["poison", "undef"];
+const VALUE_CONSTRAINTS: [&str; 2] = ["range", "nofpclass"];
 const POISON_FLAGS: [&str; 9] = [
     "nuw", "nsw", "exact", "disjoint", "nneg", "samesign", "nnan", "ninf", "fast",
 ];
@@ -745,10 +746,15 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
-    if features.range_constraints {
-        reasons.push(format!(
-            "The {side} body uses a range constraint outside the native replay profile"
-        ));
+    for (constraint, found) in VALUE_CONSTRAINTS
+        .into_iter()
+        .zip(features.value_constraints)
+    {
+        if found {
+            reasons.push(format!(
+                "The {side} body uses a {constraint} constraint outside the native replay profile"
+            ));
+        }
     }
     for (operation, found) in SHIFT_OPERATIONS.into_iter().zip(features.unbounded_shifts) {
         if found {
@@ -798,10 +804,21 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
         }
     }
     for name in features.externals {
-        if declarations.range_declarations.contains(&name) {
-            reasons.push(format!(
-                "The {side} declaration of {name} uses a range constraint outside the native replay profile"
-            ));
+        if let Some(declaration) = declarations
+            .constrained_declarations
+            .iter()
+            .find(|declaration| declaration.name == name)
+        {
+            for (constraint, found) in VALUE_CONSTRAINTS
+                .into_iter()
+                .zip(declaration.value_constraints)
+            {
+                if found {
+                    reasons.push(format!(
+                        "The {side} declaration of {name} uses a {constraint} constraint outside the native replay profile"
+                    ));
+                }
+            }
             continue;
         }
         if UNSUPPORTED_INTRINSICS.contains(&name.as_ref()) {
@@ -937,7 +954,12 @@ fn split_signature(definition: &str) -> Option<ModuleSignature<'_>> {
 struct ExternalDeclaration<'a> {
     name: Option<&'a str>,
     parentheses: usize,
-    range_constraints: bool,
+    value_constraints: [bool; VALUE_CONSTRAINTS.len()],
+}
+
+struct ConstrainedDeclaration<'a> {
+    name: Cow<'a, str>,
+    value_constraints: [bool; VALUE_CONSTRAINTS.len()],
 }
 
 struct ModuleDeclarations<'a> {
@@ -947,7 +969,7 @@ struct ModuleDeclarations<'a> {
     has_assembly: bool,
     definition: &'a str,
     body: &'a str,
-    range_declarations: Vec<Cow<'a, str>>,
+    constrained_declarations: Vec<ConstrainedDeclaration<'a>>,
 }
 
 fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
@@ -963,7 +985,7 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
     let mut body = None;
     let mut has_terminator = false;
     let mut declaration = None::<ExternalDeclaration<'_>>;
-    let mut range_declarations = Vec::new();
+    let mut constrained_declarations = Vec::new();
     while let Some(token) = next_llvm_token(text, &mut position)? {
         match token {
             LlvmToken::Symbol(b'{') => {
@@ -987,11 +1009,6 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
             LlvmToken::Word("declare") if groups == 0 && !in_definition => {
                 declaration = Some(ExternalDeclaration::default());
             }
-            LlvmToken::Word("range") => {
-                if let Some(declaration) = &mut declaration {
-                    declaration.range_constraints = true;
-                }
-            }
             LlvmToken::Global(name) => {
                 if let Some(declaration) = &mut declaration {
                     declaration.name.get_or_insert(name);
@@ -1011,8 +1028,11 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
                     if current.parentheses == 0
                         && let Some(name) = current.name
                     {
-                        if current.range_constraints {
-                            range_declarations.push(decoded_llvm_string(name)?);
+                        if current.value_constraints.iter().any(|&found| found) {
+                            constrained_declarations.push(ConstrainedDeclaration {
+                                name: decoded_llvm_string(name)?,
+                                value_constraints: current.value_constraints,
+                            });
                         }
                         declaration = None;
                     }
@@ -1053,6 +1073,15 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
                         .with_context(|| format!("The target {setting} string is unreadable"))?,
                 );
             }
+            LlvmToken::Word(word) => {
+                if let Some(declaration) = &mut declaration
+                    && let Some(index) = VALUE_CONSTRAINTS
+                        .iter()
+                        .position(|constraint| *constraint == word)
+                {
+                    declaration.value_constraints[index] = true;
+                }
+            }
             _ => {}
         }
     }
@@ -1064,7 +1093,7 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
         has_assembly,
         definition,
         body: body.unwrap_or_else(|| body_start.map_or("", |start| &text[start..])),
-        range_declarations,
+        constrained_declarations,
     })
 }
 
@@ -1244,7 +1273,7 @@ struct BodyFeatures<'a> {
     memory: [bool; MEMORY_TOKENS.len()],
     symbolic_values: [bool; SYMBOLIC_VALUES.len()],
     poison_flags: [bool; POISON_FLAGS.len()],
-    range_constraints: bool,
+    value_constraints: [bool; VALUE_CONSTRAINTS.len()],
     unbounded_shifts: [bool; SHIFT_OPERATIONS.len()],
     unsafe_divisors: [bool; DIVISION_OPERATIONS.len()],
     unsafe_intrinsics: [bool; POISON_INTRINSICS.len()],
@@ -1258,8 +1287,13 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
     let mut position = 0;
     while let Some(token) = next_llvm_token(body, &mut position)? {
         match token {
-            LlvmToken::Word("range") | LlvmToken::Metadata("range") => {
-                features.range_constraints = true;
+            LlvmToken::Metadata(constraint) => {
+                if let Some(index) = VALUE_CONSTRAINTS
+                    .iter()
+                    .position(|value| *value == constraint)
+                {
+                    features.value_constraints[index] = true;
+                }
             }
             LlvmToken::Global(spelling) => {
                 let name = decoded_llvm_string(spelling)?;
@@ -1279,7 +1313,21 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                 }
             }
             LlvmToken::Word(word) => {
-                if let Some(index) = LOOP_TOKENS.iter().position(|token| *token == word) {
+                if let Some(index) = VALUE_CONSTRAINTS
+                    .iter()
+                    .position(|constraint| *constraint == word)
+                {
+                    features.value_constraints[index] = true;
+                    let arguments = position;
+                    if matches!(
+                        next_llvm_token(body, &mut position)?,
+                        Some(LlvmToken::Symbol(b'('))
+                    ) {
+                        while skip_llvm_argument(body, &mut position, 0)? {}
+                    } else {
+                        position = arguments;
+                    }
+                } else if let Some(index) = LOOP_TOKENS.iter().position(|token| *token == word) {
                     features.loops[index] = true;
                 } else if let Some(index) = MEMORY_TOKENS.iter().position(|token| *token == word) {
                     features.memory[index] = true;
@@ -2401,6 +2449,108 @@ mod tests {
                             .unwrap();
                     assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                     assert!(report.get("replay").is_none(), "{name}: {report}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fpclass_constraints_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let plain =
+            format!("{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 42\n}}\n");
+        for kind in [
+            "call-return",
+            "call-argument",
+            "declaration-return",
+            "declaration-argument",
+        ] {
+            for (spelling, callee) in [
+                ("plain", "llvm.fabs.f64"),
+                ("escaped", "\"llvm.f\\61bs.f64\""),
+            ] {
+                let declaration_return = if kind == "declaration-return" {
+                    "nofpclass(nan) "
+                } else {
+                    ""
+                };
+                let declaration_argument = if kind == "declaration-argument" {
+                    " nofpclass(nan)"
+                } else {
+                    ""
+                };
+                let call_return = if kind == "call-return" {
+                    "nofpclass(nan) "
+                } else {
+                    ""
+                };
+                let call_argument = if kind == "call-argument" {
+                    " nofpclass(nan)"
+                } else {
+                    ""
+                };
+                let declaration = format!(
+                    "declare {declaration_return}double @{callee}(double{declaration_argument})\n"
+                );
+                let body = format!(
+                    "define i64 @scale_add(i64 %a, i64 %b) {{\n  %value = call {call_return}double @{callee}(double{call_argument} 0x7FF8000000000000)\n  %bits = bitcast double %value to i64\n  ret i64 %bits\n}}\n"
+                );
+                for after_body in [false, true] {
+                    let constrained = if after_body {
+                        format!("{preamble}{body}{declaration}")
+                    } else {
+                        format!("{preamble}{declaration}{body}")
+                    };
+                    for policy in ["exclude", "preserve-symbolic"] {
+                        for side in ["source", "target"] {
+                            let mut request = request();
+                            request.relation = "refinement".to_owned();
+                            request.direction = if side == "source" {
+                                "source-to-target"
+                            } else {
+                                "target-to-source"
+                            }
+                            .to_owned();
+                            request.poison_policy = policy.to_owned();
+                            request.permitted_externals = vec!["llvm.fabs.f64".to_owned()];
+                            let name = format!("{kind}-{spelling}-{after_body}-{policy}-{side}");
+                            let case_root = directory.path().join(&name);
+                            fs::create_dir(&case_root).unwrap();
+                            for role in ["source", "target"] {
+                                fs::write(
+                                    case_root.join(format!("{role}.ll")),
+                                    if role == side { &constrained } else { &plain },
+                                )
+                                .unwrap();
+                            }
+                            let request_path = case_root.join("request.json");
+                            fs::write(&request_path, serde_json::to_vec(&request).unwrap())
+                                .unwrap();
+                            let out = case_root.join("out");
+                            assert!(
+                                !run(Options {
+                                    common: CommonOptions {
+                                        out: out.clone(),
+                                        toolchain: crate::PINNED_RUST.to_owned(),
+                                        timeout_ms: 30_000,
+                                        max_storage_mib: 64,
+                                        min_free_mib: 0,
+                                        check_lifecycle: false,
+                                    },
+                                    request: Some(request_path),
+                                    replay: None,
+                                })
+                                .unwrap()
+                            );
+                            let report: Value =
+                                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                    .unwrap();
+                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                        }
+                    }
                 }
             }
         }
@@ -3922,6 +4072,44 @@ mod tests {
                         )
                 ),
                 Vec::new(),
+            ),
+            (
+                "unused-fpclass-declarations",
+                format!(
+                    "{preamble}declare nofpclass(nan) double @\"llvm.f\\61bs.f64\"(double nofpclass(inf))\n\ndefine {}\ndeclare nofpclass(zero) double @llvm.ceil.f64(double nofpclass(nan))\n",
+                    template.split_once("define ").unwrap().1
+                ),
+                Vec::new(),
+            ),
+            (
+                "fpclass-local-and-annotation-names",
+                format!(
+                    "{}\n!nofpclass = !{{!0}}\n!0 = !{{!\"nofpclass(nan)\"}}\n",
+                    template
+                        .replace(
+                            "%sum = add i64 %a, %b",
+                            "%sum = add i64 %a, %b, !annotation !{!\"nofpclass\", !\"nofpclass(nan)\"}",
+                        )
+                        .replace("%sum", "%nofpclass")
+                        .replace("%scaled", "%\"value nofpclass(nan)\"")
+                ),
+                Vec::new(),
+            ),
+            (
+                "fpclass-label-and-attribute-strings",
+                format!(
+                    "{preamble}declare i64 @llvm.bswap.i64(i64 %nofpclass) \"nofpclass\"=\"nofpclass(nan)\"\n\ndefine {}",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace(
+                            "%sum = add i64 %a, %b",
+                            "%swapped = call i64 @llvm.bswap.i64(i64 %a)\n  %restored = call i64 @llvm.bswap.i64(i64 %swapped)\n  %sum = add i64 %restored, %b",
+                        )
+                        .replacen("{\n", "{\nnofpclass:\n; nofpclass(nan)\n", 1)
+                ),
+                vec!["llvm.bswap.i64".to_owned()],
             ),
             (
                 "range-value-names",

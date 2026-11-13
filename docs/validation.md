@@ -1150,6 +1150,14 @@ Local names, labels, comments, and metadata strings do not supply a range constr
 Unattached module metadata does not supply a body-level constraint.
 The input domain remains `all-u64-pairs`.
 
+The native profile rejects `nofpclass(...)` attributes before driver creation.
+This applies to call results, call arguments, and referenced declarations in either module.
+Both poison policies and retained replay use this rule.
+The guard does not infer floating-point classes, even for constant values.
+
+Names, labels, comments, metadata strings, and unused declarations do not supply a `nofpclass` constraint.
+LLVM defines [poison for values in a prohibited floating-point class](https://llvm.org/docs/LangRef.html#parameter-attributes).
+
 Native replay admits `shl`, `lshr`, and `ashr` only with a supported scalar integer type and a constant amount.
 The amount must be a nonnegative decimal integer below the operand width.
 Zero remains valid, including the `i1 false` amount.
