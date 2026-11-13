@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject range constraints on referenced LLVM function declarations before native pair replay, and keep unused declarations.
+
 - Reject LLVM body-level range metadata and call attributes before native pair replay, without numeric poison samples.
 
 - Reject empty retained RTL reference source inventories before replay or comparison, even when request bindings match.

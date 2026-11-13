@@ -1136,6 +1136,10 @@ Fresh and retained replay use the same rule.
 `permitted_externals` cannot override this refusal.
 The lane does not check or infer the constraints, even when sample values fit.
 
+A referenced declaration with a return or parameter `range(...)` attribute also reports `unsupported` before driver creation.
+This applies before or after the entry definition, including quoted and escaped callee names.
+An unused declaration does not restrict replay.
+
 LLVM defines poison for [out-of-range metadata values](https://llvm.org/docs/LangRef.html#range-metadata) and [range attribute violations](https://llvm.org/docs/LangRef.html#parameter-attributes).
 Local names, labels, comments, and metadata strings do not supply a range constraint.
 Unattached module metadata does not supply a body-level constraint.

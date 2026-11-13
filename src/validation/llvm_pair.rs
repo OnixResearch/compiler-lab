@@ -798,6 +798,12 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
         }
     }
     for name in features.externals {
+        if declarations.range_declarations.contains(&name) {
+            reasons.push(format!(
+                "The {side} declaration of {name} uses a range constraint outside the native replay profile"
+            ));
+            continue;
+        }
         if UNSUPPORTED_INTRINSICS.contains(&name.as_ref()) {
             reasons.push(format!(
                 "The {side} body uses {name} outside the native replay profile"
@@ -927,6 +933,13 @@ fn split_signature(definition: &str) -> Option<ModuleSignature<'_>> {
     })
 }
 
+#[derive(Default)]
+struct ExternalDeclaration<'a> {
+    name: Option<&'a str>,
+    parentheses: usize,
+    range_constraints: bool,
+}
+
 struct ModuleDeclarations<'a> {
     triple: Cow<'a, str>,
     data_layout: Cow<'a, str>,
@@ -934,6 +947,7 @@ struct ModuleDeclarations<'a> {
     has_assembly: bool,
     definition: &'a str,
     body: &'a str,
+    range_declarations: Vec<Cow<'a, str>>,
 }
 
 fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
@@ -948,6 +962,8 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
     let mut body_start = None;
     let mut body = None;
     let mut has_terminator = false;
+    let mut declaration = None::<ExternalDeclaration<'_>>;
+    let mut range_declarations = Vec::new();
     while let Some(token) = next_llvm_token(text, &mut position)? {
         match token {
             LlvmToken::Symbol(b'{') => {
@@ -968,8 +984,43 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
                 }
             }
             LlvmToken::Word("asm") => has_assembly = true,
+            LlvmToken::Word("declare") if groups == 0 && !in_definition => {
+                declaration = Some(ExternalDeclaration::default());
+            }
+            LlvmToken::Word("range") => {
+                if let Some(declaration) = &mut declaration {
+                    declaration.range_constraints = true;
+                }
+            }
+            LlvmToken::Global(name) => {
+                if let Some(declaration) = &mut declaration {
+                    declaration.name.get_or_insert(name);
+                }
+            }
+            LlvmToken::Symbol(b'(') => {
+                if let Some(declaration) = &mut declaration {
+                    declaration.parentheses += 1;
+                }
+            }
+            LlvmToken::Symbol(b')') => {
+                if let Some(current) = &mut declaration {
+                    current.parentheses = current
+                        .parentheses
+                        .checked_sub(1)
+                        .context("A declaration closing parenthesis has no opening parenthesis")?;
+                    if current.parentheses == 0
+                        && let Some(name) = current.name
+                    {
+                        if current.range_constraints {
+                            range_declarations.push(decoded_llvm_string(name)?);
+                        }
+                        declaration = None;
+                    }
+                }
+            }
             LlvmToken::Word("define") if groups == 0 => {
                 definition_count += 1;
+                declaration = None;
                 definition = &text[position - "define".len()..];
                 in_definition = true;
                 body_start = None;
@@ -1013,6 +1064,7 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
         has_assembly,
         definition,
         body: body.unwrap_or_else(|| body_start.map_or("", |start| &text[start..])),
+        range_declarations,
     })
 }
 
@@ -2349,6 +2401,96 @@ mod tests {
                             .unwrap();
                     assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                     assert!(report.get("replay").is_none(), "{name}: {report}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn referenced_declaration_ranges_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let plain = format!(
+            "{preamble}declare i64 @llvm.ctpop.i64(i64)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %value = call i64 @llvm.ctpop.i64(i64 %a)\n  %zero = icmp eq i64 %a, 0\n  %result = select i1 %zero, i64 42, i64 %value\n  ret i64 %result\n}}\n"
+        );
+        for (kind, callee, declaration) in [
+            (
+                "return",
+                "llvm.ctpop.i64",
+                "declare range(i64 1, 65) i64 @llvm.ctpop.i64(i64)\n",
+            ),
+            (
+                "argument",
+                "llvm.ctpop.i64",
+                "declare i64 @llvm.ctpop.i64(i64 range(i64 1, -1))\n",
+            ),
+            (
+                "escaped-return",
+                "\"llvm.ct\\70op.i64\"",
+                "declare\nrange(i64 1, 65) i64 @\"llvm.ct\\70op.i64\"(\ni64\n)\n",
+            ),
+            (
+                "escaped-argument",
+                "\"llvm.ct\\70op.i64\"",
+                "declare i64 @\"llvm.ct\\70op.i64\"(\ni64 range(\ni64 1, -1\n)\n)\n",
+            ),
+        ] {
+            let body = format!(
+                "define i64 @scale_add(i64 %a, i64 %b) {{\n  %value = call i64 @{callee}(i64 %a)\n  ret i64 %value\n}}\n"
+            );
+            for after_body in [false, true] {
+                let constrained = if after_body {
+                    format!("{preamble}{body}{declaration}")
+                } else {
+                    format!("{preamble}{declaration}{body}")
+                };
+                for policy in ["exclude", "preserve-symbolic"] {
+                    for side in ["source", "target"] {
+                        let mut request = request();
+                        request.relation = "refinement".to_owned();
+                        request.direction = if side == "source" {
+                            "source-to-target"
+                        } else {
+                            "target-to-source"
+                        }
+                        .to_owned();
+                        request.poison_policy = policy.to_owned();
+                        request.permitted_externals = vec!["llvm.ctpop.i64".to_owned()];
+                        let name = format!("{kind}-{after_body}-{policy}-{side}");
+                        let case_root = directory.path().join(&name);
+                        fs::create_dir(&case_root).unwrap();
+                        for role in ["source", "target"] {
+                            fs::write(
+                                case_root.join(format!("{role}.ll")),
+                                if role == side { &constrained } else { &plain },
+                            )
+                            .unwrap();
+                        }
+                        let request_path = case_root.join("request.json");
+                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                        let out = case_root.join("out");
+                        assert!(
+                            !run(Options {
+                                common: CommonOptions {
+                                    out: out.clone(),
+                                    toolchain: crate::PINNED_RUST.to_owned(),
+                                    timeout_ms: 30_000,
+                                    max_storage_mib: 64,
+                                    min_free_mib: 0,
+                                    check_lifecycle: false,
+                                },
+                                request: Some(request_path),
+                                replay: None,
+                            })
+                            .unwrap()
+                        );
+                        let report: Value =
+                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                .unwrap();
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
                 }
             }
         }
@@ -3799,6 +3941,26 @@ mod tests {
                         .replacen("{\n", "{\nrange:\n; range !range range(i64 1, 65)\n", 1)
                 ),
                 Vec::new(),
+            ),
+            (
+                "unused-declaration-ranges",
+                format!(
+                    "{preamble}declare range(i64 1, 65) i64 @\"llvm.ct\\70op.i64\"(i64 range(i64 1, -1))\n\ndefine {}\ndeclare range(i64 1, -1) i64 @llvm.bswap.i64(i64 range(i64 1, -1))\n",
+                    template.split_once("define ").unwrap().1
+                ),
+                Vec::new(),
+            ),
+            (
+                "unused-declaration-range-with-other-call",
+                format!(
+                    "{preamble}declare range(i64 1, 65) i64 @llvm.ctpop.i64(i64)\n\
+                     declare i64 @llvm.bswap.i64(i64 %range) \"range\"=\"range(i64 1, 65)\"\n\ndefine {}",
+                    template.split_once("define ").unwrap().1.replace(
+                        "%sum = add i64 %a, %b",
+                        "%swapped = call i64 @llvm.bswap.i64(i64 %a)\n  %restored = call i64 @llvm.bswap.i64(i64 %swapped)\n  %sum = add i64 %restored, %b"
+                    )
+                ),
+                vec!["llvm.bswap.i64".to_owned()],
             ),
             (
                 "range-annotation",
