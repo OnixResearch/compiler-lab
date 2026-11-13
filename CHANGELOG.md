@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check LLVM saturating shift counts before native pair replay. Preserve bounded scalar calls and reject counts outside the supported profile.
+
 - Reject LLVM `afn` flags before native pair replay, without numeric failure claims for approximate function results.
 
 - Reject unsupported attributes on referenced LLVM function declarations before native pair replay, without numeric failure claims from `noreturn` returns.

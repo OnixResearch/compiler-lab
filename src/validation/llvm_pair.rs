@@ -33,6 +33,7 @@ const POISON_FLAGS: [&str; 9] = [
 ];
 const UNSUPPORTED_FLOAT_FLAGS: [&str; 5] = ["contract", "nsz", "arcp", "reassoc", "afn"];
 const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
+const SATURATING_SHIFT_INTRINSICS: [&str; 2] = ["llvm.sshl.sat", "llvm.ushl.sat"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
 const UNSUPPORTED_INTRINSICS: [&str; 12] = [
@@ -791,6 +792,16 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
+    for (intrinsic, found) in SATURATING_SHIFT_INTRINSICS
+        .into_iter()
+        .zip(features.unbounded_saturating_shifts)
+    {
+        if found {
+            reasons.push(format!(
+                "The {side} {intrinsic} shift amount is outside the constant-bound native replay profile"
+            ));
+        }
+    }
     for (operation, found) in DIVISION_OPERATIONS
         .into_iter()
         .zip(features.unsafe_divisors)
@@ -1484,16 +1495,58 @@ fn scalar_binary_operand(body: &str, mut position: usize) -> Result<Option<(u32,
     Ok(Some((width, value)))
 }
 
-fn shift_has_constant_bound(body: &str, position: usize) -> Result<bool> {
-    let Some((width, amount)) = scalar_binary_operand(body, position)? else {
-        return Ok(false);
-    };
+fn shift_amount_is_in_range(width: u32, amount: &str) -> bool {
     let amount = match amount {
         "false" => Some(0),
         "true" => Some(1),
         amount => amount.parse::<u32>().ok(),
     };
-    Ok(amount.is_some_and(|amount| amount < width))
+    amount.is_some_and(|amount| amount < width)
+}
+
+fn shift_has_constant_bound(body: &str, position: usize) -> Result<bool> {
+    Ok(scalar_binary_operand(body, position)?
+        .is_some_and(|(width, amount)| shift_amount_is_in_range(width, amount)))
+}
+
+fn intrinsic_shift_has_constant_bound(body: &str, mut position: usize) -> Result<bool> {
+    if !matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Symbol(b'('))
+    ) {
+        return Ok(false);
+    }
+    let Some(LlvmToken::Word(integer)) = next_llvm_token(body, &mut position)? else {
+        return Ok(false);
+    };
+    if !INTEGER_TYPES.contains(&integer) {
+        return Ok(false);
+    }
+    let width = integer[1..].parse::<u32>()?;
+    if !skip_llvm_argument(body, &mut position, 0)? {
+        return Ok(false);
+    }
+    if !matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Word(second)) if second == integer
+    ) {
+        return Ok(false);
+    }
+    let mut token = next_llvm_token(body, &mut position)?;
+    while let Some(LlvmToken::Word(attribute)) = token {
+        if !VALUE_ATTRIBUTES.contains(&attribute) {
+            break;
+        }
+        token = next_llvm_token(body, &mut position)?;
+    }
+    let Some(LlvmToken::Word(amount)) = token else {
+        return Ok(false);
+    };
+    Ok(shift_amount_is_in_range(width, amount)
+        && matches!(
+            next_llvm_token(body, &mut position)?,
+            Some(LlvmToken::Symbol(b')'))
+        ))
 }
 
 fn division_has_safe_divisor(body: &str, position: usize, signed: bool) -> Result<bool> {
@@ -1528,6 +1581,7 @@ struct BodyFeatures<'a> {
     unsupported_float_flags: [bool; UNSUPPORTED_FLOAT_FLAGS.len()],
     value_constraints: [bool; VALUE_CONSTRAINTS.len()],
     unbounded_shifts: [bool; SHIFT_OPERATIONS.len()],
+    unbounded_saturating_shifts: [bool; SATURATING_SHIFT_INTRINSICS.len()],
     unsafe_divisors: [bool; DIVISION_OPERATIONS.len()],
     unsafe_intrinsics: [bool; POISON_INTRINSICS.len()],
     unbounded_vector_indices: [bool; VECTOR_INDEX_OPERATIONS.len()],
@@ -1560,6 +1614,14 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                 }) {
                     features.unsafe_intrinsics[index] = features.unsafe_intrinsics[index]
                         || !intrinsic_has_false_poison_flag(body, position)?;
+                }
+                if let Some(index) = SATURATING_SHIFT_INTRINSICS.iter().position(|intrinsic| {
+                    name.strip_prefix(*intrinsic)
+                        .is_some_and(|suffix| suffix.starts_with('.'))
+                }) {
+                    features.unbounded_saturating_shifts[index] = features
+                        .unbounded_saturating_shifts[index]
+                        || !intrinsic_shift_has_constant_bound(body, position)?;
                 }
                 if !features.externals.contains(&name) {
                     features.externals.push(name);
@@ -2087,6 +2149,155 @@ mod tests {
                         assert!(report.get("replay").is_none(), "{name}: {report}");
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn unbounded_saturating_shifts_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for intrinsic in ["llvm.sshl.sat.i64", "llvm.ushl.sat.i64"] {
+            for (kind, amount) in [
+                ("width", "64"),
+                ("variable", "%b"),
+                ("negative", "-1"),
+                ("later-safe", "64"),
+            ] {
+                let later_call = if kind == "later-safe" {
+                    format!("  %safe = call i64 @{intrinsic}(i64 %a, i64 0)\n")
+                } else {
+                    String::new()
+                };
+                let shifted = format!(
+                    "{preamble}declare i64 @{intrinsic}(i64, i64)\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %value = call i64 @{intrinsic}(i64 1, i64 {amount})\n{later_call}  ret i64 %value\n}}\n"
+                );
+                for policy in ["exclude", "preserve-symbolic"] {
+                    for side in ["source", "target"] {
+                        let mut request = request();
+                        request.relation = "refinement".to_owned();
+                        request.direction = if side == "source" {
+                            "source-to-target"
+                        } else {
+                            "target-to-source"
+                        }
+                        .to_owned();
+                        request.poison_policy = policy.to_owned();
+                        request.permitted_externals = vec![intrinsic.to_owned()];
+                        let name = format!("{intrinsic}-{kind}-{policy}-{side}");
+                        let case_root = directory.path().join(&name);
+                        fs::create_dir(&case_root).unwrap();
+                        for role in ["source", "target"] {
+                            fs::write(
+                                case_root.join(format!("{role}.ll")),
+                                if role == side { &shifted } else { &template },
+                            )
+                            .unwrap();
+                        }
+                        let request_path = case_root.join("request.json");
+                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                        let out = case_root.join("out");
+                        assert!(
+                            !run(Options {
+                                common: CommonOptions {
+                                    out: out.clone(),
+                                    toolchain: crate::PINNED_RUST.to_owned(),
+                                    timeout_ms: 30_000,
+                                    max_storage_mib: 64,
+                                    min_free_mib: 0,
+                                    check_lifecycle: false,
+                                },
+                                request: Some(request_path),
+                                replay: None,
+                            })
+                            .unwrap()
+                        );
+                        let report: Value =
+                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                .unwrap();
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bounded_saturating_shifts_preserve_integer_results() {
+        if tools::locate(None, "clang").is_err() {
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (symbol, signed) in [("llvm.sshl.sat.i64", true), ("llvm.ushl.sat.i64", false)] {
+            for (kind, literal, amount) in [
+                ("zero", "0", 0),
+                ("last", "63", 63),
+                ("attribute", "noundef 63", 63),
+            ] {
+                let name = format!("{symbol}-{kind}");
+                let case_root = directory.path().join(&name);
+                fs::create_dir(&case_root).unwrap();
+                let source = format!(
+                    "{preamble}declare i64 @{symbol}(i64, i64)\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %value = call i64 @{symbol}(i64 %a, i64 {literal})\n  ret i64 %value\n}}\n"
+                );
+                fs::write(case_root.join("source.ll"), &source).unwrap();
+                fs::write(case_root.join("target.ll"), &source).unwrap();
+                let mut request = request();
+                request.permitted_externals = vec![symbol.to_owned()];
+                let request_path = case_root.join("request.json");
+                fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                let out = case_root.join("out");
+                assert!(
+                    !run(Options {
+                        common: CommonOptions {
+                            out: out.clone(),
+                            toolchain: crate::PINNED_RUST.to_owned(),
+                            timeout_ms: 30_000,
+                            max_storage_mib: 64,
+                            min_free_mib: 0,
+                            check_lifecycle: false,
+                        },
+                        request: Some(request_path),
+                        replay: None,
+                    })
+                    .unwrap()
+                );
+                let report: Value =
+                    serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                let observed = report["replay"]["samples"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|sample| {
+                        (
+                            [
+                                sample["input"][0].as_u64().unwrap(),
+                                sample["input"][1].as_u64().unwrap(),
+                            ],
+                            sample["source"].as_str().unwrap().parse::<u64>().unwrap(),
+                            sample["target"].as_str().unwrap().parse::<u64>().unwrap(),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                let expected = boundary_pairs()
+                    .into_iter()
+                    .map(|input| {
+                        let result = if signed {
+                            ((input[0] as i64 as i128) << amount)
+                                .clamp(i128::from(i64::MIN), i128::from(i64::MAX))
+                                as u64
+                        } else {
+                            (u128::from(input[0]) << amount).min(u128::from(u64::MAX)) as u64
+                        };
+                        (input, result, result)
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(observed, expected, "{name}");
             }
         }
     }

@@ -1224,6 +1224,17 @@ The lane does not infer bounds from other instructions.
 LLVM returns [poison for an oversized shift](https://llvm.org/docs/LangRef.html#shl-instruction).
 The rule does not change `all-u64-pairs`.
 
+Native replay applies the same bound to scalar `llvm.sshl.sat.*` and `llvm.ushl.sat.*` calls.
+The count must use the same supported integer type as the value.
+The reader skips the first argument and checks the typed count, including supported parameter attributes.
+Variable counts, constant expressions, and vector forms report `unsupported` before driver creation.
+A later safe call does not hide an earlier unsafe call.
+Both modules, both poison policies, and fresh or retained replay use this rule.
+
+LLVM defines [signed](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-sshl-sat-intrinsics) and [unsigned](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-ushl-sat-intrinsics) saturating shift results as poison when the count reaches the bit width.
+Saturation prevents arithmetic overflow, not an invalid shift count.
+The rule preserves original module bytes and `all-u64-pairs`.
+
 Native replay admits `udiv`, `sdiv`, `urem`, and `srem` only with a supported scalar integer type and a constant divisor.
 The divisor must be a decimal integer that fits the operand width.
 Unsigned operations reject zero.
