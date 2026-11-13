@@ -1154,6 +1154,16 @@ Native replay does not enforce the assumption over `all-u64-pairs`.
 Unused declarations, names, labels, and comments do not supply an intrinsic call.
 LLVM defines [undefined behavior if the assumption is false](https://llvm.org/docs/LangRef.html#llvm-assume-intrinsic).
 
+`llvm.readcyclecounter` and `llvm.readsteadycounter` report `unsupported` before driver creation.
+This applies to both modules, both poison policies, and fresh or retained replay.
+`permitted_externals` cannot admit these intrinsics.
+Calls with discarded or unused results also remain outside this profile.
+Unused declarations, names, labels, and comments do not supply a counter call.
+
+LLVM defines [cycle counters](https://llvm.org/docs/LangRef.html#llvm-readcyclecounter-intrinsic) and [steady counters](https://llvm.org/docs/LangRef.html#llvm-readsteadycounter-intrinsic) with target-dependent behavior.
+Native replay has no shared counter-state model for its separate processes.
+An unsupported target can return zero, but this native profile still refuses the intrinsic.
+
 Native replay admits `llvm.abs`, `llvm.ctlz`, and `llvm.cttz` calls only with a constant false poison flag.
 The accepted literals are `i1 false` and `i1 0`.
 Any other flag reports `unsupported` before driver creation.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM hardware counter intrinsics before native pair replay instead of comparing independent counter samples.
+
 - Reject LLVM `ptrtoint` before native pair replay instead of comparing process-specific pointer representations.
 
 - Reject repeated RTL comparison bundle paths before duplicate search entries reach the Pareto frontier.
