@@ -1287,6 +1287,19 @@ A native numeric difference does not establish a relation refutation for this in
 Names, labels, comments, metadata strings, and unused declarations do not supply a call.
 The rule preserves original module bytes, binding digests, and `all-u64-pairs`.
 
+`llvm.allow.runtime.check` and `llvm.allow.ubsan.check` report `unsupported` before driver creation.
+The rule covers both modules, both poison policies, and fresh or retained replay.
+A name in `permitted_externals` cannot override this refusal.
+This includes discarded call results and constant-false selections.
+
+LLVM defines [runtime check](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-allow-runtime-check-intrinsic) and [UBSan check](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-allow-ubsan-check-intrinsic) policies through compiler options.
+Both boolean results must keep the program correct and well-defined.
+Native replay does not model those policies or check correctness under both results.
+A numeric difference from one policy does not establish an independent relation refutation.
+
+Unused declarations, local names, labels, comments, and metadata strings do not supply a call.
+The rule preserves original module bytes, binding digests, and `all-u64-pairs`.
+
 `llvm.readcyclecounter` and `llvm.readsteadycounter` report `unsupported` before driver creation.
 This applies to both modules, both poison policies, and fresh or retained replay.
 `permitted_externals` cannot admit these intrinsics.

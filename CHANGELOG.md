@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM runtime and UBSan check policy intrinsics before native pair replay, without numeric failure claims from compiler policy choices.
+
 - Reject `llvm.experimental.widenable.condition` before native pair replay, without numeric failure claims for compiler-selected boolean results.
 
 - Reject non-intrinsic external references before LLVM pair replay, without numeric failure claims from different host process states.
