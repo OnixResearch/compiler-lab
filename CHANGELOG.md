@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM stack-save and stack-restore intrinsics before native pair replay. Keep stack-state operations outside the memory-free profile.
+
 - Exclude RTL synthesis counts without a measurement source from comparison percentages and Pareto results.
 
 - Reject LLVM runtime and UBSan check policy intrinsics before native pair replay, without numeric failure claims from compiler policy choices.

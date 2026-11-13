@@ -58,7 +58,7 @@ const UNSUPPORTED_INTRINSICS: [&str; 18] = [
 ];
 const VECTOR_INDEX_OPERATIONS: [&str; 2] = ["extractelement", "insertelement"];
 const UNSUPPORTED_CONVERSIONS: [&str; 3] = ["fptosi", "fptoui", "ptrtoint"];
-const MEMORY_TOKENS: [&str; 18] = [
+const MEMORY_TOKENS: [&str; 20] = [
     "load",
     "store",
     "alloca",
@@ -77,6 +77,8 @@ const MEMORY_TOKENS: [&str; 18] = [
     "va_start",
     "va_copy",
     "va_end",
+    "stacksave",
+    "stackrestore",
 ];
 const UNPROVED_DETAIL: &str =
     "The pair admission holds, but this host has no independent LLVM pair checker.";
@@ -4835,6 +4837,75 @@ mod tests {
     }
 
     #[test]
+    fn stack_state_intrinsics_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let (preamble, function) = template.split_once("define ").unwrap();
+        for (operation, result, arguments, parameters, assignment) in [
+            ("stacksave", "ptr", "", "", "%saved = "),
+            ("stackrestore", "void", "ptr", "ptr null", ""),
+        ] {
+            let canonical = format!("llvm.{operation}.p0");
+            for (spelling, callee) in [
+                ("plain", canonical.clone()),
+                ("quoted", format!("\"{canonical}\"")),
+                (
+                    "escaped",
+                    format!("\"{}\"", canonical.replace("stack", r"\73tack")),
+                ),
+            ] {
+                let function = function.replacen(
+                    "{\n",
+                    &format!("{{\n  {assignment}call {result} @{callee}({parameters})\n"),
+                    1,
+                );
+                let stack =
+                    format!("{preamble}declare {result} @{callee}({arguments})\ndefine {function}");
+                for policy in ["exclude", "preserve-symbolic"] {
+                    for side in ["source", "target"] {
+                        let name = format!("{operation}-{spelling}-{policy}-{side}");
+                        let case_root = directory.path().join(&name);
+                        fs::create_dir(&case_root).unwrap();
+                        for role in ["source", "target"] {
+                            fs::write(
+                                case_root.join(format!("{role}.ll")),
+                                if role == side { &stack } else { &template },
+                            )
+                            .unwrap();
+                        }
+                        let mut request = request();
+                        request.poison_policy = policy.to_owned();
+                        request.permitted_externals = vec![canonical.clone()];
+                        let request_path = case_root.join("request.json");
+                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                        let out = case_root.join("out");
+                        assert!(
+                            !run(Options {
+                                common: CommonOptions {
+                                    out: out.clone(),
+                                    toolchain: crate::PINNED_RUST.to_owned(),
+                                    timeout_ms: 30_000,
+                                    max_storage_mib: 64,
+                                    min_free_mib: 0,
+                                    check_lifecycle: false,
+                                },
+                                request: Some(request_path),
+                                replay: None,
+                            })
+                            .unwrap()
+                        );
+                        let report: Value =
+                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                .unwrap();
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn memory_intrinsics_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -5911,6 +5982,34 @@ mod tests {
                 format!(
                     "{preamble}declare void @llvm.memset.p0.i64(ptr, i8, i64, i1 immarg)\n\ndefine {}",
                     template.split_once("define ").unwrap().1
+                ),
+                Vec::new(),
+            ),
+            (
+                "stack-state-names-and-unused-declarations",
+                format!(
+                    "{preamble}declare ptr @llvm.stacksave.p0()\ndeclare void @llvm.stackrestore.p0(ptr)\ndefine {}\n!0 = !{{!\"llvm.stacksave.p0 llvm.stackrestore.p0\"}}\n",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace("%a", "%stacksave")
+                        .replace("%b", "%other")
+                        .replacen("{\n", "{\nstackrestore:\n  ; llvm.stacksave.p0 llvm.stackrestore.p0\n", 1)
+                        .replace("%sum, 2", "%sum, 2, !annotation !0")
+                ),
+                Vec::new(),
+            ),
+            (
+                "inline-unused-stack-state-declarations",
+                format!(
+                    "{preamble}define {}\ndeclare ptr @llvm.stacksave.p0()\ndeclare void @llvm.stackrestore.p0(ptr)\n",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace("%a", "%stackrestore")
+                        .replace('\n', " ")
                 ),
                 Vec::new(),
             ),

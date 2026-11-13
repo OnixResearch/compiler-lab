@@ -1437,6 +1437,13 @@ Variadic argument state is outside the memory-free profile.
 Plain, quoted, and escaped intrinsic names follow the same rule.
 Unused declarations, local names, labels, and comments do not add variadic state operations.
 
+`llvm.stacksave.*` and `llvm.stackrestore.*` report `unsupported` before driver creation.
+Stack-state operations remain outside the memory-free profile.
+The rule covers both modules, both poison policies, and fresh or retained replay.
+A name in `permitted_externals` cannot override the refusal.
+Unused declarations, local names, labels, comments, and metadata strings do not supply a stack-state operation.
+LLVM defines [stack-save](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-stacksave-intrinsic) and [stack-restore](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-stackrestore-intrinsic) as operations on the function stack.
+
 The declaration lexer retains function bounds, including inline functions and aggregate prefix data.
 The body checks stop before later declarations.
 An unused intrinsic declaration does not add a body memory operation.
