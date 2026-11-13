@@ -29,6 +29,7 @@ const SYMBOLIC_VALUES: [&str; 2] = ["poison", "undef"];
 const POISON_FLAGS: [&str; 6] = ["nuw", "nsw", "exact", "disjoint", "nneg", "samesign"];
 const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
+const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
 const MEMORY_TOKENS: [&str; 18] = [
     "load",
     "store",
@@ -752,6 +753,16 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
+    for (intrinsic, found) in POISON_INTRINSICS
+        .into_iter()
+        .zip(features.unsafe_intrinsics)
+    {
+        if found {
+            reasons.push(format!(
+                "The {side} {intrinsic} call is outside the constant-false poison-flag native replay profile"
+            ));
+        }
+    }
     for name in features.externals {
         if name == "llvm.assume" {
             reasons.push(format!(
@@ -983,6 +994,50 @@ fn intrinsic_memory_index(name: &str) -> Option<usize> {
     MEMORY_TOKENS.iter().position(|token| *token == operation)
 }
 
+fn intrinsic_has_false_poison_flag(body: &str, mut position: usize) -> Result<bool> {
+    if !matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Symbol(b'('))
+    ) {
+        return Ok(false);
+    }
+    let mut depth = 0;
+    loop {
+        match next_llvm_token(body, &mut position)? {
+            Some(LlvmToken::Symbol(b',')) if depth == 0 => break,
+            Some(LlvmToken::Symbol(b'(' | b'[' | b'{' | b'<')) => depth += 1,
+            Some(LlvmToken::Symbol(b')' | b']' | b'}' | b'>')) => {
+                if depth == 0 {
+                    return Ok(false);
+                }
+                depth -= 1;
+            }
+            None => return Ok(false),
+            _ => {}
+        }
+    }
+    if !matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Word("i1"))
+    ) {
+        return Ok(false);
+    }
+    let mut token = next_llvm_token(body, &mut position)?;
+    while let Some(LlvmToken::Word(attribute)) = token {
+        if !VALUE_ATTRIBUTES.contains(&attribute) {
+            break;
+        }
+        token = next_llvm_token(body, &mut position)?;
+    }
+    if !matches!(token, Some(LlvmToken::Word("false" | "0"))) {
+        return Ok(false);
+    }
+    Ok(matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Symbol(b')'))
+    ))
+}
+
 fn scalar_binary_operand(body: &str, mut position: usize) -> Result<Option<(u32, &str)>> {
     let mut token = next_llvm_token(body, &mut position)?;
     while let Some(LlvmToken::Word(flag)) = token {
@@ -1054,6 +1109,7 @@ struct BodyFeatures<'a> {
     poison_flags: [bool; POISON_FLAGS.len()],
     unbounded_shifts: [bool; SHIFT_OPERATIONS.len()],
     unsafe_divisors: [bool; DIVISION_OPERATIONS.len()],
+    unsafe_intrinsics: [bool; POISON_INTRINSICS.len()],
     externals: Vec<Cow<'a, str>>,
 }
 
@@ -1067,6 +1123,13 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                 ensure!(!name.is_empty(), "An external name is empty or unreadable");
                 if let Some(index) = intrinsic_memory_index(&name) {
                     features.memory[index] = true;
+                }
+                if let Some(index) = POISON_INTRINSICS.iter().position(|intrinsic| {
+                    name.strip_prefix(*intrinsic)
+                        .is_some_and(|suffix| suffix.starts_with('.'))
+                }) {
+                    features.unsafe_intrinsics[index] = features.unsafe_intrinsics[index]
+                        || !intrinsic_has_false_poison_flag(body, position)?;
                 }
                 if !features.externals.contains(&name) {
                     features.externals.push(name);
@@ -1545,6 +1608,181 @@ mod tests {
                                 .unwrap();
                         assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                         assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn intrinsic_poison_flags_use_the_second_argument() {
+        for (arguments, expected) in [
+            ("(i64 %a, i1 false)", true),
+            ("(i64 %a, i1 0)", true),
+            ("(i64 %a, i1 noundef false)", true),
+            ("(<2 x i64> <i64 0, i64 1>, i1 false)", true),
+            ("(i64 %\"comma,paren)\", i1 false)", true),
+            ("(i64 %a,\n; flag\n i1 false)", true),
+            ("(i64 %a, i1 true)", false),
+            ("(i64 %a, i1 1)", false),
+            ("(i64 %a, i1 %flag)", false),
+            ("(i1 false, i1 true)", false),
+            ("(i1 false)", false),
+            ("(i64 %a, i32 0)", false),
+            ("(i64 %a, i1 falsehood)", false),
+            ("(i64 %a, i1 false, i1 false)", false),
+            ("(i64 %a, i1 false", false),
+            ("(i64 %a", false),
+            ("i64 %a, i1 false)", false),
+        ] {
+            assert_eq!(
+                intrinsic_has_false_poison_flag(arguments, 0).unwrap(),
+                expected,
+                "{arguments}"
+            );
+        }
+    }
+
+    #[test]
+    fn false_intrinsic_flags_preserve_integer_results() {
+        if tools::locate(None, "clang").is_err() {
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for operation in ["abs", "ctlz", "cttz"] {
+            let symbol = format!("llvm.{operation}.i64");
+            for flag in ["false", "0"] {
+                let name = format!("{operation}-{flag}");
+                let case_root = directory.path().join(&name);
+                fs::create_dir(&case_root).unwrap();
+                let source = format!(
+                    "{preamble}declare i64 @{symbol}(i64, i1 immarg)\n\
+                     define i64 @scale_add(i64 %a, i64 %b) {{\n\
+                     %value = call i64 @{symbol}(i64 %a, i1 {flag})\n\
+                     ret i64 %value\n}}\n"
+                );
+                fs::write(case_root.join("source.ll"), &source).unwrap();
+                fs::write(case_root.join("target.ll"), &source).unwrap();
+                let mut request = request();
+                request.permitted_externals = vec![symbol.clone()];
+                let request_path = case_root.join("request.json");
+                fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                let out = case_root.join("out");
+                assert!(
+                    !run(Options {
+                        common: CommonOptions {
+                            out: out.clone(),
+                            toolchain: crate::PINNED_RUST.to_owned(),
+                            timeout_ms: 30_000,
+                            max_storage_mib: 64,
+                            min_free_mib: 0,
+                            check_lifecycle: false,
+                        },
+                        request: Some(request_path),
+                        replay: None,
+                    })
+                    .unwrap()
+                );
+                let report: Value =
+                    serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                let observed = report["replay"]["samples"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|sample| {
+                        (
+                            [
+                                sample["input"][0].as_u64().unwrap(),
+                                sample["input"][1].as_u64().unwrap(),
+                            ],
+                            sample["source"].as_str().unwrap().parse::<u64>().unwrap(),
+                            sample["target"].as_str().unwrap().parse::<u64>().unwrap(),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                let expected = boundary_pairs()
+                    .into_iter()
+                    .map(|input| {
+                        let result = match operation {
+                            "abs" => (input[0] as i64).wrapping_abs() as u64,
+                            "ctlz" => u64::from(input[0].leading_zeros()),
+                            "cttz" => u64::from(input[0].trailing_zeros()),
+                            _ => unreachable!(),
+                        };
+                        (input, result, result)
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(observed, expected, "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn poison_intrinsics_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for operation in ["abs", "ctlz", "cttz"] {
+            let symbol = format!("llvm.{operation}.i64");
+            let escaped = format!(
+                "\"llvm.\\{:02X}{}.i64\"",
+                operation.as_bytes()[0],
+                &operation[1..]
+            );
+            for (spelling, callee) in [("plain", symbol.as_str()), ("escaped", escaped.as_str())] {
+                for flag in ["true", "1"] {
+                    let flagged = format!(
+                        "{preamble}declare i64 @{callee}(i64, i1 immarg)\n\
+                         define i64 @scale_add(i64 %a, i64 %b) {{\n\
+                         %value = call i64 @{callee}(i64 %a, i1 {flag})\n\
+                         ret i64 %value\n}}\n"
+                    );
+                    let plain = flagged.replace(&format!("i1 {flag}"), "i1 false");
+                    for policy in ["exclude", "preserve-symbolic"] {
+                        for side in ["source", "target"] {
+                            let name = format!("{operation}-{spelling}-{flag}-{policy}-{side}");
+                            let case_root = directory.path().join(&name);
+                            fs::create_dir(&case_root).unwrap();
+                            for role in ["source", "target"] {
+                                fs::write(
+                                    case_root.join(format!("{role}.ll")),
+                                    if role == side { &flagged } else { &plain },
+                                )
+                                .unwrap();
+                            }
+                            let mut request = request();
+                            request.relation = "refinement".to_owned();
+                            request.direction = "source-to-target".to_owned();
+                            request.poison_policy = policy.to_owned();
+                            request.permitted_externals = vec![symbol.clone()];
+                            let request_path = case_root.join("request.json");
+                            fs::write(&request_path, serde_json::to_vec(&request).unwrap())
+                                .unwrap();
+                            let out = case_root.join("out");
+                            assert!(
+                                !run(Options {
+                                    common: CommonOptions {
+                                        out: out.clone(),
+                                        toolchain: crate::PINNED_RUST.to_owned(),
+                                        timeout_ms: 30_000,
+                                        max_storage_mib: 64,
+                                        min_free_mib: 0,
+                                        check_lifecycle: false,
+                                    },
+                                    request: Some(request_path),
+                                    replay: None,
+                                })
+                                .unwrap()
+                            );
+                            let report: Value =
+                                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                    .unwrap();
+                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                        }
                     }
                 }
             }

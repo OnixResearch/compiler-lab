@@ -1144,6 +1144,19 @@ Native replay does not enforce the assumption over `all-u64-pairs`.
 Unused declarations, names, labels, and comments do not supply an intrinsic call.
 LLVM defines [undefined behavior if the assumption is false](https://llvm.org/docs/LangRef.html#llvm-assume-intrinsic).
 
+Native replay admits `llvm.abs`, `llvm.ctlz`, and `llvm.cttz` calls only with a constant false poison flag.
+The accepted literals are `i1 false` and `i1 0`.
+Any other flag reports `unsupported` before driver creation.
+The rule applies to both modules, both poison policies, and fresh or retained replay.
+
+`permitted_externals` cannot override this refusal.
+The argument reader uses lexical tokens for nested operands, quoted names, and comments.
+The lane does not infer a safe input range for a true poison flag.
+
+LLVM defines [poison at signed minimum for `llvm.abs`](https://releases.llvm.org/18.1.4/docs/LangRef.html#llvm-abs-intrinsic).
+It also defines poison at zero for [`llvm.ctlz`](https://releases.llvm.org/18.1.4/docs/LangRef.html#llvm-ctlz-intrinsic) and [`llvm.cttz`](https://releases.llvm.org/18.1.4/docs/LangRef.html#llvm-cttz-intrinsic).
+These conditions apply when the poison flag is true.
+
 `freeze` with an ordinary operand remains supported.
 This guard does not establish general LLVM definedness.
 

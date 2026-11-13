@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check poison flags for `llvm.abs`, `llvm.ctlz`, and `llvm.cttz` before native pair replay, and keep false-flag calls.
+
 - Reject `llvm.assume` before LLVM pair replay, even when `permitted_externals` lists it.
 
 - Reject LLVM `disjoint`, `nneg`, and `samesign` flags before native pair replay, without numeric poison samples.
