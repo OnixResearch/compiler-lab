@@ -1157,6 +1157,18 @@ LLVM defines [poison at signed minimum for `llvm.abs`](https://releases.llvm.org
 It also defines poison at zero for [`llvm.ctlz`](https://releases.llvm.org/18.1.4/docs/LangRef.html#llvm-ctlz-intrinsic) and [`llvm.cttz`](https://releases.llvm.org/18.1.4/docs/LangRef.html#llvm-cttz-intrinsic).
 These conditions apply when the poison flag is true.
 
+Native replay admits `extractelement` and `insertelement` only for fixed-length vectors with a constant index.
+The index must be a nonnegative decimal integer below the vector length.
+It must fit its declared integer width.
+Boolean `i1 false` and `i1 true` follow the same bounds.
+
+Variable indices, computed indices, and scalable vectors report `unsupported` before driver creation.
+The rule applies to both modules, both poison policies, and fresh or retained replay.
+The lane does not infer index bounds from masks or other instructions.
+The rule preserves `all-u64-pairs` and original module bytes.
+
+LLVM defines poison for an out-of-range [`extractelement` index](https://www.llvm.org/docs/LangRef.html#extractelement-instruction) or [`insertelement` index](https://www.llvm.org/docs/LangRef.html#insertelement-instruction).
+
 `freeze` with an ordinary operand remains supported.
 This guard does not establish general LLVM definedness.
 

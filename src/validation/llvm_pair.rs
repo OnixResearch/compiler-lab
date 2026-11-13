@@ -30,6 +30,7 @@ const POISON_FLAGS: [&str; 6] = ["nuw", "nsw", "exact", "disjoint", "nneg", "sam
 const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
+const VECTOR_INDEX_OPERATIONS: [&str; 2] = ["extractelement", "insertelement"];
 const MEMORY_TOKENS: [&str; 18] = [
     "load",
     "store",
@@ -763,6 +764,16 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
+    for (operation, found) in VECTOR_INDEX_OPERATIONS
+        .into_iter()
+        .zip(features.unbounded_vector_indices)
+    {
+        if found {
+            reasons.push(format!(
+                "The {side} {operation} index is outside the constant-bound native replay profile"
+            ));
+        }
+    }
     for name in features.externals {
         if name == "llvm.assume" {
             reasons.push(format!(
@@ -994,17 +1005,10 @@ fn intrinsic_memory_index(name: &str) -> Option<usize> {
     MEMORY_TOKENS.iter().position(|token| *token == operation)
 }
 
-fn intrinsic_has_false_poison_flag(body: &str, mut position: usize) -> Result<bool> {
-    if !matches!(
-        next_llvm_token(body, &mut position)?,
-        Some(LlvmToken::Symbol(b'('))
-    ) {
-        return Ok(false);
-    }
-    let mut depth = 0;
+fn skip_llvm_argument(body: &str, position: &mut usize, mut depth: usize) -> Result<bool> {
     loop {
-        match next_llvm_token(body, &mut position)? {
-            Some(LlvmToken::Symbol(b',')) if depth == 0 => break,
+        match next_llvm_token(body, position)? {
+            Some(LlvmToken::Symbol(b',')) if depth == 0 => return Ok(true),
             Some(LlvmToken::Symbol(b'(' | b'[' | b'{' | b'<')) => depth += 1,
             Some(LlvmToken::Symbol(b')' | b']' | b'}' | b'>')) => {
                 if depth == 0 {
@@ -1015,6 +1019,18 @@ fn intrinsic_has_false_poison_flag(body: &str, mut position: usize) -> Result<bo
             None => return Ok(false),
             _ => {}
         }
+    }
+}
+
+fn intrinsic_has_false_poison_flag(body: &str, mut position: usize) -> Result<bool> {
+    if !matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Symbol(b'('))
+    ) {
+        return Ok(false);
+    }
+    if !skip_llvm_argument(body, &mut position, 0)? {
+        return Ok(false);
     }
     if !matches!(
         next_llvm_token(body, &mut position)?,
@@ -1036,6 +1052,52 @@ fn intrinsic_has_false_poison_flag(body: &str, mut position: usize) -> Result<bo
         next_llvm_token(body, &mut position)?,
         Some(LlvmToken::Symbol(b')'))
     ))
+}
+
+fn vector_index_has_constant_bound(
+    body: &str,
+    mut position: usize,
+    insertion: bool,
+) -> Result<bool> {
+    if !matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Symbol(b'<'))
+    ) {
+        return Ok(false);
+    }
+    let Some(LlvmToken::Word(lanes)) = next_llvm_token(body, &mut position)? else {
+        return Ok(false);
+    };
+    let Some(lanes) = lanes.parse::<u64>().ok().filter(|lanes| *lanes != 0) else {
+        return Ok(false);
+    };
+    if !matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Word("x"))
+    ) || !skip_llvm_argument(body, &mut position, 1)?
+        || (insertion && !skip_llvm_argument(body, &mut position, 0)?)
+    {
+        return Ok(false);
+    }
+    let Some(LlvmToken::Word(integer)) = next_llvm_token(body, &mut position)? else {
+        return Ok(false);
+    };
+    let Some(width) = integer
+        .strip_prefix('i')
+        .and_then(|width| width.parse::<u32>().ok())
+        .filter(|width| *width != 0)
+    else {
+        return Ok(false);
+    };
+    let Some(LlvmToken::Word(index)) = next_llvm_token(body, &mut position)? else {
+        return Ok(false);
+    };
+    let index = match index {
+        "false" if width == 1 => Some(0),
+        "true" if width == 1 => Some(1),
+        index => index.parse::<u64>().ok(),
+    };
+    Ok(index.is_some_and(|index| index < lanes && (width >= 64 || index < (1_u64 << width))))
 }
 
 fn scalar_binary_operand(body: &str, mut position: usize) -> Result<Option<(u32, &str)>> {
@@ -1110,6 +1172,7 @@ struct BodyFeatures<'a> {
     unbounded_shifts: [bool; SHIFT_OPERATIONS.len()],
     unsafe_divisors: [bool; DIVISION_OPERATIONS.len()],
     unsafe_intrinsics: [bool; POISON_INTRINSICS.len()],
+    unbounded_vector_indices: [bool; VECTOR_INDEX_OPERATIONS.len()],
     externals: Vec<Cow<'a, str>>,
 }
 
@@ -1156,6 +1219,17 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                 {
                     features.unsafe_divisors[index] |=
                         !division_has_safe_divisor(body, position, word.starts_with('s'))?;
+                } else if let Some(index) = VECTOR_INDEX_OPERATIONS
+                    .iter()
+                    .position(|operation| *operation == word)
+                {
+                    features.unbounded_vector_indices[index] = features.unbounded_vector_indices
+                        [index]
+                        || !vector_index_has_constant_bound(
+                            body,
+                            position,
+                            word == "insertelement",
+                        )?;
                 }
             }
             _ => {}
@@ -1585,6 +1659,224 @@ mod tests {
                             )
                             .unwrap();
                         }
+                        let request_path = case_root.join("request.json");
+                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                        let out = case_root.join("out");
+                        assert!(
+                            !run(Options {
+                                common: CommonOptions {
+                                    out: out.clone(),
+                                    toolchain: crate::PINNED_RUST.to_owned(),
+                                    timeout_ms: 30_000,
+                                    max_storage_mib: 64,
+                                    min_free_mib: 0,
+                                    check_lifecycle: false,
+                                },
+                                request: Some(request_path),
+                                replay: None,
+                            })
+                            .unwrap()
+                        );
+                        let report: Value =
+                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                .unwrap();
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn constant_vector_indices_follow_lane_and_index_widths() {
+        for (operation, body, expected) in [
+            ("extractelement", "<2 x i64> <i64 7, i64 9>, i64 0", true),
+            ("extractelement", "<2 x i64> <i64 7, i64 9>, i64 1", true),
+            ("extractelement", "<2 x i64> <i64 7, i64 9>, i64 2", false),
+            ("extractelement", "<2 x i64> %vector, i64 %index", false),
+            ("extractelement", "<2 x i64> %vector, i64 -1", false),
+            ("extractelement", "<256 x i64> %vector, i8 255", true),
+            ("extractelement", "<257 x i64> %vector, i8 256", false),
+            ("extractelement", "<257 x i64> %vector, i9 256", true),
+            ("extractelement", "<2 x i64> %vector, i256 1", true),
+            ("extractelement", "<1 x i64> %vector, i1 false", true),
+            ("extractelement", "<1 x i64> %vector, i1 true", false),
+            (
+                "extractelement",
+                "<2 x i64> %\"vector,index)\", i64 1",
+                true,
+            ),
+            (
+                "extractelement",
+                "<2 x i64> bitcast (i128 0 to <2 x i64>), i64 1",
+                true,
+            ),
+            (
+                "extractelement",
+                "<2 x i64> %vector,\n; index\n i64 1",
+                true,
+            ),
+            ("extractelement", "<vscale x 2 x i64> %vector, i64 0", false),
+            ("extractelement", "<0 x i64> %vector, i64 0", false),
+            ("extractelement", "<2 x i64> %vector, i0 0", false),
+            ("extractelement", "<2 x i64> %vector, i64", false),
+            ("insertelement", "<2 x i64> %vector, i64 7, i64 1", true),
+            (
+                "insertelement",
+                "<2 x i64> %vector, i64 7, i64 %index",
+                false,
+            ),
+            ("insertelement", "<2 x i64> %vector, i64 %a, i1 false", true),
+            ("insertelement", "<2 x i64> %vector, i64 %a, i1 true", true),
+            ("insertelement", "<2 x i64> %vector, i64 %a, i64 2", false),
+            ("insertelement", "<2 x i64> %vector, i64 %a", false),
+        ] {
+            assert_eq!(
+                vector_index_has_constant_bound(body, 0, operation == "insertelement").unwrap(),
+                expected,
+                "{operation}: {body}"
+            );
+        }
+    }
+
+    #[test]
+    fn bounded_vector_indices_preserve_integer_results() {
+        if tools::locate(None, "clang").is_err() {
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for operation in ["extractelement", "insertelement"] {
+            for (integer, literal, index) in [
+                ("i64", "0", 0),
+                ("i64", "1", 1),
+                ("i1", "false", 0),
+                ("i1", "true", 1),
+            ] {
+                let name = format!("{operation}-{integer}-{literal}");
+                let case_root = directory.path().join(&name);
+                fs::create_dir(&case_root).unwrap();
+                let instruction = if operation == "extractelement" {
+                    format!(
+                        "%value = extractelement <2 x i64> <i64 7, i64 9>, {integer} {literal}\nret i64 %value"
+                    )
+                } else {
+                    format!(
+                        "%vector = insertelement <2 x i64> <i64 7, i64 9>, i64 %a, {integer} {literal}\n\
+                         %value = extractelement <2 x i64> %vector, i64 0\nret i64 %value"
+                    )
+                };
+                let source = format!(
+                    "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n{instruction}\n}}\n"
+                );
+                fs::write(case_root.join("source.ll"), &source).unwrap();
+                fs::write(case_root.join("target.ll"), &source).unwrap();
+                let request_path = case_root.join("request.json");
+                fs::write(&request_path, serde_json::to_vec(&request()).unwrap()).unwrap();
+                let out = case_root.join("out");
+                assert!(
+                    !run(Options {
+                        common: CommonOptions {
+                            out: out.clone(),
+                            toolchain: crate::PINNED_RUST.to_owned(),
+                            timeout_ms: 30_000,
+                            max_storage_mib: 64,
+                            min_free_mib: 0,
+                            check_lifecycle: false,
+                        },
+                        request: Some(request_path),
+                        replay: None,
+                    })
+                    .unwrap()
+                );
+                let report: Value =
+                    serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                let observed = report["replay"]["samples"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|sample| {
+                        (
+                            [
+                                sample["input"][0].as_u64().unwrap(),
+                                sample["input"][1].as_u64().unwrap(),
+                            ],
+                            sample["source"].as_str().unwrap().parse::<u64>().unwrap(),
+                            sample["target"].as_str().unwrap().parse::<u64>().unwrap(),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                let expected = boundary_pairs()
+                    .into_iter()
+                    .map(|input| {
+                        let result = if operation == "extractelement" {
+                            [7, 9][index]
+                        } else if index == 0 {
+                            input[0]
+                        } else {
+                            7
+                        };
+                        (input, result, result)
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(observed, expected, "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn unbounded_vector_indices_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for operation in ["extractelement", "insertelement"] {
+            for (kind, index) in [("variable", "%b"), ("length", "2"), ("negative", "-1")] {
+                let instruction = if operation == "extractelement" {
+                    format!(
+                        "%value = extractelement <2 x i64> <i64 7, i64 9>, i64 {index}\nret i64 %value"
+                    )
+                } else {
+                    format!(
+                        "%vector = insertelement <2 x i64> <i64 7, i64 9>, i64 %a, i64 {index}\n\
+                         %value = extractelement <2 x i64> %vector, i64 0\nret i64 %value"
+                    )
+                };
+                let reference = if kind != "variable" {
+                    "ret i64 42"
+                } else if operation == "extractelement" {
+                    "%first = icmp eq i64 %b, 0\n%second = icmp eq i64 %b, 1\n\
+                     %choice = select i1 %second, i64 9, i64 42\n\
+                     %value = select i1 %first, i64 7, i64 %choice\nret i64 %value"
+                } else {
+                    "%first = icmp eq i64 %b, 0\n%second = icmp eq i64 %b, 1\n\
+                     %choice = select i1 %second, i64 7, i64 42\n\
+                     %value = select i1 %first, i64 %a, i64 %choice\nret i64 %value"
+                };
+                let flagged = format!(
+                    "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n{instruction}\n}}\n"
+                );
+                let plain = format!(
+                    "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n{reference}\n}}\n"
+                );
+                for policy in ["exclude", "preserve-symbolic"] {
+                    for side in ["source", "target"] {
+                        let name = format!("{operation}-{kind}-{policy}-{side}");
+                        let case_root = directory.path().join(&name);
+                        fs::create_dir(&case_root).unwrap();
+                        for role in ["source", "target"] {
+                            fs::write(
+                                case_root.join(format!("{role}.ll")),
+                                if role == side { &flagged } else { &plain },
+                            )
+                            .unwrap();
+                        }
+                        let mut request = request();
+                        request.relation = "refinement".to_owned();
+                        request.direction = "source-to-target".to_owned();
+                        request.poison_policy = policy.to_owned();
                         let request_path = case_root.join("request.json");
                         fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
                         let out = case_root.join("out");

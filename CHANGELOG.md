@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM `extractelement` and `insertelement` without constant in-range indices before native pair replay.
+
 - Check poison flags for `llvm.abs`, `llvm.ctlz`, and `llvm.cttz` before native pair replay, and keep false-flag calls.
 
 - Reject `llvm.assume` before LLVM pair replay, even when `permitted_externals` lists it.
