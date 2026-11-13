@@ -36,6 +36,8 @@ const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const SATURATING_SHIFT_INTRINSICS: [&str; 2] = ["llvm.sshl.sat", "llvm.ushl.sat"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
+const FLOAT_MIN_MAX_INTRINSICS: [&str; 4] =
+    ["llvm.minnum", "llvm.maxnum", "llvm.minimum", "llvm.maximum"];
 const UNSUPPORTED_INTRINSICS: [&str; 18] = [
     "llvm.assume",
     "llvm.experimental.widenable.condition",
@@ -830,6 +832,16 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
+    for (intrinsic, found) in FLOAT_MIN_MAX_INTRINSICS
+        .into_iter()
+        .zip(features.unsafe_float_min_max)
+    {
+        if found {
+            reasons.push(format!(
+                "The {side} {intrinsic} operands are outside the constant non-NaN scalar native replay profile"
+            ));
+        }
+    }
     for (operation, found) in VECTOR_INDEX_OPERATIONS
         .into_iter()
         .zip(features.unbounded_vector_indices)
@@ -1435,6 +1447,70 @@ fn intrinsic_has_false_poison_flag(body: &str, mut position: usize) -> Result<bo
     ))
 }
 
+fn intrinsic_has_non_nan_constants(body: &str, mut position: usize) -> Result<bool> {
+    if !matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Symbol(b'('))
+    ) {
+        return Ok(false);
+    }
+    let mut operand_type = None;
+    for separator in *b",)" {
+        let Some(LlvmToken::Word(float)) = next_llvm_token(body, &mut position)? else {
+            return Ok(false);
+        };
+        if !matches!(float, "float" | "double")
+            || operand_type.is_some_and(|previous| previous != float)
+        {
+            return Ok(false);
+        }
+        operand_type = Some(float);
+        let mut token = next_llvm_token(body, &mut position)?;
+        while let Some(LlvmToken::Word(attribute)) = token {
+            if !VALUE_ATTRIBUTES.contains(&attribute) {
+                break;
+            }
+            token = next_llvm_token(body, &mut position)?;
+        }
+        let Some(LlvmToken::Word(value)) = token else {
+            return Ok(false);
+        };
+        let start = position - value.len();
+        if (value.ends_with('e') || value.ends_with('E'))
+            && body.as_bytes().get(position) == Some(&b'+')
+        {
+            position += 1;
+            while body
+                .as_bytes()
+                .get(position)
+                .is_some_and(u8::is_ascii_digit)
+            {
+                position += 1;
+            }
+        }
+        let value = &body[start..position];
+        let non_nan = if let Some(hex) = value.strip_prefix("0x") {
+            u64::from_str_radix(hex, 16)
+                .ok()
+                .is_some_and(|bits| !f64::from_bits(bits).is_nan())
+        } else {
+            value
+                .parse::<f64>()
+                .ok()
+                .is_some_and(|value| !value.is_nan())
+        };
+        if !non_nan
+            || !matches!(
+                next_llvm_token(body, &mut position)?,
+                Some(LlvmToken::Symbol(found)) if found == separator
+            )
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 fn vector_index_has_constant_bound(
     body: &str,
     mut position: usize,
@@ -1598,6 +1674,7 @@ struct BodyFeatures<'a> {
     unbounded_saturating_shifts: [bool; SATURATING_SHIFT_INTRINSICS.len()],
     unsafe_divisors: [bool; DIVISION_OPERATIONS.len()],
     unsafe_intrinsics: [bool; POISON_INTRINSICS.len()],
+    unsafe_float_min_max: [bool; FLOAT_MIN_MAX_INTRINSICS.len()],
     unbounded_vector_indices: [bool; VECTOR_INDEX_OPERATIONS.len()],
     unsupported_conversions: [bool; UNSUPPORTED_CONVERSIONS.len()],
     externals: Vec<Cow<'a, str>>,
@@ -1636,6 +1713,13 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                     features.unbounded_saturating_shifts[index] = features
                         .unbounded_saturating_shifts[index]
                         || !intrinsic_shift_has_constant_bound(body, position)?;
+                }
+                if let Some(index) = FLOAT_MIN_MAX_INTRINSICS.iter().position(|intrinsic| {
+                    name.strip_prefix(*intrinsic)
+                        .is_some_and(|suffix| suffix.starts_with('.'))
+                }) {
+                    features.unsafe_float_min_max[index] = features.unsafe_float_min_max[index]
+                        || !intrinsic_has_non_nan_constants(body, position)?;
                 }
                 if !features.externals.contains(&name) {
                     features.externals.push(name);
@@ -3294,6 +3378,115 @@ mod tests {
                             .unwrap();
                     assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                     assert!(report.get("replay").is_none(), "{name}: {report}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn floating_min_max_constant_operands_exclude_nan() {
+        for (arguments, expected) in [
+            ("(double 0.0, double -0.0)", true),
+            ("(float 1.0, float -2.0)", true),
+            ("(double 1.0e+00, double 2.0e+00)", true),
+            ("(float 1.0E+00, float 2.0E+00)", true),
+            ("(double 1.0e-01, double 2.0e-01)", true),
+            ("(double noundef 1.0, double noundef 2.0)", true),
+            ("(/* NaN */ double 1.0, double 2.0)", true),
+            (
+                "(double 0x7FF0000000000000, double 0xFFF0000000000000)",
+                true,
+            ),
+            ("(float 0x3FF0000000000000, float 0x4000000000000000)", true),
+            ("(double 0x7FF8000000000001, double 1.0)", false),
+            ("(double 1.0, double 0xFFF8000000000001)", false),
+            ("(double 0x7FF0000000000001, double 1.0)", false),
+            ("(float 0x7FF8000020000000, float 1.0)", false),
+            ("(double %value, double 1.0)", false),
+            ("(double 1.0, double %value)", false),
+            ("(float 1.0, double 2.0)", false),
+            ("(i64 1, i64 2)", false),
+            (
+                "(<2 x double> zeroinitializer, <2 x double> zeroinitializer)",
+                false,
+            ),
+            ("(double 1.0)", false),
+            ("(double 1.0e+, double 2.0)", false),
+            ("(double 1.0, double 2.0, double 3.0)", false),
+        ] {
+            assert_eq!(
+                intrinsic_has_non_nan_constants(arguments, 0).unwrap(),
+                expected,
+                "{arguments}"
+            );
+        }
+    }
+
+    #[test]
+    fn floating_min_max_nan_operands_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let plain = format!(
+            "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 9221120237041090560\n}}\n"
+        );
+        for intrinsic in ["llvm.minnum", "llvm.maxnum", "llvm.minimum", "llvm.maximum"] {
+            for (kind, arguments) in [
+                (
+                    "nan",
+                    "double 0x7FF8000000000001, double 0x7FF8000000000002",
+                ),
+                ("variable", "double %input, double 1.0"),
+            ] {
+                let selected = format!(
+                    "{preamble}declare double @{intrinsic}.f64(double, double)\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %input = bitcast i64 %a to double\n  %value = call double @{intrinsic}.f64({arguments})\n  %bits = bitcast double %value to i64\n  ret i64 %bits\n}}\n"
+                );
+                for policy in ["exclude", "preserve-symbolic"] {
+                    for side in ["source", "target"] {
+                        let mut request = request();
+                        request.relation = "refinement".to_owned();
+                        request.direction = if side == "source" {
+                            "source-to-target"
+                        } else {
+                            "target-to-source"
+                        }
+                        .to_owned();
+                        request.poison_policy = policy.to_owned();
+                        request.permitted_externals = vec![format!("{intrinsic}.f64")];
+                        let name = format!("{intrinsic}-{kind}-{policy}-{side}");
+                        let case_root = directory.path().join(&name);
+                        fs::create_dir(&case_root).unwrap();
+                        for role in ["source", "target"] {
+                            fs::write(
+                                case_root.join(format!("{role}.ll")),
+                                if role == side { &selected } else { &plain },
+                            )
+                            .unwrap();
+                        }
+                        let request_path = case_root.join("request.json");
+                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                        let out = case_root.join("out");
+                        assert!(
+                            !run(Options {
+                                common: CommonOptions {
+                                    out: out.clone(),
+                                    toolchain: crate::PINNED_RUST.to_owned(),
+                                    timeout_ms: 30_000,
+                                    max_storage_mib: 64,
+                                    min_free_mib: 0,
+                                    check_lifecycle: false,
+                                },
+                                request: Some(request_path),
+                                replay: None,
+                            })
+                            .unwrap()
+                        );
+                        let report: Value =
+                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                .unwrap();
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
                 }
             }
         }

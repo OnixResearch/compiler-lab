@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check NaN-sensitive LLVM minimum and maximum operands before native pair replay. Preserve exact constant non-NaN scalar calls.
+
 - Record both guided baseline counts from the first retained case under every retention policy. Preserve those counts as later cases extend coverage.
 
 - Reject guided semantic-only retention with a zero witness-search budget before compiler preparation. Do not substitute compiler-region retention.

@@ -1196,7 +1196,7 @@ The lane does not model intermediate rounding for these rewrites.
 
 The [`afn` flag](https://releases.llvm.org/21.1.0/docs/LangRef.html#fast-math-flags) lets LLVM substitute approximate calculations for math functions, including square roots.
 The lane does not model these approximate results.
-Unflagged math calls keep the existing admission rules.
+Unflagged math calls use the admission rules below.
 
 Names, labels, comments, metadata strings, and unused declarations do not supply a flag or intrinsic call.
 Declaration and body admission ignore block comment text.
@@ -1204,6 +1204,17 @@ The rule preserves original module bytes and `all-u64-pairs`.
 Plain `llvm.fma` and unflagged floating-point operations keep their existing admission rules.
 Unflagged `llvm.minnum` and `llvm.maxnum` keep their ordered zero results.
 The rule does not change unflagged evaluation order or division results.
+
+Native replay admits `llvm.minnum.*`, `llvm.maxnum.*`, `llvm.minimum.*`, and `llvm.maximum.*` only with two constant non-NaN scalar operands.
+Operands must use `float` or `double`.
+Decimal and hexadecimal constants, signed zeros, and infinities retain their exact numeric replay behavior.
+NaN operands, variable operands, and vector overloads report `unsupported` before driver creation.
+
+LLVM can select [different NaN signs and payloads](https://releases.llvm.org/21.1.0/docs/LangRef.html#behavior-of-floating-point-nan-values) for one floating-point result.
+One native bit-pattern difference does not refute a refinement with those choices.
+Both modules, both poison policies, and fresh or retained replay use the operand check.
+`permitted_externals` cannot override it.
+The check does not infer a non-NaN range for variable inputs.
 
 Body-level `!range` metadata and `range(...)` call attributes report `unsupported` before driver creation.
 This applies to call results and arguments under both poison policies and in either module.
