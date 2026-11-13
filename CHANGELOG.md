@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check LLVM fused multiply-add operands before native pair replay. Preserve finite constants and reject NaN, infinite, variable, or vector operands.
+
 - Check NaN-sensitive LLVM minimum and maximum operands before native pair replay. Preserve exact constant non-NaN scalar calls.
 
 - Record both guided baseline counts from the first retained case under every retention policy. Preserve those counts as later cases extend coverage.

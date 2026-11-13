@@ -1201,7 +1201,7 @@ Unflagged math calls use the admission rules below.
 Names, labels, comments, metadata strings, and unused declarations do not supply a flag or intrinsic call.
 Declaration and body admission ignore block comment text.
 The rule preserves original module bytes and `all-u64-pairs`.
-Plain `llvm.fma` and unflagged floating-point operations keep their existing admission rules.
+Unflagged arithmetic instructions keep their existing admission rules.
 Unflagged `llvm.minnum` and `llvm.maxnum` keep their ordered zero results.
 The rule does not change unflagged evaluation order or division results.
 
@@ -1210,11 +1210,17 @@ Operands must use `float` or `double`.
 Decimal and hexadecimal constants, signed zeros, and infinities retain their exact numeric replay behavior.
 NaN operands, variable operands, and vector overloads report `unsupported` before driver creation.
 
+Native replay admits `llvm.fma.*` only with three finite constant scalar operands of type `float` or `double`.
+Finite calls preserve exact fused results, signed zeros, and overflow results.
+NaN, infinite, variable, and vector operands report `unsupported` before driver creation.
+The [LLVM FMA rule](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-fma-intrinsic) specifies one rounding step.
+An invalid operation with infinite operands can produce NaN, even without a NaN input.
+
 LLVM can select [different NaN signs and payloads](https://releases.llvm.org/21.1.0/docs/LangRef.html#behavior-of-floating-point-nan-values) for one floating-point result.
 One native bit-pattern difference does not refute a refinement with those choices.
-Both modules, both poison policies, and fresh or retained replay use the operand check.
-`permitted_externals` cannot override it.
-The check does not infer a non-NaN range for variable inputs.
+Both modules, both poison policies, and fresh or retained replay use these operand checks.
+`permitted_externals` cannot override them.
+The operand checks do not infer floating-point ranges for variable inputs.
 
 Body-level `!range` metadata and `range(...)` call attributes report `unsupported` before driver creation.
 This applies to call results and arguments under both poison policies and in either module.

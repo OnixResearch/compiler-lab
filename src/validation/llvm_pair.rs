@@ -842,6 +842,11 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
+    if features.unsafe_fma {
+        reasons.push(format!(
+            "The {side} llvm.fma operands are outside the finite-constant scalar native replay profile"
+        ));
+    }
     for (operation, found) in VECTOR_INDEX_OPERATIONS
         .into_iter()
         .zip(features.unbounded_vector_indices)
@@ -1447,7 +1452,12 @@ fn intrinsic_has_false_poison_flag(body: &str, mut position: usize) -> Result<bo
     ))
 }
 
-fn intrinsic_has_non_nan_constants(body: &str, mut position: usize) -> Result<bool> {
+fn intrinsic_has_float_constants(
+    body: &str,
+    mut position: usize,
+    separators: &[u8],
+    accept: impl Fn(&str, f64) -> bool,
+) -> Result<bool> {
     if !matches!(
         next_llvm_token(body, &mut position)?,
         Some(LlvmToken::Symbol(b'('))
@@ -1455,7 +1465,7 @@ fn intrinsic_has_non_nan_constants(body: &str, mut position: usize) -> Result<bo
         return Ok(false);
     }
     let mut operand_type = None;
-    for separator in *b",)" {
+    for &separator in separators {
         let Some(LlvmToken::Word(float)) = next_llvm_token(body, &mut position)? else {
             return Ok(false);
         };
@@ -1489,17 +1499,12 @@ fn intrinsic_has_non_nan_constants(body: &str, mut position: usize) -> Result<bo
             }
         }
         let value = &body[start..position];
-        let non_nan = if let Some(hex) = value.strip_prefix("0x") {
-            u64::from_str_radix(hex, 16)
-                .ok()
-                .is_some_and(|bits| !f64::from_bits(bits).is_nan())
+        let value = if let Some(hex) = value.strip_prefix("0x") {
+            u64::from_str_radix(hex, 16).ok().map(f64::from_bits)
         } else {
-            value
-                .parse::<f64>()
-                .ok()
-                .is_some_and(|value| !value.is_nan())
+            value.parse::<f64>().ok()
         };
-        if !non_nan
+        if !value.is_some_and(|value| accept(float, value))
             || !matches!(
                 next_llvm_token(body, &mut position)?,
                 Some(LlvmToken::Symbol(found)) if found == separator
@@ -1675,6 +1680,7 @@ struct BodyFeatures<'a> {
     unsafe_divisors: [bool; DIVISION_OPERATIONS.len()],
     unsafe_intrinsics: [bool; POISON_INTRINSICS.len()],
     unsafe_float_min_max: [bool; FLOAT_MIN_MAX_INTRINSICS.len()],
+    unsafe_fma: bool,
     unbounded_vector_indices: [bool; VECTOR_INDEX_OPERATIONS.len()],
     unsupported_conversions: [bool; UNSUPPORTED_CONVERSIONS.len()],
     externals: Vec<Cow<'a, str>>,
@@ -1719,7 +1725,24 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                         .is_some_and(|suffix| suffix.starts_with('.'))
                 }) {
                     features.unsafe_float_min_max[index] = features.unsafe_float_min_max[index]
-                        || !intrinsic_has_non_nan_constants(body, position)?;
+                        || !intrinsic_has_float_constants(body, position, b",)", |_, value| {
+                            !value.is_nan()
+                        })?;
+                }
+                if name
+                    .strip_prefix("llvm.fma")
+                    .is_some_and(|suffix| suffix.starts_with('.'))
+                {
+                    features.unsafe_fma = features.unsafe_fma
+                        || !intrinsic_has_float_constants(
+                            body,
+                            position,
+                            b",,)",
+                            |float, value| {
+                                value.is_finite()
+                                    && (float == "double" || (value as f32).is_finite())
+                            },
+                        )?;
                 }
                 if !features.externals.contains(&name) {
                     features.externals.push(name);
@@ -3415,7 +3438,8 @@ mod tests {
             ("(double 1.0, double 2.0, double 3.0)", false),
         ] {
             assert_eq!(
-                intrinsic_has_non_nan_constants(arguments, 0).unwrap(),
+                intrinsic_has_float_constants(arguments, 0, b",)", |_, value| !value.is_nan())
+                    .unwrap(),
                 expected,
                 "{arguments}"
             );
@@ -3454,6 +3478,97 @@ mod tests {
                         request.poison_policy = policy.to_owned();
                         request.permitted_externals = vec![format!("{intrinsic}.f64")];
                         let name = format!("{intrinsic}-{kind}-{policy}-{side}");
+                        let case_root = directory.path().join(&name);
+                        fs::create_dir(&case_root).unwrap();
+                        for role in ["source", "target"] {
+                            fs::write(
+                                case_root.join(format!("{role}.ll")),
+                                if role == side { &selected } else { &plain },
+                            )
+                            .unwrap();
+                        }
+                        let request_path = case_root.join("request.json");
+                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                        let out = case_root.join("out");
+                        assert!(
+                            !run(Options {
+                                common: CommonOptions {
+                                    out: out.clone(),
+                                    toolchain: crate::PINNED_RUST.to_owned(),
+                                    timeout_ms: 30_000,
+                                    max_storage_mib: 64,
+                                    min_free_mib: 0,
+                                    check_lifecycle: false,
+                                },
+                                request: Some(request_path),
+                                replay: None,
+                            })
+                            .unwrap()
+                        );
+                        let report: Value =
+                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                .unwrap();
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn floating_fma_non_finite_operands_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (float, suffix, nan, input, returned, preferred) in [
+            (
+                "double",
+                "f64",
+                "0x7FF8000000000001",
+                "%input = bitcast i64 %a to double",
+                "%bits = bitcast double %value to i64\n  ret i64 %bits",
+                0x7FF8000000000000_u64,
+            ),
+            (
+                "float",
+                "f32",
+                "0x7FF8000020000000",
+                "%low = trunc i64 %a to i32\n  %input = bitcast i32 %low to float",
+                "%bits = bitcast float %value to i32\n  %wide = zext i32 %bits to i64\n  ret i64 %wide",
+                0x7FC00000,
+            ),
+        ] {
+            let intrinsic = format!("llvm.fma.{suffix}");
+            let plain = format!(
+                "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 {preferred}\n}}\n"
+            );
+            for (kind, operands) in [
+                ("nan-first", [nan, "1.0", "0.0"]),
+                ("nan-second", ["1.0", nan, "0.0"]),
+                ("nan-third", ["1.0", "1.0", nan]),
+                ("infinity", ["0.0", "0x7FF0000000000000", "1.0"]),
+                ("variable-first", ["%input", "1.0", "0.0"]),
+                ("variable-second", ["1.0", "%input", "0.0"]),
+                ("variable-third", ["1.0", "1.0", "%input"]),
+            ] {
+                let arguments = operands.map(|value| format!("{float} {value}")).join(", ");
+                let selected = format!(
+                    "{preamble}declare {float} @{intrinsic}({float}, {float}, {float})\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  {input}\n  %value = call {float} @{intrinsic}({arguments})\n  %later = call {float} @{intrinsic}({float} 1.0, {float} 1.0, {float} 0.0)\n  {returned}\n}}\n"
+                );
+                for policy in ["exclude", "preserve-symbolic"] {
+                    for side in ["source", "target"] {
+                        let mut request = request();
+                        request.relation = "refinement".to_owned();
+                        request.direction = if side == "source" {
+                            "source-to-target"
+                        } else {
+                            "target-to-source"
+                        }
+                        .to_owned();
+                        request.poison_policy = policy.to_owned();
+                        request.permitted_externals = vec![intrinsic.clone()];
+                        let name = format!("{suffix}-{kind}-{policy}-{side}");
                         let case_root = directory.path().join(&name);
                         fs::create_dir(&case_root).unwrap();
                         for role in ["source", "target"] {
