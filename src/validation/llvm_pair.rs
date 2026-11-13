@@ -33,7 +33,7 @@ const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
 const VECTOR_INDEX_OPERATIONS: [&str; 2] = ["extractelement", "insertelement"];
-const FLOAT_TO_INT_OPERATIONS: [&str; 2] = ["fptosi", "fptoui"];
+const UNSUPPORTED_CONVERSIONS: [&str; 3] = ["fptosi", "fptoui", "ptrtoint"];
 const MEMORY_TOKENS: [&str; 18] = [
     "load",
     "store",
@@ -777,9 +777,9 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
-    for (operation, found) in FLOAT_TO_INT_OPERATIONS
+    for (operation, found) in UNSUPPORTED_CONVERSIONS
         .into_iter()
-        .zip(features.floating_conversions)
+        .zip(features.unsupported_conversions)
     {
         if found {
             reasons.push(format!(
@@ -1186,7 +1186,7 @@ struct BodyFeatures<'a> {
     unsafe_divisors: [bool; DIVISION_OPERATIONS.len()],
     unsafe_intrinsics: [bool; POISON_INTRINSICS.len()],
     unbounded_vector_indices: [bool; VECTOR_INDEX_OPERATIONS.len()],
-    floating_conversions: [bool; FLOAT_TO_INT_OPERATIONS.len()],
+    unsupported_conversions: [bool; UNSUPPORTED_CONVERSIONS.len()],
     externals: Vec<Cow<'a, str>>,
 }
 
@@ -1244,11 +1244,11 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                             position,
                             word == "insertelement",
                         )?;
-                } else if let Some(index) = FLOAT_TO_INT_OPERATIONS
+                } else if let Some(index) = UNSUPPORTED_CONVERSIONS
                     .iter()
                     .position(|operation| *operation == word)
                 {
-                    features.floating_conversions[index] = true;
+                    features.unsupported_conversions[index] = true;
                 }
             }
             _ => {}
@@ -1702,6 +1702,79 @@ mod tests {
                         assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                         assert!(report.get("replay").is_none(), "{name}: {report}");
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn pointer_conversions_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (kind, body) in [
+            ("null", "%value = ptrtoint ptr null to i64\nret i64 %value"),
+            (
+                "function",
+                "%value = ptrtoint ptr @scale_add to i64\nret i64 %value",
+            ),
+            (
+                "constant-expression",
+                "ret i64 ptrtoint (ptr @scale_add to i64)",
+            ),
+            (
+                "round-trip",
+                "%pointer = inttoptr i64 %a to ptr\n%value = ptrtoint ptr %pointer to i64\nret i64 %value",
+            ),
+            (
+                "vector",
+                "%addresses = ptrtoint <2 x ptr> <ptr @scale_add, ptr null> to <2 x i64>\n%value = extractelement <2 x i64> %addresses, i32 0\nret i64 %value",
+            ),
+            (
+                "truncated",
+                "%bits = ptrtoint ptr @scale_add to i32\n%value = zext i32 %bits to i64\nret i64 %value",
+            ),
+        ] {
+            let converted =
+                format!("{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n{body}\n}}\n");
+            for policy in ["exclude", "preserve-symbolic"] {
+                for side in ["source", "target"] {
+                    let name = format!("{kind}-{policy}-{side}");
+                    let case_root = directory.path().join(&name);
+                    fs::create_dir(&case_root).unwrap();
+                    for role in ["source", "target"] {
+                        fs::write(
+                            case_root.join(format!("{role}.ll")),
+                            if role == side { &converted } else { &template },
+                        )
+                        .unwrap();
+                    }
+                    let mut request = request();
+                    request.poison_policy = policy.to_owned();
+                    request.permitted_externals = vec!["scale_add".to_owned()];
+                    let request_path = case_root.join("request.json");
+                    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                    let out = case_root.join("out");
+                    assert!(
+                        !run(Options {
+                            common: CommonOptions {
+                                out: out.clone(),
+                                toolchain: crate::PINNED_RUST.to_owned(),
+                                timeout_ms: 30_000,
+                                max_storage_mib: 64,
+                                min_free_mib: 0,
+                                check_lifecycle: false,
+                            },
+                            request: Some(request_path),
+                            replay: None,
+                        })
+                        .unwrap()
+                    );
+                    let report: Value =
+                        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                            .unwrap();
+                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                    assert!(report.get("replay").is_none(), "{name}: {report}");
                 }
             }
         }
@@ -3537,6 +3610,19 @@ mod tests {
                         .1
                         .replace("%sum", "%fptosi")
                         .replacen("{\n", "{\nfptoui:\n; fptosi fptoui\n", 1)
+                ),
+                Vec::new(),
+            ),
+            (
+                "pointer-conversion-names-and-unused-declaration",
+                format!(
+                    "{preamble}declare i64 @ptrtoint(i64)\n\ndefine {}",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace("%sum", "%\"value ptrtoint\"")
+                        .replacen("{\n", "{\nptrtoint:\n; ptrtoint\n", 1)
                 ),
                 Vec::new(),
             ),

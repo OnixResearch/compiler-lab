@@ -1190,6 +1190,16 @@ NaN and infinite inputs also produce poison.
 The rule preserves original module bytes and `all-u64-pairs`.
 Names, labels, comments, and unused declarations do not supply a conversion instruction.
 
+The native profile also rejects `ptrtoint` before driver creation.
+This includes scalar and vector conversions, constant expressions, null pointers, and integer-to-pointer round trips.
+Both modules, both poison policies, and retained replay use the same rule.
+
+LLVM [`ptrtoint`](https://llvm.org/docs/LangRef.html#ptrtoint-to-instruction) converts pointer representation bits to an integer.
+Native replay compares separate processes without a shared pointer model.
+Function addresses can differ between processes even when module bytes match.
+`permitted_externals` cannot override this refusal.
+The rule preserves original module bytes and `all-u64-pairs`.
+
 `freeze` with an ordinary operand remains supported.
 This guard does not establish general LLVM definedness.
 

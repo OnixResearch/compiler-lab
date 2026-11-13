@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM `ptrtoint` before native pair replay instead of comparing process-specific pointer representations.
+
 - Reject repeated RTL comparison bundle paths before duplicate search entries reach the Pareto frontier.
 
 - Reject LLVM `nnan`, `ninf`, and `fast` flags before native pair replay, without numeric poison samples.
