@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject retained RTL source roles that do not match their reference or candidate inventories before replay or comparison.
+
 - Reject LLVM integer rounding intrinsics before native pair replay, without numeric claims for out-of-range results.
 
 - Reject LLVM fixed-point multiplication intrinsics before native pair replay, without numeric claims for overflow or unspecified rounding.

@@ -143,11 +143,25 @@ impl BundleRoot {
             !reference.is_empty(),
             "The retained reference source inventory is empty."
         );
-        for file in reference.iter().chain(candidate) {
-            self.verify_file(
-                Path::new("source").join(&file.role).join(&file.name),
-                &file.sha256,
-            )?;
+        for (kind, files) in [("reference", reference), ("candidate", candidate)] {
+            for file in files {
+                let matches = if kind == "reference" {
+                    file.role == kind
+                } else {
+                    file.role.strip_prefix(kind).is_some_and(|index| {
+                        !index.is_empty() && index.bytes().all(|byte| byte.is_ascii_digit())
+                    })
+                };
+                ensure!(
+                    matches,
+                    "The retained {kind} source role {:?} does not match its inventory.",
+                    file.role
+                );
+                self.verify_file(
+                    Path::new("source").join(&file.role).join(&file.name),
+                    &file.sha256,
+                )?;
+            }
         }
         Ok(())
     }
@@ -163,6 +177,45 @@ pub(super) fn binding(value: &impl Serialize) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn candidate_source_roles_need_a_decimal_suffix() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let reference_path = root.join("source/reference/input.v");
+        fs::create_dir_all(reference_path.parent().unwrap()).unwrap();
+        fs::write(&reference_path, "module input; endmodule\n").unwrap();
+        let reference = [BundleFile {
+            role: "reference".to_owned(),
+            candidate_index: 0,
+            name: "input.v".to_owned(),
+            sha256: hash_file(&reference_path).unwrap(),
+        }];
+        let bundle = BundleRoot::new(root).unwrap();
+        for role in [
+            "candidate",
+            "candidatex",
+            "candidate-1",
+            "candidate0x1",
+            "candidate1.0",
+            "candidate０",
+            "candidate0/nested",
+        ] {
+            let path = root.join("source").join(role).join("input.v");
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(&path, "module input; endmodule\n").unwrap();
+            let candidate = [BundleFile {
+                role: role.to_owned(),
+                candidate_index: 0,
+                name: "input.v".to_owned(),
+                sha256: hash_file(&path).unwrap(),
+            }];
+            assert!(
+                bundle.verify_sources(&reference, &candidate).is_err(),
+                "{role}"
+            );
+        }
+    }
 
     #[test]
     fn inventory_paths_cannot_name_parent_or_absolute_files() {

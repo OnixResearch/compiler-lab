@@ -550,6 +550,12 @@ Both RTL replay lanes need at least one retained reference source entry.
 An empty `reference` inventory causes exit `2` before tool execution, even when its digest matches.
 Files that remain in the bundle do not replace missing inventory entries.
 
+Each `reference` source entry uses role `reference`.
+Each `candidate` entry uses `candidateN`, where `N` contains one or more ASCII decimal digits.
+The source role names a directory, not an implementation ID.
+A role must agree with its inventory.
+An invalid role causes exit `2` before tools, even when the file digest and request binding match.
+
 Use `--yosys`, `--iverilog`, and `--vvp` to name each engine.
 A missing engine produces `unavailable`.
 
@@ -626,6 +632,7 @@ Comparison checks report and request schemas against the synthesis format.
 An unsupported request schema refuses admission even when its digest and separate request record agree.
 Each retained request needs at least one reference source entry.
 An empty `reference` inventory causes exit `2` before ranking, even when both request records and their digest agree.
+Comparison also checks each source role against its inventory before ranking.
 
 Each implementation can contain several source files.
 The consumer reads the distinct `candidate_index` values from the retained request in numeric order.

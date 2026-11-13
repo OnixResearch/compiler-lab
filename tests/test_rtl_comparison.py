@@ -836,6 +836,103 @@ class RtlComparisonTests(unittest.TestCase):
                             self.assertFalse((out / "report.json").exists())
                             self.assertFalse((out / "comparison.json").exists())
 
+    def test_source_inventory_roles_cannot_replay_or_rank_in_another_group(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            equivalence = root / "equivalence"
+            self.assertEqual(
+                self.synthesize(baseline, "candidate-barrel.v").returncode, 0
+            )
+            self.assertEqual(
+                self.synthesize(candidate, "candidate-direct.v").returncode, 0
+            )
+            result = subprocess.run(
+                [
+                    str(LAB), "validate", "rtl-equivalence",
+                    "--reference", str(FIXTURES / "reference.v"),
+                    "--candidate", str(FIXTURES / "candidate-direct.v"),
+                    "--out", str(equivalence), "--min-free-mib", "128",
+                ],
+                cwd=ROOT, capture_output=True, text=True, timeout=600,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for inventory, other in (
+                ("reference", "candidate"), ("candidate", "reference")
+            ):
+                for remove_files in (False, True):
+                    changed = {}
+                    for role, original in (
+                        ("baseline", baseline),
+                        ("candidate", candidate),
+                        ("equivalence", equivalence),
+                    ):
+                        selected = root / f"roles-{inventory}-{remove_files}-{role}"
+                        shutil.copytree(original, selected)
+                        request = json.loads((selected / "request.json").read_text())
+                        removed_roles = {item["role"] for item in request[inventory]}
+                        request[inventory] = [dict(item) for item in request[other]]
+                        keys = [
+                            "schema", "contract", "module", "parameters",
+                            "reference", "candidate",
+                        ]
+                        if "target" in request:
+                            keys.append("target")
+                        payload = {key: request[key] for key in keys}
+                        request["binding_sha256"] = hashlib.sha256(
+                            json.dumps(
+                                payload, sort_keys=True, separators=(",", ":"),
+                                ensure_ascii=False,
+                            ).encode()
+                        ).hexdigest()
+                        (selected / "request.json").write_text(json.dumps(request))
+                        for filename in ("report.json", "synthesis.json"):
+                            path = selected / filename
+                            if path.is_file():
+                                document = json.loads(path.read_text())
+                                document["request"] = request
+                                path.write_text(json.dumps(document))
+                        if remove_files:
+                            for source_role in removed_roles:
+                                shutil.rmtree(selected / "source" / source_role)
+                        changed[role] = selected
+                    for lane, role in (
+                        ("rtl-synthesis", "candidate"),
+                        ("rtl-equivalence", "equivalence"),
+                    ):
+                        with self.subTest(
+                            inventory=inventory, remove_files=remove_files, lane=lane
+                        ):
+                            out = root / f"replay-{inventory}-{remove_files}-{lane}"
+                            result = subprocess.run(
+                                [
+                                    str(LAB), "validate", lane,
+                                    "--replay", str(changed[role]),
+                                    "--out", str(out), "--min-free-mib", "128",
+                                ],
+                                cwd=ROOT, capture_output=True, text=True, timeout=600,
+                            )
+                            self.assertEqual(
+                                result.returncode, 2, result.stdout + result.stderr
+                            )
+                            self.assertFalse((out / "report.json").exists())
+                    for role in ("baseline", "candidate", "both"):
+                        with self.subTest(
+                            inventory=inventory, remove_files=remove_files, role=role
+                        ):
+                            out = root / f"compare-{inventory}-{remove_files}-{role}"
+                            result = self.compare(
+                                out,
+                                baseline if role == "candidate" else changed["baseline"],
+                                [candidate if role == "baseline" else changed["candidate"]],
+                            )
+                            self.assertEqual(
+                                result.returncode, 2, result.stdout + result.stderr
+                            )
+                            self.assertFalse((out / "report.json").exists())
+                            self.assertFalse((out / "comparison.json").exists())
+
     def test_empty_reference_inventories_cannot_replay_or_rank(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
