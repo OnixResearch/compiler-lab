@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM `nnan`, `ninf`, and `fast` flags before native pair replay, without numeric poison samples.
+
 - Reject LLVM `fptosi` and `fptoui` before native pair replay, without numeric poison samples.
 
 - Reject LLVM `extractelement` and `insertelement` without constant in-range indices before native pair replay.

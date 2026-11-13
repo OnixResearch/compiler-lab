@@ -1105,7 +1105,7 @@ This also applies to a literal used by `freeze`.
 The retained module bytes keep the symbolic value, without numeric comparison samples.
 Names, labels, quoted data, and comments do not supply symbolic values.
 
-`nuw`, `nsw`, `exact`, `disjoint`, `nneg`, and `samesign` report `unsupported` before native replay.
+`nuw`, `nsw`, `exact`, `disjoint`, `nneg`, `samesign`, `nnan`, `ninf`, and `fast` report `unsupported` before native replay.
 This applies under either poison policy and to either module, including retained replay.
 The lane does not check the conditions that make these results poison.
 Names, labels, quoted names, and comments do not supply these flags.
@@ -1113,6 +1113,11 @@ Names, labels, quoted names, and comments do not supply these flags.
 - [`or disjoint`](https://llvm.org/docs/LangRef.html#or-instruction) produces poison when the operands share a set bit.
 - [`zext nneg`](https://lists.llvm.org/pipermail/llvm-commits/Week-of-Mon-20231016/1225446.html) produces poison for a negative input.
 - [`icmp samesign`](https://lists.llvm.org/pipermail/llvm-commits/Week-of-Mon-20241014/1477988.html) produces poison when operand signs differ.
+
+The [`nnan` flag](https://llvm.org/docs/LangRef.html#fast-math-flags) produces poison for NaN operands or results.
+The `ninf` flag does the same for infinite operands or results.
+`fast` includes both flags.
+The lane does not establish finite input or result ranges, even for constant or guarded instructions.
 
 Native replay admits `shl`, `lshr`, and `ashr` only with a supported scalar integer type and a constant amount.
 The amount must be a nonnegative decimal integer below the operand width.

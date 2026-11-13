@@ -26,7 +26,9 @@ const LOOP_TOKENS: [&str; 6] = ["br", "switch", "phi", "indirectbr", "invoke", "
 const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
 const VALUE_ATTRIBUTES: [&str; 3] = ["noundef", "signext", "zeroext"];
 const SYMBOLIC_VALUES: [&str; 2] = ["poison", "undef"];
-const POISON_FLAGS: [&str; 6] = ["nuw", "nsw", "exact", "disjoint", "nneg", "samesign"];
+const POISON_FLAGS: [&str; 9] = [
+    "nuw", "nsw", "exact", "disjoint", "nneg", "samesign", "nnan", "ninf", "fast",
+];
 const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
@@ -2196,6 +2198,21 @@ mod tests {
                 "icmp samesign ult i64 %a, %b\n  %extended = zext i1 %value to i64",
                 "extended",
             ),
+            (
+                "nnan",
+                "fadd nnan double 0x7FF8000000000000, 0.0\n  %bits = bitcast double %value to i64",
+                "bits",
+            ),
+            (
+                "ninf",
+                "fadd ninf double 0x7FF0000000000000, 0.0\n  %bits = bitcast double %value to i64",
+                "bits",
+            ),
+            (
+                "fast",
+                "fadd fast double 0x7FF8000000000000, 0.0\n  %bits = bitcast double %value to i64",
+                "bits",
+            ),
         ] {
             let flagged = format!(
                 "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  %value = {instruction}\n  ret i64 %{result}\n}}\n"
@@ -3529,6 +3546,15 @@ mod tests {
                     .replace("%sum", "%\"disjoint nneg samesign\"")
                     .replace("%scaled", "%nneg")
                     .replacen("{\n", "{\nsamesign:\n; disjoint nneg samesign\n", 1),
+                Vec::new(),
+            ),
+            (
+                "floating-flag-names",
+                template
+                    .replace("%sum", "%\"nnan ninf fast\"")
+                    .replace("%a", "%nnan")
+                    .replace("%b", "%ninf")
+                    .replacen("{\n", "{\nfast:\n; nnan ninf fast\n", 1),
                 Vec::new(),
             ),
             (
