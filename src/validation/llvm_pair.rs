@@ -25,6 +25,7 @@ const INTEGER_TYPES: [&str; 6] = ["i1", "i8", "i16", "i32", "i64", "i128"];
 const LOOP_TOKENS: [&str; 6] = ["br", "switch", "phi", "indirectbr", "invoke", "callbr"];
 const ATTRIBUTES: [&str; 4] = ["nounwind", "noundef", "signext", "zeroext"];
 const VALUE_ATTRIBUTES: [&str; 3] = ["noundef", "signext", "zeroext"];
+const FUNCTION_ATTRIBUTES: [&str; 1] = ["nounwind"];
 const SYMBOLIC_VALUES: [&str; 2] = ["poison", "undef"];
 const VALUE_CONSTRAINTS: [&str; 2] = ["range", "nofpclass"];
 const POISON_FLAGS: [&str; 9] = [
@@ -692,6 +693,13 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             "The {side} parameter attribute {attribute} is outside the replay profile"
         ));
     }
+    match function_attribute_reason(side, signature.suffix, &declarations.attribute_groups) {
+        Ok(Some(reason)) => reasons.push(reason),
+        Ok(None) => {}
+        Err(error) => reasons.push(format!(
+            "The {side} function attributes are unreadable: {error}"
+        )),
+    }
     if signature
         .arguments
         .iter()
@@ -901,9 +909,138 @@ fn prefix_reason(side: &str, prefix: &str) -> Option<String> {
     }
 }
 
+enum UnsupportedFunctionAttribute<'a> {
+    Keyword(&'a str),
+    String(&'a str),
+}
+
+impl UnsupportedFunctionAttribute<'_> {
+    fn detail(&self, side: &str) -> String {
+        match self {
+            Self::Keyword(attribute) => {
+                format!("The {side} function attribute {attribute} is outside the replay profile")
+            }
+            Self::String(attribute) => format!(
+                "The {side} function attribute string {attribute:?} is outside the replay profile"
+            ),
+        }
+    }
+}
+
+struct AttributeGroup<'a> {
+    id: u32,
+    unsupported: Option<UnsupportedFunctionAttribute<'a>>,
+}
+
+fn attribute_group_id(text: &str, position: &mut usize) -> Result<u32> {
+    let Some(LlvmToken::Word(id)) = next_llvm_token(text, position)? else {
+        anyhow::bail!("An attribute group has no numeric identifier.");
+    };
+    id.parse()
+        .context("An attribute group identifier is not a 32-bit unsigned integer.")
+}
+
+fn function_attribute_reason(
+    side: &str,
+    suffix: &str,
+    groups: &[AttributeGroup<'_>],
+) -> Result<Option<String>> {
+    let mut position = 0;
+    while let Some(token) = next_llvm_token(suffix, &mut position)? {
+        match token {
+            LlvmToken::Word("align") => {
+                ensure!(
+                    matches!(
+                        next_llvm_token(suffix, &mut position)?,
+                        Some(LlvmToken::Word(value))
+                            if value.bytes().all(|byte| byte.is_ascii_digit())
+                    ),
+                    "The function alignment is not a decimal integer."
+                );
+            }
+            // Other header clauses follow the function attribute list.
+            LlvmToken::Word(
+                "section" | "partition" | "comdat" | "gc" | "prefix" | "prologue" | "personality",
+            ) => return Ok(None),
+            LlvmToken::Word(attribute) if FUNCTION_ATTRIBUTES.contains(&attribute) => {}
+            LlvmToken::Word(attribute) => {
+                return Ok(Some(
+                    UnsupportedFunctionAttribute::Keyword(attribute).detail(side),
+                ));
+            }
+            LlvmToken::Quoted(attribute) => {
+                return Ok(Some(
+                    UnsupportedFunctionAttribute::String(attribute).detail(side),
+                ));
+            }
+            LlvmToken::Symbol(b'#') => {
+                let id = attribute_group_id(suffix, &mut position)?;
+                let index = groups
+                    .binary_search_by_key(&id, |group| group.id)
+                    .ok()
+                    .with_context(|| format!("The entry attribute group #{id} is absent."))?;
+                if let Some(attribute) = &groups[index].unsupported {
+                    return Ok(Some(attribute.detail(side)));
+                }
+            }
+            LlvmToken::Symbol(b'{') => return Ok(None),
+            LlvmToken::Metadata(_) => {}
+            _ => anyhow::bail!("The definition suffix has unsupported attribute syntax."),
+        }
+    }
+    Ok(None)
+}
+
+fn read_attribute_group<'a>(text: &'a str, position: &mut usize) -> Result<AttributeGroup<'a>> {
+    ensure!(
+        matches!(
+            next_llvm_token(text, position)?,
+            Some(LlvmToken::Symbol(b'#'))
+        ),
+        "An attribute group has no identifier marker."
+    );
+    let id = attribute_group_id(text, position)?;
+    ensure!(
+        matches!(
+            next_llvm_token(text, position)?,
+            Some(LlvmToken::Symbol(b'='))
+        ),
+        "An attribute group has no equals sign."
+    );
+    ensure!(
+        matches!(
+            next_llvm_token(text, position)?,
+            Some(LlvmToken::Symbol(b'{'))
+        ),
+        "An attribute group has no opening brace."
+    );
+    let mut unsupported = None;
+    while let Some(token) = next_llvm_token(text, position)? {
+        match token {
+            LlvmToken::Symbol(b'}') => return Ok(AttributeGroup { id, unsupported }),
+            LlvmToken::Word(attribute) if FUNCTION_ATTRIBUTES.contains(&attribute) => {}
+            LlvmToken::Word(attribute) if unsupported.is_none() => {
+                unsupported = Some(UnsupportedFunctionAttribute::Keyword(attribute));
+            }
+            LlvmToken::Quoted(attribute) if unsupported.is_none() => {
+                unsupported = Some(UnsupportedFunctionAttribute::String(attribute));
+            }
+            LlvmToken::Symbol(b'{') => {
+                anyhow::bail!("An attribute group has an unexpected opening brace.");
+            }
+            _ if unsupported.is_none() => {
+                anyhow::bail!("An attribute group has unsupported syntax.");
+            }
+            _ => {}
+        }
+    }
+    anyhow::bail!("An attribute group has no closing brace.")
+}
+
 struct ModuleSignature<'a> {
     entry: Cow<'a, str>,
     prefix: &'a str,
+    suffix: &'a str,
     arguments: Vec<&'a str>,
     unsupported_parameter_attribute: Option<&'a str>,
     result: &'a str,
@@ -969,6 +1106,7 @@ fn split_signature(definition: &str) -> Option<ModuleSignature<'_>> {
     Some(ModuleSignature {
         entry,
         prefix,
+        suffix: &definition[position..],
         arguments,
         unsupported_parameter_attribute,
         result,
@@ -995,6 +1133,7 @@ struct ModuleDeclarations<'a> {
     definition: &'a str,
     body: &'a str,
     constrained_declarations: Vec<ConstrainedDeclaration<'a>>,
+    attribute_groups: Vec<AttributeGroup<'a>>,
 }
 
 fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
@@ -1011,6 +1150,7 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
     let mut has_terminator = false;
     let mut declaration = None::<ExternalDeclaration<'_>>;
     let mut constrained_declarations = Vec::new();
+    let mut attribute_groups = Vec::new();
     while let Some(token) = next_llvm_token(text, &mut position)? {
         match token {
             LlvmToken::Symbol(b'{') => {
@@ -1031,6 +1171,9 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
                 }
             }
             LlvmToken::Word("asm") => has_assembly = true,
+            LlvmToken::Word("attributes") if groups == 0 && !in_definition => {
+                attribute_groups.push(read_attribute_group(text, &mut position)?);
+            }
             LlvmToken::Word("declare") if groups == 0 && !in_definition => {
                 declaration = Some(ExternalDeclaration::default());
             }
@@ -1111,6 +1254,14 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
         }
     }
     ensure!(groups == 0, "An opening brace has no closing brace");
+    attribute_groups.sort_unstable_by_key(|group| group.id);
+    for pair in attribute_groups.windows(2) {
+        ensure!(
+            pair[0].id != pair[1].id,
+            "The attribute group #{} repeats.",
+            pair[0].id
+        );
+    }
     Ok(ModuleDeclarations {
         triple: triple.context("The target triple is absent")?,
         data_layout: data_layout.context("The data layout is absent")?,
@@ -1119,6 +1270,7 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
         definition,
         body: body.unwrap_or_else(|| body_start.map_or("", |start| &text[start..])),
         constrained_declarations,
+        attribute_groups,
     })
 }
 
@@ -3406,6 +3558,83 @@ mod tests {
     }
 
     #[test]
+    fn unsupported_entry_attributes_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let plain =
+            format!("{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 0\n}}\n");
+        for (style, suffix) in [
+            ("direct", "noreturn"),
+            ("aligned-before", "noreturn align 16"),
+            ("aligned-after", "align 16 noreturn"),
+            ("prefix", "noreturn prefix {i64} {i64 0}"),
+            ("group-before", "#7"),
+            ("group-after", "#7"),
+            ("group-prefix", "#7 prefix {i64} {i64 0}"),
+            ("group-aligned", "align 16 #7"),
+        ] {
+            let definition =
+                format!("define i64 @scale_add(i64 %a, i64 %b) {suffix} {{\n  ret i64 42\n}}\n");
+            let selected = match style {
+                "group-before" => {
+                    format!("{preamble}attributes #7 = {{ noreturn }}\n{definition}")
+                }
+                "group-after" | "group-prefix" | "group-aligned" => {
+                    format!("{preamble}{definition}attributes #7 = {{ noreturn }}\n")
+                }
+                _ => format!("{preamble}{definition}"),
+            };
+            for policy in ["exclude", "preserve-symbolic"] {
+                for side in ["source", "target"] {
+                    let mut request = request();
+                    request.relation = "refinement".to_owned();
+                    request.direction = if side == "source" {
+                        "source-to-target"
+                    } else {
+                        "target-to-source"
+                    }
+                    .to_owned();
+                    request.poison_policy = policy.to_owned();
+                    let name = format!("{style}-{policy}-{side}");
+                    let case_root = directory.path().join(&name);
+                    fs::create_dir(&case_root).unwrap();
+                    for role in ["source", "target"] {
+                        fs::write(
+                            case_root.join(format!("{role}.ll")),
+                            if role == side { &selected } else { &plain },
+                        )
+                        .unwrap();
+                    }
+                    let request_path = case_root.join("request.json");
+                    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                    let out = case_root.join("out");
+                    assert!(
+                        !run(Options {
+                            common: CommonOptions {
+                                out: out.clone(),
+                                toolchain: crate::PINNED_RUST.to_owned(),
+                                timeout_ms: 30_000,
+                                max_storage_mib: 64,
+                                min_free_mib: 0,
+                                check_lifecycle: false,
+                            },
+                            request: Some(request_path),
+                            replay: None,
+                        })
+                        .unwrap()
+                    );
+                    let report: Value =
+                        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                            .unwrap();
+                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn unsupported_parameter_attributes_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -4535,6 +4764,41 @@ mod tests {
                             "{\nreassoc:\n; arcp reassoc\n/* arcp reassoc */\n",
                             1,
                         )
+                ),
+                Vec::new(),
+            ),
+            (
+                "direct-function-attribute",
+                template.replace(") {", ") nounwind {"),
+                Vec::new(),
+            ),
+            (
+                "grouped-function-attribute",
+                format!(
+                    "{}\nattributes #7 = {{ nounwind }}\nattributes #8 = {{ noreturn }}\n",
+                    template.replace(") {", ") #7 {")
+                ),
+                Vec::new(),
+            ),
+            (
+                "multiple-function-attribute-groups",
+                format!(
+                    "{}\nattributes #7 = {{ nounwind }}\n\
+                     attributes #8 = {{ nounwind }}\nattributes #9 = {{ noreturn }}\n",
+                    template.replace(") {", ") #7 #8 {")
+                ),
+                Vec::new(),
+            ),
+            (
+                "aligned-function-attribute",
+                template.replace(") {", ") align 16 nounwind {"),
+                Vec::new(),
+            ),
+            (
+                "grouped-prefix-function-attribute",
+                format!(
+                    "{}\nattributes #7 = {{ nounwind }}\nattributes #8 = {{ noreturn }}\n",
+                    template.replace(") {", ") #7 prefix {i64} {i64 0} {")
                 ),
                 Vec::new(),
             ),

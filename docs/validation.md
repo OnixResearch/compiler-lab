@@ -1117,6 +1117,21 @@ The integer parameter attributes are `noundef`, `signext`, and `zeroext`.
 Other parameter attributes report `unsupported` before driver creation.
 The parameter reader uses lexical tokens, so local names and quoted names do not supply attributes.
 
+The entry function admits `nounwind` directly or through referenced attribute groups.
+Other entry keyword or string attributes report `unsupported` before driver creation.
+The rule applies to both modules, both poison policies, and fresh or retained replay.
+
+Attribute groups can appear before or after the entry definition.
+The reader resolves referenced groups before replay.
+Missing, duplicate, or malformed groups report `unsupported` before driver creation.
+An unused, well-formed attribute group does not restrict entry admission.
+Names, labels, comments, and metadata do not supply function attributes.
+Other header clauses do not supply function attributes.
+The reader checks attributes after a function alignment.
+
+LLVM defines a normal return from a [`noreturn`](https://releases.llvm.org/21.1.0/docs/LangRef.html#function-attributes) function as undefined behavior.
+A numeric result from that return does not establish a refinement refutation.
+
 Quoted parameter names can contain commas and parentheses.
 Those characters do not change the argument count.
 The parameter reader stops at the closing parenthesis of the formal parameter list.
