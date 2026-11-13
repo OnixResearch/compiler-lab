@@ -1181,6 +1181,15 @@ The lane does not infer divisor bounds from other instructions.
 The rule preserves `all-u64-pairs` and original module bytes.
 LLVM defines [division by zero and signed-minimum overflow](https://llvm.org/docs/LangRef.html#sdiv-instruction) as undefined behavior.
 
+The native profile rejects `llvm.sdiv.fix.*` and `llvm.udiv.fix.*`, including their `.sat` forms, before driver creation.
+This applies to scalar and vector calls in either module, under both poison policies and fresh or retained replay.
+`permitted_externals` cannot override this rule.
+The lane does not check fixed-point bounds or select a rounding direction.
+
+Local names, labels, comments, metadata strings, and unused declarations do not supply a call.
+LLVM defines [undefined division by zero and unspecified rounding](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-sdiv-fix-intrinsics).
+Its [saturating division](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-sdiv-fix-sat-intrinsics) also has undefined behavior for a zero divisor.
+
 `llvm.assume` in a function body reports `unsupported` before driver creation.
 The rule applies to either module, both poison policies, and fresh or retained replay.
 `permitted_externals` cannot override the refusal.

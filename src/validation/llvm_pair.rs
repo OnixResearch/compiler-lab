@@ -33,10 +33,12 @@ const POISON_FLAGS: [&str; 9] = [
 const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
-const UNSUPPORTED_INTRINSICS: [&str; 3] = [
+const UNSUPPORTED_INTRINSICS: [&str; 5] = [
     "llvm.assume",
     "llvm.readcyclecounter",
     "llvm.readsteadycounter",
+    "llvm.sdiv.fix",
+    "llvm.udiv.fix",
 ];
 const VECTOR_INDEX_OPERATIONS: [&str; 2] = ["extractelement", "insertelement"];
 const UNSUPPORTED_CONVERSIONS: [&str; 3] = ["fptosi", "fptoui", "ptrtoint"];
@@ -821,7 +823,12 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             }
             continue;
         }
-        if UNSUPPORTED_INTRINSICS.contains(&name.as_ref()) {
+        if UNSUPPORTED_INTRINSICS.iter().any(|intrinsic| {
+            name.as_ref() == *intrinsic
+                || name
+                    .strip_prefix(*intrinsic)
+                    .is_some_and(|suffix| suffix.starts_with('.'))
+        }) {
             reasons.push(format!(
                 "The {side} body uses {name} outside the native replay profile"
             ));
@@ -2730,6 +2737,80 @@ mod tests {
     }
 
     #[test]
+    fn fixed_point_divisions_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let plain =
+            format!("{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 42\n}}\n");
+        for intrinsic in [
+            "llvm.sdiv.fix.i64",
+            "llvm.udiv.fix.i64",
+            "llvm.sdiv.fix.sat.i64",
+            "llvm.udiv.fix.sat.i64",
+        ] {
+            for (spelling, callee) in [
+                ("plain", intrinsic.to_owned()),
+                (
+                    "escaped",
+                    format!("\"{}\"", intrinsic.replacen("fix", r"f\69x", 1)),
+                ),
+            ] {
+                let divided = format!(
+                    "{preamble}declare i64 @{callee}(i64, i64, i32 immarg)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %value = call i64 @{callee}(i64 7, i64 0, i32 0)\n  ret i64 %value\n}}\n"
+                );
+                for policy in ["exclude", "preserve-symbolic"] {
+                    for side in ["source", "target"] {
+                        let mut request = request();
+                        request.relation = "refinement".to_owned();
+                        request.direction = if side == "source" {
+                            "source-to-target"
+                        } else {
+                            "target-to-source"
+                        }
+                        .to_owned();
+                        request.poison_policy = policy.to_owned();
+                        request.permitted_externals = vec![intrinsic.to_owned()];
+                        let name = format!("{intrinsic}-{spelling}-{policy}-{side}");
+                        let case_root = directory.path().join(&name);
+                        fs::create_dir(&case_root).unwrap();
+                        for role in ["source", "target"] {
+                            fs::write(
+                                case_root.join(format!("{role}.ll")),
+                                if role == side { &divided } else { &plain },
+                            )
+                            .unwrap();
+                        }
+                        let request_path = case_root.join("request.json");
+                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                        let out = case_root.join("out");
+                        assert!(
+                            !run(Options {
+                                common: CommonOptions {
+                                    out: out.clone(),
+                                    toolchain: crate::PINNED_RUST.to_owned(),
+                                    timeout_ms: 30_000,
+                                    max_storage_mib: 64,
+                                    min_free_mib: 0,
+                                    check_lifecycle: false,
+                                },
+                                request: Some(request_path),
+                                replay: None,
+                            })
+                            .unwrap()
+                        );
+                        let report: Value =
+                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                .unwrap();
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn counter_intrinsics_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -4051,6 +4132,27 @@ mod tests {
                         .1
                         .replace("%sum", "%\"value llvm.assume\"")
                         .replacen("{\n", "{\nllvm.assume:\n; @llvm.assume\n", 1)
+                ),
+                Vec::new(),
+            ),
+            (
+                "fixed-division-names-and-unused-declarations",
+                format!(
+                    "{preamble}declare i64 @\"llvm.sdiv.f\\69x.i64\"(i64, i64, i32 immarg)\n\
+                     declare i64 @llvm.udiv.fix.sat.i64(i64, i64, i32 immarg)\n\ndefine {}\n\
+                     declare i64 @llvm.sdiv.fix.sat.i64(i64, i64, i32 immarg)\n\
+                     declare i64 @llvm.udiv.fix.i64(i64, i64, i32 immarg)\n",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace("%sum", "%\"value llvm.sdiv.fix\"")
+                        .replace("%a", "%llvm.udiv.fix")
+                        .replacen(
+                            "{\n",
+                            "{\nllvm.sdiv.fix.sat:\n; @llvm.sdiv.fix.i64 @llvm.udiv.fix.sat.i64\n",
+                            1,
+                        )
                 ),
                 Vec::new(),
             ),
