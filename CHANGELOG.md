@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject unsupported attributes on referenced LLVM function declarations before native pair replay, without numeric failure claims from `noreturn` returns.
+
 - Reject unsupported LLVM entry attributes before native pair replay. Resolve referenced attribute groups without changing source bytes.
 
 - Reject LLVM `arcp` and `reassoc` flags before native pair replay, without numeric failure claims for allowed floating-point rewrites.

@@ -693,7 +693,7 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             "The {side} parameter attribute {attribute} is outside the replay profile"
         ));
     }
-    match function_attribute_reason(side, signature.suffix, &declarations.attribute_groups) {
+    match function_attribute_reason(side, signature.suffix, &declarations.attribute_groups, None) {
         Ok(Some(reason)) => reasons.push(reason),
         Ok(None) => {}
         Err(error) => reasons.push(format!(
@@ -833,21 +833,43 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
     }
     for name in features.externals {
         if let Some(declaration) = declarations
-            .constrained_declarations
+            .function_declarations
             .iter()
             .find(|declaration| declaration.name == name)
         {
+            let mut constrained = false;
             for (constraint, found) in VALUE_CONSTRAINTS
                 .into_iter()
                 .zip(declaration.value_constraints)
             {
                 if found {
+                    constrained = true;
                     reasons.push(format!(
                         "The {side} declaration of {name} uses a {constraint} constraint outside the native replay profile"
                     ));
                 }
             }
-            continue;
+            if constrained {
+                continue;
+            }
+            match function_attribute_reason(
+                side,
+                declaration.attributes,
+                &declarations.attribute_groups,
+                Some(name.as_ref()),
+            ) {
+                Ok(Some(reason)) => {
+                    reasons.push(reason);
+                    continue;
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    reasons.push(format!(
+                        "The {side} declaration of {name} has unreadable function attributes: {error}"
+                    ));
+                    continue;
+                }
+            }
         }
         if UNSUPPORTED_INTRINSICS.iter().any(|intrinsic| {
             name.as_ref() == *intrinsic
@@ -915,12 +937,18 @@ enum UnsupportedFunctionAttribute<'a> {
 }
 
 impl UnsupportedFunctionAttribute<'_> {
-    fn detail(&self, side: &str) -> String {
-        match self {
-            Self::Keyword(attribute) => {
+    fn detail(&self, side: &str, declaration: Option<&str>) -> String {
+        match (self, declaration) {
+            (Self::Keyword(attribute), Some(name)) => format!(
+                "The {side} declaration of {name} uses function attribute {attribute} outside the replay profile"
+            ),
+            (Self::String(attribute), Some(name)) => format!(
+                "The {side} declaration of {name} uses function attribute string {attribute:?} outside the replay profile"
+            ),
+            (Self::Keyword(attribute), None) => {
                 format!("The {side} function attribute {attribute} is outside the replay profile")
             }
-            Self::String(attribute) => format!(
+            (Self::String(attribute), None) => format!(
                 "The {side} function attribute string {attribute:?} is outside the replay profile"
             ),
         }
@@ -944,6 +972,7 @@ fn function_attribute_reason(
     side: &str,
     suffix: &str,
     groups: &[AttributeGroup<'_>],
+    declaration: Option<&str>,
 ) -> Result<Option<String>> {
     let mut position = 0;
     while let Some(token) = next_llvm_token(suffix, &mut position)? {
@@ -965,12 +994,12 @@ fn function_attribute_reason(
             LlvmToken::Word(attribute) if FUNCTION_ATTRIBUTES.contains(&attribute) => {}
             LlvmToken::Word(attribute) => {
                 return Ok(Some(
-                    UnsupportedFunctionAttribute::Keyword(attribute).detail(side),
+                    UnsupportedFunctionAttribute::Keyword(attribute).detail(side, declaration),
                 ));
             }
             LlvmToken::Quoted(attribute) => {
                 return Ok(Some(
-                    UnsupportedFunctionAttribute::String(attribute).detail(side),
+                    UnsupportedFunctionAttribute::String(attribute).detail(side, declaration),
                 ));
             }
             LlvmToken::Symbol(b'#') => {
@@ -978,14 +1007,14 @@ fn function_attribute_reason(
                 let index = groups
                     .binary_search_by_key(&id, |group| group.id)
                     .ok()
-                    .with_context(|| format!("The entry attribute group #{id} is absent."))?;
+                    .with_context(|| format!("The function attribute group #{id} is absent."))?;
                 if let Some(attribute) = &groups[index].unsupported {
-                    return Ok(Some(attribute.detail(side)));
+                    return Ok(Some(attribute.detail(side, declaration)));
                 }
             }
             LlvmToken::Symbol(b'{') => return Ok(None),
             LlvmToken::Metadata(_) => {}
-            _ => anyhow::bail!("The definition suffix has unsupported attribute syntax."),
+            _ => anyhow::bail!("The function attribute list has unsupported syntax."),
         }
     }
     Ok(None)
@@ -1117,12 +1146,34 @@ fn split_signature(definition: &str) -> Option<ModuleSignature<'_>> {
 struct ExternalDeclaration<'a> {
     name: Option<&'a str>,
     parentheses: usize,
+    attributes_start: Option<usize>,
     value_constraints: [bool; VALUE_CONSTRAINTS.len()],
 }
 
-struct ConstrainedDeclaration<'a> {
+struct FunctionDeclaration<'a> {
     name: Cow<'a, str>,
     value_constraints: [bool; VALUE_CONSTRAINTS.len()],
+    attributes: &'a str,
+}
+
+impl<'a> ExternalDeclaration<'a> {
+    fn finish(self, text: &'a str, end: usize) -> Result<Option<FunctionDeclaration<'a>>> {
+        let Some(start) = self.attributes_start else {
+            return Ok(None);
+        };
+        let attributes = &text[start..end];
+        if attributes.trim().is_empty() && !self.value_constraints.iter().any(|&found| found) {
+            return Ok(None);
+        }
+        let Some(name) = self.name else {
+            return Ok(None);
+        };
+        Ok(Some(FunctionDeclaration {
+            name: decoded_llvm_string(name)?,
+            value_constraints: self.value_constraints,
+            attributes,
+        }))
+    }
 }
 
 struct ModuleDeclarations<'a> {
@@ -1132,7 +1183,7 @@ struct ModuleDeclarations<'a> {
     has_assembly: bool,
     definition: &'a str,
     body: &'a str,
-    constrained_declarations: Vec<ConstrainedDeclaration<'a>>,
+    function_declarations: Vec<FunctionDeclaration<'a>>,
     attribute_groups: Vec<AttributeGroup<'a>>,
 }
 
@@ -1149,9 +1200,36 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
     let mut body = None;
     let mut has_terminator = false;
     let mut declaration = None::<ExternalDeclaration<'_>>;
-    let mut constrained_declarations = Vec::new();
+    let mut function_declarations = Vec::new();
     let mut attribute_groups = Vec::new();
-    while let Some(token) = next_llvm_token(text, &mut position)? {
+    loop {
+        let token_start = position;
+        let token = next_llvm_token(text, &mut position)?;
+        if groups == 0
+            && declaration
+                .as_ref()
+                .is_some_and(|current| current.attributes_start.is_some())
+            && (matches!(
+                token.as_ref(),
+                None | Some(LlvmToken::Word(
+                    "declare"
+                        | "define"
+                        | "attributes"
+                        | "target"
+                        | "source_filename"
+                        | "uselistorder"
+                        | "uselistorder_bb"
+                        | "module"
+                )) | Some(LlvmToken::Global(_) | LlvmToken::Metadata(_) | LlvmToken::Symbol(b'%'))
+            ) || matches!(token.as_ref(), Some(LlvmToken::Word(name)) if name.starts_with('$')))
+            && let Some(current) = declaration.take()
+            && let Some(parsed) = current.finish(text, token_start)?
+        {
+            function_declarations.push(parsed);
+        }
+        let Some(token) = token else {
+            break;
+        };
         match token {
             LlvmToken::Symbol(b'{') => {
                 if groups == 0 && in_definition && body_start.is_none() {
@@ -1183,26 +1261,22 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
                 }
             }
             LlvmToken::Symbol(b'(') => {
-                if let Some(declaration) = &mut declaration {
+                if let Some(declaration) = &mut declaration
+                    && declaration.attributes_start.is_none()
+                {
                     declaration.parentheses += 1;
                 }
             }
             LlvmToken::Symbol(b')') => {
-                if let Some(current) = &mut declaration {
+                if let Some(current) = &mut declaration
+                    && current.attributes_start.is_none()
+                {
                     current.parentheses = current
                         .parentheses
                         .checked_sub(1)
                         .context("A declaration closing parenthesis has no opening parenthesis")?;
-                    if current.parentheses == 0
-                        && let Some(name) = current.name
-                    {
-                        if current.value_constraints.iter().any(|&found| found) {
-                            constrained_declarations.push(ConstrainedDeclaration {
-                                name: decoded_llvm_string(name)?,
-                                value_constraints: current.value_constraints,
-                            });
-                        }
-                        declaration = None;
+                    if current.parentheses == 0 && current.name.is_some() {
+                        current.attributes_start = Some(position);
                     }
                 }
             }
@@ -1243,6 +1317,7 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
             }
             LlvmToken::Word(word) => {
                 if let Some(declaration) = &mut declaration
+                    && declaration.attributes_start.is_none()
                     && let Some(index) = VALUE_CONSTRAINTS
                         .iter()
                         .position(|constraint| *constraint == word)
@@ -1269,7 +1344,7 @@ fn module_declarations(text: &str) -> Result<ModuleDeclarations<'_>> {
         has_assembly,
         definition,
         body: body.unwrap_or_else(|| body_start.map_or("", |start| &text[start..])),
-        constrained_declarations,
+        function_declarations,
         attribute_groups,
     })
 }
@@ -3558,6 +3633,91 @@ mod tests {
     }
 
     #[test]
+    fn referenced_declaration_attributes_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let plain =
+            format!("{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 0\n}}\n");
+        for (spelling, callee) in [
+            ("plain", "llvm.bswap.i64"),
+            ("escaped", "\"llvm.b\\73wap.i64\""),
+        ] {
+            let body = format!(
+                "define i64 @scale_add(i64 %a, i64 %b) {{\n  %value = call i64 @{callee}(i64 42)\n  ret i64 %value\n}}\n"
+            );
+            for style in ["direct", "group-before", "group-after"] {
+                let attributes = if style == "direct" { "noreturn" } else { "#7" };
+                let declaration = format!("declare i64 @{callee}(i64) {attributes}\n");
+                for after_body in [false, true] {
+                    let module = if after_body {
+                        format!("{body}{declaration}")
+                    } else {
+                        format!("{declaration}{body}")
+                    };
+                    let selected = match style {
+                        "group-before" => {
+                            format!("{preamble}attributes #7 = {{ noreturn }}\n{module}")
+                        }
+                        "group-after" => {
+                            format!("{preamble}{module}attributes #7 = {{ noreturn }}\n")
+                        }
+                        _ => format!("{preamble}{module}"),
+                    };
+                    for policy in ["exclude", "preserve-symbolic"] {
+                        for side in ["source", "target"] {
+                            let mut request = request();
+                            request.relation = "refinement".to_owned();
+                            request.direction = if side == "source" {
+                                "source-to-target"
+                            } else {
+                                "target-to-source"
+                            }
+                            .to_owned();
+                            request.poison_policy = policy.to_owned();
+                            request.permitted_externals = vec!["llvm.bswap.i64".to_owned()];
+                            let name = format!("{spelling}-{style}-{after_body}-{policy}-{side}");
+                            let case_root = directory.path().join(&name);
+                            fs::create_dir(&case_root).unwrap();
+                            for role in ["source", "target"] {
+                                fs::write(
+                                    case_root.join(format!("{role}.ll")),
+                                    if role == side { &selected } else { &plain },
+                                )
+                                .unwrap();
+                            }
+                            let request_path = case_root.join("request.json");
+                            fs::write(&request_path, serde_json::to_vec(&request).unwrap())
+                                .unwrap();
+                            let out = case_root.join("out");
+                            assert!(
+                                !run(Options {
+                                    common: CommonOptions {
+                                        out: out.clone(),
+                                        toolchain: crate::PINNED_RUST.to_owned(),
+                                        timeout_ms: 30_000,
+                                        max_storage_mib: 64,
+                                        min_free_mib: 0,
+                                        check_lifecycle: false,
+                                    },
+                                    request: Some(request_path),
+                                    replay: None,
+                                })
+                                .unwrap()
+                            );
+                            let report: Value =
+                                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                    .unwrap();
+                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn unsupported_entry_attributes_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -4539,6 +4699,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
         let preamble = template.split_once("define ").unwrap().0;
+        let integer_body = "define i64 @scale_add(i64 %a, i64 %b) {\n  %swapped = call i64 @llvm.bswap.i64(i64 %a)\n  %restored = call i64 @llvm.bswap.i64(i64 %swapped)\n  %sum = add i64 %restored, %b\n  %scaled = shl i64 %sum, 2\n  ret i64 %scaled\n}\n";
         let named = format!(
             "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\nphi:\n  %load = add i64 %a, %b\n  %br = shl i64 %load, 2\n  %store = or i64 %br, 0\n; @not_an_external\n  %\"value @not_an_external\" = or i64 %store, 0\n  ret i64 %\"value @not_an_external\"\n}}\n"
         );
@@ -4930,9 +5091,9 @@ mod tests {
                 Vec::new(),
             ),
             (
-                "fpclass-label-and-attribute-strings",
+                "fpclass-label-and-unused-attribute-strings",
                 format!(
-                    "{preamble}declare i64 @llvm.bswap.i64(i64 %nofpclass) \"nofpclass\"=\"nofpclass(nan)\"\n\ndefine {}",
+                    "{preamble}declare i64 @unused(i64) \"nofpclass\"=\"nofpclass(nan)\"\ndeclare i64 @llvm.bswap.i64(i64 %nofpclass)\n\ndefine {}",
                     template
                         .split_once("define ")
                         .unwrap()
@@ -4975,8 +5136,8 @@ mod tests {
             (
                 "unused-declaration-range-with-other-call",
                 format!(
-                    "{preamble}declare range(i64 1, 65) i64 @llvm.ctpop.i64(i64)\n\
-                     declare i64 @llvm.bswap.i64(i64 %range) \"range\"=\"range(i64 1, 65)\"\n\ndefine {}",
+                    "{preamble}declare range(i64 1, 65) i64 @llvm.ctpop.i64(i64) \"range\"=\"range(i64 1, 65)\"\n\
+                     declare i64 @llvm.bswap.i64(i64 %range)\n\ndefine {}",
                     template.split_once("define ").unwrap().1.replace(
                         "%sum = add i64 %a, %b",
                         "%swapped = call i64 @llvm.bswap.i64(i64 %a)\n  %restored = call i64 @llvm.bswap.i64(i64 %swapped)\n  %sum = add i64 %restored, %b"
@@ -5070,7 +5231,42 @@ mod tests {
             (
                 "integer-intrinsic",
                 format!(
-                    "{preamble}declare i64 @llvm.bswap.i64(i64)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %swapped = call i64 @llvm.bswap.i64(i64 %a)\n  %restored = call i64 @llvm.bswap.i64(i64 %swapped)\n  %sum = add i64 %restored, %b\n  %scaled = shl i64 %sum, 2\n  ret i64 %scaled\n}}\n"
+                    "{preamble}declare i64 @llvm.bswap.i64(i64)\n{integer_body}"
+                ),
+                vec!["llvm.bswap.i64".to_owned()],
+            ),
+            (
+                "nounwind-declaration",
+                format!(
+                    "{preamble}declare i64 @llvm.bswap.i64(i64) nounwind\n{integer_body}"
+                ),
+                vec!["llvm.bswap.i64".to_owned()],
+            ),
+            (
+                "comdat-after-declaration",
+                format!(
+                    "{preamble}declare i64 @llvm.bswap.i64(i64) nounwind\n$unused = comdat any\n{integer_body}"
+                ),
+                vec!["llvm.bswap.i64".to_owned()],
+            ),
+            (
+                "quoted-comdat-after-declaration",
+                format!(
+                    "{preamble}declare i64 @llvm.bswap.i64(i64) nounwind\n$\"noreturn group\" = comdat any\n{integer_body}"
+                ),
+                vec!["llvm.bswap.i64".to_owned()],
+            ),
+            (
+                "grouped-nounwind-declaration-after-entry",
+                format!(
+                    "{preamble}{integer_body}declare i64 @llvm.bswap.i64(i64) #7\nattributes #7 = {{ nounwind }}\n"
+                ),
+                vec!["llvm.bswap.i64".to_owned()],
+            ),
+            (
+                "unused-noreturn-declaration",
+                format!(
+                    "{preamble}declare i64 @unused(i64) noreturn\ndeclare i64 @llvm.bswap.i64(i64)\n{integer_body}"
                 ),
                 vec!["llvm.bswap.i64".to_owned()],
             ),

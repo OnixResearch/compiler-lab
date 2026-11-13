@@ -1132,6 +1132,13 @@ The reader checks attributes after a function alignment.
 LLVM defines a normal return from a [`noreturn`](https://releases.llvm.org/21.1.0/docs/LangRef.html#function-attributes) function as undefined behavior.
 A numeric result from that return does not establish a refinement refutation.
 
+A referenced declaration uses the same function attribute profile.
+The rule applies before or after the entry definition, including quoted and escaped callee names.
+Declaration attributes can cross line breaks.
+A new module item ends the declaration attribute list.
+A COMDAT name starts a new module item, including a quoted name.
+An unused, well-formed declaration does not restrict entry admission.
+
 Quoted parameter names can contain commas and parentheses.
 Those characters do not change the argument count.
 The parameter reader stops at the closing parenthesis of the formal parameter list.
