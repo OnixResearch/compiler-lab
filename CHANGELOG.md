@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM `fptosi` and `fptoui` before native pair replay, without numeric poison samples.
+
 - Reject LLVM `extractelement` and `insertelement` without constant in-range indices before native pair replay.
 
 - Check poison flags for `llvm.abs`, `llvm.ctlz`, and `llvm.cttz` before native pair replay, and keep false-flag calls.

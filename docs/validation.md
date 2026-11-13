@@ -1169,6 +1169,17 @@ The rule preserves `all-u64-pairs` and original module bytes.
 
 LLVM defines poison for an out-of-range [`extractelement` index](https://www.llvm.org/docs/LangRef.html#extractelement-instruction) or [`insertelement` index](https://www.llvm.org/docs/LangRef.html#insertelement-instruction).
 
+The native profile rejects `fptosi` and `fptoui` before driver creation.
+Both scalar and vector forms report `unsupported`, under either poison policy and in either module.
+Retained replay repeats the same admission check.
+Even a constant or guarded conversion stays outside this profile.
+
+The lane does not prove that every floating value fits the destination integer type.
+LLVM defines poison for [signed conversions](https://llvm.org/docs/LangRef.html#fptosi-to-instruction) and [unsigned conversions](https://llvm.org/docs/LangRef.html#fptoui-to-instruction) when the result cannot fit.
+NaN and infinite inputs also produce poison.
+The rule preserves original module bytes and `all-u64-pairs`.
+Names, labels, comments, and unused declarations do not supply a conversion instruction.
+
 `freeze` with an ordinary operand remains supported.
 This guard does not establish general LLVM definedness.
 

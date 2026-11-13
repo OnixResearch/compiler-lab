@@ -31,6 +31,7 @@ const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
 const VECTOR_INDEX_OPERATIONS: [&str; 2] = ["extractelement", "insertelement"];
+const FLOAT_TO_INT_OPERATIONS: [&str; 2] = ["fptosi", "fptoui"];
 const MEMORY_TOKENS: [&str; 18] = [
     "load",
     "store",
@@ -774,6 +775,16 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
+    for (operation, found) in FLOAT_TO_INT_OPERATIONS
+        .into_iter()
+        .zip(features.floating_conversions)
+    {
+        if found {
+            reasons.push(format!(
+                "The {side} {operation} conversion is outside the native replay profile"
+            ));
+        }
+    }
     for name in features.externals {
         if name == "llvm.assume" {
             reasons.push(format!(
@@ -1173,6 +1184,7 @@ struct BodyFeatures<'a> {
     unsafe_divisors: [bool; DIVISION_OPERATIONS.len()],
     unsafe_intrinsics: [bool; POISON_INTRINSICS.len()],
     unbounded_vector_indices: [bool; VECTOR_INDEX_OPERATIONS.len()],
+    floating_conversions: [bool; FLOAT_TO_INT_OPERATIONS.len()],
     externals: Vec<Cow<'a, str>>,
 }
 
@@ -1230,6 +1242,11 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                             position,
                             word == "insertelement",
                         )?;
+                } else if let Some(index) = FLOAT_TO_INT_OPERATIONS
+                    .iter()
+                    .position(|operation| *operation == word)
+                {
+                    features.floating_conversions[index] = true;
                 }
             }
             _ => {}
@@ -1682,6 +1699,84 @@ mod tests {
                                 .unwrap();
                         assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                         assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn floating_conversions_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for operation in ["fptosi", "fptoui"] {
+            for floating in ["float", "double"] {
+                for shape in ["scalar", "vector"] {
+                    let conversion = if shape == "scalar" {
+                        format!("%value = {operation} {floating} %floating to i64")
+                    } else {
+                        format!(
+                            "%vector = insertelement <2 x {floating}> zeroinitializer, {floating} %floating, i32 0\n\
+                             %converted = {operation} <2 x {floating}> %vector to <2 x i64>\n\
+                             %value = extractelement <2 x i64> %converted, i32 0"
+                        )
+                    };
+                    let flagged = format!(
+                        "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n\
+                         %floating = uitofp i64 %a to {floating}\n{conversion}\nret i64 %value\n}}\n"
+                    );
+                    let reference = if operation == "fptosi" {
+                        "%valid = icmp ult i64 %a, 9223372036854775808\n\
+                         %value = select i1 %valid, i64 %a, i64 42\nret i64 %value"
+                    } else {
+                        "%invalid = icmp eq i64 %a, -1\n\
+                         %value = select i1 %invalid, i64 42, i64 %a\nret i64 %value"
+                    };
+                    let plain = format!(
+                        "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n{reference}\n}}\n"
+                    );
+                    for policy in ["exclude", "preserve-symbolic"] {
+                        for side in ["source", "target"] {
+                            let name = format!("{operation}-{floating}-{shape}-{policy}-{side}");
+                            let case_root = directory.path().join(&name);
+                            fs::create_dir(&case_root).unwrap();
+                            for role in ["source", "target"] {
+                                fs::write(
+                                    case_root.join(format!("{role}.ll")),
+                                    if role == side { &flagged } else { &plain },
+                                )
+                                .unwrap();
+                            }
+                            let mut request = request();
+                            request.relation = "refinement".to_owned();
+                            request.direction = "source-to-target".to_owned();
+                            request.poison_policy = policy.to_owned();
+                            let request_path = case_root.join("request.json");
+                            fs::write(&request_path, serde_json::to_vec(&request).unwrap())
+                                .unwrap();
+                            let out = case_root.join("out");
+                            assert!(
+                                !run(Options {
+                                    common: CommonOptions {
+                                        out: out.clone(),
+                                        toolchain: crate::PINNED_RUST.to_owned(),
+                                        timeout_ms: 30_000,
+                                        max_storage_mib: 64,
+                                        min_free_mib: 0,
+                                        check_lifecycle: false,
+                                    },
+                                    request: Some(request_path),
+                                    replay: None,
+                                })
+                                .unwrap()
+                            );
+                            let report: Value =
+                                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                    .unwrap();
+                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                        }
                     }
                 }
             }
@@ -3412,6 +3507,19 @@ mod tests {
                         .1
                         .replace("%sum", "%\"value llvm.assume\"")
                         .replacen("{\n", "{\nllvm.assume:\n; @llvm.assume\n", 1)
+                ),
+                Vec::new(),
+            ),
+            (
+                "conversion-names-and-unused-declaration",
+                format!(
+                    "{preamble}declare i64 @fptosi(i64)\n\ndefine {}",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace("%sum", "%fptosi")
+                        .replacen("{\n", "{\nfptoui:\n; fptosi fptoui\n", 1)
                 ),
                 Vec::new(),
             ),
