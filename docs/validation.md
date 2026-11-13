@@ -1246,6 +1246,19 @@ NaN and infinite inputs also produce poison.
 The rule preserves original module bytes and `all-u64-pairs`.
 Names, labels, comments, and unused declarations do not supply a conversion instruction.
 
+The native profile rejects `llvm.lround.*`, `llvm.llround.*`, `llvm.lrint.*`, and `llvm.llrint.*` before driver creation.
+Both modules, both poison policies, and fresh or retained replay use this rule.
+`permitted_externals` cannot override the refusal.
+Even an in-range constant call stays outside this profile.
+
+LLVM does not fix the integer result when the rounded value exceeds the result type.
+It defines this result as equivalent to `freeze poison`, not immediate undefined behavior.
+Native replay does not model this choice.
+See the LLVM definitions for [`lround`](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-lround-intrinsic), [`llround`](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-llround-intrinsic), [`lrint`](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-lrint-intrinsic), and [`llrint`](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-llrint-intrinsic).
+
+The rule preserves original module bytes and `all-u64-pairs`.
+Names, labels, comments, metadata strings, and unused declarations do not supply an intrinsic call.
+
 The native profile also rejects `ptrtoint` before driver creation.
 This includes scalar and vector conversions, constant expressions, null pointers, and integer-to-pointer round trips.
 Both modules, both poison policies, and retained replay use the same rule.

@@ -33,7 +33,7 @@ const POISON_FLAGS: [&str; 9] = [
 const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
-const UNSUPPORTED_INTRINSICS: [&str; 7] = [
+const UNSUPPORTED_INTRINSICS: [&str; 11] = [
     "llvm.assume",
     "llvm.readcyclecounter",
     "llvm.readsteadycounter",
@@ -41,6 +41,10 @@ const UNSUPPORTED_INTRINSICS: [&str; 7] = [
     "llvm.udiv.fix",
     "llvm.smul.fix",
     "llvm.umul.fix",
+    "llvm.lround",
+    "llvm.llround",
+    "llvm.lrint",
+    "llvm.llrint",
 ];
 const VECTOR_INDEX_OPERATIONS: [&str; 2] = ["extractelement", "insertelement"];
 const UNSUPPORTED_CONVERSIONS: [&str; 3] = ["fptosi", "fptoui", "ptrtoint"];
@@ -2739,6 +2743,76 @@ mod tests {
     }
 
     #[test]
+    fn integer_rounding_intrinsics_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let plain =
+            format!("{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 42\n}}\n");
+        for intrinsic in ["llvm.lround", "llvm.llround", "llvm.lrint", "llvm.llrint"] {
+            let symbol = format!("{intrinsic}.i64.f64");
+            for (spelling, callee) in [
+                ("plain", symbol.clone()),
+                (
+                    "escaped",
+                    format!("\"{}\"", symbol.replacen('r', r"\72", 1)),
+                ),
+            ] {
+                let rounded = format!(
+                    "{preamble}declare i64 @{callee}(double)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %value = call i64 @{callee}(double 0x43F0000000000000)\n  ret i64 %value\n}}\n"
+                );
+                for policy in ["exclude", "preserve-symbolic"] {
+                    for side in ["source", "target"] {
+                        let mut request = request();
+                        request.relation = "refinement".to_owned();
+                        request.direction = if side == "source" {
+                            "source-to-target"
+                        } else {
+                            "target-to-source"
+                        }
+                        .to_owned();
+                        request.poison_policy = policy.to_owned();
+                        request.permitted_externals = vec![symbol.clone()];
+                        let name = format!("{intrinsic}-{spelling}-{policy}-{side}");
+                        let case_root = directory.path().join(&name);
+                        fs::create_dir(&case_root).unwrap();
+                        for role in ["source", "target"] {
+                            fs::write(
+                                case_root.join(format!("{role}.ll")),
+                                if role == side { &rounded } else { &plain },
+                            )
+                            .unwrap();
+                        }
+                        let request_path = case_root.join("request.json");
+                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                        let out = case_root.join("out");
+                        assert!(
+                            !run(Options {
+                                common: CommonOptions {
+                                    out: out.clone(),
+                                    toolchain: crate::PINNED_RUST.to_owned(),
+                                    timeout_ms: 30_000,
+                                    max_storage_mib: 64,
+                                    min_free_mib: 0,
+                                    check_lifecycle: false,
+                                },
+                                request: Some(request_path),
+                                replay: None,
+                            })
+                            .unwrap()
+                        );
+                        let report: Value =
+                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                .unwrap();
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn fixed_point_multiplications_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -4211,6 +4285,27 @@ mod tests {
                         .1
                         .replace("%sum", "%\"value llvm.assume\"")
                         .replacen("{\n", "{\nllvm.assume:\n; @llvm.assume\n", 1)
+                ),
+                Vec::new(),
+            ),
+            (
+                "integer-rounding-names-and-unused-declarations",
+                format!(
+                    "{preamble}declare i64 @\"llvm.l\\72ound.i64.f64\"(double)\n\
+                     declare i64 @llvm.llround.i64.f64(double)\n\ndefine {}\n\
+                     declare i64 @llvm.lrint.i64.f64(double)\n\
+                     declare i64 @llvm.llrint.i64.f64(double)\n",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace("%sum", "%\"value llvm.lround\"")
+                        .replace("%a", "%llvm.llround")
+                        .replacen(
+                            "{\n",
+                            "{\nllvm.lrint:\n; @llvm.lround.i64.f64 @llvm.llrint.i64.f64\n",
+                            1,
+                        )
                 ),
                 Vec::new(),
             ),

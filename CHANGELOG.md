@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM integer rounding intrinsics before native pair replay, without numeric claims for out-of-range results.
+
 - Reject LLVM fixed-point multiplication intrinsics before native pair replay, without numeric claims for overflow or unspecified rounding.
 
 - Reject LLVM fixed-point division intrinsics before native pair replay, without numeric results for undefined divisions.
