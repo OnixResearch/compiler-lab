@@ -426,7 +426,7 @@ class RtlComparisonTests(unittest.TestCase):
                             changed if role == "baseline" else baseline,
                             [changed if role == "candidate" else candidate],
                         )
-                        if role == "baseline":
+                        if role == "baseline" or fault == "foreign":
                             self.assertEqual(result.returncode, 2, result.stderr)
                             self.assertFalse((out / "report.json").exists())
                         else:
@@ -770,6 +770,71 @@ class RtlComparisonTests(unittest.TestCase):
             result = self.compare(root / "drift", rebuilt, [rebuilt])
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("separate request", result.stderr)
+
+    def test_records_without_source_implementations_cannot_rank(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            for bundle, names in (
+                (baseline, ("candidate-barrel.v", "candidate-direct.v")),
+                (candidate, ("candidate-direct.v", "candidate-barrel.v")),
+            ):
+                result = self.synthesize(bundle, *names)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            control = root / "control"
+            result = self.compare(control, baseline, [candidate])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = self.report(control)
+            self.assertEqual(
+                [(item["role"], item["candidate"]) for item in report["records"]],
+                [("baseline", 0), ("baseline", 1), ("candidate", 0), ("candidate", 1)],
+            )
+            for role, original in (("baseline", baseline), ("candidate", candidate)):
+                for missing in (0, 1):
+                    for field in ("netlists", "observations", "measurements"):
+                        with self.subTest(role=role, missing=missing, field=field):
+                            changed = root / f"orphan-{role}-{missing}-{field}"
+                            shutil.copytree(original, changed)
+                            request = json.loads((changed / "request.json").read_text())
+                            request["candidate"] = [
+                                item for item in request["candidate"]
+                                if item["candidate_index"] != missing
+                            ]
+                            keys = [
+                                "schema", "contract", "module", "parameters",
+                                "target", "reference", "candidate",
+                            ]
+                            payload = {key: request[key] for key in keys}
+                            request["binding_sha256"] = hashlib.sha256(
+                                json.dumps(
+                                    payload, sort_keys=True, separators=(",", ":"),
+                                    ensure_ascii=False,
+                                ).encode()
+                            ).hexdigest()
+                            (changed / "request.json").write_text(json.dumps(request))
+                            for filename in ("report.json", "synthesis.json"):
+                                path = changed / filename
+                                document = json.loads(path.read_text())
+                                document["request"] = request
+                                for other in ("netlists", "observations", "measurements"):
+                                    if other != field:
+                                        document[other] = [
+                                            item for item in document[other]
+                                            if item["candidate"] != missing
+                                        ]
+                                path.write_text(json.dumps(document))
+                            out = root / f"compare-{role}-{missing}-{field}"
+                            result = self.compare(
+                                out,
+                                changed if role == "baseline" else baseline,
+                                [changed if role == "candidate" else candidate],
+                            )
+                            self.assertEqual(
+                                result.returncode, 2, result.stdout + result.stderr
+                            )
+                            self.assertFalse((out / "report.json").exists())
+                            self.assertFalse((out / "comparison.json").exists())
 
     def test_empty_reference_inventories_cannot_replay_or_rank(self):
         with tempfile.TemporaryDirectory() as directory:

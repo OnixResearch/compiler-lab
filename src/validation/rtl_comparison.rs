@@ -56,19 +56,6 @@ struct Request {
     trust_boundary: String,
 }
 
-impl Request {
-    fn candidate_indices(&self) -> impl Iterator<Item = usize> {
-        let mut indices: Vec<usize> = self
-            .candidate
-            .iter()
-            .map(|file| file.candidate_index)
-            .collect();
-        indices.sort_unstable();
-        indices.dedup();
-        indices.into_iter()
-    }
-}
-
 #[derive(Debug, Deserialize)]
 struct Measurement {
     candidate: usize,
@@ -167,7 +154,7 @@ struct Report {
 }
 
 /// Read one retained bundle and refuse an inconsistent report.
-fn read_bundle(bundle: &Path) -> Result<Retained> {
+fn read_bundle(bundle: &Path) -> Result<(Retained, Vec<usize>)> {
     ensure!(
         bundle.is_dir(),
         "The synthesis bundle {} is not a directory",
@@ -219,6 +206,36 @@ fn read_bundle(bundle: &Path) -> Result<Retained> {
         "The separate request record differs from the report request"
     );
     root.verify_sources(&retained.request.reference, &retained.request.candidate)?;
+    let mut candidates: Vec<usize> = retained
+        .request
+        .candidate
+        .iter()
+        .map(|file| file.candidate_index)
+        .collect();
+    candidates.sort_unstable();
+    candidates.dedup();
+    for (kind, candidate) in retained
+        .netlists
+        .iter()
+        .map(|item| ("netlist", item.candidate))
+        .chain(
+            retained
+                .observations
+                .iter()
+                .map(|item| ("observation", item.candidate)),
+        )
+        .chain(
+            retained
+                .measurements
+                .iter()
+                .map(|item| ("measurement", item.candidate)),
+        )
+    {
+        ensure!(
+            candidates.binary_search(&candidate).is_ok(),
+            "The synthesis bundle {kind} record names candidate {candidate}, but its source inventory has no matching implementation."
+        );
+    }
     retained
         .netlists
         .sort_unstable_by_key(|netlist| netlist.candidate);
@@ -249,7 +266,7 @@ fn read_bundle(bundle: &Path) -> Result<Retained> {
     retained
         .observations
         .sort_unstable_by_key(|observation| observation.candidate);
-    Ok(retained)
+    Ok((retained, candidates))
 }
 
 /// The frozen fields that make two synthesis records comparable.
@@ -498,7 +515,7 @@ fn dominates(left: &Record, right: &Record) -> bool {
 pub fn run(options: Options) -> Result<bool> {
     let session = options.common.session()?;
     let baseline_bundle = options.baseline.clone();
-    let baseline = read_bundle(&baseline_bundle)?;
+    let (baseline, baseline_candidates) = read_bundle(&baseline_bundle)?;
     let (key, key_sha256) = comparability_key(&baseline)?;
     if let Some(expected) = &options.expect_key_sha256 {
         ensure!(
@@ -507,9 +524,8 @@ pub fn run(options: Options) -> Result<bool> {
         );
     }
     refuse_reused_bundles(&baseline_bundle, &options.candidate)?;
-    let mut records = baseline
-        .request
-        .candidate_indices()
+    let mut records = baseline_candidates
+        .into_iter()
         .map(|candidate| {
             record(
                 "baseline",
@@ -525,7 +541,7 @@ pub fn run(options: Options) -> Result<bool> {
     let mut accounted = Vec::new();
     for bundle in &options.candidate {
         accounted.push(json!({"bundle": bundle, "role": "candidate"}));
-        let retained = read_bundle(bundle)?;
+        let (retained, candidates) = read_bundle(bundle)?;
         let (_, candidate_key) = comparability_key(&retained)?;
         if candidate_key != key_sha256 {
             incomparable.push(json!({
@@ -535,7 +551,7 @@ pub fn run(options: Options) -> Result<bool> {
             }));
             continue;
         }
-        for candidate in retained.request.candidate_indices() {
+        for candidate in candidates {
             records.push(record(
                 "candidate",
                 bundle,

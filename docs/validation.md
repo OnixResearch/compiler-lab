@@ -633,6 +633,11 @@ All files with the same index belong to one comparison record.
 This rule applies to baseline and candidate bundles.
 `--candidate-include` adds source files, not implementations.
 
+Each netlist, observation, and measurement `candidate` must match a `candidate_index` in the retained candidate source inventory.
+An unmatched record causes exit `2` before ranking.
+All measurement outcomes follow this rule, including `unsupported`.
+A file that remains in the bundle does not replace a missing source entry.
+
 Each `netlists` entry identifies one implementation through its `candidate` field.
 The comparison rejects two entries with the same `candidate` value before ranking.
 This error causes exit `2`, even when both netlist digests match their files.
