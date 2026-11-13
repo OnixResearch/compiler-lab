@@ -1130,6 +1130,17 @@ The `ninf` flag does the same for infinite operands or results.
 `fast` includes both flags.
 The lane does not establish finite input or result ranges, even for constant or guarded instructions.
 
+Body-level `!range` metadata and `range(...)` call attributes report `unsupported` before driver creation.
+This applies to call results and arguments under both poison policies and in either module.
+Fresh and retained replay use the same rule.
+`permitted_externals` cannot override this refusal.
+The lane does not check or infer the constraints, even when sample values fit.
+
+LLVM defines poison for [out-of-range metadata values](https://llvm.org/docs/LangRef.html#range-metadata) and [range attribute violations](https://llvm.org/docs/LangRef.html#parameter-attributes).
+Local names, labels, comments, and metadata strings do not supply a range constraint.
+Unattached module metadata does not supply a body-level constraint.
+The input domain remains `all-u64-pairs`.
+
 Native replay admits `shl`, `lshr`, and `ashr` only with a supported scalar integer type and a constant amount.
 The amount must be a nonnegative decimal integer below the operand width.
 Zero remains valid, including the `i1 false` amount.

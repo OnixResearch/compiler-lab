@@ -745,6 +745,11 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
+    if features.range_constraints {
+        reasons.push(format!(
+            "The {side} body uses a range constraint outside the native replay profile"
+        ));
+    }
     for (operation, found) in SHIFT_OPERATIONS.into_iter().zip(features.unbounded_shifts) {
         if found {
             reasons.push(format!(
@@ -1187,6 +1192,7 @@ struct BodyFeatures<'a> {
     memory: [bool; MEMORY_TOKENS.len()],
     symbolic_values: [bool; SYMBOLIC_VALUES.len()],
     poison_flags: [bool; POISON_FLAGS.len()],
+    range_constraints: bool,
     unbounded_shifts: [bool; SHIFT_OPERATIONS.len()],
     unsafe_divisors: [bool; DIVISION_OPERATIONS.len()],
     unsafe_intrinsics: [bool; POISON_INTRINSICS.len()],
@@ -1200,6 +1206,9 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
     let mut position = 0;
     while let Some(token) = next_llvm_token(body, &mut position)? {
         match token {
+            LlvmToken::Word("range") | LlvmToken::Metadata("range") => {
+                features.range_constraints = true;
+            }
             LlvmToken::Global(spelling) => {
                 let name = decoded_llvm_string(spelling)?;
                 ensure!(!name.is_empty(), "An external name is empty or unreadable");
@@ -1265,6 +1274,7 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
 enum LlvmToken<'a> {
     Word(&'a str),
     Global(&'a str),
+    Metadata(&'a str),
     Quoted(&'a str),
     Symbol(u8),
 }
@@ -1289,11 +1299,15 @@ fn next_llvm_token<'a>(text: &'a str, position: &mut usize) -> Result<Option<Llv
             }
             b'%' | b'!' => {
                 *position += 1;
+                let start = *position;
                 if bytes.get(*position) == Some(&b'"') {
                     *position = quoted_end(text, *position)? + 1;
                 } else {
                     while *position < bytes.len() && name_byte(bytes[*position]) {
                         *position += 1;
+                    }
+                    if byte == b'!' && *position > start {
+                        return Ok(Some(LlvmToken::Metadata(&text[start..*position])));
                     }
                 }
                 return Ok(Some(LlvmToken::Symbol(byte)));
@@ -2309,6 +2323,89 @@ mod tests {
                         fs::write(
                             case_root.join(format!("{role}.ll")),
                             if role == side { &flagged } else { &plain },
+                        )
+                        .unwrap();
+                    }
+                    let request_path = case_root.join("request.json");
+                    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                    let out = case_root.join("out");
+                    assert!(
+                        !run(Options {
+                            common: CommonOptions {
+                                out: out.clone(),
+                                toolchain: crate::PINNED_RUST.to_owned(),
+                                timeout_ms: 30_000,
+                                max_storage_mib: 64,
+                                min_free_mib: 0,
+                                check_lifecycle: false,
+                            },
+                            request: Some(request_path),
+                            replay: None,
+                        })
+                        .unwrap()
+                    );
+                    let report: Value =
+                        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                            .unwrap();
+                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn range_constraints_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let plain = format!(
+            "{preamble}declare i64 @llvm.ctpop.i64(i64)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %value = call i64 @llvm.ctpop.i64(i64 %a)\n  %zero = icmp eq i64 %a, 0\n  %result = select i1 %zero, i64 42, i64 %value\n  ret i64 %result\n}}\n"
+        );
+        for (kind, instruction, metadata) in [
+            (
+                "metadata-id",
+                "%value = call i64 @llvm.ctpop.i64(i64 %a), !range !0",
+                "!0 = !{i64 1, i64 65}\n",
+            ),
+            (
+                "metadata-inline",
+                "%value = call i64 @llvm.ctpop.i64(i64 %a), !range !{i64 1, i64 65}",
+                "",
+            ),
+            (
+                "return-attribute",
+                "%value = call range(i64 1, 65) i64 @llvm.ctpop.i64(i64 %a)",
+                "",
+            ),
+            (
+                "argument-attribute",
+                "%value = call i64 @llvm.ctpop.i64(i64 range(i64 1, -1) %a)",
+                "",
+            ),
+        ] {
+            let constrained = format!(
+                "{preamble}declare i64 @llvm.ctpop.i64(i64)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  {instruction}\n  ret i64 %value\n}}\n{metadata}"
+            );
+            for policy in ["exclude", "preserve-symbolic"] {
+                for side in ["source", "target"] {
+                    let mut request = request();
+                    request.relation = "refinement".to_owned();
+                    request.direction = if side == "source" {
+                        "source-to-target"
+                    } else {
+                        "target-to-source"
+                    }
+                    .to_owned();
+                    request.poison_policy = policy.to_owned();
+                    request.permitted_externals = vec!["llvm.ctpop.i64".to_owned()];
+                    let name = format!("{kind}-{policy}-{side}");
+                    let case_root = directory.path().join(&name);
+                    fs::create_dir(&case_root).unwrap();
+                    for role in ["source", "target"] {
+                        fs::write(
+                            case_root.join(format!("{role}.ll")),
+                            if role == side { &constrained } else { &plain },
                         )
                         .unwrap();
                     }
@@ -3682,6 +3779,49 @@ mod tests {
                             1,
                         )
                 ),
+                Vec::new(),
+            ),
+            (
+                "range-value-names",
+                template
+                    .replace("%sum", "%range")
+                    .replace("%scaled", "%\"value !range range(i64 1, 65)\""),
+                Vec::new(),
+            ),
+            (
+                "range-label-and-unused-declaration",
+                format!(
+                    "{preamble}declare i64 @range(i64)\n\ndefine {}",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replacen("{\n", "{\nrange:\n; range !range range(i64 1, 65)\n", 1)
+                ),
+                Vec::new(),
+            ),
+            (
+                "range-annotation",
+                format!(
+                    "{}\n!0 = !{{!\"range\", !\"!range\", !\"range(i64 1, 65)\"}}\n",
+                    template.replace(
+                        "%sum = add i64 %a, %b",
+                        "%sum = add i64 %a, %b, !annotation !0"
+                    )
+                ),
+                Vec::new(),
+            ),
+            (
+                "inline-range-annotation",
+                template.replace(
+                    "%sum = add i64 %a, %b",
+                    "%sum = add i64 %a, %b, !annotation !{!\"range\", !\"!range\", !\"range(i64 1, 65)\"}",
+                ),
+                Vec::new(),
+            ),
+            (
+                "unused-range-metadata",
+                format!("{template}\n!range = !{{!0}}\n!0 = !{{i64 1, i64 65}}\n"),
                 Vec::new(),
             ),
             (
