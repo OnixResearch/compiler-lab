@@ -297,20 +297,21 @@ fn comparability_key(retained: &Retained) -> Result<(Value, String)> {
     Ok((key.clone(), binding(&key)?))
 }
 
-/// Read one family value and the single stage that owns it.
-fn value_of(retained: &Retained, candidate: usize, metric: &str) -> Option<(u64, String)> {
-    let matches: Vec<&Measurement> = retained
+/// Read the single passing measurement for one implementation and metric.
+fn measurement_of<'a>(
+    retained: &'a Retained,
+    candidate: usize,
+    metric: &str,
+) -> Option<&'a Measurement> {
+    let mut matches = retained
         .measurements
         .iter()
-        .filter(|item| item.candidate == candidate && item.metric == metric)
-        .collect();
-    let [measurement] = matches.as_slice() else {
-        return None;
-    };
-    if measurement.outcome != Outcome::Pass {
+        .filter(|item| item.candidate == candidate && item.metric == metric);
+    let measurement = matches.next()?;
+    if matches.next().is_some() || measurement.outcome != Outcome::Pass {
         return None;
     }
-    Some((measurement.value?, measurement.stage.clone()))
+    Some(measurement)
 }
 
 /// The label that the report itself uses for an outcome.
@@ -377,21 +378,31 @@ fn record(
         ("generic-cells", netlist.cells),
         ("generic-wires", netlist.wires),
     ] {
-        match value_of(retained, candidate, metric) {
-            Some((value, _)) if value != expected => reasons.push(format!(
-                "The {metric} measurement {value} differs from the retained netlist count {expected}"
-            )),
-            Some((_, observed)) => {
+        match measurement_of(retained, candidate, metric) {
+            Some(Measurement {
+                value: Some(value),
+                stage: observed,
+                source,
+                ..
+            }) => {
+                if *value != expected {
+                    reasons.push(format!(
+                        "The {metric} measurement {value} differs from the retained netlist count {expected}"
+                    ));
+                }
                 if observed != STAGE {
                     reasons.push(format!(
                         "The {metric} stage {observed:?} differs from {STAGE}"
                     ));
                 }
+                if source.trim().is_empty() {
+                    reasons.push(format!("The {metric} measurement source is empty."));
+                }
                 if stage.is_empty() {
-                    stage = observed;
+                    stage.clone_from(observed);
                 }
             }
-            None => reasons.push(format!(
+            _ => reasons.push(format!(
                 "The {metric} measurement is missing or unsupported"
             )),
         }
@@ -670,7 +681,7 @@ pub fn run(options: Options) -> Result<bool> {
         schema: SCHEMA,
         profile: PROFILE,
         policy: json!({
-            "admission": "Each bundle needs a passing outcome, retained bindings and artifacts, complete passing observations per implementation, and matching measurements at one stage.",
+            "admission": "Each bundle needs a passing outcome, retained bindings and artifacts, complete passing observations per implementation, and matching measurements with named sources at one stage.",
             "denominator": "The first admitted baseline record of the baseline bundle.",
             "direction": "Lower generic cell and wire counts are better.",
             "families": "Synthesis estimates stay apart from physical observations.",

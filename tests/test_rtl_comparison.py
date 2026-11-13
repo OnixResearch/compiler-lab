@@ -306,6 +306,74 @@ class RtlComparisonTests(unittest.TestCase):
                         expected,
                     )
 
+    def test_blank_measurement_sources_never_rank(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            for bundle, fixture in (
+                (baseline, "candidate-barrel.v"),
+                (candidate, "candidate-direct.v"),
+            ):
+                result = self.synthesize(bundle, fixture)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            expected_counts = {
+                item["metric"]: item["value"]
+                for item in self.report(baseline)["measurements"]
+                if item["metric"] in ("generic-cells", "generic-wires")
+            }
+            for role in ("baseline", "candidate"):
+                for metric in ("generic-cells", "generic-wires"):
+                    for index, source in enumerate(("", " \t\n", "\u2003")):
+                        with self.subTest(role=role, metric=metric, source=source):
+                            name = f"{role}-{metric}-{index}"
+                            changed = root / f"changed-{name}"
+                            shutil.copytree(
+                                baseline if role == "baseline" else candidate, changed
+                            )
+                            document = self.report(changed)
+                            measurement = next(
+                                item
+                                for item in document["measurements"]
+                                if item["candidate"] == 0 and item["metric"] == metric
+                            )
+                            measurement["source"] = source
+                            (changed / "report.json").write_text(json.dumps(document))
+                            out = root / f"comparison-{name}"
+                            result = self.compare(
+                                out,
+                                changed if role == "baseline" else baseline,
+                                [changed if role == "candidate" else candidate],
+                            )
+                            if role == "baseline":
+                                self.assertEqual(result.returncode, 2, result.stderr)
+                                self.assertFalse((out / "report.json").exists())
+                                self.assertFalse((out / "comparison.json").exists())
+                            else:
+                                self.assertEqual(result.returncode, 1, result.stderr)
+                                report = self.report(out)
+                                self.assertEqual(report["outcome"], "unverified")
+                                self.assertFalse(report["records"][1]["admitted"])
+                                self.assertEqual(
+                                    report["search_accounting"]["admitted"], 1
+                                )
+                                self.assertEqual(
+                                    {
+                                        (row["record"], row["metric"]): (
+                                            row["value"],
+                                            row["baseline"],
+                                            row["improvement_ppm"],
+                                        )
+                                        for row in report["ranked"]
+                                    },
+                                    {
+                                        (0, metric): (value, value, 0)
+                                        for metric, value in expected_counts.items()
+                                    },
+                                )
+                                self.assertEqual(report["frontier"], [0])
+                                self.assertEqual(report["dominated"], [])
+
     def test_missing_or_other_measurement_stages_never_rank(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

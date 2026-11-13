@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Exclude RTL synthesis counts without a measurement source from comparison percentages and Pareto results.
+
 - Reject LLVM runtime and UBSan check policy intrinsics before native pair replay, without numeric failure claims from compiler policy choices.
 
 - Reject `llvm.experimental.widenable.condition` before native pair replay, without numeric failure claims for compiler-selected boolean results.

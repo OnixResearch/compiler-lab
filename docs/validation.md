@@ -664,6 +664,13 @@ Each generic measurement value must match the corresponding count in its candida
 A disagreement keeps the record inspectable but excludes it from percentage results and the Pareto frontier.
 Consistency between report fields does not independently verify a count.
 
+Each generic measurement needs nonempty `source` text.
+An empty or whitespace-only source excludes the implementation from both ranked metrics and the Pareto frontier.
+Its record and source omission remain inspectable.
+A baseline with no admitted record causes exit `2` before a comparison report.
+A comparison with no admitted candidate stays `unverified`.
+The source declaration does not independently verify the count or identify an authenticated provider.
+
 The comparability key freezes the schema, profile, target, contract identity, cell model, constraints, implementation seed, module, parameter set, reference source names and digests, and stage.
 A candidate bundle that is the baseline bundle refuses, because such a ranking proves nothing.
 A refused baseline names the reasons that its record earned.
