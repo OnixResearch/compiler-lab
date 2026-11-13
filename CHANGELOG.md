@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM fixed-point multiplication intrinsics before native pair replay, without numeric claims for overflow or unspecified rounding.
+
 - Reject LLVM fixed-point division intrinsics before native pair replay, without numeric results for undefined divisions.
 
 - Reject LLVM `nofpclass` constraints before native pair replay, without numeric poison samples.
