@@ -546,6 +546,10 @@ Both RTL replay lanes accept retained request schema `1` only.
 Other versions cause exit `2` before source checks or tool execution.
 A matching request digest does not make an unsupported schema valid.
 
+Both RTL replay lanes need at least one retained reference source entry.
+An empty `reference` inventory causes exit `2` before tool execution, even when its digest matches.
+Files that remain in the bundle do not replace missing inventory entries.
+
 Use `--yosys`, `--iverilog`, and `--vvp` to name each engine.
 A missing engine produces `unavailable`.
 
@@ -620,6 +624,8 @@ An external link or an invalid inventory path refuses the bundle before ranking.
 
 Comparison checks report and request schemas against the synthesis format.
 An unsupported request schema refuses admission even when its digest and separate request record agree.
+Each retained request needs at least one reference source entry.
+An empty `reference` inventory causes exit `2` before ranking, even when both request records and their digest agree.
 
 Each implementation can contain several source files.
 The consumer reads the distinct `candidate_index` values from the retained request in numeric order.

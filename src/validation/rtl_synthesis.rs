@@ -223,7 +223,7 @@ fn request_for(root: &BundleRoot) -> Result<Request> {
         binding(&request)? == request.binding_sha256,
         "The retained source closure differs from its binding"
     );
-    root.verify_sources(request.reference.iter().chain(&request.candidate))?;
+    root.verify_sources(&request.reference, &request.candidate)?;
     Ok(request)
 }
 

@@ -134,11 +134,16 @@ impl BundleRoot {
         Ok(())
     }
 
-    pub(super) fn verify_sources<'a>(
+    pub(super) fn verify_sources(
         &self,
-        files: impl IntoIterator<Item = &'a BundleFile>,
+        reference: &[BundleFile],
+        candidate: &[BundleFile],
     ) -> Result<()> {
-        for file in files {
+        ensure!(
+            !reference.is_empty(),
+            "The retained reference source inventory is empty."
+        );
+        for file in reference.iter().chain(candidate) {
             self.verify_file(
                 Path::new("source").join(&file.role).join(&file.name),
                 &file.sha256,

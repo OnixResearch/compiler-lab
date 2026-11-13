@@ -165,7 +165,7 @@ fn request_for(replay: &Path) -> Result<Request> {
         actual == request.binding_sha256,
         "The retained source closure differs from its binding"
     );
-    root.verify_sources(request.reference.iter().chain(&request.candidate))?;
+    root.verify_sources(&request.reference, &request.candidate)?;
     Ok(request)
 }
 

@@ -218,13 +218,7 @@ fn read_bundle(bundle: &Path) -> Result<Retained> {
         separate == serde_json::to_value(&retained.request)?,
         "The separate request record differs from the report request"
     );
-    root.verify_sources(
-        retained
-            .request
-            .reference
-            .iter()
-            .chain(&retained.request.candidate),
-    )?;
+    root.verify_sources(&retained.request.reference, &retained.request.candidate)?;
     retained
         .netlists
         .sort_unstable_by_key(|netlist| netlist.candidate);

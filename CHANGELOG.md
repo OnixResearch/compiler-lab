@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject empty retained RTL reference source inventories before replay or comparison, even when request bindings match.
+
 - Reject LLVM hardware counter intrinsics before native pair replay instead of comparing independent counter samples.
 
 - Reject LLVM `ptrtoint` before native pair replay instead of comparing process-specific pointer representations.
