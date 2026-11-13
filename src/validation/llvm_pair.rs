@@ -36,8 +36,9 @@ const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const SATURATING_SHIFT_INTRINSICS: [&str; 2] = ["llvm.sshl.sat", "llvm.ushl.sat"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
-const UNSUPPORTED_INTRINSICS: [&str; 15] = [
+const UNSUPPORTED_INTRINSICS: [&str; 16] = [
     "llvm.assume",
+    "llvm.experimental.widenable.condition",
     "llvm.readcyclecounter",
     "llvm.readsteadycounter",
     "llvm.read_register",
@@ -3830,6 +3831,72 @@ mod tests {
     }
 
     #[test]
+    fn widenable_conditions_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let plain =
+            format!("{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 0\n}}\n");
+        let intrinsic = "llvm.experimental.widenable.condition";
+        for (spelling, symbol) in [
+            ("plain", intrinsic),
+            ("quoted", r#""llvm.experimental.widenable.condition""#),
+            ("escaped", r#""llvm.experimental.\77idenable.condition""#),
+        ] {
+            let choice = format!(
+                "{preamble}declare i1 @{symbol}()\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %choice = call i1 @{symbol}()\n  %value = zext i1 %choice to i64\n  ret i64 %value\n}}\n"
+            );
+            for policy in ["exclude", "preserve-symbolic"] {
+                for side in ["source", "target"] {
+                    let name = format!("{spelling}-{policy}-{side}");
+                    let case_root = directory.path().join(&name);
+                    fs::create_dir(&case_root).unwrap();
+                    for role in ["source", "target"] {
+                        fs::write(
+                            case_root.join(format!("{role}.ll")),
+                            if role == side { &choice } else { &plain },
+                        )
+                        .unwrap();
+                    }
+                    let mut request = request();
+                    request.relation = "refinement".to_owned();
+                    request.direction = if side == "source" {
+                        "source-to-target"
+                    } else {
+                        "target-to-source"
+                    }
+                    .to_owned();
+                    request.poison_policy = policy.to_owned();
+                    request.permitted_externals = vec![intrinsic.to_owned()];
+                    let request_path = case_root.join("request.json");
+                    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                    let out = case_root.join("out");
+                    assert!(
+                        !run(Options {
+                            common: CommonOptions {
+                                out: out.clone(),
+                                toolchain: crate::PINNED_RUST.to_owned(),
+                                timeout_ms: 30_000,
+                                max_storage_mib: 64,
+                                min_free_mib: 0,
+                                check_lifecycle: false,
+                            },
+                            request: Some(request_path),
+                            replay: None,
+                        })
+                        .unwrap()
+                    );
+                    let report: Value =
+                        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                            .unwrap();
+                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn llvm_assume_refuses_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -5444,6 +5511,25 @@ mod tests {
                         .replacen(
                             "{\n",
                             "{\nllvm.sdiv.fix.sat:\n; @llvm.sdiv.fix.i64 @llvm.udiv.fix.sat.i64\n",
+                            1,
+                        )
+                ),
+                Vec::new(),
+            ),
+            (
+                "widenable-names-and-unused-declaration",
+                format!(
+                    "{preamble}define {}\ndeclare i1 @\"llvm.experimental.\\77idenable.condition\"()\n!0 = !{{!\"@llvm.experimental.widenable.condition\"}}\n",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace("%sum", "%\"value @llvm.experimental.widenable.condition\"")
+                        .replace("%a", "%llvm.experimental.widenable.condition")
+                        .replace("ret i64 %scaled", "ret i64 %scaled, !annotation !0")
+                        .replacen(
+                            "{\n",
+                            "{\n\"widenable.condition block\":\n; call i1 @llvm.experimental.widenable.condition()\n/* @llvm.experimental.widenable.condition */\n",
                             1,
                         )
                 ),

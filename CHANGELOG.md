@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject `llvm.experimental.widenable.condition` before native pair replay, without numeric failure claims for compiler-selected boolean results.
+
 - Reject non-intrinsic external references before LLVM pair replay, without numeric failure claims from different host process states.
 
 - Reject LLVM register access intrinsics before native pair replay, without numeric failure claims from separate process register states.

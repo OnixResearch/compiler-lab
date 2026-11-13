@@ -1274,6 +1274,19 @@ Native replay does not enforce the assumption over `all-u64-pairs`.
 Unused declarations, names, labels, and comments do not supply an intrinsic call.
 LLVM defines [undefined behavior if the assumption is false](https://llvm.org/docs/LangRef.html#llvm-assume-intrinsic).
 
+`llvm.experimental.widenable.condition` reports `unsupported` before driver creation.
+The rule applies to either module, both poison policies, and fresh or retained replay.
+`permitted_externals` cannot override this refusal.
+Calls with discarded results also remain outside this profile.
+
+[LLVM lets a pass select either boolean](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-experimental-widenable-condition-intrinsic) when both choices keep the program correct and well-defined.
+LLVM selects `true` by default.
+Native replay does not check that condition or model the boolean choice.
+A native numeric difference does not establish a relation refutation for this intrinsic.
+
+Names, labels, comments, metadata strings, and unused declarations do not supply a call.
+The rule preserves original module bytes, binding digests, and `all-u64-pairs`.
+
 `llvm.readcyclecounter` and `llvm.readsteadycounter` report `unsupported` before driver creation.
 This applies to both modules, both poison policies, and fresh or retained replay.
 `permitted_externals` cannot admit these intrinsics.
