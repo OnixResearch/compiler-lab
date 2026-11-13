@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM register access intrinsics before native pair replay, without numeric failure claims from separate process register states.
+
 - Check LLVM saturating shift counts before native pair replay. Preserve bounded scalar calls and reject counts outside the supported profile.
 
 - Reject LLVM `afn` flags before native pair replay, without numeric failure claims for approximate function results.

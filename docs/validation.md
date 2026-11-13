@@ -1277,6 +1277,18 @@ LLVM defines [cycle counters](https://llvm.org/docs/LangRef.html#llvm-readcyclec
 Native replay has no shared counter-state model for its separate processes.
 An unsupported target can return zero, but this native profile still refuses the intrinsic.
 
+`llvm.read_register.*`, `llvm.read_volatile_register.*`, and `llvm.write_register.*` report `unsupported` before driver creation.
+Native replay has no shared register-state model for its separate processes.
+The [LLVM register intrinsics](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-read-register-llvm-read-volatile-register-and-llvm-write-register-intrinsics) read or write the current value of a named machine register.
+A volatile register read can produce side effects and a different value on each call.
+Separate stack-pointer samples do not establish a relation refutation, even for identical module bytes.
+
+The rule applies to either module, both poison policies, and fresh or retained replay.
+`permitted_externals` cannot override the refusal.
+Calls with discarded results remain outside this profile.
+Unused declarations, names, labels, comments, and metadata strings do not supply a register call.
+The rule preserves original module bytes, binding digests, and `all-u64-pairs`.
+
 Native replay admits `llvm.abs`, `llvm.ctlz`, and `llvm.cttz` calls only with a constant false poison flag.
 The accepted literals are `i1 false` and `i1 0`.
 Any other flag reports `unsupported` before driver creation.

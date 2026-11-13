@@ -36,10 +36,13 @@ const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const SATURATING_SHIFT_INTRINSICS: [&str; 2] = ["llvm.sshl.sat", "llvm.ushl.sat"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
-const UNSUPPORTED_INTRINSICS: [&str; 12] = [
+const UNSUPPORTED_INTRINSICS: [&str; 15] = [
     "llvm.assume",
     "llvm.readcyclecounter",
     "llvm.readsteadycounter",
+    "llvm.read_register",
+    "llvm.read_volatile_register",
+    "llvm.write_register",
     "llvm.sdiv.fix",
     "llvm.udiv.fix",
     "llvm.smul.fix",
@@ -3665,6 +3668,97 @@ mod tests {
     }
 
     #[test]
+    fn register_intrinsics_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (index, (intrinsic, symbol, write)) in [
+            ("llvm.read_register.i64", "llvm.read_register.i64", false),
+            (
+                "llvm.read_register.i64",
+                r#""llvm.\72ead_register.i64""#,
+                false,
+            ),
+            (
+                "llvm.read_volatile_register.i64",
+                "llvm.read_volatile_register.i64",
+                false,
+            ),
+            (
+                "llvm.read_volatile_register.i64",
+                r#""llvm.\72ead_volatile_register.i64""#,
+                false,
+            ),
+            ("llvm.write_register.i64", "llvm.write_register.i64", true),
+            (
+                "llvm.write_register.i64",
+                r#""llvm.\77rite_register.i64""#,
+                true,
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let (result, parameters, body) = if write {
+                (
+                    "void",
+                    "metadata, i64",
+                    format!("call void @{symbol}(metadata !0, i64 %a)\n  ret i64 0"),
+                )
+            } else {
+                (
+                    "i64",
+                    "metadata",
+                    format!("%value = call i64 @{symbol}(metadata !0)\n  ret i64 %value"),
+                )
+            };
+            let registered = format!(
+                "{preamble}declare {result} @{symbol}({parameters})\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  {body}\n}}\n!0 = !{{!\"sp\"}}\n"
+            );
+            for policy in ["exclude", "preserve-symbolic"] {
+                for side in ["source", "target"] {
+                    let mut request = request();
+                    request.poison_policy = policy.to_owned();
+                    request.permitted_externals = vec![intrinsic.to_owned()];
+                    let name = format!("{index}-{policy}-{side}");
+                    let case_root = directory.path().join(&name);
+                    fs::create_dir(&case_root).unwrap();
+                    for role in ["source", "target"] {
+                        fs::write(
+                            case_root.join(format!("{role}.ll")),
+                            if role == side { &registered } else { &template },
+                        )
+                        .unwrap();
+                    }
+                    let request_path = case_root.join("request.json");
+                    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                    let out = case_root.join("out");
+                    assert!(
+                        !run(Options {
+                            common: CommonOptions {
+                                out: out.clone(),
+                                toolchain: crate::PINNED_RUST.to_owned(),
+                                timeout_ms: 30_000,
+                                max_storage_mib: 64,
+                                min_free_mib: 0,
+                                check_lifecycle: false,
+                            },
+                            request: Some(request_path),
+                            replay: None,
+                        })
+                        .unwrap()
+                    );
+                    let report: Value =
+                        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                            .unwrap();
+                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn llvm_assume_refuses_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
@@ -5282,6 +5376,26 @@ mod tests {
                         .replacen(
                             "{\n",
                             "{\nllvm.readsteadycounter:\n; @llvm.readcyclecounter @llvm.readsteadycounter\n",
+                            1,
+                        )
+                ),
+                Vec::new(),
+            ),
+            (
+                "register-names-and-unused-declarations",
+                format!(
+                    "{preamble}declare i64 @llvm.read_register.i64(metadata)\n\
+                     declare i64 @llvm.read_volatile_register.i64(metadata)\n\
+                     declare void @llvm.write_register.i64(metadata, i64)\n\ndefine {}",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace("%sum", "%\"value llvm.read_register\"")
+                        .replace("%a", "%llvm.read_register")
+                        .replacen(
+                            "{\n",
+                            "{\nllvm.write_register:\n; @llvm.read_register.i64\n/* @llvm.write_register.i64 */\n",
                             1,
                         )
                 ),
