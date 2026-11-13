@@ -33,7 +33,7 @@ const POISON_FLAGS: [&str; 9] = [
 const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
-const UNSUPPORTED_INTRINSICS: [&str; 11] = [
+const UNSUPPORTED_INTRINSICS: [&str; 12] = [
     "llvm.assume",
     "llvm.readcyclecounter",
     "llvm.readsteadycounter",
@@ -45,6 +45,7 @@ const UNSUPPORTED_INTRINSICS: [&str; 11] = [
     "llvm.llround",
     "llvm.lrint",
     "llvm.llrint",
+    "llvm.fmuladd",
 ];
 const VECTOR_INDEX_OPERATIONS: [&str; 2] = ["extractelement", "insertelement"];
 const UNSUPPORTED_CONVERSIONS: [&str; 3] = ["fptosi", "fptoui", "ptrtoint"];
@@ -754,6 +755,11 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
+    if features.floating_contraction {
+        reasons.push(format!(
+            "The {side} body uses the contract flag outside the native replay profile"
+        ));
+    }
     for (constraint, found) in VALUE_CONSTRAINTS
         .into_iter()
         .zip(features.value_constraints)
@@ -1286,6 +1292,7 @@ struct BodyFeatures<'a> {
     memory: [bool; MEMORY_TOKENS.len()],
     symbolic_values: [bool; SYMBOLIC_VALUES.len()],
     poison_flags: [bool; POISON_FLAGS.len()],
+    floating_contraction: bool,
     value_constraints: [bool; VALUE_CONSTRAINTS.len()],
     unbounded_shifts: [bool; SHIFT_OPERATIONS.len()],
     unsafe_divisors: [bool; DIVISION_OPERATIONS.len()],
@@ -1349,6 +1356,8 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                     features.symbolic_values[index] = true;
                 } else if let Some(index) = POISON_FLAGS.iter().position(|flag| *flag == word) {
                     features.poison_flags[index] = true;
+                } else if word == "contract" {
+                    features.floating_contraction = true;
                 } else if let Some(index) = SHIFT_OPERATIONS
                     .iter()
                     .position(|operation| *operation == word)
@@ -1402,6 +1411,13 @@ fn next_llvm_token<'a>(text: &'a str, position: &mut usize) -> Result<Option<Llv
                 while *position < bytes.len() && !matches!(bytes[*position], b'\r' | b'\n') {
                     *position += 1;
                 }
+            }
+            b'/' if bytes.get(*position + 1) == Some(&b'*') => {
+                let start = *position + 2;
+                let end = text[start..]
+                    .find("*/")
+                    .context("A block comment has no closing marker.")?;
+                *position = start + end + 2;
             }
             byte if byte.is_ascii_whitespace() => *position += 1,
             b'"' => {
@@ -2711,6 +2727,86 @@ mod tests {
                         fs::write(
                             case_root.join(format!("{role}.ll")),
                             if role == side { &constrained } else { &plain },
+                        )
+                        .unwrap();
+                    }
+                    let request_path = case_root.join("request.json");
+                    fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                    let out = case_root.join("out");
+                    assert!(
+                        !run(Options {
+                            common: CommonOptions {
+                                out: out.clone(),
+                                toolchain: crate::PINNED_RUST.to_owned(),
+                                timeout_ms: 30_000,
+                                max_storage_mib: 64,
+                                min_free_mib: 0,
+                                check_lifecycle: false,
+                            },
+                            request: Some(request_path),
+                            replay: None,
+                        })
+                        .unwrap()
+                    );
+                    let report: Value =
+                        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                            .unwrap();
+                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn floating_contraction_refuses_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (kind, callee) in [
+            ("fmuladd", "llvm.fmuladd.f64"),
+            ("escaped-fmuladd", r#""llvm.fmul\61dd.f64""#),
+            ("contract", ""),
+        ] {
+            let (selected, result) = if callee.is_empty() {
+                (
+                    format!(
+                        "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  %product = fmul contract double 0x3FF0000000000001, 0x3FEFFFFFFFFFFFFE\n  %value = fadd contract double %product, -1.0\n  %bits = bitcast double %value to i64\n  ret i64 %bits\n}}\n"
+                    ),
+                    "13362180094408261632",
+                )
+            } else {
+                (
+                    format!(
+                        "{preamble}declare double @{callee}(double, double, double)\n\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %value = call double @{callee}(double 0x3FF0000000000001, double 0x3FEFFFFFFFFFFFFE, double -1.0)\n  %bits = bitcast double %value to i64\n  ret i64 %bits\n}}\n"
+                    ),
+                    "0",
+                )
+            };
+            let plain = format!(
+                "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 {result}\n}}\n"
+            );
+            for policy in ["exclude", "preserve-symbolic"] {
+                for side in ["source", "target"] {
+                    let mut request = request();
+                    request.relation = "refinement".to_owned();
+                    request.direction = if side == "source" {
+                        "source-to-target"
+                    } else {
+                        "target-to-source"
+                    }
+                    .to_owned();
+                    request.poison_policy = policy.to_owned();
+                    if !callee.is_empty() {
+                        request.permitted_externals = vec!["llvm.fmuladd.f64".to_owned()];
+                    }
+                    let name = format!("{kind}-{policy}-{side}");
+                    let case_root = directory.path().join(&name);
+                    fs::create_dir(&case_root).unwrap();
+                    for role in ["source", "target"] {
+                        fs::write(
+                            case_root.join(format!("{role}.ll")),
+                            if role == side { &selected } else { &plain },
                         )
                         .unwrap();
                     }
@@ -4286,6 +4382,47 @@ mod tests {
                         .replace("%sum", "%\"value llvm.assume\"")
                         .replacen("{\n", "{\nllvm.assume:\n; @llvm.assume\n", 1)
                 ),
+                Vec::new(),
+            ),
+            (
+                "contraction-names-and-unused-declaration",
+                format!(
+                    "{preamble}declare double @\"llvm.fmul\\61dd.f64\"(double, double, double)\n\ndefine {}",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace("%sum", "%\"value contract llvm.fmuladd\"")
+                        .replace("%a", "%llvm.fmuladd")
+                        .replacen(
+                            "{\n",
+                            "{\ncontract:\n; contract @llvm.fmuladd.f64\n",
+                            1,
+                        )
+                ),
+                Vec::new(),
+            ),
+            (
+                "body-block-comment",
+                template.replacen(
+                    "{\n",
+                    "{\n/* contract @llvm.fmuladd.f64 nuw load define } \" */\n",
+                    1,
+                ),
+                Vec::new(),
+            ),
+            (
+                "module-block-comment",
+                format!(
+                    "/* define void @other() {{\n  ret void\n}}\ntarget triple = \"other\"\ncontract @llvm.fmuladd.f64 */\n{template}"
+                ),
+                Vec::new(),
+            ),
+            (
+                "header-block-comments",
+                template
+                    .replace("define i64", "define /* contract */ i64")
+                    .replace("i64 %a", "i64 /* @llvm.fmuladd.f64 */ %a"),
                 Vec::new(),
             ),
             (

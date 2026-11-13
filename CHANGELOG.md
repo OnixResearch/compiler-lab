@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reject LLVM `contract` flags and `llvm.fmuladd` calls before native pair replay, without numeric claims from optional fused operations.
+  Keep block comment text outside flag and call checks.
+
 - Reject retained RTL source roles that do not match their reference or candidate inventories before replay or comparison.
 
 - Reject LLVM integer rounding intrinsics before native pair replay, without numeric claims for out-of-range results.
