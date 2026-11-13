@@ -30,7 +30,7 @@ const VALUE_CONSTRAINTS: [&str; 2] = ["range", "nofpclass"];
 const POISON_FLAGS: [&str; 9] = [
     "nuw", "nsw", "exact", "disjoint", "nneg", "samesign", "nnan", "ninf", "fast",
 ];
-const UNSUPPORTED_FLOAT_FLAGS: [&str; 2] = ["contract", "nsz"];
+const UNSUPPORTED_FLOAT_FLAGS: [&str; 4] = ["contract", "nsz", "arcp", "reassoc"];
 const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
@@ -2848,18 +2848,39 @@ mod tests {
     }
 
     #[test]
-    fn zero_sign_relaxation_refuses_before_native_replay() {
+    fn unsupported_float_flags_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
         let preamble = template.split_once("define ").unwrap().0;
         let plain =
             format!("{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 0\n}}\n");
-        for (kind, declaration, instruction) in [
-            ("arithmetic", "", "%value = fadd nsz double -0.0, -0.0"),
+        let reciprocal = format!(
+            "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 4610184818551597738\n}}\n"
+        );
+        for (kind, declaration, instruction, other) in [
+            (
+                "arithmetic",
+                "",
+                "%value = fadd nsz double -0.0, -0.0",
+                &plain,
+            ),
             (
                 "intrinsic",
                 "declare double @llvm.minnum.f64(double, double)\n",
                 "%value = call nsz double @llvm.minnum.f64(double 0.0, double -0.0)",
+                &plain,
+            ),
+            (
+                "reassoc",
+                "",
+                "%first = fadd reassoc double 36028797018963968.0, -36028797018963968.0\n  %value = fadd reassoc double %first, 1.0",
+                &plain,
+            ),
+            (
+                "arcp",
+                "",
+                "%value = fdiv arcp double 5.0, 3.0",
+                &reciprocal,
             ),
         ] {
             let selected = format!(
@@ -2885,7 +2906,7 @@ mod tests {
                     for role in ["source", "target"] {
                         fs::write(
                             case_root.join(format!("{role}.ll")),
-                            if role == side { &selected } else { &plain },
+                            if role == side { &selected } else { other },
                         )
                         .unwrap();
                     }
@@ -4495,6 +4516,25 @@ mod tests {
                         )
                         .replace("%sum", "%\"value nsz\"")
                         .replacen("{\n", "{\nnsz:\n; nsz @nsz\n/* nsz */\n", 1)
+                ),
+                Vec::new(),
+            ),
+            (
+                "rewrite-flag-names-and-unused-declarations",
+                format!(
+                    "{preamble}declare double @arcp(double, double)\n\
+                     declare double @reassoc(double, double)\n\ndefine {}",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace("%a", "%arcp")
+                        .replace("%sum", "%\"value arcp reassoc\"")
+                        .replacen(
+                            "{\n",
+                            "{\nreassoc:\n; arcp reassoc\n/* arcp reassoc */\n",
+                            1,
+                        )
                 ),
                 Vec::new(),
             ),

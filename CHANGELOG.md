@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM `arcp` and `reassoc` flags before native pair replay, without numeric failure claims for allowed floating-point rewrites.
+
 - Reject LLVM `nsz` flags before native pair replay, without numeric failure claims for allowed zero signs.
 
 - Reject LLVM `contract` flags and `llvm.fmuladd` calls before native pair replay, without numeric claims from optional fused operations.

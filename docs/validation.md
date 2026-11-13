@@ -1142,7 +1142,7 @@ The `ninf` flag does the same for infinite operands or results.
 `fast` includes both flags.
 The lane does not establish finite input or result ranges, even for constant or guarded instructions.
 
-The native profile rejects the `contract` and `nsz` flags and `llvm.fmuladd.*` before driver creation.
+The native profile rejects the `contract`, `nsz`, `arcp`, and `reassoc` flags and `llvm.fmuladd.*` before driver creation.
 Both modules, both poison policies, and fresh or retained replay use this rule.
 `permitted_externals` cannot override the intrinsic refusal.
 The rule also applies to exact constants and discarded results.
@@ -1154,11 +1154,16 @@ This flag does not make negative zero poison.
 The lane does not model these choices.
 One native result does not establish a relation refutation.
 
+The [`arcp` flag](https://releases.llvm.org/21.1.0/docs/LangRef.html#fast-math-flags) lets LLVM replace division with reciprocal multiplication.
+The [`reassoc` flag](https://releases.llvm.org/21.1.0/docs/LangRef.html#fast-math-flags) lets LLVM change floating-point evaluation order.
+The lane does not model intermediate rounding for these rewrites.
+
 Names, labels, comments, metadata strings, and unused declarations do not supply a flag or intrinsic call.
 Declaration and body admission ignore block comment text.
 The rule preserves original module bytes and `all-u64-pairs`.
 Plain `llvm.fma` and unflagged floating-point operations keep their existing admission rules.
 Unflagged `llvm.minnum` and `llvm.maxnum` keep their ordered zero results.
+The rule does not change unflagged evaluation order or division results.
 
 Body-level `!range` metadata and `range(...)` call attributes report `unsupported` before driver creation.
 This applies to call results and arguments under both poison policies and in either module.
