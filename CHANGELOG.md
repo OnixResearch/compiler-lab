@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject LLVM `afn` flags before native pair replay, without numeric failure claims for approximate function results.
+
 - Reject unsupported attributes on referenced LLVM function declarations before native pair replay, without numeric failure claims from `noreturn` returns.
 
 - Reject unsupported LLVM entry attributes before native pair replay. Resolve referenced attribute groups without changing source bytes.

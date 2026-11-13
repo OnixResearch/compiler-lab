@@ -31,7 +31,7 @@ const VALUE_CONSTRAINTS: [&str; 2] = ["range", "nofpclass"];
 const POISON_FLAGS: [&str; 9] = [
     "nuw", "nsw", "exact", "disjoint", "nneg", "samesign", "nnan", "ninf", "fast",
 ];
-const UNSUPPORTED_FLOAT_FLAGS: [&str; 4] = ["contract", "nsz", "arcp", "reassoc"];
+const UNSUPPORTED_FLOAT_FLAGS: [&str; 5] = ["contract", "nsz", "arcp", "reassoc", "afn"];
 const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
@@ -3109,6 +3109,12 @@ mod tests {
                 "%value = fdiv arcp double 5.0, 3.0",
                 &reciprocal,
             ),
+            (
+                "afn",
+                "declare double @llvm.sqrt.f64(double)\n",
+                "%value = call afn double @llvm.sqrt.f64(double 2.0)",
+                &plain,
+            ),
         ] {
             let selected = format!(
                 "{preamble}{declaration}\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  {instruction}\n  %bits = bitcast double %value to i64\n  ret i64 %bits\n}}\n"
@@ -3125,7 +3131,8 @@ mod tests {
                     .to_owned();
                     request.poison_policy = policy.to_owned();
                     if !declaration.is_empty() {
-                        request.permitted_externals = vec!["llvm.minnum.f64".to_owned()];
+                        request.permitted_externals =
+                            vec!["llvm.minnum.f64".to_owned(), "llvm.sqrt.f64".to_owned()];
                     }
                     let name = format!("{kind}-{policy}-{side}");
                     let case_root = directory.path().join(&name);
@@ -4913,16 +4920,17 @@ mod tests {
                 "rewrite-flag-names-and-unused-declarations",
                 format!(
                     "{preamble}declare double @arcp(double, double)\n\
-                     declare double @reassoc(double, double)\n\ndefine {}",
+                     declare double @reassoc(double, double)\n\
+                     declare double @afn(double, double)\n\ndefine {}",
                     template
                         .split_once("define ")
                         .unwrap()
                         .1
                         .replace("%a", "%arcp")
-                        .replace("%sum", "%\"value arcp reassoc\"")
+                        .replace("%sum", "%\"value arcp reassoc afn\"")
                         .replacen(
                             "{\n",
-                            "{\nreassoc:\n; arcp reassoc\n/* arcp reassoc */\n",
+                            "{\nafn:\n; arcp reassoc afn\n/* arcp reassoc afn */\n",
                             1,
                         )
                 ),
