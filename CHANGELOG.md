@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject repeated RTL comparison bundle paths before duplicate search entries reach the Pareto frontier.
+
 - Reject LLVM `nnan`, `ninf`, and `fast` flags before native pair replay, without numeric poison samples.
 
 - Reject LLVM `fptosi` and `fptoui` before native pair replay, without numeric poison samples.

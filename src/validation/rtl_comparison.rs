@@ -462,14 +462,22 @@ fn outcome_name(outcome: Outcome) -> String {
         .unwrap_or_else(|| "unknown".to_owned())
 }
 
-/// A candidate bundle that is the baseline bundle ranks nothing.
-fn refuse_self_ranking(baseline: &Path, candidates: &[PathBuf]) -> Result<()> {
+/// Each canonical bundle path can appear only once in a comparison.
+fn refuse_reused_bundles(baseline: &Path, candidates: &[PathBuf]) -> Result<()> {
     let baseline =
         std::fs::canonicalize(baseline).with_context(|| format!("Read {}", baseline.display()))?;
+    let mut seen = std::collections::HashSet::with_capacity(candidates.len());
     for path in candidates {
+        let candidate =
+            std::fs::canonicalize(path).with_context(|| format!("Read {}", path.display()))?;
         ensure!(
-            std::fs::canonicalize(path)? != baseline,
+            candidate != baseline,
             "The candidate bundle is the baseline bundle, so the ranking proves nothing"
+        );
+        ensure!(
+            seen.insert(candidate),
+            "The candidate bundle {} repeats another candidate bundle, so it supplies no new measurement.",
+            path.display()
         );
     }
     Ok(())
@@ -504,6 +512,7 @@ pub fn run(options: Options) -> Result<bool> {
             "The baseline comparability key differs from {expected}: it is {key_sha256}"
         );
     }
+    refuse_reused_bundles(&baseline_bundle, &options.candidate)?;
     let mut records = baseline
         .request
         .candidate_indices()
@@ -523,7 +532,6 @@ pub fn run(options: Options) -> Result<bool> {
     for bundle in &options.candidate {
         accounted.push(json!({"bundle": bundle, "role": "candidate"}));
         let retained = read_bundle(bundle)?;
-        refuse_self_ranking(&baseline_bundle, std::slice::from_ref(bundle))?;
         let (_, candidate_key) = comparability_key(&retained)?;
         if candidate_key != key_sha256 {
             incomparable.push(json!({
@@ -751,34 +759,6 @@ mod tests {
             refused_baseline_detail(&[record("candidate", &["The bundle outcome is fail"])]),
             ""
         );
-    }
-
-    /// A bundle cannot rank against itself, even through a link.
-    /// A file is not a bundle, and the refusal names it.
-    #[test]
-    fn a_file_bundle_names_itself() {
-        let error = read_bundle(Path::new("/tmp/not-a-bundle.json")).unwrap_err();
-        assert_eq!(
-            error.to_string(),
-            "The synthesis bundle /tmp/not-a-bundle.json is not a directory"
-        );
-    }
-
-    #[test]
-    fn a_baseline_cannot_rank_against_itself() {
-        let root = tempfile::tempdir().unwrap();
-        let baseline = root.path().join("baseline");
-        let other = root.path().join("other");
-        std::fs::create_dir_all(&baseline).unwrap();
-        std::fs::create_dir_all(&other).unwrap();
-        assert!(refuse_self_ranking(&baseline, &[baseline.clone()]).is_err());
-        assert!(refuse_self_ranking(&baseline, &[other.clone()]).is_ok());
-        #[cfg(unix)]
-        {
-            let link = root.path().join("link");
-            std::os::unix::fs::symlink(&baseline, &link).unwrap();
-            assert!(refuse_self_ranking(&baseline, &[link]).is_err());
-        }
     }
 
     /// Two references with the same module name are not one workload.

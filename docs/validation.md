@@ -653,6 +653,11 @@ A key that differs from the baseline key makes the whole candidate bundle `incom
 The report names that reason and states no percentage.
 The comparison detail names the key mismatch when all candidate bundles are incomparable.
 
+Each canonical bundle path can appear only once in a comparison.
+A candidate path that resolves to another selected bundle causes exit `2` before any ranking report.
+This includes relative aliases and symbolic links.
+Distinct bundles remain eligible when their measurements or netlist digests match.
+
 `generic-cells` and `generic-wires` belong to the `synthesis-estimate` family.
 Both metrics declare `lower-is-better` and the `generic-synthesis` stage.
 The admission check tests each metric's stage separately.

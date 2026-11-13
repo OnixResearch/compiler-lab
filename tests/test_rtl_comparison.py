@@ -77,6 +77,55 @@ class RtlComparisonTests(unittest.TestCase):
             self.assertEqual(len(report["unsupported"]), 3)
             self.assertEqual(report["search_accounting"]["admitted"], 2)
 
+    def test_repeated_bundles_cannot_inflate_the_frontier(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            other = root / "other"
+            for bundle, fixture in (
+                (baseline, "candidate-barrel.v"),
+                (candidate, "candidate-direct.v"),
+                (other, "candidate-direct.v"),
+            ):
+                result = self.synthesize(bundle, fixture)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+            cases = [
+                ("same-path", [candidate, candidate]),
+                ("nonadjacent", [candidate, other, candidate]),
+                ("parent", [candidate, candidate / ".." / "candidate"]),
+                ("relative", [candidate, Path(os.path.relpath(candidate, ROOT))]),
+                ("baseline", [baseline]),
+            ]
+            if os.name == "posix":
+                alias = root / "candidate-alias"
+                alias.symlink_to(candidate, target_is_directory=True)
+                cases += [
+                    ("alias-last", [candidate, alias]),
+                    ("alias-first", [alias, candidate]),
+                ]
+                baseline_alias = root / "baseline-alias"
+                baseline_alias.symlink_to(baseline, target_is_directory=True)
+                cases.append(("baseline-alias", [baseline_alias]))
+            for name, candidates in cases:
+                with self.subTest(case=name):
+                    out = root / f"comparison-{name}"
+                    result = self.compare(out, baseline, candidates)
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertFalse((out / "report.json").exists())
+                    self.assertFalse((out / "comparison.json").exists())
+
+            out = root / "distinct-bundles"
+            result = self.compare(out, baseline, [candidate, other])
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = self.report(out)
+            self.assertEqual(report["frontier"], [1, 2])
+            self.assertEqual(report["dominated"], [0])
+            self.assertEqual(report["search_accounting"]["records"], 3)
+            self.assertEqual(report["search_accounting"]["admitted"], 3)
+            self.assertEqual(len(report["search_accounting"]["attempts"]), 2)
+
     def test_multi_file_closures_rank_each_implementation_once(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
