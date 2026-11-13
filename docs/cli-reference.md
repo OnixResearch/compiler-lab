@@ -160,6 +160,10 @@ See [storage controls](workflows.md#control-run-storage) for defaults, byte-coun
 `guided` also accepts `--build-cache`, `--max-cache-mib`, and `--max-reduction-evaluations`.
 `run` accepts `--semantic-budget COUNT`, which defaults to `0` and turns the semantic trace off.
 `guided` accepts `--budget COUNT` for witness search and `--retention compiler-region`, `semantic`, or `both`.
+
+`--retention semantic` needs a positive `--budget`.
+A zero budget with semantic-only retention causes exit `2` before output creation or compiler preparation.
+
 See [compiler coverage](coverage.md) for the cache and reduction limits.
 Process and storage limits do not create a security sandbox.
 

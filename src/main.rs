@@ -344,7 +344,7 @@ struct GuidedSemanticsOptions {
     /// Witness-search budget for each case. Zero turns the profile off.
     #[arg(long, default_value_t = 0, value_parser = clap::value_parser!(u32).range(0..=100_000))]
     budget: u32,
-    /// Select the corpus-retention criterion.
+    /// Select the corpus-retention criterion. Semantic retention needs a positive --budget.
     #[arg(long, value_enum, default_value_t = guided::Retention::CompilerRegion)]
     retention: guided::Retention,
 }

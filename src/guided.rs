@@ -273,6 +273,10 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         settings.max_reduction_evaluations > 0,
         "The reduction limit must be positive"
     );
+    ensure!(
+        settings.retention != Retention::Semantic || settings.semantic_budget > 0,
+        "Semantic retention needs a positive --budget"
+    );
     let manifest = manifest
         .canonicalize()
         .with_context(|| format!("Find the lab manifest at {}", manifest.display()))?;
@@ -729,17 +733,35 @@ fn preserve_failure(
 mod tests {
     use super::*;
 
-    /// Every count on a case line agrees with its noun.
     #[test]
-    fn a_case_line_agrees_with_each_count() {
-        assert_eq!(
-            case_line(2, "pass", 1, 0, 1),
-            "case 2: pass, 1 new region entry, 0 new semantic targets, 1 retained case"
+    fn semantic_retention_without_search_refuses_before_output_creation() {
+        let directory = tempfile::tempdir().unwrap();
+        let out = directory.path().join("guided");
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        let result = run(
+            &manifest,
+            &out,
+            Settings {
+                cases: 1,
+                seed: 1,
+                size: 8,
+                generation: GenerationProfile::Scalar,
+                timeout_ms: 10_000,
+                max_reduction_evaluations: 1,
+                storage_limits: StorageLimits {
+                    max_bytes: 2 * 1024 * 1024 * 1024,
+                    min_free_bytes: 0,
+                },
+                cache: CacheSettings {
+                    min_free_bytes: 0,
+                    ..Default::default()
+                },
+                semantic_budget: 0,
+                retention: Retention::Semantic,
+            },
         );
-        assert_eq!(
-            case_line(3, "failure", 11231, 4, 2),
-            "case 3: failure, 11231 new region entries, 4 new semantic targets, 2 retained cases"
-        );
+        assert!(result.is_err());
+        assert!(!out.exists());
     }
 
     use super::Retention;

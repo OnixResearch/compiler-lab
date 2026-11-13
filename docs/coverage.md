@@ -72,8 +72,15 @@ The controller uses one instrumented binary and preserves it with the run.
 Isolated workers return numeric LLVM counters through process pipes.
 The controller combines counts before it evaluates source regions.
 
+The default retention criterion is `compiler-region`.
+`--budget N` enables semantic witness search for `semantic` or `both` retention.
+Semantic-only retention needs a positive `--budget`.
+
+With semantic-only retention, a zero budget causes exit `2` before output creation or compiler preparation.
+With a zero budget, `both` can still retain compiler-region gains.
+
 The first successful case establishes the baseline.
-A later case enters `corpus/` only if it passes and reaches new compiler source region entries.
+Under the default criterion, a later case enters `corpus/` only if it passes and reaches new compiler source region entries.
 Higher hit counts do not count as new coverage.
 Failed cases never enter the corpus.
 
@@ -85,8 +92,8 @@ It does not accept arbitrary Rust or CLIF source.
 
 | Artifact | Purpose |
 | --- | --- |
-| `guided.json` | Schema 5 trial records, parentage, gains, acceptance results, costs, and storage state |
-| `corpus/` | Successful replay bundles that add source entries |
+| `guided.json` | Schema 6 trial records, parentage, gains, acceptance results, costs, and storage state. |
+| `corpus/` | Successful replay bundles that meet the selected retention criterion. |
 | `trials/` | Temporary trial work. A completed campaign leaves those trials in `corpus/` or `failures/` |
 | `failures/` | Failed cases and supported automatic reductions under `reduced/` |
 | `region-entries.json` | Union of accepted source entries |
