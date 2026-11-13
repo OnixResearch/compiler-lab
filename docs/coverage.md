@@ -79,10 +79,14 @@ Semantic-only retention needs a positive `--budget`.
 With semantic-only retention, a zero budget causes exit `2` before output creation or compiler preparation.
 With a zero budget, `both` can still retain compiler-region gains.
 
-The first successful case establishes the baseline.
+The first retained case establishes the baseline.
 Under the default criterion, a later case enters `corpus/` only if it passes and reaches new compiler source region entries.
 Higher hit counts do not count as new coverage.
 Failed cases never enter the corpus.
+
+`baseline_region_entries` and `baseline_semantic_targets` record its compiler-region and semantic-target coverage.
+Later cases can increase covered totals, but they do not replace either baseline.
+An empty corpus leaves both baseline counts at zero.
 
 One trial in each group of four uses a fresh generated case.
 When retained cases exist, other trials change them.
@@ -196,6 +200,7 @@ Application hashes use BLAKE3.
 LLVM name references retain MD5 because LLVM defines that format.
 
 Two real-build tests cover that cache.
+A guided regression checks baseline counts under all retention policies.
 They stay ignored by default, because each performs instrumented compilation.
 Run them with the LLVM tools of the selected toolchain:
 
@@ -204,8 +209,6 @@ TOOLS="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/host: //p')/
 LLVM_COV="$TOOLS/llvm-cov" LLVM_PROFDATA="$TOOLS/llvm-profdata" \
   cargo test --locked --bin compiler-lab -- --ignored
 ```
-
-The pair takes about five minutes.
 
 ## Read campaign costs
 

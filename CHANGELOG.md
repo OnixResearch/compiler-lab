@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record both guided baseline counts from the first retained case under every retention policy. Preserve those counts as later cases extend coverage.
+
 - Reject guided semantic-only retention with a zero witness-search budget before compiler preparation. Do not substitute compiler-region retention.
 
 - Reject LLVM stack-save and stack-restore intrinsics before native pair replay. Keep stack-state operations outside the memory-free profile.

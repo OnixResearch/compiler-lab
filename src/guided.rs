@@ -514,9 +514,6 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                                     search.unresolved.len()
                                 ));
                             }
-                            if record.new_semantic_targets > 0 && corpus.is_empty() {
-                                report.baseline_semantic_targets = record.new_semantic_targets;
-                            }
                             let retained = out.join("corpus").join(&name);
                             let keep = settings
                                 .retention
@@ -548,9 +545,6 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                                 record.retained = true;
                             }
                         } else if record.new_region_entries > 0 {
-                            if corpus.is_empty() {
-                                report.baseline_region_entries = record.new_region_entries;
-                            }
                             let retained = out.join("corpus").join(&name);
                             copy_bundle(&result_path, &retained)?;
                             lab::write_json(
@@ -599,6 +593,10 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             record.total_region_entries = coverage.count();
             record.total_semantic_targets = semantic_coverage.len();
             if record.retained {
+                if corpus.is_empty() {
+                    report.baseline_region_entries = record.new_region_entries;
+                    report.baseline_semantic_targets = record.new_semantic_targets;
+                }
                 corpus.push(CorpusCase { index, case });
             }
             let status = if report.storage_limited {
@@ -762,6 +760,73 @@ mod tests {
         );
         assert!(result.is_err());
         assert!(!out.exists());
+    }
+
+    #[test]
+    #[ignore = "Needs cargo-llvm-cov, LLVM coverage tools, and a real instrumented build"]
+    fn retention_policies_preserve_first_retained_baselines() {
+        let directory = tempfile::tempdir().unwrap();
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        for (name, retention, semantic_budget) in [
+            ("regions", Retention::CompilerRegion, 0),
+            ("both-zero", Retention::Both, 0),
+            ("semantic", Retention::Semantic, 1),
+            ("both", Retention::Both, 1),
+        ] {
+            let out = directory.path().join(name);
+            assert!(
+                run(
+                    &manifest,
+                    &out,
+                    Settings {
+                        cases: 2,
+                        seed: 1,
+                        size: 8,
+                        generation: GenerationProfile::Scalar,
+                        timeout_ms: 10_000,
+                        max_reduction_evaluations: 1,
+                        storage_limits: StorageLimits {
+                            max_bytes: 2 * 1024 * 1024 * 1024,
+                            min_free_bytes: 0,
+                        },
+                        cache: CacheSettings {
+                            directory: Some(directory.path().join("cache")),
+                            min_free_bytes: 0,
+                            ..Default::default()
+                        },
+                        semantic_budget,
+                        retention,
+                    },
+                )
+                .unwrap(),
+                "{name}"
+            );
+            let report: serde_json::Value =
+                serde_json::from_slice(&fs::read(out.join("guided.json")).unwrap()).unwrap();
+            let first = &report["results"][0];
+            assert_eq!(first["retained"], true, "{name}");
+            assert!(first["new_region_entries"].as_u64().unwrap() > 0, "{name}");
+            assert_eq!(
+                report["baseline_region_entries"], first["new_region_entries"],
+                "{name}"
+            );
+            assert_eq!(
+                report["baseline_semantic_targets"], first["new_semantic_targets"],
+                "{name}"
+            );
+            assert!(
+                report["covered_region_entries"].as_u64().unwrap()
+                    > report["baseline_region_entries"].as_u64().unwrap(),
+                "{name}"
+            );
+            if semantic_budget > 0 {
+                assert!(
+                    report["covered_semantic_targets"].as_u64().unwrap()
+                        > report["baseline_semantic_targets"].as_u64().unwrap(),
+                    "{name}"
+                );
+            }
+        }
     }
 
     use super::Retention;
