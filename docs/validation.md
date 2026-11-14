@@ -530,6 +530,12 @@ Quoted escapes stay inside their string token.
 Comments can separate the module keyword, name, and port or parameter list.
 These checks do not preprocess source or replace either compiler's syntax checks.
 
+The declaration and body readers compare logical module names.
+A backslash escape prefix does not change a simple module name.
+Thus, `signed_scale` and `\signed_scale` select the same top.
+The request keeps its supplied spelling, and retained source bytes do not change.
+Replay applies the same name check.
+
 Both simulation lanes connect the fixed `x`, `y`, and `out` ports by name.
 The selected top can declare these ports in any order.
 The interface check still enforces each port's name, direction, and 64-bit width.

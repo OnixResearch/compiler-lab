@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Match bare and escaped RTL module names by logical identity. Preserve request spelling, source bytes, and exact identifier boundaries.
+
 - Count all literal packed RTL port dimensions with checked multiplication. Reject unpacked port arrays before source or netlist execution.
 
 - Check LLVM canonicalization operands before native pair replay. Preserve non-NaN constants and reject unsafe NaN sign comparisons.

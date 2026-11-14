@@ -382,15 +382,16 @@ fn source_token<'a>(text: &'a str, position: &mut usize) -> Option<(usize, &'a s
     Some((start, &text[start..*position]))
 }
 
-/// The byte bounds of a module keyword and its exact name.
+/// The byte bounds of a module keyword and its exact logical name.
 fn module_declaration(text: &str, module: &str) -> Option<(usize, usize)> {
+    let module = module.strip_prefix('\\').unwrap_or(module);
     let mut position = 0;
     while let Some((start, token)) = source_token(text, &mut position) {
         if token != "module" {
             continue;
         }
         let (_, name) = source_token(text, &mut position)?;
-        if name != module {
+        if name.strip_prefix('\\').unwrap_or(name) != module {
             continue;
         }
         let after = &text[position..];
@@ -1495,12 +1496,20 @@ mod tests {
                 .replace('\n', " "),
             good.replace("signed_scale(", r#"signed_scale#(parameter LABEL = "//")("#)
                 .replace('\n', " "),
+            good.replace("module signed_scale(", r"module \signed_scale ("),
+            good.replace("module signed_scale(", "module \\signed_scale\t("),
+            good.replace(
+                "module signed_scale(",
+                r"module \signed_scale /* boundary */(",
+            ),
         ] {
-            assert!(declares_module(&source, "signed_scale"), "{source:?}");
-            assert!(
-                interface_reasons(&source, "signed_scale").is_empty(),
-                "{source:?}"
-            );
+            for module in ["signed_scale", r"\signed_scale"] {
+                assert!(declares_module(&source, module), "{module}: {source:?}");
+                assert!(
+                    interface_reasons(&source, module).is_empty(),
+                    "{module}: {source:?}"
+                );
+            }
         }
         for source in [
             "// module signed_scale(input [63:0] x); endmodule\n",
@@ -1510,8 +1519,13 @@ mod tests {
             r#""module signed_scale"#,
             r#"module helper#(parameter LABEL = "module signed_scale")(); endmodule"#,
             r"module helper#(parameter \module signed_scale = 0)(); endmodule",
+            r"module \signed_scale_helper (input [63:0] x); endmodule",
+            r"module \signed_scalex (input [63:0] x); endmodule",
+            r"\module signed_scale(input [63:0] x); endmodule",
         ] {
-            assert!(!declares_module(source, "signed_scale"), "{source:?}");
+            for module in ["signed_scale", r"\signed_scale"] {
+                assert!(!declares_module(source, module), "{module}: {source:?}");
+            }
         }
     }
 

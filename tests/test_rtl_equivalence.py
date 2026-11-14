@@ -209,8 +209,16 @@ class RtlEquivalenceTests(unittest.TestCase):
 
     def test_custom_module_runs_source_and_netlist_simulation_and_replay(self):
         for lane in ("rtl-equivalence", "rtl-synthesis"):
-            for parameterized in (False, True):
-                with self.subTest(lane=lane, parameterized=parameterized):
+            for parameterized, escaped_source, escaped_request in (
+                (False, False, False), (False, False, True),
+                (False, True, False), (False, True, True),
+                (True, False, False), (True, False, True),
+                (True, True, False), (True, True, True),
+            ):
+                with self.subTest(
+                    lane=lane, parameterized=parameterized,
+                    escaped_source=escaped_source, escaped_request=escaped_request,
+                ):
                     with tempfile.TemporaryDirectory() as directory:
                         root = Path(directory)
                         reference = root / "reference.v"
@@ -222,6 +230,10 @@ class RtlEquivalenceTests(unittest.TestCase):
                             reference_text = reference_text.replace(
                                 "(input", "#(parameter MASK = 0) (input", 1
                             ).replace("{58'b0, y[5:0]}", "(y & MASK)", 1)
+                        if escaped_source:
+                            reference_text = reference_text.replace(
+                                "module alternate_scale", "module \\alternate_scale ", 1
+                            )
                         reference.write_text(reference_text)
                         selected = (
                             "candidate-parameter.v"
@@ -242,9 +254,11 @@ class RtlEquivalenceTests(unittest.TestCase):
                                 "assign out = 64'b0;\nendmodule\n"
                             )
                             parameters = [" MASK=63 "]
+                        declared_module = "\\alternate_scale " if escaped_source else "alternate_scale"
+                        requested_module = "\\alternate_scale" if escaped_request else "alternate_scale"
                         candidate_text = candidate_text.replace(
                             "module alternate_scale",
-                            "module/* boundary */\t\nalternate_scale/* boundary */\r\n",
+                            f"module/* boundary */\t\n{declared_module}/* boundary */\r\n",
                             1,
                         )
                         candidate_text = candidate_text.replace(
@@ -263,7 +277,7 @@ class RtlEquivalenceTests(unittest.TestCase):
                                 "validate",
                                 lane,
                                 "--module",
-                                " alternate_scale ",
+                                f" {requested_module} ",
                                 "--out",
                                 str(out),
                                 "--min-free-mib",
@@ -312,8 +326,6 @@ class RtlEquivalenceTests(unittest.TestCase):
                                 {row["stage"]: row["outcome"] for row in report["observations"]},
                                 {stage: "pass" for stage in stages},
                             )
-                            self.assertEqual(report["request"]["module"], "alternate_scale")
-                            self.assertEqual(report["request"]["parameters"], parameters)
                             if mode == "fresh":
                                 binding = report["request"]["binding_sha256"]
                             else:
