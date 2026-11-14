@@ -1270,6 +1270,11 @@ NaN, infinite, variable, and vector operands report `unsupported` before driver 
 The [LLVM FMA rule](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-fma-intrinsic) specifies one rounding step.
 An invalid operation with infinite operands can produce NaN, even without a NaN input.
 
+Native replay admits unflagged [`llvm.sqrt.*`](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-sqrt-intrinsic) only with one nonnegative constant scalar operand of type `float` or `double`.
+Positive infinity and both signed zeros remain eligible.
+NaN, negative, variable, and vector operands report `unsupported` before driver creation.
+The same rule applies to the base name `llvm.sqrt`.
+
 LLVM can select [different NaN signs and payloads](https://releases.llvm.org/21.1.0/docs/LangRef.html#behavior-of-floating-point-nan-values) for one floating-point result.
 One native bit-pattern difference does not refute a refinement with those choices.
 Both modules, both poison policies, and fresh or retained replay use these operand checks.

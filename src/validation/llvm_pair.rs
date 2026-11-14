@@ -848,6 +848,11 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             "The {side} llvm.fma operands are outside the finite-constant scalar native replay profile"
         ));
     }
+    if features.unsafe_sqrt {
+        reasons.push(format!(
+            "The {side} llvm.sqrt operand is outside the nonnegative-constant scalar native replay profile"
+        ));
+    }
     for (operation, found) in FLOAT_BINARY_OPERATIONS
         .into_iter()
         .zip(features.unsafe_float_binary)
@@ -1739,6 +1744,7 @@ struct BodyFeatures<'a> {
     unsafe_intrinsics: [bool; POISON_INTRINSICS.len()],
     unsafe_float_min_max: [bool; FLOAT_MIN_MAX_INTRINSICS.len()],
     unsafe_fma: bool,
+    unsafe_sqrt: bool,
     unsafe_float_binary: [bool; FLOAT_BINARY_OPERATIONS.len()],
     unbounded_vector_indices: [bool; VECTOR_INDEX_OPERATIONS.len()],
     unsupported_conversions: [bool; UNSUPPORTED_CONVERSIONS.len()],
@@ -1802,6 +1808,19 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                                     && (float == "double" || (value as f32).is_finite())
                             },
                         )?;
+                }
+                if name
+                    .strip_prefix("llvm.sqrt")
+                    .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('.'))
+                {
+                    features.unsafe_sqrt = features.unsafe_sqrt
+                        || !intrinsic_has_float_constants(body, position, b")", |float, value| {
+                            if float == "float" {
+                                (value as f32) >= 0.0
+                            } else {
+                                value >= 0.0
+                            }
+                        })?;
                 }
                 if !features.externals.contains(&name) {
                     features.externals.push(name);
@@ -3672,6 +3691,173 @@ mod tests {
                         assert!(report.get("replay").is_none(), "{name}: {report}");
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn floating_sqrt_unsafe_operands_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (float, width, symbol, nan, input, returned, preferred) in [
+            (
+                "double",
+                "64",
+                "llvm.sqrt.f64",
+                "0x7FF800000000002A",
+                "%input = bitcast i64 %a to double",
+                "%bits = bitcast double %value to i64\n  ret i64 %bits",
+                0x7FF8000000000000u64,
+            ),
+            (
+                "float",
+                "32",
+                "llvm.sqrt.f32",
+                "0x7FF8000540000000",
+                "%low = trunc i64 %a to i32\n  %input = bitcast i32 %low to float",
+                "%bits = bitcast float %value to i32\n  %wide = zext i32 %bits to i64\n  ret i64 %wide",
+                0x7FC00000u64,
+            ),
+            (
+                "double",
+                "64",
+                "llvm.sqrt",
+                "0x7FF800000000002A",
+                "%input = bitcast i64 %a to double",
+                "%bits = bitcast double %value to i64\n  ret i64 %bits",
+                0x7FF8000000000000u64,
+            ),
+        ] {
+            let plain = format!(
+                "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 {preferred}\n}}\n"
+            );
+            for (kind, operand) in [("nan", nan), ("negative", "-1.0"), ("variable", "%input")] {
+                let selected = format!(
+                    "{preamble}declare {float} @{symbol}({float})\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  {input}\n  %value = call {float} @{symbol}({float} {operand})\n  {returned}\n}}\n"
+                );
+                for policy in ["exclude", "preserve-symbolic"] {
+                    for side in ["source", "target"] {
+                        let mut request = request();
+                        request.relation = "refinement".to_owned();
+                        request.direction = if side == "source" {
+                            "source-to-target"
+                        } else {
+                            "target-to-source"
+                        }
+                        .to_owned();
+                        request.poison_policy = policy.to_owned();
+                        request.permitted_externals = vec![symbol.to_owned()];
+                        let name = format!("{symbol}-{width}-{kind}-{policy}-{side}");
+                        let case_root = directory.path().join(&name);
+                        fs::create_dir(&case_root).unwrap();
+                        for role in ["source", "target"] {
+                            fs::write(
+                                case_root.join(format!("{role}.ll")),
+                                if role == side { &selected } else { &plain },
+                            )
+                            .unwrap();
+                        }
+                        let request_path = case_root.join("request.json");
+                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                        let out = case_root.join("out");
+                        assert!(
+                            !run(Options {
+                                common: CommonOptions {
+                                    out: out.clone(),
+                                    toolchain: crate::PINNED_RUST.to_owned(),
+                                    timeout_ms: 30_000,
+                                    max_storage_mib: 64,
+                                    min_free_mib: 0,
+                                    check_lifecycle: false,
+                                },
+                                request: Some(request_path),
+                                replay: None,
+                            })
+                            .unwrap()
+                        );
+                        let report: Value =
+                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                .unwrap();
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn floating_sqrt_preserves_signed_zero_and_infinity() {
+        if tools::locate(None, "clang").is_err() {
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (float, width, returned, zero, infinity) in [
+            (
+                "double",
+                "64",
+                "%bits = bitcast double %value to i64\n  ret i64 %bits",
+                0x8000000000000000u64,
+                0x7FF0000000000000u64,
+            ),
+            (
+                "float",
+                "32",
+                "%bits = bitcast float %value to i32\n  %wide = zext i32 %bits to i64\n  ret i64 %wide",
+                0x80000000u64,
+                0x7F800000u64,
+            ),
+        ] {
+            for (kind, operand, expected) in [
+                ("negative-zero", "-0.0", zero),
+                ("infinity", "0x7FF0000000000000", infinity),
+            ] {
+                let name = format!("{width}-{kind}");
+                let case_root = directory.path().join(&name);
+                fs::create_dir(&case_root).unwrap();
+                fs::write(
+                    case_root.join("source.ll"),
+                    format!(
+                        "{preamble}declare {float} @llvm.sqrt.f{width}({float})\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %value = call {float} @llvm.sqrt.f{width}({float} {operand})\n  {returned}\n}}\n"
+                    ),
+                )
+                .unwrap();
+                fs::write(
+                    case_root.join("target.ll"),
+                    format!(
+                        "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 {expected}\n}}\n"
+                    ),
+                )
+                .unwrap();
+                let mut request = request();
+                request.permitted_externals = vec![format!("llvm.sqrt.f{width}")];
+                let request_path = case_root.join("request.json");
+                fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                let out = case_root.join("out");
+                run(Options {
+                    common: CommonOptions {
+                        out: out.clone(),
+                        toolchain: crate::PINNED_RUST.to_owned(),
+                        timeout_ms: 30_000,
+                        max_storage_mib: 64,
+                        min_free_mib: 0,
+                        check_lifecycle: false,
+                    },
+                    request: Some(request_path),
+                    replay: None,
+                })
+                .unwrap();
+                let report: Value =
+                    serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+                assert_eq!(report["replay"]["outcome"], "agreement", "{name}: {report}");
+                assert_eq!(
+                    report["replay"]["samples"][0]["source"],
+                    expected.to_string(),
+                    "{name}: {report}"
+                );
             }
         }
     }
