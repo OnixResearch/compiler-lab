@@ -183,7 +183,9 @@ class RtlEquivalenceTests(unittest.TestCase):
                             )
                             parameters = [" MASK=63 "]
                         candidate_text = candidate_text.replace(
-                            "module alternate_scale", "module\t\nalternate_scale\r\n", 1
+                            "module alternate_scale",
+                            "module/* boundary */\t\nalternate_scale/* boundary */\r\n",
+                            1,
                         )
                         candidate.write_text(candidate_text)
                         retained = root / "retained"

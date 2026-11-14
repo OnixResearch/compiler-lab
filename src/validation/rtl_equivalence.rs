@@ -322,29 +322,89 @@ pub(super) fn parameter_problems(parameters: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// The byte bounds of a module keyword and its exact name.
-fn module_declaration(text: &str, module: &str) -> Option<(usize, usize)> {
-    text.match_indices("module").find_map(|(start, keyword)| {
-        if start > 0 {
-            let before = text.as_bytes()[start - 1];
-            if before.is_ascii_alphanumeric() || matches!(before, b'_' | b'$' | b'\\') {
+/// One source token, with comments absent and quoted text intact.
+fn source_token<'a>(text: &'a str, position: &mut usize) -> Option<(usize, &'a str)> {
+    let bytes = text.as_bytes();
+    while let Some(&byte) = bytes.get(*position) {
+        if byte.is_ascii_whitespace() {
+            *position += 1;
+        } else if bytes[*position..].starts_with(b"//") {
+            *position += 2;
+            while bytes
+                .get(*position)
+                .is_some_and(|byte| !matches!(*byte, b'\r' | b'\n'))
+            {
+                *position += 1;
+            }
+        } else if bytes[*position..].starts_with(b"/*") {
+            let Some(end) = text[*position + 2..].find("*/") else {
+                *position = text.len();
                 return None;
+            };
+            *position += end + 4;
+        } else {
+            break;
+        }
+    }
+    let start = *position;
+    match *bytes.get(start)? {
+        b'"' => {
+            *position += 1;
+            while let Some(&byte) = bytes.get(*position) {
+                *position += 1;
+                if byte == b'\\' {
+                    *position += usize::from(*position < bytes.len());
+                } else if byte == b'"' {
+                    break;
+                }
             }
         }
-        let tail = &text[start + keyword.len()..];
-        let name = tail.trim_start_matches(|character: char| character.is_ascii_whitespace());
-        if name.len() == tail.len() {
-            return None;
+        b'\\' => {
+            *position += 1;
+            while bytes
+                .get(*position)
+                .is_some_and(|byte| !byte.is_ascii_whitespace())
+            {
+                *position += 1;
+            }
         }
-        let after = name.strip_prefix(module)?;
+        byte if byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$') => {
+            *position += 1;
+            while bytes
+                .get(*position)
+                .is_some_and(|byte| byte.is_ascii_alphanumeric() || matches!(*byte, b'_' | b'$'))
+            {
+                *position += 1;
+            }
+        }
+        _ => *position += text[*position..].chars().next()?.len_utf8(),
+    }
+    Some((start, &text[start..*position]))
+}
+
+/// The byte bounds of a module keyword and its exact name.
+fn module_declaration(text: &str, module: &str) -> Option<(usize, usize)> {
+    let mut position = 0;
+    while let Some((start, token)) = source_token(text, &mut position) {
+        if token != "module" {
+            continue;
+        }
+        let (_, name) = source_token(text, &mut position)?;
+        if name != module {
+            continue;
+        }
+        let after = &text[position..];
         if let Some(&byte) = after.as_bytes().first()
             && !byte.is_ascii_whitespace()
             && !matches!(byte, b'(' | b'#')
+            && !after.starts_with("/*")
+            && !after.starts_with("//")
         {
-            return None;
+            continue;
         }
-        Some((start, text.len() - after.len()))
-    })
+        return Some((start, position));
+    }
+    None
 }
 
 /// One closure file declares the top module once.
@@ -495,15 +555,10 @@ fn range_widths_preserve_representable_boundary_values() {
 /// The top module body alone, so a neighbouring module cannot answer for it.
 fn top_body<'a>(text: &'a str, module: &str) -> Option<&'a str> {
     let (start, mut search) = module_declaration(text, module)?;
-    while let Some(found) = text[search..].find("endmodule") {
-        let at = search + found;
-        let line_start = text[..at].rfind('\n').map_or(0, |index| index + 1);
-        let prefix = &text[line_start..at];
-        if prefix.contains("//") || prefix.contains("/*") {
-            search = at + "endmodule".len();
-            continue;
+    while let Some((at, token)) = source_token(text, &mut search) {
+        if token == "endmodule" {
+            return Some(&text[start..at]);
         }
-        return Some(&text[start..at]);
     }
     None
 }
@@ -1245,6 +1300,72 @@ mod tests {
             "helpermodule signed_scale(input [63:0] x);\nendmodule\n",
             "module signed_scale$helper(input [63:0] x);\nendmodule\n",
             "module signed_scale\u{a0}(input [63:0] x);\nendmodule\n",
+        ] {
+            assert!(!declares_module(source, "signed_scale"), "{source:?}");
+        }
+    }
+
+    /// Comments, strings, and identifier substrings do not mark module bounds.
+    #[test]
+    fn module_bounds_ignore_non_keyword_text() {
+        let good =
+            "module signed_scale(input [63:0] x, input [63:0] y, output [63:0] out);\nendmodule\n";
+        for source in [
+            good.replace(
+                "signed_scale(",
+                "signed_scale#(parameter endmodule_count = 0)(",
+            ),
+            good.replace(
+                "signed_scale(",
+                "signed_scale#(parameter count_endmodule = 0)(",
+            ),
+            good.replace(
+                "signed_scale(",
+                r#"signed_scale#(parameter LABEL = "endmodule")("#,
+            ),
+            good.replace(
+                "signed_scale(",
+                r#"signed_scale#(parameter LABEL = "quote\"endmodule")("#,
+            ),
+            good.replace(
+                "signed_scale(",
+                r#"signed_scale#(parameter LABEL = "slash\\endmodule")("#,
+            ),
+            good.replace(
+                "signed_scale(",
+                r"signed_scale#(parameter \endmodule_parameter = 0)(",
+            ),
+            good.replace(
+                "module signed_scale(",
+                "module/* boundary */signed_scale/* boundary */(",
+            ),
+            good.replace(
+                "signed_scale(",
+                "signed_scale#(/*\nendmodule\n*/parameter MASK = 63)(",
+            ),
+            format!("// module signed_scale(input [7:0] x); endmodule\n{good}"),
+            format!("/* module signed_scale(input [7:0] x); endmodule */\n{good}"),
+            format!("/* banner */ {}", good.replace('\n', " ")),
+            format!("/* \u{3bb} endmodule */\n{good}"),
+            good.replace("signed_scale(", r#"signed_scale#(parameter LABEL = "/*")("#)
+                .replace('\n', " "),
+            good.replace("signed_scale(", r#"signed_scale#(parameter LABEL = "//")("#)
+                .replace('\n', " "),
+        ] {
+            assert!(declares_module(&source, "signed_scale"), "{source:?}");
+            assert!(
+                interface_reasons(&source, "signed_scale").is_empty(),
+                "{source:?}"
+            );
+        }
+        for source in [
+            "// module signed_scale(input [63:0] x); endmodule\n",
+            "/* module signed_scale(input [63:0] x); endmodule */",
+            "/* module signed_scale(input [63:0] x); endmodule",
+            r#""module signed_scale(input [63:0] x); endmodule""#,
+            r#""module signed_scale"#,
+            r#"module helper#(parameter LABEL = "module signed_scale")(); endmodule"#,
+            r"module helper#(parameter \module signed_scale = 0)(); endmodule",
         ] {
             assert!(!declares_module(source, "signed_scale"), "{source:?}");
         }

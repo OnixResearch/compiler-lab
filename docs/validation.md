@@ -524,6 +524,12 @@ Tabs, line breaks, and CRLF headers retain their exact source bytes.
 The keyword and module name still need complete identifier boundaries.
 A form feed or bare carriage return can pass these source checks, but Yosys can reject its syntax.
 
+The module-boundary reader skips line and block comments.
+`module` and `endmodule` match complete source tokens, not substrings inside identifiers, strings, or escaped identifiers.
+Quoted escapes stay inside their string token.
+Comments can separate the module keyword, name, and port or parameter list.
+These checks do not preprocess source or replace either compiler's syntax checks.
+
 Both simulation lanes connect the fixed `x`, `y`, and `out` ports by name.
 The selected top can declare these ports in any order.
 The interface check still enforces each port's name, direction, and 64-bit width.

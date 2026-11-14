@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use complete source tokens for RTL module boundaries. Ignore comment, string, and identifier lookalikes without changing retained source bytes.
+
 - Accept tabs and line breaks in RTL module headers through one shared reader. Preserve exact keyword and name boundaries, source bytes, and compiler refusals.
 
 - Accept compact parameter headers in both RTL admission lanes. Treat `#` as a module-name boundary without accepting longer identifiers.
