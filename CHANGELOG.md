@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bind RTL comparison keys to declared input domains and port layouts. Reject missing or blank declarations before ranking. Comparison key digests change.
+
 - Apply scalar operand checks to LLVM `rint` and `nearbyint` calls before native pair replay. Preserve nearest-even results for non-NaN constants.
 
 - Check LLVM rounding-intrinsic operands before native pair replay. Preserve constant non-NaN scalar results and reject NaN, variable, or vector operands.

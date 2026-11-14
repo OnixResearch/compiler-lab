@@ -812,6 +812,7 @@ class RtlComparisonTests(unittest.TestCase):
                 (field, fault)
                 for field in (
                     "id", "cell_model", "constraints", "implementation_seed",
+                    "domain", "ports",
                 )
                 for fault in ("missing", "null", "empty", "whitespace", "non-string")
             ]
@@ -935,30 +936,48 @@ class RtlComparisonTests(unittest.TestCase):
                             self.assertFalse((out / "report.json").exists())
                             self.assertFalse((out / "comparison.json").exists())
 
-    def test_a_changed_cell_model_prevents_the_comparison(self):
+    def test_changed_contract_declarations_prevent_comparison(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             baseline = root / "baseline"
-            self.assertEqual(
-                self.synthesize(baseline, "candidate-direct.v").returncode, 0
-            )
-            changed = root / "changed"
-            shutil.copytree(baseline, changed)
-            for name in ("contract.json", "report.json"):
-                document = json.loads((changed / name).read_text())
-                target = document if name == "contract.json" else document["contract"]
-                target["cell_model"] = "A characterized library"
-                (changed / name).write_text(json.dumps(document))
-            out = root / "run"
-            result = self.compare(out, baseline, [changed])
-            # An incomparable candidate never enters the comparison, so the run
-            # stays unverified and exits nonzero.
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("unverified", result.stdout.lower())
-            report = self.report(out)
-            self.assertEqual(report["outcome"], "unverified")
-            self.assertEqual(len(report["incomparable"]), 1)
-            self.assertEqual({row["record"] for row in report["ranked"]}, {0})
+            candidate = root / "candidate"
+            for bundle, fixture in (
+                (baseline, "candidate-barrel.v"),
+                (candidate, "candidate-direct.v"),
+            ):
+                self.assertEqual(self.synthesize(bundle, fixture).returncode, 0)
+            for field, value in (
+                ("cell_model", "A characterized library"),
+                ("domain", "Only x = 0 input valuations."),
+                ("ports", "32-bit x, 64-bit y, 64-bit out"),
+            ):
+                for role in ("baseline", "candidate"):
+                    with self.subTest(field=field, role=role):
+                        changed = root / f"changed-{field}-{role}"
+                        shutil.copytree(
+                            baseline if role == "baseline" else candidate, changed
+                        )
+                        for name in ("contract.json", "report.json"):
+                            document = json.loads((changed / name).read_text())
+                            contract = (
+                                document if name == "contract.json"
+                                else document["contract"]
+                            )
+                            contract[field] = value
+                            (changed / name).write_text(json.dumps(document))
+                        out = root / f"run-{field}-{role}"
+                        result = self.compare(
+                            out,
+                            changed if role == "baseline" else baseline,
+                            [changed if role == "candidate" else candidate],
+                        )
+                        self.assertEqual(result.returncode, 1, result.stderr)
+                        report = self.report(out)
+                        self.assertEqual(report["outcome"], "unverified")
+                        self.assertEqual(len(report["incomparable"]), 1)
+                        self.assertEqual(
+                            {row["record"] for row in report["ranked"]}, {0}
+                        )
 
     def test_a_tampered_frozen_contract_blocks_the_bundle(self):
         with tempfile.TemporaryDirectory() as directory:
