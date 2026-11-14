@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use selected tops in RTL source and netlist simulations. Retain domain requests and source closures so replay outputs support repeated replay and comparisons.
+
 - Match frozen RTL contract IDs, module names, and ordered parameters to their bound requests. Reject contradictions without changing coherent comparison keys.
 
 - Reject incomplete RTL comparison contract keys before ranking. Keep complete contract declarations and their comparison digests unchanged.

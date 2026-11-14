@@ -165,6 +165,33 @@ impl BundleRoot {
         }
         Ok(())
     }
+
+    /// Copy the exact retained source inventory into another run directory.
+    pub(super) fn copy_sources(
+        &self,
+        destination: &Path,
+        reference: &[BundleFile],
+        candidate: &[BundleFile],
+    ) -> Result<()> {
+        for file in reference.iter().chain(candidate) {
+            let relative = Path::new("source").join(&file.role).join(&file.name);
+            let source = self.file(&relative)?;
+            let target = destination.join(relative);
+            fs::create_dir_all(
+                target
+                    .parent()
+                    .context("The retained source has no parent")?,
+            )?;
+            fs::copy(&source, &target).with_context(|| {
+                format!(
+                    "Copy the retained source {} to {}",
+                    source.display(),
+                    target.display()
+                )
+            })?;
+        }
+        Ok(())
+    }
 }
 
 /// Digest one declared binding object as canonical JSON.

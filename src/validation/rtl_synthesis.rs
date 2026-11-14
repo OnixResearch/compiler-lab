@@ -432,7 +432,7 @@ fn netlist_simulation(
 ) -> Result<(Outcome, String)> {
     let bench = directory.join(format!("testbench-{candidate}.v"));
     // Synthesis already applied each parameter, so the netlist declares none.
-    fs::write(&bench, testbench(&[]))?;
+    fs::write(&bench, testbench(&options.module, &[]))?;
     let artifact = directory.join(format!("netlist-{candidate}.vvp"));
     let mut compile = Command::new(&options.iverilog);
     compile
@@ -514,25 +514,34 @@ pub fn run(mut options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
     let replay_of = options.replay.clone();
     let retained_root = options.replay.as_deref().map(BundleRoot::new).transpose()?;
-    let retained_inputs = options.replay.as_ref().zip(retained_root.as_ref());
-    let (request, reference, candidate_files) = if let Some((root, bundle)) = retained_inputs {
+    let (request, reference, candidate_files) = if let Some(bundle) = &retained_root {
         let request = request_for(bundle)?;
         ensure!(
             request.contract == options.contract && request.module == options.module,
             "The replay request differs from the current contract"
         );
+        bundle.copy_sources(&session.root, &request.reference, &request.candidate)?;
         let reference = request
             .reference
             .iter()
-            .map(|file| root.join("source").join(&file.role).join(&file.name))
+            .map(|file| {
+                session
+                    .root
+                    .join("source")
+                    .join(&file.role)
+                    .join(&file.name)
+            })
             .collect::<Vec<_>>();
         let mut candidates: std::collections::BTreeMap<usize, Vec<PathBuf>> =
             std::collections::BTreeMap::new();
         for file in &request.candidate {
-            candidates
-                .entry(file.candidate_index)
-                .or_default()
-                .push(root.join("source").join(&file.role).join(&file.name));
+            candidates.entry(file.candidate_index).or_default().push(
+                session
+                    .root
+                    .join("source")
+                    .join(&file.role)
+                    .join(&file.name),
+            );
         }
         (
             request,
@@ -594,9 +603,9 @@ pub fn run(mut options: Options) -> Result<bool> {
             binding_sha256: binding(&request)?,
             ..request
         };
-        session.write("request.json", &request)?;
         (request, reference_paths, candidates)
     };
+    session.write("request.json", &request)?;
     if let Some(expected) = &options.expect_binding_sha256 {
         ensure!(
             expected == &request.binding_sha256,

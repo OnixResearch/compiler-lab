@@ -42,6 +42,109 @@ class RtlEquivalenceTests(unittest.TestCase):
     def report(self, out):
         return json.loads((out / "report.json").read_text())
 
+    def test_custom_module_runs_source_and_netlist_simulation_and_replay(self):
+        for lane in ("rtl-equivalence", "rtl-synthesis"):
+            for parameterized in (False, True):
+                with self.subTest(lane=lane, parameterized=parameterized):
+                    with tempfile.TemporaryDirectory() as directory:
+                        root = Path(directory)
+                        reference = root / "reference.v"
+                        candidate = root / "candidate.v"
+                        reference_text = fixture("reference.v").read_text().replace(
+                            "module signed_scale", "module alternate_scale", 1
+                        )
+                        if parameterized:
+                            reference_text = reference_text.replace(
+                                "(input", "#(parameter MASK = 63) (input", 1
+                            )
+                        reference.write_text(reference_text)
+                        selected = (
+                            "candidate-parameter.v"
+                            if parameterized
+                            else "candidate-direct.v"
+                        )
+                        candidate_text = fixture(selected).read_text().replace(
+                            "module signed_scale", "module alternate_scale", 1
+                        )
+                        parameters = []
+                        if parameterized:
+                            candidate_text = candidate_text.replace(
+                                "parameter MASK = 63", "parameter MASK = 0", 1
+                            )
+                            candidate_text += (
+                                "module signed_scale(input [63:0] x, "
+                                "input [63:0] y, output [63:0] out);\n"
+                                "assign out = 64'b0;\nendmodule\n"
+                            )
+                            parameters = [" MASK=63 "]
+                        candidate.write_text(candidate_text)
+                        retained = root / "retained"
+                        binding = None
+                        previous = retained
+                        for mode in ("fresh", "replay", "replay-again"):
+                            out = retained if mode == "fresh" else root / mode
+                            arguments = [
+                                str(LAB),
+                                "validate",
+                                lane,
+                                "--module",
+                                " alternate_scale ",
+                                "--out",
+                                str(out),
+                                "--min-free-mib",
+                                "128",
+                                "--max-storage-mib",
+                                "64",
+                            ]
+                            if mode == "fresh":
+                                arguments += [
+                                    "--reference",
+                                    str(reference),
+                                    "--candidate",
+                                    str(candidate),
+                                ]
+                                for parameter in parameters:
+                                    arguments += ["--parameter", parameter]
+                            else:
+                                if mode == "replay":
+                                    reference.unlink()
+                                    candidate.unlink()
+                                else:
+                                    shutil.rmtree(retained)
+                                arguments += ["--replay", str(previous)]
+                            result = subprocess.run(
+                                arguments,
+                                cwd=ROOT,
+                                capture_output=True,
+                                text=True,
+                                timeout=120,
+                            )
+                            self.assertEqual(
+                                result.returncode, 0, result.stdout + result.stderr
+                            )
+                            report = self.report(out)
+                            self.assertEqual(report["outcome"], "pass")
+                            stages = (
+                                ("simulation", "equivalence")
+                                if lane == "rtl-equivalence"
+                                else (
+                                    "synthesis",
+                                    "netlist-simulation",
+                                    "netlist-equivalence",
+                                )
+                            )
+                            self.assertEqual(
+                                {row["stage"]: row["outcome"] for row in report["observations"]},
+                                {stage: "pass" for stage in stages},
+                            )
+                            self.assertEqual(report["request"]["module"], "alternate_scale")
+                            self.assertEqual(report["request"]["parameters"], parameters)
+                            if mode == "fresh":
+                                binding = report["request"]["binding_sha256"]
+                            else:
+                                self.assertEqual(report["request"]["binding_sha256"], binding)
+                            previous = out
+
     def test_two_independent_implementations_pass_simulation_and_solver(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "run"

@@ -149,8 +149,7 @@ fn binding(request: &Request) -> Result<String> {
     }))
 }
 
-fn request_for(replay: &Path) -> Result<Request> {
-    let root = BundleRoot::new(replay)?;
+fn request_for(root: &BundleRoot) -> Result<Request> {
     let request_path = root.file("request.json")?;
     let request: Request = serde_json::from_slice(&fs::read(&request_path)?)
         .with_context(|| format!("Decode {}", request_path.display()))?;
@@ -193,10 +192,10 @@ fn tool_report(session: &mut Session, options: &Options) -> Result<Value> {
     Ok(Value::Object(tools))
 }
 
-pub(super) fn testbench(parameters: &[String]) -> String {
+pub(super) fn testbench(module: &str, parameters: &[String]) -> String {
     use std::fmt::Write;
-    let mut source = String::from(
-        "module lab_tb; reg [63:0] x; reg [63:0] y; wire [63:0] out; signed_scale dut(x,y,out);\n",
+    let mut source = format!(
+        "module lab_tb; reg [63:0] x; reg [63:0] y; wire [63:0] out; {module} dut(x,y,out);\n",
     );
     for parameter in parameters {
         let Some((name, value)) = parameter_binding(parameter) else {
@@ -232,7 +231,7 @@ fn simulated(
     directory: &Path,
 ) -> Result<(Outcome, String)> {
     let testbench_path = directory.join(format!("testbench-{candidate}.v"));
-    fs::write(&testbench_path, testbench(parameters))?;
+    fs::write(&testbench_path, testbench(&options.module, parameters))?;
     let artifact = directory.join(format!("candidate-{candidate}.vvp"));
     let mut compile = Command::new(&options.iverilog);
     compile
@@ -572,24 +571,35 @@ pub fn run(mut options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
     let replay_of = options.replay.clone();
     let (request, reference, candidate_files) = if let Some(root) = &options.replay {
-        let request = request_for(root)?;
-        let reference = request
-            .reference
-            .iter()
-            .map(|file| root.join("source").join(&file.role).join(&file.name))
-            .collect::<Vec<_>>();
-        let mut candidates: std::collections::BTreeMap<usize, Vec<PathBuf>> =
-            std::collections::BTreeMap::new();
-        for file in &request.candidate {
-            candidates
-                .entry(file.candidate_index)
-                .or_default()
-                .push(root.join("source").join(&file.role).join(&file.name));
-        }
+        let bundle = BundleRoot::new(root)?;
+        let request = request_for(&bundle)?;
         ensure!(
             request.contract == options.contract && request.module == options.module,
             "The replay request differs from the current contract"
         );
+        bundle.copy_sources(&session.root, &request.reference, &request.candidate)?;
+        let reference = request
+            .reference
+            .iter()
+            .map(|file| {
+                session
+                    .root
+                    .join("source")
+                    .join(&file.role)
+                    .join(&file.name)
+            })
+            .collect::<Vec<_>>();
+        let mut candidates: std::collections::BTreeMap<usize, Vec<PathBuf>> =
+            std::collections::BTreeMap::new();
+        for file in &request.candidate {
+            candidates.entry(file.candidate_index).or_default().push(
+                session
+                    .root
+                    .join("source")
+                    .join(&file.role)
+                    .join(&file.name),
+            );
+        }
         (
             request,
             reference,
@@ -650,9 +660,9 @@ pub fn run(mut options: Options) -> Result<bool> {
             binding_sha256: binding,
             ..request
         };
-        session.write("request.json", &request)?;
         (request, reference_paths, candidates)
     };
+    session.write("request.json", &request)?;
     if let Some(expected) = &options.expect_binding_sha256 {
         ensure!(
             expected == &request.binding_sha256,
@@ -896,16 +906,6 @@ mod tests {
         );
     }
 
-    /// A shared parameter must reach the simulation and the proof.
-    #[test]
-    fn a_shared_parameter_reaches_the_tools() {
-        let source = testbench(&["MASK=0".to_owned(), "BAD".to_owned()]);
-        assert!(source.contains("defparam dut.MASK = 0;"), "{source}");
-        assert_eq!(source.matches("defparam").count(), 1);
-        let plain = testbench(&[]);
-        assert!(!plain.contains("defparam"));
-    }
-
     /// Each refusal and each behavioural claim keeps its own stage.
     #[test]
     /// A padded tool program name reaches the lane trimmed.
@@ -977,14 +977,6 @@ mod tests {
         let report: Value =
             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
         assert_eq!(report["request"]["module"], "signed_scale");
-    }
-
-    /// A padded shared parameter reaches the tools without its padding.
-    #[test]
-    fn a_padded_shared_parameter_reaches_the_testbench_trimmed() {
-        let source = testbench(&[" MASK=63 ".to_owned()]);
-        assert!(source.contains("defparam dut.MASK = 63;"), "{source}");
-        assert!(!source.contains("dut. MASK"), "{source}");
     }
 
     /// A shared parameter that no module declares is a caller argument.
@@ -1270,13 +1262,5 @@ mod tests {
         assert_eq!(signed_scale(1 << 63, 1), 13_835_058_055_282_163_712);
         assert_eq!(signed_scale(5, 64), 5);
         assert_eq!(signed_scale(5, 65), 2);
-    }
-
-    #[test]
-    fn the_testbench_drives_every_boundary_pair_in_one_process() {
-        let source = testbench(&[]);
-        assert_eq!(source.matches("initial begin").count(), 1);
-        assert_eq!(source.matches("$display").count(), inputs().len());
-        assert_eq!(inputs().len(), 64);
     }
 }

@@ -509,6 +509,17 @@ A replay reuses the parameters that the recorded request holds.
 A repeated parameter name refuses before any tool runs.
 The reference is a Rust bit-vector right shift in the command.
 
+`--module NAME` selects the top in both source simulation and synthesized-netlist simulation.
+The default is `signed_scale`.
+A neighbouring `signed_scale` module cannot replace the selected top.
+Replay uses the selected module with the retained parameter configuration.
+Pass the same `--module` value when replay names a nondefault top.
+
+Each replay output retains the domain request and exact copies of the reference and candidate sources.
+The output can serve as the next replay input without the original run directory.
+Synthesis replay outputs also support `rtl-comparison`.
+Source names, digests, parameter values, and the source binding stay unchanged.
+
 Each candidate closure passes four stages.
 The identity stage refuses a candidate closure whose digests match the reference closure.
 It also refuses a candidate closure that repeats an earlier candidate.
