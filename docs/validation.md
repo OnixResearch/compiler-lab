@@ -523,6 +523,7 @@ The same rule applies to retained replay and synthesized netlists.
 The port reader uses checked range spans and checked width arithmetic.
 An explicit range with invalid bounds cannot inherit an earlier port width.
 Both RTL commands report these cases as `unsupported` at the interface stage, including retained replay.
+The refusal names an unsupported declaration, not an absent port name.
 
 Each replay output retains the domain request and exact copies of the reference and candidate sources.
 The output can serve as the next replay input without the original run directory.

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Check RTL port ranges before source and netlist simulation. Reject width overflow and invalid bracket spans without a panic.
+- Check RTL port ranges before source and netlist simulation. Reject width overflow and invalid bracket spans without a panic. Name unsupported declarations instead of an absent port.
 
 - Connect RTL contract ports by name in source and netlist simulations. Preserve named-port semantics across declaration orders.
 
