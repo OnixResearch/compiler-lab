@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept one optional sign in literal RTL port bounds. Use checked magnitude arithmetic and preserve overflow refusals, exact source bytes, and replay bindings.
+
 - Accept underscore separators in literal RTL port bounds with checked decimal arithmetic. Preserve identifier refusals, width overflow checks, and replay source bytes.
 
 - Match bare and escaped RTL module names by logical identity. Preserve request spelling, source bytes, and exact identifier boundaries.

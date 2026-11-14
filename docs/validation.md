@@ -550,7 +550,13 @@ Decimal bounds accept underscore separators after their first digit.
 `[6_3:0_0]`, `[6__3:0_]`, and `[0_0:6_3]` each describe a 64-bit range.
 The reader preserves source bytes and replay bindings.
 An initial underscore names an identifier, not a numeric literal.
-Checked decimal accumulation still refuses values above `u64::MAX`.
+Checked decimal accumulation still refuses magnitudes above `u64::MAX`.
+
+Each decimal bound can start with one `+` or `-` sign.
+`[31:-32]`, `[-1:-64]`, and `[+63:+0]` each describe a 64-bit range.
+The reader treats `-0` as zero.
+Opposite signs use a checked sum of magnitudes before the final width increment.
+Repeated signs and symbolic bounds remain unsupported.
 
 The width of a packed port is the product of all its literal packed dimensions.
 A total width of 64 bits can proceed to simulation and equivalence checks.

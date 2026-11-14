@@ -586,18 +586,33 @@ fn decimal_bound(text: &str) -> Option<u64> {
         })
 }
 
+/// One optional sign precedes a decimal bound.
+fn range_bound(text: &str, position: &mut usize) -> Option<(bool, u64)> {
+    let (negative, token) = match source_token(text, position)?.1 {
+        "-" => (true, source_token(text, position)?.1),
+        "+" => (false, source_token(text, position)?.1),
+        token => (false, token),
+    };
+    Some((negative, decimal_bound(token)?))
+}
+
 /// Consume literal bounds only when their width is representable.
 fn range_width(text: &str, position: &mut usize) -> Option<u64> {
     let mut cursor = *position;
-    let top = decimal_bound(source_token(text, &mut cursor)?.1)?;
+    let (top_negative, top) = range_bound(text, &mut cursor)?;
     if source_token(text, &mut cursor)?.1 != ":" {
         return None;
     }
-    let bottom = decimal_bound(source_token(text, &mut cursor)?.1)?;
+    let (bottom_negative, bottom) = range_bound(text, &mut cursor)?;
     if source_token(text, &mut cursor)?.1 != "]" {
         return None;
     }
-    let width = top.abs_diff(bottom).checked_add(1)?;
+    let distance = if top_negative == bottom_negative {
+        top.abs_diff(bottom)
+    } else {
+        top.checked_add(bottom)?
+    };
+    let width = distance.checked_add(1)?;
     *position = cursor;
     Some(width)
 }
@@ -617,7 +632,17 @@ fn a_range_counts_its_bits() {
     assert_eq!(port_width(continued, "input", "y"), Some(64));
     let mixed = "module m(input [63:0] x, input [7:0] y);\nendmodule\n";
     assert_eq!(port_width(mixed, "input", "y"), Some(8));
-    for span in ["[6_3:0_0]", "[0_0:6__3]", "[63_:0_]", "[0_0_6_3:0_0_0]"] {
+    for span in [
+        "[6_3:0_0]",
+        "[0_0:6__3]",
+        "[63_:0_]",
+        "[0_0_6_3:0_0_0]",
+        "[+63:+0]",
+        "[31:-32]",
+        "[-32:31]",
+        "[-1:-64]",
+        "[63:-0]",
+    ] {
         let source = format!("module m(input {span} x, y);\nendmodule\n");
         for port in ["x", "y"] {
             assert_eq!(
@@ -697,6 +722,15 @@ fn invalid_ranges_do_not_inherit_widths() {
         "[_63:0]",
         r"[\6_3 :0]",
         "[6x_3:0]",
+        "[-18446744073709551615:1]",
+        "[-1:18446744073709551615]",
+        "[-9223372036854775808:9223372036854775807]",
+        "[-18446744073709551616:-1]",
+        "[--1:62]",
+        "[-WIDTH:0]",
+        "[+_63:0]",
+        "[-:0]",
+        "[63:-]",
         "[63:]",
         "[63:0",
         "] [63:0]",
@@ -725,6 +759,9 @@ fn range_widths_preserve_representable_boundary_values() {
             64,
         ),
         ("[0_0:18_446_744_073_709_551_614]", u64::MAX),
+        ("[-0:+0]", 1),
+        ("[-18446744073709551615:-18446744073709551552]", 64),
+        ("[-9223372036854775807:9223372036854775807]", u64::MAX),
     ] {
         let mut position = 1;
         assert_eq!(range_width(span, &mut position), Some(expected), "{span}");
