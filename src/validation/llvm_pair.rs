@@ -36,6 +36,7 @@ const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const SATURATING_SHIFT_INTRINSICS: [&str; 2] = ["llvm.sshl.sat", "llvm.ushl.sat"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const FLOAT_BINARY_OPERATIONS: [&str; 5] = ["fadd", "fsub", "fmul", "fdiv", "frem"];
+const FLOAT_WIDTH_CONVERSIONS: [&str; 2] = ["fptrunc", "fpext"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
 const FLOAT_MIN_MAX_INTRINSICS: [&str; 4] =
     ["llvm.minnum", "llvm.maxnum", "llvm.minimum", "llvm.maximum"];
@@ -868,6 +869,16 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
+    for (operation, found) in FLOAT_WIDTH_CONVERSIONS
+        .into_iter()
+        .zip(features.unsafe_float_width)
+    {
+        if found {
+            reasons.push(format!(
+                "The {side} {operation} operand is outside the constant non-NaN float/double native replay profile"
+            ));
+        }
+    }
     for (operation, found) in VECTOR_INDEX_OPERATIONS
         .into_iter()
         .zip(features.unbounded_vector_indices)
@@ -1541,6 +1552,37 @@ fn float_literal_value(body: &str, position: &mut usize, value: &str) -> Option<
     }
 }
 
+fn float_width_conversion_has_safe_constant(
+    body: &str,
+    mut position: usize,
+    narrowing: bool,
+) -> Result<bool> {
+    let (source_type, target_type) = if narrowing {
+        ("double", "float")
+    } else {
+        ("float", "double")
+    };
+    if !matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Word(found)) if found == source_type
+    ) {
+        return Ok(false);
+    }
+    let Some(LlvmToken::Word(value)) = next_llvm_token(body, &mut position)? else {
+        return Ok(false);
+    };
+    if !float_literal_value(body, &mut position, value).is_some_and(|value| !value.is_nan()) {
+        return Ok(false);
+    }
+    Ok(matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Word("to"))
+    ) && matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Word(found)) if found == target_type
+    ))
+}
+
 fn float_binary_has_safe_constants(
     body: &str,
     mut position: usize,
@@ -1746,6 +1788,7 @@ struct BodyFeatures<'a> {
     unsafe_fma: bool,
     unsafe_sqrt: bool,
     unsafe_float_binary: [bool; FLOAT_BINARY_OPERATIONS.len()],
+    unsafe_float_width: [bool; FLOAT_WIDTH_CONVERSIONS.len()],
     unbounded_vector_indices: [bool; VECTOR_INDEX_OPERATIONS.len()],
     unsupported_conversions: [bool; UNSUPPORTED_CONVERSIONS.len()],
     externals: Vec<Cow<'a, str>>,
@@ -1875,6 +1918,16 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                             body,
                             position,
                             matches!(word, "fdiv" | "frem"),
+                        )?;
+                } else if let Some(index) = FLOAT_WIDTH_CONVERSIONS
+                    .iter()
+                    .position(|operation| *operation == word)
+                {
+                    features.unsafe_float_width[index] = features.unsafe_float_width[index]
+                        || !float_width_conversion_has_safe_constant(
+                            body,
+                            position,
+                            word == "fptrunc",
                         )?;
                 } else if let Some(index) = VECTOR_INDEX_OPERATIONS
                     .iter()
@@ -2579,6 +2632,90 @@ mod tests {
                             .unwrap();
                     assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                     assert!(report.get("replay").is_none(), "{name}: {report}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn floating_width_conversions_refuse_nan_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (operation, source_type, target_type, input, returned, preferred) in [
+            (
+                "fptrunc",
+                "double",
+                "float",
+                "%input = bitcast i64 %a to double",
+                "%bits = bitcast float %value to i32\n  %wide = zext i32 %bits to i64\n  ret i64 %wide",
+                0x7FC00000u64,
+            ),
+            (
+                "fpext",
+                "float",
+                "double",
+                "%low = trunc i64 %a to i32\n  %input = bitcast i32 %low to float",
+                "%bits = bitcast double %value to i64\n  ret i64 %bits",
+                0x7FF8000000000000u64,
+            ),
+        ] {
+            let plain = format!(
+                "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 {preferred}\n}}\n"
+            );
+            for (kind, operand) in [
+                ("quiet-nan", "0x7FF8000540000000"),
+                ("signaling-nan", "0x7FF0000040000000"),
+                ("variable", "%input"),
+            ] {
+                let selected = format!(
+                    "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  {input}\n  %value = {operation} {source_type} {operand} to {target_type}\n  {returned}\n}}\n"
+                );
+                for policy in ["exclude", "preserve-symbolic"] {
+                    for side in ["source", "target"] {
+                        let mut request = request();
+                        request.relation = "refinement".to_owned();
+                        request.direction = if side == "source" {
+                            "source-to-target"
+                        } else {
+                            "target-to-source"
+                        }
+                        .to_owned();
+                        request.poison_policy = policy.to_owned();
+                        let name = format!("{operation}-{kind}-{policy}-{side}");
+                        let case_root = directory.path().join(&name);
+                        fs::create_dir(&case_root).unwrap();
+                        for role in ["source", "target"] {
+                            fs::write(
+                                case_root.join(format!("{role}.ll")),
+                                if role == side { &selected } else { &plain },
+                            )
+                            .unwrap();
+                        }
+                        let request_path = case_root.join("request.json");
+                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
+                        let out = case_root.join("out");
+                        assert!(
+                            !run(Options {
+                                common: CommonOptions {
+                                    out: out.clone(),
+                                    toolchain: crate::PINNED_RUST.to_owned(),
+                                    timeout_ms: 30_000,
+                                    max_storage_mib: 64,
+                                    min_free_mib: 0,
+                                    check_lifecycle: false,
+                                },
+                                request: Some(request_path),
+                                replay: None,
+                            })
+                            .unwrap()
+                        );
+                        let report: Value =
+                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                .unwrap();
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
                 }
             }
         }
@@ -6507,6 +6644,20 @@ mod tests {
                         .1
                         .replace("%sum", "%fptosi")
                         .replacen("{\n", "{\nfptoui:\n; fptosi fptoui\n", 1)
+                ),
+                Vec::new(),
+            ),
+            (
+                "width-conversion-names-and-unused-declarations",
+                format!(
+                    "{preamble}declare double @fptrunc(double)\ndeclare float @fpext(float)\n\ndefine {}",
+                    template
+                        .split_once("define ")
+                        .unwrap()
+                        .1
+                        .replace("%sum", "%fptrunc")
+                        .replace("%scaled", "%\"value fpext\"")
+                        .replacen("{\n", "{\nfpext:\n; fptrunc fpext\n", 1)
                 ),
                 Vec::new(),
             ),

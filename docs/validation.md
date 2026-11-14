@@ -1275,6 +1275,12 @@ Positive infinity and both signed zeros remain eligible.
 NaN, negative, variable, and vector operands report `unsupported` before driver creation.
 The same rule applies to the base name `llvm.sqrt`.
 
+Native replay admits [`fptrunc`](https://releases.llvm.org/21.1.0/docs/LangRef.html#fptrunc-to-instruction) from `double` to `float` only with a constant non-NaN operand.
+The same rule admits [`fpext`](https://releases.llvm.org/21.1.0/docs/LangRef.html#fpext-to-instruction) from `float` to `double`.
+Signed zeros, infinities, and finite values keep their exact conversion results.
+Truncation can round or overflow to infinity.
+NaN, variable, vector, and other floating-point formats report `unsupported` before driver creation.
+
 LLVM can select [different NaN signs and payloads](https://releases.llvm.org/21.1.0/docs/LangRef.html#behavior-of-floating-point-nan-values) for one floating-point result.
 One native bit-pattern difference does not refute a refinement with those choices.
 Both modules, both poison policies, and fresh or retained replay use these operand checks.
