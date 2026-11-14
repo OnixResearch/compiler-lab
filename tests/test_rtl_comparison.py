@@ -18,13 +18,15 @@ TOOLS = all(shutil.which(tool) for tool in ("yosys", "iverilog", "vvp"))
 
 @unittest.skipUnless(TOOLS, "yosys, iverilog, and vvp are absent")
 class RtlComparisonTests(unittest.TestCase):
-    def synthesize(self, out, *candidates, includes=()):
+    def synthesize(self, out, *candidates, includes=(), parameters=()):
         arguments = [str(LAB), "validate", "rtl-synthesis"]
         arguments += ["--reference", str(FIXTURES / "reference.v")]
         for name in candidates:
             arguments += ["--candidate", str(FIXTURES / name)]
         for include in includes:
             arguments += ["--candidate-include", str(include)]
+        for parameter in parameters:
+            arguments += ["--parameter", parameter]
         arguments += ["--out", str(out), "--min-free-mib", "128"]
         return subprocess.run(
             arguments, cwd=ROOT, capture_output=True, text=True, timeout=600
@@ -846,6 +848,84 @@ class RtlComparisonTests(unittest.TestCase):
                         self.assertEqual(result.returncode, 2, result.stderr)
                         self.assertFalse((out / "report.json").exists())
                         self.assertFalse((out / "comparison.json").exists())
+
+    def test_frozen_contract_matches_bound_request(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for parameters, fixtures in (
+                ((), ("candidate-barrel.v", "candidate-direct.v")),
+                (("MASK=63",), ("candidate-parameter.v", "candidate-parameter.v")),
+            ):
+                group = root / ("parameterized" if parameters else "default")
+                group.mkdir()
+                baseline = group / "baseline"
+                candidate = group / "candidate"
+                for bundle, fixture in zip((baseline, candidate), fixtures):
+                    self.assertEqual(
+                        self.synthesize(
+                            bundle, fixture, parameters=parameters
+                        ).returncode,
+                        0,
+                    )
+                if parameters:
+                    out = group / "valid"
+                    accepted = self.compare(out, baseline, [candidate])
+                    self.assertEqual(accepted.returncode, 0, accepted.stderr)
+                    report = self.report(out)
+                    self.assertEqual(report["outcome"], "pass")
+                    self.assertEqual(report["frontier"], [0, 1])
+                    self.assertEqual(report["dominated"], [])
+                    self.assertTrue(
+                        all(row["improvement_ppm"] == 0 for row in report["ranked"])
+                    )
+                cases = [
+                    ("id", "changed", "unbound-contract"),
+                    ("module", "changed", "other_module"),
+                    ("module", "missing", None),
+                    ("module", "null", None),
+                    ("parameters", "missing", None),
+                    ("parameters", "null", None),
+                    ("parameters", "scalar", "MASK=63"),
+                    ("parameters", "object", {"MASK": 63}),
+                    ("parameters", "changed", ["MASK=0"]),
+                    ("parameters", "non-string", [63]),
+                ]
+                if parameters:
+                    cases += [
+                        ("parameters", "dropped", []),
+                        ("parameters", "extra", ["MASK=63", "MASK=63"]),
+                    ]
+                for field, fault, value in cases:
+                    for roles in (
+                        ("baseline",), ("candidate",), ("baseline", "candidate"),
+                    ):
+                        with self.subTest(
+                            parameters=parameters, field=field, fault=fault, roles=roles
+                        ):
+                            name = f"{field}-{fault}-{'-'.join(roles)}"
+                            selected = {"baseline": baseline, "candidate": candidate}
+                            for role in roles:
+                                changed = group / f"{name}-{role}"
+                                shutil.copytree(selected[role], changed)
+                                document = self.report(changed)
+                                if fault == "missing":
+                                    del document["contract"][field]
+                                else:
+                                    document["contract"][field] = value
+                                (changed / "report.json").write_text(
+                                    json.dumps(document)
+                                )
+                                (changed / "contract.json").write_text(
+                                    json.dumps(document["contract"])
+                                )
+                                selected[role] = changed
+                            out = group / f"comparison-{name}"
+                            result = self.compare(
+                                out, selected["baseline"], [selected["candidate"]]
+                            )
+                            self.assertEqual(result.returncode, 2, result.stderr)
+                            self.assertFalse((out / "report.json").exists())
+                            self.assertFalse((out / "comparison.json").exists())
 
     def test_a_changed_cell_model_prevents_the_comparison(self):
         with tempfile.TemporaryDirectory() as directory:

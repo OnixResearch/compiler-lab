@@ -309,17 +309,41 @@ fn comparability_key(retained: &Retained) -> Result<(Value, String)> {
                 format!("The frozen synthesis contract field {name} needs non-whitespace text.")
             })
     };
+    let contract_id = contract_field("id")?;
+    let module = contract_field("module")?;
+    for (field, actual, expected) in [
+        ("id", contract_id, retained.request.contract.as_str()),
+        ("module", module, retained.request.module.as_str()),
+    ] {
+        ensure!(
+            actual == expected,
+            "The frozen synthesis contract field {field} differs from its retained request."
+        );
+    }
+    ensure!(
+        contract
+            .get("parameters")
+            .and_then(Value::as_array)
+            .is_some_and(|parameters| {
+                parameters.iter().map(Value::as_str).eq(retained
+                    .request
+                    .parameters
+                    .iter()
+                    .map(|parameter| Some(parameter.as_str())))
+            }),
+        "The frozen synthesis contract field parameters differs from its retained request."
+    );
     let key = json!({
         "schema": retained.schema,
         "profile": retained.profile,
         "target": retained.target,
         "yosys_blake3": retained.tools.yosys.sha256,
         "simcells_blake3": retained.tools.simcells.sha256,
-        "contract_id": contract_field("id")?,
+        "contract_id": contract_id,
         "cell_model": contract_field("cell_model")?,
         "constraints": contract_field("constraints")?,
         "implementation_seed": contract_field("implementation_seed")?,
-        "module": retained.request.module,
+        "module": module,
         "parameters": retained.request.parameters,
         "reference": retained
             .request

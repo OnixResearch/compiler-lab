@@ -685,6 +685,11 @@ Missing, null, non-string, empty, or whitespace-only values cause exit `2` befor
 The rule applies to either bundle role, even when both incomplete records match.
 The check preserves nonblank text and the comparison keys of complete contracts.
 
+The frozen `id` and `module` must match the retained request's `contract` and `module` strings.
+Its `parameters` field must equal the request's ordered string array.
+An empty array matches only a request with no parameters.
+A missing or conflicting declaration causes exit `2` before comparison reports, even when the report and frozen contract agree.
+
 A candidate bundle that is the baseline bundle refuses, because such a ranking proves nothing.
 A refused baseline names the reasons that its record earned.
 A key that differs from the baseline key makes the whole candidate bundle `incomparable`.

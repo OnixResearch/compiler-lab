@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Match frozen RTL contract IDs, module names, and ordered parameters to their bound requests. Reject contradictions without changing coherent comparison keys.
+
 - Reject incomplete RTL comparison contract keys before ranking. Keep complete contract declarations and their comparison digests unchanged.
 
 - Bind RTL comparisons to the retained Yosys executable and simulation-model digests. Exclude changed identities and reject missing or invalid digests.
