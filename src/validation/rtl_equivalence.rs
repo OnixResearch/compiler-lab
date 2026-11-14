@@ -195,7 +195,7 @@ fn tool_report(session: &mut Session, options: &Options) -> Result<Value> {
 pub(super) fn testbench(module: &str, parameters: &[String]) -> String {
     use std::fmt::Write;
     let mut source = format!(
-        "module lab_tb; reg [63:0] x; reg [63:0] y; wire [63:0] out; {module} dut(x,y,out);\n",
+        "module lab_tb; reg [63:0] x; reg [63:0] y; wire [63:0] out; {module} dut(.x(x),.y(y),.out(out));\n",
     );
     for parameter in parameters {
         let Some((name, value)) = parameter_binding(parameter) else {

@@ -42,6 +42,60 @@ class RtlEquivalenceTests(unittest.TestCase):
     def report(self, out):
         return json.loads((out / "report.json").read_text())
 
+    def test_named_ports_run_in_any_declaration_order(self):
+        orders = (
+            ("x", "out", "y"),
+            ("y", "x", "out"),
+            ("y", "out", "x"),
+            ("out", "x", "y"),
+            ("out", "y", "x"),
+        )
+        for lane in ("rtl-equivalence", "rtl-synthesis"):
+            for ports in orders:
+                with self.subTest(lane=lane, ports=ports):
+                    with tempfile.TemporaryDirectory() as directory:
+                        root = Path(directory)
+                        candidate = root / "candidate.v"
+                        declarations = ", ".join(
+                            f"{'output' if name == 'out' else 'input'} [63:0] {name}"
+                            for name in ports
+                        )
+                        candidate.write_text(
+                            f"module signed_scale({declarations});\n"
+                            "wire signed [63:0] sx = x;\n"
+                            "assign out = sx >>> {58'b0, y[5:0]};\n"
+                            "endmodule\n"
+                        )
+                        out = root / "run"
+                        result = subprocess.run(
+                            [
+                                str(LAB), "validate", lane,
+                                "--reference", str(fixture("reference.v")),
+                                "--candidate", str(candidate),
+                                "--min-free-mib", "128",
+                                "--max-storage-mib", "64",
+                                "--out", str(out),
+                            ],
+                            cwd=ROOT,
+                            capture_output=True,
+                            text=True,
+                            timeout=120,
+                        )
+                        self.assertEqual(
+                            result.returncode, 0, result.stdout + result.stderr
+                        )
+                        report = self.report(out)
+                        self.assertEqual(report["outcome"], "pass")
+                        stages = (
+                            ("simulation", "equivalence")
+                            if lane == "rtl-equivalence"
+                            else ("synthesis", "netlist-simulation", "netlist-equivalence")
+                        )
+                        self.assertEqual(
+                            {row["stage"]: row["outcome"] for row in report["observations"]},
+                            {stage: "pass" for stage in stages},
+                        )
+
     def test_custom_module_runs_source_and_netlist_simulation_and_replay(self):
         for lane in ("rtl-equivalence", "rtl-synthesis"):
             for parameterized in (False, True):

@@ -515,6 +515,11 @@ A neighbouring `signed_scale` module cannot replace the selected top.
 Replay uses the selected module with the retained parameter configuration.
 Pass the same `--module` value when replay names a nondefault top.
 
+Both simulation lanes connect the fixed `x`, `y`, and `out` ports by name.
+The selected top can declare these ports in any order.
+The interface check still enforces each port's name, direction, and 64-bit width.
+The same rule applies to retained replay and synthesized netlists.
+
 Each replay output retains the domain request and exact copies of the reference and candidate sources.
 The output can serve as the next replay input without the original run directory.
 Synthesis replay outputs also support `rtl-comparison`.
