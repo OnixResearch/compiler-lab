@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check LLVM exponential and logarithmic operands before native pair replay. Preserve safe constants and refuse possible NaN results.
+
 - Accept one optional sign in literal RTL port bounds. Use checked magnitude arithmetic and preserve overflow refusals, exact source bytes, and replay bindings.
 
 - Accept underscore separators in literal RTL port bounds with checked decimal arithmetic. Preserve identifier refusals, width overflow checks, and replay source bytes.

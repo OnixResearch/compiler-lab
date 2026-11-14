@@ -46,7 +46,7 @@ const FLOAT_MIN_MAX_INTRINSICS: [&str; 6] = [
     "llvm.minimumnum",
     "llvm.maximumnum",
 ];
-const FLOAT_UNARY_INTRINSICS: [&str; 8] = [
+const FLOAT_UNARY_INTRINSICS: [&str; 10] = [
     "llvm.floor",
     "llvm.ceil",
     "llvm.trunc",
@@ -55,7 +55,11 @@ const FLOAT_UNARY_INTRINSICS: [&str; 8] = [
     "llvm.rint",
     "llvm.nearbyint",
     "llvm.canonicalize",
+    "llvm.exp",
+    "llvm.exp2",
 ];
+const FLOAT_NONNEGATIVE_INTRINSICS: [&str; 4] =
+    ["llvm.sqrt", "llvm.log", "llvm.log2", "llvm.log10"];
 const UNSUPPORTED_INTRINSICS: [&str; 18] = [
     "llvm.assume",
     "llvm.experimental.widenable.condition",
@@ -875,10 +879,15 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             "The {side} llvm.fma operands are outside the finite-constant scalar native replay profile"
         ));
     }
-    if features.unsafe_sqrt {
-        reasons.push(format!(
-            "The {side} llvm.sqrt operand is outside the nonnegative-constant scalar native replay profile"
-        ));
+    for (intrinsic, found) in FLOAT_NONNEGATIVE_INTRINSICS
+        .into_iter()
+        .zip(features.unsafe_float_nonnegative)
+    {
+        if found {
+            reasons.push(format!(
+                "The {side} {intrinsic} operand is outside the nonnegative-constant scalar native replay profile"
+            ));
+        }
     }
     for (operation, found) in FLOAT_BINARY_OPERATIONS
         .into_iter()
@@ -1813,7 +1822,7 @@ struct BodyFeatures<'a> {
     unsafe_float_min_max: [bool; FLOAT_MIN_MAX_INTRINSICS.len()],
     unsafe_float_unary: [bool; FLOAT_UNARY_INTRINSICS.len()],
     unsafe_fma: bool,
-    unsafe_sqrt: bool,
+    unsafe_float_nonnegative: [bool; FLOAT_NONNEGATIVE_INTRINSICS.len()],
     unsafe_float_binary: [bool; FLOAT_BINARY_OPERATIONS.len()],
     unsafe_float_width: [bool; FLOAT_WIDTH_CONVERSIONS.len()],
     unbounded_vector_indices: [bool; VECTOR_INDEX_OPERATIONS.len()],
@@ -1888,11 +1897,12 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                             },
                         )?;
                 }
-                if name
-                    .strip_prefix("llvm.sqrt")
-                    .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('.'))
-                {
-                    features.unsafe_sqrt = features.unsafe_sqrt
+                if let Some(index) = FLOAT_NONNEGATIVE_INTRINSICS.iter().position(|intrinsic| {
+                    name.strip_prefix(*intrinsic)
+                        .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('.'))
+                }) {
+                    features.unsafe_float_nonnegative[index] = features.unsafe_float_nonnegative
+                        [index]
                         || !intrinsic_has_float_constants(body, position, b")", |float, value| {
                             if float == "float" {
                                 (value as f32) >= 0.0
@@ -3909,6 +3919,8 @@ mod tests {
             "llvm.rint",
             "llvm.nearbyint",
             "llvm.canonicalize",
+            "llvm.exp",
+            "llvm.exp2",
         ] {
             for (float, suffix, nan, signaling, input, returned, preferred) in [
                 (
@@ -4013,7 +4025,7 @@ mod tests {
     }
 
     #[test]
-    fn floating_sqrt_unsafe_operands_refuse_before_native_replay() {
+    fn floating_nonnegative_intrinsics_refuse_unsafe_operands_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
         let preamble = template.split_once("define ").unwrap().0;
@@ -4045,13 +4057,78 @@ mod tests {
                 "%bits = bitcast double %value to i64\n  ret i64 %bits",
                 0x7FF8000000000000u64,
             ),
+            (
+                "double",
+                "64",
+                "llvm.log.f64",
+                "0x7FF800000000002A",
+                "%input = bitcast i64 %a to double",
+                "%bits = bitcast double %value to i64\n  ret i64 %bits",
+                0x7FF8000000000000u64,
+            ),
+            (
+                "float",
+                "32",
+                "llvm.log.f32",
+                "0x7FF8000540000000",
+                "%low = trunc i64 %a to i32\n  %input = bitcast i32 %low to float",
+                "%bits = bitcast float %value to i32\n  %wide = zext i32 %bits to i64\n  ret i64 %wide",
+                0x7FC00000u64,
+            ),
+            (
+                "double",
+                "64",
+                "llvm.log2.f64",
+                "0x7FF800000000002A",
+                "%input = bitcast i64 %a to double",
+                "%bits = bitcast double %value to i64\n  ret i64 %bits",
+                0x7FF8000000000000u64,
+            ),
+            (
+                "float",
+                "32",
+                "llvm.log2.f32",
+                "0x7FF8000540000000",
+                "%low = trunc i64 %a to i32\n  %input = bitcast i32 %low to float",
+                "%bits = bitcast float %value to i32\n  %wide = zext i32 %bits to i64\n  ret i64 %wide",
+                0x7FC00000u64,
+            ),
+            (
+                "double",
+                "64",
+                "llvm.log10.f64",
+                "0x7FF800000000002A",
+                "%input = bitcast i64 %a to double",
+                "%bits = bitcast double %value to i64\n  ret i64 %bits",
+                0x7FF8000000000000u64,
+            ),
+            (
+                "float",
+                "32",
+                "llvm.log10.f32",
+                "0x7FF8000540000000",
+                "%low = trunc i64 %a to i32\n  %input = bitcast i32 %low to float",
+                "%bits = bitcast float %value to i32\n  %wide = zext i32 %bits to i64\n  ret i64 %wide",
+                0x7FC00000u64,
+            ),
         ] {
             let plain = format!(
                 "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 {preferred}\n}}\n"
             );
-            for (kind, operand) in [("nan", nan), ("negative", "-1.0"), ("variable", "%input")] {
+            for (kind, operand) in [
+                ("nan", nan),
+                ("negative", "-1.0"),
+                ("negative-infinity", "0xFFF0000000000000"),
+                ("variable", "%input"),
+                ("later-safe", nan),
+            ] {
+                let later_call = if kind == "later-safe" {
+                    format!("  %safe = call {float} @{symbol}({float} 1.0)\n")
+                } else {
+                    String::new()
+                };
                 let selected = format!(
-                    "{preamble}declare {float} @{symbol}({float})\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  {input}\n  %value = call {float} @{symbol}({float} {operand})\n  {returned}\n}}\n"
+                    "{preamble}declare {float} @{symbol}({float})\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  {input}\n  %value = call {float} @{symbol}({float} {operand})\n{later_call}  {returned}\n}}\n"
                 );
                 for policy in ["exclude", "preserve-symbolic"] {
                     for side in ["source", "target"] {
