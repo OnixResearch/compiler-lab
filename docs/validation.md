@@ -615,6 +615,13 @@ A black box, an unknown cell, a logic loop, or an unproven miter fails the candi
 A missing top module reports `harness_error`, because the caller named it.
 A missing submodule reports `fail`, because the candidate closure is incomplete.
 
+The synthesis proof applies the retained shared parameters to the reference top before elaboration.
+The mapped netlist already holds those values, so the proof does not apply the overrides to it again.
+Fresh runs and retained replay use the recorded parameter array.
+A shared parameter that the reference does not declare causes `harness_error`.
+An elaboration error is a harness error, not a failed equivalence claim.
+Unproven equivalence cells still report `fail`.
+
 `stat` counts are measurements at the `generic-synthesis` stage.
 A `generic-cells` count and a `generic-wires` count bind the candidate, the netlist digest, the script, the tool closure, and the declared cell model.
 The profile declares no constraint, seed, or clock.

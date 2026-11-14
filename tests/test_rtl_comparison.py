@@ -18,9 +18,9 @@ TOOLS = all(shutil.which(tool) for tool in ("yosys", "iverilog", "vvp"))
 
 @unittest.skipUnless(TOOLS, "yosys, iverilog, and vvp are absent")
 class RtlComparisonTests(unittest.TestCase):
-    def synthesize(self, out, *candidates, includes=(), parameters=()):
+    def synthesize(self, out, *candidates, includes=(), parameters=(), reference=None):
         arguments = [str(LAB), "validate", "rtl-synthesis"]
-        arguments += ["--reference", str(FIXTURES / "reference.v")]
+        arguments += ["--reference", str(reference or FIXTURES / "reference.v")]
         for name in candidates:
             arguments += ["--candidate", str(FIXTURES / name)]
         for include in includes:
@@ -858,12 +858,20 @@ class RtlComparisonTests(unittest.TestCase):
             ):
                 group = root / ("parameterized" if parameters else "default")
                 group.mkdir()
+                reference = FIXTURES / "reference.v"
+                if parameters:
+                    reference = group / "reference.v"
+                    reference.write_text(
+                        (FIXTURES / "reference.v").read_text().replace(
+                            "(input", "#(parameter MASK = 0) (input", 1
+                        ).replace("{58'b0, y[5:0]}", "(y & MASK)", 1)
+                    )
                 baseline = group / "baseline"
                 candidate = group / "candidate"
                 for bundle, fixture in zip((baseline, candidate), fixtures):
                     self.assertEqual(
                         self.synthesize(
-                            bundle, fixture, parameters=parameters
+                            bundle, fixture, parameters=parameters, reference=reference
                         ).returncode,
                         0,
                     )

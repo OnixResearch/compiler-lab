@@ -379,6 +379,7 @@ fn synthesize(
 fn netlist_equivalence(
     session: &mut Session,
     options: &Options,
+    parameters: &[String],
     candidate: usize,
     reference: &[PathBuf],
     netlist: &Path,
@@ -389,6 +390,11 @@ fn netlist_equivalence(
     let mut text = String::new();
     for path in reference {
         writeln!(text, "read_verilog {}", path.display()).unwrap();
+    }
+    for parameter in parameters {
+        let (name, value) = super::rtl_equivalence::parameter_binding(parameter)
+            .with_context(|| format!("The parameter {parameter} has no value"))?;
+        writeln!(text, "chparam -set {name} {value} {}", options.module).unwrap();
     }
     writeln!(text, "prep -top {} -flatten", options.module).unwrap();
     writeln!(text, "rename {} gold", options.module).unwrap();
@@ -410,6 +416,13 @@ fn netlist_equivalence(
         Outcome::Pass => (
             Outcome::Pass,
             "Yosys proved the admitted RTL and the mapped netlist equivalent on every input valuation under generic cell semantics.".to_owned(),
+        ),
+        Outcome::Fail if !super::rtl_equivalence::unproven_cells(&output.stderr) => (
+            Outcome::HarnessError,
+            format!(
+                "Yosys could not elaborate the request: {}",
+                output.stderr.trim()
+            ),
         ),
         outcome => (
             outcome,
@@ -773,6 +786,7 @@ pub fn run(mut options: Options) -> Result<bool> {
         let (equivalence, detail) = netlist_equivalence(
             &mut session,
             &options,
+            &parameters,
             index,
             &reference,
             &netlist_path,

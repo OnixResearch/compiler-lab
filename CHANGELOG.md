@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Apply frozen shared parameters to RTL synthesis references before equivalence checks. Preserve replay configuration and report reference elaboration errors as harness errors.
+
 - Check LLVM floating-point width conversions before native pair replay. Preserve non-NaN scalar constants and reject possible NaN results.
 
 - Check LLVM square-root operands before native pair replay. Preserve nonnegative scalar constants and reject possible NaN results.

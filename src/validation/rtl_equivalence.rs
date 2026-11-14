@@ -286,7 +286,7 @@ fn simulated(
 }
 
 /// The Yosys assert failure names the unproven cells.
-fn unproven_cells(stderr: &str) -> bool {
+pub(super) fn unproven_cells(stderr: &str) -> bool {
     stderr.contains("unproven $equiv cells in 'equiv_status -assert'")
 }
 

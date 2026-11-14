@@ -160,8 +160,8 @@ class RtlEquivalenceTests(unittest.TestCase):
                         )
                         if parameterized:
                             reference_text = reference_text.replace(
-                                "(input", "#(parameter MASK = 63) (input", 1
-                            )
+                                "(input", "#(parameter MASK = 0) (input", 1
+                            ).replace("{58'b0, y[5:0]}", "(y & MASK)", 1)
                         reference.write_text(reference_text)
                         selected = (
                             "candidate-parameter.v"
@@ -249,6 +249,36 @@ class RtlEquivalenceTests(unittest.TestCase):
                             else:
                                 self.assertEqual(report["request"]["binding_sha256"], binding)
                             previous = out
+
+    def test_missing_reference_parameter_is_a_harness_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "run"
+            result = subprocess.run(
+                [
+                    str(LAB), "validate", "rtl-synthesis",
+                    "--reference", str(fixture("reference.v")),
+                    "--candidate", str(fixture("candidate-parameter.v")),
+                    "--parameter", "MASK=63",
+                    "--out", str(out),
+                    "--min-free-mib", "128",
+                    "--max-storage-mib", "64",
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            report = self.report(out)
+            self.assertEqual(report["outcome"], "harness_error")
+            self.assertEqual(
+                {row["stage"]: row["outcome"] for row in report["observations"]},
+                {
+                    "synthesis": "pass",
+                    "netlist-simulation": "pass",
+                    "netlist-equivalence": "harness_error",
+                },
+            )
 
     def test_two_independent_implementations_pass_simulation_and_solver(self):
         with tempfile.TemporaryDirectory() as directory:
