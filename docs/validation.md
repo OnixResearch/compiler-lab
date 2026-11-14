@@ -1201,9 +1201,17 @@ Unflagged math calls use the admission rules below.
 Names, labels, comments, metadata strings, and unused declarations do not supply a flag or intrinsic call.
 Declaration and body admission ignore block comment text.
 The rule preserves original module bytes and `all-u64-pairs`.
-Unflagged arithmetic instructions keep their existing admission rules.
+Unflagged arithmetic instructions use the admission rules below.
 Unflagged `llvm.minnum` and `llvm.maxnum` keep their ordered zero results.
-The rule does not change unflagged evaluation order or division results.
+Admitted arithmetic instructions preserve evaluation order and exact numeric results.
+
+Native replay admits `fadd`, `fsub`, and `fmul` only with two finite constant scalar operands.
+The same rule applies to `fdiv` and `frem`, with a nonzero divisor.
+Operands must use `float` or `double`.
+NaN, infinite, variable, and vector operands report `unsupported` before driver creation.
+Both signs of a zero divisor report `unsupported`.
+
+`fneg`, `llvm.fabs`, and `llvm.copysign` preserve their bit-pattern rules and remain eligible for native replay.
 
 Native replay admits `llvm.minnum.*`, `llvm.maxnum.*`, `llvm.minimum.*`, and `llvm.maximum.*` only with two constant non-NaN scalar operands.
 Operands must use `float` or `double`.

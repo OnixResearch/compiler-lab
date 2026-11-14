@@ -35,6 +35,7 @@ const UNSUPPORTED_FLOAT_FLAGS: [&str; 5] = ["contract", "nsz", "arcp", "reassoc"
 const SHIFT_OPERATIONS: [&str; 3] = ["shl", "lshr", "ashr"];
 const SATURATING_SHIFT_INTRINSICS: [&str; 2] = ["llvm.sshl.sat", "llvm.ushl.sat"];
 const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
+const FLOAT_BINARY_OPERATIONS: [&str; 5] = ["fadd", "fsub", "fmul", "fdiv", "frem"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
 const FLOAT_MIN_MAX_INTRINSICS: [&str; 4] =
     ["llvm.minnum", "llvm.maxnum", "llvm.minimum", "llvm.maximum"];
@@ -847,6 +848,21 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             "The {side} llvm.fma operands are outside the finite-constant scalar native replay profile"
         ));
     }
+    for (operation, found) in FLOAT_BINARY_OPERATIONS
+        .into_iter()
+        .zip(features.unsafe_float_binary)
+    {
+        if found {
+            let divisor = if matches!(operation, "fdiv" | "frem") {
+                " and a nonzero divisor"
+            } else {
+                ""
+            };
+            reasons.push(format!(
+                "The {side} {operation} operands need finite scalar constants{divisor} for native replay"
+            ));
+        }
+    }
     for (operation, found) in VECTOR_INDEX_OPERATIONS
         .into_iter()
         .zip(features.unbounded_vector_indices)
@@ -1485,25 +1501,7 @@ fn intrinsic_has_float_constants(
         let Some(LlvmToken::Word(value)) = token else {
             return Ok(false);
         };
-        let start = position - value.len();
-        if (value.ends_with('e') || value.ends_with('E'))
-            && body.as_bytes().get(position) == Some(&b'+')
-        {
-            position += 1;
-            while body
-                .as_bytes()
-                .get(position)
-                .is_some_and(u8::is_ascii_digit)
-            {
-                position += 1;
-            }
-        }
-        let value = &body[start..position];
-        let value = if let Some(hex) = value.strip_prefix("0x") {
-            u64::from_str_radix(hex, 16).ok().map(f64::from_bits)
-        } else {
-            value.parse::<f64>().ok()
-        };
+        let value = float_literal_value(body, &mut position, value);
         if !value.is_some_and(|value| accept(float, value))
             || !matches!(
                 next_llvm_token(body, &mut position)?,
@@ -1514,6 +1512,66 @@ fn intrinsic_has_float_constants(
         }
     }
     Ok(true)
+}
+
+fn float_literal_value(body: &str, position: &mut usize, value: &str) -> Option<f64> {
+    let start = *position - value.len();
+    if (value.ends_with('e') || value.ends_with('E'))
+        && body.as_bytes().get(*position) == Some(&b'+')
+    {
+        *position += 1;
+        while body
+            .as_bytes()
+            .get(*position)
+            .is_some_and(u8::is_ascii_digit)
+        {
+            *position += 1;
+        }
+    }
+    let value = &body[start..*position];
+    if let Some(hex) = value.strip_prefix("0x") {
+        u64::from_str_radix(hex, 16).ok().map(f64::from_bits)
+    } else {
+        value.parse::<f64>().ok()
+    }
+}
+
+fn float_binary_has_safe_constants(
+    body: &str,
+    mut position: usize,
+    nonzero_divisor: bool,
+) -> Result<bool> {
+    let Some(LlvmToken::Word(float)) = next_llvm_token(body, &mut position)? else {
+        return Ok(false);
+    };
+    if !matches!(float, "float" | "double") {
+        return Ok(false);
+    }
+    let Some(LlvmToken::Word(first)) = next_llvm_token(body, &mut position)? else {
+        return Ok(false);
+    };
+    let Some(first) = float_literal_value(body, &mut position, first) else {
+        return Ok(false);
+    };
+    if !matches!(
+        next_llvm_token(body, &mut position)?,
+        Some(LlvmToken::Symbol(b','))
+    ) {
+        return Ok(false);
+    }
+    let Some(LlvmToken::Word(second)) = next_llvm_token(body, &mut position)? else {
+        return Ok(false);
+    };
+    let Some(second) = float_literal_value(body, &mut position, second) else {
+        return Ok(false);
+    };
+    Ok(if float == "float" {
+        let first = first as f32;
+        let second = second as f32;
+        first.is_finite() && second.is_finite() && (!nonzero_divisor || second != 0.0)
+    } else {
+        first.is_finite() && second.is_finite() && (!nonzero_divisor || second != 0.0)
+    })
 }
 
 fn vector_index_has_constant_bound(
@@ -1681,6 +1739,7 @@ struct BodyFeatures<'a> {
     unsafe_intrinsics: [bool; POISON_INTRINSICS.len()],
     unsafe_float_min_max: [bool; FLOAT_MIN_MAX_INTRINSICS.len()],
     unsafe_fma: bool,
+    unsafe_float_binary: [bool; FLOAT_BINARY_OPERATIONS.len()],
     unbounded_vector_indices: [bool; VECTOR_INDEX_OPERATIONS.len()],
     unsupported_conversions: [bool; UNSUPPORTED_CONVERSIONS.len()],
     externals: Vec<Cow<'a, str>>,
@@ -1788,6 +1847,16 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                 {
                     features.unsafe_divisors[index] |=
                         !division_has_safe_divisor(body, position, word.starts_with('s'))?;
+                } else if let Some(index) = FLOAT_BINARY_OPERATIONS
+                    .iter()
+                    .position(|operation| *operation == word)
+                {
+                    features.unsafe_float_binary[index] = features.unsafe_float_binary[index]
+                        || !float_binary_has_safe_constants(
+                            body,
+                            position,
+                            matches!(word, "fdiv" | "frem"),
+                        )?;
                 } else if let Some(index) = VECTOR_INDEX_OPERATIONS
                     .iter()
                     .position(|operation| *operation == word)
@@ -3601,6 +3670,97 @@ mod tests {
                                 .unwrap();
                         assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                         assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn floating_binary_nan_results_refuse_before_native_replay() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        let plain =
+            format!("{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 0\n}}\n");
+        for (float, width, nan, input, returned) in [
+            (
+                "double",
+                "64",
+                "0x7FF8000000000001",
+                "%input = bitcast i64 %a to double",
+                "%bits = bitcast double %value to i64\n  ret i64 %bits",
+            ),
+            (
+                "float",
+                "32",
+                "0x7FF8000020000000",
+                "%low = trunc i64 %a to i32\n  %input = bitcast i32 %low to float",
+                "%bits = bitcast float %value to i32\n  %wide = zext i32 %bits to i64\n  ret i64 %wide",
+            ),
+        ] {
+            for operation in ["fadd", "fsub", "fmul", "fdiv", "frem"] {
+                for (kind, first, second) in [
+                    ("nan-first", nan, "1.0"),
+                    ("nan-second", "1.0", nan),
+                    ("variable-first", "%input", "1.0"),
+                    ("variable-second", "1.0", "%input"),
+                    ("infinity", "0x7FF0000000000000", "1.0"),
+                    ("positive-zero-divisor", "0.0", "0.0"),
+                    ("negative-zero-divisor", "0.0", "-0.0"),
+                ] {
+                    if kind.ends_with("zero-divisor") && !matches!(operation, "fdiv" | "frem") {
+                        continue;
+                    }
+                    let selected = format!(
+                        "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  {input}\n  %value = {operation} {float} {first}, {second}\n  %later = {operation} {float} 1.0, 1.0\n  {returned}\n}}\n"
+                    );
+                    for policy in ["exclude", "preserve-symbolic"] {
+                        for side in ["source", "target"] {
+                            let mut request = request();
+                            request.relation = "refinement".to_owned();
+                            request.direction = if side == "source" {
+                                "source-to-target"
+                            } else {
+                                "target-to-source"
+                            }
+                            .to_owned();
+                            request.poison_policy = policy.to_owned();
+                            let name = format!("{operation}-{width}-{kind}-{policy}-{side}");
+                            let case_root = directory.path().join(&name);
+                            fs::create_dir(&case_root).unwrap();
+                            for role in ["source", "target"] {
+                                fs::write(
+                                    case_root.join(format!("{role}.ll")),
+                                    if role == side { &selected } else { &plain },
+                                )
+                                .unwrap();
+                            }
+                            let request_path = case_root.join("request.json");
+                            fs::write(&request_path, serde_json::to_vec(&request).unwrap())
+                                .unwrap();
+                            let out = case_root.join("out");
+                            assert!(
+                                !run(Options {
+                                    common: CommonOptions {
+                                        out: out.clone(),
+                                        toolchain: crate::PINNED_RUST.to_owned(),
+                                        timeout_ms: 30_000,
+                                        max_storage_mib: 64,
+                                        min_free_mib: 0,
+                                        check_lifecycle: false,
+                                    },
+                                    request: Some(request_path),
+                                    replay: None,
+                                })
+                                .unwrap()
+                            );
+                            let report: Value =
+                                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                    .unwrap();
+                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                        }
                     }
                 }
             }
