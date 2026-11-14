@@ -306,6 +306,38 @@ class RtlComparisonTests(unittest.TestCase):
                         expected,
                     )
 
+    def test_blank_trust_boundaries_refuse_the_bundle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            for bundle, fixture in (
+                (baseline, "candidate-barrel.v"),
+                (candidate, "candidate-direct.v"),
+            ):
+                result = self.synthesize(bundle, fixture)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            for role in ("baseline", "candidate"):
+                for index, boundary in enumerate(("", " \t\r\n", "\u2003", "\u00a0")):
+                    with self.subTest(role=role, boundary=boundary):
+                        name = f"{role}-{index}"
+                        changed = root / f"blank-{name}"
+                        shutil.copytree(
+                            baseline if role == "baseline" else candidate, changed
+                        )
+                        document = self.report(changed)
+                        document["trust_boundary"] = boundary
+                        (changed / "report.json").write_text(json.dumps(document))
+                        out = root / f"comparison-{name}"
+                        result = self.compare(
+                            out,
+                            changed if role == "baseline" else baseline,
+                            [changed if role == "candidate" else candidate],
+                        )
+                        self.assertEqual(result.returncode, 2, result.stderr)
+                        self.assertFalse((out / "report.json").exists())
+                        self.assertFalse((out / "comparison.json").exists())
+
     def test_blank_measurement_sources_never_rank(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

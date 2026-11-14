@@ -625,6 +625,10 @@ Each bundle needs a passing outcome, a retained request binding, retained source
 A changed netlist, request, or contract record fails the bundle before ranking.
 The separate `request.json` must equal the request inside the report, so the two records cannot drift apart.
 
+Each retained synthesis report must declare `trust_boundary` with non-whitespace text.
+A blank declaration causes exit `2` before comparison, for either bundle role.
+This check preserves declaration bytes and does not authenticate the provider.
+
 The comparison checks `report.json`, `request.json`, `contract.json`, source files, and netlists under the same bundle path rules.
 An external link or an invalid inventory path refuses the bundle before ranking.
 

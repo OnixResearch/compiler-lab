@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject RTL comparison bundles with blank trust-boundary declarations before ranking. Keep valid declaration text unchanged.
+
 - Check LLVM binary floating-point operands before native pair replay. Preserve finite scalar constants and reject possible NaN results.
 
 - Check LLVM fused multiply-add operands before native pair replay. Preserve finite constants and reject NaN, infinite, variable, or vector operands.

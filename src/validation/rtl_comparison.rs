@@ -253,7 +253,7 @@ fn read_bundle(bundle: &Path) -> Result<(Retained, Vec<usize>)> {
         )?;
     }
     ensure!(
-        !retained.trust_boundary.is_empty(),
+        !retained.trust_boundary.trim().is_empty(),
         "The synthesis bundle declares no trust boundary"
     );
     let contract_path = root.file("contract.json")?;
