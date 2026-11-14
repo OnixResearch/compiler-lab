@@ -515,6 +515,10 @@ A neighbouring `signed_scale` module cannot replace the selected top.
 Replay uses the selected module with the retained parameter configuration.
 Pass the same `--module` value when replay names a nondefault top.
 
+The parameter delimiter `#` can directly follow the module name, as in `module signed_scale#(...)`.
+Both RTL lanes accept this compact header in declaration and port checks.
+A longer identifier still cannot replace the selected module name.
+
 Both simulation lanes connect the fixed `x`, `y`, and `out` ports by name.
 The selected top can declare these ports in any order.
 The interface check still enforces each port's name, direction, and 64-bit width.

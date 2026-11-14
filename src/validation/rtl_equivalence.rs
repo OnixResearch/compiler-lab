@@ -328,7 +328,7 @@ pub(super) fn declares_module(text: &str, module: &str) -> bool {
     let mut from = 0;
     while let Some(found) = text[from..].find(&needle) {
         let after = text[from + found + needle.len()..].chars().next();
-        if matches!(after, Some('(' | ' ' | '\t' | '\n') | None) {
+        if matches!(after, Some('(' | '#' | ' ' | '\t' | '\n') | None) {
             return true;
         }
         from += found + needle.len();
@@ -483,7 +483,7 @@ fn top_body<'a>(text: &'a str, module: &str) -> Option<&'a str> {
     while let Some(found) = text[from..].find(&needle) {
         let start = from + found;
         let after = text[start + needle.len()..].chars().next();
-        if matches!(after, Some('(' | ' ' | '\t' | '\n') | None) {
+        if matches!(after, Some('(' | '#' | ' ' | '\t' | '\n') | None) {
             let mut search = start + needle.len();
             while let Some(found) = text[search..].find("endmodule") {
                 let at = search + found;
@@ -1204,6 +1204,13 @@ mod tests {
         assert!(interface_reasons(good, "signed_scale").is_empty());
         let old_style = "module signed_scale(x, y, out);\n  input [63:0] x;\n  input [63:0] y;\n  output [63:0] out;\nendmodule\n";
         assert!(interface_reasons(old_style, "signed_scale").is_empty());
+        let compact = "module signed_scale#(parameter MASK = 63)(input [63:0] x, input [63:0] y, output [63:0] out);\nendmodule\n";
+        assert!(declares_module(compact, "signed_scale"));
+        assert!(interface_reasons(compact, "signed_scale").is_empty());
+        assert!(!declares_module(
+            &compact.replace("signed_scale", "signed_scale_helper"),
+            "signed_scale"
+        ));
         assert!(declares_module(good, "signed_scale"));
         assert!(declares_module(good, "signed_scalex") == false);
         assert!(

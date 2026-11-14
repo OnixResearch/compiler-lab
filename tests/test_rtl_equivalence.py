@@ -175,7 +175,7 @@ class RtlEquivalenceTests(unittest.TestCase):
                         if parameterized:
                             candidate_text = candidate_text.replace(
                                 "parameter MASK = 63", "parameter MASK = 0", 1
-                            )
+                            ).replace("module alternate_scale #", "module alternate_scale#", 1)
                             candidate_text += (
                                 "module signed_scale(input [63:0] x, "
                                 "input [63:0] y, output [63:0] out);\n"

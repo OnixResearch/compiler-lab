@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept compact parameter headers in both RTL admission lanes. Treat `#` as a module-name boundary without accepting longer identifiers.
+
 - Apply frozen shared parameters to RTL synthesis references before equivalence checks. Preserve replay configuration and report reference elaboration errors as harness errors.
 
 - Check LLVM floating-point width conversions before native pair replay. Preserve non-NaN scalar constants and reject possible NaN results.
