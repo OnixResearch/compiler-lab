@@ -391,8 +391,8 @@ fn validate_contract(contract: &Contract) -> Result<Option<String>> {
             "The ready/valid profile needs a one-entry capacity"
         ),
         _ => ensure!(
-            (2..=8).contains(&contract.capacity),
-            "The FIFO profile bounds the capacity from two to eight entries"
+            (1..=8).contains(&contract.capacity),
+            "The FIFO profile bounds the capacity from one to eight entries"
         ),
     }
     let mut identities = BTreeSet::new();
@@ -475,7 +475,7 @@ fn script(
     property: Option<&Property>,
     cover: Option<&Cover>,
     depth: u64,
-    counterexample: Option<&Path>,
+    model: Option<&Path>,
 ) -> String {
     use std::fmt::Write;
     let mut text = String::new();
@@ -501,7 +501,7 @@ fn script(
     ] {
         writeln!(text, "{pass}").unwrap();
     }
-    let mut sat = format!("sat -seq {depth}");
+    let mut sat = format!("sat -seq {depth} -show-inputs -show-outputs");
     for monitor in &contract.initial.monitors {
         write!(sat, " -set-init {monitor} 0").unwrap();
     }
@@ -517,7 +517,7 @@ fn script(
     } else if let Some(cover) = cover {
         write!(sat, " -set-at {depth} {} 1'b1", cover.signal).unwrap();
     }
-    if let Some(path) = counterexample {
+    if let Some(path) = model {
         write!(sat, " -dump_json \"{}\"", path.display()).unwrap();
     }
     writeln!(text, "{sat}").unwrap();
@@ -574,7 +574,7 @@ fn check(
     label: &str,
     script_path: &Path,
     prove: bool,
-    counterexample: Option<&Path>,
+    model: Option<&Path>,
 ) -> Result<(String, bool, Option<String>)> {
     let mut command = Command::new("yosys");
     command.arg("-s").arg(script_path);
@@ -589,8 +589,8 @@ fn check(
     } else {
         verdict == "reached"
     };
-    let retained = counterexample
-        .filter(|_| !passed)
+    let retained = model
+        .filter(|_| if prove { !passed } else { passed })
         .filter(|path| path.is_file())
         .map(|path| {
             let raw = fs::read_to_string(path)?;
@@ -667,6 +667,8 @@ struct CoverResult {
     bound: u64,
     outcome: String,
     detail: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    witness: Option<Value>,
 }
 
 fn request_for(replay: &Path) -> Result<Request> {
@@ -921,16 +923,24 @@ pub fn run(options: Options) -> Result<bool> {
     }
     for cover in &contract.covers {
         let path = script_directory.join(format!("cover-{}.ys", cover.id));
+        let model = counterexample_directory.join(format!("cover-{}.json", cover.id));
         fs::write(
             &path,
-            script(&contract, &sources, None, Some(cover), request.depth, None),
+            script(
+                &contract,
+                &sources,
+                None,
+                Some(cover),
+                request.depth,
+                Some(&model),
+            ),
         )?;
-        let (outcome, admitted, _) = check(
+        let (outcome, admitted, retained) = check(
             &mut session,
             &format!("cover-{}", cover.id),
             &path,
             false,
-            None,
+            Some(&model),
         )?;
         if !admitted {
             unreached.push(format!(
@@ -945,6 +955,9 @@ pub fn run(options: Options) -> Result<bool> {
             bound: request.depth,
             outcome,
             detail: None,
+            witness: retained
+                .map(|text| serde_json::from_str(&text))
+                .transpose()?,
         });
     }
     let shallow = request.depth < request.declared_bound;

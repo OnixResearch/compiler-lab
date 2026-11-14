@@ -1,0 +1,590 @@
+{
+  "schema": 1,
+  "contract": "fursoy-fifo-bounded-v1",
+  "width": 8,
+  "bound": 16,
+  "cases": [
+    {
+      "id": "depth-1-wrap-reset",
+      "capacity": 1,
+      "cycles": [
+        {
+          "rst": 1,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x01",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x11",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x22",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x33",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x44",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x55",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x66",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x77",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x88",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x99",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xaa",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xbb",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xcc",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xdd",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xee",
+          "out_ready": 0
+        },
+        {
+          "rst": 1,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xff",
+          "out_ready": 1
+        }
+      ]
+    },
+    {
+      "id": "depth-1-flush-empty",
+      "capacity": 1,
+      "cycles": [
+        {
+          "rst": 1,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0x02",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xa1",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xb2",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 1,
+          "in_valid": 1,
+          "in_data": "0xc3",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xd4",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xe5",
+          "out_ready": 0
+        },
+        {
+          "rst": 1,
+          "flush": 1,
+          "in_valid": 1,
+          "in_data": "0xf6",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0x17",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x28",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0x39",
+          "out_ready": 0
+        }
+      ]
+    },
+    {
+      "id": "depth-2-wrap-reset",
+      "capacity": 2,
+      "cycles": [
+        {
+          "rst": 1,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x01",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x11",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x22",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x33",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x44",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x55",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x66",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x77",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x88",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x99",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xaa",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xbb",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xcc",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xdd",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xee",
+          "out_ready": 0
+        },
+        {
+          "rst": 1,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xff",
+          "out_ready": 1
+        }
+      ]
+    },
+    {
+      "id": "depth-2-flush-empty",
+      "capacity": 2,
+      "cycles": [
+        {
+          "rst": 1,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0x02",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xa1",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xb2",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 1,
+          "in_valid": 1,
+          "in_data": "0xc3",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xd4",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xe5",
+          "out_ready": 0
+        },
+        {
+          "rst": 1,
+          "flush": 1,
+          "in_valid": 1,
+          "in_data": "0xf6",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0x17",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x28",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0x39",
+          "out_ready": 0
+        }
+      ]
+    },
+    {
+      "id": "depth-3-wrap-reset",
+      "capacity": 3,
+      "cycles": [
+        {
+          "rst": 1,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x01",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x11",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x22",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x33",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x44",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x55",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x66",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x77",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x88",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x99",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xaa",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xbb",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xcc",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xdd",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xee",
+          "out_ready": 0
+        },
+        {
+          "rst": 1,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xff",
+          "out_ready": 1
+        }
+      ]
+    },
+    {
+      "id": "depth-3-flush-empty",
+      "capacity": 3,
+      "cycles": [
+        {
+          "rst": 1,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0x02",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xa1",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xb2",
+          "out_ready": 0
+        },
+        {
+          "rst": 0,
+          "flush": 1,
+          "in_valid": 1,
+          "in_data": "0xc3",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0xd4",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0xe5",
+          "out_ready": 0
+        },
+        {
+          "rst": 1,
+          "flush": 1,
+          "in_valid": 1,
+          "in_data": "0xf6",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0x17",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 1,
+          "in_data": "0x28",
+          "out_ready": 1
+        },
+        {
+          "rst": 0,
+          "flush": 0,
+          "in_valid": 0,
+          "in_data": "0x39",
+          "out_ready": 0
+        }
+      ]
+    }
+  ]
+}

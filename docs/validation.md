@@ -462,6 +462,7 @@ Exact integers above 2^53 keep their decimal value in a receipt and in every rep
 The `rtl-protocol` command checks one versioned transition contract against retained RTL and a formal harness.
 The initial profiles are `ready-valid-v1` and `fifo-v1`.
 Each profile admits one positive-edge clock, a synchronous reset, and a fixed data width.
+The FIFO profile admits capacities from one through eight entries.
 
 ```sh
 ./target/debug/compiler-lab validate rtl-protocol \
@@ -490,7 +491,8 @@ A probe of `-tempinduct` on the present `ready-valid` monitor fails its base cas
 The finite-width `pushed` and `popped` counters do not hold from an arbitrary initial state.
 An unbounded route first needs a sound ghost abstraction, which is [#131](https://github.com/brittonr/compiler-lab/issues/131).
 
-A counterexample retains its WaveJSON trace and digest.
+The solver retains input and output values with each counterexample and reached-cover witness.
+Each `covers[].witness` record names its WaveJSON file and retained digest.
 Yosys writes a bare backslash in a signal name, so the lane doubles it and the trace reads as JSON.
 The report marks that normalization on the counterexample record.
 Replay reads the retained request and refuses changed RTL, harness, contract, or solver bytes.
@@ -498,6 +500,59 @@ Replay reads the retained request and refuses changed RTL, harness, contract, or
 The retained `defect-matrix.json` links each negative control to its obligation and evidence kind.
 A later handoff defect stays hidden below its observable bound.
 The corrected companion holds the same obligations at the small and large initialization configurations.
+
+### Pinned Fursoy FIFO qualification
+
+The [FIFO fixture](../extensions/fursoy_fifo/manifest.json) retains Fursoy revision `e0233f43dd5f44252859173e818066654d649c8f` and its Apache license.
+It checks 8-bit words at separate depths 1, 2, and 3 through the existing `rtl-protocol` route.
+Each profile uses one positive-edge clock and synchronous active-high reset and flush.
+Reset and flush suppress transfers and discard queued items at the positive edge.
+A full queue can accept input when the consumer is ready, including simultaneous replacement.
+
+```sh
+cargo build --locked --bin compiler-lab
+python3 extensions/fursoy_fifo/qualify.py --out runs/fursoy-fifo
+```
+
+The runner needs Python, sv2v, Yosys, Verilator, a C++ compiler, and GNU Make.
+The project shell supplies the pinned tools.
+The default deadline is 120 seconds per child command.
+Each output path must be new.
+
+An independent item-list oracle checks both sides of every concrete positive edge.
+The six corpus traces cover empty behavior, full replacement, wraparound, repeated stalls, reset while nonempty, and flush while nonempty.
+A separate queue monitor checks public handshakes, occupancy, ordering, conservation, stalled data, reset and flush, full replacement, and empty output.
+The candidate state starts arbitrary in the formal check, and reset asserts at the first step.
+Later inputs remain unconstrained two-state values.
+
+Each formal profile declares a bound of 16 steps.
+Nine reachability covers establish a satisfiable reset environment and the named transition scenarios within that bound.
+The report retains concrete models for rejected properties and reached covers.
+Every model enters the original SystemVerilog simulation with the same inputs and initial memory.
+
+Yosys can remove unobserved storage from a model.
+Replay sets those unconstrained memory words to zero and records that choice.
+Every public output must still match the solver model at every retained step.
+The independent queue oracle also checks the resulting raw trace.
+The source's own assertions remain active.
+
+Pointer, count, order, stalled-data, and flush controls must reject their named safety property.
+The pointer and order controls remain equivalent at depth one, where both pointer choices name the same slot.
+The report preserves those passing cases instead of inventing defects.
+The original FIFO is a positive control, not an asserted upstream defect.
+
+The retained inputs include the source, license, corpus, mutation definitions, contracts, formal monitor, testbench, Python checker, common helper, and exact checker binary.
+Replay does not need the original fixture directory or original compiler-lab executable:
+
+```sh
+python3 runs/fursoy-fifo/inputs/qualify.py --out runs/fursoy-fifo-replay
+```
+
+A top-level `pass` means that the bounded controls match their declared outcomes.
+Inspect each candidate's `bounded_safety`, `sample_outcome`, `witness_replay`, and exact checked bound.
+Shallow, unsupported, or incomplete evidence cannot establish this qualification.
+The profile does not establish other widths or depths, whole-core correctness, induction, fairness, or eventual delivery.
+Issues [#131](https://github.com/brittonr/compiler-lab/issues/131) and [#132](https://github.com/brittonr/compiler-lab/issues/132) retain those separate proof goals.
 
 ### Combinational RTL admission
 

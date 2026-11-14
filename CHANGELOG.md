@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Qualify a pinned Fursoy FIFO at 8-bit width and depths 1, 2, and 3. Retain bounded safety, reachability witnesses, source mutations, and raw-state replay.
+
+- Admit one-entry FIFO protocol contracts and retain public signal values for concrete counterexample and cover replay.
+
 - Qualify pinned Fursoy SRA and SRAW through separate all-input obligations and raw RTL simulation. Retain source mutations, concrete solver witnesses, checker identities, and self-contained replay.
 
 - Add the `signed-scale-word` RTL contract and controlled output-equality miters. Replay concrete counterexamples and keep missing proof results unverified.
