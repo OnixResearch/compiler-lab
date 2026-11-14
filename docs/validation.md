@@ -1372,6 +1372,17 @@ Infinite arguments can produce NaN without a NaN input.
 Base names and overloaded names use the same checks.
 Both modules, both poison policies, and fresh or retained replay use these checks.
 
+Native replay admits [`llvm.pow.*`](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-pow-intrinsic) only with two finite constant scalar operands of type `float` or `double`.
+The base must be nonnegative, or the exponent must have no fractional part.
+Negative bases with integer exponents remain eligible.
+Both signed zeros are eligible bases.
+Overflow and negative powers of zero can produce infinity.
+
+Negative bases with fractional exponents can produce NaN from finite inputs.
+NaN, infinite, variable, vector, and other floating-point formats report `unsupported` before driver creation.
+Calls to the base name `llvm.pow` use the same checks.
+Both modules, both poison policies, and fresh or retained replay use these checks.
+
 Native replay admits [`fptrunc`](https://releases.llvm.org/21.1.0/docs/LangRef.html#fptrunc-to-instruction) from `double` to `float` only with a constant non-NaN operand.
 The same rule admits [`fpext`](https://releases.llvm.org/21.1.0/docs/LangRef.html#fpext-to-instruction) from `float` to `double`.
 Signed zeros, infinities, and finite values keep their exact conversion results.

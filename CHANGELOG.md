@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check LLVM power operands before native pair replay. Preserve negative bases with integer exponents and refuse possible NaN results.
+
 - Check LLVM sine and cosine operands before native pair replay. Preserve finite scalar constants and refuse possible NaN results.
 
 - Check LLVM exponential and logarithmic operands before native pair replay. Preserve safe constants and refuse possible NaN results.
