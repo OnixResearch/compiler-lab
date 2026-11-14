@@ -46,7 +46,7 @@ const FLOAT_MIN_MAX_INTRINSICS: [&str; 6] = [
     "llvm.minimumnum",
     "llvm.maximumnum",
 ];
-const FLOAT_ROUND_INTRINSICS: [&str; 7] = [
+const FLOAT_UNARY_INTRINSICS: [&str; 8] = [
     "llvm.floor",
     "llvm.ceil",
     "llvm.trunc",
@@ -54,6 +54,7 @@ const FLOAT_ROUND_INTRINSICS: [&str; 7] = [
     "llvm.roundeven",
     "llvm.rint",
     "llvm.nearbyint",
+    "llvm.canonicalize",
 ];
 const UNSUPPORTED_INTRINSICS: [&str; 18] = [
     "llvm.assume",
@@ -859,9 +860,9 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
             ));
         }
     }
-    for (intrinsic, found) in FLOAT_ROUND_INTRINSICS
+    for (intrinsic, found) in FLOAT_UNARY_INTRINSICS
         .into_iter()
-        .zip(features.unsafe_float_rounding)
+        .zip(features.unsafe_float_unary)
     {
         if found {
             reasons.push(format!(
@@ -1810,7 +1811,7 @@ struct BodyFeatures<'a> {
     unsafe_divisors: [bool; DIVISION_OPERATIONS.len()],
     unsafe_intrinsics: [bool; POISON_INTRINSICS.len()],
     unsafe_float_min_max: [bool; FLOAT_MIN_MAX_INTRINSICS.len()],
-    unsafe_float_rounding: [bool; FLOAT_ROUND_INTRINSICS.len()],
+    unsafe_float_unary: [bool; FLOAT_UNARY_INTRINSICS.len()],
     unsafe_fma: bool,
     unsafe_sqrt: bool,
     unsafe_float_binary: [bool; FLOAT_BINARY_OPERATIONS.len()],
@@ -1863,11 +1864,11 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                             !value.is_nan()
                         })?;
                 }
-                if let Some(index) = FLOAT_ROUND_INTRINSICS.iter().position(|intrinsic| {
+                if let Some(index) = FLOAT_UNARY_INTRINSICS.iter().position(|intrinsic| {
                     name.strip_prefix(*intrinsic)
                         .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('.'))
                 }) {
-                    features.unsafe_float_rounding[index] = features.unsafe_float_rounding[index]
+                    features.unsafe_float_unary[index] = features.unsafe_float_unary[index]
                         || !intrinsic_has_float_constants(body, position, b")", |_, value| {
                             !value.is_nan()
                         })?;
@@ -3895,7 +3896,7 @@ mod tests {
     }
 
     #[test]
-    fn floating_rounding_nan_operands_refuse_before_native_replay() {
+    fn floating_unary_nan_operands_refuse_before_native_replay() {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
         let preamble = template.split_once("define ").unwrap().0;
@@ -3907,6 +3908,7 @@ mod tests {
             "llvm.roundeven",
             "llvm.rint",
             "llvm.nearbyint",
+            "llvm.canonicalize",
         ] {
             for (float, suffix, nan, signaling, input, returned, preferred) in [
                 (
@@ -3929,8 +3931,17 @@ mod tests {
                 ),
             ] {
                 for symbol in [format!("{intrinsic}.{suffix}"), intrinsic.to_owned()] {
+                    let plain_bits = if intrinsic == "llvm.canonicalize" {
+                        if suffix == "f64" {
+                            0xFFF800000000002A
+                        } else {
+                            0xFFC0002A
+                        }
+                    } else {
+                        preferred
+                    };
                     let plain = format!(
-                        "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 {preferred}\n}}\n"
+                        "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 {plain_bits}\n}}\n"
                     );
                     for (kind, operand) in [
                         ("quiet-nan", nan),

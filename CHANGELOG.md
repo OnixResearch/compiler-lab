@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check LLVM canonicalization operands before native pair replay. Preserve non-NaN constants and reject unsafe NaN sign comparisons.
+
 - Bind RTL comparisons to declared reference semantics. Reject incomplete reference declarations before ranking. Comparison key digests change.
 
 - Bind RTL comparison keys to declared input domains and port layouts. Reject missing or blank declarations before ranking. Comparison key digests change.

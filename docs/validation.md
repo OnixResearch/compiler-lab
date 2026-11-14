@@ -1307,6 +1307,15 @@ Both modules, both poison policies, and fresh or retained replay use this rule.
 LLVM assumes the default nearest-even rounding mode for [`llvm.rint`](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-rint-intrinsic) and [`llvm.nearbyint`](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-nearbyint-intrinsic).
 The lane does not add a custom floating-point environment model.
 
+Native replay admits `llvm.canonicalize.*` only with one constant non-NaN scalar operand of type `float` or `double`.
+The same check applies to the base name `llvm.canonicalize`.
+NaN, variable, vector, and other floating-point formats report `unsupported` before driver creation.
+Both modules, both poison policies, and fresh or retained replay use this rule.
+
+The [canonicalization rule](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-canonicalize-intrinsic) conserves NaN payloads, subject to its stated exceptions.
+Its NaN sign can differ under the [general NaN rule](https://releases.llvm.org/21.1.0/docs/LangRef.html#behavior-of-floating-point-nan-values).
+One native NaN sign difference does not refute those permitted choices.
+
 Native replay admits `llvm.fma.*` only with three finite constant scalar operands of type `float` or `double`.
 The same check applies to the base name `llvm.fma`.
 Finite calls preserve exact fused results, signed zeros, and overflow results.
