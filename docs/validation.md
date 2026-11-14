@@ -520,6 +520,10 @@ The selected top can declare these ports in any order.
 The interface check still enforces each port's name, direction, and 64-bit width.
 The same rule applies to retained replay and synthesized netlists.
 
+The port reader uses checked range spans and checked width arithmetic.
+An explicit range with invalid bounds cannot inherit an earlier port width.
+Both RTL commands report these cases as `unsupported` at the interface stage, including retained replay.
+
 Each replay output retains the domain request and exact copies of the reference and candidate sources.
 The output can serve as the next replay input without the original run directory.
 Synthesis replay outputs also support `rtl-comparison`.

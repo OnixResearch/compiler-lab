@@ -393,7 +393,7 @@ fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
             .filter_map(|other| tail.find(other))
             .min()
             .unwrap_or(tail.len());
-        let mut width = 1;
+        let mut width = Some(1);
         for chunk in tail[..end].split(',') {
             let chunk = chunk.trim_matches(|character: char| {
                 !character.is_alphanumeric()
@@ -402,13 +402,13 @@ fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
                     && character != ']'
                     && character != ':'
             });
-            if let Some(found) = range_width(chunk) {
-                width = found;
+            if let Some(open) = chunk.find('[') {
+                width = range_width(chunk, open);
             }
             let tokens =
                 chunk.split(|character: char| !character.is_alphanumeric() && character != '_');
             if tokens.into_iter().any(|token| token == name) {
-                return Some(width);
+                return width;
             }
         }
     }
@@ -416,12 +416,12 @@ fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
 }
 
 /// The bit span that a bracket range names.
-fn range_width(text: &str) -> Option<u64> {
-    let span = &text[text.find('[')? + 1..text.find(']')?];
+fn range_width(text: &str, open: usize) -> Option<u64> {
+    let span = text.get(open + 1..text.find(']')?)?;
     let (top, bottom) = span.split_once(':')?;
     let top = top.trim().parse::<u64>().ok()?;
     let bottom = bottom.trim().parse::<u64>().ok()?;
-    Some(top.abs_diff(bottom) + 1)
+    top.abs_diff(bottom).checked_add(1)
 }
 
 /// A range counts its bits whatever the order, and a later name inherits.
@@ -439,6 +439,41 @@ fn a_range_counts_its_bits() {
     assert_eq!(port_width(continued, "input", "y"), Some(64));
     let mixed = "module m(input [63:0] x, input [7:0] y);\nendmodule\n";
     assert_eq!(port_width(mixed, "input", "y"), Some(8));
+}
+
+#[test]
+fn invalid_ranges_do_not_inherit_widths() {
+    for span in [
+        "[WIDTH:0]",
+        "[18446744073709551615:0]",
+        "[0:18446744073709551615]",
+        "[18446744073709551616:0]",
+        "[63:]",
+        "[63:0",
+        "] [63:0]",
+    ] {
+        let source = format!(
+            "module m(input signed [63:0] x, {span} y, z, input [63:0] next);\nendmodule\n"
+        );
+        assert_eq!(port_width(&source, "input", "x"), Some(64), "{span}");
+        assert_eq!(port_width(&source, "input", "y"), None, "{span}");
+        assert_eq!(port_width(&source, "input", "z"), None, "{span}");
+        assert_eq!(port_width(&source, "input", "next"), Some(64), "{span}");
+    }
+}
+
+#[test]
+fn range_widths_preserve_representable_boundary_values() {
+    for (span, expected) in [
+        ("[0:0]", 1),
+        ("[18446744073709551615:18446744073709551615]", 1),
+        ("[18446744073709551615:18446744073709551552]", 64),
+        ("[18446744073709551552:18446744073709551615]", 64),
+        ("[18446744073709551614:0]", u64::MAX),
+        ("[0:18446744073709551614]", u64::MAX),
+    ] {
+        assert_eq!(range_width(span, 0), Some(expected), "{span}");
+    }
 }
 
 /// The top module body alone, so a neighbouring module cannot answer for it.

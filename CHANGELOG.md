@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check RTL port ranges before source and netlist simulation. Reject width overflow and invalid bracket spans without a panic.
+
 - Connect RTL contract ports by name in source and netlist simulations. Preserve named-port semantics across declaration orders.
 
 - Use selected tops in RTL source and netlist simulations. Retain domain requests and source closures so replay outputs support repeated replay and comparisons.

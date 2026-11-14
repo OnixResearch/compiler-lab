@@ -42,6 +42,57 @@ class RtlEquivalenceTests(unittest.TestCase):
     def report(self, out):
         return json.loads((out / "report.json").read_text())
 
+    def test_invalid_port_ranges_stop_at_interface(self):
+        ranges = (
+            "[18446744073709551615:0]",
+            "[0:18446744073709551615]",
+            "] [63:0]",
+        )
+        for lane in ("rtl-equivalence", "rtl-synthesis"):
+            for span in ranges:
+                for port in ("x", "y", "out"):
+                    with self.subTest(lane=lane, span=span, port=port):
+                        with tempfile.TemporaryDirectory() as directory:
+                            root = Path(directory)
+                            candidate = root / "candidate.v"
+                            declarations = ", ".join(
+                                f"{'output' if name == 'out' else 'input'} "
+                                f"{span if name == port else '[63:0]'} {name}"
+                                for name in ("x", "y", "out")
+                            )
+                            candidate.write_text(
+                                f"module signed_scale({declarations});\n"
+                                "assign out = $signed(x) >>> (y & 63);\n"
+                                "endmodule\n"
+                            )
+                            out = root / "run"
+                            result = subprocess.run(
+                                [
+                                    str(LAB), "validate", lane,
+                                    "--reference", str(fixture("reference.v")),
+                                    "--candidate", str(candidate),
+                                    "--min-free-mib", "128",
+                                    "--max-storage-mib", "64",
+                                    "--out", str(out),
+                                ],
+                                cwd=ROOT,
+                                capture_output=True,
+                                text=True,
+                                timeout=120,
+                            )
+                            self.assertEqual(
+                                result.returncode, 1, result.stdout + result.stderr
+                            )
+                            report = self.report(out)
+                            self.assertEqual(report["outcome"], "unsupported")
+                            self.assertEqual(
+                                [
+                                    (row["stage"], row["outcome"])
+                                    for row in report["observations"]
+                                ],
+                                [("interface", "unsupported")],
+                            )
+
     def test_named_ports_run_in_any_declaration_order(self):
         orders = (
             ("x", "out", "y"),
