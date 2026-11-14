@@ -1365,6 +1365,13 @@ For logarithms, negative operands also report `unsupported`.
 Base names and overloaded names use the same checks.
 Both modules, both poison policies, and fresh or retained replay use these checks.
 
+Native replay admits [`llvm.sin.*`](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-sin-intrinsic) and [`llvm.cos.*`](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-cos-intrinsic) only with one finite constant scalar operand of type `float` or `double`.
+Both signed zeros and finite negative operands remain eligible.
+NaN, infinite, variable, vector, and other floating-point formats report `unsupported` before driver creation.
+Infinite arguments can produce NaN without a NaN input.
+Base names and overloaded names use the same checks.
+Both modules, both poison policies, and fresh or retained replay use these checks.
+
 Native replay admits [`fptrunc`](https://releases.llvm.org/21.1.0/docs/LangRef.html#fptrunc-to-instruction) from `double` to `float` only with a constant non-NaN operand.
 The same rule admits [`fpext`](https://releases.llvm.org/21.1.0/docs/LangRef.html#fpext-to-instruction) from `float` to `double`.
 Signed zeros, infinities, and finite values keep their exact conversion results.

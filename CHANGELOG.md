@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check LLVM sine and cosine operands before native pair replay. Preserve finite scalar constants and refuse possible NaN results.
+
 - Check LLVM exponential and logarithmic operands before native pair replay. Preserve safe constants and refuse possible NaN results.
 
 - Accept one optional sign in literal RTL port bounds. Use checked magnitude arithmetic and preserve overflow refusals, exact source bytes, and replay bindings.
