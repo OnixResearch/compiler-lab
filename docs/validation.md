@@ -535,10 +535,16 @@ The selected top can declare these ports in any order.
 The interface check still enforces each port's name, direction, and 64-bit width.
 The same rule applies to retained replay and synthesized netlists.
 
-The port reader uses checked range spans and checked width arithmetic.
+The port reader uses source tokens for directions, names, and literal decimal range bounds.
+Comments and strings cannot supply declarations or change an inherited width.
+Local function and task ports do not count as module ports.
+Initializer references do not declare ports.
+
+Range width arithmetic keeps its overflow checks.
 An explicit range with invalid bounds cannot inherit an earlier port width.
 Both RTL commands report these cases as `unsupported` at the interface stage, including retained replay.
 The refusal names an unsupported declaration, not an absent port name.
+General range expressions and user-defined type widths remain outside these source checks.
 
 Each replay output retains the domain request and exact copies of the reference and candidate sources.
 The output can serve as the next replay input without the original run directory.

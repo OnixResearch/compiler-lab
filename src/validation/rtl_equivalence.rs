@@ -462,42 +462,118 @@ fn failure_stage(detail: &str) -> &'static str {
 /// One declared width for one named port in the top module body.
 fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
     const DIRECTIONS: [&str; 3] = ["input", "output", "inout"];
-    for (index, _) in text.match_indices(direction) {
-        let tail = &text[index + direction.len()..];
-        let end = DIRECTIONS
-            .iter()
-            .filter_map(|other| tail.find(other))
-            .min()
-            .unwrap_or(tail.len());
-        let mut width = Some(1);
-        for chunk in tail[..end].split(',') {
-            let chunk = chunk.trim_matches(|character: char| {
-                !character.is_alphanumeric()
-                    && character != '_'
-                    && character != '['
-                    && character != ']'
-                    && character != ':'
-            });
-            if let Some(open) = chunk.find('[') {
-                width = range_width(chunk, open);
+    const MODIFIERS: &[&str] = &[
+        "wire", "reg", "logic", "bit", "signed", "unsigned", "var", "tri", "tri0", "tri1", "wand",
+        "wor", "triand", "trior", "uwire", "supply0", "supply1", "scalared", "vectored",
+    ];
+    let mut position = 0;
+    let mut selected = false;
+    let mut width = Some(1);
+    let mut range_seen = false;
+    let mut in_range = false;
+    let mut name_seen = false;
+    let mut in_subroutine = false;
+    let mut in_initializer = false;
+    let mut initializer_depth = 0usize;
+    while let Some((_, token)) = source_token(text, &mut position) {
+        if in_initializer {
+            match token {
+                "(" | "[" | "{" => initializer_depth += 1,
+                ")" | "]" | "}" if initializer_depth > 0 => initializer_depth -= 1,
+                "," if initializer_depth == 0 => {
+                    in_initializer = false;
+                    name_seen = false;
+                    range_seen = false;
+                }
+                ")" | ";" if initializer_depth == 0 => {
+                    in_initializer = false;
+                    selected = false;
+                }
+                _ => {}
             }
-            let tokens =
-                chunk.split(|character: char| !character.is_alphanumeric() && character != '_');
-            if tokens.into_iter().any(|token| token == name) {
-                return width;
+            continue;
+        }
+        if matches!(token, "function" | "task") {
+            in_subroutine = true;
+            selected = false;
+            continue;
+        }
+        if matches!(token, "endfunction" | "endtask") {
+            in_subroutine = false;
+            continue;
+        }
+        if in_subroutine {
+            continue;
+        }
+        if DIRECTIONS.contains(&token) {
+            selected = token == direction;
+            width = Some(1);
+            range_seen = false;
+            in_range = false;
+            name_seen = false;
+            continue;
+        }
+        if !selected {
+            continue;
+        }
+        match token {
+            ")" | ";" => selected = false,
+            "," => {
+                if in_range {
+                    width = None;
+                }
+                in_range = false;
+                range_seen = false;
+                name_seen = false;
             }
+            "[" => {
+                if !range_seen && !name_seen {
+                    width = range_width(text, &mut position);
+                    range_seen = true;
+                    in_range = width.is_none();
+                } else {
+                    in_range = true;
+                }
+            }
+            "]" => {
+                if !in_range {
+                    width = None;
+                    range_seen = true;
+                }
+                in_range = false;
+            }
+            _ if in_range => {}
+            "=" if name_seen => {
+                in_initializer = true;
+                initializer_depth = 0;
+            }
+            _ if !name_seen && MODIFIERS.contains(&token) => {}
+            _ if !name_seen => {
+                if token.strip_prefix('\\').unwrap_or(token) == name {
+                    return width;
+                }
+                name_seen = true;
+            }
+            _ => {}
         }
     }
     None
 }
 
-/// The bit span that a bracket range names.
-fn range_width(text: &str, open: usize) -> Option<u64> {
-    let span = text.get(open + 1..text.find(']')?)?;
-    let (top, bottom) = span.split_once(':')?;
-    let top = top.trim().parse::<u64>().ok()?;
-    let bottom = bottom.trim().parse::<u64>().ok()?;
-    top.abs_diff(bottom).checked_add(1)
+/// Consume literal bounds only when their width is representable.
+fn range_width(text: &str, position: &mut usize) -> Option<u64> {
+    let mut cursor = *position;
+    let top = source_token(text, &mut cursor)?.1.parse::<u64>().ok()?;
+    if source_token(text, &mut cursor)?.1 != ":" {
+        return None;
+    }
+    let bottom = source_token(text, &mut cursor)?.1.parse::<u64>().ok()?;
+    if source_token(text, &mut cursor)?.1 != "]" {
+        return None;
+    }
+    let width = top.abs_diff(bottom).checked_add(1)?;
+    *position = cursor;
+    Some(width)
 }
 
 /// A range counts its bits whatever the order, and a later name inherits.
@@ -515,6 +591,35 @@ fn a_range_counts_its_bits() {
     assert_eq!(port_width(continued, "input", "y"), Some(64));
     let mixed = "module m(input [63:0] x, input [7:0] y);\nendmodule\n";
     assert_eq!(port_width(mixed, "input", "y"), Some(8));
+}
+
+/// Only module port declarations supply directions, names, and literal widths.
+#[test]
+fn port_declarations_ignore_non_port_tokens() {
+    let good = "module m(input [63:0] x, input [63:0] y, output [63:0] out);\nendmodule\n";
+    for source in [
+        good.replace("(input", "(/* input [7:0] x, output [7:0] out */ input"),
+        good.replace("m(", r#"m#(parameter LABEL = "input [7:0] x, output [7:0] out")("#),
+        good.replace("m(", "m#(parameter input$x = 0, parameter output$out = 0)("),
+        good.replace("input [63:0] x", "input /* [7:0] */ [63:0] x"),
+        good.replace("[63:0]", "[63/* high */:/* low */0]"),
+        good.replace("input [63:0] x, input [63:0] y", "input [63:0] x, /* [7:0] */ y"),
+        good.replace("input [63:0] x", r"input [63:0] \x "),
+        "module m(x, y, out);\nfunction [63:0] helper; input [7:0] x; helper = x; endfunction\ninput [63:0] x, y; output [63:0] out;\nendmodule\n".to_owned(),
+        "module m(x, y, out);\ntask helper; input [7:0] x; begin end endtask\ninput [63:0] x, y; output [63:0] out;\nendmodule\n".to_owned(),
+        "module m(x, y, out);\n/* input [7:0] x */ input [63:0] x, y; output [63:0] out;\nendmodule\n".to_owned(),
+    ] {
+        assert!(interface_reasons(&source, "m").is_empty(), "{source:?}");
+    }
+    for source in [
+        "module m(input [63:0] y /* x */);\nendmodule\n",
+        r#"module m(input [63:0] y = "x"); endmodule"#,
+        "module m#(parameter x = 0)(input [63:0] y = helper(1, x)); endmodule",
+        "module m(y); input [63:0] y; wire [63:0] x; endmodule",
+        "module m(y); function [63:0] helper; input [63:0] x; helper = x; endfunction input [63:0] y; endmodule",
+    ] {
+        assert_eq!(port_width(source, "input", "x"), None, "{source:?}");
+    }
 }
 
 #[test]
@@ -548,7 +653,8 @@ fn range_widths_preserve_representable_boundary_values() {
         ("[18446744073709551614:0]", u64::MAX),
         ("[0:18446744073709551614]", u64::MAX),
     ] {
-        assert_eq!(range_width(span, 0), Some(expected), "{span}");
+        let mut position = 1;
+        assert_eq!(range_width(span, &mut position), Some(expected), "{span}");
     }
 }
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use source tokens for RTL port declarations and literal range bounds. Ignore comments, strings, identifier lookalikes, and local function or task ports.
+
 - Use complete source tokens for RTL module boundaries. Ignore comment, string, and identifier lookalikes without changing retained source bytes.
 
 - Accept tabs and line breaks in RTL module headers through one shared reader. Preserve exact keyword and name boundaries, source bytes, and compiler refusals.

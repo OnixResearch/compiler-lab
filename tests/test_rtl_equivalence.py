@@ -187,6 +187,11 @@ class RtlEquivalenceTests(unittest.TestCase):
                             "module/* boundary */\t\nalternate_scale/* boundary */\r\n",
                             1,
                         )
+                        candidate_text = candidate_text.replace(
+                            "input [63:0] x",
+                            "/* input [7:0] x */ input [63/* high */:/* low */0] x",
+                            1,
+                        )
                         candidate.write_text(candidate_text)
                         retained = root / "retained"
                         binding = None
