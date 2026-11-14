@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject incomplete RTL comparison contract keys before ranking. Keep complete contract declarations and their comparison digests unchanged.
+
 - Bind RTL comparisons to the retained Yosys executable and simulation-model digests. Exclude changed identities and reject missing or invalid digests.
 
 - Reject RTL comparison bundles with blank trust-boundary declarations before ranking. Keep valid declaration text unchanged.

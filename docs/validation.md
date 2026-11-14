@@ -680,6 +680,11 @@ It also freezes reference source names and digests, `yosys_blake3`, and `simcell
 These artifact digests identify the Yosys executable and its internal-cell simulation models.
 The synthesis producer stores BLAKE3 artifact digests in fields named `sha256`.
 
+The frozen contract needs nonblank strings for `id`, `cell_model`, `constraints`, and `implementation_seed`.
+Missing, null, non-string, empty, or whitespace-only values cause exit `2` before comparison reports.
+The rule applies to either bundle role, even when both incomplete records match.
+The check preserves nonblank text and the comparison keys of complete contracts.
+
 A candidate bundle that is the baseline bundle refuses, because such a ranking proves nothing.
 A refused baseline names the reasons that its record earned.
 A key that differs from the baseline key makes the whole candidate bundle `incomparable`.

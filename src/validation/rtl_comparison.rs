@@ -300,16 +300,25 @@ fn comparability_key(retained: &Retained) -> Result<(Value, String)> {
             "The retained {role} BLAKE3 digest must use 64 lowercase hexadecimal characters."
         );
     }
+    let contract_field = |name: &str| {
+        contract
+            .get(name)
+            .and_then(Value::as_str)
+            .filter(|value| !value.trim().is_empty())
+            .with_context(|| {
+                format!("The frozen synthesis contract field {name} needs non-whitespace text.")
+            })
+    };
     let key = json!({
         "schema": retained.schema,
         "profile": retained.profile,
         "target": retained.target,
         "yosys_blake3": retained.tools.yosys.sha256,
         "simcells_blake3": retained.tools.simcells.sha256,
-        "contract_id": contract.get("id"),
-        "cell_model": contract.get("cell_model"),
-        "constraints": contract.get("constraints"),
-        "implementation_seed": contract.get("implementation_seed"),
+        "contract_id": contract_field("id")?,
+        "cell_model": contract_field("cell_model")?,
+        "constraints": contract_field("constraints")?,
+        "implementation_seed": contract_field("implementation_seed")?,
         "module": retained.request.module,
         "parameters": retained.request.parameters,
         "reference": retained

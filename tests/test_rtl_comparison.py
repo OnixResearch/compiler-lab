@@ -795,6 +795,58 @@ class RtlComparisonTests(unittest.TestCase):
                         self.assertFalse((out / "report.json").exists())
                         self.assertFalse((out / "comparison.json").exists())
 
+    def test_incomplete_contract_key_fields_refuse_the_bundle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            for bundle, fixture in (
+                (baseline, "candidate-barrel.v"),
+                (candidate, "candidate-direct.v"),
+            ):
+                self.assertEqual(self.synthesize(bundle, fixture).returncode, 0)
+            cases = [("all", "empty-contract")]
+            cases += [
+                (field, fault)
+                for field in (
+                    "id", "cell_model", "constraints", "implementation_seed",
+                )
+                for fault in ("missing", "null", "empty", "whitespace", "non-string")
+            ]
+            for field, fault in cases:
+                for roles in (
+                    ("baseline",), ("candidate",), ("baseline", "candidate"),
+                ):
+                    with self.subTest(field=field, fault=fault, roles=roles):
+                        name = f"{field}-{fault}-{'-'.join(roles)}"
+                        selected = {"baseline": baseline, "candidate": candidate}
+                        for role in roles:
+                            changed = root / f"{name}-{role}"
+                            shutil.copytree(selected[role], changed)
+                            document = self.report(changed)
+                            contract = document["contract"]
+                            if field == "all":
+                                contract.clear()
+                            elif fault == "missing":
+                                del contract[field]
+                            else:
+                                contract[field] = {
+                                    "null": None,
+                                    "empty": "",
+                                    "whitespace": " \t\r\n\u2003",
+                                    "non-string": {"kind": "unspecified"},
+                                }[fault]
+                            (changed / "report.json").write_text(json.dumps(document))
+                            (changed / "contract.json").write_text(json.dumps(contract))
+                            selected[role] = changed
+                        out = root / f"comparison-{name}"
+                        result = self.compare(
+                            out, selected["baseline"], [selected["candidate"]]
+                        )
+                        self.assertEqual(result.returncode, 2, result.stderr)
+                        self.assertFalse((out / "report.json").exists())
+                        self.assertFalse((out / "comparison.json").exists())
+
     def test_a_changed_cell_model_prevents_the_comparison(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
