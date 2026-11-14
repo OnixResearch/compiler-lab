@@ -38,8 +38,14 @@ const DIVISION_OPERATIONS: [&str; 4] = ["udiv", "sdiv", "urem", "srem"];
 const FLOAT_BINARY_OPERATIONS: [&str; 5] = ["fadd", "fsub", "fmul", "fdiv", "frem"];
 const FLOAT_WIDTH_CONVERSIONS: [&str; 2] = ["fptrunc", "fpext"];
 const POISON_INTRINSICS: [&str; 3] = ["llvm.abs", "llvm.ctlz", "llvm.cttz"];
-const FLOAT_MIN_MAX_INTRINSICS: [&str; 4] =
-    ["llvm.minnum", "llvm.maxnum", "llvm.minimum", "llvm.maximum"];
+const FLOAT_MIN_MAX_INTRINSICS: [&str; 6] = [
+    "llvm.minnum",
+    "llvm.maxnum",
+    "llvm.minimum",
+    "llvm.maximum",
+    "llvm.minimumnum",
+    "llvm.maximumnum",
+];
 const UNSUPPORTED_INTRINSICS: [&str; 18] = [
     "llvm.assume",
     "llvm.experimental.widenable.condition",
@@ -1830,7 +1836,7 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                 }
                 if let Some(index) = FLOAT_MIN_MAX_INTRINSICS.iter().position(|intrinsic| {
                     name.strip_prefix(*intrinsic)
-                        .is_some_and(|suffix| suffix.starts_with('.'))
+                        .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('.'))
                 }) {
                     features.unsafe_float_min_max[index] = features.unsafe_float_min_max[index]
                         || !intrinsic_has_float_constants(body, position, b",)", |_, value| {
@@ -3679,7 +3685,20 @@ mod tests {
         let plain = format!(
             "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 9221120237041090560\n}}\n"
         );
-        for intrinsic in ["llvm.minnum", "llvm.maxnum", "llvm.minimum", "llvm.maximum"] {
+        for symbol in [
+            "llvm.minnum",
+            "llvm.minnum.f64",
+            "llvm.maxnum",
+            "llvm.maxnum.f64",
+            "llvm.minimum",
+            "llvm.minimum.f64",
+            "llvm.maximum",
+            "llvm.maximum.f64",
+            "llvm.minimumnum",
+            "llvm.minimumnum.f64",
+            "llvm.maximumnum",
+            "llvm.maximumnum.f64",
+        ] {
             for (kind, arguments) in [
                 (
                     "nan",
@@ -3688,7 +3707,7 @@ mod tests {
                 ("variable", "double %input, double 1.0"),
             ] {
                 let selected = format!(
-                    "{preamble}declare double @{intrinsic}.f64(double, double)\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %input = bitcast i64 %a to double\n  %value = call double @{intrinsic}.f64({arguments})\n  %bits = bitcast double %value to i64\n  ret i64 %bits\n}}\n"
+                    "{preamble}declare double @{symbol}(double, double)\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %input = bitcast i64 %a to double\n  %value = call double @{symbol}({arguments})\n  %bits = bitcast double %value to i64\n  ret i64 %bits\n}}\n"
                 );
                 for policy in ["exclude", "preserve-symbolic"] {
                     for side in ["source", "target"] {
@@ -3701,8 +3720,8 @@ mod tests {
                         }
                         .to_owned();
                         request.poison_policy = policy.to_owned();
-                        request.permitted_externals = vec![format!("{intrinsic}.f64")];
-                        let name = format!("{intrinsic}-{kind}-{policy}-{side}");
+                        request.permitted_externals = vec![symbol.to_owned()];
+                        let name = format!("{symbol}-{kind}-{policy}-{side}");
                         let case_root = directory.path().join(&name);
                         fs::create_dir(&case_root).unwrap();
                         for role in ["source", "target"] {

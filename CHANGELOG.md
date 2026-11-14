@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check LLVM minimum and maximum intrinsics before native pair replay, including `llvm.minimumnum` and `llvm.maximumnum`. Apply the same operand rules to base names and overloaded names. Reject NaN and variable operands before driver creation.
+
 - Use source tokens for RTL port declarations and literal range bounds. Ignore comments, strings, identifier lookalikes, and local function or task ports.
 
 - Use complete source tokens for RTL module boundaries. Ignore comment, string, and identifier lookalikes without changing retained source bytes.

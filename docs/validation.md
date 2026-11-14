@@ -1287,7 +1287,8 @@ Both signs of a zero divisor report `unsupported`.
 
 `fneg`, `llvm.fabs`, and `llvm.copysign` preserve their bit-pattern rules and remain eligible for native replay.
 
-Native replay admits `llvm.minnum.*`, `llvm.maxnum.*`, `llvm.minimum.*`, and `llvm.maximum.*` only with two constant non-NaN scalar operands.
+Native replay admits `llvm.minnum.*`, `llvm.maxnum.*`, `llvm.minimum.*`, `llvm.maximum.*`, `llvm.minimumnum.*`, and `llvm.maximumnum.*` only with two constant non-NaN scalar operands.
+The same check applies to base names without an overload suffix.
 Operands must use `float` or `double`.
 Decimal and hexadecimal constants, signed zeros, and infinities retain their exact numeric replay behavior.
 NaN operands, variable operands, and vector overloads report `unsupported` before driver creation.
