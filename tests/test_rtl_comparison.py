@@ -708,6 +708,93 @@ class RtlComparisonTests(unittest.TestCase):
                                     },
                                 )
 
+    def test_changed_synthesis_identities_never_rank(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            for bundle, fixture in (
+                (baseline, "candidate-barrel.v"),
+                (candidate, "candidate-direct.v"),
+            ):
+                self.assertEqual(self.synthesize(bundle, fixture).returncode, 0)
+            for role in ("baseline", "candidate"):
+                for provider in ("yosys", "simcells"):
+                    with self.subTest(role=role, provider=provider):
+                        changed = root / f"changed-{role}-{provider}"
+                        shutil.copytree(
+                            baseline if role == "baseline" else candidate, changed
+                        )
+                        document = self.report(changed)
+                        digest = document["tools"][provider]["sha256"]
+                        document["tools"][provider]["sha256"] = (
+                            ("0" if digest[0] != "0" else "1") + digest[1:]
+                        )
+                        (changed / "report.json").write_text(json.dumps(document))
+                        out = root / f"comparison-{role}-{provider}"
+                        result = self.compare(
+                            out,
+                            changed if role == "baseline" else baseline,
+                            [changed if role == "candidate" else candidate],
+                        )
+                        self.assertEqual(result.returncode, 1, result.stderr)
+                        report = self.report(out)
+                        self.assertEqual(report["outcome"], "unverified")
+                        self.assertEqual(report["frontier"], [0])
+                        self.assertEqual(
+                            {row["record"] for row in report["ranked"]}, {0}
+                        )
+                        self.assertEqual(
+                            report["search_accounting"]["incomparable"], 1
+                        )
+
+    def test_invalid_synthesis_identities_refuse_the_bundle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            baseline = root / "baseline"
+            candidate = root / "candidate"
+            for bundle, fixture in (
+                (baseline, "candidate-barrel.v"),
+                (candidate, "candidate-direct.v"),
+            ):
+                self.assertEqual(self.synthesize(bundle, fixture).returncode, 0)
+            cases = [("all", "missing")]
+            cases += [
+                (provider, fault)
+                for provider in ("yosys", "simcells")
+                for fault in (
+                    "missing", "missing-digest", "empty", "short", "nonhex",
+                )
+            ]
+            for role in ("baseline", "candidate"):
+                for provider, fault in cases:
+                    with self.subTest(role=role, provider=provider, fault=fault):
+                        changed = root / f"invalid-{role}-{provider}-{fault}"
+                        shutil.copytree(
+                            baseline if role == "baseline" else candidate, changed
+                        )
+                        document = self.report(changed)
+                        if provider == "all":
+                            del document["tools"]
+                        elif fault == "missing":
+                            del document["tools"][provider]
+                        elif fault == "missing-digest":
+                            del document["tools"][provider]["sha256"]
+                        else:
+                            document["tools"][provider]["sha256"] = {
+                                "empty": "", "short": "a" * 63, "nonhex": "z" * 64,
+                            }[fault]
+                        (changed / "report.json").write_text(json.dumps(document))
+                        out = root / f"comparison-{role}-{provider}-{fault}"
+                        result = self.compare(
+                            out,
+                            changed if role == "baseline" else baseline,
+                            [changed if role == "candidate" else candidate],
+                        )
+                        self.assertEqual(result.returncode, 2, result.stderr)
+                        self.assertFalse((out / "report.json").exists())
+                        self.assertFalse((out / "comparison.json").exists())
+
     def test_a_changed_cell_model_prevents_the_comparison(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

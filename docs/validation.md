@@ -675,12 +675,23 @@ A baseline with no admitted record causes exit `2` before a comparison report.
 A comparison with no admitted candidate stays `unverified`.
 The source declaration does not independently verify the count or identify an authenticated provider.
 
-The comparability key freezes the schema, profile, target, contract identity, cell model, constraints, implementation seed, module, parameter set, reference source names and digests, and stage.
+The comparability key freezes the schema, profile, target, contract identity, cell model, constraints, implementation seed, module, parameter set, and stage.
+It also freezes reference source names and digests, `yosys_blake3`, and `simcells_blake3`.
+These artifact digests identify the Yosys executable and its internal-cell simulation models.
+The synthesis producer stores BLAKE3 artifact digests in fields named `sha256`.
+
 A candidate bundle that is the baseline bundle refuses, because such a ranking proves nothing.
 A refused baseline names the reasons that its record earned.
 A key that differs from the baseline key makes the whole candidate bundle `incomparable`.
 The report names that reason and states no percentage.
 The comparison detail names the key mismatch when all candidate bundles are incomparable.
+
+Both artifact digests come from the retained synthesis report's `tools` object.
+Each digest uses 64 lowercase hexadecimal characters.
+A missing or invalid digest causes exit `2` before comparison reports.
+Installation paths do not affect these identities.
+The extended key replaces earlier key digests.
+The consumer does not authenticate these declarations or run the synthesis tools.
 
 Each canonical bundle path can appear only once in a comparison.
 A candidate path that resolves to another selected bundle causes exit `2` before any ranking report.

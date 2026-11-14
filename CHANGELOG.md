@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bind RTL comparisons to the retained Yosys executable and simulation-model digests. Exclude changed identities and reject missing or invalid digests.
+
 - Reject RTL comparison bundles with blank trust-boundary declarations before ranking. Keep valid declaration text unchanged.
 
 - Check LLVM binary floating-point operands before native pair replay. Preserve finite scalar constants and reject possible NaN results.

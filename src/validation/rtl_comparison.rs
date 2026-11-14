@@ -83,12 +83,25 @@ struct NetlistRecord {
 }
 
 #[derive(Debug, Deserialize)]
+struct ArtifactIdentity {
+    // The synthesis producer stores a BLAKE3 digest in this field.
+    sha256: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct SynthesisTools {
+    yosys: ArtifactIdentity,
+    simcells: ArtifactIdentity,
+}
+
+#[derive(Debug, Deserialize)]
 struct Retained {
     schema: u32,
     profile: String,
     target: String,
     request: Request,
     contract: Value,
+    tools: SynthesisTools,
     netlists: Vec<NetlistRecord>,
     measurements: Vec<Measurement>,
     /// `read_bundle` sorts these observations by candidate.
@@ -275,10 +288,24 @@ fn comparability_key(retained: &Retained) -> Result<(Value, String)> {
         .contract
         .as_object()
         .context("The retained synthesis contract is not an object")?;
+    for (role, digest) in [
+        ("Yosys", retained.tools.yosys.sha256.as_str()),
+        ("simulation model", retained.tools.simcells.sha256.as_str()),
+    ] {
+        ensure!(
+            digest.len() == 64
+                && digest
+                    .bytes()
+                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')),
+            "The retained {role} BLAKE3 digest must use 64 lowercase hexadecimal characters."
+        );
+    }
     let key = json!({
         "schema": retained.schema,
         "profile": retained.profile,
         "target": retained.target,
+        "yosys_blake3": retained.tools.yosys.sha256,
+        "simcells_blake3": retained.tools.simcells.sha256,
         "contract_id": contract.get("id"),
         "cell_model": contract.get("cell_model"),
         "constraints": contract.get("constraints"),
