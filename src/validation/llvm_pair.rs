@@ -46,12 +46,14 @@ const FLOAT_MIN_MAX_INTRINSICS: [&str; 6] = [
     "llvm.minimumnum",
     "llvm.maximumnum",
 ];
-const FLOAT_ROUND_INTRINSICS: [&str; 5] = [
+const FLOAT_ROUND_INTRINSICS: [&str; 7] = [
     "llvm.floor",
     "llvm.ceil",
     "llvm.trunc",
     "llvm.round",
     "llvm.roundeven",
+    "llvm.rint",
+    "llvm.nearbyint",
 ];
 const UNSUPPORTED_INTRINSICS: [&str; 18] = [
     "llvm.assume",
@@ -3903,6 +3905,8 @@ mod tests {
             "llvm.trunc",
             "llvm.round",
             "llvm.roundeven",
+            "llvm.rint",
+            "llvm.nearbyint",
         ] {
             for (float, suffix, nan, signaling, input, returned, preferred) in [
                 (

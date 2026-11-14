@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Apply scalar operand checks to LLVM `rint` and `nearbyint` calls before native pair replay. Preserve nearest-even results for non-NaN constants.
+
 - Check LLVM rounding-intrinsic operands before native pair replay. Preserve constant non-NaN scalar results and reject NaN, variable, or vector operands.
 
 - Apply intrinsic operand checks to base names for FMA, saturating shifts, and poison-flag intrinsics. Preserve the existing checks for overloaded names.

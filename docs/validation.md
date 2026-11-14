@@ -1293,12 +1293,15 @@ Operands must use `float` or `double`.
 Decimal and hexadecimal constants, signed zeros, and infinities retain their exact numeric replay behavior.
 NaN operands, variable operands, and vector overloads report `unsupported` before driver creation.
 
-Native replay admits `llvm.floor.*`, `llvm.ceil.*`, `llvm.trunc.*`, `llvm.round.*`, and `llvm.roundeven.*` only with one constant non-NaN scalar operand.
+Native replay admits `llvm.floor.*`, `llvm.ceil.*`, `llvm.trunc.*`, `llvm.round.*`, `llvm.roundeven.*`, `llvm.rint.*`, and `llvm.nearbyint.*` only with one constant non-NaN scalar operand.
 The operand must use `float` or `double`.
 NaN, variable, vector, and other floating-point formats report `unsupported` before driver creation.
 Signed zeros, infinities, and non-NaN constants retain their exact numeric results.
 The same check applies to base names and overloaded names.
 Both modules, both poison policies, and fresh or retained replay use this rule.
+
+LLVM assumes the default nearest-even rounding mode for [`llvm.rint`](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-rint-intrinsic) and [`llvm.nearbyint`](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-nearbyint-intrinsic).
+The lane does not add a custom floating-point environment model.
 
 Native replay admits `llvm.fma.*` only with three finite constant scalar operands of type `float` or `double`.
 The same check applies to the base name `llvm.fma`.
