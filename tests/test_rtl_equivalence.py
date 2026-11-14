@@ -97,6 +97,8 @@ class RtlEquivalenceTests(unittest.TestCase):
         shapes = (
             ("[7:0][7:0]", "", "pass"),
             ("[63:0][0:0]", "", "pass"),
+            ("[6_3:0_0]", "", "pass"),
+            ("[3_1:0]", "", "unsupported"),
             ("[63:0][1:0]", "", "unsupported"),
             ("[63:0]", "[1:0]", "unsupported"),
             ("[18446744073709551614:0][1:0]", "", "unsupported"),

@@ -546,6 +546,12 @@ Comments and strings cannot supply declarations or change an inherited width.
 Local function and task ports do not count as module ports.
 Initializer references do not declare ports.
 
+Decimal bounds accept underscore separators after their first digit.
+`[6_3:0_0]`, `[6__3:0_]`, and `[0_0:6_3]` each describe a 64-bit range.
+The reader preserves source bytes and replay bindings.
+An initial underscore names an identifier, not a numeric literal.
+Checked decimal accumulation still refuses values above `u64::MAX`.
+
 The width of a packed port is the product of all its literal packed dimensions.
 A total width of 64 bits can proceed to simulation and equivalence checks.
 An unpacked dimension after a port name is outside the scalar contract.

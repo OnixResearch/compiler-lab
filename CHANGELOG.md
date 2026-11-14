@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept underscore separators in literal RTL port bounds with checked decimal arithmetic. Preserve identifier refusals, width overflow checks, and replay source bytes.
+
 - Match bare and escaped RTL module names by logical identity. Preserve request spelling, source bytes, and exact identifier boundaries.
 
 - Count all literal packed RTL port dimensions with checked multiplication. Reject unpacked port arrays before source or netlist execution.
