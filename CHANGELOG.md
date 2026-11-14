@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check LLVM rounding-intrinsic operands before native pair replay. Preserve constant non-NaN scalar results and reject NaN, variable, or vector operands.
+
 - Apply intrinsic operand checks to base names for FMA, saturating shifts, and poison-flag intrinsics. Preserve the existing checks for overloaded names.
 
 - Check LLVM minimum and maximum intrinsics before native pair replay, including `llvm.minimumnum` and `llvm.maximumnum`. Apply the same operand rules to base names and overloaded names. Reject NaN and variable operands before driver creation.
