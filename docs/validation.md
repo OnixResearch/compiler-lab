@@ -1294,6 +1294,7 @@ Decimal and hexadecimal constants, signed zeros, and infinities retain their exa
 NaN operands, variable operands, and vector overloads report `unsupported` before driver creation.
 
 Native replay admits `llvm.fma.*` only with three finite constant scalar operands of type `float` or `double`.
+The same check applies to the base name `llvm.fma`.
 Finite calls preserve exact fused results, signed zeros, and overflow results.
 NaN, infinite, variable, and vector operands report `unsupported` before driver creation.
 The [LLVM FMA rule](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-fma-intrinsic) specifies one rounding step.
@@ -1349,7 +1350,7 @@ The lane does not infer bounds from other instructions.
 LLVM returns [poison for an oversized shift](https://llvm.org/docs/LangRef.html#shl-instruction).
 The rule does not change `all-u64-pairs`.
 
-Native replay applies the same bound to scalar `llvm.sshl.sat.*` and `llvm.ushl.sat.*` calls.
+Native replay applies the same bound to scalar `llvm.sshl.sat` and `llvm.ushl.sat` calls, with or without an overload suffix.
 The count must use the same supported integer type as the value.
 The reader skips the first argument and checks the typed count, including supported parameter attributes.
 Variable counts, constant expressions, and vector forms report `unsupported` before driver creation.
@@ -1441,6 +1442,7 @@ Unused declarations, names, labels, comments, and metadata strings do not supply
 The rule preserves original module bytes, binding digests, and `all-u64-pairs`.
 
 Native replay admits `llvm.abs`, `llvm.ctlz`, and `llvm.cttz` calls only with a constant false poison flag.
+The same check applies to base names and overloaded names.
 The accepted literals are `i1 false` and `i1 0`.
 Any other flag reports `unsupported` before driver creation.
 The rule applies to both modules, both poison policies, and fresh or retained replay.

@@ -1821,14 +1821,14 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                 }
                 if let Some(index) = POISON_INTRINSICS.iter().position(|intrinsic| {
                     name.strip_prefix(*intrinsic)
-                        .is_some_and(|suffix| suffix.starts_with('.'))
+                        .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('.'))
                 }) {
                     features.unsafe_intrinsics[index] = features.unsafe_intrinsics[index]
                         || !intrinsic_has_false_poison_flag(body, position)?;
                 }
                 if let Some(index) = SATURATING_SHIFT_INTRINSICS.iter().position(|intrinsic| {
                     name.strip_prefix(*intrinsic)
-                        .is_some_and(|suffix| suffix.starts_with('.'))
+                        .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('.'))
                 }) {
                     features.unbounded_saturating_shifts[index] = features
                         .unbounded_saturating_shifts[index]
@@ -1845,7 +1845,7 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
                 }
                 if name
                     .strip_prefix("llvm.fma")
-                    .is_some_and(|suffix| suffix.starts_with('.'))
+                    .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('.'))
                 {
                     features.unsafe_fma = features.unsafe_fma
                         || !intrinsic_has_float_constants(
@@ -2426,7 +2426,12 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
         let preamble = template.split_once("define ").unwrap().0;
-        for intrinsic in ["llvm.sshl.sat.i64", "llvm.ushl.sat.i64"] {
+        for intrinsic in [
+            "llvm.sshl.sat.i64",
+            "llvm.sshl.sat",
+            "llvm.ushl.sat.i64",
+            "llvm.ushl.sat",
+        ] {
             for (kind, amount) in [
                 ("width", "64"),
                 ("variable", "%b"),
@@ -3134,10 +3139,17 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let template = module("source.ll");
         let preamble = template.split_once("define ").unwrap().0;
-        for operation in ["abs", "ctlz", "cttz"] {
-            let symbol = format!("llvm.{operation}.i64");
+        for (operation, suffix) in [
+            ("abs", ".i64"),
+            ("abs", ""),
+            ("ctlz", ".i64"),
+            ("ctlz", ""),
+            ("cttz", ".i64"),
+            ("cttz", ""),
+        ] {
+            let symbol = format!("llvm.{operation}{suffix}");
             let escaped = format!(
-                "\"llvm.\\{:02X}{}.i64\"",
+                "\"llvm.\\{:02X}{}{suffix}\"",
                 operation.as_bytes()[0],
                 &operation[1..]
             );
@@ -3152,7 +3164,7 @@ mod tests {
                     let plain = flagged.replace(&format!("i1 {flag}"), "i1 false");
                     for policy in ["exclude", "preserve-symbolic"] {
                         for side in ["source", "target"] {
-                            let name = format!("{operation}-{spelling}-{flag}-{policy}-{side}");
+                            let name = format!("{symbol}-{spelling}-{flag}-{policy}-{side}");
                             let case_root = directory.path().join(&name);
                             fs::create_dir(&case_root).unwrap();
                             for role in ["source", "target"] {
@@ -3783,68 +3795,70 @@ mod tests {
                 0x7FC00000,
             ),
         ] {
-            let intrinsic = format!("llvm.fma.{suffix}");
-            let plain = format!(
-                "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 {preferred}\n}}\n"
-            );
-            for (kind, operands) in [
-                ("nan-first", [nan, "1.0", "0.0"]),
-                ("nan-second", ["1.0", nan, "0.0"]),
-                ("nan-third", ["1.0", "1.0", nan]),
-                ("infinity", ["0.0", "0x7FF0000000000000", "1.0"]),
-                ("variable-first", ["%input", "1.0", "0.0"]),
-                ("variable-second", ["1.0", "%input", "0.0"]),
-                ("variable-third", ["1.0", "1.0", "%input"]),
-            ] {
-                let arguments = operands.map(|value| format!("{float} {value}")).join(", ");
-                let selected = format!(
-                    "{preamble}declare {float} @{intrinsic}({float}, {float}, {float})\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  {input}\n  %value = call {float} @{intrinsic}({arguments})\n  %later = call {float} @{intrinsic}({float} 1.0, {float} 1.0, {float} 0.0)\n  {returned}\n}}\n"
+            for intrinsic in [format!("llvm.fma.{suffix}"), "llvm.fma".to_owned()] {
+                let plain = format!(
+                    "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 {preferred}\n}}\n"
                 );
-                for policy in ["exclude", "preserve-symbolic"] {
-                    for side in ["source", "target"] {
-                        let mut request = request();
-                        request.relation = "refinement".to_owned();
-                        request.direction = if side == "source" {
-                            "source-to-target"
-                        } else {
-                            "target-to-source"
-                        }
-                        .to_owned();
-                        request.poison_policy = policy.to_owned();
-                        request.permitted_externals = vec![intrinsic.clone()];
-                        let name = format!("{suffix}-{kind}-{policy}-{side}");
-                        let case_root = directory.path().join(&name);
-                        fs::create_dir(&case_root).unwrap();
-                        for role in ["source", "target"] {
-                            fs::write(
-                                case_root.join(format!("{role}.ll")),
-                                if role == side { &selected } else { &plain },
-                            )
-                            .unwrap();
-                        }
-                        let request_path = case_root.join("request.json");
-                        fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
-                        let out = case_root.join("out");
-                        assert!(
-                            !run(Options {
-                                common: CommonOptions {
-                                    out: out.clone(),
-                                    toolchain: crate::PINNED_RUST.to_owned(),
-                                    timeout_ms: 30_000,
-                                    max_storage_mib: 64,
-                                    min_free_mib: 0,
-                                    check_lifecycle: false,
-                                },
-                                request: Some(request_path),
-                                replay: None,
-                            })
-                            .unwrap()
-                        );
-                        let report: Value =
-                            serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                for (kind, operands) in [
+                    ("nan-first", [nan, "1.0", "0.0"]),
+                    ("nan-second", ["1.0", nan, "0.0"]),
+                    ("nan-third", ["1.0", "1.0", nan]),
+                    ("infinity", ["0.0", "0x7FF0000000000000", "1.0"]),
+                    ("variable-first", ["%input", "1.0", "0.0"]),
+                    ("variable-second", ["1.0", "%input", "0.0"]),
+                    ("variable-third", ["1.0", "1.0", "%input"]),
+                ] {
+                    let arguments = operands.map(|value| format!("{float} {value}")).join(", ");
+                    let selected = format!(
+                        "{preamble}declare {float} @{intrinsic}({float}, {float}, {float})\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  {input}\n  %value = call {float} @{intrinsic}({arguments})\n  %later = call {float} @{intrinsic}({float} 1.0, {float} 1.0, {float} 0.0)\n  {returned}\n}}\n"
+                    );
+                    for policy in ["exclude", "preserve-symbolic"] {
+                        for side in ["source", "target"] {
+                            let mut request = request();
+                            request.relation = "refinement".to_owned();
+                            request.direction = if side == "source" {
+                                "source-to-target"
+                            } else {
+                                "target-to-source"
+                            }
+                            .to_owned();
+                            request.poison_policy = policy.to_owned();
+                            request.permitted_externals = vec![intrinsic.clone()];
+                            let name = format!("{intrinsic}-{suffix}-{kind}-{policy}-{side}");
+                            let case_root = directory.path().join(&name);
+                            fs::create_dir(&case_root).unwrap();
+                            for role in ["source", "target"] {
+                                fs::write(
+                                    case_root.join(format!("{role}.ll")),
+                                    if role == side { &selected } else { &plain },
+                                )
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
+                            let request_path = case_root.join("request.json");
+                            fs::write(&request_path, serde_json::to_vec(&request).unwrap())
+                                .unwrap();
+                            let out = case_root.join("out");
+                            assert!(
+                                !run(Options {
+                                    common: CommonOptions {
+                                        out: out.clone(),
+                                        toolchain: crate::PINNED_RUST.to_owned(),
+                                        timeout_ms: 30_000,
+                                        max_storage_mib: 64,
+                                        min_free_mib: 0,
+                                        check_lifecycle: false,
+                                    },
+                                    request: Some(request_path),
+                                    replay: None,
+                                })
+                                .unwrap()
+                            );
+                            let report: Value =
+                                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                    .unwrap();
+                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                        }
                     }
                 }
             }
