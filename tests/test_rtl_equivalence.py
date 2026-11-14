@@ -412,7 +412,14 @@ class RtlEquivalenceTests(unittest.TestCase):
             stages = {item["stage"]: item["outcome"] for item in report["observations"]}
             self.assertEqual(stages["simulation"], "pass")
             self.assertEqual(stages["equivalence"], "fail")
-            self.assertIn("counterexample", report["observations"][1]["detail"])
+            witness = report["witnesses"][0]
+            x, y = witness["input"]
+            signed = x - (1 << 64) if x & (1 << 63) else x
+            self.assertEqual(witness["expected"], (signed >> (y & 63)) & ((1 << 64) - 1))
+            self.assertNotEqual(witness["actual"], witness["expected"])
+            self.assertEqual(witness["replay_actual"], witness["actual"])
+            self.assertTrue(witness["reproduced"])
+            self.assertEqual(witness["replay_outcome"], "pass")
 
     def test_a_changed_closure_or_parameter_refuses_the_retained_binding(self):
         with tempfile.TemporaryDirectory() as directory:

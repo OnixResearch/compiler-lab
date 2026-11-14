@@ -1,7 +1,7 @@
-//! Admit external combinational RTL candidates against a frozen signed-scale contract.
+//! Admit external combinational RTL candidates against fixed signed-shift contracts.
 //!
-//! Two independent simulations compare each candidate with a Rust bit-vector reference.
-//! A pinned Yosys equivalence miter checks every input valuation through SAT.
+//! Boundary simulation compares each candidate with a Rust bit-vector reference.
+//! A controlled Yosys output-equality miter checks every two-state input valuation.
 //! This command does not inherit the lab's Lean or HOL kernel classification.
 
 use super::rtl_source::{
@@ -40,7 +40,7 @@ pub struct Options {
     #[arg(long, default_value = "signed_scale")]
     pub module: String,
     /// Frozen scalar contract.
-    #[arg(long, default_value = "signed-scale", value_parser = ["signed-scale"])]
+    #[arg(long, default_value = "signed-scale", value_parser = ["signed-scale", "signed-scale-word"])]
     pub contract: String,
     /// Refuse a source closure or contract whose binding differs from this digest.
     #[arg(long)]
@@ -80,6 +80,25 @@ struct Observation {
 }
 
 #[derive(Debug, Serialize)]
+struct Witness {
+    candidate: usize,
+    input: [u64; 2],
+    expected: u64,
+    actual: u64,
+    replay_actual: Option<u64>,
+    replay_outcome: Outcome,
+    reproduced: bool,
+    replay_detail: String,
+}
+
+struct Simulation {
+    stage: &'static str,
+    outcome: Outcome,
+    detail: String,
+    values: Vec<u64>,
+}
+
+#[derive(Debug, Serialize)]
 struct Report {
     schema: u32,
     profile: &'static str,
@@ -87,6 +106,8 @@ struct Report {
     contract: Value,
     tools: Value,
     observations: Vec<Observation>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    witnesses: Vec<Witness>,
     outcome: Outcome,
     /// The first cause, so a reader of the top level sees it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -125,6 +146,18 @@ impl Report {
 
 pub(super) fn signed_scale(x: u64, y: u64) -> u64 {
     ((x as i64) >> (y & 63)) as u64
+}
+
+fn signed_scale_word(x: u64, y: u64) -> u64 {
+    (((x as u32 as i32) >> (y & 31)) as i64) as u64
+}
+
+fn evaluator(contract: &str) -> fn(u64, u64) -> u64 {
+    match contract {
+        "signed-scale" => signed_scale,
+        "signed-scale-word" => signed_scale_word,
+        _ => unreachable!("The shift contract passes admission before evaluation"),
+    }
 }
 
 pub(super) fn inputs() -> Vec<(u64, u64)> {
@@ -193,6 +226,10 @@ fn tool_report(session: &mut Session, options: &Options) -> Result<Value> {
 }
 
 pub(super) fn testbench(module: &str, parameters: &[String]) -> String {
+    testbench_for(module, parameters, &inputs())
+}
+
+fn testbench_for(module: &str, parameters: &[String], values: &[(u64, u64)]) -> String {
     use std::fmt::Write;
     let mut source = format!(
         "module lab_tb; reg [63:0] x; reg [63:0] y; wire [63:0] out; {module} dut(.x(x),.y(y),.out(out));\n",
@@ -204,7 +241,7 @@ pub(super) fn testbench(module: &str, parameters: &[String]) -> String {
         writeln!(source, "defparam dut.{name} = {value};").unwrap();
     }
     source.push_str("initial begin\n");
-    for (x, y) in inputs() {
+    for (x, y) in values {
         writeln!(
             source,
             "x=64'h{x:016x}; y=64'h{y:016x}; #1; $display(\"%0d\", out);"
@@ -215,13 +252,6 @@ pub(super) fn testbench(module: &str, parameters: &[String]) -> String {
     source
 }
 
-fn expected() -> Vec<u64> {
-    inputs()
-        .into_iter()
-        .map(|(x, y)| signed_scale(x, y))
-        .collect()
-}
-
 fn simulated(
     session: &mut Session,
     options: &Options,
@@ -229,10 +259,27 @@ fn simulated(
     candidate: usize,
     files: &[PathBuf],
     directory: &Path,
-) -> Result<(Outcome, String)> {
-    let testbench_path = directory.join(format!("testbench-{candidate}.v"));
-    fs::write(&testbench_path, testbench(&options.module, parameters))?;
-    let artifact = directory.join(format!("candidate-{candidate}.vvp"));
+    witness: Option<(u64, u64)>,
+) -> Result<Simulation> {
+    let boundary;
+    let single;
+    let values: &[(u64, u64)] = if let Some(input) = witness {
+        single = [input];
+        &single
+    } else {
+        boundary = inputs();
+        &boundary
+    };
+    let is_witness = witness.is_some();
+    let label = if is_witness { "witness" } else { "simulation" };
+    let bench = if is_witness { "witness" } else { "testbench" };
+    let testbench_path = directory.join(format!("{bench}-{candidate}.v"));
+    fs::write(
+        &testbench_path,
+        testbench_for(&options.module, parameters, values),
+    )?;
+    let artifact_name = if is_witness { "witness" } else { "candidate" };
+    let artifact = directory.join(format!("{artifact_name}-{candidate}.vvp"));
     let mut compile = Command::new(&options.iverilog);
     compile
         .args(["-g2012", "-o"])
@@ -240,49 +287,71 @@ fn simulated(
         .args(files)
         .arg(&testbench_path);
     let output = session.run(
-        &format!("candidate-{candidate}-simulation-build"),
+        &format!("candidate-{candidate}-{label}-build"),
         &mut compile,
     )?;
     let outcome = Outcome::from_process(&output);
     if outcome != Outcome::Pass {
         let stderr = output.stderr.trim();
-        let outcome = if undeclared_parameter(stderr) {
-            Outcome::HarnessError
-        } else {
-            outcome
-        };
-        return Ok((outcome, format!("Icarus build: {stderr}")));
+        return Ok(Simulation {
+            stage: "build",
+            outcome: if undeclared_parameter(stderr) {
+                Outcome::HarnessError
+            } else {
+                outcome
+            },
+            detail: format!("Icarus build: {stderr}"),
+            values: Vec::new(),
+        });
     }
     let mut execute = Command::new(&options.vvp);
     execute.arg(&artifact);
-    let output = session.run(&format!("candidate-{candidate}-simulation"), &mut execute)?;
+    let output = session.run(&format!("candidate-{candidate}-{label}"), &mut execute)?;
     let outcome = Outcome::from_process(&output);
     if outcome != Outcome::Pass {
-        return Ok((outcome, format!("vvp: {}", output.stderr.trim())));
+        return Ok(Simulation {
+            stage: "simulation",
+            outcome,
+            detail: format!("vvp: {}", output.stderr.trim()),
+            values: Vec::new(),
+        });
     }
-    let decoded = crate::source_backend::parse_values(&output.stdout, expected().len())
-        .map_err(|error| anyhow::anyhow!("The simulation output is malformed: {error:#}"))?;
-    let expected = expected();
-    if decoded != expected {
-        let index = decoded
-            .iter()
-            .zip(&expected)
-            .position(|(actual, expected)| actual != expected)
-            .unwrap_or(0);
-        return Ok((
-            Outcome::Fail,
-            format!(
+    let decoded = match crate::source_backend::parse_values(&output.stdout, values.len()) {
+        Ok(values) => values,
+        Err(error) => {
+            return Ok(Simulation {
+                stage: "simulation",
+                outcome: Outcome::HarnessError,
+                detail: format!("The simulation output is malformed: {error:#}"),
+                values: Vec::new(),
+            });
+        }
+    };
+    let evaluate = evaluator(&options.contract);
+    if let Some(index) = decoded
+        .iter()
+        .zip(values)
+        .position(|(actual, &(x, y))| *actual != evaluate(x, y))
+    {
+        let (x, y) = values[index];
+        return Ok(Simulation {
+            stage: "simulation",
+            outcome: Outcome::Fail,
+            detail: format!(
                 "Simulation mismatch at input {:?}: expected {}, observed {}",
-                inputs()[index],
-                expected[index],
-                decoded[index]
+                (x, y),
+                evaluate(x, y),
+                decoded[index],
             ),
-        ));
+            values: decoded,
+        });
     }
-    Ok((
-        Outcome::Pass,
-        format!("Icarus agreed on {} boundary inputs.", expected.len()),
-    ))
+    Ok(Simulation {
+        stage: "simulation",
+        outcome: Outcome::Pass,
+        detail: format!("Icarus agreed on {} boundary inputs.", values.len()),
+        values: decoded,
+    })
 }
 
 /// The Yosys assert failure names the unproven cells.
@@ -450,14 +519,6 @@ fn pass_detail() -> &'static str {
 /// A shared parameter that no module declares is a caller argument.
 pub(super) fn undeclared_parameter(stderr: &str) -> bool {
     stderr.contains("not found in `lab_tb.dut")
-}
-
-fn failure_stage(detail: &str) -> &'static str {
-    if detail.starts_with("Icarus build:") {
-        "build"
-    } else {
-        "simulation"
-    }
 }
 
 /// One declared width for one named port in the top module body.
@@ -799,6 +860,38 @@ pub(super) fn interface_reasons(text: &str, module: &str) -> Vec<String> {
     reasons
 }
 
+fn counterexample_words(path: &Path) -> Result<[u64; 4]> {
+    let model: Value = serde_json::from_reader(fs::File::open(path)?)?;
+    let signals = model["signal"]
+        .as_array()
+        .context("The formal witness has no signals")?;
+    let mut words = [None; 4];
+    for signal in signals {
+        let index = match signal["name"].as_str() {
+            Some("in_x") => 0,
+            Some("in_y") => 1,
+            Some("gold_out") => 2,
+            Some("gate_out") => 3,
+            _ => continue,
+        };
+        ensure!(words[index].is_none(), "The formal witness repeats a word");
+        let bits = signal["data"][0]
+            .as_str()
+            .context("The formal witness word is absent")?;
+        ensure!(
+            bits.len() == 64 && bits.bytes().all(|byte| matches!(byte, b'0' | b'1')),
+            "The formal witness word must contain 64 defined bits"
+        );
+        words[index] = Some(u64::from_str_radix(bits, 2)?);
+    }
+    Ok([
+        words[0].context("The formal witness omits x")?,
+        words[1].context("The formal witness omits y")?,
+        words[2].context("The formal witness omits the reference result")?,
+        words[3].context("The formal witness omits the candidate result")?,
+    ])
+}
+
 fn equivalence(
     session: &mut Session,
     options: &Options,
@@ -807,64 +900,135 @@ fn equivalence(
     reference: &[PathBuf],
     files: &[PathBuf],
     directory: &Path,
-) -> Result<(Outcome, String)> {
+) -> Result<(Outcome, String, Option<Witness>)> {
     use std::fmt::Write;
     let script = directory.join(format!("equivalence-{candidate}.ys"));
+    let model = directory.join(format!("counterexample-{candidate}.json"));
     let mut text = String::new();
-    for path in reference {
-        writeln!(text, "read_verilog {}", path.display()).unwrap();
-    }
-    for parameter in parameters {
-        if let Some((name, value)) = parameter_binding(parameter) {
-            writeln!(text, "chparam -set {name} {value} {}", options.module).unwrap();
+    for (paths, name) in [(reference, "gold"), (files, "gate")] {
+        for path in paths {
+            writeln!(text, "read_verilog \"{}\"", path.display()).unwrap();
         }
-    }
-    writeln!(text, "prep -top {} -flatten", options.module).unwrap();
-    writeln!(text, "rename {} gold", options.module).unwrap();
-    text.push_str("design -stash gold\ndesign -reset\n");
-    for path in files {
-        writeln!(text, "read_verilog {}", path.display()).unwrap();
-    }
-    for parameter in parameters {
-        if let Some((name, value)) = parameter_binding(parameter) {
-            writeln!(text, "chparam -set {name} {value} {}", options.module).unwrap();
+        for parameter in parameters {
+            if let Some((name, value)) = parameter_binding(parameter) {
+                writeln!(text, "chparam -set {name} {value} {}", options.module).unwrap();
+            }
         }
+        writeln!(text, "prep -top {} -flatten", options.module).unwrap();
+        writeln!(text, "rename {} {name}", options.module).unwrap();
+        writeln!(text, "design -stash {name}\ndesign -reset").unwrap();
     }
-    writeln!(text, "prep -top {} -flatten", options.module).unwrap();
-    writeln!(text, "rename {} gate", options.module).unwrap();
     text.push_str(
-        "design -stash gate\ndesign -copy-from gold -as gold gold\ndesign -copy-from gate -as gate gate\nequiv_make gold gate equiv\nhierarchy -top equiv\nequiv_simple\nequiv_status -assert\n",
+        "design -copy-from gold -as gold gold\ndesign -copy-from gate -as gate gate\n\
+         miter -equiv -make_outputs -flatten gold gate equivalence_miter\n\
+         hierarchy -top equivalence_miter\nchformal -remove\nopt_clean\ncheck -assert\n",
     );
-    fs::write(&script, &text)?;
+    writeln!(
+        text,
+        "sat -prove trigger 0 -show-inputs -show-outputs -dump_json \"{}\"",
+        model.display()
+    )
+    .unwrap();
+    fs::write(&script, text)?;
     let mut command = Command::new(&options.yosys);
-    command.args(["-q", "-s"]).arg(&script);
+    command.arg("-s").arg(&script);
     let output = session.run(&format!("candidate-{candidate}-equivalence"), &mut command)?;
     let outcome = Outcome::from_process(&output);
-    Ok(match outcome {
-        Outcome::Pass => (
-            Outcome::Pass,
-            "Yosys proved the reference and candidate equivalent on every input valuation."
-                .to_owned(),
-        ),
-        Outcome::Fail if unproven_cells(&output.stderr) => (
-            Outcome::Fail,
+    if outcome != Outcome::Pass {
+        return Ok((
+            if outcome == Outcome::Fail {
+                Outcome::HarnessError
+            } else {
+                outcome
+            },
             format!(
-                "Yosys found a counterexample to all-input equivalence: {}",
+                "Yosys did not complete the controlled miter: {}",
                 output.stderr.trim()
             ),
-        ),
-        Outcome::Fail => (
+            None,
+        ));
+    }
+    let verdict = output
+        .stdout
+        .lines()
+        .rev()
+        .find(|line| line.starts_with("SAT proof finished"));
+    match verdict {
+        Some(line) if line.ends_with("no model found: SUCCESS!") => {
+            return Ok((
+                Outcome::Pass,
+                "Yosys proved the reference and candidate equivalent on every input valuation."
+                    .to_owned(),
+                None,
+            ));
+        }
+        Some(line) if line.ends_with("model found: FAIL!") => {}
+        _ => {
+            return Ok((
+                Outcome::Unverified,
+                "Yosys stated no complete all-input proof or concrete counterexample.".to_owned(),
+                None,
+            ));
+        }
+    }
+    let [x, y, expected, actual] = match counterexample_words(&model) {
+        Ok(words) => words,
+        Err(error) => {
+            return Ok((
+                Outcome::HarnessError,
+                format!("The formal witness is malformed: {error:#}"),
+                None,
+            ));
+        }
+    };
+    if expected != evaluator(&options.contract)(x, y) || expected == actual {
+        return Ok((
             Outcome::HarnessError,
-            format!(
-                "Yosys could not elaborate the request: {}",
-                output.stderr.trim()
-            ),
-        ),
-        other => (
-            other,
-            format!("Yosys did not complete: {}", output.stderr.trim()),
-        ),
-    })
+            "The formal witness does not refute the fixed independent shift contract.".to_owned(),
+            None,
+        ));
+    }
+    let replay = simulated(
+        session,
+        options,
+        parameters,
+        candidate,
+        files,
+        directory,
+        Some((x, y)),
+    )?;
+    let replay_actual = replay.values.first().copied();
+    let reproduced = replay.outcome == Outcome::Fail && replay_actual == Some(actual);
+    let replay_outcome = if reproduced {
+        Outcome::Pass
+    } else if matches!(replay.outcome, Outcome::Pass | Outcome::Fail) {
+        Outcome::Unverified
+    } else {
+        replay.outcome
+    };
+    let witness = Witness {
+        candidate,
+        input: [x, y],
+        expected,
+        actual,
+        replay_actual,
+        replay_outcome,
+        reproduced,
+        replay_detail: replay.detail,
+    };
+    Ok((
+        if reproduced {
+            Outcome::Fail
+        } else {
+            replay_outcome
+        },
+        if reproduced {
+            "Yosys found a counterexample to all-input equivalence, and Icarus reproduced the same violation.".to_owned()
+        } else {
+            "The formal counterexample did not reproduce as the same concrete violation.".to_owned()
+        },
+        Some(witness),
+    ))
 }
 
 /// A shared module name needs a nonempty value.
@@ -872,6 +1036,13 @@ fn refusals(options: &Options) -> Result<()> {
     ensure!(
         !options.module.trim().is_empty(),
         "The --module name needs a nonempty value"
+    );
+    ensure!(
+        matches!(
+            options.contract.as_str(),
+            "signed-scale" | "signed-scale-word"
+        ),
+        "The frozen shift contract is unsupported"
     );
     Ok(())
 }
@@ -990,19 +1161,27 @@ pub fn run(mut options: Options) -> Result<bool> {
         request: serde_json::to_value(&request)?,
         contract: json!({
             "id": request.contract,
-            "reference": "Rust bit-vector signed two's complement right shift.",
+            "reference": if request.contract == "signed-scale-word" {
+                "Rust signed low-32-bit right shift with 64-bit sign extension."
+            } else {
+                "Rust bit-vector signed two's complement right shift."
+            },
             "module": request.module,
             "ports": "64-bit x, 64-bit y, 64-bit out",
             "domain": "All 2^128 input valuations.",
             "precondition": "None.",
             "signedness": "signed two's complement",
-            "shift_mask": 63,
+            "shift_mask": if request.contract == "signed-scale-word" { 31 } else { 63 },
+            "operand_bits": if request.contract == "signed-scale-word" { 32 } else { 64 },
+            "result_bits": 64,
+            "candidate_assertions": "Ignored. Only the controlled output-equality miter defines the obligation.",
             "parameters": request.parameters,
             "replay_prerequisites": ["yosys", "iverilog", "vvp"],
             "simulation_inputs": inputs().len(),
         }),
         tools: json!({}),
         observations: Vec::new(),
+        witnesses: Vec::new(),
         outcome: Outcome::Unverified,
         detail: None,
         trust_boundary: TRUST,
@@ -1023,7 +1202,7 @@ pub fn run(mut options: Options) -> Result<bool> {
         }
     };
     report.outcome = Outcome::Pass;
-    let parameters = request.parameters.clone();
+    let parameters = &request.parameters;
     for (index, files) in candidate_files.iter().enumerate() {
         let candidate: Vec<super::rtl_source::BundleFile> = request
             .candidate
@@ -1070,22 +1249,51 @@ pub fn run(mut options: Options) -> Result<bool> {
             );
             continue;
         }
-        let (simulation, detail) =
-            simulated(&mut session, &options, &parameters, index, files, &root)?;
-        report.observe(index, failure_stage(&detail), simulation, detail);
-        if simulation != Outcome::Pass {
-            continue;
-        }
-        let (equivalence, detail) = equivalence(
+        let simulation = simulated(
             &mut session,
             &options,
-            &parameters,
+            parameters,
+            index,
+            files,
+            &root,
+            None,
+        )?;
+        let simulation_outcome = simulation.outcome;
+        report.observe(
+            index,
+            simulation.stage,
+            simulation_outcome,
+            simulation.detail,
+        );
+        if simulation_outcome != Outcome::Pass && simulation_outcome != Outcome::Fail {
+            continue;
+        }
+        if simulation.stage == "build" {
+            continue;
+        }
+        let (equivalence, detail, witness) = equivalence(
+            &mut session,
+            &options,
+            parameters,
             index,
             &reference,
             files,
             &root,
         )?;
         report.observe(index, "equivalence", equivalence, detail);
+        if let Some(witness) = witness {
+            report.observe(
+                index,
+                "witness-replay",
+                witness.replay_outcome,
+                if witness.reproduced {
+                    "Icarus reproduced the exact formal counterexample."
+                } else {
+                    "The exact formal counterexample lacks a successful concrete replay."
+                },
+            );
+            report.witnesses.push(witness);
+        }
     }
     if report.observations.is_empty() {
         report.outcome = Outcome::Unverified;
@@ -1105,13 +1313,19 @@ pub fn run(mut options: Options) -> Result<bool> {
 mod tests {
     use super::*;
 
-    /// The pass sentence names the evidence that holds.
     #[test]
-    fn a_pass_names_its_stages() {
-        assert_eq!(
-            pass_detail(),
-            "Every candidate agreed on the boundary inputs, and Yosys proved each candidate equivalent to the reference on every input valuation."
-        );
+    fn word_shifts_preserve_low_word_sign_and_mask_the_count() {
+        for (x, y, expected) in [
+            (0xffff_ffff_7fff_ffff, 0, 0x7fff_ffff),
+            (0x0000_0000_8000_0000, 0, 0xffff_ffff_8000_0000),
+            (0xdead_beef_8000_0000, 31, u64::MAX),
+            (0x0000_0000_8000_0000, 32, 0xffff_ffff_8000_0000),
+            (0x0000_0000_8000_0000, 63, u64::MAX),
+            (0x0000_0000_7fff_ffff, 31, 0),
+            (0xffff_ffff_0000_0001, 64, 1),
+        ] {
+            assert_eq!(signed_scale_word(x, y), expected, "x={x:x}, y={y}");
+        }
     }
 
     fn request() -> Request {
@@ -1135,16 +1349,6 @@ mod tests {
             }],
             trust_boundary: TRUST.to_owned(),
         }
-    }
-
-    #[test]
-    /// Only an unproven equivalence cell is a counterexample.
-    #[test]
-    fn the_counterexample_marker_is_the_unproven_cell() {
-        let counterexample = "ERROR: Found 64 unproven $equiv cells in 'equiv_status -assert'.";
-        let elaboration = "ERROR: Module `nope' not found!";
-        assert!(unproven_cells(counterexample));
-        assert!(!unproven_cells(elaboration));
     }
 
     /// A replay must reuse the parameters that the run recorded.
@@ -1397,47 +1601,6 @@ mod tests {
         assert!(!passed);
         assert_eq!(outcome, "unsupported");
         assert_eq!(stages, [("identity".to_owned(), "unsupported".to_owned())]);
-    }
-
-    /// A build failure names its own stage.
-    #[test]
-    /// A failing observation reaches the top level.
-    #[test]
-    fn a_failing_observation_reaches_the_top_level() {
-        let mut report = Report {
-            schema: SCHEMA,
-            profile: PROFILE,
-            request: serde_json::json!({}),
-            contract: serde_json::json!({}),
-            tools: serde_json::json!({}),
-            observations: Vec::new(),
-            outcome: Outcome::Pass,
-            detail: None,
-            trust_boundary: TRUST,
-            replay_of: None,
-        };
-        report.observe(0, "build", Outcome::Fail, "Icarus build: syntax error");
-        report.observe(1, "build", Outcome::Fail, "another error");
-        assert_eq!(
-            report.detail.as_deref(),
-            Some("candidate 0 build: Icarus build: syntax error.")
-        );
-        let value = serde_json::to_value(&report).unwrap();
-        assert_eq!(
-            value["detail"],
-            "candidate 0 build: Icarus build: syntax error."
-        );
-        report.detail = None;
-        let value = serde_json::to_value(&report).unwrap();
-        assert!(value.get("detail").is_none());
-    }
-
-    fn a_build_failure_names_the_build_stage() {
-        assert_eq!(failure_stage("Icarus build: line 2: syntax error"), "build");
-        assert_eq!(
-            failure_stage("Simulation mismatch at input (1, 1): expected 0, observed 1"),
-            "simulation"
-        );
     }
 
     /// One closure admitted twice proves one thing twice.

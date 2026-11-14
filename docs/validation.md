@@ -501,9 +501,12 @@ The corrected companion holds the same obligations at the small and large initia
 
 ### Combinational RTL admission
 
-The `rtl-equivalence` command admits external combinational RTL against the frozen `signed-scale` scalar contract.
-The contract reads 64-bit `x` and `y` inputs, and it writes a 64-bit `out`.
-It states signed two's complement semantics, a shift mask of 63 bits, and no precondition over all 2^128 input valuations.
+The `rtl-equivalence` command admits external combinational RTL against two fixed signed-shift contracts.
+Both contracts read 64-bit `x` and `y` inputs and write a 64-bit `out`.
+The default `signed-scale` contract shifts signed 64-bit `x` right by `y[5:0]`.
+The `signed-scale-word` contract shifts signed `x[31:0]` right by `y[4:0]` and extends the result sign to 64 bits.
+Each separate contract covers all 2^128 two-state input valuations without a precondition.
+
 A shared `NAME=VALUE` parameter reaches Icarus as a `defparam` and Yosys as `chparam -set`, so the proof and the simulation use one configuration.
 A replay reuses the parameters that the recorded request holds.
 A repeated parameter name refuses before any tool runs.
@@ -514,6 +517,7 @@ The default is `signed_scale`.
 A neighbouring `signed_scale` module cannot replace the selected top.
 Replay uses the selected module with the retained parameter configuration.
 Pass the same `--module` value when replay names a nondefault top.
+Pass `--contract signed-scale-word` when replay uses that contract.
 
 The parameter delimiter `#` can directly follow the module name, as in `module signed_scale#(...)`.
 Both RTL lanes accept this compact header in declaration and port checks.
@@ -585,16 +589,25 @@ A commented `endmodule` does not end the body, so a note in the file cannot hide
 A port range counts its bits in either order, so `[0:63]` and `[63:0]` both read as 64 bits.
 A port that follows a comma inherits the range of the name before it.
 A narrower or wider port reports `unsupported` with its width, so a port mistake never reads as a behavioural counterexample.
+
 The first behavioural stage compares 64 boundary input pairs with the Rust reference through Icarus and `vvp`.
-A candidate that Icarus cannot build reports at its own `build` stage, so a syntax error never reads as a mismatch.
-The second stage proves reference and candidate equivalence for every input valuation with Yosys.
-Yosys uses `equiv_make`, `equiv_simple`, and `equiv_status -assert` on flattened modules.
-A simulation difference fails without the second stage.
-An unproven equivalence cell is a solver counterexample and fails the candidate.
-Any other Yosys failure is `harness_error`, and it never reads as a counterexample.
-A wrong module name therefore reports the elaboration text instead of a refutation.
+A candidate that Icarus cannot build reports at its own `build` stage.
+The second stage checks every input valuation with a controlled Yosys output-equality miter.
+A valid numeric simulation mismatch still reaches this separate solver stage.
+Build, execution, and malformed-output errors stop before the miter.
+
+Yosys flattens the reference and candidate, creates the miter, and proves its mismatch output stays zero.
+The miter removes imported formal constraints, so candidate assertions and assumptions cannot weaken the frozen equality obligation.
+A process exit alone does not establish a proof.
+An absent proof result stays `unverified`, and a failed tool command stays separate from a counterexample.
+
+A rejected miter retains its complete defined input words and both result words in `counterexample-N.json`.
+The checker then builds and executes a fresh one-input Icarus testbench against the same retained candidate.
+The `witnesses` array records the input, expected result, formal result, concrete result, and replay outcome.
+Only the same reproduced numeric violation establishes the concrete counterexample.
+
 A shared parameter needs one nonempty name and one nonempty value in `NAME=VALUE` form.
-The report keeps simulation and equivalence observations separate.
+The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.
 Use `--reference-include` and `--candidate-include` for source files that the top module reads.
@@ -627,7 +640,7 @@ A missing engine produces `unavailable`.
 A pass is a solver-backed combinational claim with an explicit trust boundary.
 It is not a Lean or HOL kernel proof.
 It does not establish natural-language intent, the Rust reference implementation, or native-code correctness.
-The initial fragment supports this one scalar contract only.
+The two contracts keep SRA and SRAW as separate obligations.
 
 ### Pinned Fursoy Zbb corpus
 
@@ -716,6 +729,50 @@ Replay does not need the original fixture directory:
 ```sh
 python3 runs/fursoy-traps/inputs/qualify.py --out runs/fursoy-traps-replay
 ```
+
+### Pinned Fursoy SRA and SRAW qualification
+
+The [ALU fixture](../extensions/fursoy_sra/manifest.json) qualifies the original Fursoy Slice-1 ALU through the existing RTL route.
+It retains the package, ALU, and Apache license at revision `e0233f43dd5f44252859173e818066654d649c8f`.
+Separate fixed adapters select `ALU_SRA` and `ALU_SRAW`.
+The adapters contain no parameters or candidate preconditions.
+The independent Python oracle and reference RTL use mathematical signed-shift rules, not the candidate barrel-shifter stages.
+
+```sh
+python3 extensions/fursoy_sra/qualify.py --out runs/fursoy-sra
+```
+
+Build `target/debug/compiler-lab` first, or supply its path with `--compiler-lab`.
+The project shell supplies pinned sv2v, Yosys, Icarus, and Verilator.
+The runner also needs Python, a C++ compiler, GNU Make, and `vvp` on `PATH`.
+The default deadline is 120 seconds per command.
+
+The 256-case finite corpus covers zero shifts, negative operands, every low count pattern, high count bits, and shifts 31, 32, and 63.
+SRAW checks also preserve low-word sign and independence from unrelated high operand bits.
+Verilator executes the original SystemVerilog closure, not a substitute shift implementation.
+Pinned sv2v converts each complete package, ALU, and adapter closure for the existing RTL command.
+The controlled miter proves each separate 2^128-input obligation against its own frozen reference.
+
+Four source mutations test logical fill, wrong sign fill, zero word extension, and incorrect count masks.
+Each mutation declares its separate SRA and SRAW outcomes.
+Every formal counterexample also enters a fresh raw-SystemVerilog simulation.
+The report checks the same input and the same violating result across Yosys, Icarus, Verilator, and the independent oracle.
+Finite agreement without the complete equivalence observation cannot satisfy this profile.
+
+The report binds the original source, companion source, adapter, converted Verilog, mathematical references, corpus, checker inputs, and tool identities.
+It retains commands, outputs, executable digests, solver witnesses, native samples, and per-operation bindings.
+Missing tools, unsupported conversion or elaboration, command failures, timeouts, and incomplete proofs remain distinct outcomes.
+The original ALU is the positive control, not an asserted defect.
+
+The output retains the Python checker, common helper, source closure, and exact compiler-lab checker binary.
+Replay does not need the original fixture directory or original checker executable:
+
+```sh
+python3 runs/fursoy-sra/inputs/qualify.py --out runs/fursoy-sra-replay
+```
+
+The trust boundary includes sv2v conversion, the mathematical references, simulators, Yosys, and the retained checker binary.
+This fixture does not prove decoder correctness, other ALU operations, whole-core correctness, or a Lean or HOL theorem.
 
 ### Synthesized netlist measurements
 
@@ -2009,7 +2066,7 @@ A malformed regression case program names its path.
 An unreadable or malformed lab record names its path in the refusal.
 A checkout directory without entries reads as absent.
 
-The development shell provides Icarus, Verilator, and Yosys from the pinned nixpkgs.
+The development shell provides Icarus, Verilator, Yosys, and sv2v from the pinned nixpkgs.
 The `rtl-equivalence` route uses Yosys for all-input equivalence and Icarus for simulation.
 The report keeps each candidate observation, and `detail` names the first cause.
 

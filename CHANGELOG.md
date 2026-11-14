@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Qualify pinned Fursoy SRA and SRAW through separate all-input obligations and raw RTL simulation. Retain source mutations, concrete solver witnesses, checker identities, and self-contained replay.
+
+- Add the `signed-scale-word` RTL contract and controlled output-equality miters. Replay concrete counterexamples and keep missing proof results unverified.
+
 - Add a pinned Fursoy CSR trap corpus with an independent privileged-ISA contract. Retain corrected and mutation companions, bounded traces, and replay inputs. Keep finite agreement separate from formal equivalence.
 
 - Add a pinned Fursoy Zbb decoder corpus with independent encoded-instruction checks. Retain corrected and mutation companions, execution witnesses, and replay inputs. Keep sample agreement separate from formal equivalence.

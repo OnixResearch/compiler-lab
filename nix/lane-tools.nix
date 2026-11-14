@@ -37,6 +37,8 @@ rec {
     iverilog = verilog.iverilog;
     verilator = verilog.verilator;
     yosys = verilog.yosys;
+    # <!-- ste-disable-next-line semicolon -->
+    sv2v = verilog.sv2v;
     souffle = souffle.souffle;
     swipl = prolog.swipl;
     scryer-prolog = prolog.scryer;
