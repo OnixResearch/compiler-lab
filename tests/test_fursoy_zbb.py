@@ -85,6 +85,8 @@ class ZbbDecoderTests(unittest.TestCase):
         cls.root = Path(cls.directory.name)
         cls.original = cls.root / "fixture"
         shutil.copytree(FIXTURE, cls.original, ignore=shutil.ignore_patterns("__pycache__"))
+        support = cls.root / "fursoy_runtime.py"
+        shutil.copyfile(ROOT / "extensions/fursoy_runtime.py", support)
         cls.out = cls.root / "first"
         process = subprocess.run(
             [sys.executable, str(cls.original / "qualify.py"), "--out", str(cls.out)],
@@ -95,6 +97,7 @@ class ZbbDecoderTests(unittest.TestCase):
         cls.report = json.loads((cls.out / "report.json").read_text())
         cls.candidates = {item["name"]: item for item in cls.report["candidates"]}
         shutil.rmtree(cls.original)
+        support.unlink()
 
     def test_encoded_original_and_mutations_fail_their_obligations(self):
         for name, operations in (

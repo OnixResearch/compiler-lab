@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-fursoy-traps-source-closure",
+  "candidate": {
+    "repository": "https://github.com/FURSOY/fursoy-cpu",
+    "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+    "license": "Apache-2.0"
+  },
+  "specification": {
+    "repository": "https://github.com/riscv/riscv-isa-manual",
+    "revision": "5f1104a0613af80219232b1e4bc108f9ec2bd6b2",
+    "license": "CC-BY-4.0"
+  },
+  "files": [
+    {
+      "path": "upstream/LICENSE",
+      "source": "https://raw.githubusercontent.com/FURSOY/fursoy-cpu/e0233f43dd5f44252859173e818066654d649c8f/LICENSE",
+      "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+      "sha256": "040098646a312b3290cfe1964f11f0bbf10a72ef4f83c50aaa43166ad3eb290a"
+    },
+    {
+      "path": "upstream/fursoy_s1_pkg.sv",
+      "source": "https://raw.githubusercontent.com/FURSOY/fursoy-cpu/e0233f43dd5f44252859173e818066654d649c8f/rtl/core/fursoy_s1_pkg.sv",
+      "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+      "sha256": "eccfd362c7b1454518b027d8b6fc5cb2c60e82e67760d4a8e68d074a95ac7905"
+    },
+    {
+      "path": "upstream/fursoy_s1_csr.sv",
+      "source": "https://raw.githubusercontent.com/FURSOY/fursoy-cpu/e0233f43dd5f44252859173e818066654d649c8f/rtl/core/fursoy_s1_csr.sv",
+      "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+      "sha256": "ce18d46dcc9ca3cb67304cd81ddb9dcd4ce4ecccb8ce426cdd4a0e610cbde2b2"
+    },
+    {
+      "path": "upstream/fursoy_s1_decode.sv",
+      "source": "https://raw.githubusercontent.com/FURSOY/fursoy-cpu/e0233f43dd5f44252859173e818066654d649c8f/rtl/core/fursoy_s1_decode.sv",
+      "revision": "e0233f43dd5f44252859173e818066654d649c8f",
+      "sha256": "a7ca571de3d1a79209b19edd071f813dbf2280c60e1879660a4c491d3b25c605"
+    },
+    {
+      "path": "spec/LICENSE",
+      "source": "https://raw.githubusercontent.com/riscv/riscv-isa-manual/5f1104a0613af80219232b1e4bc108f9ec2bd6b2/LICENSE",
+      "revision": "5f1104a0613af80219232b1e4bc108f9ec2bd6b2",
+      "sha256": "380a72cc58f5771de8cd849b928ceef1c48c737bf51d71ddbe063db141d93ef5"
+    },
+    {
+      "path": "spec/machine.adoc",
+      "source": "https://raw.githubusercontent.com/riscv/riscv-isa-manual/5f1104a0613af80219232b1e4bc108f9ec2bd6b2/src/priv/machine.adoc",
+      "revision": "5f1104a0613af80219232b1e4bc108f9ec2bd6b2",
+      "sha256": "9bb05dabeb8dae30b754b6c43dd820f27309d8a174c86e7185978f2f08b47ca1"
+    },
+    {
+      "path": "spec/supervisor.adoc",
+      "source": "https://raw.githubusercontent.com/riscv/riscv-isa-manual/5f1104a0613af80219232b1e4bc108f9ec2bd6b2/src/priv/supervisor.adoc",
+      "revision": "5f1104a0613af80219232b1e4bc108f9ec2bd6b2",
+      "sha256": "04518c2bc5d77f7102913f9bafd07bf08a65a860ef5c3f16e269458d77d958d8"
+    }
+  ],
+  "companion_changes": "variants.json",
+  "claim": "Finite RV64 CSR trap regression controls. No whole-core or formal equivalence claim."
+}

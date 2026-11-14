@@ -666,6 +666,57 @@ Replay does not need the original fixture directory:
 python3 runs/fursoy-zbb/inputs/qualify.py --out runs/fursoy-zbb-replay
 ```
 
+### Pinned Fursoy trap corpus
+
+The [trap fixture](../extensions/fursoy_traps/manifest.json) checks the pinned Fursoy CSR module and decoder.
+The source closure retains revision `e0233f43dd5f44252859173e818066654d649c8f` and its Apache license.
+The independent contract retains privileged-ISA revision `5f1104a0613af80219232b1e4bc108f9ec2bd6b2`, its source anchors, and its CC-BY license.
+Candidate RTL does not define the expected trap state.
+
+```sh
+python3 extensions/fursoy_traps/qualify.py --out runs/fursoy-traps
+```
+
+The runner needs Python, Verilator, a C++ compiler, and GNU Make on `PATH`.
+The finite corpus contains 90 cases with direct and vectored machine and supervisor traps.
+Illegal instructions, breakpoints, and ECALLs enter through the decoder as encoded words.
+CSR setup uses decoded CSRRW issue and retirement, with MRET for supervisor and user origins.
+The test-only CSR injection port stays disabled.
+Interrupt controls use the software, timer, machine external, and supervisor external pins.
+
+Each case declares PC, vectors, status, delegation, local enables, and pending pins.
+The contract checks target PC, saved PC, cause, interrupt bit, privilege, TVAL, status changes, redirect, and flush.
+Synchronous exceptions always select BASE, even in vectored mode.
+Enabled vectored interrupts select BASE plus four times the cause.
+Disabled or lower-privilege interrupts preserve the architectural state.
+The selected profile uses zero TVAL for these exceptions.
+
+The original source fails the synchronous vectored cases.
+The corrected companion removes only the two synchronous offsets.
+One mutation restores those offsets, and another removes interrupt offsets.
+Both mutations must fail their corresponding independent checks.
+The report retains every setup clock, before state, event state, mismatch, source variant, command, tool identity, and executable digest.
+Decoder exception observations use the pre-edge sample, and architectural CSR fields use the post-edge state.
+
+Each case contains one event and at most 96 clocks.
+The profile excludes nested traps, concurrent interrupt priority, return-after-trap sequences, and optional trap extensions.
+The adapter injects instruction and retirement inputs, not fetched programs.
+Fetched execution reports `unsupported`.
+The default deadline is 120 seconds per command.
+Missing tools, unsupported elaboration, tool errors, and timeouts remain separate outcomes.
+
+A top-level `pass` means that the finite controls match their declared outcomes.
+The corrected candidate reports `sample_outcome: pass` and `outcome: unverified`.
+Sample agreement does not prove formal equivalence or whole-core correctness.
+No induction or eventual-delivery proof runs in this profile.
+
+The retained snapshot includes the common Fursoy process helper, checker, corpus, specification, licenses, and candidate sources.
+Replay does not need the original fixture directory:
+
+```sh
+python3 runs/fursoy-traps/inputs/qualify.py --out runs/fursoy-traps-replay
+```
+
 ### Synthesized netlist measurements
 
 The `rtl-synthesis` command maps an admitted combinational candidate to generic cells.
