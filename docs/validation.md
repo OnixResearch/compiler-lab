@@ -724,17 +724,19 @@ A baseline with no admitted record causes exit `2` before a comparison report.
 A comparison with no admitted candidate stays `unverified`.
 The source declaration does not independently verify the count or identify an authenticated provider.
 
-The comparability key freezes the schema, profile, target, contract identity, input domain, port layout, cell model, constraints, and implementation seed.
+The comparability key freezes the schema, profile, target, contract identity, reference semantics, input domain, port layout, cell model, constraints, and implementation seed.
 Module, parameter set, and stage also enter the key.
 It also freezes reference source names and digests, `yosys_blake3`, and `simcells_blake3`.
 These artifact digests identify the Yosys executable and its internal-cell simulation models.
+The `reference_semantics` field holds the frozen contract's `reference` text.
 The synthesis producer stores BLAKE3 artifact digests in fields named `sha256`.
 
-The frozen contract needs nonblank strings for `id`, `domain`, `ports`, `cell_model`, `constraints`, and `implementation_seed`.
+The frozen contract needs nonblank strings for `id`, `reference`, `domain`, `ports`, `cell_model`, `constraints`, and `implementation_seed`.
 Missing, null, non-string, empty, or whitespace-only values cause exit `2` before comparison reports.
 The rule applies to either bundle role, even when both incomplete records match.
 The check preserves nonblank declaration text.
-Comparison key digests change because the key now includes `domain` and `ports`.
+Comparison key digests change because the key now includes `reference_semantics`, `domain`, and `ports`.
+Recompute `--expect-key-sha256` values from the new report key.
 
 The frozen `id` and `module` must match the retained request's `contract` and `module` strings.
 Its `parameters` field must equal the request's ordered string array.

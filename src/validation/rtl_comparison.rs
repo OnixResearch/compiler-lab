@@ -340,6 +340,7 @@ fn comparability_key(retained: &Retained) -> Result<(Value, String)> {
         "yosys_blake3": retained.tools.yosys.sha256,
         "simcells_blake3": retained.tools.simcells.sha256,
         "contract_id": contract_id,
+        "reference_semantics": contract_field("reference")?,
         "domain": contract_field("domain")?,
         "ports": contract_field("ports")?,
         "cell_model": contract_field("cell_model")?,

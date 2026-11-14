@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bind RTL comparisons to declared reference semantics. Reject incomplete reference declarations before ranking. Comparison key digests change.
+
 - Bind RTL comparison keys to declared input domains and port layouts. Reject missing or blank declarations before ranking. Comparison key digests change.
 
 - Apply scalar operand checks to LLVM `rint` and `nearbyint` calls before native pair replay. Preserve nearest-even results for non-NaN constants.

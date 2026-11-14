@@ -812,7 +812,7 @@ class RtlComparisonTests(unittest.TestCase):
                 (field, fault)
                 for field in (
                     "id", "cell_model", "constraints", "implementation_seed",
-                    "domain", "ports",
+                    "domain", "ports", "reference",
                 )
                 for fault in ("missing", "null", "empty", "whitespace", "non-string")
             ]
@@ -950,6 +950,7 @@ class RtlComparisonTests(unittest.TestCase):
                 ("cell_model", "A characterized library"),
                 ("domain", "Only x = 0 input valuations."),
                 ("ports", "32-bit x, 64-bit y, 64-bit out"),
+                ("reference", "Unsigned logical right shift."),
             ):
                 for role in ("baseline", "candidate"):
                     with self.subTest(field=field, role=role):
