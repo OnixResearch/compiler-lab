@@ -1,0 +1,948 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-fursoy-zbb-corpus",
+  "contract": "riscv-zbb-rv64-v1",
+  "provenance": {
+    "repository": "https://github.com/riscv/riscv-opcodes",
+    "revision": "f24ac23ec9fa947011781a09cd6fd25a7c36dc45",
+    "retained_sources": [
+      "encodings/rv_zbb",
+      "encodings/rv64_zbb",
+      "encodings/LICENSE"
+    ],
+    "source_urls": [
+      "https://github.com/riscv/riscv-opcodes/blob/f24ac23ec9fa947011781a09cd6fd25a7c36dc45/extensions/rv_zbb",
+      "https://github.com/riscv/riscv-opcodes/blob/f24ac23ec9fa947011781a09cd6fd25a7c36dc45/extensions/rv64_zbb"
+    ],
+    "binary_lines": "rv_zbb:7-10",
+    "unary_lines": "rv_zbb:4-6",
+    "neighbor_lines": [
+      "rv_zbb:1-3",
+      "rv_zbb:11-15",
+      "rv64_zbb:1-9"
+    ],
+    "method": "The fixed encoding masks come from the retained opcode files. Mathematical results do not use candidate RTL."
+  },
+  "scope": {
+    "profile": "RV64I plus Zbb only",
+    "operations": [
+      "min",
+      "minu",
+      "max",
+      "maxu",
+      "clz",
+      "ctz",
+      "cpop"
+    ],
+    "sample_type": "deterministic finite sample",
+    "claim": "These cases test decode fields and 64-bit ALU results. They do not establish exhaustive ISA or whole-CPU conformance.",
+    "operands": "The a and b fields specify ALU inputs, not an architectural register file. Unary operations ignore b.",
+    "register_fields": "Each operation has a canonical word and words with distinct nonzero register fields. Unary rs2 bits remain fixed selectors.",
+    "illegal_profile": "Illegal controls apply only to RV64I plus Zbb. Other optional extensions can assign some of these words.",
+    "legal_neighbors_excluded_from_illegal_controls": [
+      "andn",
+      "orn",
+      "xnor",
+      "sext.b",
+      "sext.h",
+      "rol",
+      "ror",
+      "orc.b",
+      "clzw",
+      "ctzw",
+      "cpopw",
+      "rolw",
+      "rorw",
+      "roriw",
+      "rori",
+      "zext.h",
+      "rev8",
+      "RV64I arithmetic and shift instructions"
+    ],
+    "illegal_classes": {
+      "binary_reserved_funct3": "OP opcode, funct7=5, and funct3=0 through 3.",
+      "binary_adjacent_funct7": "OP opcode, funct7=7, and funct3=4 through 7.",
+      "binary_word_opcode": "OP-32 opcode, funct7=5, and funct3=4 through 7.",
+      "unary_adjacent_selector": "OP-IMM opcode, funct3=1, and immediate 0x603, 0x606, or 0x607. Legal SEXT selectors stay excluded.",
+      "unary_old_prefix": "OP-IMM opcode, funct3=1, and immediate 0x300 through 0x302. The old prefix is funct7=0b0011000.",
+      "unary_lower_prefix": "OP-IMM opcode, funct3=1, and immediate 0x400 through 0x402.",
+      "unary_upper_prefix": "OP-IMM opcode, funct3=1, and immediate 0x700 through 0x702."
+    },
+    "legal_case_count": 98,
+    "illegal_case_count": 24,
+    "case_count": 122
+  },
+  "encoding_contract": {
+    "binary_mask": "0xfe00707f",
+    "binary_values": {
+      "min": "0x0a004033",
+      "minu": "0x0a005033",
+      "max": "0x0a006033",
+      "maxu": "0x0a007033"
+    },
+    "unary_mask": "0xfff0707f",
+    "unary_values": {
+      "clz": "0x60001013",
+      "ctz": "0x60101013",
+      "cpop": "0x60201013"
+    },
+    "result_width": 64,
+    "zero_count_result": 64
+  },
+  "cases": [
+    {
+      "id": "min_canonical_zero",
+      "instruction": "0x0a004033",
+      "a": "0x0000000000000000",
+      "b": "0x0000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "min_zero_positive",
+      "instruction": "0x0b55c133",
+      "a": "0x0000000000000000",
+      "b": "0x0000000000000001",
+      "category": "target_binary"
+    },
+    {
+      "id": "min_positive_zero",
+      "instruction": "0x0b6641b3",
+      "a": "0x0000000000000001",
+      "b": "0x0000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "min_negative_positive",
+      "instruction": "0x0b76c233",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "target_binary"
+    },
+    {
+      "id": "min_positive_negative",
+      "instruction": "0x0b8742b3",
+      "a": "0x0000000000000001",
+      "b": "0x8000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "min_bit31_bit32",
+      "instruction": "0x0b97c333",
+      "a": "0x0000000080000000",
+      "b": "0x0000000100000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "min_bit32_bit31",
+      "instruction": "0x0ba843b3",
+      "a": "0x0000000100000000",
+      "b": "0x0000000080000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "min_equal_negative",
+      "instruction": "0x0bb8c433",
+      "a": "0x8000000000000000",
+      "b": "0x8000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "min_signed_max_negative",
+      "instruction": "0x0bc944b3",
+      "a": "0x7fffffffffffffff",
+      "b": "0x8000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "min_negative_signed_max",
+      "instruction": "0x0bd9c533",
+      "a": "0x8000000000000000",
+      "b": "0x7fffffffffffffff",
+      "category": "target_binary"
+    },
+    {
+      "id": "min_all_ones_zero",
+      "instruction": "0x0bea45b3",
+      "a": "0xffffffffffffffff",
+      "b": "0x0000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "min_zero_all_ones",
+      "instruction": "0x0bfac633",
+      "a": "0x0000000000000000",
+      "b": "0xffffffffffffffff",
+      "category": "target_binary"
+    },
+    {
+      "id": "min_equal_all_ones",
+      "instruction": "0x0a1b46b3",
+      "a": "0xffffffffffffffff",
+      "b": "0xffffffffffffffff",
+      "category": "target_binary"
+    },
+    {
+      "id": "min_equal_positive",
+      "instruction": "0x0a2bc733",
+      "a": "0x0000000000000007",
+      "b": "0x0000000000000007",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_canonical_zero",
+      "instruction": "0x0a005033",
+      "a": "0x0000000000000000",
+      "b": "0x0000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_zero_positive",
+      "instruction": "0x0a4cd833",
+      "a": "0x0000000000000000",
+      "b": "0x0000000000000001",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_positive_zero",
+      "instruction": "0x0a5d58b3",
+      "a": "0x0000000000000001",
+      "b": "0x0000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_negative_positive",
+      "instruction": "0x0a6dd933",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_positive_negative",
+      "instruction": "0x0a7e59b3",
+      "a": "0x0000000000000001",
+      "b": "0x8000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_bit31_bit32",
+      "instruction": "0x0a8eda33",
+      "a": "0x0000000080000000",
+      "b": "0x0000000100000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_bit32_bit31",
+      "instruction": "0x0a9f5ab3",
+      "a": "0x0000000100000000",
+      "b": "0x0000000080000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_equal_negative",
+      "instruction": "0x0aafdb33",
+      "a": "0x8000000000000000",
+      "b": "0x8000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_signed_max_negative",
+      "instruction": "0x0ab0dbb3",
+      "a": "0x7fffffffffffffff",
+      "b": "0x8000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_negative_signed_max",
+      "instruction": "0x0ac15c33",
+      "a": "0x8000000000000000",
+      "b": "0x7fffffffffffffff",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_all_ones_zero",
+      "instruction": "0x0ad1dcb3",
+      "a": "0xffffffffffffffff",
+      "b": "0x0000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_zero_all_ones",
+      "instruction": "0x0ae25d33",
+      "a": "0x0000000000000000",
+      "b": "0xffffffffffffffff",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_equal_all_ones",
+      "instruction": "0x0af2ddb3",
+      "a": "0xffffffffffffffff",
+      "b": "0xffffffffffffffff",
+      "category": "target_binary"
+    },
+    {
+      "id": "minu_equal_positive",
+      "instruction": "0x0b035e33",
+      "a": "0x0000000000000007",
+      "b": "0x0000000000000007",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_canonical_zero",
+      "instruction": "0x0a006033",
+      "a": "0x0000000000000000",
+      "b": "0x0000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_zero_positive",
+      "instruction": "0x0b246f33",
+      "a": "0x0000000000000000",
+      "b": "0x0000000000000001",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_positive_zero",
+      "instruction": "0x0b34efb3",
+      "a": "0x0000000000000001",
+      "b": "0x0000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_negative_positive",
+      "instruction": "0x0b4560b3",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_positive_negative",
+      "instruction": "0x0b55e133",
+      "a": "0x0000000000000001",
+      "b": "0x8000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_bit31_bit32",
+      "instruction": "0x0b6661b3",
+      "a": "0x0000000080000000",
+      "b": "0x0000000100000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_bit32_bit31",
+      "instruction": "0x0b76e233",
+      "a": "0x0000000100000000",
+      "b": "0x0000000080000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_equal_negative",
+      "instruction": "0x0b8762b3",
+      "a": "0x8000000000000000",
+      "b": "0x8000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_signed_max_negative",
+      "instruction": "0x0b97e333",
+      "a": "0x7fffffffffffffff",
+      "b": "0x8000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_negative_signed_max",
+      "instruction": "0x0ba863b3",
+      "a": "0x8000000000000000",
+      "b": "0x7fffffffffffffff",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_all_ones_zero",
+      "instruction": "0x0bb8e433",
+      "a": "0xffffffffffffffff",
+      "b": "0x0000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_zero_all_ones",
+      "instruction": "0x0bc964b3",
+      "a": "0x0000000000000000",
+      "b": "0xffffffffffffffff",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_equal_all_ones",
+      "instruction": "0x0bd9e533",
+      "a": "0xffffffffffffffff",
+      "b": "0xffffffffffffffff",
+      "category": "target_binary"
+    },
+    {
+      "id": "max_equal_positive",
+      "instruction": "0x0bea65b3",
+      "a": "0x0000000000000007",
+      "b": "0x0000000000000007",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_canonical_zero",
+      "instruction": "0x0a007033",
+      "a": "0x0000000000000000",
+      "b": "0x0000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_zero_positive",
+      "instruction": "0x0a1b76b3",
+      "a": "0x0000000000000000",
+      "b": "0x0000000000000001",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_positive_zero",
+      "instruction": "0x0a2bf733",
+      "a": "0x0000000000000001",
+      "b": "0x0000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_negative_positive",
+      "instruction": "0x0a3c77b3",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_positive_negative",
+      "instruction": "0x0a4cf833",
+      "a": "0x0000000000000001",
+      "b": "0x8000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_bit31_bit32",
+      "instruction": "0x0a5d78b3",
+      "a": "0x0000000080000000",
+      "b": "0x0000000100000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_bit32_bit31",
+      "instruction": "0x0a6df933",
+      "a": "0x0000000100000000",
+      "b": "0x0000000080000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_equal_negative",
+      "instruction": "0x0a7e79b3",
+      "a": "0x8000000000000000",
+      "b": "0x8000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_signed_max_negative",
+      "instruction": "0x0a8efa33",
+      "a": "0x7fffffffffffffff",
+      "b": "0x8000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_negative_signed_max",
+      "instruction": "0x0a9f7ab3",
+      "a": "0x8000000000000000",
+      "b": "0x7fffffffffffffff",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_all_ones_zero",
+      "instruction": "0x0aaffb33",
+      "a": "0xffffffffffffffff",
+      "b": "0x0000000000000000",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_zero_all_ones",
+      "instruction": "0x0ab0fbb3",
+      "a": "0x0000000000000000",
+      "b": "0xffffffffffffffff",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_equal_all_ones",
+      "instruction": "0x0ac17c33",
+      "a": "0xffffffffffffffff",
+      "b": "0xffffffffffffffff",
+      "category": "target_binary"
+    },
+    {
+      "id": "maxu_equal_positive",
+      "instruction": "0x0ad1fcb3",
+      "a": "0x0000000000000007",
+      "b": "0x0000000000000007",
+      "category": "target_binary"
+    },
+    {
+      "id": "clz_canonical_zero",
+      "instruction": "0x60001013",
+      "a": "0x0000000000000000",
+      "b": "0x0000000000000000",
+      "category": "target_unary"
+    },
+    {
+      "id": "clz_one",
+      "instruction": "0x60029d93",
+      "a": "0x0000000000000001",
+      "b": "0x0123456689abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "clz_two",
+      "instruction": "0x60031e13",
+      "a": "0x0000000000000002",
+      "b": "0x0123456589abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "clz_bit31",
+      "instruction": "0x60039e93",
+      "a": "0x0000000080000000",
+      "b": "0x0123456489abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "clz_bit32",
+      "instruction": "0x60041f13",
+      "a": "0x0000000100000000",
+      "b": "0x0123456389abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "clz_bit63",
+      "instruction": "0x60049f93",
+      "a": "0x8000000000000000",
+      "b": "0x0123456289abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "clz_low31_ones",
+      "instruction": "0x60051093",
+      "a": "0x000000007fffffff",
+      "b": "0x0123456189abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "clz_low32_ones",
+      "instruction": "0x60059113",
+      "a": "0x00000000ffffffff",
+      "b": "0x0123456089abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "clz_low63_ones",
+      "instruction": "0x60061193",
+      "a": "0x7fffffffffffffff",
+      "b": "0x0123456f89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "clz_all_ones",
+      "instruction": "0x60069213",
+      "a": "0xffffffffffffffff",
+      "b": "0x0123456e89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "clz_alternating_high",
+      "instruction": "0x60071293",
+      "a": "0xaaaaaaaaaaaaaaaa",
+      "b": "0x0123456d89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "clz_alternating_low",
+      "instruction": "0x60079313",
+      "a": "0x5555555555555555",
+      "b": "0x0123456c89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "clz_end_bits",
+      "instruction": "0x60081393",
+      "a": "0x8000000000000001",
+      "b": "0x0123456b89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "clz_bits31_32",
+      "instruction": "0x60089413",
+      "a": "0x0000000180000000",
+      "b": "0x0123456a89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_canonical_zero",
+      "instruction": "0x60101013",
+      "a": "0x0000000000000000",
+      "b": "0x0000000000000000",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_one",
+      "instruction": "0x60199513",
+      "a": "0x0000000000000001",
+      "b": "0x0123456689abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_two",
+      "instruction": "0x601a1593",
+      "a": "0x0000000000000002",
+      "b": "0x0123456589abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_bit31",
+      "instruction": "0x601a9613",
+      "a": "0x0000000080000000",
+      "b": "0x0123456489abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_bit32",
+      "instruction": "0x601b1693",
+      "a": "0x0000000100000000",
+      "b": "0x0123456389abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_bit63",
+      "instruction": "0x601b9713",
+      "a": "0x8000000000000000",
+      "b": "0x0123456289abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_low31_ones",
+      "instruction": "0x601c1793",
+      "a": "0x000000007fffffff",
+      "b": "0x0123456189abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_low32_ones",
+      "instruction": "0x601c9813",
+      "a": "0x00000000ffffffff",
+      "b": "0x0123456089abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_low63_ones",
+      "instruction": "0x601d1893",
+      "a": "0x7fffffffffffffff",
+      "b": "0x0123456f89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_all_ones",
+      "instruction": "0x601d9913",
+      "a": "0xffffffffffffffff",
+      "b": "0x0123456e89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_alternating_high",
+      "instruction": "0x601e1993",
+      "a": "0xaaaaaaaaaaaaaaaa",
+      "b": "0x0123456d89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_alternating_low",
+      "instruction": "0x601e9a13",
+      "a": "0x5555555555555555",
+      "b": "0x0123456c89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_end_bits",
+      "instruction": "0x601f1a93",
+      "a": "0x8000000000000001",
+      "b": "0x0123456b89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "ctz_bits31_32",
+      "instruction": "0x601f9b13",
+      "a": "0x0000000180000000",
+      "b": "0x0123456a89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_canonical_zero",
+      "instruction": "0x60201013",
+      "a": "0x0000000000000000",
+      "b": "0x0000000000000000",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_one",
+      "instruction": "0x60211c13",
+      "a": "0x0000000000000001",
+      "b": "0x0123456689abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_two",
+      "instruction": "0x60219c93",
+      "a": "0x0000000000000002",
+      "b": "0x0123456589abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_bit31",
+      "instruction": "0x60221d13",
+      "a": "0x0000000080000000",
+      "b": "0x0123456489abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_bit32",
+      "instruction": "0x60229d93",
+      "a": "0x0000000100000000",
+      "b": "0x0123456389abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_bit63",
+      "instruction": "0x60231e13",
+      "a": "0x8000000000000000",
+      "b": "0x0123456289abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_low31_ones",
+      "instruction": "0x60239e93",
+      "a": "0x000000007fffffff",
+      "b": "0x0123456189abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_low32_ones",
+      "instruction": "0x60241f13",
+      "a": "0x00000000ffffffff",
+      "b": "0x0123456089abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_low63_ones",
+      "instruction": "0x60249f93",
+      "a": "0x7fffffffffffffff",
+      "b": "0x0123456f89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_all_ones",
+      "instruction": "0x60251093",
+      "a": "0xffffffffffffffff",
+      "b": "0x0123456e89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_alternating_high",
+      "instruction": "0x60259113",
+      "a": "0xaaaaaaaaaaaaaaaa",
+      "b": "0x0123456d89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_alternating_low",
+      "instruction": "0x60261193",
+      "a": "0x5555555555555555",
+      "b": "0x0123456c89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_end_bits",
+      "instruction": "0x60269213",
+      "a": "0x8000000000000001",
+      "b": "0x0123456b89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "cpop_bits31_32",
+      "instruction": "0x60271293",
+      "a": "0x0000000180000000",
+      "b": "0x0123456a89abcdef",
+      "category": "target_unary"
+    },
+    {
+      "id": "binary_reserved_funct3_0",
+      "instruction": "0x0b978333",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "binary_reserved_funct3"
+    },
+    {
+      "id": "binary_reserved_funct3_1",
+      "instruction": "0x0ba813b3",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "binary_reserved_funct3"
+    },
+    {
+      "id": "binary_reserved_funct3_2",
+      "instruction": "0x0bb8a433",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "binary_reserved_funct3"
+    },
+    {
+      "id": "binary_reserved_funct3_3",
+      "instruction": "0x0bc934b3",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "binary_reserved_funct3"
+    },
+    {
+      "id": "binary_adjacent_funct7_4",
+      "instruction": "0x0fd9c533",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "binary_adjacent_funct7"
+    },
+    {
+      "id": "binary_adjacent_funct7_5",
+      "instruction": "0x0fea55b3",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "binary_adjacent_funct7"
+    },
+    {
+      "id": "binary_adjacent_funct7_6",
+      "instruction": "0x0ffae633",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "binary_adjacent_funct7"
+    },
+    {
+      "id": "binary_adjacent_funct7_7",
+      "instruction": "0x0e1b76b3",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "binary_adjacent_funct7"
+    },
+    {
+      "id": "binary_word_opcode_4",
+      "instruction": "0x0a2bc73b",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "binary_word_opcode"
+    },
+    {
+      "id": "binary_word_opcode_5",
+      "instruction": "0x0a3c57bb",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "binary_word_opcode"
+    },
+    {
+      "id": "binary_word_opcode_6",
+      "instruction": "0x0a4ce83b",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "binary_word_opcode"
+    },
+    {
+      "id": "binary_word_opcode_7",
+      "instruction": "0x0a5d78bb",
+      "a": "0x8000000000000000",
+      "b": "0x0000000000000001",
+      "category": "binary_word_opcode"
+    },
+    {
+      "id": "unary_adjacent_selector_603",
+      "instruction": "0x603d9913",
+      "a": "0x8000000100000000",
+      "b": "0xffffffffffffffff",
+      "category": "unary_adjacent_selector"
+    },
+    {
+      "id": "unary_adjacent_selector_606",
+      "instruction": "0x606e1993",
+      "a": "0x8000000100000000",
+      "b": "0xffffffffffffffff",
+      "category": "unary_adjacent_selector"
+    },
+    {
+      "id": "unary_adjacent_selector_607",
+      "instruction": "0x607e9a13",
+      "a": "0x8000000100000000",
+      "b": "0xffffffffffffffff",
+      "category": "unary_adjacent_selector"
+    },
+    {
+      "id": "unary_old_prefix_300",
+      "instruction": "0x300f1a93",
+      "a": "0x8000000100000000",
+      "b": "0xffffffffffffffff",
+      "category": "unary_old_prefix"
+    },
+    {
+      "id": "unary_old_prefix_301",
+      "instruction": "0x301f9b13",
+      "a": "0x8000000100000000",
+      "b": "0xffffffffffffffff",
+      "category": "unary_old_prefix"
+    },
+    {
+      "id": "unary_old_prefix_302",
+      "instruction": "0x30209b93",
+      "a": "0x8000000100000000",
+      "b": "0xffffffffffffffff",
+      "category": "unary_old_prefix"
+    },
+    {
+      "id": "unary_lower_prefix_400",
+      "instruction": "0x40011c13",
+      "a": "0x8000000100000000",
+      "b": "0xffffffffffffffff",
+      "category": "unary_lower_prefix"
+    },
+    {
+      "id": "unary_lower_prefix_401",
+      "instruction": "0x40119c93",
+      "a": "0x8000000100000000",
+      "b": "0xffffffffffffffff",
+      "category": "unary_lower_prefix"
+    },
+    {
+      "id": "unary_lower_prefix_402",
+      "instruction": "0x40221d13",
+      "a": "0x8000000100000000",
+      "b": "0xffffffffffffffff",
+      "category": "unary_lower_prefix"
+    },
+    {
+      "id": "unary_upper_prefix_700",
+      "instruction": "0x70029d93",
+      "a": "0x8000000100000000",
+      "b": "0xffffffffffffffff",
+      "category": "unary_upper_prefix"
+    },
+    {
+      "id": "unary_upper_prefix_701",
+      "instruction": "0x70131e13",
+      "a": "0x8000000100000000",
+      "b": "0xffffffffffffffff",
+      "category": "unary_upper_prefix"
+    },
+    {
+      "id": "unary_upper_prefix_702",
+      "instruction": "0x70239e93",
+      "a": "0x8000000100000000",
+      "b": "0xffffffffffffffff",
+      "category": "unary_upper_prefix"
+    }
+  ]
+}

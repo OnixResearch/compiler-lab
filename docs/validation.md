@@ -629,6 +629,43 @@ It is not a Lean or HOL kernel proof.
 It does not establish natural-language intent, the Rust reference implementation, or native-code correctness.
 The initial fragment supports this one scalar contract only.
 
+### Pinned Fursoy Zbb corpus
+
+The [Fursoy fixture](../extensions/fursoy_zbb/manifest.json) checks encoded instructions through the original two-channel decoder and two ALU instances.
+It does not inject decoded operations.
+The source closure pins Fursoy revision `e0233f43dd5f44252859173e818066654d649c8f` and retains its Apache license.
+The independent encoding contract pins riscv-opcodes revision `f24ac23ec9fa947011781a09cd6fd25a7c36dc45` and retains its BSD license.
+The contract covers RV64 `MIN`, `MINU`, `MAX`, `MAXU`, `CLZ`, `CTZ`, and `CPOP`.
+
+```sh
+python3 extensions/fursoy_zbb/qualify.py --out runs/fursoy-zbb
+```
+
+The runner needs Python, Verilator, a C++ compiler, and GNU Make on `PATH`.
+The corpus contains canonical words, adjacent illegal encodings, different register fields, and sign-sensitive operands.
+Both channels receive different entries under independent and simultaneous validity masks.
+The inputs enter at the fetch-entry boundary, not through fetched program execution.
+The illegal controls apply only to the declared RV64I plus Zbb profile.
+
+The corrected companion changes the three count-operation prefixes and the `MINU`/`MAX` decoder mappings.
+Separate mutations restore each defect.
+The original source stays unchanged.
+The report retains every expected field, actual decode field, execution result, and mismatch.
+It also retains exact source variants, licenses, commands, outputs, executable digests, and checker identities.
+
+A top-level `pass` means that the finite regression controls match their declared outcomes.
+The corrected candidate reports `sample_outcome: pass` and `outcome: unverified`.
+Sample agreement is not formal equivalence or whole-CPU ISA conformance.
+Missing tools, unsupported elaboration, tool errors, and timeouts remain separate outcomes.
+The default deadline is 120 seconds per command.
+
+The output contains a complete checker and source snapshot.
+Replay does not need the original fixture directory:
+
+```sh
+python3 runs/fursoy-zbb/inputs/qualify.py --out runs/fursoy-zbb-replay
+```
+
 ### Synthesized netlist measurements
 
 The `rtl-synthesis` command maps an admitted combinational candidate to generic cells.

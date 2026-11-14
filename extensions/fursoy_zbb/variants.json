@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "variants": [
+    {
+      "name": "original",
+      "base": "original",
+      "edits": [],
+      "expected_sample_outcome": "fail"
+    },
+    {
+      "name": "corrected",
+      "base": "original",
+      "edits": [
+        {
+          "old": "funct7 == 7'b0011000 && inst[24:20] == 5'b00000",
+          "new": "funct7 == 7'b0110000 && inst[24:20] == 5'b00000",
+          "count": 1
+        },
+        {
+          "old": "funct7 == 7'b0011000 && inst[24:20] == 5'b00001",
+          "new": "funct7 == 7'b0110000 && inst[24:20] == 5'b00001",
+          "count": 1
+        },
+        {
+          "old": "funct7 == 7'b0011000 && inst[24:20] == 5'b00010",
+          "new": "funct7 == 7'b0110000 && inst[24:20] == 5'b00010",
+          "count": 1
+        },
+        {
+          "old": "3'b101: begin uop.uop_class = UOP_ALU_ZBB; uop.sub_op = ALU_MAX; end\n                        3'b110: begin uop.uop_class = UOP_ALU_ZBB; uop.sub_op = ALU_MINU; end",
+          "new": "3'b101: begin uop.uop_class = UOP_ALU_ZBB; uop.sub_op = ALU_MINU; end\n                        3'b110: begin uop.uop_class = UOP_ALU_ZBB; uop.sub_op = ALU_MAX; end",
+          "count": 1
+        }
+      ],
+      "expected_sample_outcome": "pass"
+    },
+    {
+      "name": "swapped-minmax",
+      "base": "corrected",
+      "edits": [
+        {
+          "old": "3'b101: begin uop.uop_class = UOP_ALU_ZBB; uop.sub_op = ALU_MINU; end\n                        3'b110: begin uop.uop_class = UOP_ALU_ZBB; uop.sub_op = ALU_MAX; end",
+          "new": "3'b101: begin uop.uop_class = UOP_ALU_ZBB; uop.sub_op = ALU_MAX; end\n                        3'b110: begin uop.uop_class = UOP_ALU_ZBB; uop.sub_op = ALU_MINU; end",
+          "count": 1
+        }
+      ],
+      "expected_sample_outcome": "fail"
+    },
+    {
+      "name": "unary-prefix",
+      "base": "corrected",
+      "edits": [
+        {
+          "old": "funct7 == 7'b0110000 && inst[24:20] == 5'b00000",
+          "new": "funct7 == 7'b0011000 && inst[24:20] == 5'b00000",
+          "count": 1
+        },
+        {
+          "old": "funct7 == 7'b0110000 && inst[24:20] == 5'b00001",
+          "new": "funct7 == 7'b0011000 && inst[24:20] == 5'b00001",
+          "count": 1
+        },
+        {
+          "old": "funct7 == 7'b0110000 && inst[24:20] == 5'b00010",
+          "new": "funct7 == 7'b0011000 && inst[24:20] == 5'b00010",
+          "count": 1
+        }
+      ],
+      "expected_sample_outcome": "fail"
+    }
+  ]
+}

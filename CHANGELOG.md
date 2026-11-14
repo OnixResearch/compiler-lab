@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a pinned Fursoy Zbb decoder corpus with independent encoded-instruction checks. Retain corrected and mutation companions, execution witnesses, and replay inputs. Keep sample agreement separate from formal equivalence.
+
 - Check LLVM power operands before native pair replay. Preserve negative bases with integer exponents and refuse possible NaN results.
 
 - Check LLVM sine and cosine operands before native pair replay. Preserve finite scalar constants and refuse possible NaN results.
