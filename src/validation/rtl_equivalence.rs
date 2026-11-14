@@ -322,18 +322,34 @@ pub(super) fn parameter_problems(parameters: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The byte bounds of a module keyword and its exact name.
+fn module_declaration(text: &str, module: &str) -> Option<(usize, usize)> {
+    text.match_indices("module").find_map(|(start, keyword)| {
+        if start > 0 {
+            let before = text.as_bytes()[start - 1];
+            if before.is_ascii_alphanumeric() || matches!(before, b'_' | b'$' | b'\\') {
+                return None;
+            }
+        }
+        let tail = &text[start + keyword.len()..];
+        let name = tail.trim_start_matches(|character: char| character.is_ascii_whitespace());
+        if name.len() == tail.len() {
+            return None;
+        }
+        let after = name.strip_prefix(module)?;
+        if let Some(&byte) = after.as_bytes().first()
+            && !byte.is_ascii_whitespace()
+            && !matches!(byte, b'(' | b'#')
+        {
+            return None;
+        }
+        Some((start, text.len() - after.len()))
+    })
+}
+
 /// One closure file declares the top module once.
 pub(super) fn declares_module(text: &str, module: &str) -> bool {
-    let needle = format!("module {module}");
-    let mut from = 0;
-    while let Some(found) = text[from..].find(&needle) {
-        let after = text[from + found + needle.len()..].chars().next();
-        if matches!(after, Some('(' | '#' | ' ' | '\t' | '\n') | None) {
-            return true;
-        }
-        from += found + needle.len();
-    }
-    false
+    module_declaration(text, module).is_some()
 }
 
 /// One closure admitted twice proves one thing twice.
@@ -478,26 +494,16 @@ fn range_widths_preserve_representable_boundary_values() {
 
 /// The top module body alone, so a neighbouring module cannot answer for it.
 fn top_body<'a>(text: &'a str, module: &str) -> Option<&'a str> {
-    let needle = format!("module {module}");
-    let mut from = 0;
-    while let Some(found) = text[from..].find(&needle) {
-        let start = from + found;
-        let after = text[start + needle.len()..].chars().next();
-        if matches!(after, Some('(' | '#' | ' ' | '\t' | '\n') | None) {
-            let mut search = start + needle.len();
-            while let Some(found) = text[search..].find("endmodule") {
-                let at = search + found;
-                let line_start = text[..at].rfind('\n').map_or(0, |index| index + 1);
-                let prefix = &text[line_start..at];
-                if prefix.contains("//") || prefix.contains("/*") {
-                    search = at + "endmodule".len();
-                    continue;
-                }
-                return Some(&text[start..at]);
-            }
-            return None;
+    let (start, mut search) = module_declaration(text, module)?;
+    while let Some(found) = text[search..].find("endmodule") {
+        let at = search + found;
+        let line_start = text[..at].rfind('\n').map_or(0, |index| index + 1);
+        let prefix = &text[line_start..at];
+        if prefix.contains("//") || prefix.contains("/*") {
+            search = at + "endmodule".len();
+            continue;
         }
-        from = start + needle.len();
+        return Some(&text[start..at]);
     }
     None
 }
@@ -1219,6 +1225,29 @@ mod tests {
                 "signed_scale"
             ) == false
         );
+        for separator in [" ", "\t", "\n", "\r", "\r\n", "\x0c", " \t\r\n\x0c"] {
+            for suffix in ["(", "\r\n(", "\x0c(", "#(parameter MASK = 63)("] {
+                let source = format!(
+                    "module{separator}signed_scale{suffix}input [63:0] x, input [63:0] y, output [63:0] out);\nendmodule\n"
+                );
+                assert!(declares_module(&source, "signed_scale"), "{source:?}");
+                assert!(
+                    interface_reasons(&source, "signed_scale").is_empty(),
+                    "{source:?}"
+                );
+            }
+        }
+        let embedded = good.replace("signed_scale", "my_endmodule");
+        assert!(declares_module(&embedded, "my_endmodule"));
+        assert!(interface_reasons(&embedded, "my_endmodule").is_empty());
+        for source in [
+            "endmodule signed_scale(input [63:0] x);\n",
+            "helpermodule signed_scale(input [63:0] x);\nendmodule\n",
+            "module signed_scale$helper(input [63:0] x);\nendmodule\n",
+            "module signed_scale\u{a0}(input [63:0] x);\nendmodule\n",
+        ] {
+            assert!(!declares_module(source, "signed_scale"), "{source:?}");
+        }
     }
 
     /// A shared parameter needs one name and one value.

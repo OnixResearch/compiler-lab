@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept tabs and line breaks in RTL module headers through one shared reader. Preserve exact keyword and name boundaries, source bytes, and compiler refusals.
+
 - Accept compact parameter headers in both RTL admission lanes. Treat `#` as a module-name boundary without accepting longer identifiers.
 
 - Apply frozen shared parameters to RTL synthesis references before equivalence checks. Preserve replay configuration and report reference elaboration errors as harness errors.

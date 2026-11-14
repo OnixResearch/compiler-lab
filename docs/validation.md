@@ -519,6 +519,11 @@ The parameter delimiter `#` can directly follow the module name, as in `module s
 Both RTL lanes accept this compact header in declaration and port checks.
 A longer identifier still cannot replace the selected module name.
 
+Both module readers accept ASCII whitespace between the module keyword and name, and after the name.
+Tabs, line breaks, and CRLF headers retain their exact source bytes.
+The keyword and module name still need complete identifier boundaries.
+A form feed or bare carriage return can pass these source checks, but Yosys can reject its syntax.
+
 Both simulation lanes connect the fixed `x`, `y`, and `out` ports by name.
 The selected top can declare these ports in any order.
 The interface check still enforces each port's name, direction, and 64-bit width.
