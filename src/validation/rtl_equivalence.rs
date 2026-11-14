@@ -468,7 +468,7 @@ fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
     ];
     let mut position = 0;
     let mut selected = false;
-    let mut width = Some(1);
+    let mut width = Some(1_u64);
     let mut range_seen = false;
     let mut in_range = false;
     let mut name_seen = false;
@@ -527,10 +527,17 @@ fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
                 name_seen = false;
             }
             "[" => {
-                if !range_seen && !name_seen {
-                    width = range_width(text, &mut position);
+                if !name_seen {
+                    let dimension = range_width(text, &mut position);
+                    width = if range_seen {
+                        width
+                            .zip(dimension)
+                            .and_then(|(width, dimension)| width.checked_mul(dimension))
+                    } else {
+                        dimension
+                    };
                     range_seen = true;
-                    in_range = width.is_none();
+                    in_range = dimension.is_none();
                 } else {
                     in_range = true;
                 }
@@ -550,7 +557,11 @@ fn port_width(text: &str, direction: &str, name: &str) -> Option<u64> {
             _ if !name_seen && MODIFIERS.contains(&token) => {}
             _ if !name_seen => {
                 if token.strip_prefix('\\').unwrap_or(token) == name {
-                    return width;
+                    return if matches!(source_token(text, &mut position), Some((_, "["))) {
+                        None
+                    } else {
+                        width
+                    };
                 }
                 name_seen = true;
             }
@@ -591,6 +602,33 @@ fn a_range_counts_its_bits() {
     assert_eq!(port_width(continued, "input", "y"), Some(64));
     let mixed = "module m(input [63:0] x, input [7:0] y);\nendmodule\n";
     assert_eq!(port_width(mixed, "input", "y"), Some(8));
+}
+
+#[test]
+fn packed_widths_multiply_and_unpacked_arrays_refuse() {
+    for (ranges, expected) in [
+        ("[7:0][7:0]", Some(64)),
+        ("[0:7][2:9]", Some(64)),
+        ("[3:0][3:0][3:0]", Some(64)),
+        ("[63:0][0:0]", Some(64)),
+        ("[63:0][1:0]", Some(128)),
+        ("[18446744073709551614:0][1:0]", None),
+        ("[0:0][18446744073709551614:0]", Some(u64::MAX)),
+        ("[7:0][WIDTH:0]", None),
+        ("[WIDTH:0][7:0]", None),
+    ] {
+        let source =
+            format!("module m(input signed {ranges} x, y, input [63:0] next);\nendmodule\n");
+        assert_eq!(port_width(&source, "input", "x"), expected, "{ranges}");
+        assert_eq!(port_width(&source, "input", "y"), expected, "{ranges}");
+        assert_eq!(port_width(&source, "input", "next"), Some(64), "{ranges}");
+    }
+    for name in ["x [1:0]", r"\x [1:0]", "x /* dimension */ [1:0]"] {
+        let source = format!("module m(input [63:0] {name}, y, input [63:0] next);\nendmodule\n");
+        assert_eq!(port_width(&source, "input", "x"), None, "{name}");
+        assert_eq!(port_width(&source, "input", "y"), Some(64), "{name}");
+        assert_eq!(port_width(&source, "input", "next"), Some(64), "{name}");
+    }
 }
 
 /// Only module port declarations supply directions, names, and literal widths.

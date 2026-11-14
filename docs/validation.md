@@ -540,7 +540,12 @@ Comments and strings cannot supply declarations or change an inherited width.
 Local function and task ports do not count as module ports.
 Initializer references do not declare ports.
 
-Range width arithmetic keeps its overflow checks.
+The width of a packed port is the product of all its literal packed dimensions.
+A total width of 64 bits can proceed to simulation and equivalence checks.
+An unpacked dimension after a port name is outside the scalar contract.
+Both RTL commands report unpacked arrays as `unsupported` at the interface stage, including retained replay.
+
+Range bounds and packed width products keep their overflow checks.
 An explicit range with invalid bounds cannot inherit an earlier port width.
 Both RTL commands report these cases as `unsupported` at the interface stage, including retained replay.
 The refusal names an unsupported declaration, not an absent port name.

@@ -93,6 +93,66 @@ class RtlEquivalenceTests(unittest.TestCase):
                                 [("interface", "unsupported")],
                             )
 
+    def test_literal_port_shapes_match_the_scalar_contract(self):
+        shapes = (
+            ("[7:0][7:0]", "", "pass"),
+            ("[63:0][0:0]", "", "pass"),
+            ("[63:0][1:0]", "", "unsupported"),
+            ("[63:0]", "[1:0]", "unsupported"),
+            ("[18446744073709551614:0][1:0]", "", "unsupported"),
+        )
+        for lane in ("rtl-equivalence", "rtl-synthesis"):
+            for packed, unpacked, expected in shapes:
+                for port in ("x", "y", "out"):
+                    with self.subTest(lane=lane, packed=packed, unpacked=unpacked, port=port):
+                        with tempfile.TemporaryDirectory() as directory:
+                            root = Path(directory)
+                            candidate = root / "candidate.v"
+                            declarations = ", ".join(
+                                f"{'output' if name == 'out' else 'input'} "
+                                f"{packed if name == port else '[63:0]'} {name} "
+                                f"{unpacked if name == port else ''}"
+                                for name in ("x", "y", "out")
+                            )
+                            candidate.write_text(
+                                f"module signed_scale({declarations});\n"
+                                "wire signed [63:0] sx = x;\n"
+                                "assign out = sx >>> (y & 64'd63);\n"
+                                "endmodule\n"
+                            )
+                            out = root / "run"
+                            result = subprocess.run(
+                                [
+                                    str(LAB), "validate", lane,
+                                    "--reference", str(fixture("reference.v")),
+                                    "--candidate", str(candidate),
+                                    "--min-free-mib", "128", "--max-storage-mib", "64",
+                                    "--out", str(out),
+                                ],
+                                cwd=ROOT, capture_output=True, text=True, timeout=120,
+                            )
+                            self.assertEqual(
+                                result.returncode, 0 if expected == "pass" else 1,
+                                result.stdout + result.stderr,
+                            )
+                            report = self.report(out)
+                            self.assertEqual(report["outcome"], expected)
+                            if expected == "unsupported":
+                                self.assertEqual(
+                                    [(row["stage"], row["outcome"]) for row in report["observations"]],
+                                    [("interface", "unsupported")],
+                                )
+                            else:
+                                stages = (
+                                    ("simulation", "equivalence")
+                                    if lane == "rtl-equivalence"
+                                    else ("synthesis", "netlist-simulation", "netlist-equivalence")
+                                )
+                                self.assertEqual(
+                                    {row["stage"]: row["outcome"] for row in report["observations"]},
+                                    {stage: "pass" for stage in stages},
+                                )
+
     def test_named_ports_run_in_any_declaration_order(self):
         orders = (
             ("x", "out", "y"),

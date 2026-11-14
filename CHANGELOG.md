@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Count all literal packed RTL port dimensions with checked multiplication. Reject unpacked port arrays before source or netlist execution.
+
 - Check LLVM canonicalization operands before native pair replay. Preserve non-NaN constants and reject unsafe NaN sign comparisons.
 
 - Bind RTL comparisons to declared reference semantics. Reject incomplete reference declarations before ranking. Comparison key digests change.
