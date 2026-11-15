@@ -2,6 +2,7 @@ use crate::lab::{self, CaseReport, Observation, Outcome, RunConfig};
 use anyhow::{Context, Result, ensure};
 use compiler_lab::{
     case::Case,
+    engine::{CheckStatus, CompilationProfile},
     evaluator::{Condition, Step},
     process::{ProcessOutput, ProcessStatus},
     source_backend::{
@@ -176,10 +177,38 @@ fn valid_report(case: &Case, config: &RunConfig, report: &CaseReport) -> bool {
     }
     report.seed == case.seed
         && report.expected == case.expected()
+        && valid_compilations(case, config, report)
         && valid_observations(
             report,
             &reference_names(config.lane, config.compiler_matrix),
         )
+}
+
+fn valid_compilations(case: &Case, config: &RunConfig, report: &CaseReport) -> bool {
+    report.observations.iter().all(|observation| {
+        let Some(mode) = observation.backend.strip_prefix("clif-checked-") else {
+            return true;
+        };
+        if !config.clif_profiles.contains(&CompilationProfile::Checked) {
+            return false;
+        }
+        let Some(evidence) = report.compilations.get(&observation.backend) else {
+            return false;
+        };
+        if evidence
+            .validate_for_case(case, &format!("checked-{mode}"))
+            .is_err()
+        {
+            return false;
+        }
+        if matches!(observation.outcome, Outcome::Pass | Outcome::Mismatch) {
+            evidence.compilation == CheckStatus::Pass
+                && evidence.ir_verification == CheckStatus::Pass
+                && evidence.allocation_checking == CheckStatus::Pass
+        } else {
+            true
+        }
+    })
 }
 
 fn valid_observations(report: &CaseReport, required_references: &[String]) -> bool {
@@ -236,7 +265,11 @@ fn panic_diagnostic(text: &str) -> String {
     diagnostic
 }
 
-fn identity(observation: &Observation, references: &[String]) -> Option<FailureIdentity> {
+fn identity(
+    observation: &Observation,
+    references: &[String],
+    report: &CaseReport,
+) -> Option<FailureIdentity> {
     if references.contains(&observation.backend) || !compiler_verified(observation) {
         return None;
     }
@@ -261,14 +294,26 @@ fn identity(observation: &Observation, references: &[String]) -> Option<FailureI
             if output.status == ProcessStatus::Failure && output.exit_code.is_some() =>
         {
             let text = output.stderr.trim();
+            let checker_failure = report
+                .compilations
+                .get(&observation.backend)
+                .filter(|evidence| evidence.allocation_checking == CheckStatus::Fail);
             if observation.outcome == Outcome::CompilerFailure
                 && !text.contains("internal compiler error")
                 && !text.contains("panicked at")
+                && checker_failure.is_none()
             {
                 return None;
             }
             // Remove only the variable thread ID. Preserve the panic location and message.
-            Some(panic_diagnostic(text))
+            Some(match checker_failure {
+                Some(evidence) => format!(
+                    "{}: {}",
+                    evidence.stage,
+                    panic_diagnostic(evidence.detail.as_deref()?),
+                ),
+                None => panic_diagnostic(text),
+            })
         }
         _ => return None,
     };
@@ -415,7 +460,7 @@ fn verilog_failure(
 
 fn select_observation(report: &CaseReport, references: &[String]) -> Option<FailureIdentity> {
     report.observations.iter().find_map(|item| {
-        let failure = identity(item, references)?;
+        let failure = identity(item, references, report)?;
         if failure.outcome == Outcome::Mismatch
             && (item
                 .values
@@ -444,7 +489,7 @@ fn reproduces(
     }
     valid_report(case, config, report)
         && report.observations.iter().any(|item| {
-            identity(item, &target.references).as_ref() == Some(target)
+            identity(item, &target.references, report).as_ref() == Some(target)
                 && (item.outcome != Outcome::Mismatch
                     || item.values.as_ref().is_some_and(|values| {
                         values.len() == report.expected.len() && *values != report.expected
@@ -1086,6 +1131,7 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     })?;
     case.validate()?;
     config.validate()?;
+    let previous = lab::replay_compilations(bundle, &case, &config)?;
     lab::reserve_directory(out)?;
     let out = fs::canonicalize(out)?;
     let original = out.join("original");
@@ -1093,6 +1139,7 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     fs::write(original.join("case.json"), case_bytes)?;
     fs::write(original.join("config.json"), config_bytes)?;
     fs::write(original.join("report.json"), report_bytes)?;
+    lab::preserve_compilations(&original, &saved)?;
     for name in [
         "case.rs",
         "case.clif",
@@ -1164,9 +1211,17 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
             (final_case, evidence)
         }
         None => {
+            let mut original_compared = previous.is_empty();
             let (final_case, mut evidence) =
                 reduce_with(&case, &config, &saved, max_evaluations, |candidate| {
-                    lab::evaluate(candidate, &config, &work, &mut rust)
+                    let report = lab::evaluate(candidate, &config, &work, &mut rust)?;
+                    if !original_compared {
+                        lab::write_json(&work.join("report.json"), &report)?;
+                        lab::preserve_compilations(&work, &report)?;
+                        lab::compare_compilations(&previous, &report)?;
+                        original_compared = true;
+                    }
+                    Ok(report)
                 })?;
             if config.lane.verilog_reduction() && evidence.failure.is_some() {
                 let module = compiler_lab::verilog::module(&final_case);
@@ -1308,6 +1363,7 @@ mod tests {
             seed: case.seed,
             expected: expected.clone(),
             semantic: None,
+            compilations: Default::default(),
             observations: vec![
                 observation("clif-interpreter", expected, Outcome::Pass),
                 observation(
@@ -1844,6 +1900,7 @@ mod tests {
             schema: 1,
             seed: case.seed,
             semantic: None,
+            compilations: Default::default(),
             observations: VERILOG_BACKENDS
                 .iter()
                 .map(|backend| {

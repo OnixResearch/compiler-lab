@@ -4,6 +4,7 @@ pub mod assembly_proof;
 pub mod binary_proof;
 pub mod build_system;
 pub mod cache_protocol;
+pub mod clif_checker;
 pub mod conformance;
 pub mod corpus;
 pub mod daemon;
@@ -72,6 +73,8 @@ pub enum Checks {
     Revisions(revisions::Options),
     /// Check cache publication models and recorded revision events.
     CacheProtocol(cache_protocol::Options),
+    /// Check native allocation dataflow, spills, and retained compilation identity.
+    ClifChecker(clif_checker::Options),
     /// Check MIR with the selected compiler and validation flags.
     Mir(mir::Options),
     /// Execute Rust semantic fixtures or a pinned upstream suite.
@@ -152,6 +155,7 @@ pub fn execute(check: Checks) -> Result<bool> {
     match check {
         Checks::Revisions(options) => revisions::run(options),
         Checks::CacheProtocol(options) => cache_protocol::run(options),
+        Checks::ClifChecker(options) => clif_checker::run(options),
         Checks::Mir(options) => mir::run(options),
         Checks::Conformance(options) => conformance::run(options),
         Checks::Regression(options) => regression::run(options),

@@ -98,6 +98,8 @@ pub struct Options {
     group: Group,
     #[arg(long, value_enum, default_value = "all")]
     lane: lab::Lane,
+    #[arg(long, value_enum, value_delimiter = ',', default_value = "ordinary")]
+    clif_profile: Vec<engine::CompilationProfile>,
     #[arg(long, value_delimiter = ',', default_value = "3,24,96")]
     sizes: Vec<u32>,
     #[arg(long, value_delimiter = ',', default_value = "1,17")]
@@ -179,6 +181,8 @@ enum Target {
     },
     Clif {
         optimization: String,
+        #[serde(default)]
+        profile: engine::CompilationProfile,
     },
     Wasm {
         strategy: String,
@@ -216,7 +220,16 @@ impl Target {
                 language,
                 optimized,
             } => language.backend(*optimized).to_owned(),
-            Self::Clif { optimization } => format!("clif-{optimization}"),
+            Self::Clif {
+                optimization,
+                profile,
+            } => {
+                if profile.is_checked() {
+                    format!("clif-checked-{optimization}")
+                } else {
+                    format!("clif-{optimization}")
+                }
+            }
             Self::Wasm { strategy } => format!("wasm-{strategy}"),
         }
     }
@@ -252,6 +265,14 @@ struct WorkerRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ClifInstrumentation {
+    requested: engine::NativeSettings,
+    effective: Option<engine::NativeSettings>,
+    compilation_includes_evidence_capture: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Sample {
     index: u32,
     warmup: bool,
@@ -268,6 +289,12 @@ struct Sample {
     result_blake3: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     repeated_timing: Option<RepeatedTiming>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    clif_instrumentation: Option<ClifInstrumentation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    compilation_evidence: Option<engine::CompilationEvidence>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    native_execution: Option<engine::CheckStatus>,
 }
 
 impl Sample {
@@ -287,6 +314,9 @@ impl Sample {
             detail: String::new(),
             result_blake3: None,
             repeated_timing: None,
+            clif_instrumentation: None,
+            compilation_evidence: None,
+            native_execution: None,
         }
     }
 }
@@ -333,6 +363,8 @@ struct Row {
     distributions: BTreeMap<String, Distribution>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     repeated_workload: Option<RepeatedWorkload>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    target: Option<Target>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -527,6 +559,7 @@ fn component_sample(
 struct TargetSelection<'a> {
     lane: lab::Lane,
     rust_backend: &'a [RustCandidate],
+    clif_profiles: &'a [engine::CompilationProfile],
     c_compiler: &'a str,
     cpp_compiler: &'a str,
     compiler_matrix: bool,
@@ -538,6 +571,7 @@ impl Options {
         TargetSelection {
             lane: self.lane,
             rust_backend: &self.rust_backend,
+            clif_profiles: &self.clif_profile,
             c_compiler: &self.c_compiler,
             cpp_compiler: &self.cpp_compiler,
             compiler_matrix: self.compiler_matrix,
@@ -570,6 +604,7 @@ pub(crate) fn capability_targets(lane: lab::Lane) -> Vec<(&'static str, String)>
     let selection = TargetSelection {
         lane,
         rust_backend: &[],
+        clif_profiles: &[engine::CompilationProfile::Ordinary],
         c_compiler: "cc",
         cpp_compiler: "c++",
         compiler_matrix: false,
@@ -655,11 +690,14 @@ fn targets(selection: &TargetSelection<'_>) -> Vec<Target> {
         }
     }
     if selection.lane.includes_clif() {
-        result.extend(
-            ["none", "speed", "speed_and_size"].map(|optimization| Target::Clif {
-                optimization: optimization.to_owned(),
-            }),
-        );
+        for &profile in selection.clif_profiles {
+            result.extend(
+                ["none", "speed", "speed_and_size"].map(|optimization| Target::Clif {
+                    optimization: optimization.to_owned(),
+                    profile,
+                }),
+            );
+        }
     }
     if selection.lane.includes_wasm() {
         result.extend(["cranelift", "winch"].map(|strategy| Target::Wasm {
@@ -667,6 +705,22 @@ fn targets(selection: &TargetSelection<'_>) -> Vec<Target> {
         }));
     }
     result
+}
+
+fn validate_clif_profiles(lane: lab::Lane, profiles: &[engine::CompilationProfile]) -> Result<()> {
+    ensure!(!profiles.is_empty(), "CLIF profiles must not be empty");
+    ensure!(
+        profiles
+            .iter()
+            .enumerate()
+            .all(|(index, profile)| !profiles[..index].contains(profile)),
+        "CLIF profiles must not repeat"
+    );
+    ensure!(
+        lane.includes_clif() || profiles.iter().all(|profile| !profile.is_checked()),
+        "Checked compilation needs a CLIF lane"
+    );
+    Ok(())
 }
 
 fn row(
@@ -693,6 +747,7 @@ fn row(
         samples: vec![],
         distributions: BTreeMap::new(),
         repeated_workload: None,
+        target: None,
     })
 }
 
@@ -997,6 +1052,7 @@ pub fn run(options: Options) -> Result<bool> {
             == options.cache.len(),
         "Cache scenarios must not repeat"
     );
+    validate_clif_profiles(options.lane, &options.clif_profile)?;
     ensure!(
         !options.compiler_matrix || options.lane.includes_c() || options.lane.includes_cpp(),
         "The compiler matrix needs a C or C++ lane"
@@ -1116,6 +1172,9 @@ pub fn run(options: Options) -> Result<bool> {
         "group": options.group, "lane": options.lane, "sizes": options.sizes,
         "seeds": options.seeds, "warmup": options.warmup, "samples": options.samples,
         "iterations": options.iterations, "cache": options.cache,
+        "clif_profiles": options.clif_profile,
+        "clif_compilation_timer": "Checked compilation includes checker and evidence capture. Ordinary compilation does not capture evidence.",
+        "clif_evidence_timer": "Evidence validation, persistence, and other sample work outside compilation and execution",
         "rust_backends": options.rust_backend, "codegen": codegen,
         "c_compiler": options.c_compiler, "toolchain": options.common.toolchain,
         "cpp_compiler": options.cpp_compiler, "zig_compiler": options.zig_compiler,
@@ -1148,7 +1207,7 @@ pub fn run(options: Options) -> Result<bool> {
     if let Some(path) = &options.baseline {
         match compare(&report, path) {
             Ok(comparison) => {
-                if !comparison.compatible {
+                if !comparison.compatible && report.outcome == Outcome::Pass {
                     report.outcome = Outcome::Unverified;
                     report.detail = format!(
                         "The baseline comparison is incompatible. {}.",
@@ -1335,6 +1394,7 @@ fn campaign(
                             "case"
                         },
                     )?;
+                    row.target = Some(target.clone());
                     row.repeated_workload = options
                         .wasm_invocations
                         .map(|invocations| {
@@ -1548,6 +1608,17 @@ fn read_worker(
                 .all(|sample| sample.outcome == Outcome::Pass),
         "The worker process and report disagree"
     );
+    if let Target::Clif {
+        optimization,
+        profile,
+    } = &request.target
+    {
+        for sample in &report.samples {
+            if sample.outcome == Outcome::Pass {
+                validate_clif_sample(&request.case, optimization, *profile, sample)?;
+            }
+        }
+    }
     // Worker wall time belongs to the whole batch, not to each warm sample.
     if request.warmup + request.samples == 1 {
         report.samples[0].process_wall_ns = Some(process_wall_ns);
@@ -1665,7 +1736,9 @@ pub fn worker(options: WorkerOptions) -> Result<bool> {
                     }
                     Err(error) => {
                         sample.outcome =
-                            if matches!(sample.outcome, Outcome::Pass | Outcome::Unverified) {
+                            if matches!(sample.outcome, Outcome::Pass | Outcome::Unverified)
+                                && sample.compilation_evidence.is_none()
+                            {
                                 Outcome::from_error(&error)
                             } else {
                                 sample.outcome
@@ -2055,17 +2128,21 @@ fn worker_sample(
             report.processes.push(process);
             checked?;
         }
-        (Target::Clif { optimization }, State::Clif) => {
-            let start = Instant::now();
-            let program = engine::NativeProgram::compile(&request.case, optimization)?;
-            sample.compilation_ns = elapsed(start);
-            let start = Instant::now();
-            let values = program.execute(&request.case);
-            sample.execution_ns = elapsed(start);
-            ensure!(
-                values == expected,
-                "The native CLIF result differs from the reference"
-            );
+        (
+            Target::Clif {
+                optimization,
+                profile,
+            },
+            State::Clif,
+        ) => {
+            clif_sample(
+                &request.case,
+                optimization,
+                *profile,
+                expected,
+                workspace,
+                sample,
+            )?;
         }
         (Target::Wasm { .. }, State::Wasm(engine, bytes)) => {
             let start = Instant::now();
@@ -2094,6 +2171,261 @@ fn worker_sample(
         _ => bail!("The worker target and prepared state differ"),
     }
     sample.result_blake3 = Some(digest(&expected)?);
+    Ok(())
+}
+
+fn retain_compilation_evidence(
+    workspace: &Path,
+    sample: &mut Sample,
+    evidence: engine::CompilationEvidence,
+) -> Result<()> {
+    if let Some(instrumentation) = &mut sample.clif_instrumentation {
+        instrumentation.effective = evidence.effective.clone();
+    }
+    sample.compilation_evidence = Some(evidence);
+    let evidence = sample
+        .compilation_evidence
+        .as_ref()
+        .expect("evidence exists");
+    fs::write(
+        workspace.join(format!("compilation-{:05}.clif", sample.index)),
+        &evidence.clif,
+    )?;
+    lab::write_json(
+        &workspace.join(format!("compilation-{:05}.json", sample.index)),
+        evidence,
+    )
+}
+
+fn clif_sample(
+    case: &Case,
+    optimization: &str,
+    profile: engine::CompilationProfile,
+    expected: &[u64],
+    workspace: &Path,
+    sample: &mut Sample,
+) -> Result<()> {
+    let mode = profile.mode(optimization)?;
+    sample.clif_instrumentation = Some(ClifInstrumentation {
+        requested: engine::NativeSettings {
+            optimization: optimization.to_owned(),
+            enable_verifier: true,
+            regalloc_checker: profile.is_checked(),
+        },
+        effective: None,
+        compilation_includes_evidence_capture: profile.is_checked(),
+    });
+    sample.native_execution = Some(engine::CheckStatus::NotReached);
+    let start = Instant::now();
+    let compiled = if profile.is_checked() {
+        engine::NativeProgram::compile_with_evidence(case, mode)
+            .map(|(program, evidence)| (program, Some(evidence)))
+    } else {
+        engine::NativeProgram::compile(case, mode).map(|program| (program, None))
+    };
+    sample.compilation_ns = elapsed(start);
+    let (program, evidence) = match compiled {
+        Ok(compiled) => compiled,
+        Err(error) => {
+            let outcome = Outcome::from_error(&error);
+            sample.outcome = if outcome == Outcome::HarnessError {
+                Outcome::Fail
+            } else {
+                outcome
+            };
+            if let Some(failure) = error.downcast_ref::<engine::CompilationFailure>() {
+                if sample.outcome == Outcome::Fail
+                    && failure.evidence.compilation == engine::CheckStatus::Unsupported
+                {
+                    sample.outcome = Outcome::Unsupported;
+                } else if sample.outcome == Outcome::Fail
+                    && failure.evidence.compilation == engine::CheckStatus::Exhausted
+                {
+                    sample.outcome = Outcome::Unverified;
+                }
+                retain_compilation_evidence(workspace, sample, failure.evidence.clone())
+                    .with_context(|| {
+                        format!("Cannot retain compilation evidence. Compiler error: {error:#}")
+                    })?;
+            }
+            return Err(error);
+        }
+    };
+    if let Some(evidence) = evidence {
+        retain_compilation_evidence(workspace, sample, evidence)?;
+        sample
+            .compilation_evidence
+            .as_ref()
+            .expect("evidence exists")
+            .validate_for_case(case, mode)?;
+    }
+    let start = Instant::now();
+    let values = program.execute(case);
+    sample.execution_ns = elapsed(start);
+    if values != expected {
+        sample.native_execution = Some(engine::CheckStatus::Fail);
+        sample.outcome = Outcome::Fail;
+        bail!("The native CLIF result differs from the reference");
+    }
+    sample.native_execution = Some(engine::CheckStatus::Pass);
+    validate_clif_sample(case, optimization, profile, sample)
+}
+
+fn same_clif_settings(
+    instrumentation: &ClifInstrumentation,
+    evidence: &engine::CompilationEvidence,
+) -> bool {
+    let same = |left: &engine::NativeSettings, right: &engine::NativeSettings| {
+        left.optimization == right.optimization
+            && left.enable_verifier == right.enable_verifier
+            && left.regalloc_checker == right.regalloc_checker
+    };
+    same(&instrumentation.requested, &evidence.requested)
+        && match (&instrumentation.effective, &evidence.effective) {
+            (Some(left), Some(right)) => same(left, right),
+            (None, None) => true,
+            _ => false,
+        }
+}
+
+fn validate_clif_sample(
+    case: &Case,
+    optimization: &str,
+    profile: engine::CompilationProfile,
+    sample: &Sample,
+) -> Result<()> {
+    ensure!(
+        sample.native_execution == Some(engine::CheckStatus::Pass),
+        "The native execution has no agreement evidence"
+    );
+    let instrumentation = sample
+        .clif_instrumentation
+        .as_ref()
+        .context("The CLIF instrumentation is absent")?;
+    ensure!(
+        instrumentation.requested.optimization == optimization
+            && instrumentation.requested.enable_verifier
+            && instrumentation.requested.regalloc_checker == profile.is_checked()
+            && instrumentation.compilation_includes_evidence_capture == profile.is_checked(),
+        "The CLIF instrumentation differs from the requested profile"
+    );
+    if profile.is_checked() {
+        let evidence = sample
+            .compilation_evidence
+            .as_ref()
+            .context("The checked compilation evidence is absent")?;
+        evidence.validate_for_case(case, profile.mode(optimization)?)?;
+        ensure!(
+            evidence.compilation == engine::CheckStatus::Pass
+                && evidence.ir_verification == engine::CheckStatus::Pass
+                && evidence.allocation_checking == engine::CheckStatus::Pass
+                && same_clif_settings(instrumentation, evidence),
+            "The checked compilation has no valid checker acceptance"
+        );
+    } else {
+        ensure!(
+            sample.compilation_evidence.is_none() && instrumentation.effective.is_none(),
+            "The ordinary sample includes unexpected evidence capture"
+        );
+    }
+    Ok(())
+}
+
+fn compatible_compilation(before: &Row, after: &Row) -> Result<()> {
+    ensure!(
+        before.backend == after.backend,
+        "The backend identity differs"
+    );
+    for row in [before, after] {
+        if let Some(target) = &row.target {
+            ensure!(
+                target.name() == row.backend,
+                "The target and row identity differ"
+            );
+        }
+    }
+    if let (Some(before), Some(after)) = (&before.target, &after.target) {
+        ensure!(
+            digest(before)? == digest(after)?,
+            "The compiler target differs"
+        );
+    }
+    if !before.backend.starts_with("clif-") {
+        return Ok(());
+    }
+    let checked = before.backend.starts_with("clif-checked-");
+    if !checked {
+        for sample in before.samples.iter().chain(&after.samples) {
+            ensure!(
+                sample.compilation_evidence.is_none()
+                    && sample
+                        .clif_instrumentation
+                        .as_ref()
+                        .is_none_or(|instrumentation| {
+                            !instrumentation.compilation_includes_evidence_capture
+                                && !instrumentation.requested.regalloc_checker
+                                && instrumentation.effective.is_none()
+                        }),
+                "An ordinary row includes checked instrumentation"
+            );
+        }
+        return Ok(());
+    }
+    let reference = before
+        .samples
+        .first()
+        .and_then(|sample| sample.compilation_evidence.as_ref())
+        .context("The original checked compilation evidence is absent")?;
+    for row in [before, after] {
+        let Some(Target::Clif {
+            optimization,
+            profile,
+        }) = &row.target
+        else {
+            bail!("The checked target identity is absent");
+        };
+        ensure!(
+            profile.is_checked(),
+            "The checked row selects an ordinary target"
+        );
+        ensure!(!row.samples.is_empty(), "The checked row has no samples");
+        for sample in &row.samples {
+            let evidence = sample
+                .compilation_evidence
+                .as_ref()
+                .context("The checked sample evidence is absent")?;
+            let instrumentation = sample
+                .clif_instrumentation
+                .as_ref()
+                .context("The checked sample instrumentation is absent")?;
+            ensure!(
+                evidence.profile == *profile
+                    && evidence.optimization == *optimization
+                    && evidence.case_blake3.as_deref() == Some(row.case_blake3.as_str())
+                    && evidence.subject_kind == "case"
+                    && evidence.schema == 1
+                    && evidence.clif_blake3
+                        == blake3::hash(evidence.clif.as_bytes()).to_hex().as_str()
+                    && evidence.compilation == engine::CheckStatus::Pass
+                    && evidence.ir_verification == engine::CheckStatus::Pass
+                    && evidence.allocation_checking == engine::CheckStatus::Pass
+                    && (sample.outcome != Outcome::Pass
+                        || sample.native_execution == Some(engine::CheckStatus::Pass))
+                    && instrumentation.compilation_includes_evidence_capture
+                    && instrumentation.requested.regalloc_checker
+                    && instrumentation.requested.enable_verifier
+                    && instrumentation.requested.optimization == *optimization
+                    && instrumentation.effective.as_ref().is_some_and(|effective| {
+                        effective.regalloc_checker
+                            && effective.enable_verifier
+                            && effective.optimization == *optimization
+                    })
+                    && same_clif_settings(instrumentation, evidence),
+                "The checked sample has no bound checker and execution acceptance"
+            );
+            reference.compatible_with(evidence)?;
+        }
+    }
     Ok(())
 }
 
@@ -2137,6 +2469,15 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
     if baseline.debug_assertions != current.debug_assertions {
         reasons.push("The benchmark executable profile differs".to_owned());
     }
+    let profiles = |configuration: &serde_json::Value| {
+        configuration
+            .get("clif_profiles")
+            .cloned()
+            .unwrap_or_else(|| serde_json::json!(["ordinary"]))
+    };
+    if profiles(&baseline.configuration) != profiles(&current.configuration) {
+        reasons.push("The CLIF profile selection differs".to_owned());
+    }
     for field in [
         "iterations",
         "group",
@@ -2179,6 +2520,19 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
         .iter()
         .map(|row| (row.key.as_str(), row))
         .collect();
+    ensure!(
+        present.len() == current.rows.len(),
+        "The current report repeats a workload"
+    );
+    let mut incompatible_compilations = BTreeSet::new();
+    for (key, before) in &previous {
+        if let Some(after) = present.get(key)
+            && let Err(error) = compatible_compilation(before, after)
+        {
+            incompatible_compilations.insert(*key);
+            reasons.push(format!("The compilation for {key} differs: {error:#}"));
+        }
+    }
     let keys: BTreeSet<_> = previous.keys().chain(present.keys()).copied().collect();
     let compatible = reasons.is_empty();
     let mut rows = vec![];
@@ -2195,6 +2549,7 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
             {
                 "different_workload"
             }
+            _ if incompatible_compilations.contains(key) => "different_compilation",
             (Some(before), Some(after))
                 if before.outcome != Outcome::Pass || after.outcome != Outcome::Pass =>
             {
@@ -2238,6 +2593,209 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn clif_profiles_select_distinct_targets_and_rows() {
+        let profiles = [
+            engine::CompilationProfile::Ordinary,
+            engine::CompilationProfile::Checked,
+        ];
+        assert!(validate_clif_profiles(lab::Lane::Clif, &profiles).is_ok());
+        assert!(validate_clif_profiles(lab::Lane::Clif, &[]).is_err());
+        assert!(validate_clif_profiles(lab::Lane::Clif, &[profiles[0], profiles[0]]).is_err());
+        assert!(validate_clif_profiles(lab::Lane::Wasm, &profiles).is_err());
+        assert!(validate_clif_profiles(lab::Lane::Wasm, &profiles[..1]).is_ok());
+        let targets = targets(&TargetSelection {
+            lane: lab::Lane::Clif,
+            rust_backend: &[],
+            clif_profiles: &profiles,
+            c_compiler: "cc",
+            cpp_compiler: "c++",
+            compiler_matrix: false,
+            zig_compiler: "zig",
+        });
+        let case = generate(1, 3);
+        let rows: Vec<_> = targets
+            .iter()
+            .map(|target| {
+                row(
+                    &case,
+                    3,
+                    "compiler",
+                    &target.name(),
+                    "cold",
+                    "private",
+                    "case",
+                )
+                .unwrap()
+            })
+            .collect();
+        assert_eq!(rows.len(), 6);
+        assert_eq!(
+            rows.iter()
+                .map(|row| &row.key)
+                .collect::<BTreeSet<_>>()
+                .len(),
+            6
+        );
+        assert!(rows.iter().any(|row| row.backend == "clif-speed"));
+        assert!(rows.iter().any(|row| row.backend == "clif-checked-speed"));
+        assert!(compatible_compilation(&rows[0], &rows[3]).is_err());
+    }
+
+    #[test]
+    fn checked_allocation_acceptance_cannot_hide_a_native_mismatch() {
+        let case = generate(17, 24);
+        for optimization in ["none", "speed", "speed_and_size"] {
+            for profile in [
+                engine::CompilationProfile::Ordinary,
+                engine::CompilationProfile::Checked,
+            ] {
+                let directory = tempfile::tempdir().unwrap();
+                let mut wrong = case.expected();
+                wrong[0] ^= 1;
+                let mut mismatch = Sample::new(1, false, 1);
+                clif_sample(
+                    &case,
+                    optimization,
+                    profile,
+                    &wrong,
+                    directory.path(),
+                    &mut mismatch,
+                )
+                .unwrap_err();
+                assert_eq!(mismatch.native_execution, Some(engine::CheckStatus::Fail));
+                assert_eq!(mismatch.outcome, Outcome::Fail);
+                assert!(mismatch.result_blake3.is_none());
+                if profile.is_checked() {
+                    assert_eq!(
+                        mismatch
+                            .compilation_evidence
+                            .as_ref()
+                            .unwrap()
+                            .allocation_checking,
+                        engine::CheckStatus::Pass
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn checked_baselines_need_bound_compilation_and_execution_evidence() {
+        let case = generate(1, 24);
+        let directory = tempfile::tempdir().unwrap();
+        let mut sample = Sample::new(0, false, 1);
+        clif_sample(
+            &case,
+            "speed",
+            engine::CompilationProfile::Checked,
+            &case.expected(),
+            directory.path(),
+            &mut sample,
+        )
+        .unwrap();
+        sample.outcome = Outcome::Pass;
+        let target = Target::Clif {
+            optimization: "speed".to_owned(),
+            profile: engine::CompilationProfile::Checked,
+        };
+        let mut original = row(
+            &case,
+            24,
+            "compiler",
+            &target.name(),
+            "cold",
+            "private",
+            "case",
+        )
+        .unwrap();
+        original.target = Some(target);
+        original.outcome = Outcome::Pass;
+        original.samples.push(sample);
+        assert!(compatible_compilation(&original, &original).is_ok());
+
+        let mut changed = original.clone();
+        changed.samples[0].compilation_evidence = None;
+        assert!(compatible_compilation(&changed, &original).is_err());
+        let mut changed = original.clone();
+        changed.target = None;
+        assert!(compatible_compilation(&original, &changed).is_err());
+        let mut changed = original.clone();
+        changed.samples[0].native_execution = Some(engine::CheckStatus::Fail);
+        assert!(compatible_compilation(&original, &changed).is_err());
+        changed.outcome = Outcome::Fail;
+        changed.samples[0].outcome = Outcome::Fail;
+        assert!(compatible_compilation(&original, &changed).is_ok());
+        let mut changed = original.clone();
+        changed.samples[0]
+            .clif_instrumentation
+            .as_mut()
+            .unwrap()
+            .compilation_includes_evidence_capture = false;
+        assert!(compatible_compilation(&original, &changed).is_err());
+        for field in [
+            "clif",
+            "compiler",
+            "compiler_binary",
+            "flags",
+            "target",
+            "case",
+            "settings",
+            "checker",
+        ] {
+            let mut changed = original.clone();
+            let evidence = changed.samples[0].compilation_evidence.as_mut().unwrap();
+            match field {
+                "clif" => evidence.clif.push('\n'),
+                "compiler" => evidence.compiler.push_str("-other"),
+                "compiler_binary" => evidence.compiler_binary_blake3.push('0'),
+                "flags" => evidence.flags.push_str("-other"),
+                "target" => evidence.target.push_str("-other"),
+                "case" => evidence.case_blake3 = Some("different-case".to_owned()),
+                "settings" => evidence.effective.as_mut().unwrap().regalloc_checker = false,
+                "checker" => evidence.allocation_checking = engine::CheckStatus::Disabled,
+                _ => unreachable!(),
+            }
+            assert!(
+                compatible_compilation(&original, &changed).is_err(),
+                "Accepted a different {field}"
+            );
+        }
+    }
+
+    #[test]
+    fn ordinary_baselines_keep_the_no_capture_contract() {
+        let case = generate(1, 3);
+        let before = row(
+            &case,
+            3,
+            "compiler",
+            "clif-speed",
+            "cold",
+            "private",
+            "case",
+        )
+        .unwrap();
+        let mut after = before.clone();
+        after.target = Some(Target::Clif {
+            optimization: "speed".to_owned(),
+            profile: engine::CompilationProfile::Ordinary,
+        });
+        let directory = tempfile::tempdir().unwrap();
+        let mut sample = Sample::new(0, false, 1);
+        clif_sample(
+            &case,
+            "speed",
+            engine::CompilationProfile::Ordinary,
+            &case.expected(),
+            directory.path(),
+            &mut sample,
+        )
+        .unwrap();
+        after.samples.push(sample);
+        assert!(compatible_compilation(&before, &after).is_ok());
+    }
+
     /// A failing selection names its first failing row.
     #[test]
     fn a_failing_selection_names_its_first_row() {
@@ -2256,6 +2814,7 @@ mod tests {
             samples: Vec::new(),
             distributions: Default::default(),
             repeated_workload: None,
+            target: None,
         };
         assert_eq!(
             selection_outcome(std::slice::from_ref(&row)),
@@ -2285,6 +2844,7 @@ mod tests {
             samples: Vec::new(),
             distributions: Default::default(),
             repeated_workload: None,
+            target: None,
         };
         let mut timeout = row.clone();
         timeout.outcome = Outcome::Timeout;

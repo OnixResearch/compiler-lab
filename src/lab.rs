@@ -4,6 +4,7 @@ use compiler_lab::{
     case::{Case, GenerationProfile, generate_with_profile},
     codegen::CodegenConfig,
     coverage_runtime::{self, CounterTimings, Snapshot},
+    engine::{CheckStatus, CompilationEvidence, CompilationProfile},
     process::{ProcessOutput, ProcessStatus, run_command},
     rust_backend::{RustBackend, RustRun, RustRunner, UnavailableTool},
     source_backend::{
@@ -153,6 +154,8 @@ impl Lane {
 pub struct RunConfig {
     pub schema: u32,
     pub lane: Lane,
+    #[serde(default = "default_clif_profiles")]
+    pub clif_profiles: Vec<CompilationProfile>,
     #[serde(default)]
     pub generation: GenerationProfile,
     pub daemons: Vec<RustBackend>,
@@ -223,6 +226,10 @@ pub struct RunConfig {
     /// Witness-search budget for the semantic coverage profile. Zero turns it off.
     #[serde(default)]
     pub semantic_budget: u32,
+}
+
+fn default_clif_profiles() -> Vec<CompilationProfile> {
+    vec![CompilationProfile::Ordinary]
 }
 
 fn default_c_compiler() -> String {
@@ -338,6 +345,7 @@ impl Default for RunConfig {
         Self {
             schema: 1,
             lane: Lane::Clif,
+            clif_profiles: default_clif_profiles(),
             generation: GenerationProfile::Scalar,
             daemons: Vec::new(),
             codegen_backends: Vec::new(),
@@ -386,6 +394,20 @@ impl RunConfig {
             self.schema == 1,
             "Unsupported replay configuration schema {}",
             self.schema
+        );
+        ensure!(
+            !self.clif_profiles.is_empty(),
+            "The CLIF profile list is empty"
+        );
+        for (index, profile) in self.clif_profiles.iter().enumerate() {
+            ensure!(
+                !self.clif_profiles[..index].contains(profile),
+                "The CLIF profile list contains a duplicate"
+            );
+        }
+        ensure!(
+            self.lane.includes_clif() || !self.clif_profiles.contains(&CompilationProfile::Checked),
+            "Checked compilation needs a CLIF lane"
         );
         ensure!(
             (1..=3_600_000).contains(&self.timeout_ms),
@@ -655,6 +677,8 @@ pub struct CaseReport {
     pub(crate) seed: u64,
     pub(crate) expected: Vec<u64>,
     pub(crate) observations: Vec<Observation>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) compilations: BTreeMap<String, CompilationEvidence>,
     /// Semantic trace summary when the configuration asks for one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) semantic: Option<serde_json::Value>,
@@ -663,10 +687,19 @@ pub struct CaseReport {
 impl CaseReport {
     pub(crate) fn passed(&self) -> bool {
         self.observations.iter().any(|item| item.values.is_some())
-            && self
-                .observations
-                .iter()
-                .all(|item| item.outcome == Outcome::Pass)
+            && self.observations.iter().all(|item| {
+                item.outcome == Outcome::Pass
+                    && (!item.backend.starts_with("clif-checked-")
+                        || self
+                            .compilations
+                            .get(&item.backend)
+                            .is_some_and(|evidence| {
+                                evidence.profile == CompilationProfile::Checked
+                                    && evidence.ir_verification == CheckStatus::Pass
+                                    && evidence.allocation_checking == CheckStatus::Pass
+                                    && evidence.compilation == CheckStatus::Pass
+                            }))
+            })
     }
 }
 
@@ -805,7 +838,25 @@ pub fn save_bundle(
         )?;
     }
     if let Some(report) = report {
+        preserve_compilations(directory, report)?;
         write_json(&directory.join("report.json"), &case_summary(report))?;
+    }
+    Ok(())
+}
+
+pub(crate) fn preserve_compilations(directory: &Path, report: &CaseReport) -> Result<()> {
+    if report.compilations.is_empty() {
+        return Ok(());
+    }
+    let records = directory.join("compilations");
+    fs::create_dir_all(&records)?;
+    for (backend, evidence) in &report.compilations {
+        let mode = backend
+            .strip_prefix("clif-")
+            .context("Invalid compilation backend")?;
+        CompilationProfile::from_mode(mode)?;
+        write_json(&records.join(format!("{backend}.json")), evidence)?;
+        fs::write(records.join(format!("{backend}.clif")), &evidence.clif)?;
     }
     Ok(())
 }
@@ -898,22 +949,24 @@ struct WorkerTimings {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ClifWorkerReport {
-    values: Vec<u64>,
+    values: Option<Vec<u64>>,
     counters: Option<Snapshot>,
     timings: Option<WorkerTimings>,
+    compilation: Option<CompilationEvidence>,
 }
 
 struct WorkerResponse<'a> {
-    values: &'a [u64],
+    values: Option<&'a [u64]>,
     counters: Option<&'a Snapshot>,
     engine_ns: u64,
     capture_ns: u64,
+    compilation: Option<&'a CompilationEvidence>,
 }
 
 impl Serialize for WorkerResponse<'_> {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut report = serializer.serialize_struct("ClifWorkerReport", 3)?;
-        report.serialize_field("values", self.values)?;
+        let mut report = serializer.serialize_struct("ClifWorkerReport", 4)?;
+        report.serialize_field("values", &self.values)?;
         let start = Instant::now();
         report.serialize_field("counters", &self.counters)?;
         // Counter output is one interval. It excludes values and timing fields.
@@ -924,6 +977,7 @@ impl Serialize for WorkerResponse<'_> {
             worker_encode_ns: encode_ns,
         });
         report.serialize_field("timings", &timings)?;
+        report.serialize_field("compilation", &self.compilation)?;
         report.end()
     }
 }
@@ -933,20 +987,22 @@ fn elapsed_ns(start: Instant) -> u64 {
 }
 
 pub fn write_worker_report(
-    values: Vec<u64>,
+    values: Option<Vec<u64>>,
     counters: Option<Snapshot>,
     engine_ns: u64,
     capture_ns: u64,
+    compilation: Option<&CompilationEvidence>,
 ) -> Result<()> {
     let stdout = std::io::stdout();
     let mut writer = BufWriter::new(stdout.lock());
     serde_json::to_writer(
         &mut writer,
         &WorkerResponse {
-            values: &values,
+            values: values.as_deref(),
             counters: counters.as_ref(),
             engine_ns,
             capture_ns,
+            compilation,
         },
     )
     .context("Encode the CLIF worker result")?;
@@ -993,11 +1049,36 @@ fn decode_clif_report(
             "The CLIF worker returned unrequested counter timing evidence"
         );
     }
+    let values = report
+        .values
+        .context("The CLIF worker omitted execution values")?;
     ensure!(
-        report.values.len() == input_count,
+        values.len() == input_count,
         "The worker result does not match the case input count"
     );
-    Ok(report.values)
+    Ok(values)
+}
+
+fn checked_compilation(
+    path: &Path,
+    case: &Case,
+    mode: &str,
+    process: &ProcessOutput,
+) -> Result<CompilationEvidence> {
+    let evidence: CompilationEvidence =
+        serde_json::from_slice(&fs::read(path).context("Read checked compilation checkpoint")?)
+            .context("Decode checked compilation checkpoint")?;
+    evidence.validate_for_case(case, mode)?;
+    // Failed processes can interrupt the payload without invalidating the compilation checkpoint.
+    if process.status == ProcessStatus::Success {
+        let report: ClifWorkerReport =
+            serde_json::from_str(&process.stdout).context("Decode checked compilation evidence")?;
+        ensure!(
+            report.compilation.as_ref() == Some(&evidence),
+            "The checked worker receipt differs from its compilation checkpoint"
+        );
+    }
+    Ok(evidence)
 }
 
 fn worker(
@@ -1005,15 +1086,24 @@ fn worker(
     mode: &str,
     input_count: usize,
     timeout: Duration,
+    case: &Case,
+    compilations: &mut BTreeMap<String, CompilationEvidence>,
 ) -> Result<Observation> {
     let backend = format!("clif-{mode}");
     let collect_counters = coverage_runtime::is_collecting();
+    let checked = mode != "interpreter" && CompilationProfile::from_mode(mode)?.0.is_checked();
+    let compilation_path =
+        checked.then(|| case_path.with_file_name(format!("{backend}.compilation.json")));
     let result = (|| -> Result<ProcessOutput> {
         let mut command = Command::new(std::env::current_exe()?);
         command
             .args(["worker", "--case"])
             .arg(case_path)
             .args(["--mode", mode]);
+        if let Some(path) = &compilation_path {
+            invalidate_artifact(path)?;
+            command.arg("--compilation-out").arg(path);
+        }
         if collect_counters {
             command.arg("--collect-counters");
         }
@@ -1025,6 +1115,41 @@ fn worker(
     };
     let mut outcome = process_outcome(&process, true);
     let mut note = String::new();
+    if let Some(path) = &compilation_path {
+        let receipt = checked_compilation(path, case, mode, &process);
+        match receipt {
+            Ok(evidence) => {
+                if outcome == Outcome::Pass
+                    && (evidence.ir_verification != CheckStatus::Pass
+                        || evidence.allocation_checking != CheckStatus::Pass
+                        || evidence.compilation != CheckStatus::Pass)
+                {
+                    outcome = Outcome::InvalidOutput;
+                    note = "The checked worker did not pass every compilation check".to_owned();
+                }
+                if outcome == Outcome::CompilerFailure
+                    && matches!(
+                        evidence.compilation,
+                        CheckStatus::Unsupported | CheckStatus::Exhausted
+                    )
+                {
+                    outcome = Outcome::Unverified;
+                    note = evidence.detail.clone().unwrap_or_default();
+                }
+                if outcome == Outcome::CompilerFailure && evidence.compilation == CheckStatus::Pass
+                {
+                    outcome = Outcome::ExecutionFailure;
+                }
+                compilations.insert(backend.clone(), evidence);
+            }
+            Err(error) => {
+                if outcome == Outcome::Pass {
+                    outcome = Outcome::InvalidOutput;
+                }
+                note = format!("{error:#}");
+            }
+        }
+    }
     let values = if outcome == Outcome::Pass {
         let parsed = if collect_counters {
             // Consume the counter payload. Case reports retain only process metadata.
@@ -1546,6 +1671,7 @@ pub(crate) fn evaluate_retained_verilog(
         seed: case.seed,
         expected,
         observations,
+        compilations: BTreeMap::new(),
         semantic: None,
     })
 }
@@ -1557,26 +1683,48 @@ pub(crate) fn evaluate(
     rust: &mut Option<RustRunner>,
 ) -> Result<CaseReport> {
     case.validate()?;
+    config.validate()?;
     let case_path = work.join("case.json");
     write_json(&case_path, case)?;
     let expected = case.expected();
     let mut observations = Vec::new();
+    let mut compilations = BTreeMap::new();
     if config.lane.includes_clif() {
         let timeout = Duration::from_millis(config.timeout_ms);
-        let mut reference = worker(&case_path, "interpreter", case.output_word_count(), timeout)?;
+        let mut reference = worker(
+            &case_path,
+            "interpreter",
+            case.output_word_count(),
+            timeout,
+            case,
+            &mut compilations,
+        )?;
         compare(&mut reference, &expected, true, case.output_stride());
         let reference_values = reference.values.clone();
         let reference_matches_model = reference.outcome == Outcome::Pass;
         observations.push(reference);
-        if let Some(reference_values) = reference_values {
-            for mode in ["none", "speed", "speed_and_size"] {
-                let mut candidate = worker(&case_path, mode, case.output_word_count(), timeout)?;
-                compare(
-                    &mut candidate,
-                    &reference_values,
-                    false,
-                    case.output_stride(),
-                );
+        for profile in &config.clif_profiles {
+            if !profile.is_checked() && reference_values.is_none() {
+                continue;
+            }
+            for optimization in ["none", "speed", "speed_and_size"] {
+                let mode = profile.mode(optimization)?;
+                let mut candidate = worker(
+                    &case_path,
+                    mode,
+                    case.output_word_count(),
+                    timeout,
+                    case,
+                    &mut compilations,
+                )?;
+                if let Some(reference_values) = reference_values.as_deref() {
+                    compare(
+                        &mut candidate,
+                        reference_values,
+                        false,
+                        case.output_stride(),
+                    );
+                }
                 if !reference_matches_model {
                     compare(&mut candidate, &expected, true, case.output_stride());
                 }
@@ -1784,6 +1932,7 @@ pub(crate) fn evaluate(
         seed: case.seed,
         expected,
         observations,
+        compilations,
         semantic: semantic_summary(case, config)?,
     })
 }
@@ -2249,6 +2398,89 @@ pub fn campaign(out: &Path, seed: u64, cases: u32, size: usize, config: RunConfi
     Ok(report.outcome == Outcome::Pass)
 }
 
+pub(crate) fn replay_compilations(
+    bundle: &Path,
+    case: &Case,
+    config: &RunConfig,
+) -> Result<BTreeMap<String, CompilationEvidence>> {
+    let path = bundle.join("report.json");
+    let checked = config.clif_profiles.contains(&CompilationProfile::Checked);
+    if !path.exists() && !checked {
+        return Ok(BTreeMap::new());
+    }
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(_) if !checked => return Ok(BTreeMap::new()),
+        Err(error) => return Err(error).context("Checked replay needs the original report"),
+    };
+    let value: serde_json::Value = match serde_json::from_slice(&bytes) {
+        Ok(value) => value,
+        Err(_) if !checked => return Ok(BTreeMap::new()),
+        Err(error) => return Err(error).context("Read the original checked report"),
+    };
+    let compilations: BTreeMap<String, CompilationEvidence> = value
+        .get("compilations")
+        .map(|records| serde_json::from_value(records.clone()))
+        .transpose()?
+        .unwrap_or_default();
+    if checked {
+        for optimization in ["none", "speed", "speed_and_size"] {
+            let backend = format!("clif-{}", CompilationProfile::Checked.mode(optimization)?);
+            ensure!(
+                compilations.contains_key(&backend),
+                "Checked replay needs original evidence for {backend}"
+            );
+        }
+    }
+    for (backend, evidence) in &compilations {
+        let mode = backend
+            .strip_prefix("clif-")
+            .context("Invalid compilation backend")?;
+        let (profile, _) = CompilationProfile::from_mode(mode)?;
+        ensure!(
+            config.lane.includes_clif() && config.clif_profiles.contains(&profile),
+            "The saved compilation profile differs from the replay configuration"
+        );
+        evidence.validate_for_case(case, mode)?;
+        let record_path = bundle.join("compilations").join(format!("{backend}.json"));
+        let retained_evidence: CompilationEvidence = serde_json::from_slice(
+            &fs::read(record_path).context("Read retained compilation evidence")?,
+        )?;
+        ensure!(
+            &retained_evidence == evidence,
+            "The retained compilation record differs from the case report"
+        );
+        let retained = bundle.join("compilations").join(format!("{backend}.clif"));
+        ensure!(
+            fs::read_to_string(&retained).context("Read retained compilation CLIF")?
+                == evidence.clif,
+            "The retained CLIF differs from its compilation evidence"
+        );
+    }
+    if checked || !compilations.is_empty() {
+        ensure!(
+            fs::read_to_string(bundle.join("case.clif")).context("Read retained case CLIF")?
+                == case.to_clif()?,
+            "The retained case CLIF differs from the replay subject"
+        );
+    }
+    Ok(compilations)
+}
+
+pub(crate) fn compare_compilations(
+    previous: &BTreeMap<String, CompilationEvidence>,
+    current: &CaseReport,
+) -> Result<()> {
+    for (backend, old) in previous {
+        let new = current.compilations.get(backend).with_context(|| {
+            format!("Replay did not produce compilation evidence for {backend}")
+        })?;
+        new.compatible_with(old)
+            .with_context(|| format!("Replay needs new evidence for {backend}"))?;
+    }
+    Ok(())
+}
+
 pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
     if bundle.exists() {
         ensure!(
@@ -2287,13 +2519,27 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
         .with_context(|| format!("Read the replay configuration at {}", config_path.display()))?;
     case.validate()?;
     config.validate()?;
+    let previous = replay_compilations(bundle, &case, &config)?;
     reserve_directory(out)?;
     let out = fs::canonicalize(out)?;
     let work = out.join("work");
     fs::create_dir(&work)?;
-    let result = evaluate(&case, &config, &work, &mut None)?;
-    save_bundle(&out, &case, &config, None)?;
-    write_json(&out.join("report.json"), &case_summary(&result))?;
+    let mut result = evaluate(&case, &config, &work, &mut None)?;
+    let identity = compare_compilations(&previous, &result);
+    if let Err(error) = &identity {
+        result.observations.push(Observation {
+            backend: "clif-replay-identity".to_owned(),
+            phase: "evidence_validation".to_owned(),
+            outcome: Outcome::Unverified,
+            values: None,
+            note: format!("{error:#}"),
+            process: None,
+            compile_process: None,
+            rust_run: None,
+        });
+    }
+    save_bundle(&out, &case, &config, Some(&result))?;
+    identity?;
     extraction::preserve(&work, &out, &case)?;
     lean::preserve(&work, &out, &case)?;
     write_json(&out.join("tools.json"), &tool_identities(&config))?;
@@ -2360,6 +2606,7 @@ fn a_replay_report_names_its_status() {
             rust_run: None,
         }],
         semantic: None,
+        compilations: BTreeMap::new(),
     };
     let value = case_summary(&report);
     assert_eq!(value["outcome"], "timeout");
@@ -2421,6 +2668,7 @@ mod tests {
                     rust_run: None,
                 }],
                 semantic: None,
+                compilations: BTreeMap::new(),
             }
         }
         assert!(unverified_case(&report(Outcome::Unverified)));
@@ -2447,6 +2695,7 @@ mod tests {
                 rust_run: None,
             }],
             semantic: None,
+            compilations: BTreeMap::new(),
         };
         assert_eq!(case_status(&report), "timeout");
     }
@@ -2470,6 +2719,7 @@ mod tests {
                     rust_run: None,
                 }],
                 semantic: None,
+                compilations: BTreeMap::new(),
             }
         }
         assert_eq!(case_status(&report(Outcome::Timeout, None)), "timeout");
@@ -3646,9 +3896,35 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             seed: 1,
             expected: vec![7],
             observations: vec![candidate],
+            compilations: BTreeMap::new(),
             semantic: None,
         };
         assert!(!report.passed());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn checked_compilation_survives_a_signal_with_an_incomplete_worker_report() {
+        let case = compiler_lab::case::generate(17, 24);
+        let (_program, evidence) =
+            compiler_lab::engine::NativeProgram::compile_with_evidence(&case, "checked-speed")
+                .unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("compilation.json");
+        write_json(&path, &evidence).unwrap();
+        let process = run_command(
+            Command::new("sh").args(["-c", "printf '{\"values\":['; kill -TERM $$"]),
+            Duration::from_secs(5),
+        )
+        .unwrap();
+        assert_eq!(process.status, ProcessStatus::Failure);
+        assert_eq!(process.exit_code, None);
+        let retained = checked_compilation(&path, &case, "checked-speed", &process).unwrap();
+        assert_eq!(retained.ir_verification, CheckStatus::Pass);
+        assert_eq!(retained.allocation_checking, CheckStatus::Pass);
+        let mut changed = case.clone();
+        changed.inputs[0][0] ^= 1;
+        assert!(checked_compilation(&path, &changed, "checked-speed", &process).is_err());
     }
 
     fn counter_report(counters: &str) -> String {

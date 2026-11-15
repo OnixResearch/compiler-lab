@@ -87,6 +87,22 @@ Reference throughput counts input pairs.
 Other workloads count cases.
 Every compiler sample checks its result against the reference evaluator.
 
+Select `--clif-profile ordinary,checked` to measure both native CLIF profiles.
+Each profile covers `none`, `speed`, and `speed_and_size`.
+Checked rows use names such as `clif-checked-speed` and never share an ordinary baseline row.
+The default remains `ordinary`.
+
+Checked `compilation_ns` includes the IR verifier, allocation checker, and compilation-evidence capture.
+This capture includes compiler hashing, generated CLIF, disassembly, and machine-code identity.
+`execution_ns` measures native execution.
+`evidence_ns` includes receipt validation and persistence outside those intervals.
+These measurements do not isolate pure checker overhead or establish a performance gain.
+
+Each checked sample retains requested and effective settings, stage results, and native execution agreement.
+A runtime mismatch remains a failure after allocation acceptance.
+Baseline comparison rejects absent or incompatible checked receipts.
+Use [`validate clif-checker`](validation.md#checked-native-clif-compilation) for spill-pressure and damaged-allocation qualification.
+
 Optional Rust candidates use `--rust-backend cg-clif`, `cg-gcc`, `ra-jit`, or `rustd`.
 The GCC candidate also needs its backend, sysroot, and library options.
 See [backend setup](workflows.md#select-optional-rust-backends).

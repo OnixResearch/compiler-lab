@@ -60,6 +60,7 @@ Other commands can use the same option names with different defaults.
 | `--seed` | `1` | Unsigned 64-bit decimal integer, `0` through `18446744073709551615` |
 | `--size` | `24` | `3` through `256` generated instructions |
 | `--lane` | `clif` | See [compiler lanes](../README.md#compiler-lanes), including `both`, `native`, and `all`. |
+| `--clif-profile` | `ordinary` | Comma-separated `ordinary` and `checked` profiles. Checked compilation needs a CLIF lane. |
 | `--generation` | `scalar` | `scalar` keeps the existing seed mapping. `bounded-buffers` adds valid load and store operations with bounded input and output buffers |
 | `--semantic-budget` | `0` | Witness-search budget for the semantic trace. `0` turns the profile off |
 | `--toolchain` | `1.99.0` | Rust toolchain for the Rust lane. A lane without Rust rejects the option |
@@ -192,6 +193,10 @@ They do not accept `--lane`, `--seed`, `--size`, or `--timeout-ms` overrides.
 Saved language tool selections and compiler-matrix settings also remain in effect.
 A bundle can still need external tools and original workspace evidence.
 See [replay bundles](results.md#replay-bundles) for input files and portability limits.
+
+Checked CLIF bundles also retain compilation receipts and generated CLIF for every selected optimization.
+Replay checks the Case, CLIF, compiler executable, effective settings, target, ISA flags, and machine-code identity.
+A changed or absent checked receipt needs new evidence.
 
 ## Machine-readable evidence
 

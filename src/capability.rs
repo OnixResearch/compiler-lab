@@ -86,6 +86,8 @@ struct Backend {
     case_features: Vec<&'static str>,
     contract: &'static str,
     modes: Vec<&'static str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    compilation_profiles: Vec<&'static str>,
     reference_backends: Vec<String>,
     benchmark_families: Vec<&'static str>,
     operations: Vec<Operation>,
@@ -473,6 +475,9 @@ const BACKENDS: &[BackendFact] = &[
             "clif-none",
             "clif-speed",
             "clif-speed_and_size",
+            "clif-checked-none",
+            "clif-checked-speed",
+            "clif-checked-speed_and_size",
         ],
         reduction: Some("clif-interpreter"),
         benchmark: true,
@@ -766,7 +771,7 @@ const BENCHMARK_FAMILIES: &[BenchmarkFamilyFact] = &[
     BenchmarkFamilyFact {
         id: "clif",
         lanes: &["clif"],
-        targets: "clif-none, clif-speed, and clif-speed_and_size.",
+        targets: "Ordinary clif-none, clif-speed, and clif-speed_and_size. Checked names use clif-checked- with the same modes. Evidence capture adds measurement instrumentation.",
     },
     BenchmarkFamilyFact {
         id: "wasm",
@@ -787,6 +792,22 @@ struct ProfileFact {
 }
 
 const PROFILES: &[ProfileFact] = &[
+    ProfileFact {
+        id: "clif-checker",
+        purpose: "Check native CLIF compilation, pressure and spill work, damaged allocations, and retained replay.",
+        tools: &[],
+        prerequisites: &[
+            "The current compiler-lab executable.",
+            "Ordinary and checked profiles at none, speed, and speed_and_size.",
+        ],
+        host_constraints: &["A supported host with native JIT execution."],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "The allocation checker checks virtual-register dataflow, not the complete compiler or final machine code.",
+            "A disabled checker or a check that did not execute cannot pass.",
+            "A checker pass cannot suppress a semantic mismatch.",
+        ],
+    },
     ProfileFact {
         id: "revisions",
         purpose: "Compare clean and retained compiler states across source edits.",
@@ -1402,12 +1423,20 @@ fn backend(fact: &BackendFact) -> Backend {
         operation(
             "campaign_execution",
             OperationState::Supported,
-            "The campaign dispatch includes this lane.",
+            if fact.id == "clif" {
+                "Ordinary and checked profiles retain normal semantic comparisons. Checked modes also retain actual allocation-checker evidence."
+            } else {
+                "The campaign dispatch includes this lane."
+            },
         ),
         operation(
             "replay_execution",
             OperationState::Supported,
-            "Replay repeats the saved lane configuration.",
+            if fact.id == "clif" {
+                "Replay repeats the saved profile and checks retained CLIF, compiler, settings, target, and code identity."
+            } else {
+                "Replay repeats the saved lane configuration."
+            },
         ),
         operation("reduction", reduction_state, reduction_reason),
         operation("benchmark", benchmark_state, benchmark_reason),
@@ -1419,6 +1448,11 @@ fn backend(fact: &BackendFact) -> Backend {
         case_features: CASE_FEATURES.to_vec(),
         contract: "accepted_ignored",
         modes: fact.modes.to_vec(),
+        compilation_profiles: if fact.id == "clif" {
+            vec!["ordinary", "checked"]
+        } else {
+            Vec::new()
+        },
         reference_backends: references,
         benchmark_families: fact.benchmark_families.to_vec(),
         operations,

@@ -22,6 +22,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `build-system` | Optional builders versus Cargo. See [build systems](build-systems.md). |
 | `debugger` | LLDB breakpoints, values, and frames |
 | `source-fuzz` | Compile-only source mutations |
+| [`clif-checker`](#checked-native-clif-compilation) | Native allocation checks, spill/reload work, damaged-allocation controls, and retained replay |
 | `memory` | Miri or AddressSanitizer before native comparison |
 | `target` | Compile-only, native, Wasmtime, emulator, or SSH evidence |
 | [`relibc`](#relibc) | Host-libc and static relibc comparisons with concrete C checks. |
@@ -1127,6 +1128,50 @@ An unexpected semantic result yields NO-GO, and incomplete evidence yields INCON
 The report marks actual ggml execution `unavailable` and source correspondence `unverified`.
 No real ggml, device, allocator, universal schedule, or kernel-proof claim follows.
 
+
+### Checked native CLIF compilation
+
+The `clif-checker` command qualifies the pinned Cranelift allocation checker on the current native host.
+It executes `none`, `checked-none`, `checked-speed`, and `checked-speed_and_size` through separate bounded worker processes.
+Ordinary `none` records allocation checking as `disabled`.
+Checked modes set the actual `regalloc_checker` flag and retain requested and effective settings.
+
+```sh
+./target/debug/compiler-lab validate clif-checker \
+  --timeout-ms 30000 --min-free-mib 128 --out runs/clif-checker
+./target/debug/compiler-lab validate clif-checker \
+  --replay runs/clif-checker --min-free-mib 128 --out runs/clif-checker-replay
+```
+
+The positive fixture carries 96 integer states through block parameters and one through eight loop iterations.
+Its 64 input pairs compare native output with an independent wrapping-arithmetic reference.
+Actual allocator value locations supply stack ranges and later register ranges.
+CLIF variable counts or frame size alone cannot establish spill/reload acceptance.
+
+A separate regalloc2 control first allocates and checks valid SSA.
+It then changes one operand allocation to the other live value.
+Only the complete expected symbolic-value diagnostic satisfies the negative control.
+Generic compiler failure, malformed allocation shape, and unrelated panics do not satisfy it.
+
+Reports separate IR verification, allocation checking, pressure, native agreement, process failure, and replay identity.
+A disabled or unreached checker never counts as accepted allocation evidence.
+Timeout, unsupported compilation, and resource stops remain distinct from native output disagreement.
+The pinned Cranelift checker uses a panic for its checker error.
+The compilation record preserves that stage and its original diagnostic.
+
+Retained receipts bind source bytes, CLIF, compiler executable and version, settings, target, ISA flags, disassembly, and machine-code identity.
+Replay checks the original receipts before execution and compares fresh compilation identity after execution.
+Changed subjects or profiles need new evidence.
+This evidence does not establish complete compiler correctness or a final-machine-code theorem.
+
+Checked compilation receipts precede native execution, so a worker signal cannot erase completed verifier and allocation results.
+Replay can repeat retained compilation failures without a successful native result or disassembly.
+
+Use `run --lane clif --clif-profile ordinary,checked` for generated cases.
+The interpreter and shared evaluator remain semantic references for every selected mode.
+Checked workers retain structured compilation records in campaign reports and replay bundles.
+A checker pass cannot suppress a runtime mismatch.
+See [benchmark instrumentation](benchmarking.md#select-workloads) before comparison of ordinary and checked timings.
 
 ### Synthesized netlist measurements
 

@@ -265,6 +265,7 @@ dependencies = [
  "md-5",
  "object",
  "quote",
+ "regalloc2",
  "serde",
  "serde_json",
  "sha2",

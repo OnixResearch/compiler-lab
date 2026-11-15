@@ -193,6 +193,8 @@ enum Commands {
         mode: String,
         #[arg(long, hide = true)]
         collect_counters: bool,
+        #[arg(long, hide = true)]
+        compilation_out: Option<PathBuf>,
     },
     #[command(hide = true)]
     WasmWorker {
@@ -208,6 +210,13 @@ enum Commands {
         #[arg(long)]
         module: PathBuf,
     },
+    #[command(name = "__clif-checker-worker", hide = true)]
+    ClifCheckerWorker {
+        #[arg(long)]
+        mode: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
 }
 
 #[derive(Args)]
@@ -220,6 +229,9 @@ struct RunOptions {
     size: u32,
     #[arg(long, value_enum, default_value_t = lab::Lane::Clif)]
     lane: lab::Lane,
+    /// Select ordinary or checked native CLIF compilation.
+    #[arg(long, value_enum, value_delimiter = ',', default_value = "ordinary")]
+    clif_profile: Vec<engine::CompilationProfile>,
     /// Select the versioned case-generation profile.
     #[arg(long, value_enum, default_value_t = GenerationProfile::Scalar)]
     generation: GenerationProfile,
@@ -478,6 +490,9 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             compiler_lab::validation::target::wasm_worker(&module)?;
             Ok(true)
         }
+        Commands::ClifCheckerWorker { mode, out } => {
+            compiler_lab::validation::clif_checker::run_worker(&mode, &out)
+        }
         Commands::Generate {
             seed,
             size,
@@ -664,6 +679,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             let config = lab::RunConfig {
                 schema: 1,
                 lane: options.lane,
+                clif_profiles: options.clif_profile,
                 generation: options.generation,
                 daemons,
                 codegen_backends,
@@ -827,6 +843,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             case,
             mode,
             collect_counters,
+            compilation_out,
         } => {
             let preparation_started = collect_counters.then(std::time::Instant::now);
             if collect_counters {
@@ -840,7 +857,29 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                 .with_context(|| format!("Read the case schema at {}", case.display()))?;
             case.validate()?;
             let engine_started = collect_counters.then(std::time::Instant::now);
-            let values = engine::run(&case, &mode)?;
+            let (values, compilation) = if mode != "interpreter"
+                && engine::CompilationProfile::from_mode(&mode)?.0.is_checked()
+            {
+                match engine::NativeProgram::compile_with_evidence(&case, &mode) {
+                    Ok((program, evidence)) => {
+                        if let Some(path) = &compilation_out {
+                            lab::write_json(path, &evidence)?;
+                        }
+                        (program.execute(&case), Some(evidence))
+                    }
+                    Err(error) => {
+                        if let Some(failure) = error.downcast_ref::<engine::CompilationFailure>() {
+                            if let Some(path) = &compilation_out {
+                                lab::write_json(path, &failure.evidence)?;
+                            }
+                            lab::write_worker_report(None, None, 0, 0, Some(&failure.evidence))?;
+                        }
+                        return Err(error);
+                    }
+                }
+            } else {
+                (engine::run(&case, &mode)?, None)
+            };
             let engine_ns = engine_started.map_or(0, |started| {
                 started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
             });
@@ -852,7 +891,13 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             } else {
                 (None, 0)
             };
-            lab::write_worker_report(values, counters, engine_ns, capture_ns)?;
+            lab::write_worker_report(
+                Some(values),
+                counters,
+                engine_ns,
+                capture_ns,
+                compilation.as_ref(),
+            )?;
             Ok(true)
         }
         Commands::WasmWorker {

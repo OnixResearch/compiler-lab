@@ -15,15 +15,26 @@ use cranelift_interpreter::environment::FunctionStore;
 use cranelift_interpreter::interpreter::{Interpreter, InterpreterState};
 use cranelift_interpreter::step::ControlFlow;
 use cranelift_jit::{JITBuilder, JITModule};
-use cranelift_module::{Linkage, Module, default_libcall_names};
+use cranelift_module::{Linkage, Module, ModuleError, default_libcall_names};
+
+pub mod allocation_control;
+mod compilation;
+pub mod pressure;
+pub use compilation::{
+    CheckStatus, CompilationEvidence, CompilationFailure, CompilationProfile, NativeSettings,
+    StackValueRange, ValueLocationRange,
+};
 
 pub fn run(case: &Case, mode: &str) -> Result<Vec<u64>> {
     case.validate()?;
     match mode {
         "interpreter" => interpret(case),
-        "none" | "speed" | "speed_and_size" => {
-            Ok(NativeProgram::compile(case, mode)?.execute(case))
-        }
+        "none"
+        | "speed"
+        | "speed_and_size"
+        | "checked-none"
+        | "checked-speed"
+        | "checked-speed_and_size" => Ok(NativeProgram::compile(case, mode)?.execute(case)),
         _ => bail!("unknown Cranelift mode {mode:?}"),
     }
 }
@@ -36,6 +47,12 @@ pub(crate) fn frontend_config() -> Result<TargetFrontendConfig> {
 }
 
 pub(crate) fn build_function(case: &Case, config: TargetFrontendConfig) -> Result<Function> {
+    let function = generate_function(case, config)?;
+    verify_native_function(&function, &settings::Flags::new(settings::builder()), None)?;
+    Ok(function)
+}
+
+fn generate_function(case: &Case, config: TargetFrontendConfig) -> Result<Function> {
     case.validate()?;
     let mut signature = Signature::new(config.default_call_conv);
     signature
@@ -188,10 +205,28 @@ pub(crate) fn build_function(case: &Case, config: TargetFrontendConfig) -> Resul
         builder.seal_all_blocks();
         builder.finalize(config);
     }
-    let flags = settings::Flags::new(settings::builder());
-    cranelift_codegen::verify_function(&function, &flags)
-        .map_err(|error| anyhow!("invalid generated CLIF: {error}"))?;
     Ok(function)
+}
+
+fn verify_native_function(
+    function: &Function,
+    flags: &settings::Flags,
+    mut evidence: Option<&mut CompilationEvidence>,
+) -> Result<()> {
+    if let Some(record) = evidence.as_deref_mut() {
+        record.clif = function.display().to_string();
+        record.clif_blake3 = blake3::hash(record.clif.as_bytes()).to_hex().to_string();
+        record.stage = "ir_verification".to_owned();
+    }
+    let result = cranelift_codegen::verify_function(function, flags);
+    if let Some(record) = evidence {
+        record.ir_verification = if result.is_ok() {
+            CheckStatus::Pass
+        } else {
+            CheckStatus::Fail
+        };
+    }
+    result.map_err(|error| anyhow!("Invalid generated CLIF: {error}"))
 }
 
 fn operand(builder: &mut FunctionBuilder<'_>, y: Value, immediate: u64) -> Value {
@@ -371,6 +406,21 @@ pub struct NativeArtifact {
     pub call_convention: String,
 }
 
+#[derive(Clone, Copy)]
+enum NativeSource<'a> {
+    Case(&'a Case),
+    Pressure,
+}
+
+impl<'a> NativeSource<'a> {
+    fn case(self) -> Option<&'a Case> {
+        match self {
+            Self::Case(case) => Some(case),
+            Self::Pressure => None,
+        }
+    }
+}
+
 impl NativeProgram {
     /// Compile and finalize native code without an artifact copy.
     pub fn compile(case: &Case, optimization: &str) -> Result<Self> {
@@ -398,38 +448,168 @@ impl NativeProgram {
         Ok((program, artifact.context("The native artifact is absent")?))
     }
 
+    /// Capture actual verifier, allocation, CLIF, and native-code evidence.
+    pub fn compile_with_evidence(case: &Case, mode: &str) -> Result<(Self, CompilationEvidence)> {
+        Self::compile_evidence(NativeSource::Case(case), mode)
+    }
+
+    /// Compile the retained bounded register-pressure fixture.
+    pub fn compile_pressure_with_evidence(mode: &str) -> Result<(Self, CompilationEvidence)> {
+        Self::compile_evidence(NativeSource::Pressure, mode)
+    }
+
+    fn compile_evidence(
+        source: NativeSource<'_>,
+        mode: &str,
+    ) -> Result<(Self, CompilationEvidence)> {
+        let mut evidence = CompilationEvidence::new(source.case(), mode)?;
+        match Self::compile_source(source, mode, false, false, Some(&mut evidence)) {
+            Ok((program, _)) => Ok((program, evidence)),
+            Err(error) => {
+                if evidence.compilation == CheckStatus::NotReached {
+                    evidence.compilation = CheckStatus::Fail;
+                }
+                evidence.detail = Some(format!("{error:#}"));
+                Err(CompilationFailure {
+                    evidence,
+                    source: error,
+                }
+                .into())
+            }
+        }
+    }
+
     fn compile_inner(
         case: &Case,
         optimization: &str,
         capture: bool,
         proof_capture: bool,
     ) -> Result<(Self, Option<NativeArtifact>)> {
-        if !matches!(optimization, "none" | "speed" | "speed_and_size") {
-            bail!("unknown native optimization mode {optimization:?}");
+        Self::compile_source(
+            NativeSource::Case(case),
+            optimization,
+            capture,
+            proof_capture,
+            None,
+        )
+    }
+
+    fn compile_source(
+        source: NativeSource<'_>,
+        mode: &str,
+        capture: bool,
+        proof_capture: bool,
+        mut evidence: Option<&mut CompilationEvidence>,
+    ) -> Result<(Self, Option<NativeArtifact>)> {
+        let (profile, optimization) = CompilationProfile::from_mode(mode)?;
+        if let Some(record) = evidence.as_deref_mut() {
+            record.stage = "subject".to_owned();
         }
         let mut flags = settings::builder();
         flags.set("opt_level", optimization)?;
         flags.set("enable_verifier", "true")?;
+        flags.set(
+            "regalloc_checker",
+            if profile.is_checked() {
+                "true"
+            } else {
+                "false"
+            },
+        )?;
         flags.set("use_colocated_libcalls", "false")?;
         flags.set("is_pic", "false")?;
-        let mut builder = cranelift_native::builder()
-            .map_err(|error| anyhow!("unsupported native target: {error}"))?;
+        if let Some(record) = evidence.as_deref_mut() {
+            record.stage = "target".to_owned();
+        }
+        let mut builder = cranelift_native::builder().map_err(|error| {
+            if let Some(record) = evidence.as_deref_mut() {
+                record.compilation = CheckStatus::Unsupported;
+            }
+            anyhow!("unsupported native target: {error}")
+        })?;
         if proof_capture && cfg!(target_arch = "x86_64") {
             builder.set("has_bmi2", "false")?;
         }
         let isa = builder.finish(settings::Flags::new(flags))?;
+        if let Some(record) = evidence.as_deref_mut() {
+            record.configure(isa.as_ref());
+            record.stage = "clif_generation".to_owned();
+        }
         let mut memory = ExecutableMemory(Some(JITModule::new(JITBuilder::with_isa(
             isa,
             default_libcall_names(),
         ))));
         let module = memory.0.as_mut().expect("module exists until guard drops");
-        let function = build_function(case, module.isa().frontend_config())?;
+        let function = match source {
+            NativeSource::Case(case) => generate_function(case, module.isa().frontend_config())?,
+            NativeSource::Pressure => pressure::build_function(module.isa().frontend_config())?,
+        };
+        verify_native_function(&function, module.isa().flags(), evidence.as_deref_mut())?;
+        if let Some(record) = evidence.as_deref_mut() {
+            record.stage = "native_compilation".to_owned();
+        }
         let id = module.declare_function("generated", Linkage::Local, &function.signature)?;
         let mut context = module.make_context();
         context.func = function;
-        module
-            .define_function(id, &mut context)
-            .context("native CLIF compilation failed")?;
+        context.set_disasm(evidence.is_some());
+        let defined = if profile.is_checked() {
+            let mut compiler_error = None;
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                compiler_error = module.define_function(id, &mut context).err();
+            })) {
+                Ok(()) => compiler_error.map_or(Ok(()), Err),
+                Err(payload) => {
+                    let diagnostic = payload
+                        .downcast_ref::<String>()
+                        .map(String::as_str)
+                        .or_else(|| payload.downcast_ref::<&str>().copied())
+                        .unwrap_or("The compiler panic payload is not text");
+                    if let Some(record) = evidence.as_deref_mut() {
+                        if diagnostic.starts_with("register allocation checker:") {
+                            record.stage = "allocation_checker".to_owned();
+                            record.allocation_checking = CheckStatus::Fail;
+                        } else {
+                            record.stage = "compiler_panic".to_owned();
+                        }
+                    }
+                    bail!("Native CLIF compilation panic: {diagnostic}");
+                }
+            }
+        } else {
+            module.define_function(id, &mut context)
+        };
+        if let Err(error) = defined {
+            if let Some(record) = evidence.as_deref_mut() {
+                match &error {
+                    ModuleError::Compilation(cranelift_codegen::CodegenError::Verifier(_)) => {
+                        record.stage = "ir_verification".to_owned();
+                        record.ir_verification = CheckStatus::Fail;
+                    }
+                    ModuleError::Compilation(cranelift_codegen::CodegenError::Regalloc(_)) => {
+                        record.stage = "allocation_checker".to_owned();
+                        record.allocation_checking = CheckStatus::Fail;
+                    }
+                    ModuleError::Compilation(cranelift_codegen::CodegenError::Unsupported(_)) => {
+                        record.compilation = CheckStatus::Unsupported;
+                    }
+                    ModuleError::Compilation(
+                        cranelift_codegen::CodegenError::ImplLimitExceeded
+                        | cranelift_codegen::CodegenError::CodeTooLarge,
+                    )
+                    | ModuleError::Allocation { .. } => {
+                        record.compilation = CheckStatus::Exhausted;
+                    }
+                    _ => {}
+                }
+            }
+            return Err(error).context("native CLIF compilation failed");
+        }
+        if let Some(record) = evidence.as_deref_mut() {
+            if profile.is_checked() {
+                record.allocation_checking = CheckStatus::Pass;
+            }
+            record.stage = "native_finalization".to_owned();
+        }
         let compiled = context.compiled_code().context("Native code is absent")?;
         if capture && !compiled.buffer.relocs().is_empty() {
             bail!("Native artifact capture does not support external relocations");
@@ -438,16 +618,57 @@ impl NativeProgram {
             .finalize_definitions()
             .context("native executable memory finalization failed")?;
         let address = module.get_finalized_function(id);
+        // SAFETY: Finalization resolves fixups within the complete live code buffer.
+        let final_bytes = if capture || evidence.is_some() {
+            Some(unsafe { std::slice::from_raw_parts(address, compiled.code_buffer().len()) })
+        } else {
+            None
+        };
+        if let Some(record) = evidence {
+            record.disassembly = compiled.vcode.clone();
+            record.machine_code_blake3 = Some(
+                blake3::hash(final_bytes.expect("Capture needs code bytes"))
+                    .to_hex()
+                    .to_string(),
+            );
+            for (label, ranges) in &compiled.value_labels_ranges {
+                for range in ranges {
+                    let stack_offset = match range.loc {
+                        cranelift_codegen::LabelValueLoc::CFAOffset(offset) => Some(offset),
+                        cranelift_codegen::LabelValueLoc::Reg(_) => None,
+                    };
+                    record.value_locations.push(ValueLocationRange {
+                        value_label: label.as_u32(),
+                        start: range.start,
+                        end: range.end,
+                        location: format!("{:?}", range.loc),
+                        stack_offset,
+                    });
+                    if let Some(offset) = stack_offset {
+                        record.stack_value_ranges.push(StackValueRange {
+                            value_label: label.as_u32(),
+                            start: range.start,
+                            end: range.end,
+                            offset,
+                        });
+                    }
+                }
+            }
+            record
+                .value_locations
+                .sort_by_key(|range| (range.value_label, range.start, range.end));
+            record
+                .stack_value_ranges
+                .sort_by_key(|range| (range.value_label, range.start, range.end));
+            record.compilation = CheckStatus::Pass;
+            record.stage = "complete".to_owned();
+        }
         let artifact = capture.then(|| NativeArtifact {
             code_address: address.addr(),
-            // SAFETY: JITModule allocates the complete code buffer. Finalization
-            // resolves fixups before this copy. The module remains alive.
-            bytes: unsafe {
-                std::slice::from_raw_parts(address, compiled.code_buffer().len()).to_vec()
-            },
+            bytes: final_bytes.expect("Capture needs code bytes").to_vec(),
             target: module.isa().triple().to_string(),
             optimization: optimization.to_owned(),
-            compiler: "cranelift-codegen 0.137.0".to_owned(),
+            compiler: compilation::COMPILER.to_owned(),
             flags: module.isa().flags().to_string(),
             isa_flags: module
                 .isa()
@@ -457,7 +678,7 @@ impl NativeProgram {
                 .collect(),
             call_convention: context.func.signature.call_conv.to_string(),
         });
-        let function = if let Some(buffers) = &case.buffers {
+        let function = if let Some(buffers) = source.case().and_then(|case| case.buffers.as_ref()) {
             NativeFunction::Buffered {
                 // SAFETY: The validated CLIF signature has two words, two pointers,
                 // and one word result. The owner retains the executable memory.
@@ -527,7 +748,15 @@ mod tests {
     use super::*;
     use crate::case::{SCHEMA, generate};
 
-    const MODES: [&str; 4] = ["interpreter", "none", "speed", "speed_and_size"];
+    const MODES: [&str; 7] = [
+        "interpreter",
+        "none",
+        "speed",
+        "speed_and_size",
+        "checked-none",
+        "checked-speed",
+        "checked-speed_and_size",
+    ];
 
     #[test]
     fn branch_merges_and_loop_parameters_match_the_model() {
@@ -664,5 +893,64 @@ mod tests {
             assert!(program.execute(&empty).is_empty());
             assert_eq!(program.execute(&other_inputs), other_inputs.expected());
         }
+    }
+
+    #[test]
+    fn pressure_loop_matches_wrapping_arithmetic_across_all_iteration_counts() {
+        let mut case = generate(0, 3);
+        case.steps.clear();
+        case.inputs = [0, 1, 1 << 63, u64::MAX]
+            .into_iter()
+            .flat_map(|a| (0..8).map(move |count| [a, u64::MAX - count]))
+            .collect();
+        let expected: Vec<_> = case
+            .inputs
+            .iter()
+            .map(|&[a, b]| pressure::reference(a, b))
+            .collect();
+        let (program, evidence) =
+            NativeProgram::compile_pressure_with_evidence("checked-speed").unwrap();
+        assert_eq!(program.execute(&case), expected);
+        assert!(
+            evidence.value_locations.iter().any(|stack| {
+                stack.stack_offset.is_some()
+                    && evidence.value_locations.iter().any(|register| {
+                        register.value_label == stack.value_label
+                            && register.stack_offset.is_none()
+                            && register.start >= stack.end
+                    })
+            }),
+            "The fixture must retain an actual spilled value and a later register range"
+        );
+    }
+
+    #[test]
+    fn allocation_control_rejects_a_different_live_value() {
+        let control = allocation_control::run().unwrap();
+        assert!(matches!(
+            control.positive,
+            allocation_control::CheckerOutcome::Pass
+        ));
+        assert!(matches!(
+            control.damaged,
+            allocation_control::CheckerOutcome::Rejected {
+                intended_defect: true,
+                ..
+            }
+        ));
+        assert!(control.passed);
+    }
+
+    #[test]
+    fn invalid_ir_retains_verifier_failure_before_allocation() {
+        let case = generate(1, 3);
+        let mut function = generate_function(&case, frontend_config().unwrap()).unwrap();
+        function.signature.returns.push(AbiParam::new(types::I64));
+        let flags = settings::Flags::new(settings::builder());
+        let mut evidence = CompilationEvidence::new(Some(&case), "checked-none").unwrap();
+        assert!(verify_native_function(&function, &flags, Some(&mut evidence)).is_err());
+        assert_eq!(evidence.ir_verification, CheckStatus::Fail);
+        assert_eq!(evidence.allocation_checking, CheckStatus::NotReached);
+        assert_eq!(evidence.compilation, CheckStatus::NotReached);
     }
 }
