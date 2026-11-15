@@ -1049,6 +1049,85 @@ A report uses GO for complete bounded reference feasibility, NO-GO for a semanti
 The report marks compiled execution unavailable and sampled statistical claims unverified.
 No compiler theorem, floating-point equivalence, accelerator result, hardware PRNG guarantee, or performance claim follows from this profile.
 
+### Finite tensor-memory lifetimes
+
+The [tensor-memory fixture](../extensions/tensor_memory/corpus.json) implements the bounded CPU experiment in [issue #221](https://github.com/brittonr/compiler-lab/issues/221).
+It remains separate from the scalar case language, compiler admission, and hardware execution.
+The [source closure](../extensions/tensor_memory/manifest.json) retains ggml revision `417a024b4fb6bc3116d41af7c067166a039bdf12` and its MIT license.
+The backend interfaces and allocator supply design references, not a source-to-model proof.
+
+```sh
+python3 extensions/tensor_memory/qualify.py --out runs/tensor-memory
+```
+
+The command needs Python 3 and a POSIX host.
+The output directory must be new.
+Use `--request` for an explicit request with frozen graphs, plans, expected outcomes, and budgets.
+
+The `compiler-lab-tensor-memory-u8-v1` profile uses fixed-size storage owners, contiguous views, and wrapping-U8 graph operations.
+The operations are `copy`, `scale`, `add_const`, and elementwise `add`.
+Views can overlap and use nonzero offsets.
+The graph fixes the complete output observer and an explicit finite input domain.
+The checker enumerates every Cartesian input row within that domain.
+It does not claim coverage of other byte values or every asynchronous interleaving.
+
+An independent logical evaluator computes immutable owner values without physical slots or candidate lifetime claims.
+The physical interpreter uses byte arrays, slot epochs, and captured handles.
+A task start captures handles, but its reads remain outstanding until its finish.
+Rebinding a slot changes its epoch and leaves old handles stale.
+Invalidation and scheduler reset preserve stale handles and bytes, so equal values cannot hide use-after-free.
+
+The checker independently reconstructs each physical step, byte access, slot snapshot, and output observation.
+It derives graph consumers, last uses, producer dependencies, and explicit allocation extensions through `allocation_dependencies`.
+It checks outstanding readers and writes, future consumers, output leases, cross-stream completion, event signals, and waits.
+False later trace evidence still fails after an earlier memory violation.
+Malformed shapes remain `invalid`, unknown operations report `unsupported`, and explicit budget limits report `exhausted`.
+
+The frozen corpus contains fifteen plans over sixteen input rows each.
+Five legal sequential, asynchronous, alias, and extended-lifetime variants remain `safe`.
+Ten unsafe variants produce `counterexample` records for early reuse, stale aliases, reset, allocation extensions, output invalidation, and event/data completion.
+Counterexamples name the event and violation, with slot epochs and pending uses when applicable.
+The artifacts retain complete byte traces and per-row checks, not only verdict labels.
+
+| Budget | Default |
+| --- | ---: |
+| Owners | 8 |
+| Views | 16 |
+| Graph nodes | 8 |
+| Plan events | 64 |
+| Logical owner cells and physical slot cells | 64 each |
+| Finite input rows per plan | 64 |
+| Exact work steps per checker or interpreter | 200,000 |
+| Canonical physical trace bytes per plan | 8 MiB |
+| Command deadline | 30 seconds |
+| Request input bytes | 1 MiB |
+| Retained bytes | 16 MiB |
+| Retained files | 4,096 |
+
+Use `--max-steps`, `--max-input-rows`, `--timeout-seconds`, and `--max-storage-mib` to set command budgets.
+An explicit request declares every budget.
+File and byte checks reserve space for the final report and inventory.
+Unexecuted cases remain incomplete when an earlier stage exhausts a budget.
+A failed interpreter receipt preserves earlier complete rows when the receipt fits its byte allowance.
+These are finite work and retention bounds, not an OS security sandbox.
+
+The bundle retains requests, graph/plan identities, dependency analysis, logical references, physical traces, checker sources, pinned ggml sources, and process/tool records.
+Byte-substitution controls refuse changed graph, plan, and trace artifacts.
+Replay uses the retained checker and interpreter without the original producer:
+
+```sh
+python3 runs/tensor-memory/inputs/tensor_memory/qualify.py \
+  --replay runs/tensor-memory --out runs/tensor-memory-replay
+```
+
+Replay verifies every retained digest and repeats the complete finite population.
+It compares exact byte traces and counterexamples with the earlier evidence.
+A top-level `pass` and GO mean that every declared model expectation and binding control matches, including deliberate unsafe controls.
+An unexpected semantic result yields NO-GO, and incomplete evidence yields INCONCLUSIVE.
+The report marks actual ggml execution `unavailable` and source correspondence `unverified`.
+No real ggml, device, allocator, universal schedule, or kernel-proof claim follows.
+
+
 ### Synthesized netlist measurements
 
 The `rtl-synthesis` command maps an admitted combinational candidate to generic cells.

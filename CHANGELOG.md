@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add bounded U8 tensor-memory checks for asynchronous readers, view aliases, storage reuse, reset, and cross-stream completion. Retain counterexamples and producer-free replay.
+
 - Add a bounded exact-rational Gibbs reference with independent conditional and transition checks. Retain phase versions, seeded execution, refusal controls, and producer-free replay.
 
 - Add bounded wrapping-u32 matrix schedules with independent contribution and resource checks. Retain native binaries, paired timings, substitution controls, and producer-free replay.
