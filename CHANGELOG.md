@@ -2,12 +2,14 @@
 
 ## Unreleased
 
+- Bind schema-3 debugger observations to the SB target executable path and SHA-256 digest. Reject absent identities, changed files, and decoder version mismatches.
+
 - Retain debugger observations after nonzero exits, signals, and timeouts. Keep process failures distinct from invalid or absent observation records.
 
 - Inspect source-fuzz macro tokens instead of rendered text. Admit literal text and identifier comparisons, and reject raw include spellings before compilation.
   Remove the incidental source-text asset scan.
 
-- Validate debugger local integer kinds and widths. Retain SB type facts in schema-2 records and preserve native type aliases.
+- Validate debugger local integer kinds and widths. Retain SB type facts in driver records and preserve native type aliases.
 
 - Bind debugger observations to the selected compiler target. Reject malformed or mismatched target profiles and preserve native Rust and LLDB spelling aliases.
 

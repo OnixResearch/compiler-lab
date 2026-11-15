@@ -1,5 +1,6 @@
 """Read live fixture state through the LLDB SB API."""
 
+import hashlib
 import json
 import os
 import traceback
@@ -38,6 +39,16 @@ def _integer(value):
     else:
         result["value"] = number
     return result
+
+
+def _executable(target):
+    spec = target.GetExecutable()
+    path = os.path.realpath(os.path.join(spec.GetDirectory() or "", spec.GetFilename() or ""))
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(65536), b""):
+            digest.update(block)
+    return {"path": path, "sha256": digest.hexdigest()}
 
 
 def _capture(process, breakpoint, index):
@@ -104,8 +115,9 @@ def _launch_failure(message):
 def compiler_lab_run(configuration_json):
     configuration = json.loads(configuration_json)
     report = {
-        "schema": 2,
+        "schema": 3,
         "target": "",
+        "executable": None,
         "breakpoints": [],
         "observations": [],
         "fatal_kind": None,
@@ -124,6 +136,7 @@ def compiler_lab_run(configuration_json):
             report["error"] = "LLDB cannot create the executable target."
             return
         report["target"] = target.GetTriple() or ""
+        report["executable"] = _executable(target)
         breakpoints = []
         for index, line in enumerate(configuration["lines"]):
             breakpoint = target.BreakpointCreateByLocation(configuration["source"], line)

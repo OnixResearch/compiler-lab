@@ -278,9 +278,18 @@ Reports record breakpoint identifiers, hit counts, frames, local types, and valu
 Denied permission produces `unavailable` with LLDB output.
 A refused inspection names the executable that LLDB could not inspect.
 
-Debugger reports and driver records use schema `2`.
+Debugger reports and driver records use schema `3`.
 Each local retains `type_name`, `byte_size`, and `signed_integer`.
 The i64 check needs eight bytes and a signed integer type from the SB API.
+
+The driver records `decoded.executable.path` and `decoded.executable.sha256` from the actual SB target.
+The report freezes `fixture.executable_sha256` after compilation and before debugger execution.
+Both the canonical path and digest must match before acceptance.
+Missing identities, changed paths, and changed bytes cannot pass.
+
+Schema `3` replaces the fixture's `executable_blake3` field with `executable_sha256`.
+Other decoder schemas cannot pass.
+The digest describes file bytes, not resident process memory.
 
 Display names remain descriptive, because LLDB can name a Rust `i64` as `long`.
 Type metadata, exact values, and readable variables must all match.

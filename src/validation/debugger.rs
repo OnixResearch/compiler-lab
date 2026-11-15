@@ -2,6 +2,7 @@ use super::{
     CommonOptions, Compiler, CompilerOptions, Outcome, Session, find_tool, hash_file,
     process_passed,
 };
+use crate::dataset::file_digest;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -10,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use target_lexicon::{Architecture, OperatingSystem, Triple, Vendor};
 
+const SCHEMA: u32 = 3;
 const DRIVER: &str = include_str!("debugger_drivers/lldb_driver.py");
 const SOURCE: &str = r#"#[repr(C)]
 struct Pair {
@@ -113,9 +115,17 @@ struct Observation {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ExecutableIdentity {
+    path: PathBuf,
+    sha256: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct DecodedResult {
     schema: u32,
     target: String,
+    executable: Option<ExecutableIdentity>,
     breakpoints: Vec<Breakpoint>,
     observations: Vec<Observation>,
     fatal_kind: Option<String>,
@@ -138,7 +148,7 @@ struct Fixture {
     source: PathBuf,
     source_blake3: String,
     executable: PathBuf,
-    executable_blake3: Option<String>,
+    executable_sha256: Option<String>,
     breakpoint_lines: [u32; 2],
 }
 
@@ -168,7 +178,7 @@ pub fn run(options: Options) -> Result<bool> {
     fs::write(&source, SOURCE).context("Cannot preserve the debugger fixture")?;
     session.check_storage()?;
     let mut report = Report {
-        schema: 2,
+        schema: SCHEMA,
         request: serde_json::json!({
             "toolchain": options.common.toolchain,
             "backend": options.compiler.backend,
@@ -190,7 +200,7 @@ pub fn run(options: Options) -> Result<bool> {
             source,
             source_blake3: blake3::hash(SOURCE.as_bytes()).to_hex().to_string(),
             executable,
-            executable_blake3: None,
+            executable_sha256: None,
             breakpoint_lines: lines,
         },
         decoded: None,
@@ -306,7 +316,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         ));
         return Ok(Outcome::from_process(&output));
     }
-    report.fixture.executable_blake3 = Some(hash_file(&report.fixture.executable)?);
+    report.fixture.executable_sha256 = Some(file_digest(&report.fixture.executable)?);
     let root = report
         .fixture
         .source
@@ -372,6 +382,12 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
                 &report.fixture.source,
                 &report.fixture.breakpoint_lines,
                 &target,
+                &report.fixture.executable,
+                report
+                    .fixture
+                    .executable_sha256
+                    .as_deref()
+                    .context("The fixture executable digest is absent")?,
             );
             if report.checks.iter().all(|check| check.passed) {
                 Outcome::Pass
@@ -457,6 +473,8 @@ fn validate(
     source: &Path,
     lines: &[u32; 2],
     expected_target: &str,
+    expected_executable: &Path,
+    expected_executable_sha256: &str,
 ) -> Vec<Check> {
     let mut checks = Vec::new();
     let mut check = |name: String, passed: bool, expected: String, observed: String| {
@@ -469,9 +487,26 @@ fn validate(
     };
     check(
         "schema".into(),
-        decoded.schema == 2,
-        "2".into(),
+        decoded.schema == SCHEMA,
+        SCHEMA.to_string(),
         decoded.schema.to_string(),
+    );
+    let executable = decoded.executable.as_ref();
+    check(
+        "executable-path".into(),
+        executable.is_some_and(|identity| identity.path == expected_executable),
+        expected_executable.display().to_string(),
+        executable
+            .map(|identity| identity.path.display().to_string())
+            .unwrap_or_else(|| "absent".into()),
+    );
+    check(
+        "executable-sha256".into(),
+        executable.is_some_and(|identity| identity.sha256 == expected_executable_sha256),
+        expected_executable_sha256.to_owned(),
+        executable
+            .map(|identity| identity.sha256.clone())
+            .unwrap_or_else(|| "absent".into()),
     );
     check(
         "target".into(),
@@ -586,12 +621,19 @@ fn validate(
 mod tests {
     use super::*;
 
+    const EXECUTABLE_SHA256: &str =
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
     fn observations() -> DecodedResult {
         let source = PathBuf::from("/fixture/debugger_fixture.rs");
         let lines = [11, 14];
         DecodedResult {
-            schema: 2,
+            schema: SCHEMA,
             target: "aarch64-apple-darwin".into(),
+            executable: Some(ExecutableIdentity {
+                path: PathBuf::from("/fixture/debugger_fixture"),
+                sha256: EXECUTABLE_SHA256.to_owned(),
+            }),
             breakpoints: lines
                 .iter()
                 .enumerate()
@@ -661,6 +703,8 @@ mod tests {
             Path::new("/fixture/debugger_fixture.rs"),
             &[11, 14],
             "aarch64-apple-darwin",
+            Path::new("/fixture/debugger_fixture"),
+            EXECUTABLE_SHA256,
         )
         .iter()
         .all(|check| check.passed)
@@ -669,6 +713,35 @@ mod tests {
     #[test]
     fn accepts_complete_live_state_records() {
         assert!(accepted(&observations()));
+    }
+
+    #[test]
+    fn a_substituted_executable_path_cannot_pass() {
+        let mut decoded = observations();
+        decoded.executable.as_mut().unwrap().path = PathBuf::from("/other/debugger_fixture");
+        assert!(!accepted(&decoded));
+    }
+
+    #[test]
+    fn changed_executable_bytes_cannot_pass() {
+        let mut decoded = observations();
+        decoded.executable.as_mut().unwrap().sha256 = crate::dataset::digest(b"changed executable");
+        assert!(!accepted(&decoded));
+    }
+
+    #[test]
+    fn an_old_decoder_schema_cannot_pass() {
+        let mut decoded = observations();
+        decoded.schema = SCHEMA - 1;
+        assert!(!accepted(&decoded));
+    }
+
+    #[test]
+    fn unbound_executable_records_cannot_pass() {
+        let mut value = serde_json::to_value(observations()).unwrap();
+        value.as_object_mut().unwrap().remove("executable");
+        let decoded = serde_json::from_value(value).unwrap();
+        assert!(!accepted(&decoded));
     }
 
     #[test]
