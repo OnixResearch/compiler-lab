@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep RTL protocol cover refusals in the report. Omit witness data when the solver supplies no concrete model.
+
 - Qualify a pinned Fursoy FIFO at 8-bit width and depths 1, 2, and 3. Retain bounded safety, reachability witnesses, source mutations, and raw-state replay.
 
 - Admit one-entry FIFO protocol contracts and retain public signal values for concrete counterexample and cover replay.

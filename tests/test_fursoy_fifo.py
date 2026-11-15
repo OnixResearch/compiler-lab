@@ -143,6 +143,29 @@ class FifoQualificationTests(unittest.TestCase):
                 self.assertTrue(witnesses)
                 self.assertTrue(all(item["reproduced"] and item["ports_match"] for item in witnesses))
 
+    def test_refused_cover_keeps_its_outcome_without_a_witness(self):
+        contract = json.loads((self.out / "inputs/contracts/depth-1.json").read_text())
+        cover_id = contract["covers"][0]["id"]
+        contract["covers"][0]["signal"] = "absent_cover_signal"
+        contract_path = self.root / "refused-cover.contract.json"
+        contract_path.write_text(json.dumps(contract))
+        out = self.root / "refused-cover"
+        process = subprocess.run(
+            [
+                str(LAB), "validate", "rtl-protocol", "--contract", str(contract_path),
+                "--rtl", str(self.out / "candidates/original/depth-1/candidate.v"),
+                "--harness", str(self.out / "inputs/formal.v"), "--depth", "16",
+                "--out", str(out), "--min-free-mib", "128", "--max-storage-mib", "64",
+            ],
+            cwd=self.root, capture_output=True, text=True, timeout=240,
+        )
+        self.assertEqual(process.returncode, 1, process.stdout + process.stderr)
+        report = json.loads((out / "report.json").read_text())
+        self.assertEqual(report["outcome"], "unverified")
+        cover = next(item for item in report["covers"] if item["id"] == cover_id)
+        self.assertEqual(cover["outcome"], "unsupported")
+        self.assertNotIn("witness", cover)
+
     def test_retained_replay_preserves_source_and_checker_bindings(self):
         replay = self.root / "replay"
         process = subprocess.run(

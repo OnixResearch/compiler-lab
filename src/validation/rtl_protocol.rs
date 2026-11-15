@@ -956,6 +956,7 @@ pub fn run(options: Options) -> Result<bool> {
             outcome,
             detail: None,
             witness: retained
+                .filter(|_| admitted)
                 .map(|text| serde_json::from_str(&text))
                 .transpose()?,
         });

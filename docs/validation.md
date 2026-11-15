@@ -493,8 +493,9 @@ An unbounded route first needs a sound ghost abstraction, which is [#131](https:
 
 The solver retains input and output values with each counterexample and reached-cover witness.
 Each `covers[].witness` record names its WaveJSON file and retained digest.
+A refused cover keeps its outcome and omits the witness record.
 Yosys writes a bare backslash in a signal name, so the lane doubles it and the trace reads as JSON.
-The report marks that normalization on the counterexample record.
+The report marks that normalization on each retained model record.
 Replay reads the retained request and refuses changed RTL, harness, contract, or solver bytes.
 
 The retained `defect-matrix.json` links each negative control to its obligation and evidence kind.
@@ -516,7 +517,7 @@ python3 extensions/fursoy_fifo/qualify.py --out runs/fursoy-fifo
 
 The runner needs Python, sv2v, Yosys, Verilator, a C++ compiler, and GNU Make.
 The project shell supplies the pinned tools.
-The default deadline is 120 seconds per child command.
+Conversion, native build, simulation, and individual solver commands each use a default deadline of 120 seconds.
 Each output path must be new.
 
 An independent item-list oracle checks both sides of every concrete positive edge.
