@@ -164,6 +164,7 @@ It does not claim a javac O0/O2 optimization comparison.
 | [`src/benchmark.rs`](../src/benchmark.rs) | Repeatable component and compiler measurements |
 | [`src/capability.rs`](../src/capability.rs) | Versioned capability discovery for execution, reduction, benchmarks, and validation profiles |
 | [`src/validation/`](../src/validation/) | Compiler checks, protocol models, and external proof adapters |
+| [`src/validation/elf_facts.rs`](../src/validation/elf_facts.rs), [`src/validation/elf_facts/`](../src/validation/elf_facts/), [`extensions/elf_facts/`](../extensions/elf_facts/) | Bounded ELF facts, independent parsing, fixed diagnostic queries, and exact-input replay. |
 | [`src/validation/relibc.rs`](../src/validation/relibc.rs), [`nix/relibc.nix`](../nix/relibc.nix) | Pinned Linux sysroot and concrete C-library checks. |
 | [`src/validation/hardware.rs`](../src/validation/hardware.rs), [`src/validation/hardware/`](../src/validation/hardware/) | Versioned hardware contracts, frozen manifest bindings, and supplied evidence admission. |
 | [`src/validation/rtl_equivalence.rs`](../src/validation/rtl_equivalence.rs), [`src/validation/rtl_equivalence/fixtures/`](../src/validation/rtl_equivalence/fixtures/) | External combinational RTL admission with Icarus simulation and Yosys equivalence. |

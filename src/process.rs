@@ -31,7 +31,7 @@ impl ProcessStatus {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ProcessOutput {
     pub status: ProcessStatus,
     pub exit_code: Option<i32>,

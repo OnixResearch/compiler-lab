@@ -10,6 +10,7 @@ pub mod corpus;
 pub mod daemon;
 pub mod debugger;
 pub mod ecosystem;
+pub mod elf_facts;
 pub mod hardware;
 pub mod isolation;
 pub mod kani;
@@ -85,6 +86,8 @@ pub enum Checks {
     Corpus(corpus::Options),
     /// Inspect actual breakpoints, local values, and stack frames.
     Debugger(debugger::Options),
+    /// Export bounded ELF facts and fixed queries over explicit retained inputs.
+    ElfFacts(elf_facts::Options),
     /// Compile mutations of an explicit Rust source corpus.
     SourceFuzz(source_fuzz::Options),
     /// Run selected checks for several Rust backends.
@@ -162,6 +165,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Corpus(options) => corpus::run(options),
         Checks::Debugger(options) => debugger::run(options),
         Checks::SourceFuzz(options) => source_fuzz::run(options),
+        Checks::ElfFacts(options) => elf_facts::run(options),
         Checks::Matrix(options) => matrix::run(options),
         Checks::Pipeline(options) => pipeline::run(options),
         Checks::Snapshots(options) => snapshots::run(options),
@@ -277,7 +281,7 @@ pub struct Session {
     archives: BTreeMap<String, String>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct CommandEvidence {
     program: PathBuf,
     arguments: Vec<OsString>,
@@ -496,6 +500,9 @@ impl Session {
             let object = value.as_object_mut().expect("The report is an object");
             object.insert("passed".into(), serde_json::Value::Bool(false));
             object.insert("outcome".into(), serde_json::to_value(storage_outcome)?);
+            if let Some(complete) = object.get_mut("complete") {
+                *complete = serde_json::Value::Bool(false);
+            }
             object.insert(
                 "storage_error".into(),
                 serde_json::Value::String(message.clone()),
@@ -1106,13 +1113,14 @@ mod tests {
     fn final_report_growth_cannot_preserve_a_pass() {
         let directory = tempfile::tempdir().unwrap();
         let session = session(directory.path(), 128);
-        let report = serde_json::json!({"schema": 1, "passed": true, "outcome": "pass", "evidence": "x".repeat(1024)});
+        let report = serde_json::json!({"schema": 1, "passed": true, "complete": true, "outcome": "pass", "evidence": "x".repeat(1024)});
         assert!(!session.finish(&report, true).unwrap());
         let report: serde_json::Value =
             serde_json::from_reader(File::open(directory.path().join("report.json")).unwrap())
                 .unwrap();
         assert_eq!(report["passed"], false);
         assert_eq!(report["outcome"], "storage_limit");
+        assert_eq!(report["complete"], false);
     }
 
     #[cfg(unix)]

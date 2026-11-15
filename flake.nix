@@ -112,6 +112,18 @@
               ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.iproute2 ];
             inherit (environment) shellHook;
           };
+          elf-facts = pkgs.mkShell {
+            packages = environment.packages ++ [
+              pkgs.binutils-unwrapped
+              pkgs.lld
+              pkgs.llvmPackages.clang-unwrapped
+            ];
+            shellHook = environment.shellHook + ''
+              export ELF_FACTS_CLANG="${pkgs.llvmPackages.clang-unwrapped}/bin/clang"
+              export ELF_FACTS_LLD="${pkgs.lld}/bin/ld.lld"
+              export ELF_FACTS_READELF="${pkgs.binutils-unwrapped}/bin/readelf"
+            '';
+          };
           statement-audit = pkgs.mkShell {
             packages = environment.packages ++ import ./nix/statement-audit.nix { inherit pkgs; };
             inherit (environment) shellHook;

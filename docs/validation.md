@@ -23,6 +23,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `debugger` | LLDB breakpoints, values, and frames |
 | `source-fuzz` | Compile-only source mutations |
 | [`clif-checker`](#checked-native-clif-compilation) | Native allocation checks, spill/reload work, damaged-allocation controls, and retained replay |
+| [`elf-facts`](#bounded-elf-facts) | Retained ELF parsing, reviewed queries, independent header checks, and replay without loader execution |
 | `memory` | Miri or AddressSanitizer before native comparison |
 | `target` | Compile-only, native, Wasmtime, emulator, or SSH evidence |
 | [`relibc`](#relibc) | Host-libc and static relibc comparisons with concrete C checks. |
@@ -1172,6 +1173,117 @@ The interpreter and shared evaluator remain semantic references for every select
 Checked workers retain structured compilation records in campaign reports and replay bundles.
 A checker pass cannot suppress a runtime mismatch.
 See [benchmark instrumentation](benchmarking.md#select-workloads) before comparison of ordinary and checked timings.
+
+### Bounded ELF facts
+
+The `elf-facts` profile exports diagnostic observations over an explicit inventory.
+It does not change native-candidate admission or exact-artifact proof policy.
+The object 0.40.0 parser reads retained bytes in bounded child processes.
+Pinned GNU readelf 2.46 independently checks class, endianness, machine, object type, entry, and needed libraries.
+No input ELF executes, and no command invokes `ldd` or resolves an ambient library closure.
+
+```sh
+nix develop .#elf-facts
+cargo build --locked --bin compiler-lab
+python3 extensions/elf_facts/build.py \
+  --clang "$ELF_FACTS_CLANG" --lld "$ELF_FACTS_LLD" \
+  --out runs/elf-fixture
+./target/debug/compiler-lab validate elf-facts \
+  --request runs/elf-fixture/inventory.json --readelf "$ELF_FACTS_READELF" \
+  --min-free-mib 128 --out runs/elf-facts
+./target/debug/compiler-lab validate elf-facts \
+  --replay runs/elf-facts --min-free-mib 128 --out runs/elf-facts-replay
+```
+
+The original fixture has one workload executable, two duplicate versioned providers, and a relocatable object.
+It retains source bytes, build commands, tool identities, outputs, and the explicit inventory.
+The builder uses unwrapped pinned clang and LLD with an AArch64 ELF target and no host libraries.
+The builder never executes these files.
+
+The request uses schema `1`, profile `elf-facts-v1`, and scope `explicit-input-inventory`.
+Its `inputs` array declares every selected file with `locator`, `path`, and an optional BLAKE3 digest.
+A null digest asks initial capture to freeze the actual bytes.
+A supplied digest must match those bytes.
+An optional `source_bundle` string links separate artifact provenance without granting execution or proof authority.
+
+Locators contain one through 64 ASCII letters, digits, underscores, dots, or hyphens.
+The first character must be a letter or digit.
+Physical paths do not determine logical identity.
+The report retains exact inputs under locator-based paths.
+It marks the selected inventory complete only after every declared input exists and matches.
+This does not establish a complete runtime dependency closure.
+
+| Reviewed query | Observations |
+| --- | --- |
+| `dependencies` | Interpreter, needed libraries, SONAME, RPATH, and RUNPATH |
+| `layout` | Raw section facts and checked half-open address and file ranges |
+| `symbols` | Raw symbol identity, binding, visibility, type, and GNU version facts |
+| `relocations` | Raw REL/RELA records with section, symbol table, index, offset, type, and addend |
+| `candidate-providers` | Every eligible dynamic export with the same base name as an import |
+
+Query definitions have exact retained text and BLAKE3 hashes.
+Only these fixed definitions can execute.
+Results use canonical logical and record order, independent of inventory order.
+Unknown or duplicate query IDs cannot produce a successful empty result.
+
+Provider rows retain duplicate matches, both symbol records, version comparison, and an explicit unobserved runtime-binding label.
+An equal version does not establish the loader's choice.
+Namespace, load order, preloads, IFUNC, TLS, and dynamic loading remain outside this diagnostic claim.
+The profile establishes no ABI compatibility, safe upgrade, semantic equivalence, or kernel proof.
+The report remains a separate artifact-fact companion, not a compiler HIR/MIR session or source-effect model.
+
+| Bound | Default | Maximum |
+| --- | ---: | ---: |
+| Input files | 16 | 32 |
+| Bytes per input | 16 MiB | 32 MiB |
+| Total input bytes | 64 MiB | 128 MiB |
+| Sections per input | 1,024 | 8,192 |
+| Symbols per input | 16,384 | 131,072 |
+| Relocations per input | 16,384 | 131,072 |
+| Dynamic entries per input | 4,096 | 32,768 |
+| Bytes per fact string | 16,384 | 1,048,576 |
+| Extractor and query work | 1,000,000 | 8,000,000 |
+| Output bytes | 16 MiB | 64 MiB |
+
+An omitted `limits` object uses these defaults.
+A supplied object declares every bound.
+The shared process deadline and storage budget also apply.
+The worker file-size limit bounds process output.
+These are resource limits, not an OS security sandbox.
+
+All extractor processes and queries share one work allowance.
+Each worker receives only the work allowance that remains.
+An output stop retains a small incomplete report that names `request.json` and `workers/`.
+
+The parser supports ELF32 and ELF64 with declared endianness.
+Non-UTF-8 names, sectionless dynamic ELF, compressed fact tables, and packed relocation formats report unsupported.
+Independent header comparison supports AArch64, x86-64, and RISC-V machine labels.
+An absent ELF feature has an explicit absence state, not an empty substitute for missing support.
+Malformed, truncated, missing, or exhausted observations cannot mark the diagnostic complete.
+
+A final storage stop also clears the completion flag.
+GNU dependency names retain internal brackets and the exact interpreter annotation does not become part of the name.
+The parser accepts ignored dynamic payloads and consistent GNU fallback labels.
+Authenticated AArch64 packed relocations remain unsupported.
+
+`runtime_bindings` is `not-requested` for this profile.
+The report states that no admitted isolated ELF loader runner exists.
+A request with `runtime_bindings: "required"` stays unavailable and cannot pass.
+Candidate name matches never become observed interposition evidence.
+
+Replay verifies every retained receipt before a fresh observation.
+It binds exact input bytes, logical locators, producer, decoder, dependency lock, reviewed queries, scope, and limits.
+It uses the retained independent-tool identity unless the caller supplies an identical tool.
+Changed binary, query, producer, schema, or scope needs new evidence.
+Replay needs neither original input paths nor the original working directory.
+Each replay carries its own fresh raw observations and input copies.
+
+Replay checks mandatory command and process archives against their declared tools, inputs, locales, and completion records.
+
+The earlier report is a retained lineage reference, not authority for omitted historical files.
+The current input and process receipts establish the new diagnostic observation.
+The `complete` and `inventory_complete` fields describe this scoped evidence only.
+`runtime_closure_complete` remains false.
 
 ### Synthesized netlist measurements
 

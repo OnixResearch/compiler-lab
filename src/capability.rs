@@ -156,6 +156,11 @@ const DEPENDENCIES: &[DependencyFact] = &[
         purpose: "Build Rust crates for several validation profiles.",
     },
     DependencyFact {
+        id: "readelf",
+        program: Some("readelf"),
+        purpose: "Cross-check retained ELF headers and dynamic dependencies with GNU readelf.",
+    },
+    DependencyFact {
         id: "cargo-bisect-rustc",
         program: Some("cargo-bisect-rustc"),
         purpose: "Bisect a toolchain revision for the regression check.",
@@ -792,6 +797,23 @@ struct ProfileFact {
 }
 
 const PROFILES: &[ProfileFact] = &[
+    ProfileFact {
+        id: "elf-facts",
+        purpose: "Export bounded ELF facts and reviewed queries over an explicit input inventory.",
+        tools: &["readelf"],
+        prerequisites: &[
+            "An elf-facts-v1 inventory or a complete retained report.",
+            "GNU readelf 2.46 for independent header and dependency checks.",
+        ],
+        host_constraints: &["Unix process groups for bounded parser processes."],
+        unsupported_case_features: &["Non-UTF-8 ELF names", "Sectionless dynamic ELF"],
+        restrictions: &[
+            "Input ELF files never execute and dependencies never resolve through ambient search paths.",
+            "Provider rows are name matches, not observed loader bindings or ABI acceptance.",
+            "The diagnostic profile has no admitted isolated loader runner.",
+            "Incomplete facts, changed identities, and exhausted limits cannot pass.",
+        ],
+    },
     ProfileFact {
         id: "clif-checker",
         purpose: "Check native CLIF compilation, pressure and spill work, damaged allocations, and retained replay.",

@@ -217,6 +217,13 @@ enum Commands {
         #[arg(long)]
         out: PathBuf,
     },
+    #[command(name = "__elf-facts-worker", hide = true)]
+    ElfFactsWorker {
+        #[arg(long)]
+        request: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
 }
 
 #[derive(Args)]
@@ -492,6 +499,9 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
         }
         Commands::ClifCheckerWorker { mode, out } => {
             compiler_lab::validation::clif_checker::run_worker(&mode, &out)
+        }
+        Commands::ElfFactsWorker { request, out } => {
+            compiler_lab::validation::elf_facts::run_worker(&request, &out)
         }
         Commands::Generate {
             seed,

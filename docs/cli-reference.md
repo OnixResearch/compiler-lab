@@ -198,6 +198,11 @@ Checked CLIF bundles also retain compilation receipts and generated CLIF for eve
 Replay checks the Case, CLIF, compiler executable, effective settings, target, ISA flags, and machine-code identity.
 A changed or absent checked receipt needs new evidence.
 
+`validate elf-facts` accepts exactly one of `--request` and `--replay`.
+Its logical inventory binds input bytes independently of physical paths.
+Replay also checks producer, decoder, query, schema, and scope identities.
+See [bounded ELF facts](validation.md#bounded-elf-facts) for the pinned shell, fixed queries, limits, and runtime boundaries.
+
 ## Machine-readable evidence
 
 Check `schema` and the recorded tool versions before you interpret a report.
