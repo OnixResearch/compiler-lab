@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Retain debugger observations after nonzero exits, signals, and timeouts. Keep process failures distinct from invalid or absent observation records.
+
 - Inspect source-fuzz macro tokens instead of rendered text. Admit literal text and identifier comparisons, and reject raw include spellings before compilation.
   Remove the incidental source-text asset scan.
 

@@ -236,6 +236,17 @@ fn debugger_path(requested: Option<&Path>) -> Result<PathBuf> {
     find_tool(path.to_str().context("The debugger name is not UTF-8")?)
 }
 
+fn read_observations(path: &Path) -> Result<Option<DecodedResult>> {
+    let raw = match fs::read(path) {
+        Ok(raw) => raw,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error).context("Cannot read the LLDB observations"),
+    };
+    serde_json::from_slice(&raw)
+        .context("The LLDB observation format is invalid")
+        .map(Some)
+}
+
 fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Result<Outcome> {
     // Proxy executables select the tool from argv[0]. Keep its name.
     let debugger = std::path::absolute(debugger_path(options.debugger.as_deref())?)
@@ -333,20 +344,23 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             .args(["--batch", "--no-lldbinit", "--source"])
             .arg(&commands),
     )?;
+    let decoded = read_observations(&result);
     if !process_passed(&output) {
-        report.detail = Some(process_detail("The LLDB inspection failed", &output));
+        let mut detail = process_detail("The LLDB inspection failed", &output);
+        match decoded {
+            Ok(decoded) => report.decoded = decoded,
+            Err(error) => {
+                detail.push(' ');
+                detail.push_str(&super::sentence(format!("{error:#}")));
+            }
+        }
+        report.detail = Some(detail);
         return Ok(Outcome::from_process(&output));
     }
-    let raw = match fs::read(&result) {
-        Ok(raw) => raw,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            report.detail = Some("LLDB did not produce SB API observations. Read the debugger output for Python or launch errors.".to_owned());
-            return Ok(Outcome::Unsupported);
-        }
-        Err(error) => return Err(error).context("Cannot read the LLDB observations"),
+    let Some(decoded) = decoded? else {
+        report.detail = Some("LLDB did not produce SB API observations. Read the debugger output for Python or launch errors.".to_owned());
+        return Ok(Outcome::Unsupported);
     };
-    let decoded: DecodedResult =
-        serde_json::from_slice(&raw).context("The LLDB observation format is invalid")?;
     let outcome = match decoded.fatal_kind.as_deref() {
         Some("unavailable") => Outcome::Unavailable,
         Some("unsupported") => Outcome::Unsupported,
@@ -813,9 +827,10 @@ mod tests {
     }
 
     #[cfg(unix)]
-    fn failed_version_probe(
+    fn failed_debugger(
         body: &str,
         timeout_ms: &str,
+        command_label: &str,
     ) -> (serde_json::Value, crate::process::ProcessOutput) {
         use clap::Parser;
         use std::os::unix::fs::PermissionsExt;
@@ -846,8 +861,8 @@ mod tests {
         let report = serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
         let archive = fs::read_dir(out.join("commands"))
             .unwrap()
-            .next()
-            .unwrap()
+            .map(|entry| entry.unwrap())
+            .find(|entry| entry.file_name().to_string_lossy().ends_with(command_label))
             .unwrap()
             .path();
         let process =
@@ -858,7 +873,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_version_probe_deadline_remains_a_timeout() {
-        let (report, process) = failed_version_probe("exec sleep 5", "50");
+        let (report, process) = failed_debugger("exec sleep 5", "50", "debugger-version");
         assert_eq!(process.status, crate::process::ProcessStatus::Timeout);
         assert_eq!(report["outcome"], "timeout");
         assert_eq!(report["passed"], false);
@@ -868,11 +883,33 @@ mod tests {
     #[test]
     fn broken_version_probes_remain_unavailable() {
         for (body, exit_code) in [("exit 23", Some(23)), ("kill -TERM $$", None)] {
-            let (report, process) = failed_version_probe(body, "10000");
+            let (report, process) = failed_debugger(body, "10000", "debugger-version");
             assert_eq!(process.status, crate::process::ProcessStatus::Failure);
             assert_eq!(process.exit_code, exit_code);
             assert_eq!(report["outcome"], "unavailable");
             assert_eq!(report["passed"], false);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn malformed_observations_do_not_hide_inspection_failures() {
+        use crate::process::ProcessStatus;
+
+        for (stop, status, exit_code, outcome) in [
+            ("exit 23", ProcessStatus::Failure, Some(23), "fail"),
+            ("kill -TERM $$", ProcessStatus::Failure, None, "fail"),
+            ("exit 0", ProcessStatus::Success, Some(0), "harness_error"),
+        ] {
+            let body = format!(
+                "if [ \"$1\" = \"--version\" ]; then exit 0; fi\nprintf '{{' > \"${{4%/*}}/lldb_result.json\"\n{stop}"
+            );
+            let (report, process) = failed_debugger(&body, "30000", "debugger-inspect");
+            assert_eq!(process.status, status);
+            assert_eq!(process.exit_code, exit_code);
+            assert_eq!(report["outcome"], outcome);
+            assert_eq!(report["passed"], false);
+            assert!(report["decoded"].is_null());
         }
     }
 

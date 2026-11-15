@@ -291,6 +291,11 @@ A version probe that reaches its deadline reports `timeout`.
 A storage stop reports `storage_limit`.
 A failed debugger command names its process status, exit state, and first stderr line.
 
+Reports retain decoded observations after a nonzero inspection exit, a signal, or a timeout.
+Partial observations cannot satisfy the complete debugger check.
+An invalid record adds a diagnostic but does not replace a process failure.
+Retained facts do not override a process stop.
+
 The target check compares the selected compiler target with the parsed LLDB target.
 It checks architecture, vendor, operating system, ABI environment, and binary format.
 Reports retain both original target strings.
