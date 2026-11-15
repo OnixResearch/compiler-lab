@@ -61,7 +61,7 @@ const FLOAT_UNARY_INTRINSICS: [&str; 10] = [
 const FLOAT_FINITE_INTRINSICS: [&str; 2] = ["llvm.sin", "llvm.cos"];
 const FLOAT_NONNEGATIVE_INTRINSICS: [&str; 4] =
     ["llvm.sqrt", "llvm.log", "llvm.log2", "llvm.log10"];
-const UNSUPPORTED_INTRINSICS: [&str; 18] = [
+const UNSUPPORTED_INTRINSICS: [&str; 19] = [
     "llvm.assume",
     "llvm.experimental.widenable.condition",
     "llvm.allow.runtime.check",
@@ -80,6 +80,7 @@ const UNSUPPORTED_INTRINSICS: [&str; 18] = [
     "llvm.lrint",
     "llvm.llrint",
     "llvm.fmuladd",
+    "llvm.powi",
 ];
 const VECTOR_INDEX_OPERATIONS: [&str; 2] = ["extractelement", "insertelement"];
 const UNSUPPORTED_CONVERSIONS: [&str; 3] = ["fptosi", "fptoui", "ptrtoint"];
@@ -4007,6 +4008,95 @@ mod tests {
                     let arguments = operands.map(|value| format!("{float} {value}")).join(", ");
                     let selected = format!(
                         "{preamble}declare {float} @{symbol}({float}, {float})\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  {input}\n  %value = call {float} @{symbol}({arguments})\n  %later = call {float} @{symbol}({float} 2.0, {float} 3.0)\n  {returned}\n}}\n"
+                    );
+                    for policy in ["exclude", "preserve-symbolic"] {
+                        for side in ["source", "target"] {
+                            let mut request = request();
+                            request.relation = "refinement".to_owned();
+                            request.direction = if side == "source" {
+                                "source-to-target"
+                            } else {
+                                "target-to-source"
+                            }
+                            .to_owned();
+                            request.poison_policy = policy.to_owned();
+                            request.permitted_externals = vec![symbol.clone()];
+                            let name = format!("{symbol}-{suffix}-{kind}-{policy}-{side}");
+                            let case_root = directory.path().join(&name);
+                            fs::create_dir(&case_root).unwrap();
+                            for role in ["source", "target"] {
+                                fs::write(
+                                    case_root.join(format!("{role}.ll")),
+                                    if role == side { &selected } else { &plain },
+                                )
+                                .unwrap();
+                            }
+                            let request_path = case_root.join("request.json");
+                            fs::write(&request_path, serde_json::to_vec(&request).unwrap())
+                                .unwrap();
+                            let out = case_root.join("out");
+                            assert!(
+                                !run(Options {
+                                    common: CommonOptions {
+                                        out: out.clone(),
+                                        toolchain: crate::PINNED_RUST.to_owned(),
+                                        timeout_ms: 30_000,
+                                        max_storage_mib: 64,
+                                        min_free_mib: 0,
+                                        check_lifecycle: false,
+                                    },
+                                    request: Some(request_path),
+                                    replay: None,
+                                })
+                                .unwrap()
+                            );
+                            let report: Value =
+                                serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
+                                    .unwrap();
+                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn integer_power_results_do_not_refute_llvm_rounding_or_nan_choices() {
+        let directory = tempfile::tempdir().unwrap();
+        let template = module("source.ll");
+        let preamble = template.split_once("define ").unwrap().0;
+        for (float, suffix, nan, finite, returned, preferred, alternate) in [
+            (
+                "double",
+                "f64",
+                "0x7FF800000000002A",
+                "0x3FF199999999999A",
+                "%bits = bitcast double %value to i64\n  ret i64 %bits",
+                0x7FF8000000000000_u64,
+                4609272539387080058_u64,
+            ),
+            (
+                "float",
+                "f32",
+                "0x7FF8000540000000",
+                "0x3FF3333340000000",
+                "%bits = bitcast float %value to i32\n  %wide = zext i32 %bits to i64\n  ret i64 %wide",
+                0x7FC00000,
+                1074050525,
+            ),
+        ] {
+            for symbol in [format!("llvm.powi.{suffix}.i32"), "llvm.powi".to_owned()] {
+                for (kind, base, exponent, target) in [
+                    ("nan", nan, 3, preferred),
+                    ("rounding", finite, 4, alternate),
+                ] {
+                    let selected = format!(
+                        "{preamble}declare {float} @{symbol}({float}, i32)\ndefine i64 @scale_add(i64 %a, i64 %b) {{\n  %value = call {float} @{symbol}({float} {base}, i32 {exponent})\n  {returned}\n}}\n"
+                    );
+                    let plain = format!(
+                        "{preamble}define i64 @scale_add(i64 %a, i64 %b) {{\n  ret i64 {target}\n}}\n"
                     );
                     for policy in ["exclude", "preserve-symbolic"] {
                         for side in ["source", "target"] {

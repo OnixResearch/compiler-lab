@@ -1584,6 +1584,15 @@ NaN, infinite, variable, vector, and other floating-point formats report `unsupp
 Calls to the base name `llvm.pow` use the same checks.
 Both modules, both poison policies, and fresh or retained replay use these checks.
 
+Native replay reports `unsupported` for [`llvm.powi`](https://releases.llvm.org/21.1.0/docs/LangRef.html#llvm-powi-intrinsic) and its overloaded names, including constant operands.
+LLVM leaves the multiplication order and rounding sequence unspecified.
+Different allowed sequences can produce different finite results.
+NaN results also follow the [general NaN rule](https://releases.llvm.org/21.1.0/docs/LangRef.html#behavior-of-floating-point-nan-values).
+One native bit pattern therefore cannot refute the requested relation.
+
+Both modules, both poison policies, and fresh or retained replay use this refusal.
+`permitted_externals` cannot override it.
+
 Native replay admits [`fptrunc`](https://releases.llvm.org/21.1.0/docs/LangRef.html#fptrunc-to-instruction) from `double` to `float` only with a constant non-NaN operand.
 The same rule admits [`fpext`](https://releases.llvm.org/21.1.0/docs/LangRef.html#fpext-to-instruction) from `float` to `double`.
 Signed zeros, infinities, and finite values keep their exact conversion results.
