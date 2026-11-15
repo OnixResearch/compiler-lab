@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserve debugger version timeouts and storage stops. Name process status, exit state, and the first diagnostic in failed-command details.
+
 - Export bounded ELF facts and reviewed queries over exact retained inputs. Keep duplicate provider matches separate from runtime bindings. Retain command archives and enforce shared work and final storage limits.
 
 - Add checked native Cranelift profiles with actual allocation-checker evidence, spill-pressure qualification, damaged-allocation controls, and bound replay. Keep ordinary measurements separate.

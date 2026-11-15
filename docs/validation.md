@@ -277,7 +277,11 @@ The fixture needs two resolved breakpoints, expected source locations, three sta
 Reports record breakpoint identifiers, hit counts, frames, local types, and values.
 Denied permission produces `unavailable` with LLDB output.
 A refused inspection names the executable that LLDB could not inspect.
-An absent or unusable debugger also produces `unavailable`, and the detail names the probe failure.
+
+An absent debugger, nonzero version exit, or version signal stop produces `unavailable`.
+A version probe that reaches its deadline reports `timeout`.
+A storage stop reports `storage_limit`.
+A failed debugger command names its process status, exit state, and first stderr line.
 
 ### Source mutations
 

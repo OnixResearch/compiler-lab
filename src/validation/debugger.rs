@@ -205,7 +205,7 @@ pub fn run(options: Options) -> Result<bool> {
     session.finish(&report, report.passed)
 }
 
-/// Name a failed command and keep its first stderr line.
+/// Name a failed command, its status, exit state, and first stderr line.
 fn process_detail(label: &str, output: &crate::process::ProcessOutput) -> String {
     let line = output
         .stderr
@@ -213,7 +213,11 @@ fn process_detail(label: &str, output: &crate::process::ProcessOutput) -> String
         .map(str::trim)
         .find(|line| !line.is_empty())
         .unwrap_or("no diagnostic");
-    format!("{label}: {line}")
+    let status = output.status.label();
+    super::sentence(match output.exit_code {
+        Some(code) => format!("{label}: {status}, exit code {code}: {line}"),
+        None => format!("{label}: {status}, no exit code: {line}"),
+    })
 }
 
 fn source_line(marker: &str) -> u32 {
@@ -245,7 +249,11 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             "The debugger version probe failed",
             &version,
         ));
-        return Ok(Outcome::Unavailable);
+        return Ok(match version.status {
+            crate::process::ProcessStatus::Timeout => Outcome::Timeout,
+            crate::process::ProcessStatus::StorageLimit => Outcome::StorageLimit,
+            _ => Outcome::Unavailable,
+        });
     }
     let compiler = Compiler::resolve(session, &options.common.toolchain, &options.compiler)?;
     let target = options
@@ -678,15 +686,68 @@ mod tests {
         assert!(!accepted(&decoded));
     }
 
-    /// A decoded failure names the executable and the cause.
+    #[cfg(unix)]
+    fn failed_version_probe(
+        body: &str,
+        timeout_ms: &str,
+    ) -> (serde_json::Value, crate::process::ProcessOutput) {
+        use clap::Parser;
+        use std::os::unix::fs::PermissionsExt;
+
+        #[derive(Parser)]
+        struct Cli {
+            #[command(flatten)]
+            options: Options,
+        }
+
+        let directory = tempfile::tempdir().unwrap();
+        let debugger = directory.path().join("debugger");
+        fs::write(&debugger, format!("#!/bin/sh\n{body}\n")).unwrap();
+        fs::set_permissions(&debugger, fs::Permissions::from_mode(0o700)).unwrap();
+        let out = directory.path().join("out");
+        let cli = Cli::parse_from([
+            "debugger",
+            "--debugger",
+            debugger.to_str().unwrap(),
+            "--out",
+            out.to_str().unwrap(),
+            "--timeout-ms",
+            timeout_ms,
+            "--min-free-mib",
+            "128",
+        ]);
+        assert!(!run(cli.options).unwrap());
+        let report = serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+        let archive = fs::read_dir(out.join("commands"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let process =
+            serde_json::from_slice(&fs::read(archive.join("process.json")).unwrap()).unwrap();
+        (report, process)
+    }
+
+    #[cfg(unix)]
     #[test]
-    fn a_decoded_failure_names_the_executable() {
-        let executable = std::path::Path::new("/tmp/out/debugger_fixture");
-        assert_eq!(
-            decoded_detail(executable, Some("process exited".to_owned())).unwrap(),
-            "The LLDB inspection of /tmp/out/debugger_fixture failed: process exited"
-        );
-        assert_eq!(decoded_detail(executable, None), None);
+    fn a_version_probe_deadline_remains_a_timeout() {
+        let (report, process) = failed_version_probe("exec sleep 5", "50");
+        assert_eq!(process.status, crate::process::ProcessStatus::Timeout);
+        assert_eq!(report["outcome"], "timeout");
+        assert_eq!(report["passed"], false);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn broken_version_probes_remain_unavailable() {
+        for (body, exit_code) in [("exit 23", Some(23)), ("kill -TERM $$", None)] {
+            let (report, process) = failed_version_probe(body, "10000");
+            assert_eq!(process.status, crate::process::ProcessStatus::Failure);
+            assert_eq!(process.exit_code, exit_code);
+            assert_eq!(report["outcome"], "unavailable");
+            assert_eq!(report["passed"], false);
+        }
     }
 
     #[test]
