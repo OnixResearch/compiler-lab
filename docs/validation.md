@@ -278,6 +278,14 @@ Reports record breakpoint identifiers, hit counts, frames, local types, and valu
 Denied permission produces `unavailable` with LLDB output.
 A refused inspection names the executable that LLDB could not inspect.
 
+Debugger reports and driver records use schema `2`.
+Each local retains `type_name`, `byte_size`, and `signed_integer`.
+The i64 check needs eight bytes and a signed integer type from the SB API.
+
+Display names remain descriptive, because LLDB can name a Rust `i64` as `long`.
+Type metadata, exact values, and readable variables must all match.
+Records without type metadata cannot pass.
+
 An absent debugger, nonzero version exit, or version signal stop produces `unavailable`.
 A version probe that reaches its deadline reports `timeout`.
 A storage stop reports `storage_limit`.

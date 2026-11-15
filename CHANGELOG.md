@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Validate debugger local integer kinds and widths. Retain SB type facts in schema-2 records and preserve native type aliases.
+
 - Bind debugger observations to the selected compiler target. Reject malformed or mismatched target profiles and preserve native Rust and LLDB spelling aliases.
 
 - Preserve debugger version timeouts and storage stops. Name process status, exit state, and the first diagnostic in failed-command details.

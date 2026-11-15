@@ -93,6 +93,8 @@ struct Frame {
 struct Local {
     value: Option<i64>,
     type_name: String,
+    byte_size: u64,
+    signed_integer: bool,
     error: Option<String>,
 }
 
@@ -166,7 +168,7 @@ pub fn run(options: Options) -> Result<bool> {
     fs::write(&source, SOURCE).context("Cannot preserve the debugger fixture")?;
     session.check_storage()?;
     let mut report = Report {
-        schema: 1,
+        schema: 2,
         request: serde_json::json!({
             "toolchain": options.common.toolchain,
             "backend": options.compiler.backend,
@@ -453,8 +455,8 @@ fn validate(
     };
     check(
         "schema".into(),
-        decoded.schema == 1,
-        "1".into(),
+        decoded.schema == 2,
+        "2".into(),
         decoded.schema.to_string(),
     );
     check(
@@ -552,11 +554,13 @@ fn validate(
                 local.value == Some(expected)
                     && local.error.is_none()
                     && !local.type_name.is_empty()
+                    && local.byte_size == 8
+                    && local.signed_integer
             });
             check(
                 format!("breakpoint-{index}-local-{name}"),
                 valid,
-                expected.to_string(),
+                format!("i64 {expected}"),
                 format!("{local:?}"),
             );
         }
@@ -572,7 +576,7 @@ mod tests {
         let source = PathBuf::from("/fixture/debugger_fixture.rs");
         let lines = [11, 14];
         DecodedResult {
-            schema: 1,
+            schema: 2,
             target: "aarch64-apple-darwin".into(),
             breakpoints: lines
                 .iter()
@@ -620,6 +624,8 @@ mod tests {
                             Local {
                                 value: Some(value),
                                 type_name: "i64".into(),
+                                byte_size: 8,
+                                signed_integer: true,
                                 error: None,
                             },
                         )
@@ -697,6 +703,48 @@ mod tests {
             let mut decoded = observations();
             decoded.observations[1].locals.get_mut(name).unwrap().value = Some(0);
             assert!(!accepted(&decoded), "{name}");
+        }
+    }
+
+    #[test]
+    fn rejects_wrong_types_even_with_expected_numbers() {
+        for index in 0..2 {
+            for name in ["scalar", "pair.left", "pair.right", "seed", "outer_seed"] {
+                for (type_name, byte_size, signed_integer) in
+                    [("i32", 4, true), ("u64", 8, false), ("", 8, true)]
+                {
+                    let mut decoded = observations();
+                    let local = decoded.observations[index].locals.get_mut(name).unwrap();
+                    local.type_name = type_name.into();
+                    local.byte_size = byte_size;
+                    local.signed_integer = signed_integer;
+                    assert!(!accepted(&decoded), "{index} {name} {type_name}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn accepts_signed_i64_type_aliases() {
+        let mut decoded = observations();
+        for observation in &mut decoded.observations {
+            for local in observation.locals.values_mut() {
+                local.type_name = "long".into();
+            }
+        }
+        assert!(accepted(&decoded));
+    }
+
+    #[test]
+    fn missing_type_evidence_cannot_pass() {
+        let value = serde_json::to_value(observations()).unwrap();
+        for field in ["byte_size", "signed_integer"] {
+            let mut missing = value.clone();
+            missing["observations"][0]["locals"]["scalar"]
+                .as_object_mut()
+                .unwrap()
+                .remove(field);
+            assert!(serde_json::from_value::<DecodedResult>(missing).is_err());
         }
     }
 

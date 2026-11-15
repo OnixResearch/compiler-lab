@@ -16,12 +16,17 @@ def _source_location(line_entry):
 
 
 def _integer(value):
-    result = {"value": None, "type_name": "", "error": None}
+    result = {"value": None, "type_name": "", "byte_size": 0,
+              "signed_integer": False, "error": None}
     if not value.IsValid():
         result["error"] = "The debug variable does not exist."
         return result
     value = value.GetNonSyntheticValue()
     result["type_name"] = value.GetTypeName() or ""
+    type_ = value.GetType()
+    result["byte_size"] = type_.GetByteSize()
+    integer_flags = lldb.eTypeIsInteger | lldb.eTypeIsSigned
+    result["signed_integer"] = type_.GetTypeFlags() & integer_flags == integer_flags
     error = value.GetError()
     if error.Fail():
         result["error"] = error.GetCString() or "The variable has no readable value."
@@ -99,7 +104,7 @@ def _launch_failure(message):
 def compiler_lab_run(configuration_json):
     configuration = json.loads(configuration_json)
     report = {
-        "schema": 1,
+        "schema": 2,
         "target": "",
         "breakpoints": [],
         "observations": [],
