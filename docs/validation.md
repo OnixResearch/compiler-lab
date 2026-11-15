@@ -830,6 +830,111 @@ python3 runs/fursoy-sra/inputs/qualify.py --out runs/fursoy-sra-replay
 The trust boundary includes sv2v conversion, the mathematical references, simulators, Yosys, and the retained checker binary.
 This fixture does not prove decoder correctness, other ALU operations, whole-core correctness, or a Lean or HOL theorem.
 
+### Bounded integer matrix schedules
+
+The [CPU fixture](../extensions/integer_matmul/corpus.json) checks a separate wrapping-u32 matrix contract.
+It does not expand the scalar `llvm-pair` profile.
+For each logical output, it computes the complete dot product modulo 2^32.
+The independent Python oracle uses wide products and sums before reduction.
+
+```sh
+python3 extensions/integer_matmul/qualify.py --out runs/integer-matmul
+```
+
+The command needs Python 3 and a C11 compiler on `PATH`.
+The default compiler is `clang`.
+Use `--cc` to select a different compiler explicitly.
+All variants use `-O2 -std=c11`, one thread, and the same frozen inputs.
+The initial host profile needs little-endian POSIX execution.
+
+The corpus contains nine rectangular or boundary shapes, including six held-out shapes.
+Logical dimensions range from one through sixteen.
+Each row stride ranges from its logical width through 64 words.
+Zero dimensions and aliased inputs report `unsupported`.
+The input arrays cannot overlap the output, and output row padding must remain unchanged.
+Input words include zero, signed-boundary bit patterns, and wraparound values.
+
+The naive, loop-interchanged, and packed blocked variants each retain their actual loop/pack AST.
+The blocked plan packs B into one row-padded panel and keeps one live output-tile accumulator.
+An independent interpreter follows symbolic input tags and complete contribution multisets.
+It checks ragged tails, exact reduction coverage, initialization, output ownership, physical indices, and scratch lifetimes.
+The C emitter consumes that checked AST and allocation map.
+Candidate labels and annotations do not prove these properties.
+
+Each scratch allocation includes 64-byte alignment and physical padding.
+The resource interpreter counts algorithmic reads and writes for pack and compute separately.
+A set writes one word and reads its source cell, if present.
+A multiply-accumulate reads both operands and its destination, then writes its destination.
+These counts describe source-level operations, not cache misses or DRAM traffic.
+A declared scratch capacity does not prove physical cache residency.
+
+For a one-by-one output with reduction length two, the hand-worked model uses these counts.
+Both row-padded scratch allocations contain sixteen words.
+
+| Plan | Read bytes | Write bytes | Peak scratch bytes |
+| --- | --- | --- | --- |
+| Naive | 24 | 12 | 0 |
+| Packed blocked | 36 | 148 | 128 |
+
+| Budget | Initial bound |
+| --- | --- |
+| Request JSON | One MiB |
+| Plan AST | 4,096 nodes, depth 64 |
+| Evaluated checker work | 200,000 steps |
+| Symbolic state | 65,536 cells and contribution entries |
+| Native allocation payload | Sixteen MiB |
+| Command deadline | Thirty seconds |
+| Retained files | 4,096 |
+| Retained bytes | Sixteen MiB |
+
+Use `--request` for an explicit retained-format request.
+Use `--samples`, `--batch`, `--timeout-seconds`, `--max-model-steps`, and `--max-plan-nodes` to set finite work bounds.
+Use `--max-storage-mib` to bound retained output.
+Native allocation checks apply before execution and inside the generated program.
+Compiler RSS remains unavailable, and process limits are not a security sandbox.
+
+The retained-file limit includes command outputs, the final report, and the bundle inventory.
+The runner reserves space for these records before each command.
+
+Ten plan mutations test missing tails, wrong packing strides, duplicate or missing reductions, accumulator resets, overlapping outputs, uninitialized panels, premature release, and resource understatements.
+Two material substitution controls change checked plan or executable bytes before the actual invocation path.
+The consumer must refuse both before process launch.
+Parsing errors, unsupported profiles, exhausted bounds, resource refusals, build failures, timeouts, execution failures, and numerical mismatches retain distinct outcomes.
+An exhausted control is incomplete evidence, not a detected fault.
+Malformed plan objects retain an `invalid` failure report.
+
+The report separates parsing/checking, source generation, compilation, allocation, packing, first use, steady kernel samples, and numeric validation.
+Paired rounds rotate variant order on identical workload and build profiles.
+Cold mode packs for each kernel invocation.
+Reused mode packs once for immutable B within one process and one workspace lifetime.
+Every new input or process causes fresh packing.
+The report retains that preparation cost and binds panel reuse to exact B bytes and layout.
+
+Uninstrumented kernel samples include the steady loop and result consumption.
+Complete invocation estimates include native process time, numeric validation, and amortized parsing, checking, source generation, and plain compilation.
+Instrumentation runs measure packing separately and never supply kernel comparison samples.
+The report also records total experiment time before final report publication.
+Fresh processes do not imply physically cold CPU caches.
+
+The frozen decision policy uses the faster scalar schedule as the baseline for each held-out shape.
+GO needs a geometric mean complete-cost ratio below 0.9 in both cold and reused conditions.
+Complete measurements that miss this threshold report NO-GO.
+Incomplete observations report INCONCLUSIVE.
+A bounded qualification can pass with a NO-GO performance result.
+No speedup is necessary for completion.
+
+The bundle retains request, plans, models, checker revisions, generated C, exact executables, binary fixtures, tool/target/flag identities, commands, and raw results.
+Replay validates all retained digests, recomputes bounded models, and executes the retained binaries without the original producer or compiler:
+
+```sh
+python3 runs/integer-matmul/inputs/integer_matmul/qualify.py \
+  --replay runs/integer-matmul --out runs/integer-matmul-replay
+```
+
+Replay refuses changed inputs, plans, source, models, or executable bytes.
+Its timing record identifies retained builds and does not charge old compilation time as a new build.
+The evidence contains bounded schedule/resource checks and finite native observations, not a universal compiler theorem.
+
 ### Synthesized netlist measurements
 
 The `rtl-synthesis` command maps an admitted combinational candidate to generic cells.

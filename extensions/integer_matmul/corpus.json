@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "profile": "compiler-lab-u32-matmul-v1",
+  "tile": {"m": 3, "n": 4, "k": 5},
+  "decision_policy": {
+    "correctness": "All logical outputs and padding agree with the wide-integer oracle.",
+    "schedule": "All bounded contribution and lifetime checks pass.",
+    "resources": "All declared scratch and algorithmic traffic budgets pass.",
+    "go_ratio": 0.9,
+    "scope": "GO needs a held-out geometric mean ratio below 0.9 for both cold and reused complete costs.",
+    "negative": "NO-GO means complete valid measurements do not reach the frozen ratio.",
+    "incomplete": "INCONCLUSIVE means observations or compatible timing samples are incomplete."
+  },
+  "cases": [
+    {"id": "tiny", "m": 1, "n": 1, "k": 1, "held_out": false, "seed": 1},
+    {"id": "tiny-rectangular", "m": 1, "n": 2, "k": 1, "held_out": false, "seed": 2},
+    {"id": "training-rectangular", "m": 2, "n": 3, "k": 4, "held_out": false, "seed": 3},
+    {"id": "ragged-all-axes", "m": 5, "n": 3, "k": 7, "held_out": true, "seed": 5},
+    {"id": "ragged-output", "m": 7, "n": 6, "k": 5, "held_out": true, "seed": 6},
+    {"id": "multiple-reduction-chunks", "m": 3, "n": 5, "k": 11, "held_out": true, "seed": 7},
+    {"id": "rectangular-held-out", "m": 9, "n": 7, "k": 10, "held_out": true, "seed": 8},
+    {"id": "ragged-held-out", "m": 13, "n": 11, "k": 9, "held_out": true, "seed": 9},
+    {"id": "dimension-boundary", "m": 16, "n": 16, "k": 16, "held_out": true, "seed": 16}
+  ]
+}
