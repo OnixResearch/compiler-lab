@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject duplicate debugger breakpoint IDs before acceptance. Preserve distinct nonconsecutive IDs and name the identity check in reports.
+
 - Bind schema-3 debugger observations to the SB target executable path and SHA-256 digest. Reject absent identities, changed files, and decoder version mismatches.
 
 - Retain debugger observations after nonzero exits, signals, and timeouts. Keep process failures distinct from invalid or absent observation records.

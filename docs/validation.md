@@ -275,6 +275,10 @@ Unavailable tools never count as passes.
 LLDB needs the Python SB API and permission to debug child processes.
 The fixture needs two resolved breakpoints, expected source locations, three stack frames, and exact local values.
 Reports record breakpoint identifiers, hit counts, frames, local types, and values.
+
+The `breakpoint-identities` check needs two distinct, nonzero breakpoint IDs.
+IDs need not be consecutive.
+
 Denied permission produces `unavailable` with LLDB output.
 A refused inspection names the executable that LLDB could not inspect.
 

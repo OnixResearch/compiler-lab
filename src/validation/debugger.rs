@@ -530,6 +530,19 @@ fn validate(
         decoded.breakpoints.len().to_string(),
     );
     check(
+        "breakpoint-identities".into(),
+        matches!(
+            decoded.breakpoints.as_slice(),
+            [first, second] if first.id > 0 && second.id > 0 && first.id != second.id
+        ),
+        "Two distinct nonzero breakpoint IDs".into(),
+        format!(
+            "{:?}, {:?}",
+            decoded.breakpoints.first().map(|point| point.id),
+            decoded.breakpoints.get(1).map(|point| point.id)
+        ),
+    );
+    check(
         "observation-count".into(),
         decoded.observations.len() == 2,
         "2".into(),
@@ -713,6 +726,31 @@ mod tests {
     #[test]
     fn accepts_complete_live_state_records() {
         assert!(accepted(&observations()));
+    }
+
+    #[test]
+    fn breakpoint_ids_bind_distinct_requested_stops() {
+        for (ids, expected) in [
+            ([1, 2], true),
+            ([7, 42], true),
+            ([u32::MAX, 7], true),
+            ([7, 7], false),
+            ([0, 42], false),
+            ([7, 0], false),
+        ] {
+            let mut decoded = observations();
+            for ((breakpoint, observation), id) in decoded
+                .breakpoints
+                .iter_mut()
+                .zip(&mut decoded.observations)
+                .zip(ids)
+            {
+                breakpoint.id = id;
+                observation.breakpoint_id = id;
+                observation.hit_breakpoint_ids[0] = id;
+            }
+            assert_eq!(accepted(&decoded), expected, "{ids:?}");
+        }
     }
 
     #[test]
