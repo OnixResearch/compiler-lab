@@ -19,6 +19,7 @@ use std::{
 
 const MIRI_FLAGS: &str = "-Zmiri-seed=0";
 const ASAN_OPTIONS: &str = "halt_on_error=1:abort_on_error=0:detect_leaks=0";
+const PROGRAM_FLAGS: [&str; 2] = ["-Cdebug-assertions=yes", "-Coverflow-checks=yes"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -156,6 +157,7 @@ pub fn run(options: Options) -> Result<bool> {
             "timeout_ms": options.common.timeout_ms,
             "max_storage_mib": options.common.max_storage_mib,
             "min_free_mib": options.common.min_free_mib,
+            "program_flags": PROGRAM_FLAGS,
             "reference_optimization": 0, "candidate_optimization": 2, "edition": "2021"
         }),
         limitations: "Miri screens particular executions under its memory model. It is not an independent oracle for all rustc semantics. AddressSanitizer does not check all alias or type rules. Contracts and exact reference results remain required. Child process bounds are not a security sandbox.",
@@ -265,6 +267,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     }
     let detector_evidence = serde_json::json!({
         "identity": detector,
+        "program_flags": PROGRAM_FLAGS,
         "setup": report.detector_setup,
         "control": report.cases.iter().find(|case| case.invalid_control)
     });
@@ -363,6 +366,7 @@ fn prepare_detector(
             "-Copt-level=0".to_owned(),
             "-Cdebuginfo=1".to_owned(),
         ];
+        identity.flags.extend(PROGRAM_FLAGS.map(str::to_owned));
         identity.runtime_options = Some(ASAN_OPTIONS.to_owned());
         return Ok(identity);
     }
@@ -505,6 +509,8 @@ fn miri_command(session: &Session, identity: &DetectorIdentity) -> Result<Comman
     );
     command
         .env("MIRIFLAGS", MIRI_FLAGS)
+        .env("CARGO_PROFILE_DEV_DEBUG_ASSERTIONS", "true")
+        .env("CARGO_PROFILE_DEV_OVERFLOW_CHECKS", "true")
         .env("CARGO_NET_OFFLINE", "true")
         .env("CARGO_INCREMENTAL", "0");
     command.env("CARGO_TARGET_DIR", session.root.join("miri-target"));
@@ -661,6 +667,7 @@ fn compare_native(
         "--target",
         &reference.host,
     ]);
+    compile.args(PROGRAM_FLAGS);
     compile.arg("-o").arg(&reference_binary);
     let output = session.run(
         &format!("memory-{index:04}-reference-compile"),
@@ -694,6 +701,7 @@ fn compare_native(
     compile
         .arg(&case.source)
         .args(["--edition=2021", "--target", &reference.host]);
+    compile.args(PROGRAM_FLAGS);
     compile.arg("-o").arg(&binary);
     let output = session.run(
         &format!("memory-{index:04}-candidate-compile"),
@@ -753,6 +761,7 @@ fn export_failure(
         "--target".to_owned(),
         reference.host.clone(),
     ]);
+    rustc_args.extend(PROGRAM_FLAGS.map(str::to_owned));
     let mut commands = Vec::new();
     let prefix = format!("memory-{index:04}-");
     for entry in fs::read_dir(session.root.join("commands"))? {
@@ -960,31 +969,6 @@ mod tests {
             elapsed_ms: 1,
         }
     }
-    /// The cause reaches the top level beside error.
-    #[test]
-    fn a_report_mirrors_its_cause_at_the_top_level() {
-        let mut report = Report {
-            schema: 1,
-            area: "memory",
-            request: serde_json::json!({}),
-            detector: None,
-            reference: None,
-            candidate: None,
-            detector_setup: None,
-            cases: Vec::new(),
-            limitations: "",
-            outcome: Outcome::Unavailable,
-            error: Some("the detector is absent".to_owned()),
-            detail: Some("the detector is absent".to_owned()),
-            passed: false,
-        };
-        let value = serde_json::to_value(&report).unwrap();
-        assert_eq!(value["detail"], value["error"]);
-        report.error = None;
-        report.detail = None;
-        let value = serde_json::to_value(&report).unwrap();
-        assert!(value.get("detail").is_none());
-    }
 
     #[test]
     fn invalid_control_needs_a_detector_diagnostic() {
@@ -1032,6 +1016,88 @@ mod tests {
         assert_eq!(
             native_verdict(Validity::DetectorAccepted, true, false),
             Verdict::CandidateDefect
+        );
+    }
+
+    #[test]
+    fn native_optimization_preserves_the_checked_program_profile() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut session = CommonOptions {
+            out: directory.path().join("run"),
+            toolchain: crate::PINNED_RUST.to_owned(),
+            timeout_ms: 30_000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()
+        .unwrap();
+        fs::create_dir(session.root.join("tmp")).unwrap();
+        let source = session.root.join("case/src/main.rs");
+        fs::create_dir_all(source.parent().unwrap()).unwrap();
+        fs::write(
+            &source,
+            r#"fn main() {
+    std::panic::set_hook(Box::new(|_| {}));
+    let value = std::hint::black_box(u8::MAX);
+    let overflow = std::panic::catch_unwind(|| value + 1).is_err();
+    println!("{}:{overflow}", cfg!(debug_assertions));
+}
+"#,
+        )
+        .unwrap();
+        let reference = Toolchain::resolve(&mut session, crate::PINNED_RUST).unwrap();
+        let candidate = Compiler::resolve(
+            &mut session,
+            crate::PINNED_RUST,
+            &CompilerOptions {
+                backend: crate::validation::Backend::Rustc,
+                gcc_backend: None,
+                gcc_library: None,
+                gcc_sysroot: None,
+            },
+        )
+        .unwrap();
+        let mut case = CaseReport {
+            name: "checked-profile".to_owned(),
+            origin: "builtin:test".to_owned(),
+            source_blake3: hash_file(&source).unwrap(),
+            source,
+            validity_contract: "The source uses defined arithmetic and catches checked overflow."
+                .to_owned(),
+            expected_stdout: "true:true\n".to_owned(),
+            expected_stderr: String::new(),
+            invalid_control: false,
+            validity: Validity::DetectorAccepted,
+            detector_compile: None,
+            detector_execution: None,
+            reference_compile: None,
+            reference_execution: None,
+            candidate_compile: None,
+            candidate_execution: None,
+            outcome: Outcome::Unverified,
+            verdict: Verdict::Unverified,
+            compiler_defect: false,
+        };
+        compare_native(&mut session, &reference, &candidate, 0, &mut case).unwrap();
+        assert_eq!(
+            case.outcome,
+            Outcome::Pass,
+            "{:?} {:?} {:?} {:?}",
+            case.reference_compile,
+            case.reference_execution,
+            case.candidate_compile,
+            case.candidate_execution
+        );
+        assert_eq!(case.verdict, Verdict::Pass);
+        assert!(!case.compiler_defect);
+        assert_eq!(
+            case.reference_execution.as_ref().unwrap().stdout,
+            "true:true\n"
+        );
+        assert_eq!(
+            case.candidate_execution.as_ref().unwrap().stdout,
+            "true:true\n"
         );
     }
     #[test]

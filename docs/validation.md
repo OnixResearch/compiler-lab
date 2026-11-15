@@ -380,6 +380,13 @@ A failed sysroot setup names the first error line and points at the recorded pro
 An unpinned detector toolchain refuses with a dated example.
 `--case-manifest` imports sources with explicit validity contracts.
 
+The detector, O0 reference, and O2 candidate enable debug assertions and overflow checks.
+Optimization alone must not change `cfg(debug_assertions)` or overflow behavior.
+Reports retain the flags in `request.program_flags`.
+ASan also records the flags in `detector.flags`.
+Miri uses explicit Cargo development-profile settings.
+Source-failure exports retain the flags for fresh replay.
+
 Reports separate detector rejection, control failure, reference invalidity, and candidate defect.
 The invalid control must fail.
 Scheduled Linux and Darwin jobs need four valid fixtures and rejection of the invalid-heap control.
