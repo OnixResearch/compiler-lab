@@ -264,6 +264,7 @@ dependencies = [
  "libc",
  "md-5",
  "object",
+ "proc-macro2",
  "quote",
  "regalloc2",
  "serde",

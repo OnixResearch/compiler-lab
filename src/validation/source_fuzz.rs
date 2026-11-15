@@ -8,6 +8,7 @@ use super::{
 };
 use crate::process::{ProcessOutput, ProcessStatus};
 use anyhow::{Context, Result, bail, ensure};
+use proc_macro2::{TokenStream, TokenTree};
 use quote::ToTokens;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -1278,6 +1279,39 @@ fn replay_cause(passed: bool, outcome: Outcome) -> Option<String> {
     (!passed).then(|| format!("The replay recorded {}", outcome.label()))
 }
 
+fn external_macro_name(name: &syn::Ident) -> bool {
+    [
+        "include",
+        "include_str",
+        "include_bytes",
+        "r#include",
+        "r#include_str",
+        "r#include_bytes",
+    ]
+    .iter()
+    .any(|candidate| name == candidate)
+}
+
+fn external_macro_tokens(tokens: TokenStream) -> bool {
+    let mut tokens = tokens.into_iter().peekable();
+    while let Some(token) = tokens.next() {
+        match token {
+            TokenTree::Ident(name) if external_macro_name(&name) => {
+                if matches!(tokens.peek(), Some(TokenTree::Punct(punctuation)) if punctuation.as_char() == '!')
+                {
+                    let _ = tokens.next();
+                    if matches!(tokens.peek(), Some(TokenTree::Group(_))) {
+                        return true;
+                    }
+                }
+            }
+            TokenTree::Group(group) if external_macro_tokens(group.stream()) => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
 fn source_exclusion(source: &str) -> Result<Option<String>> {
     struct ExternalInput {
         found: bool,
@@ -1290,19 +1324,12 @@ fn source_exclusion(source: &str) -> Result<Option<String>> {
             syn::visit::visit_item_mod(self, item);
         }
         fn visit_macro(&mut self, invocation: &'ast syn::Macro) {
-            let external = ["include", "include_str", "include_bytes"];
             if invocation
                 .path
                 .segments
                 .last()
-                .is_some_and(|segment| external.iter().any(|name| segment.ident == *name))
-            {
-                self.found = true;
-            }
-            let tokens = invocation.tokens.to_string();
-            if external
-                .iter()
-                .any(|name| tokens.contains(&format!("{name} !")))
+                .is_some_and(|segment| external_macro_name(&segment.ident))
+                || external_macro_tokens(invocation.tokens.clone())
             {
                 self.found = true;
             }
@@ -1524,6 +1551,41 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn macro_literals_do_not_create_external_inputs() {
+        let source = r##"
+            fn main() {
+                let value = 1_u64;
+                let _ = format!("include_str ! marker {}", value);
+                let _ = format!(r#"include_bytes ! marker {}"#, value);
+            }
+        "##;
+        assert!(source_exclusion(source).unwrap().is_none());
+    }
+
+    #[test]
+    fn include_name_comparisons_are_not_macro_calls() {
+        let source = r#"
+            fn main() {
+                let include_str = 1_u64;
+                let _ = format!("{}", include_str != 0);
+            }
+        "#;
+        assert!(source_exclusion(source).unwrap().is_none());
+    }
+
+    #[test]
+    fn nested_external_macro_calls_stay_excluded() {
+        for source in [
+            r#"fn main() { let _ = format!("{}", std::include_str!("absent")); }"#,
+            r#"macro_rules! data { () => {{ include_bytes!("absent") }}; } fn main() {}"#,
+            r#"macro_rules! source { () => {{ include!("absent") }}; } fn main() {}"#,
+            r#"fn main() { let _ = r#include_str!("absent"); }"#,
+        ] {
+            assert!(source_exclusion(source).unwrap().is_some(), "{source}");
+        }
     }
 
     #[test]

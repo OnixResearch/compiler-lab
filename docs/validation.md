@@ -313,6 +313,11 @@ Programs never execute and imported source never enters the native JIT.
 Dependencies must be prebuilt rlibs.
 The harness does not run Cargo or build scripts.
 
+The static source screen rejects visible `include!`, `include_str!`, and `include_bytes!` calls, including nested calls and raw identifier spellings.
+It inspects tokens instead of rendered text.
+String literals and identifier comparisons do not create external input claims.
+This check does not expand arbitrary macros.
+
 `--max-source-bytes` defaults to 262,144 and accepts `1` or more.
 `--trials` defaults to 100 and `--seed` defaults to 1.
 A campaign needs at least one trial, and a zero count is an invalid argument.

@@ -24,6 +24,7 @@ libc = "0.2"
 flate2 = "1"
 md-5 = "0.10"
 object = { version = "0.40", default-features = false, features = ["read", "std"] }
+proc-macro2 = "1"
 quote = "1"
 regalloc2 = { version = "=0.15.2", features = ["checker"] }
 serde = { version = "1", features = ["derive"] }
