@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use target_lexicon::{Architecture, OperatingSystem, Triple, Vendor};
 
 const DRIVER: &str = include_str!("debugger_drivers/lldb_driver.py");
 const SOURCE: &str = r#"#[repr(C)]
@@ -354,6 +355,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
                 &decoded,
                 &report.fixture.source,
                 &report.fixture.breakpoint_lines,
+                &target,
             );
             if report.checks.iter().all(|check| check.passed) {
                 Outcome::Pass
@@ -404,7 +406,42 @@ fn function_matches(observed: &str, expected: &str) -> bool {
             })
 }
 
-fn validate(decoded: &DecodedResult, source: &Path, lines: &[u32; 2]) -> Vec<Check> {
+fn target_matches(expected: &str, observed: &str) -> bool {
+    let (Ok(mut expected), Ok(mut observed)) =
+        (expected.parse::<Triple>(), observed.parse::<Triple>())
+    else {
+        return false;
+    };
+    if expected.architecture == Architecture::Unknown
+        || expected.operating_system == OperatingSystem::Unknown
+    {
+        return false;
+    }
+    // Rust uses unversioned Darwin. LLDB can use versioned macOS or Darwin.
+    if expected.operating_system == OperatingSystem::Darwin(None)
+        && matches!(
+            observed.operating_system,
+            OperatingSystem::MacOSX(_) | OperatingSystem::Darwin(_)
+        )
+    {
+        observed.operating_system = OperatingSystem::Darwin(None);
+    }
+    if expected.operating_system == OperatingSystem::Linux
+        && matches!(expected.vendor, Vendor::Unknown | Vendor::Pc)
+        && matches!(observed.vendor, Vendor::Unknown | Vendor::Pc)
+    {
+        expected.vendor = Vendor::Unknown;
+        observed.vendor = Vendor::Unknown;
+    }
+    expected == observed
+}
+
+fn validate(
+    decoded: &DecodedResult,
+    source: &Path,
+    lines: &[u32; 2],
+    expected_target: &str,
+) -> Vec<Check> {
     let mut checks = Vec::new();
     let mut check = |name: String, passed: bool, expected: String, observed: String| {
         checks.push(Check {
@@ -422,8 +459,8 @@ fn validate(decoded: &DecodedResult, source: &Path, lines: &[u32; 2]) -> Vec<Che
     );
     check(
         "target".into(),
-        !decoded.target.is_empty(),
-        "A debugger target triple".into(),
+        target_matches(expected_target, &decoded.target),
+        expected_target.to_owned(),
         decoded.target.clone(),
     );
     check(
@@ -603,6 +640,7 @@ mod tests {
             decoded,
             Path::new("/fixture/debugger_fixture.rs"),
             &[11, 14],
+            "aarch64-apple-darwin",
         )
         .iter()
         .all(|check| check.passed)
@@ -611,6 +649,46 @@ mod tests {
     #[test]
     fn accepts_complete_live_state_records() {
         assert!(accepted(&observations()));
+    }
+
+    #[test]
+    fn a_nonempty_target_does_not_establish_target_identity() {
+        for target in [
+            "x86_64-apple-darwin",
+            "aarch64_be-apple-darwin",
+            "aarch64-unknown-linux-gnu",
+            "aarch64-apple-ios14.0.0",
+            "aarch64-apple-darwin-gnu",
+            "unknown-unknown-unknown",
+            "not-a-target",
+        ] {
+            let mut decoded = observations();
+            decoded.target = target.to_owned();
+            assert!(!accepted(&decoded), "{target}");
+        }
+    }
+
+    #[test]
+    fn native_lldb_target_spelling_keeps_the_selected_target() {
+        let mut decoded = observations();
+        decoded.target = "arm64-apple-macosx14.0.0".to_owned();
+        assert!(accepted(&decoded));
+    }
+
+    #[test]
+    fn linux_vendor_aliases_keep_architecture_and_abi_constraints() {
+        let selected = "x86_64-unknown-linux-gnu";
+        assert!(target_matches(selected, "x86_64-pc-linux-gnu"));
+        for observed in [
+            "i686-pc-linux-gnu",
+            "x86_64-pc-linux-musl",
+            "x86_64-pc-linux-gnux32",
+            "x86_64-pc-windows-gnu",
+            "x86_64-pc-linux-gnu-coff",
+            "x86_64-wrs-linux-gnu",
+        ] {
+            assert!(!target_matches(selected, observed), "{observed}");
+        }
     }
 
     #[test]

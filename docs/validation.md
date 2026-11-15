@@ -283,6 +283,15 @@ A version probe that reaches its deadline reports `timeout`.
 A storage stop reports `storage_limit`.
 A failed debugger command names its process status, exit state, and first stderr line.
 
+The target check compares the selected compiler target with the parsed LLDB target.
+It checks architecture, vendor, operating system, ABI environment, and binary format.
+Reports retain both original target strings.
+
+The comparison treats `arm64` and `aarch64` as the same architecture.
+A Rust `darwin` target without a version accepts LLDB `darwin` or `macosx` versions.
+For Linux only, `pc` and `unknown` vendor spellings are equivalent.
+Malformed triples, unknown architectures or operating systems, and target mismatches cannot pass.
+
 ### Source mutations
 
 ```sh

@@ -274,6 +274,7 @@ dependencies = [
  "stateright",
  "syn 2.0.119",
  "tar",
+ "target-lexicon",
  "tempfile",
  "toml",
  "verus_syn",

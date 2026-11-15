@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bind debugger observations to the selected compiler target. Reject malformed or mismatched target profiles and preserve native Rust and LLDB spelling aliases.
+
 - Preserve debugger version timeouts and storage stops. Name process status, exit state, and the first diagnostic in failed-command details.
 
 - Export bounded ELF facts and reviewed queries over exact retained inputs. Keep duplicate provider matches separate from runtime bindings. Retain command archives and enforce shared work and final storage limits.
