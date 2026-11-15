@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject unexpected stderr from successful memory detector executions. Keep those cases unverified and retain their process output without native comparison.
+
 - Fix memory comparisons across optimization levels. Enable debug assertions and overflow checks for detector and native runs, and retain those flags in failure replay.
 
 - Reject duplicate debugger breakpoint IDs before acceptance. Preserve distinct nonconsecutive IDs and name the identity check in reports.

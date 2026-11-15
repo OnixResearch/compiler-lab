@@ -615,7 +615,8 @@ fn detector_validity(
     expected: &str,
     invalid: bool,
 ) -> Validity {
-    if process_passed(output) && (invalid || output.stdout == expected) {
+    if process_passed(output) && output.stderr.is_empty() && (invalid || output.stdout == expected)
+    {
         return Validity::DetectorAccepted;
     }
     if output.status != ProcessStatus::Failure {
@@ -998,6 +999,19 @@ mod tests {
             detector_validity(DetectorMode::Address, &asan, "", true),
             Validity::DetectorRejected
         );
+    }
+
+    #[test]
+    fn successful_detector_stderr_cannot_establish_validity() {
+        for mode in [DetectorMode::Miri, DetectorMode::Address] {
+            let mut observation = output(ProcessStatus::Success, "unexpected detector stderr\n");
+            observation.exit_code = Some(0);
+            observation.stdout = "34\n".to_owned();
+            assert_eq!(
+                detector_validity(mode, &observation, "34\n", false),
+                Validity::Unknown
+            );
+        }
     }
     #[test]
     fn reference_failure_has_precedence() {

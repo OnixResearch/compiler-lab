@@ -387,6 +387,12 @@ ASan also records the flags in `detector.flags`.
 Miri uses explicit Cargo development-profile settings.
 Source-failure exports retain the flags for fresh replay.
 
+Valid-case acceptance needs the exact expected stdout and empty stderr.
+A successful detector execution with unexpected stderr stays unverified.
+For Miri, this rule also applies to Cargo diagnostics.
+Reports retain the process result.
+The lane does not start native comparison.
+
 Reports separate detector rejection, control failure, reference invalidity, and candidate defect.
 The invalid control must fail.
 Scheduled Linux and Darwin jobs need four valid fixtures and rejection of the invalid-heap control.
