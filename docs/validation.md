@@ -935,6 +935,120 @@ Replay refuses changed inputs, plans, source, models, or executable bytes.
 Its timing record identifies retained builds and does not charge old compilation time as a new build.
 The evidence contains bounded schedule/resource checks and finite native observations, not a universal compiler theorem.
 
+### Exact finite Gibbs reference
+
+The [finite sampler fixture](../extensions/finite_mcmc/corpus.json) implements the bounded CPU reference in [issue #222](https://github.com/brittonr/compiler-lab/issues/222).
+[AMARA](https://arxiv.org/html/2611.15167v1) supplies research motivation, not a hardware result for this project.
+This profile does not change the scalar `llvm-pair` contract or add another workflow engine.
+
+```sh
+python3 extensions/finite_mcmc/qualify.py --out runs/finite-mcmc
+```
+
+The command needs Python 3 and a POSIX host for timed interpreter processes.
+The output directory must be new.
+The default population contains three models and six valid schedules.
+It includes asymmetric categorical factors, a binary chain with independent phase targets, and explicit conditioning.
+Both scan orders remain separate admitted cases.
+
+The semantic profile uses finite categorical labels and ordered unary or pairwise factor tables.
+Every table entry is a strictly positive rational pair `[numerator, denominator]`.
+The last factor-scope dimension supplies the fastest row-major index.
+The independent oracle enumerates original joint weights, applies evidence, and normalizes the exact target.
+It derives each full conditional from original joint masses, not the candidate's factor collection or index maps.
+
+Zero-weight constraints, fully conditioned models, and nonrational numeric profiles report `unsupported`.
+Negative weights, duplicate identities, and malformed table dimensions report `invalid`.
+The initial profile admits at most eight variables.
+State, arithmetic, matrix, and trace exhaustion report `exhausted`, not a semantic rejection.
+Operation-count limits follow the same rule.
+
+The conditional IR records each target, ordered domain, read/write sets, factor contributions, table shapes, and index strides.
+Admission compares every candidate conditional with the independent oracle on every admitted assignment.
+The phase checker derives conflicts from original factor scopes.
+No two targets in one phase can share a factor.
+Greedy coloring proposes a schedule, but independent checks establish its inventory and conflict freedom.
+A supplied plan must preserve the declared phase sequence.
+
+Each phase follows explicit snapshot, draw, and commit operations.
+Cached labels carry source versions.
+The checker follows two sweeps to detect stale values that first appear after a complete cycle.
+Actual interpretation follows the retained operations and publishes all pending phase targets together.
+Each worker executes the retained source snapshot, not the producer tree.
+The runtime consumer checks labels, versions, conditionals, random proposals, and commit effects against the original-table oracle.
+
+The exact checker retains every phase matrix and their ordered sweep composition.
+It checks nonnegative normalized rows and `pi * P = pi`.
+Individual phases can preserve the target while leaving other labels fixed, so phase stationarity does not demand full-state reachability.
+The report records full-sweep reachability and period separately.
+Detailed balance remains descriptive: a nonreversible stationary systematic sweep can pass.
+These finite checks do not establish a mixing rate.
+
+The versioned `sha256-counter-rejection-v1` mapping indexes seed, sweep, phase position, variable identity, rejection attempt, and digest block.
+It converts exact conditionals to integer intervals and retains rejected proposals.
+Each case uses the base seed plus its declared case index, modulo 2^64.
+An identical schedule and random mapping must reproduce its trajectory during replay.
+Different valid scan orders need not produce equal traces.
+The mathematical transition check assumes independent exact draws, not statistical independence of the seeded hash stream.
+
+| Budget | Default |
+| --- | --- |
+| Request JSON input | One MiB |
+| Full joint assignments | 256 |
+| Original factor cells | 4,096 |
+| Cumulative square matrix cells | 262,144 |
+| Exact work steps | 2,000,000 |
+| Rational numerator/denominator bits | 256 |
+| Interpreter updates | 4,096 |
+| Exact-stage or interpreter deadline | Thirty seconds |
+| Retained files | 4,096 |
+| Retained bytes | Sixteen MiB |
+
+Use `--max-states`, `--max-steps`, `--max-fraction-bits`, `--max-matrix-cells`, and `--timeout-seconds` to bound the default request.
+Use `--sweeps`, `--seed`, and `--max-storage-mib` for execution and retention settings.
+An explicit `--request` names every model, phase proposal, optional supplied IR/plan, initial state, random protocol, and budget.
+
+The input limit applies before retention or execution.
+Replay preserves supplied request bytes, including compact JSON.
+Each case shares one budget across its exact admission checks.
+The interpreter and independent trace consumer use separate bounded budgets.
+
+Retained byte limits start at 64 KiB, and file limits start at two final receipts.
+The writer reserves report and inventory bytes before artifact writes.
+It also reserves the process record before interpreter launch.
+Replay checks retained byte totals before artifact hashes.
+The worker retains an `exhausted` receipt when its result exceeds the output allowance.
+These are bounded arithmetic, allocation-count, execution, and retention checks, not an OS security sandbox.
+
+The model identity binds ordered domains, original factors, evidence, parameter version, normalization, and numeric profile.
+Topology identities omit factor values and evidence labels but retain factor scopes and evidence-variable membership.
+A compatible phase plan can survive a parameter change.
+The changed model still needs new IR admission, exact transition evidence, and execution observations.
+Changed topology, domain order, update rules, schedules, or numeric profiles cannot inherit incompatible evidence.
+
+The controls cover wrong scopes/indices, omitted factors, swapped labels, missing updates, invalid phase coupling, stale caches, and misplaced commits.
+A normalized matrix with the wrong stationary distribution must fail.
+Byte-substitution controls cover models, IR, phase plans, and traces.
+
+Completed controls remain in the report if a later check exhausts its budget.
+The positive reuse control also retains its incomplete outcome.
+Exhausted or unsupported control evidence cannot establish semantic rejection.
+The report separates a successful topology-plan reuse control from rejected proposals.
+
+The bundle retains the request, exact models, IR, graph, phase plan, matrices, checker sources, random mapping, process records, and seeded traces.
+Replay reads retained IR and plans instead of regenerating candidate proposals:
+
+```sh
+python3 runs/finite-mcmc/inputs/finite_mcmc/qualify.py \
+  --replay runs/finite-mcmc --out runs/finite-mcmc-replay
+```
+
+Replay verifies retained byte identities, repeats exact admission, executes the retained interpreter, and checks the complete trajectory.
+It needs no original producer or model call.
+A report uses GO for complete bounded reference feasibility, NO-GO for a semantic rejection, and INCONCLUSIVE for incomplete evidence.
+The report marks compiled execution unavailable and sampled statistical claims unverified.
+No compiler theorem, floating-point equivalence, accelerator result, hardware PRNG guarantee, or performance claim follows from this profile.
+
 ### Synthesized netlist measurements
 
 The `rtl-synthesis` command maps an admitted combinational candidate to generic cells.

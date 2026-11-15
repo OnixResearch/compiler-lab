@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a bounded exact-rational Gibbs reference with independent conditional and transition checks. Retain phase versions, seeded execution, refusal controls, and producer-free replay.
+
 - Add bounded wrapping-u32 matrix schedules with independent contribution and resource checks. Retain native binaries, paired timings, substitution controls, and producer-free replay.
 
 - Refuse `llvm.powi` before native pair replay. Report unsupported rounding and NaN choices instead of false refinement failures.
