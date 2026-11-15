@@ -20,6 +20,7 @@ use std::{
 const MIRI_FLAGS: &str = "-Zmiri-seed=0";
 const ASAN_OPTIONS: &str = "halt_on_error=1:abort_on_error=0:detect_leaks=0";
 const PROGRAM_FLAGS: [&str; 2] = ["-Cdebug-assertions=yes", "-Coverflow-checks=yes"];
+const INPUT_LIMIT: u64 = 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -284,6 +285,9 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             )?;
         }
     }
+    for case in &mut report.cases {
+        verify_source(case)?;
+    }
     report.passed = report
         .cases
         .iter()
@@ -528,12 +532,53 @@ fn command_temporary_directory(session: &Session, command: &mut Command) {
         .env("TEMP", directory);
 }
 
+fn verify_source(case: &mut CaseReport) -> Result<()> {
+    if matches!(case.outcome, Outcome::Timeout | Outcome::StorageLimit) {
+        return Ok(());
+    }
+    let result: Result<()> = (|| {
+        let metadata = fs::symlink_metadata(&case.source).with_context(|| {
+            format!(
+                "Inspect the frozen memory source at {}",
+                case.source.display()
+            )
+        })?;
+        ensure!(
+            metadata.is_file() && metadata.len() <= INPUT_LIMIT,
+            "The frozen memory source must be a regular file of at most one MiB: {}",
+            case.source.display()
+        );
+        let observed = hash_file(&case.source).with_context(|| {
+            format!("Read the frozen memory source at {}", case.source.display())
+        })?;
+        ensure!(
+            observed == case.source_blake3,
+            "The memory source digest differs at {}: expected {}, observed {}",
+            case.source.display(),
+            case.source_blake3,
+            observed
+        );
+        Ok(())
+    })()
+    .map_err(|error| {
+        anyhow::anyhow!("The frozen memory source failed its identity check: {error:#}")
+    });
+    if result.is_err() {
+        case.outcome = Outcome::HarnessError;
+        case.validity = Validity::Unknown;
+        case.verdict = Verdict::Unverified;
+        case.compiler_defect = false;
+    }
+    result
+}
+
 fn screen_case(
     session: &mut Session,
     detector: &DetectorIdentity,
     index: usize,
     case: &mut CaseReport,
 ) -> Result<()> {
+    verify_source(case)?;
     let label = format!("memory-{index:04}-detector");
     let directory = case.source.parent().unwrap().parent().unwrap();
     let execution = match detector.mode {
@@ -568,6 +613,7 @@ fn screen_case(
             let compiled = process_passed(&output);
             case.outcome = Outcome::from_process(&output);
             case.detector_compile = Some(output);
+            verify_source(case)?;
             if !compiled {
                 if case.outcome == Outcome::Fail {
                     case.outcome = Outcome::Unsupported;
@@ -591,6 +637,7 @@ fn screen_case(
         case.outcome = Outcome::Unsupported;
     }
     case.detector_execution = Some(execution);
+    verify_source(case)?;
     if case.invalid_control {
         if case.validity == Validity::DetectorRejected {
             case.verdict = Verdict::InvalidControlRejected;
@@ -656,8 +703,14 @@ fn compare_native(
     index: usize,
     case: &mut CaseReport,
 ) -> Result<()> {
-    let directory = case.source.parent().unwrap().parent().unwrap();
-    let reference_binary = directory.join("reference");
+    verify_source(case)?;
+    let reference_binary = case
+        .source
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("reference");
     let mut compile = reference.rustc_command();
     command_temporary_directory(session, &mut compile);
     clean_environment(&mut compile);
@@ -677,6 +730,7 @@ fn compare_native(
     let compiled = process_passed(&output);
     case.outcome = Outcome::from_process(&output);
     case.reference_compile = Some(output);
+    verify_source(case)?;
     let reference_ok = if compiled {
         let mut command = Command::new(&reference_binary);
         command_temporary_directory(session, &mut command);
@@ -684,6 +738,7 @@ fn compare_native(
         let valid = exact_result(&output, &case.expected_stdout);
         case.outcome = Outcome::from_process(&output);
         case.reference_execution = Some(output);
+        verify_source(case)?;
         valid
     } else {
         false
@@ -695,7 +750,13 @@ fn compare_native(
         }
         return Ok(());
     }
-    let binary = directory.join("candidate");
+    let binary = case
+        .source
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("candidate");
     let mut compile = candidate.command(2)?;
     command_temporary_directory(session, &mut compile);
     // Keep backend environment settings from the shared compiler command.
@@ -711,6 +772,7 @@ fn compare_native(
     let compiled = process_passed(&output);
     case.outcome = Outcome::from_process(&output);
     case.candidate_compile = Some(output);
+    verify_source(case)?;
     let candidate_ok = if compiled {
         let mut command = Command::new(binary);
         command_temporary_directory(session, &mut command);
@@ -718,6 +780,7 @@ fn compare_native(
         let valid = exact_result(&output, &case.expected_stdout);
         case.outcome = Outcome::from_process(&output);
         case.candidate_execution = Some(output);
+        verify_source(case)?;
         valid
     } else {
         false
@@ -883,7 +946,7 @@ fn bounded_read(path: &Path) -> Result<String> {
     let metadata = fs::metadata(path)
         .with_context(|| format!("The memory input is absent at {}", path.display()))?;
     ensure!(
-        metadata.is_file() && metadata.len() <= 1024 * 1024,
+        metadata.is_file() && metadata.len() <= INPUT_LIMIT,
         "Input must be a regular file of at most one MiB: {}",
         path.display()
     );
@@ -1113,6 +1176,87 @@ mod tests {
             case.candidate_execution.as_ref().unwrap().stdout,
             "true:true\n"
         );
+    }
+
+    #[test]
+    fn native_execution_cannot_change_the_validated_source() {
+        for stage in ["reference", "candidate"] {
+            let directory = tempfile::tempdir().unwrap();
+            let mut session = CommonOptions {
+                out: directory.path().join("run"),
+                toolchain: crate::PINNED_RUST.to_owned(),
+                timeout_ms: 30_000,
+                max_storage_mib: 64,
+                min_free_mib: 0,
+                check_lifecycle: false,
+            }
+            .session()
+            .unwrap();
+            fs::create_dir(session.root.join("tmp")).unwrap();
+            let source = session.root.join("case/src/main.rs");
+            fs::create_dir_all(source.parent().unwrap()).unwrap();
+            fs::write(
+                &source,
+                format!(
+                    r#"fn main() {{
+    if std::env::current_exe().unwrap().file_name().unwrap() == "{stage}" {{
+        std::fs::write(file!(), "fn main() {{ println!(\"34\"); }}\n").unwrap();
+    }}
+    println!("34");
+}}
+"#
+                ),
+            )
+            .unwrap();
+            let reference = Toolchain::resolve(&mut session, crate::PINNED_RUST).unwrap();
+            let candidate = Compiler::resolve(
+                &mut session,
+                crate::PINNED_RUST,
+                &CompilerOptions {
+                    backend: crate::validation::Backend::Rustc,
+                    gcc_backend: None,
+                    gcc_library: None,
+                    gcc_sysroot: None,
+                },
+            )
+            .unwrap();
+            let mut case = CaseReport {
+                name: stage.to_owned(),
+                origin: "builtin:test".to_owned(),
+                source_blake3: hash_file(&source).unwrap(),
+                source,
+                validity_contract:
+                    "The program changes only its retained source and prints a constant.".to_owned(),
+                expected_stdout: "34\n".to_owned(),
+                expected_stderr: String::new(),
+                invalid_control: false,
+                validity: Validity::DetectorAccepted,
+                detector_compile: None,
+                detector_execution: None,
+                reference_compile: None,
+                reference_execution: None,
+                candidate_compile: None,
+                candidate_execution: None,
+                outcome: Outcome::Unverified,
+                verdict: Verdict::Unverified,
+                compiler_defect: false,
+            };
+            let result = compare_native(&mut session, &reference, &candidate, 0, &mut case);
+            assert!(result.is_err(), "{stage}: {:?}", case.outcome);
+            assert_eq!(case.outcome, Outcome::HarnessError);
+            assert_eq!(case.validity, Validity::Unknown);
+            assert_eq!(case.verdict, Verdict::Unverified);
+            assert!(!case.compiler_defect);
+            let completed = if stage == "reference" {
+                assert!(case.candidate_compile.is_none());
+                case.reference_execution.as_ref().unwrap()
+            } else {
+                case.candidate_execution.as_ref().unwrap()
+            };
+            assert!(process_passed(completed));
+            assert_eq!(completed.stdout, "34\n");
+            assert_ne!(case.source_blake3, hash_file(&case.source).unwrap());
+        }
     }
     #[test]
     fn imports_require_validity_contracts() {

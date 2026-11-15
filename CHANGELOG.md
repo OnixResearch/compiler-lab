@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Verify frozen memory source bytes at compilation and execution boundaries. Reject changed, absent, symbolic-link, or oversized sources without compiler-defect claims, and preserve resource-stop outcomes.
+
 - Reject unexpected stderr from successful memory detector executions. Keep those cases unverified and retain their process output without native comparison.
 
 - Fix memory comparisons across optimization levels. Enable debug assertions and overflow checks for detector and native runs, and retain those flags in failure replay.

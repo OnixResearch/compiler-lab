@@ -393,6 +393,16 @@ For Miri, this rule also applies to Cargo diagnostics.
 Reports retain the process result.
 The lane does not start native comparison.
 
+The retained Rust source must match `source_blake3` before and after each compiler or program execution.
+A final check covers every case before report acceptance.
+The source must remain a regular file of at most one MiB.
+A changed, missing, or symbolic-link source reports `harness_error` and cannot establish a compiler defect.
+Reports retain all completed process observations.
+Timeout and storage stops keep their existing outcomes.
+
+These checks bind source bytes at stage boundaries.
+They do not form an OS security sandbox or an atomic execution attestation.
+
 Reports separate detector rejection, control failure, reference invalidity, and candidate defect.
 The invalid control must fail.
 Scheduled Linux and Darwin jobs need four valid fixtures and rejection of the invalid-heap control.
