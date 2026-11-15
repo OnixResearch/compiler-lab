@@ -393,6 +393,13 @@ For Miri, this rule also applies to Cargo diagnostics.
 Reports retain the process result.
 The lane does not start native comparison.
 
+A detector observation needs complete captured stdout and stderr.
+Each pipe has a one MiB byte bound.
+Truncation keeps validity unknown and reports `unverified`, even when the retained prefix names a detector error.
+The report retains the original process result and names the case and capture limit.
+No native comparison starts for an incomplete observation.
+A complete observation at the byte bound remains eligible.
+
 The retained Rust source must match `source_blake3` before and after each compiler or program execution.
 A final check covers every case before report acceptance.
 The source must remain a regular file of at most one MiB.

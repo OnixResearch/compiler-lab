@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject truncated memory detector observations. Keep validity unknown and report unverified without native comparison. Preserve raw process results and resource-stop outcomes.
+
 - Verify frozen memory source bytes at compilation and execution boundaries. Reject changed, absent, symbolic-link, or oversized sources without compiler-defect claims, and preserve resource-stop outcomes.
 
 - Reject unexpected stderr from successful memory detector executions. Keep those cases unverified and retain their process output without native comparison.

@@ -6,7 +6,7 @@ use super::{
     CommonOptions, Compiler, CompilerOptions, Outcome, Session, Toolchain, hash_file,
     process_passed, safe_relative,
 };
-use crate::process::{ProcessOutput, ProcessStatus};
+use crate::process::{OUTPUT_LIMIT, ProcessOutput, ProcessStatus};
 use crate::rust_backend::UnavailableTool;
 use anyhow::{Context, Result, ensure};
 use clap::{Args, ValueEnum};
@@ -234,6 +234,21 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     report.detector = Some(detector.clone());
     for (index, case) in report.cases.iter_mut().enumerate() {
         screen_case(session, &detector, index, case)?;
+        if !matches!(case.outcome, Outcome::Timeout | Outcome::StorageLimit)
+            && case
+                .detector_execution
+                .as_ref()
+                .is_some_and(|output| !detector_output_complete(output))
+        {
+            case.outcome = Outcome::Unverified;
+            case.verdict = Verdict::Unverified;
+            report.outcome = Outcome::Unverified;
+            report.detail = Some(format!(
+                "The memory detector output for {} exceeds the capture limit.",
+                case.name
+            ));
+            return Ok(());
+        }
     }
     let control_passed = report
         .cases
@@ -656,12 +671,19 @@ fn screen_case(
     }
     Ok(())
 }
+fn detector_output_complete(output: &ProcessOutput) -> bool {
+    output.stdout.len() <= OUTPUT_LIMIT && output.stderr.len() <= OUTPUT_LIMIT
+}
+
 fn detector_validity(
     mode: DetectorMode,
     output: &ProcessOutput,
     expected: &str,
     invalid: bool,
 ) -> Validity {
+    if !detector_output_complete(output) {
+        return Validity::Unknown;
+    }
     if process_passed(output) && output.stderr.is_empty() && (invalid || output.stdout == expected)
     {
         return Validity::DetectorAccepted;
@@ -1076,6 +1098,69 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn truncated_detector_observations_cannot_establish_validity() {
+        let padding = "x".repeat(crate::process::OUTPUT_LIMIT + 1);
+        for (mode, diagnostic) in [
+            (DetectorMode::Miri, "error: Undefined Behavior"),
+            (
+                DetectorMode::Address,
+                "ERROR: AddressSanitizer: heap-buffer-overflow",
+            ),
+        ] {
+            let mut observation = output(ProcessStatus::Failure, diagnostic);
+            observation.stdout.clone_from(&padding);
+            assert_eq!(
+                detector_validity(mode, &observation, "", true),
+                Validity::Unknown,
+                "{mode:?}: stdout"
+            );
+            observation.stdout.clear();
+            observation.stderr.push_str(&padding);
+            assert_eq!(
+                detector_validity(mode, &observation, "", true),
+                Validity::Unknown,
+                "{mode:?}: stderr"
+            );
+            observation.status = ProcessStatus::Success;
+            observation.exit_code = Some(0);
+            observation.stderr.clear();
+            observation.stdout.clone_from(&padding);
+            assert_eq!(
+                detector_validity(mode, &observation, "", true),
+                Validity::Unknown,
+                "{mode:?}: successful process"
+            );
+        }
+    }
+
+    #[test]
+    fn complete_detector_output_at_the_capture_limit_keeps_its_verdict() {
+        for (mode, diagnostic) in [
+            (DetectorMode::Miri, "error: Undefined Behavior"),
+            (
+                DetectorMode::Address,
+                "ERROR: AddressSanitizer: heap-buffer-overflow",
+            ),
+        ] {
+            let mut observation = output(ProcessStatus::Failure, diagnostic);
+            observation.stdout = "x".repeat(OUTPUT_LIMIT);
+            assert_eq!(
+                detector_validity(mode, &observation, "", true),
+                Validity::DetectorRejected
+            );
+            observation.stdout.clear();
+            observation
+                .stderr
+                .extend(std::iter::repeat_n('x', OUTPUT_LIMIT - diagnostic.len()));
+            assert_eq!(
+                detector_validity(mode, &observation, "", true),
+                Validity::DetectorRejected
+            );
+        }
+    }
+
     #[test]
     fn reference_failure_has_precedence() {
         assert_eq!(
