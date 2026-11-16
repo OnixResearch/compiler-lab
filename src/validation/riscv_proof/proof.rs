@@ -743,6 +743,9 @@ mod tests {
     #[test]
     fn an_open_obligation_is_not_a_kernel_refutation() {
         let process = crate::process::ProcessOutput {
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
             status: crate::process::ProcessStatus::Failure,
             exit_code: Some(1),
             stdout: "error: unsolved goals".to_owned(),

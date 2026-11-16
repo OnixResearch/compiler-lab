@@ -106,7 +106,7 @@ struct Predicate {
     kind: FailureKind,
     diagnostic: String,
     expected_exit: Option<i32>,
-    source_failure: Option<Value>,
+    source_failure: Option<super::source_fuzz::Failure>,
     origin: Value,
     #[serde(default)]
     exact: Option<ExactContext>,
@@ -379,12 +379,7 @@ fn evaluate(
     let (reproduced, baseline) = match predicate.kind {
         FailureKind::Ice => {
             let reproduced = if let Some(expected) = &predicate.source_failure {
-                super::source_fuzz::failure_from_process(&build).is_some_and(|failure| {
-                    serde_json::to_value(failure).ok().is_some_and(|actual| {
-                        actual["kind"] == expected["kind"]
-                            && actual["fingerprint"] == expected["fingerprint"]
-                    })
-                })
+                super::source_fuzz::exact_failure_matches(expected, &build)
             } else {
                 preserves_ice(&build, &predicate.diagnostic, predicate.expected_exit)
             };
@@ -421,7 +416,7 @@ fn evaluate(
     };
     let note =
         if reproduced && predicate.kind == FailureKind::Assertion && process.exit_code.is_none() {
-            "The assertion reproduces. The process schema does not identify the exact signal"
+            "The assertion reproduces. This predicate does not bind the exact signal"
         } else if reproduced {
             "The selected failure reproduces"
         } else if baseline {
@@ -705,7 +700,14 @@ fn source_predicate(session: &Session, options: &Options) -> Result<Predicate> {
 
 fn trial_predicate(session: &Session, bundle: &Path) -> Result<Predicate> {
     let trial = read_json(&bundle.join("trial.json"))?;
-    ensure!(trial["schema"] == 1, "Unsupported source trial schema");
+    let schema = trial["schema"]
+        .as_u64()
+        .and_then(|schema| u32::try_from(schema).ok())
+        .context("The source trial schema is absent or invalid")?;
+    ensure!(
+        super::source_fuzz::trial_compatibility(schema)?.is_none(),
+        "Schema-1 source trials do not support exact termination replay"
+    );
     ensure!(
         !trial["failure"].is_null(),
         "The source trial has no selected failure"
@@ -727,17 +729,20 @@ fn trial_predicate(session: &Session, bundle: &Path) -> Result<Predicate> {
         "The trial source identity differs"
     );
     let output: ProcessOutput = serde_json::from_value(trial["process"].clone())?;
-    let saved_failure = super::source_fuzz::failure_from_process(&output)
-        .context("The trial has no compiler failure")?;
-    let saved_failure = serde_json::to_value(saved_failure)?;
+    let saved_failure: super::source_fuzz::Failure =
+        serde_json::from_value(trial["failure"].clone())?;
+    super::source_fuzz::validate_saved_failure(
+        schema,
+        &output,
+        serde_json::from_value(trial["outcome"].clone())?,
+        trial["compilation"]
+            .as_str()
+            .context("The source trial compilation result is absent")?,
+        Some(&saved_failure),
+    )?;
     ensure!(
-        saved_failure["kind"] == trial["failure"]["kind"]
-            && saved_failure["fingerprint"] == trial["failure"]["fingerprint"],
-        "The trial failure identity differs from its process evidence"
-    );
-    ensure!(
-        trial["failure"]["kind"] == "ice",
-        "A signal without its signal number cannot identify the selected crash"
+        saved_failure.kind == "ice",
+        "Source-trial regression export needs a named ICE failure"
     );
     let args: Vec<String> = serde_json::from_value(trial["flags"].clone())?;
     ensure!(
@@ -800,7 +805,7 @@ fn trial_predicate(session: &Session, bundle: &Path) -> Result<Predicate> {
         kind: FailureKind::Ice,
         diagnostic: panic_identity(&output.stderr),
         expected_exit: output.exit_code,
-        source_failure: Some(trial["failure"].clone()),
+        source_failure: Some(saved_failure),
         exact: Some(exact),
         origin: trial,
     })
@@ -991,7 +996,7 @@ fn bug_report(session: &Session, predicate: Option<&Predicate>, reproduced: bool
             FailureKind::Ice => "Compiletest: place the source in tests/crashes before the fix.\nUse the real issue number in the filename and the //@ known-bug directive.\nPreserve exact compile flags and original ICE evidence.\nUse tests/ui after the fix when rejection is correct.\nUse a run-pass test only when the source must compile and execute.\nDo not encode an ICE as an expected syntax error.\n",
         });
         if predicate.kind == FailureKind::Assertion && predicate.expected_exit.is_none() {
-            text.push_str("The assertion diagnostic identifies the abort failure.\nThe process schema does not identify the exact signal.\n");
+            text.push_str("The assertion diagnostic identifies the abort failure.\nThis predicate does not bind the exact signal.\n");
         }
         if control {
             text.push_str("Do not submit this deliberate control as a crash regression.\n");
@@ -1092,17 +1097,26 @@ pub fn run(options: Options) -> Result<bool> {
                 }
             }
         } else if bundle.join("trial.json").is_file() {
-            match trial_predicate(&session, &bundle) {
-                Ok(predicate) => {
-                    if let Some(saved_toolchain) = predicate.origin["compiler"]["name"].as_str() {
-                        toolchain = saved_toolchain.to_owned();
+            let trial = read_json(&bundle.join("trial.json"))?;
+            if trial["schema"] == 1 {
+                supported_standalone = false;
+                original = json!({"outcome": Outcome::Unsupported, "reproduced": false,
+                    "note": "Schema-1 source trials do not support exact termination replay"});
+                None
+            } else {
+                match trial_predicate(&session, &bundle) {
+                    Ok(predicate) => {
+                        if let Some(saved_toolchain) = predicate.origin["compiler"]["name"].as_str()
+                        {
+                            toolchain = saved_toolchain.to_owned();
+                        }
+                        Some(predicate)
                     }
-                    Some(predicate)
-                }
-                Err(error) => {
-                    original = json!({"outcome": Outcome::from_error(&error), "reproduced": false,
-                        "error": format!("{error:#}")});
-                    None
+                    Err(error) => {
+                        original = json!({"outcome": Outcome::from_error(&error), "reproduced": false,
+                            "error": format!("{error:#}")});
+                        None
+                    }
                 }
             }
         } else {
@@ -1291,6 +1305,13 @@ mod tests {
             } else {
                 101
             }),
+            termination: crate::process::ProcessTermination::exit(
+                if status == ProcessStatus::Success {
+                    0
+                } else {
+                    101
+                },
+            ),
             status,
             stdout: String::new(),
             stderr: stderr.into(),
@@ -1486,5 +1507,98 @@ mod tests {
             false,
             &Value::Null
         ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn source_trial_consumer_checks_signal_bound_ice_evidence() {
+        let diagnostic = "error: internal compiler error: selected defect\nquery stack during panic:\n#0 [type_of] selected\nend of query stack\n";
+        let observe = |signal: &str| {
+            let mut command = Command::new("/bin/sh");
+            command.args([
+                "-c",
+                "ulimit -c 0 || exit 125\nprintf '%s' \"$1\" >&2\nkill -\"$2\" $$",
+                "regression-child",
+                diagnostic,
+                signal,
+            ]);
+            crate::process::run_command(&mut command, std::time::Duration::from_secs(5)).unwrap()
+        };
+        let abort = observe("ABRT");
+        let segfault = observe("SEGV");
+        let selected = super::super::source_fuzz::failure_from_process(&abort).unwrap();
+        assert_eq!(selected.kind, "ice");
+        let source = "fn main() {}";
+        let compiler = Toolchain {
+            name: "controlled-child".into(),
+            rustc: PathBuf::from("/unused-compiler"),
+            cargo: PathBuf::from("/unused-cargo"),
+            sysroot: PathBuf::from("/unused-sysroot"),
+            host: std::env::consts::ARCH.into(),
+            version: "controlled-child".into(),
+            rustc_blake3: "controlled-compiler".into(),
+            cargo_blake3: "controlled-cargo".into(),
+        };
+        let original = json!({
+            "schema": 2,
+            "source": "source.rs",
+            "source_blake3": blake3::hash(source.as_bytes()).to_hex().to_string(),
+            "process": abort,
+            "compilation": "ice",
+            "outcome": "fail",
+            "failure": selected,
+            "flags": ["-Copt-level=0", "--out-dir", "output", "source.rs"],
+            "input": {"dependencies": []},
+            "compiler": compiler,
+            "backend_files": {},
+            "environment": {},
+        });
+        for case in ["exact", "substituted_signal", "changed_evidence", "legacy"] {
+            let directory = tempfile::tempdir().unwrap();
+            let session = CommonOptions {
+                out: directory.path().join("result"),
+                toolchain: "unused".into(),
+                timeout_ms: 1000,
+                max_storage_mib: 8,
+                min_free_mib: 0,
+                check_lifecycle: false,
+            }
+            .session()
+            .unwrap();
+            let bundle = session.root.join("original");
+            fs::create_dir(&bundle).unwrap();
+            fs::write(bundle.join("source.rs"), source).unwrap();
+            let mut trial = original.clone();
+            match case {
+                "substituted_signal" => trial["process"] = json!(segfault),
+                "changed_evidence" => trial["failure"]["evidence"] = json!(["another defect"]),
+                "legacy" => {
+                    trial["schema"] = json!(1);
+                    trial["process"]
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("termination");
+                    trial["failure"]
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("termination");
+                }
+                _ => {}
+            }
+            super::super::write_json(&bundle.join("trial.json"), &trial).unwrap();
+            let result = trial_predicate(&session, &bundle);
+            if case == "exact" {
+                let predicate = result.unwrap();
+                let expected = predicate.source_failure.as_ref().unwrap();
+                assert!(super::super::source_fuzz::exact_failure_matches(
+                    expected, &abort
+                ));
+                assert!(!super::super::source_fuzz::exact_failure_matches(
+                    expected, &segfault
+                ));
+            } else {
+                assert!(result.is_err(), "{case}");
+            }
+        }
     }
 }

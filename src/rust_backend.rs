@@ -684,6 +684,9 @@ impl RustRunner {
                     return Err(error);
                 }
                 Err(error) => ProcessOutput {
+                    termination: crate::process::ProcessTermination::unknown(
+                        crate::process::UnknownTermination::NotStarted,
+                    ),
                     status: ProcessStatus::Failure,
                     exit_code: None,
                     stdout: String::new(),
@@ -1166,6 +1169,9 @@ mod tests {
 
     fn build(stderr: &str) -> ProcessOutput {
         ProcessOutput {
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
             status: ProcessStatus::Success,
             exit_code: Some(0),
             stdout: String::new(),

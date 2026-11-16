@@ -649,7 +649,10 @@ fn execute_harness(
             failed_checks: vec![],
             detail: match process.exit_code {
                 Some(code) => format!("The verifier exited with {code}: {}", process.stderr.trim()),
-                None => format!("The verifier ended by a signal: {}", process.stderr.trim()),
+                None => format!(
+                    "The verifier ended without an exit code: {}",
+                    process.stderr.trim()
+                ),
             },
         },
         _ => {

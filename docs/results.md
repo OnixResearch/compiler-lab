@@ -130,6 +130,27 @@ Inspect process status, exit code, stdout, stderr, elapsed time, and compiler re
 An ordinary Cargo success does not establish daemon execution.
 A matching reference must also satisfy its integer-model check.
 
+### Process observations
+
+Shared process records retain `status`, `exit_code`, `stdout`, `stderr`, and `elapsed_ms`.
+The `termination` record uses schema `1` and a tagged `state`.
+
+| `state.kind` | Evidence |
+| --- | --- |
+| `exit` | The ordinary exit `code`. |
+| `unix_signal` | The `signal` number, host `os` and `arch`, and OS `core_dumped` flag. |
+| `unknown` | A `reason` of `not_started`, `unavailable`, or `legacy`. |
+
+The controller selects `status` independently of the observed child termination.
+Thus a controller timeout or storage stop retains its resource outcome, even when cleanup sends a signal.
+The core-dump flag does not establish that a core artifact exists.
+The harness does not collect or upload core files.
+
+Historical records without `termination` decode as `unknown` with reason `legacy`.
+They cannot establish exact signal replay.
+Malformed versions, signal numbers, platform identifiers, and contradictory exit records fail decoding.
+
+
 ## Integer precision
 
 Seeds, input words, expected results, and observed values use unsigned 64-bit integers.

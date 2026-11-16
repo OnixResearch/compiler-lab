@@ -1267,6 +1267,9 @@ mod tests {
 
     fn process(status: ProcessStatus, code: Option<i32>, stderr: &str) -> ProcessOutput {
         ProcessOutput {
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
             status,
             exit_code: code,
             stdout: String::new(),

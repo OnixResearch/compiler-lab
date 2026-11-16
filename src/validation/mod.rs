@@ -875,6 +875,9 @@ fn tool_output_detail(output: &ProcessOutput) -> String {
 #[test]
 fn a_refused_tool_keeps_a_message() {
     let output = |stdout: &str, stderr: &str| ProcessOutput {
+        termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
         status: ProcessStatus::Failure,
         exit_code: Some(1),
         stdout: stdout.to_owned(),

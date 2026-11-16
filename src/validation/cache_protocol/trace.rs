@@ -704,6 +704,9 @@ mod tests {
             fs::create_dir(&archive).unwrap();
             fs::write(archive.join("command.json"), "{}").unwrap();
             let output = ProcessOutput {
+                termination: crate::process::ProcessTermination::unknown(
+                    crate::process::UnknownTermination::Unavailable,
+                ),
                 status: if success {
                     ProcessStatus::Success
                 } else {

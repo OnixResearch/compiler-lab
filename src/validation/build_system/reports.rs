@@ -41,6 +41,9 @@ fn command_failure_detail(label: &str, output: &crate::process::ProcessOutput) -
 #[test]
 fn a_command_failure_names_its_exit_state() {
     let output = |exit_code: Option<i32>, stderr: &str| crate::process::ProcessOutput {
+        termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
         status: crate::process::ProcessStatus::Failure,
         exit_code,
         stdout: String::new(),
@@ -363,6 +366,9 @@ exit 7"#,
             ),
         ] {
             let process = crate::process::ProcessOutput {
+                termination: crate::process::ProcessTermination::unknown(
+                    crate::process::UnknownTermination::Unavailable,
+                ),
                 status,
                 exit_code: None,
                 stdout: String::new(),
@@ -393,6 +399,9 @@ exit 7"#,
     #[test]
     fn stale_products_fail_the_expected_output_check() {
         let mut output = crate::process::ProcessOutput {
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
             status: crate::process::ProcessStatus::Success,
             exit_code: Some(0),
             stdout: "42\n".into(),

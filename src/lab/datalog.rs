@@ -181,6 +181,9 @@ pub(super) fn run(
             Outcome::Unavailable,
             "The Souffle engine did not start.",
             Some(ProcessOutput {
+                termination: compiler_lab::process::ProcessTermination::unknown(
+                    compiler_lab::process::UnknownTermination::NotStarted,
+                ),
                 status: ProcessStatus::Failure,
                 exit_code: None,
                 stdout: String::new(),

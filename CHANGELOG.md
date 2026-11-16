@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Preserve Unix signals, platform identity, and the OS core-dump flag in process records. Bind schema-2 source replay to exact termination and diagnostics.
+  Keep resource stops distinct and legacy trials unsupported for exact replay. Core-dump policy does not change failure equivalence.
+
 - Check the normal memory detector rejection exit. Reject signals and unexpected codes without compiler-defect claims. Record exit code 1 and set it explicitly for ASan.
 
 - Reject truncated memory detector observations. Keep validity unknown and report unverified without native comparison. Preserve raw process results and resource-stop outcomes.

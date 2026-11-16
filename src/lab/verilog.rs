@@ -177,6 +177,9 @@ mod tests {
             values: None,
             note: String::new(),
             process: Some(ProcessOutput {
+                termination: compiler_lab::process::ProcessTermination::unknown(
+                    compiler_lab::process::UnknownTermination::Unavailable,
+                ),
                 status: ProcessStatus::Success,
                 exit_code: Some(0),
                 stdout: stdout.to_owned(),
@@ -278,16 +281,29 @@ mod tests {
         let tools = root.join("tools");
         let config = fake_tools(&tools, &words, true);
         let outcomes = |attempt| {
-            run(&case, &config, &root.join(format!("work-{attempt}")), &expected)
-                .unwrap()
-                .into_iter()
-                .map(|observation| (observation.backend, observation.outcome, observation.phase))
-                .collect::<Vec<_>>()
+            run(
+                &case,
+                &config,
+                &root.join(format!("work-{attempt}")),
+                &expected,
+            )
+            .unwrap()
+            .into_iter()
+            .map(|observation| (observation.backend, observation.outcome, observation.phase))
+            .collect::<Vec<_>>()
         };
         for attempt in 0..2 {
             let observed = outcomes(attempt);
             assert_eq!(observed[0].1, Outcome::Pass, "Icarus: {observed:?}");
-            assert_eq!(observed[1], ("verilog-verilator-O0".to_owned(), Outcome::Pass, "execute".to_owned()), "{observed:?}");
+            assert_eq!(
+                observed[1],
+                (
+                    "verilog-verilator-O0".to_owned(),
+                    Outcome::Pass,
+                    "execute".to_owned()
+                ),
+                "{observed:?}"
+            );
             assert_eq!(
                 observed[2],
                 (

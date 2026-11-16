@@ -15,7 +15,7 @@ use std::{fs, path::Path, process::Command, time::Duration};
 
 const GUARANTEE: &str = "A complete search reaches a local minimum for the listed transformations. Each accepted change restarts the search. No global minimum is claimed. An evaluation limit can stop the search before a local minimum.";
 const TRANSFORMATIONS: &str = "Contiguous input and step chunks at full, repeated half, and single sizes. Inputs retain one row. Constants decrease to zero, one, half, or one cleared bit. Branches become either scalar arm or a simpler condition. Switches lose arms or become scalar actions. Switch labels and immediates decrease without duplicate labels. Loops become scalar steps or use a smaller limit.";
-const UNSUPPORTED: &str = "Reference failures, oracle disagreements, timeouts, invalid output, unavailable tools, unverified compilers, harness errors, and compiler failures without a verified panic diagnostic are not reduction targets. Signal exits lack a signal number in the process schema and are not reduction targets.";
+const UNSUPPORTED: &str = "Reference failures, oracle disagreements, timeouts, invalid output, unavailable tools, unverified compilers, and harness errors are not reduction targets. Compiler failures need a verified panic diagnostic. This reducer does not admit signal exits.";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct FailureIdentity {
@@ -1341,6 +1341,9 @@ mod tests {
             values: Some(values.clone()),
             note: String::new(),
             process: Some(ProcessOutput {
+                termination: compiler_lab::process::ProcessTermination::unknown(
+                    compiler_lab::process::UnknownTermination::Unavailable,
+                ),
                 status: ProcessStatus::Success,
                 exit_code: Some(0),
                 stdout: serde_json::to_string(&values).unwrap(),
@@ -1702,6 +1705,9 @@ mod tests {
             item.phase = "execute".to_owned();
             item.rust_run = Some(RustRun {
                 build: ProcessOutput {
+                    termination: compiler_lab::process::ProcessTermination::unknown(
+                        compiler_lab::process::UnknownTermination::Unavailable,
+                    ),
                     status: ProcessStatus::Success,
                     exit_code: Some(0),
                     stdout: String::new(),
@@ -1883,6 +1889,9 @@ mod tests {
         let mut observation = observation(backend, values, outcome);
         observation.phase = "execute".to_owned();
         observation.compile_process = Some(ProcessOutput {
+            termination: compiler_lab::process::ProcessTermination::unknown(
+                compiler_lab::process::UnknownTermination::Unavailable,
+            ),
             status: ProcessStatus::Success,
             exit_code: Some(0),
             stdout: String::new(),

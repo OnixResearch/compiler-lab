@@ -236,6 +236,9 @@ mod tests {
     use super::*;
     fn output(text: &str) -> ProcessOutput {
         ProcessOutput {
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
             status: ProcessStatus::Success,
             exit_code: Some(0),
             stdout: text.to_owned(),

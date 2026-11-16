@@ -869,6 +869,9 @@ fn harness_outcome(process: &ProcessOutput, summaries: &[HarnessSummary]) -> Out
 #[test]
 fn a_dirty_checkout_names_its_first_change() {
     let dirty = ProcessOutput {
+        termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
         status: super::ProcessStatus::Success,
         exit_code: Some(0),
         stdout: "?? untracked.txt\n M src/lib.rs\n".into(),
@@ -880,6 +883,9 @@ fn a_dirty_checkout_names_its_first_change() {
         "The pinned Rust checkout must be clean: ?? untracked.txt"
     );
     let quiet = ProcessOutput {
+        termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
         status: super::ProcessStatus::Success,
         exit_code: Some(0),
         stdout: String::new(),
@@ -905,6 +911,9 @@ fn a_mismatch_names_both_revisions() {
 #[test]
 fn a_failed_identity_command_names_its_error_line() {
     let failed = ProcessOutput {
+        termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
         status: super::ProcessStatus::Failure,
         exit_code: Some(128),
         stdout: String::new(),
@@ -916,6 +925,9 @@ fn a_failed_identity_command_names_its_error_line() {
         "The checkout identity command failed: fatal: not a git repository (or any of the parent directories): .git"
     );
     let quiet = ProcessOutput {
+        termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
         status: super::ProcessStatus::Failure,
         exit_code: Some(1),
         stdout: String::new(),
@@ -1515,6 +1527,9 @@ mod tests {
 
     fn process(stdout: &str) -> ProcessOutput {
         ProcessOutput {
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
             status: ProcessStatus::Success,
             exit_code: Some(0),
             stdout: stdout.into(),

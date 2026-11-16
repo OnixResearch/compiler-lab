@@ -1064,6 +1064,9 @@ mod tests {
     use super::*;
     fn output(status: ProcessStatus, stderr: &str) -> ProcessOutput {
         ProcessOutput {
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
             status,
             exit_code: Some(1),
             stdout: String::new(),

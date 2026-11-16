@@ -345,6 +345,8 @@ Each failure has an explicit contract, such as an ICE marker or assertion.
 
 A campaign writes each trial under `trials/<six-digit index>`.
 A passing trial holds no selected failure.
+Campaign reports, replay reports, and trial records use schema `2`.
+Corpus manifests retain schema `1`.
 
 A campaign also names an absent source corpus manifest in its error.
 A directory manifest is invalid, and the error says it is not a file at that path.
@@ -355,6 +357,19 @@ Replay rejects symbolic links and names the link and its remedy.
 Place common options, including `--out`, before `campaign` or `replay`.
 Replay rejects changed source, failure kinds, or markers.
 It needs the same compiler, arguments, environment, and dependency content.
+
+The failure identity binds its kind, observed termination, and conservatively normalized diagnostics.
+A Unix signal identity includes its number, host operating system, and architecture.
+Exact replay needs the current operating system and architecture.
+Distinct signals cannot satisfy one failure contract, even with identical or empty diagnostics.
+The process retains `core_dumped`, but failure equivalence excludes this host-policy flag.
+That flag does not establish that a core artifact exists.
+
+Schema-1 trials remain readable, but replay and regression export report `unsupported` before compilation.
+Missing or unknown termination cannot establish an exact failure.
+Malformed termination records and inconsistent saved failure evidence refuse replay.
+Controller timeouts and storage stops retain their resource outcomes and do not become compiler failures.
+Reduction still needs a named ICE and preserves its exact termination and diagnostic identity.
 Compile limits do not create an OS sandbox.
 
 ### Memory validity

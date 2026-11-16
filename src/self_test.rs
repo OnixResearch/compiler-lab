@@ -820,6 +820,9 @@ mod tests {
             PathBuf::new(),
             RustRun {
                 build: ProcessOutput {
+                    termination: compiler_lab::process::ProcessTermination::unknown(
+                        compiler_lab::process::UnknownTermination::Unavailable,
+                    ),
                     status: ProcessStatus::Success,
                     exit_code: Some(0),
                     stdout: String::new(),
@@ -827,6 +830,9 @@ mod tests {
                     elapsed_ms: 0,
                 },
                 execution: Some(ProcessOutput {
+                    termination: compiler_lab::process::ProcessTermination::unknown(
+                        compiler_lab::process::UnknownTermination::Unavailable,
+                    ),
                     exit_code: Some(if status == ProcessStatus::Success {
                         0
                     } else {
@@ -1115,6 +1121,9 @@ mod tests {
                 .replace("drop:middle\n", "");
             for status in [ProcessStatus::Success, ProcessStatus::Failure] {
                 let build = ProcessOutput {
+                    termination: compiler_lab::process::ProcessTermination::unknown(
+                        compiler_lab::process::UnknownTermination::Unavailable,
+                    ),
                     status: ProcessStatus::Success,
                     exit_code: Some(0),
                     stdout: String::new(),
@@ -1122,6 +1131,9 @@ mod tests {
                     elapsed_ms: 0,
                 };
                 let execution = ProcessOutput {
+                    termination: compiler_lab::process::ProcessTermination::unknown(
+                        compiler_lab::process::UnknownTermination::Unavailable,
+                    ),
                     exit_code: Some(if status == ProcessStatus::Success {
                         0
                     } else {
@@ -1172,6 +1184,9 @@ mod tests {
             opt_level: 0,
         };
         let output = ProcessOutput {
+            termination: compiler_lab::process::ProcessTermination::unknown(
+                compiler_lab::process::UnknownTermination::Unavailable,
+            ),
             status: ProcessStatus::Success,
             exit_code: Some(0),
             stdout: serde_json::to_string(&probe(7)).unwrap(),

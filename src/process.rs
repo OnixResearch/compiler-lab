@@ -1,6 +1,7 @@
 use crate::storage::{StorageBudget, StorageLimitError};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::fs::File;
 use std::path::Path;
 use std::process::Command;
@@ -31,13 +32,178 @@ impl ProcessStatus {
     }
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct ProcessTermination {
+    schema: u32,
+    state: TerminationState,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum TerminationState {
+    Exit {
+        code: i32,
+    },
+    UnixSignal {
+        signal: i32,
+        os: Cow<'static, str>,
+        arch: Cow<'static, str>,
+        core_dumped: bool,
+    },
+    Unknown {
+        reason: UnknownTermination,
+    },
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum UnknownTermination {
+    NotStarted,
+    Unavailable,
+    Legacy,
+}
+
+impl ProcessTermination {
+    pub fn exit(code: i32) -> Self {
+        Self {
+            schema: 1,
+            state: TerminationState::Exit { code },
+        }
+    }
+
+    pub fn unknown(reason: UnknownTermination) -> Self {
+        Self {
+            schema: 1,
+            state: TerminationState::Unknown { reason },
+        }
+    }
+
+    pub fn state(&self) -> &TerminationState {
+        &self.state
+    }
+
+    #[cfg(unix)]
+    fn observed(status: std::process::ExitStatus) -> Self {
+        use std::os::unix::process::ExitStatusExt;
+        if let Some(code) = status.code() {
+            Self::exit(code)
+        } else if let Some(signal) = status.signal() {
+            Self {
+                schema: 1,
+                state: TerminationState::UnixSignal {
+                    signal,
+                    os: Cow::Borrowed(std::env::consts::OS),
+                    arch: Cow::Borrowed(std::env::consts::ARCH),
+                    core_dumped: status.core_dumped(),
+                },
+            }
+        } else {
+            Self::unknown(UnknownTermination::Unavailable)
+        }
+    }
+}
+
+impl Default for ProcessTermination {
+    fn default() -> Self {
+        Self::unknown(UnknownTermination::Legacy)
+    }
+}
+
+impl<'de> Deserialize<'de> for ProcessTermination {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Record {
+            schema: u32,
+            state: TerminationState,
+        }
+        let record = Record::deserialize(deserializer)?;
+        if record.schema != 1 {
+            return Err(serde::de::Error::custom(
+                "Unsupported process termination schema",
+            ));
+        }
+        if let TerminationState::UnixSignal {
+            signal, os, arch, ..
+        } = &record.state
+        {
+            if !(1..=127).contains(signal) {
+                return Err(serde::de::Error::custom(
+                    "A Unix terminating signal must be between 1 and 127",
+                ));
+            }
+            let valid_cohort = |value: &str| {
+                !value.is_empty()
+                    && value.bytes().all(|byte| {
+                        byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_'
+                    })
+            };
+            if !valid_cohort(os) || !valid_cohort(arch) {
+                return Err(serde::de::Error::custom(
+                    "A Unix signal needs an operating system and architecture cohort",
+                ));
+            }
+        }
+        Ok(Self {
+            schema: record.schema,
+            state: record.state,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct ProcessOutput {
     pub status: ProcessStatus,
     pub exit_code: Option<i32>,
+    pub termination: ProcessTermination,
     pub stdout: String,
     pub stderr: String,
     pub elapsed_ms: u64,
+}
+
+impl<'de> Deserialize<'de> for ProcessOutput {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Record {
+            status: ProcessStatus,
+            exit_code: Option<i32>,
+            #[serde(default)]
+            termination: ProcessTermination,
+            stdout: String,
+            stderr: String,
+            elapsed_ms: u64,
+        }
+        let record = Record::deserialize(deserializer)?;
+        match record.termination.state() {
+            TerminationState::Exit { code } => {
+                if record.exit_code != Some(*code)
+                    || (record.status == ProcessStatus::Success && *code != 0)
+                    || (record.status == ProcessStatus::Failure && *code == 0)
+                {
+                    return Err(serde::de::Error::custom(
+                        "The observed exit differs from its process result",
+                    ));
+                }
+            }
+            TerminationState::UnixSignal { .. } => {
+                if record.exit_code.is_some() || record.status == ProcessStatus::Success {
+                    return Err(serde::de::Error::custom(
+                        "A Unix signal cannot have an exit code or success status",
+                    ));
+                }
+            }
+            TerminationState::Unknown { .. } => {}
+        }
+        Ok(Self {
+            status: record.status,
+            exit_code: record.exit_code,
+            termination: record.termination,
+            stdout: record.stdout,
+            stderr: record.stderr,
+            elapsed_ms: record.elapsed_ms,
+        })
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -346,6 +512,7 @@ mod unix {
             return Ok(ProcessOutput {
                 status: ProcessStatus::StorageLimit,
                 exit_code: None,
+                termination: ProcessTermination::unknown(UnknownTermination::NotStarted),
                 stdout: String::new(),
                 stderr: format!("[compiler-lab: {cause}]\n"),
                 elapsed_ms: start.elapsed().as_millis().min(u64::MAX as u128) as u64,
@@ -499,6 +666,7 @@ mod unix {
                 ProcessStatus::Failure
             },
             exit_code: exit.code(),
+            termination: ProcessTermination::observed(exit),
             stdout: stdout.map_or_else(String::new, Capture::finish),
             stderr,
             elapsed_ms: start.elapsed().as_millis().min(u64::MAX as u128) as u64,
@@ -514,10 +682,149 @@ mod unix {
     }
 }
 
+#[cfg(test)]
+mod termination_tests {
+    use super::*;
+
+    fn signal_record() -> serde_json::Value {
+        serde_json::json!({
+            "status": "failure",
+            "exit_code": null,
+            "termination": {
+                "schema": 1,
+                "state": {
+                    "kind": "unix_signal",
+                    "signal": 11,
+                    "os": "macos",
+                    "arch": "aarch64",
+                    "core_dumped": false
+                }
+            },
+            "stdout": "",
+            "stderr": "",
+            "elapsed_ms": 1
+        })
+    }
+
+    #[test]
+    fn historical_process_records_keep_absent_termination_explicit() {
+        let mut legacy = signal_record();
+        legacy.as_object_mut().unwrap().remove("termination");
+        let process: ProcessOutput = serde_json::from_value(legacy).unwrap();
+        assert_eq!(
+            process.termination,
+            ProcessTermination::unknown(UnknownTermination::Legacy)
+        );
+        assert_eq!(process.exit_code, None);
+    }
+
+    #[test]
+    fn crossed_termination_records_and_versions_cannot_decode() {
+        let mut wrong_schema = signal_record();
+        wrong_schema["termination"]["schema"] = 2.into();
+        let mut signal_with_code = signal_record();
+        signal_with_code["exit_code"] = 11.into();
+        let mut successful_signal = signal_record();
+        successful_signal["status"] = "success".into();
+        let mut crossed_exit = signal_record();
+        crossed_exit["exit_code"] = 23.into();
+        crossed_exit["termination"]["state"] = serde_json::json!({"kind": "exit", "code": 24});
+        let mut failed_zero = signal_record();
+        failed_zero["exit_code"] = 0.into();
+        failed_zero["termination"]["state"] = serde_json::json!({"kind": "exit", "code": 0});
+        let mut null_termination = signal_record();
+        null_termination["termination"] = serde_json::Value::Null;
+        let mut unknown_with_signal = signal_record();
+        unknown_with_signal["termination"]["state"] =
+            serde_json::json!({"kind": "unknown", "reason": "unavailable", "signal": 11});
+        for record in [
+            wrong_schema,
+            signal_with_code,
+            successful_signal,
+            crossed_exit,
+            failed_zero,
+            null_termination,
+            unknown_with_signal,
+        ] {
+            assert!(
+                serde_json::from_value::<ProcessOutput>(record.clone()).is_err(),
+                "{record}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_signal_needs_its_number_cohort_and_observed_core_flag() {
+        for field in ["signal", "os", "arch", "core_dumped"] {
+            let mut record = signal_record();
+            record["termination"]["state"]
+                .as_object_mut()
+                .unwrap()
+                .remove(field);
+            assert!(
+                serde_json::from_value::<ProcessOutput>(record).is_err(),
+                "{field}"
+            );
+        }
+        for (field, invalid) in [
+            ("signal", serde_json::json!(0)),
+            ("signal", serde_json::json!(128)),
+            ("os", serde_json::json!("")),
+            ("arch", serde_json::json!("not an architecture")),
+            ("core_dumped", serde_json::Value::Null),
+        ] {
+            let mut record = signal_record();
+            record["termination"]["state"][field] = invalid;
+            assert!(
+                serde_json::from_value::<ProcessOutput>(record).is_err(),
+                "{field}"
+            );
+        }
+    }
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::storage::StorageLimits;
+
+    #[test]
+    fn distinct_unix_signals_preserve_real_child_termination() {
+        for diagnostic in ["", "same diagnostic\n"] {
+            let observations = [libc::SIGABRT, libc::SIGSEGV].map(|signal| {
+                let mut command = Command::new("/bin/sh");
+                command
+                    .args([
+                        "-c",
+                        "ulimit -c 0 || exit 125; printf '%s' \"$1\" >&2; kill -s \"$2\" $$",
+                        "signal-control",
+                        diagnostic,
+                    ])
+                    .arg(signal.to_string());
+                let process = run_command(&mut command, Duration::from_secs(5)).unwrap();
+                assert_eq!(process.status, ProcessStatus::Failure);
+                assert_eq!(process.exit_code, None);
+                assert_eq!(process.stderr, diagnostic);
+                let TerminationState::UnixSignal {
+                    signal: observed,
+                    os,
+                    arch,
+                    ..
+                } = process.termination.state()
+                else {
+                    panic!("The child lacks its Unix signal observation");
+                };
+                assert_eq!(*observed, signal);
+                assert_eq!(os, std::env::consts::OS);
+                assert_eq!(arch, std::env::consts::ARCH);
+                process
+            });
+            assert_ne!(observations[0].termination, observations[1].termination);
+            let restored: ProcessOutput =
+                serde_json::from_slice(&serde_json::to_vec(&observations[0]).unwrap()).unwrap();
+            assert_eq!(restored, observations[0]);
+        }
+    }
 
     #[test]
     fn trace_events_reject_unknown_fields_instead_of_discarding_evidence() {

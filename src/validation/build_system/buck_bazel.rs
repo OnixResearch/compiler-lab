@@ -1930,6 +1930,9 @@ with tempfile.TemporaryDirectory() as directory:
     #[test]
     fn failure_classification_preserves_native_timeouts() {
         let mut output = ProcessOutput {
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
             status: ProcessStatus::Timeout,
             exit_code: None,
             stdout: String::new(),

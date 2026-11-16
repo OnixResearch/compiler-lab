@@ -1112,6 +1112,9 @@ mod tests {
         stderr: &str,
     ) -> ProcessOutput {
         ProcessOutput {
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
             status,
             exit_code: code,
             stdout: stdout.into(),

@@ -1209,6 +1209,9 @@ mod tests {
                 "candidate",
                 "test",
                 Ok(ProcessOutput {
+                    termination: crate::process::ProcessTermination::unknown(
+                        crate::process::UnknownTermination::Unavailable,
+                    ),
                     status: ProcessStatus::Failure,
                     exit_code: Some(101),
                     stdout: String::new(),

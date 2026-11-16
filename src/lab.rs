@@ -4069,6 +4069,9 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             values,
             note: String::new(),
             process: Some(ProcessOutput {
+                termination: compiler_lab::process::ProcessTermination::unknown(
+                    compiler_lab::process::UnknownTermination::Unavailable,
+                ),
                 status: ProcessStatus::Failure,
                 exit_code: exit,
                 stdout: String::new(),

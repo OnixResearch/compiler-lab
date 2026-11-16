@@ -2,6 +2,9 @@ use super::*;
 
 fn output(status: ProcessStatus, code: Option<i32>, stdout: &str, stderr: &str) -> ProcessOutput {
     ProcessOutput {
+        termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
         status,
         exit_code: code,
         stdout: stdout.into(),

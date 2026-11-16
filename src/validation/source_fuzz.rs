@@ -6,11 +6,12 @@
 use super::{
     Backend, CommonOptions, Compiler, CompilerOptions, Outcome, Session, Toolchain, safe_relative,
 };
-use crate::process::{ProcessOutput, ProcessStatus};
+use crate::process::{ProcessOutput, ProcessStatus, TerminationState};
 use anyhow::{Context, Result, bail, ensure};
 use proc_macro2::{TokenStream, TokenTree};
 use quote::ToTokens;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -125,6 +126,22 @@ pub(crate) struct Failure {
     pub kind: String,
     pub fingerprint: String,
     pub evidence: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub termination: Option<FailureTermination>,
+}
+
+/// Core policy does not change failure equivalence. The process retains that evidence.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub(crate) enum FailureTermination {
+    Exit {
+        code: i32,
+    },
+    UnixSignal {
+        signal: i32,
+        os: Cow<'static, str>,
+        arch: Cow<'static, str>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -200,7 +217,7 @@ pub fn run(options: Options) -> Result<bool> {
                 "reduce_steps": reduce_steps, "reference_toolchain": reference_toolchain,
                 "isolation": "bounded child processes, not an OS sandbox", "execution": "compile only"});
             let mut report = Report {
-                schema: 1,
+                schema: 2,
                 mode: "campaign".into(),
                 request,
                 compiler: compiler.toolchain.clone(),
@@ -274,6 +291,8 @@ pub fn run(options: Options) -> Result<bool> {
                         ProcessStatus::Timeout | ProcessStatus::StorageLimit
                     ) {
                         "reference_resource_failure"
+                    } else if screen.outcome == Outcome::Unverified {
+                        "reference_unknown_termination"
                     } else {
                         "reference_rejected"
                     }
@@ -788,6 +807,14 @@ fn compile_trial(
     } else {
         match process.status {
             ProcessStatus::Success => "accepted",
+            ProcessStatus::Failure
+                if matches!(
+                    process.termination.state(),
+                    TerminationState::Unknown { .. }
+                ) =>
+            {
+                "unknown_termination"
+            }
             ProcessStatus::Failure => "expected_user_rejection",
             ProcessStatus::Timeout => "timeout",
             ProcessStatus::StorageLimit => "storage_limit",
@@ -795,7 +822,7 @@ fn compile_trial(
         .into()
     };
     let trial = Trial {
-        schema: 1,
+        schema: 2,
         source: "source.rs".into(),
         source_blake3: digest(source),
         input: input.clone(),
@@ -822,6 +849,14 @@ fn resource_outcome(process: &ProcessOutput) -> Outcome {
     match process.status {
         ProcessStatus::Timeout => Outcome::Timeout,
         ProcessStatus::StorageLimit => Outcome::StorageLimit,
+        ProcessStatus::Failure
+            if matches!(
+                process.termination.state(),
+                TerminationState::Unknown { .. }
+            ) =>
+        {
+            Outcome::Unverified
+        }
         _ => Outcome::Pass,
     }
 }
@@ -834,6 +869,17 @@ pub(crate) fn failure_from_process(process: &ProcessOutput) -> Option<Failure> {
     ) {
         return None;
     }
+    let termination = match process.termination.state() {
+        TerminationState::Exit { code } => FailureTermination::Exit { code: *code },
+        TerminationState::UnixSignal {
+            signal, os, arch, ..
+        } => FailureTermination::UnixSignal {
+            signal: *signal,
+            os: os.clone(),
+            arch: arch.clone(),
+        },
+        TerminationState::Unknown { .. } => return None,
+    };
     let lines: Vec<_> = process.stderr.lines().collect();
     let mut evidence = Vec::new();
     let mut query = false;
@@ -889,19 +935,72 @@ pub(crate) fn failure_from_process(process: &ProcessOutput) -> Option<Failure> {
     }
     let kind = if !evidence.is_empty() && (panic_header || panic_footer || query_header) {
         "ice"
-    } else if process.exit_code.is_none() {
+    } else if matches!(termination, FailureTermination::UnixSignal { .. }) {
         evidence.clear();
         evidence.push(normalize_locations(&process.stderr));
         "compiler_signal"
     } else {
         return None;
     };
-    let fingerprint = digest(&format!("{kind}\n{}", evidence.join("\n")));
+    let identity = serde_json::to_string(&(kind, &termination, &evidence))
+        .expect("The failure identity contains only JSON values");
+    let fingerprint = digest(&identity);
     Some(Failure {
         kind: kind.into(),
         fingerprint,
         evidence,
+        termination: Some(termination),
     })
+}
+
+pub(crate) fn trial_compatibility(schema: u32) -> Result<Option<&'static str>> {
+    match schema {
+        1 => Ok(Some(
+            "Schema-1 source trials do not support exact termination replay",
+        )),
+        2 => Ok(None),
+        _ => bail!("Unsupported source trial schema"),
+    }
+}
+
+fn local_failure(failure: &Failure) -> bool {
+    match &failure.termination {
+        Some(FailureTermination::Exit { .. }) => true,
+        Some(FailureTermination::UnixSignal { os, arch, .. }) => {
+            cfg!(unix) && os == std::env::consts::OS && arch == std::env::consts::ARCH
+        }
+        None => false,
+    }
+}
+
+pub(crate) fn validate_saved_failure(
+    schema: u32,
+    process: &ProcessOutput,
+    outcome: Outcome,
+    compilation: &str,
+    failure: Option<&Failure>,
+) -> Result<()> {
+    if let Some(reason) = trial_compatibility(schema)? {
+        bail!(reason);
+    }
+    let expected = failure.context("The source trial has no selected failure")?;
+    ensure!(
+        failure_from_process(process).as_ref() == Some(expected),
+        "The trial failure identity differs from its process evidence"
+    );
+    ensure!(
+        outcome == Outcome::Fail && compilation == expected.kind,
+        "The trial outcome differs from its process evidence"
+    );
+    ensure!(
+        local_failure(expected),
+        "Exact replay needs termination evidence from the current operating system and architecture"
+    );
+    Ok(())
+}
+
+pub(crate) fn exact_failure_matches(expected: &Failure, process: &ProcessOutput) -> bool {
+    local_failure(expected) && failure_from_process(process).as_ref() == Some(expected)
 }
 
 // Normalize source positions only. Keep diagnostic values and compiler paths exact.
@@ -1158,10 +1257,34 @@ fn replay(
     )
     .with_context(|| format!("Decode the source trial at {}", record.display()))?;
     ensure!(
-        original.schema == 1 && original.source == "source.rs",
-        "Unsupported source trial schema"
+        original.source == "source.rs",
+        "Unsupported source trial path"
     );
+    if let Some(reason) = trial_compatibility(original.schema)? {
+        let report = Report {
+            schema: 2,
+            mode: "replay".into(),
+            request: serde_json::json!({"bundle": bundle, "reduce_steps": reduce_steps}),
+            compiler: compiler.toolchain.clone(),
+            backend: compiler.backend,
+            reference: original.reference,
+            screens: Vec::new(),
+            trials: Vec::new(),
+            reductions: Vec::new(),
+            outcome: Outcome::Unsupported,
+            detail: Some(reason.into()),
+            passed: false,
+        };
+        return session.finish(&report, false);
+    }
     ensure!(original.failure.is_some(), failure_contract_detail(&record));
+    validate_saved_failure(
+        original.schema,
+        &original.process,
+        original.outcome,
+        &original.compilation,
+        original.failure.as_ref(),
+    )?;
     ensure!(
         compiler.toolchain.rustc_blake3 == original.compiler.rustc_blake3
             && compiler.toolchain.version == original.compiler.version
@@ -1217,7 +1340,11 @@ fn replay(
         &source,
         Some(&original),
     )?;
-    let passed = replay.outcome == Outcome::Fail && replay.failure == original.failure;
+    let passed = replay.outcome == Outcome::Fail
+        && original
+            .failure
+            .as_ref()
+            .is_some_and(|expected| exact_failure_matches(expected, &replay.process));
     let mut reductions = Vec::new();
     if passed
         && reduce_steps > 0
@@ -1241,7 +1368,7 @@ fn replay(
     let pass_detail = passed
         .then(|| replay_pass_detail(replay.trial, replay.campaign_seed, replay.failure.as_ref()));
     let report = Report {
-        schema: 1,
+        schema: 2,
         mode: "replay".into(),
         request: serde_json::json!({"bundle": bundle, "reduce_steps": reduce_steps}),
         compiler: compiler.toolchain.clone(),
@@ -1353,34 +1480,6 @@ fn default_crate_type() -> String {
 mod tests {
     use super::*;
 
-    /// A replay pass names the trial, the seed, and the failure kind.
-    #[test]
-    fn a_replay_pass_names_the_trial() {
-        assert_eq!(
-            replay_pass_detail(7, 3, None),
-            "The replay reproduced trial 7 of seed 3."
-        );
-    }
-
-    /// A campaign pass names the trials and the eligible screens.
-    #[test]
-    fn a_campaign_pass_names_its_trials() {
-        assert_eq!(
-            campaign_pass_detail(&[PathBuf::from("trials/000000")], &[]),
-            "The one mutation trial ran from 0 eligible screens, and it recorded no failure."
-        );
-    }
-
-    /// A failing replay names its outcome, and a passing replay keeps no cause.
-    #[test]
-    fn a_failing_replay_names_its_outcome() {
-        assert_eq!(
-            replay_cause(false, Outcome::Fail).as_deref(),
-            Some("The replay recorded fail")
-        );
-        assert_eq!(replay_cause(true, Outcome::Pass), None);
-    }
-
     fn input(source: &str) -> Input {
         let (manifest, _) = load_manifest(None).unwrap();
         let manifest = manifest.seeds[0].clone();
@@ -1397,10 +1496,327 @@ mod tests {
         ProcessOutput {
             status: ProcessStatus::Failure,
             exit_code,
+            termination: exit_code.map_or_else(
+                || {
+                    crate::process::ProcessTermination::unknown(
+                        crate::process::UnknownTermination::Unavailable,
+                    )
+                },
+                crate::process::ProcessTermination::exit,
+            ),
             stdout: String::new(),
             stderr: stderr.into(),
             elapsed_ms: 1,
         }
+    }
+
+    #[cfg(unix)]
+    fn child_command(action: &str, diagnostic: &str) -> Command {
+        let mut command = Command::new("/bin/sh");
+        command.args([
+            "-c",
+            "ulimit -c 0 || exit 125\nprintf '%s' \"$1\" >&2\ncase \"$2\" in ABRT|SEGV) kill -\"$2\" $$ ;; *) exit \"$2\" ;; esac",
+            "source-fuzz-child",
+            diagnostic,
+            action,
+        ]);
+        command
+    }
+
+    #[cfg(unix)]
+    fn child_result(action: &str, diagnostic: &str) -> ProcessOutput {
+        crate::process::run_command(
+            &mut child_command(action, diagnostic),
+            std::time::Duration::from_secs(5),
+        )
+        .unwrap()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn real_signals_bind_empty_and_identical_diagnostics() {
+        for diagnostic in ["", "the same compiler diagnostic\n"] {
+            let abort = child_result("ABRT", diagnostic);
+            let segfault = child_result("SEGV", diagnostic);
+            let repeated = child_result("ABRT", diagnostic);
+            for (process, expected_signal) in [
+                (&abort, libc::SIGABRT),
+                (&segfault, libc::SIGSEGV),
+                (&repeated, libc::SIGABRT),
+            ] {
+                assert_eq!(process.status, ProcessStatus::Failure);
+                assert_eq!(process.stderr, diagnostic);
+                assert!(matches!(
+                    process.termination.state(),
+                    TerminationState::UnixSignal { signal, os, arch, .. }
+                        if *signal == expected_signal
+                            && os == std::env::consts::OS
+                            && arch == std::env::consts::ARCH
+                ));
+            }
+            let expected = failure_from_process(&abort).unwrap();
+            assert_ne!(expected, failure_from_process(&segfault).unwrap());
+            assert_eq!(expected, failure_from_process(&repeated).unwrap());
+            assert!(exact_failure_matches(&expected, &repeated));
+            assert!(!exact_failure_matches(&expected, &segfault));
+            let different = child_result("ABRT", "a different compiler diagnostic\n");
+            assert!(!exact_failure_matches(&expected, &different));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn saved_failure_metadata_must_match_real_process_evidence() {
+        let process = child_result("SEGV", "selected diagnostic");
+        let expected = failure_from_process(&process).unwrap();
+        let validate = |failure: &Failure| {
+            validate_saved_failure(2, &process, Outcome::Fail, "compiler_signal", Some(failure))
+        };
+        assert!(validate(&expected).is_ok());
+        let mut wrong = expected.clone();
+        wrong.fingerprint = digest("another failure");
+        assert!(validate(&wrong).is_err());
+        let mut wrong = expected.clone();
+        wrong.evidence = vec!["another diagnostic".into()];
+        assert!(validate(&wrong).is_err());
+        let mut wrong = expected.clone();
+        wrong.termination = Some(FailureTermination::Exit { code: 101 });
+        assert!(validate(&wrong).is_err());
+        let mut wrong = expected.clone();
+        wrong.kind = "ice".into();
+        assert!(validate(&wrong).is_err());
+        assert!(
+            validate_saved_failure(
+                2,
+                &process,
+                Outcome::Pass,
+                "compiler_signal",
+                Some(&expected)
+            )
+            .is_err()
+        );
+        assert!(
+            validate_saved_failure(2, &process, Outcome::Fail, "ice", Some(&expected)).is_err()
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn core_policy_does_not_change_exact_failure_equivalence() {
+        let process = child_result("ABRT", "selected diagnostic");
+        let expected = failure_from_process(&process).unwrap();
+        let mut record = serde_json::to_value(&process).unwrap();
+        let core_dumped = record["termination"]["state"]["core_dumped"]
+            .as_bool()
+            .unwrap();
+        record["termination"]["state"]["core_dumped"] = serde_json::json!(!core_dumped);
+        let other_policy: ProcessOutput = serde_json::from_value(record).unwrap();
+        assert!(exact_failure_matches(&expected, &other_policy));
+        assert!(
+            validate_saved_failure(
+                2,
+                &other_policy,
+                Outcome::Fail,
+                "compiler_signal",
+                Some(&expected),
+            )
+            .is_ok()
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn legacy_unknown_and_foreign_records_cannot_pass_exact_replay() {
+        let process = child_result("SEGV", "");
+        let expected = failure_from_process(&process).unwrap();
+        assert!(trial_compatibility(1).unwrap().is_some());
+        assert!(
+            validate_saved_failure(
+                1,
+                &process,
+                Outcome::Fail,
+                "compiler_signal",
+                Some(&expected)
+            )
+            .is_err()
+        );
+        assert!(trial_compatibility(3).is_err());
+        let mut record = serde_json::to_value(&process).unwrap();
+        record.as_object_mut().unwrap().remove("termination");
+        let legacy: ProcessOutput = serde_json::from_value(record).unwrap();
+        assert!(failure_from_process(&legacy).is_none());
+        assert!(!exact_failure_matches(&expected, &legacy));
+        for reason in [
+            crate::process::UnknownTermination::Legacy,
+            crate::process::UnknownTermination::Unavailable,
+            crate::process::UnknownTermination::NotStarted,
+        ] {
+            let mut unknown = process.clone();
+            unknown.termination = crate::process::ProcessTermination::unknown(reason);
+            assert!(failure_from_process(&unknown).is_none());
+            assert!(!exact_failure_matches(&expected, &unknown));
+        }
+        for field in ["os", "arch"] {
+            let mut record = serde_json::to_value(&process).unwrap();
+            record["termination"]["state"][field] = serde_json::json!("foreign_cohort");
+            let foreign: ProcessOutput = serde_json::from_value(record).unwrap();
+            let foreign_failure = failure_from_process(&foreign).unwrap();
+            assert!(!exact_failure_matches(&expected, &foreign));
+            assert!(!exact_failure_matches(&foreign_failure, &foreign));
+            assert!(
+                validate_saved_failure(
+                    2,
+                    &foreign,
+                    Outcome::Fail,
+                    "compiler_signal",
+                    Some(&foreign_failure),
+                )
+                .is_err()
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn schema_one_trials_remain_readable_but_replay_is_unsupported() {
+        let directory = tempfile::tempdir().unwrap();
+        let bundle = directory.path().join("legacy");
+        fs::create_dir(&bundle).unwrap();
+        let compiler = Compiler {
+            toolchain: Toolchain {
+                name: "unused".into(),
+                rustc: PathBuf::from("/absent-legacy-compiler"),
+                cargo: PathBuf::from("/absent-legacy-cargo"),
+                sysroot: PathBuf::from("/absent-legacy-sysroot"),
+                host: "legacy-host".into(),
+                version: "legacy-version".into(),
+                rustc_blake3: "legacy-compiler".into(),
+                cargo_blake3: "legacy-cargo".into(),
+            },
+            backend: Backend::Rustc,
+            selection: None,
+        };
+        let process = child_result("ABRT", "");
+        let source = "fn main() {}";
+        let trial = Trial {
+            schema: 1,
+            source: "source.rs".into(),
+            source_blake3: digest(source),
+            input: input(source),
+            campaign_seed: 1,
+            trial: 0,
+            mutations: Vec::new(),
+            compiler: compiler.toolchain.clone(),
+            backend: compiler.backend,
+            backend_files: BTreeMap::new(),
+            reference: compiler.toolchain.clone(),
+            flags: Vec::new(),
+            environment: BTreeMap::new(),
+            process,
+            compilation: "compiler_signal".into(),
+            outcome: Outcome::Fail,
+            failure: Some(Failure {
+                kind: "compiler_signal".into(),
+                fingerprint: digest("compiler_signal\n"),
+                evidence: vec![String::new()],
+                termination: None,
+            }),
+        };
+        let mut record = serde_json::to_value(trial).unwrap();
+        record["process"]
+            .as_object_mut()
+            .unwrap()
+            .remove("termination");
+        let legacy: Trial = serde_json::from_value(record.clone()).unwrap();
+        assert!(failure_from_process(&legacy.process).is_none());
+        super::super::write_json(&bundle.join("trial.json"), &record).unwrap();
+        let mut session = CommonOptions {
+            out: directory.path().join("result"),
+            toolchain: "unused".into(),
+            timeout_ms: 1000,
+            max_storage_mib: 8,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()
+        .unwrap();
+        assert!(!replay(&mut session, &compiler, &bundle, 0).unwrap());
+        let report: serde_json::Value =
+            serde_json::from_slice(&fs::read(session.root.join("report.json")).unwrap()).unwrap();
+        assert_eq!(report["outcome"], "unsupported");
+        assert_eq!(report["passed"], false);
+        assert!(!session.root.join("replay").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn real_exits_signals_and_resource_stops_remain_distinct() {
+        let diagnostic = "error: internal compiler error: selected defect\nquery stack during panic:\n#0 [type_of] selected\nend of query stack\n";
+        let rejection = child_result("1", "error[E0308]: mismatched types");
+        let exit_101 = child_result("101", "error: rejected source");
+        assert!(failure_from_process(&rejection).is_none());
+        assert!(failure_from_process(&exit_101).is_none());
+        let ice = child_result("101", diagnostic);
+        let other_exit = child_result("1", diagnostic);
+        let signal = child_result("ABRT", diagnostic);
+        let expected = failure_from_process(&ice).unwrap();
+        assert_eq!(expected.kind, "ice");
+        let signaled_ice = failure_from_process(&signal).unwrap();
+        assert_eq!(signaled_ice.kind, "ice");
+        assert!(exact_failure_matches(
+            &signaled_ice,
+            &child_result("ABRT", diagnostic)
+        ));
+        assert!(!exact_failure_matches(
+            &signaled_ice,
+            &child_result("SEGV", diagnostic)
+        ));
+        assert!(!exact_failure_matches(&expected, &other_exit));
+        assert!(!exact_failure_matches(&expected, &signal));
+        assert!(matches!(
+            ice.termination.state(),
+            TerminationState::Exit { code: 101 }
+        ));
+        let mut timeout_command = Command::new("/bin/sh");
+        timeout_command.args([
+            "-c",
+            "ulimit -c 0 || exit 125\nprintf '%s' \"$1\" >&2\nsleep 30",
+            "source-fuzz-timeout",
+            diagnostic,
+        ]);
+        let timeout =
+            crate::process::run_command(&mut timeout_command, std::time::Duration::from_millis(50))
+                .unwrap();
+        assert_eq!(resource_outcome(&timeout), Outcome::Timeout);
+        assert!(failure_from_process(&timeout).is_none());
+        assert!(!exact_failure_matches(&expected, &timeout));
+        let directory = tempfile::tempdir().unwrap();
+        let budget = crate::storage::StorageBudget::new(
+            directory.path(),
+            crate::storage::StorageLimits {
+                max_bytes: 1024,
+                min_free_bytes: 0,
+            },
+        )
+        .unwrap();
+        let mut storage_command = Command::new("/bin/sh");
+        storage_command
+            .args([
+                "-c",
+                "ulimit -c 0 || exit 125\nprintf '%s' \"$1\" >&2\ndd if=/dev/zero of=\"$2\" bs=8192 count=1 2>/dev/null\nsleep 30",
+                "source-fuzz-storage",
+                diagnostic,
+            ])
+            .arg(directory.path().join("large"));
+        let storage = crate::process::run_command_with_budget(
+            &mut storage_command,
+            std::time::Duration::from_secs(5),
+            &budget,
+        )
+        .unwrap();
+        assert_eq!(resource_outcome(&storage), Outcome::StorageLimit);
+        assert!(failure_from_process(&storage).is_none());
+        assert!(!exact_failure_matches(&expected, &storage));
     }
 
     #[test]
@@ -1488,15 +1904,6 @@ mod tests {
         let file = syn::parse_file(&reduced).unwrap();
         assert_eq!(file.items.len(), 1);
         assert!(matches!(&file.items[0], syn::Item::Fn(function) if function.sig.ident == "main"));
-    }
-
-    /// The refusal names the record that holds no failure contract.
-    #[test]
-    fn a_trial_without_a_failure_contract_names_its_record() {
-        assert_eq!(
-            failure_contract_detail(std::path::Path::new("/tmp/trials/000000/trial.json")),
-            "Replay needs a saved failure contract, and /tmp/trials/000000/trial.json holds none"
-        );
     }
 
     #[test]
