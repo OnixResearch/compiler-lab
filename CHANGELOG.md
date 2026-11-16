@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Bind retained LLDB command files and encoded inspection queries to frozen paths and BLAKE3 digests before successful acceptance.
+  Reject changed, missing, or nonregular commands as `harness_error`. Preserve decoded observations and actual process-stop outcomes.
+
 - Bind retained LLDB driver paths to frozen BLAKE3 digests before successful acceptance.
   Reject changed, missing, or nonregular drivers. Preserve decoded observations and actual process-stop outcomes.
 

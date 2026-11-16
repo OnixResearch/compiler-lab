@@ -327,6 +327,14 @@ Changed, missing, symbolic-link, FIFO, or directory driver paths report `harness
 The report retains decoded observations and the original driver identity.
 Process failures, resource stops, and receipt errors retain their own outcomes.
 
+The report freezes `commands.path` and `commands.blake3` from `lldb_commands.txt` before inspection.
+These bytes include the driver import and the encoded source, executable, breakpoint lines, work directory, and result path.
+Before successful acceptance, that path must remain a regular file with the frozen BLAKE3 digest.
+Changed, missing, symbolic-link, FIFO, or directory command paths report `harness_error`.
+The report retains decoded observations and the original command identity.
+Process failures, resource stops, and receipt errors retain their own outcomes.
+
+
 
 Schema `3` replaces the fixture's `executable_blake3` field with `executable_sha256`.
 Other decoder schemas cannot pass.

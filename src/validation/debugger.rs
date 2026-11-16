@@ -153,7 +153,7 @@ struct Fixture {
 }
 
 #[derive(Debug, Serialize)]
-struct DriverIdentity {
+struct FileIdentity {
     path: PathBuf,
     blake3: String,
 }
@@ -165,7 +165,8 @@ struct Report {
     outcome: Outcome,
     passed: bool,
     debugger: Option<Identity>,
-    driver: Option<DriverIdentity>,
+    driver: Option<FileIdentity>,
+    commands: Option<FileIdentity>,
     target: Option<String>,
     fixture: Fixture,
     decoded: Option<DecodedResult>,
@@ -203,6 +204,7 @@ pub fn run(options: Options) -> Result<bool> {
         passed: false,
         debugger: None,
         driver: None,
+        commands: None,
         target: None,
         fixture: Fixture {
             source,
@@ -345,7 +347,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         .source
         .parent()
         .context("The fixture has no directory")?;
-    let driver = DriverIdentity {
+    let driver = FileIdentity {
         path: root.join("lldb_driver.py"),
         blake3: blake3::hash(DRIVER.as_bytes()).to_hex().to_string(),
     };
@@ -375,9 +377,19 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         "The driver path contains a line break"
     );
     let quoted = driver_path.replace('\\', "\\\\").replace('"', "\\\"");
-    fs::write(&commands, format!(
+    let commands_text = format!(
         "command script import \"{quoted}\"\nscript lldb_driver.compiler_lab_run(bytes.fromhex(\"{encoded}\").decode(\"utf-8\"))\nquit\n"
-    )).context("Cannot preserve the LLDB commands")?;
+    );
+    let commands = FileIdentity {
+        path: commands,
+        blake3: blake3::hash(commands_text.as_bytes()).to_hex().to_string(),
+    };
+    fs::write(&commands.path, commands_text).context("Cannot preserve the LLDB commands")?;
+    report.commands = Some(commands);
+    let commands_identity = report
+        .commands
+        .as_ref()
+        .context("The LLDB commands identity is absent")?;
     session.check_storage()?;
     verify_retained_debugger(debugger_identity)?;
     let output = session.run(
@@ -387,7 +399,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             .env_remove("DEVELOPER_DIR")
             .env_remove("SDKROOT")
             .args(["--batch", "--no-lldbinit", "--source"])
-            .arg(&commands),
+            .arg(&commands_identity.path),
     )?;
     let decoded = read_observations(&result);
     if !process_passed(&output) {
@@ -443,32 +455,33 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         verify_retained_source(&report.fixture)?;
         verify_retained_executable(&report.fixture)?;
         verify_retained_debugger(debugger_identity)?;
-        verify_retained_driver(driver_identity)?;
+        verify_retained_file(driver_identity, "LLDB driver")?;
+        verify_retained_file(commands_identity, "LLDB commands")?;
     }
     Ok(outcome)
 }
 
-fn verify_retained_driver(identity: &DriverIdentity) -> Result<()> {
+fn verify_retained_file(identity: &FileIdentity, label: &str) -> Result<()> {
     let metadata = fs::symlink_metadata(&identity.path).map_err(|error| {
         anyhow::anyhow!(
-            "Inspect the retained LLDB driver at {}: {error}",
+            "Inspect the retained {label} at {}: {error}",
             identity.path.display()
         )
     })?;
     ensure!(
         metadata.is_file(),
-        "The retained LLDB driver must be a regular file: {}",
+        "The retained {label} must be a regular file: {}",
         identity.path.display()
     );
     let observed = hash_file(&identity.path).map_err(|error| {
         anyhow::anyhow!(
-            "Read the retained LLDB driver at {}: {error:#}",
+            "Read the retained {label} at {}: {error:#}",
             identity.path.display()
         )
     })?;
     ensure!(
         observed == identity.blake3,
-        "The LLDB driver digest differs at {}: expected {}, observed {observed}",
+        "The {label} digest differs at {}: expected {}, observed {observed}",
         identity.path.display(),
         identity.blake3
     );
@@ -1149,6 +1162,15 @@ mod tests {
             )
             .unwrap();
             match std::env::var(CONTROL_ACTION).unwrap().as_str() {
+                "commands-bytes" => {
+                    use std::io::Write;
+                    fs::OpenOptions::new()
+                        .write(true)
+                        .open(root.join("lldb_commands.txt"))
+                        .unwrap()
+                        .write_all(b"#")
+                        .unwrap();
+                }
                 "driver-bytes" => {
                     use std::io::Write;
                     fs::OpenOptions::new()
@@ -1217,6 +1239,7 @@ mod tests {
         let test_binary = std::env::current_exe().unwrap();
         let quoted = test_binary.to_str().unwrap().replace('\'', "'\\''");
         for action in [
+            "commands-bytes",
             "driver-bytes",
             "debugger-bytes",
             "debugger-remove",
