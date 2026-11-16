@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Preserve complete multiline ICE messages in exact source-fuzz failure identities.
+  Reject changed continuation values during replay, reduction, and regression export. Reuse panic message boundaries.
+
 - Preserve complete multiline panic messages in exact source-fuzz failure identities.
   Reject changed continuation values during replay, reduction, and regression export. Keep query and backtrace boundaries separate.
 

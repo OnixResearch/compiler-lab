@@ -1048,7 +1048,12 @@ pub(crate) fn failure_from_process(process: &ProcessOutput) -> Option<Failure> {
             let message = line
                 .strip_prefix("error: internal compiler error:")
                 .unwrap();
-            evidence.push(format!("internal compiler error:{}", message.trim()));
+            push_diagnostic_message(
+                &mut evidence,
+                "internal compiler error:",
+                message.trim_start(),
+                diagnostic_body(&lines[index + 1..]),
+            );
         }
         if line.starts_with("thread 'rustc") && line.contains("panicked at") {
             let location = line
@@ -1059,7 +1064,13 @@ pub(crate) fn failure_from_process(process: &ProcessOutput) -> Option<Failure> {
                 "rustc panicked at{}",
                 normalize_panic_location(location)
             ));
-            extend_panic_message(&mut evidence, &lines[index + 1..]);
+            let mut message = diagnostic_body(&lines[index + 1..]);
+            while message.first().is_some_and(|line| line.trim().is_empty()) {
+                message = &message[1..];
+            }
+            if let Some((first, rest)) = message.split_first() {
+                push_diagnostic_message(&mut evidence, "", first.trim_start(), rest);
+            }
         }
         if line.starts_with("query stack during panic:") {
             query = true;
@@ -1148,8 +1159,8 @@ pub(crate) fn exact_failure_matches(expected: &Failure, process: &ProcessOutput)
     local_failure(expected) && failure_from_process(process).as_ref() == Some(expected)
 }
 
-// Keep the complete panic message. Ignore separate compiler diagnostic sections.
-fn extend_panic_message(evidence: &mut Vec<String>, lines: &[&str]) {
+// Keep message continuations. Stop before separate diagnostic sections.
+fn diagnostic_body<'a>(lines: &'a [&'a str]) -> &'a [&'a str] {
     let end = lines
         .iter()
         .position(|line| {
@@ -1163,31 +1174,35 @@ fn extend_panic_message(evidence: &mut Vec<String>, lines: &[&str]) {
         })
         .unwrap_or(lines.len());
     let mut message = &lines[..end];
-    while message.first().is_some_and(|line| line.trim().is_empty()) {
-        message = &message[1..];
-    }
     while message.last().is_some_and(|line| line.trim().is_empty()) {
         message = &message[..message.len() - 1];
     }
-    let Some((first, rest)) = message.split_first() else {
-        return;
+    message
+}
+
+// Keep each complete message in one evidence field.
+fn push_diagnostic_message(evidence: &mut Vec<String>, prefix: &str, first: &str, rest: &[&str]) {
+    let (first, last, middle) = if let Some((last, middle)) = rest.split_last() {
+        (first, Some(last.trim_end()), middle)
+    } else {
+        (first.trim_end(), None, &[][..])
     };
-    let Some((last, middle)) = rest.split_last() else {
-        evidence.push(first.trim().to_owned());
-        return;
-    };
-    let first = first.trim_start();
-    let last = last.trim_end();
-    let capacity =
-        first.len() + last.len() + middle.iter().map(|line| line.len()).sum::<usize>() + rest.len();
+    let capacity = prefix.len()
+        + first.len()
+        + middle.iter().map(|line| line.len()).sum::<usize>()
+        + last.map_or(0, str::len)
+        + rest.len();
     let mut message = String::with_capacity(capacity);
+    message.push_str(prefix);
     message.push_str(first);
     for line in middle {
         message.push('\n');
         message.push_str(line);
     }
-    message.push('\n');
-    message.push_str(last);
+    if let Some(last) = last {
+        message.push('\n');
+        message.push_str(last);
+    }
     evidence.push(message);
 }
 
@@ -2217,6 +2232,103 @@ mod tests {
         let changed = child_result("ABRT", "signal value `value.rs:99:8`\n");
         let expected = failure_from_process(&original).unwrap();
         assert!(!exact_failure_matches(&expected, &changed));
+    }
+
+    #[test]
+    fn multiline_ice_values_are_exact() {
+        let observe = |message: &str| {
+            rejected(
+                &format!(
+                    "error: internal compiler error:{message}\nquery stack during panic:\n#0 [type_of] item\nend of query stack"
+                ),
+                Some(101),
+            )
+        };
+        for (original, changed) in [
+            (
+                "assertion failed\n  left: 11\n right: 22",
+                "assertion failed\n  left: 99\n right: 22",
+            ),
+            (
+                "assertion failed\n  left: 11\n right: 22",
+                "assertion failed\n  left: 11\n right: 88",
+            ),
+            (
+                "assertion failed\n  value: \"a  b\"",
+                "assertion failed\n  value: \"a b\"",
+            ),
+            (
+                "assertion failed\n  left: 11",
+                "assertion failed\n   left: 11",
+            ),
+            (
+                "assertion failed\n  left: 11\n right: 22",
+                "assertion failed\n  left: 11\n\n right: 22",
+            ),
+            ("\n  left: 11", "\n\n  left: 11"),
+        ] {
+            let expected = failure_from_process(&observe(original)).unwrap();
+            assert!(
+                !exact_failure_matches(&expected, &observe(changed)),
+                "{changed}"
+            );
+        }
+    }
+
+    #[test]
+    fn ice_message_boundaries_preserve_query_identity() {
+        let observe = |noise: &str, query: &str| {
+            rejected(
+                &format!(
+                    "error: internal compiler error:assertion failed\n  left: 11\n right: 22\n{noise}\nquery stack during panic:\n#0 [type_of] {query}\nend of query stack"
+                ),
+                Some(101),
+            )
+        };
+        for (first, second) in [
+            (
+                "stack backtrace:\n  0: 0x1111 frame",
+                "stack backtrace:\n  0: 0x9999 frame",
+            ),
+            (
+                "note: run with `RUST_BACKTRACE=1` to display a backtrace",
+                "note: run with `RUST_BACKTRACE=full` to display a backtrace",
+            ),
+        ] {
+            let expected = failure_from_process(&observe(first, "item_a")).unwrap();
+            assert!(exact_failure_matches(&expected, &observe(second, "item_a")));
+            assert!(!exact_failure_matches(
+                &expected,
+                &observe(second, "item_b")
+            ));
+        }
+        let original = rejected(
+            "error: the compiler unexpectedly panicked.\nerror: internal compiler error:assertion failed\n  left: 11",
+            Some(101),
+        );
+        let changed = rejected(
+            "error: the compiler unexpectedly panicked.\nerror: internal compiler error:assertion failed\n  left: 99",
+            Some(101),
+        );
+        let expected = failure_from_process(&original).unwrap();
+        assert!(!exact_failure_matches(&expected, &changed));
+        let original = observe(
+            "error: internal compiler error:second failure\n  value: 11",
+            "item",
+        );
+        let changed = observe(
+            "error: internal compiler error:second failure\n  value: 99",
+            "item",
+        );
+        let expected = failure_from_process(&original).unwrap();
+        assert!(!exact_failure_matches(&expected, &changed));
+        let message = observe("query [type_of] item_a", "item_b");
+        let query = rejected(
+            "error: internal compiler error:assertion failed\n  left: 11\n right: 22\nquery stack during panic:\n#0 [type_of] item_a\n#1 [type_of] item_b\nend of query stack",
+            Some(101),
+        );
+        let expected = failure_from_process(&message).unwrap();
+        assert!(!exact_failure_matches(&expected, &query));
     }
 
     #[test]

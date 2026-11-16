@@ -414,7 +414,7 @@ It preserves internal spaces, tabs, and Unicode whitespace in retained diagnosti
 ICE messages, panic messages, and signal diagnostics keep text that resembles a source location.
 Diagnostic values such as `value.rs:11:2` remain exact.
 
-Panic messages retain every message line, including assertion values, internal blank lines, and indentation.
+Panic and ICE messages retain every message line, including assertion values, internal blank lines, and indentation.
 Capture stops at a backtrace, a backtrace request note, a query stack, another compiler diagnostic, or the end of stderr.
 Query identities remain separate evidence.
 Each message uses one evidence field, so message text cannot become query evidence.
