@@ -289,6 +289,10 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             _ => Outcome::Unavailable,
         });
     }
+    let debugger_identity = report
+        .debugger
+        .as_ref()
+        .context("The debugger tool identity is absent")?;
     let compiler = Compiler::resolve(session, &options.common.toolchain, &options.compiler)?;
     let target = options
         .target
@@ -356,6 +360,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         "command script import \"{quoted}\"\nscript lldb_driver.compiler_lab_run(bytes.fromhex(\"{encoded}\").decode(\"utf-8\"))\nquit\n"
     )).context("Cannot preserve the LLDB commands")?;
     session.check_storage()?;
+    verify_retained_debugger(debugger_identity)?;
     let output = session.run(
         "debugger-inspect",
         Command::new(&debugger)
@@ -418,8 +423,37 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     if outcome == Outcome::Pass {
         verify_retained_source(&report.fixture)?;
         verify_retained_executable(&report.fixture)?;
+        verify_retained_debugger(debugger_identity)?;
     }
     Ok(outcome)
+}
+
+fn verify_retained_debugger(identity: &Identity) -> Result<()> {
+    // A tool alias can select a proxy through its original executable name.
+    let metadata = fs::metadata(&identity.executable).map_err(|error| {
+        anyhow::anyhow!(
+            "Inspect the retained debugger tool at {}: {error}",
+            identity.executable.display()
+        )
+    })?;
+    ensure!(
+        metadata.is_file(),
+        "The debugger tool must resolve to a regular file: {}",
+        identity.executable.display()
+    );
+    let observed = hash_file(&identity.executable).map_err(|error| {
+        anyhow::anyhow!(
+            "Read the retained debugger tool at {}: {error:#}",
+            identity.executable.display()
+        )
+    })?;
+    ensure!(
+        observed == identity.blake3,
+        "The debugger tool digest differs at {}: expected {}, observed {observed}",
+        identity.executable.display(),
+        identity.blake3
+    );
+    Ok(())
 }
 
 fn verify_retained_source(fixture: &Fixture) -> Result<()> {
@@ -1068,6 +1102,16 @@ mod tests {
             )
             .unwrap();
             match std::env::var(CONTROL_ACTION).unwrap().as_str() {
+                "debugger-bytes" => {
+                    fs::write(
+                        root.parent().unwrap().join("debugger"),
+                        "# injected debugger byte change\n",
+                    )
+                    .unwrap();
+                }
+                "debugger-remove" => {
+                    fs::remove_file(root.parent().unwrap().join("debugger")).unwrap();
+                }
                 "result-symlink" => {
                     let result = Path::new(configuration["result"].as_str().unwrap());
                     let original = root.join("observations-original.json");
@@ -1117,6 +1161,8 @@ mod tests {
         let test_binary = std::env::current_exe().unwrap();
         let quoted = test_binary.to_str().unwrap().replace('\'', "'\\''");
         for action in [
+            "debugger-bytes",
+            "debugger-remove",
             "result-symlink",
             "source-bytes",
             "source-remove",
@@ -1220,6 +1266,19 @@ mod tests {
         let process =
             serde_json::from_slice(&fs::read(archive.join("process.json")).unwrap()).unwrap();
         (report, process)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn changed_debugger_bytes_block_inspection() {
+        let body = "if [ \"$1\" = \"--version\" ]; then\n\
+                    printf '\\n# injected debugger byte change\\n' >> \"$0\"\n\
+                    exit 0\n\
+                    fi\n\
+                    exit 23";
+        let (report, process) = failed_debugger(body, "30000", "debugger-version");
+        assert_eq!(process.status, crate::process::ProcessStatus::Success);
+        assert_eq!(report["outcome"], "harness_error");
     }
 
     #[cfg(unix)]

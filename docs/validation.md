@@ -314,6 +314,13 @@ Reports retain the frozen source digest and any decoded observations.
 Process failures, timeouts, and storage stops retain their own outcomes.
 These checks establish stage-boundary file identity, not atomic execution identity.
 
+The report freezes `debugger.blake3` before the version probe.
+The lane checks that digest before inspection and before successful acceptance.
+The debugger path must still resolve to a regular file with the frozen byte digest.
+A missing, changed, or nonregular tool blocks inspection or successful acceptance with `harness_error`.
+Symbolic-link tool aliases remain supported.
+Actual process failures and resource stops retain their own outcomes.
+
 
 Schema `3` replaces the fixture's `executable_blake3` field with `executable_sha256`.
 Other decoder schemas cannot pass.

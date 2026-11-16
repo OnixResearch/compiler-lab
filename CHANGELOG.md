@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Check frozen debugger tool bytes before inspection and successful acceptance.
+  Reject changed, missing, or nonregular tools as `harness_error`. Preserve tool aliases and actual process-stop outcomes.
+
 - Reject nonregular LLDB observation files before JSON decoding.
   Preserve process-failure and resource-stop outcomes. Prevent FIFO decode hangs and reject symbolic-link receipts.
 
