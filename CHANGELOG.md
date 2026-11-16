@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Verify the final Rust source reduction with a fresh bounded compiler call and the complete saved ICE failure.
+  Retain original, best, and final replay trials. Preserve reduction resource outcomes in replay and campaign reports.
+
 - Check retained debugger executable bytes before acceptance. Reject missing, changed, or nonregular artifacts as `harness_error` without loss of decoded observations or process outcomes.
 
 - Bind memory detector, reference, and candidate executables to retained file identities. Reject changed or missing artifacts without compiler-defect claims, and preserve resource-stop outcomes.

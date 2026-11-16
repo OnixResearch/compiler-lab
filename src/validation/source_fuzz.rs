@@ -45,7 +45,7 @@ pub enum Action {
         include_internal: bool,
         #[arg(long, default_value_t = 262144)]
         max_source_bytes: usize,
-        /// Maximum same-ICE reduction attempts for each failure.
+        /// Maximum proposal attempts per failure, plus one bounded final replay.
         #[arg(long, default_value_t = 0)]
         reduce_steps: u32,
     },
@@ -53,6 +53,7 @@ pub enum Action {
     Replay {
         #[arg(long)]
         bundle: PathBuf,
+        /// Maximum proposal attempts, plus one bounded final replay.
         #[arg(long, default_value_t = 0)]
         reduce_steps: u32,
     },
@@ -170,6 +171,7 @@ struct Reduction {
     attempts: u32,
     accepted: u32,
     final_trial: PathBuf,
+    final_replay: Option<PathBuf>,
     outcome: Outcome,
 }
 
@@ -375,11 +377,12 @@ pub fn run(options: Options) -> Result<bool> {
                             reduce(&mut session, &compiler, &trial, &directory, *reduce_steps)?;
                         if reduction.outcome != Outcome::Pass {
                             report.outcome = reduction.outcome;
+                            report.detail = Some(reduction_detail(&reduction));
                         }
                         report.reductions.push(reduction);
                     }
                     report.trials.push(relative);
-                    if matches!(trial.outcome, Outcome::Timeout | Outcome::StorageLimit) {
+                    if matches!(report.outcome, Outcome::Timeout | Outcome::StorageLimit) {
                         break;
                     }
                 }
@@ -841,7 +844,9 @@ fn compile_trial(
         failure,
     };
     super::write_json(&directory.join("trial.json"), &trial)?;
-    session.check_storage()?;
+    if outcome != Outcome::StorageLimit {
+        session.check_storage()?;
+    }
     Ok(trial)
 }
 
@@ -1190,6 +1195,7 @@ fn reduce(
         attempts: 0,
         accepted: 0,
         final_trial: directory.strip_prefix(&session.root)?.to_path_buf(),
+        final_replay: None,
         outcome: Outcome::Pass,
     };
     for attempt in 0..limit {
@@ -1226,8 +1232,48 @@ fn reduce(
             result.final_trial = next.strip_prefix(&session.root)?.to_path_buf();
         }
     }
+    if result.outcome == Outcome::Pass {
+        let next = directory.join("final-replay");
+        prepare_trial(&next, &original.input, directory, &source)?;
+        let trial = compile_trial(
+            session,
+            compiler,
+            &original.reference,
+            &original.input,
+            original.campaign_seed,
+            original.trial,
+            vec![format!("final replay of {}", result.final_trial.display())],
+            &next,
+            &source,
+            Some(original),
+        )?;
+        result.final_replay = Some(next.strip_prefix(&session.root)?.to_path_buf());
+        result.outcome =
+            if trial.outcome == Outcome::Fail && trial.failure.as_ref() == Some(expected) {
+                Outcome::Pass
+            } else if trial.outcome == Outcome::Pass {
+                Outcome::Fail
+            } else {
+                trial.outcome
+            };
+    }
     super::write_json(&directory.join("reduction.json"), &result)?;
     Ok(result)
+}
+
+fn reduction_detail(reduction: &Reduction) -> String {
+    if let Some(path) = &reduction.final_replay {
+        format!(
+            "The final reduction replay at {} did not reproduce the saved ICE: {}.",
+            path.display(),
+            reduction.outcome.label()
+        )
+    } else {
+        format!(
+            "Source reduction stopped with {}.",
+            reduction.outcome.label()
+        )
+    }
 }
 
 /// The refusal names the record that holds no failure contract.
@@ -1361,12 +1407,27 @@ fn replay(
             reduce_steps,
         )?);
     }
-    let passed = passed
-        && reductions
-            .iter()
-            .all(|reduction| reduction.outcome == Outcome::Pass);
-    let pass_detail = passed
-        .then(|| replay_pass_detail(replay.trial, replay.campaign_seed, replay.failure.as_ref()));
+    let failed_reduction = reductions
+        .iter()
+        .find(|reduction| reduction.outcome != Outcome::Pass);
+    let passed = passed && failed_reduction.is_none();
+    let outcome = if passed {
+        Outcome::Pass
+    } else if let Some(reduction) = failed_reduction {
+        reduction.outcome
+    } else if replay.outcome == Outcome::Pass {
+        Outcome::Fail
+    } else {
+        replay.outcome
+    };
+    let detail = failed_reduction
+        .map(reduction_detail)
+        .or_else(|| replay_cause(passed, replay.outcome))
+        .or_else(|| {
+            passed.then(|| {
+                replay_pass_detail(replay.trial, replay.campaign_seed, replay.failure.as_ref())
+            })
+        });
     let report = Report {
         schema: 2,
         mode: "replay".into(),
@@ -1377,14 +1438,8 @@ fn replay(
         screens: Vec::new(),
         trials: vec![PathBuf::from("replay")],
         reductions,
-        outcome: if passed {
-            Outcome::Pass
-        } else if replay.outcome == Outcome::Pass {
-            Outcome::Fail
-        } else {
-            replay.outcome
-        },
-        detail: replay_cause(passed, replay.outcome).or(pass_detail),
+        outcome,
+        detail,
         passed,
     };
     session.finish(&report, passed)
@@ -1895,6 +1950,73 @@ mod tests {
             failure_from_process(&hexadecimal),
             failure_from_process(&different_hexadecimal)
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reduction_needs_a_fresh_final_failure() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temporary = tempfile::tempdir().unwrap();
+        let mut session = CommonOptions {
+            out: temporary.path().join("run"),
+            toolchain: crate::PINNED_RUST.into(),
+            timeout_ms: 30_000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()
+        .unwrap();
+        let mut compiler = Compiler::resolve(
+            &mut session,
+            crate::PINNED_RUST,
+            &CompilerOptions {
+                backend: Backend::Rustc,
+                gcc_backend: None,
+                gcc_sysroot: None,
+                gcc_library: None,
+            },
+        )
+        .unwrap();
+        let reference = compiler.toolchain.clone();
+        let real = compiler
+            .toolchain
+            .rustc
+            .to_string_lossy()
+            .replace('\'', "'\\''");
+        let control = temporary.path().join("compiler-control");
+        fs::write(
+            &control,
+            format!(
+                "#!/bin/sh\n'{real}' \"$@\" || exit \"$?\"\ncase \" $* \" in *\" --emit=obj \"*) ;; *) exit 0 ;; esac\ncase \"$PWD\" in */final-replay) exit 0 ;; esac\nprintf '%s\\n' 'error: internal compiler error: labeled reduction control' 'query stack during panic:' '#0 [type_of] final_replay_control' 'end of query stack' >&2\nexit 101\n"
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&control, fs::Permissions::from_mode(0o755)).unwrap();
+        compiler.toolchain.rustc_blake3 = super::super::hash_file(&control).unwrap();
+        compiler.toolchain.rustc = control;
+        let source = "pub fn original_marker() -> u64 { 1 }\npub fn spare() -> u64 { 2 }\n";
+        let mut input = input(source);
+        input.manifest.crate_type = "lib".into();
+        let directory = session.root.join("original");
+        prepare_trial(&directory, &input, temporary.path(), source).unwrap();
+        let original = compile_trial(
+            &mut session,
+            &compiler,
+            &reference,
+            &input,
+            7,
+            0,
+            Vec::new(),
+            &directory,
+            source,
+            None,
+        )
+        .unwrap();
+        assert_eq!(original.failure.as_ref().unwrap().kind, "ice");
+        let reduction = reduce(&mut session, &compiler, &original, &directory, 2).unwrap();
+        assert_eq!(reduction.outcome, Outcome::Fail);
     }
 
     #[test]

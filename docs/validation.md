@@ -346,7 +346,7 @@ This check does not expand arbitrary macros.
 A campaign needs at least one trial, and a zero count is an invalid argument.
 Internal-feature seeds need `--include-internal`.
 Each failure has an explicit contract, such as an ICE marker or assertion.
-`--reduce-steps` bounds same-ICE reduction attempts and defaults to zero.
+`--reduce-steps` bounds proposal attempts for same-ICE reduction and defaults to zero.
 
 A campaign writes each trial under `trials/<six-digit index>`.
 A passing trial holds no selected failure.
@@ -375,6 +375,19 @@ Missing or unknown termination cannot establish an exact failure.
 Malformed termination records and inconsistent saved failure evidence refuse replay.
 Controller timeouts and storage stops retain their resource outcomes and do not become compiler failures.
 Reduction still needs a named ICE and preserves its exact termination and diagnostic identity.
+
+After the proposal search, reduction adds one fresh, bounded verification of its best accepted source.
+`final_trial` identifies the best accepted trial, and `final_replay` identifies its independent verification trial.
+Final verification reuses the original compiler, backend, flags, environment, edition, crate type, and dependency contents.
+Only the same complete named ICE failure can pass.
+A mismatch remains explicit, and the original and best accepted artifacts remain intact.
+
+An interrupted proposal search keeps its timeout or storage-limit outcome and does not start final verification.
+`final_replay` is null when verification does not start.
+Replay and campaign reports retain the reduction outcome and name its cause.
+Final verification uses at most one extra compiler call beyond the proposal budget.
+A completed search does not establish global minimality.
+
 Compile limits do not create an OS sandbox.
 
 ### Memory validity
