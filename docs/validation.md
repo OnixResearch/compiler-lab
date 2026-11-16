@@ -388,6 +388,15 @@ Dependency paths must not contain symbolic links.
 A failed dependency check reports `harness_error` without a selected compiler failure.
 Trials use `compilation: dependency_identity_error`, preserve the process record, and name the cause.
 
+Each compiler pipe has a one MiB capture bound.
+A complete capture exactly at that bound remains eligible.
+Oversized stdout or stderr reports `unverified` without a selected compiler failure.
+Trials name `compilation: output_incomplete` and retain the original process record.
+
+Incomplete reference screens cannot supply mutation trials.
+Saved trials with incomplete output cannot satisfy replay or regression export.
+Reduction stops on incomplete output and retains its original and last verified child.
+
 Timeout and storage stops keep their resource outcomes.
 These checks bind file bytes at compiler boundaries, not an atomic execution identity.
 

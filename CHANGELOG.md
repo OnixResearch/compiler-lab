@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reject incomplete source-fuzz compiler output as exact failure evidence.
+  Preserve complete captures at the bound, raw process records, and resource-stop outcomes.
+
 - Check retained source-fuzz dependency identities after compilation. Reject changed, missing, or nonregular dependencies without compiler-defect claims.
   Preserve process records, resource-stop outcomes, and the last verified reduction child.
 

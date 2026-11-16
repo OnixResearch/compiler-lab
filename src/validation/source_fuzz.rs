@@ -6,7 +6,7 @@
 use super::{
     Backend, CommonOptions, Compiler, CompilerOptions, Outcome, Session, Toolchain, safe_relative,
 };
-use crate::process::{ProcessOutput, ProcessStatus, TerminationState};
+use crate::process::{OUTPUT_LIMIT, ProcessOutput, ProcessStatus, TerminationState};
 use anyhow::{Context, Result, bail, ensure};
 use proc_macro2::{TokenStream, TokenTree};
 use quote::ToTokens;
@@ -304,8 +304,13 @@ pub fn run(options: Options) -> Result<bool> {
                         resource_outcome(&process)
                     };
                     screen.eligible =
-                        process.status == ProcessStatus::Success && input_error.is_none();
+                        process.status == ProcessStatus::Success && screen.outcome == Outcome::Pass;
                     screen.reason = input_error.unwrap_or_else(|| {
+                        if screen.outcome == Outcome::Unverified
+                            && !compiler_output_complete(&process)
+                        {
+                            return capture_detail();
+                        }
                         if screen.failure.is_some() {
                             "reference_crash"
                         } else if process.status == ProcessStatus::Success {
@@ -339,7 +344,9 @@ pub fn run(options: Options) -> Result<bool> {
                     if screen.outcome != Outcome::Pass {
                         report.passed = false;
                         report.outcome = screen.outcome;
-                        if report.detail.is_none() && screen.outcome == Outcome::HarnessError {
+                        if report.detail.is_none()
+                            && matches!(screen.outcome, Outcome::HarnessError | Outcome::Unverified)
+                        {
                             report.detail = Some(screen.reason.clone());
                         }
                     }
@@ -834,22 +841,29 @@ fn compile_trial(
     } else {
         "dependency_identity_error"
     };
-    let detail = source_error
+    let input_error = source_error
         .or_else(|| dependency_identity_error(directory, &input.dependencies, &process));
+    let identity_failed = input_error.is_some();
+    let detail = input_error.or_else(|| {
+        (resource_outcome(&process) == Outcome::Unverified && !compiler_output_complete(&process))
+            .then(capture_detail)
+    });
     let failure = if detail.is_none() {
         failure_from_process(&process)
     } else {
         None
     };
-    let outcome = if detail.is_some() {
+    let outcome = if identity_failed {
         Outcome::HarnessError
     } else if failure.is_some() {
         Outcome::Fail
     } else {
         resource_outcome(&process)
     };
-    let compilation = if detail.is_some() {
+    let compilation = if identity_failed {
         identity_kind.into()
+    } else if outcome == Outcome::Unverified && !compiler_output_complete(&process) {
+        "output_incomplete".into()
     } else if let Some(failure) = &failure {
         failure.kind.clone()
     } else {
@@ -970,10 +984,19 @@ fn dependency_identity_error(
     })
 }
 
+fn compiler_output_complete(process: &ProcessOutput) -> bool {
+    process.stdout.len() <= OUTPUT_LIMIT && process.stderr.len() <= OUTPUT_LIMIT
+}
+
+fn capture_detail() -> String {
+    format!("The compiler output exceeds the capture limit of {OUTPUT_LIMIT} bytes per pipe.")
+}
+
 fn resource_outcome(process: &ProcessOutput) -> Outcome {
     match process.status {
         ProcessStatus::Timeout => Outcome::Timeout,
         ProcessStatus::StorageLimit => Outcome::StorageLimit,
+        _ if !compiler_output_complete(process) => Outcome::Unverified,
         ProcessStatus::Failure
             if matches!(
                 process.termination.state(),
@@ -991,7 +1014,8 @@ pub(crate) fn failure_from_process(process: &ProcessOutput) -> Option<Failure> {
     if matches!(
         process.status,
         ProcessStatus::Timeout | ProcessStatus::StorageLimit | ProcessStatus::Success
-    ) {
+    ) || !compiler_output_complete(process)
+    {
         return None;
     }
     let termination = match process.termination.state() {
@@ -1108,6 +1132,10 @@ pub(crate) fn validate_saved_failure(
     if let Some(reason) = trial_compatibility(schema)? {
         bail!(reason);
     }
+    ensure!(
+        compiler_output_complete(process),
+        "The source trial compiler output exceeds the capture limit of {OUTPUT_LIMIT} bytes per pipe."
+    );
     let expected = failure.context("The source trial has no selected failure")?;
     ensure!(
         failure_from_process(process).as_ref() == Some(expected),
@@ -1344,7 +1372,7 @@ fn reduce(
         result.attempts += 1;
         if matches!(
             trial.outcome,
-            Outcome::Timeout | Outcome::StorageLimit | Outcome::HarnessError
+            Outcome::Timeout | Outcome::StorageLimit | Outcome::HarnessError | Outcome::Unverified
         ) {
             result.outcome = trial.outcome;
             result.detail = trial.detail;
@@ -2034,6 +2062,41 @@ mod tests {
             assert_eq!(a, b);
             assert!(!a.1.is_empty());
             syn::parse_file(&a.0).unwrap();
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn bounded_compiler_output_preserves_only_complete_failures() {
+        let diagnostic = "error: internal compiler error: bounded capture control\nquery stack during panic:\n#0 [type_of] capture_control\nend of query stack\n";
+        for stream in ["stdout", "stderr"] {
+            for clipped in [false, true] {
+                let padding = crate::process::OUTPUT_LIMIT + usize::from(clipped)
+                    - if stream == "stderr" {
+                        diagnostic.len()
+                    } else {
+                        0
+                    };
+                let redirect = if stream == "stderr" { "1>&2" } else { "" };
+                let mut command = Command::new("/bin/sh");
+                command.arg("-c").arg(format!(
+                    "printf '%s' '{diagnostic}' >&2\ndd if=/dev/zero bs={padding} count=1 {redirect} 2>/dev/null\nexit 101\n"
+                ));
+                let process =
+                    crate::process::run_command(&mut command, std::time::Duration::from_secs(10))
+                        .unwrap();
+                assert_eq!(process.status, ProcessStatus::Failure);
+                assert_eq!(process.exit_code, Some(101));
+                if clipped {
+                    assert!(
+                        failure_from_process(&process).is_none(),
+                        "{stream}: incomplete capture"
+                    );
+                    assert_eq!(resource_outcome(&process), Outcome::Unverified);
+                } else {
+                    assert_eq!(failure_from_process(&process).unwrap().kind, "ice");
+                }
+            }
         }
     }
 
