@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Check retained source-fuzz dependency identities after compilation. Reject changed, missing, or nonregular dependencies without compiler-defect claims.
+  Preserve process records, resource-stop outcomes, and the last verified reduction child.
+
 - Use Rust-compatible filenames for source-fuzz rlibs. Preserve logical dependency names and saved replay paths.
 
 - Bind source-fuzz screens, trials, and final reduction replays to retained source bytes.

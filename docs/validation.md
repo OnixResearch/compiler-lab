@@ -383,6 +383,11 @@ Trials use `compilation: source_identity_error` and optional `detail` for the ca
 Screen errors prevent eligibility, and reduction errors preserve the last verified child.
 Campaign, replay, and reduction reports retain the source cause.
 
+Each declared dependency must also remain a regular file with its frozen BLAKE3 digest.
+Dependency paths must not contain symbolic links.
+A failed dependency check reports `harness_error` without a selected compiler failure.
+Trials use `compilation: dependency_identity_error`, preserve the process record, and name the cause.
+
 Timeout and storage stops keep their resource outcomes.
 These checks bind file bytes at compiler boundaries, not an atomic execution identity.
 

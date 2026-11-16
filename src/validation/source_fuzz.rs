@@ -282,18 +282,21 @@ pub fn run(options: Options) -> Result<bool> {
                     command.current_dir(&directory);
                     set_compile_environment(&mut command);
                     let process = session.run(&format!("screen-{index:05}"), &mut command)?;
-                    let source_error = source_identity_error(
+                    let input_error = source_identity_error(
                         &directory,
                         &input.original_blake3,
                         input.original_source.len(),
                         &process,
-                    );
-                    screen.failure = if source_error.is_none() {
+                    )
+                    .or_else(|| {
+                        dependency_identity_error(&directory, &input.dependencies, &process)
+                    });
+                    screen.failure = if input_error.is_none() {
                         failure_from_process(&process)
                     } else {
                         None
                     };
-                    screen.outcome = if source_error.is_some() {
+                    screen.outcome = if input_error.is_some() {
                         Outcome::HarnessError
                     } else if screen.failure.is_some() {
                         Outcome::Fail
@@ -301,8 +304,8 @@ pub fn run(options: Options) -> Result<bool> {
                         resource_outcome(&process)
                     };
                     screen.eligible =
-                        process.status == ProcessStatus::Success && source_error.is_none();
-                    screen.reason = source_error.unwrap_or_else(|| {
+                        process.status == ProcessStatus::Success && input_error.is_none();
+                    screen.reason = input_error.unwrap_or_else(|| {
                         if screen.failure.is_some() {
                             "reference_crash"
                         } else if process.status == ProcessStatus::Success {
@@ -825,7 +828,14 @@ fn compile_trial(
     let process = session.run(&label, &mut command)?;
     fs::write(directory.join("stdout.txt"), &process.stdout)?;
     fs::write(directory.join("stderr.txt"), &process.stderr)?;
-    let detail = source_identity_error(directory, &source_blake3, source.len(), &process);
+    let source_error = source_identity_error(directory, &source_blake3, source.len(), &process);
+    let identity_kind = if source_error.is_some() {
+        "source_identity_error"
+    } else {
+        "dependency_identity_error"
+    };
+    let detail = source_error
+        .or_else(|| dependency_identity_error(directory, &input.dependencies, &process));
     let failure = if detail.is_none() {
         failure_from_process(&process)
     } else {
@@ -839,7 +849,7 @@ fn compile_trial(
         resource_outcome(&process)
     };
     let compilation = if detail.is_some() {
-        "source_identity_error".into()
+        identity_kind.into()
     } else if let Some(failure) = &failure {
         failure.kind.clone()
     } else {
@@ -919,6 +929,43 @@ fn source_identity_error(
     result.err().map(|error| {
         super::sentence(format!(
             "The frozen source failed its identity check: {error:#}"
+        ))
+    })
+}
+
+fn dependency_identity_error(
+    directory: &Path,
+    dependencies: &[DependencyIdentity],
+    process: &ProcessOutput,
+) -> Option<String> {
+    if matches!(
+        process.status,
+        ProcessStatus::Timeout | ProcessStatus::StorageLimit
+    ) {
+        return None;
+    }
+    let result = (|| -> Result<()> {
+        for dependency in dependencies {
+            let path = contained_file(directory, &dependency.path).with_context(|| {
+                format!(
+                    "Inspect the retained dependency at {}",
+                    directory.join(&dependency.path).display()
+                )
+            })?;
+            let observed = super::hash_file(&path)
+                .with_context(|| format!("Read the retained dependency at {}", path.display()))?;
+            ensure!(
+                observed == dependency.blake3,
+                "The retained dependency digest differs at {}: expected {}, observed {observed}",
+                path.display(),
+                dependency.blake3
+            );
+        }
+        Ok(())
+    })();
+    result.err().map(|error| {
+        super::sentence(format!(
+            "The frozen dependency failed its identity check: {error:#}"
         ))
     })
 }
@@ -2038,7 +2085,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn compiler_source_changes_cannot_establish_a_failure() {
+    fn compiler_input_changes_cannot_establish_a_failure() {
         use std::os::unix::fs::PermissionsExt;
 
         let temporary = tempfile::tempdir().unwrap();
@@ -2064,50 +2111,83 @@ mod tests {
         )
         .unwrap();
         let reference = compiler.toolchain.clone();
-        let real = compiler
-            .toolchain
-            .rustc
-            .to_string_lossy()
-            .replace('\'', "'\\''");
-        let source = "pub fn original_marker() -> u64 { 5 }\n";
-        let changed = source.replace("original_marker", "modified_marker");
-        let control = temporary.path().join("compiler-control");
+        let real = reference.rustc.to_string_lossy().replace('\'', "'\\''");
+        let dependency = PathBuf::from("dependencies/libaux.rlib");
+        fs::create_dir_all(temporary.path().join("dependencies")).unwrap();
         fs::write(
-            &control,
-            format!(
-                "#!/bin/sh\n'{real}' \"$@\" || exit \"$?\"\nprintf '%s' '{changed}' > source.rs\nprintf '%s\\n' 'error: internal compiler error: labeled source identity control' 'query stack during panic:' '#0 [type_of] source_identity_control' 'end of query stack' >&2\nexit 101\n"
-            ),
+            temporary.path().join("aux.rs"),
+            "pub fn value() -> u64 { 17 }\n",
         )
         .unwrap();
-        fs::set_permissions(&control, fs::Permissions::from_mode(0o755)).unwrap();
-        compiler.toolchain.rustc_blake3 = super::super::hash_file(&control).unwrap();
-        compiler.toolchain.rustc = control;
+        let mut build = reference.rustc_command();
+        build
+            .current_dir(temporary.path())
+            .args([
+                "--crate-name",
+                "aux",
+                "--crate-type",
+                "rlib",
+                "--edition",
+                "2024",
+                "aux.rs",
+                "-o",
+            ])
+            .arg(&dependency);
+        let built = session.run("build-dependency", &mut build).unwrap();
+        assert_eq!(built.status, ProcessStatus::Success, "{}", built.stderr);
+        let source = "pub fn original_marker() -> u64 { aux::value() + 5 }\n";
+        let changed = source.replace("original_marker", "modified_marker");
         let mut input = input(source);
         input.manifest.crate_type = "lib".into();
-        let directory = session.root.join("original");
-        prepare_trial(&directory, &input, temporary.path(), source).unwrap();
-        let trial = compile_trial(
-            &mut session,
-            &compiler,
-            &reference,
-            &input,
-            7,
-            0,
-            Vec::new(),
-            &directory,
-            source,
-            None,
-        )
-        .unwrap();
-        assert_eq!(trial.outcome, Outcome::HarnessError);
-        assert!(trial.failure.is_none());
-        assert_eq!(trial.process.status, ProcessStatus::Failure);
-        assert_eq!(trial.process.exit_code, Some(101));
-        assert_eq!(trial.source_blake3, digest(source));
-        assert_eq!(
-            fs::read_to_string(directory.join("source.rs")).unwrap(),
-            changed
-        );
+        input.dependencies.push(DependencyIdentity {
+            name: "aux".into(),
+            path: dependency.clone(),
+            blake3: super::super::hash_file(&temporary.path().join(&dependency)).unwrap(),
+        });
+        for (name, action) in [
+            ("source", format!("printf '%s' '{changed}' > source.rs")),
+            (
+                "dependency",
+                "printf '%s' 'changed dependency control' >> dependencies/libaux.rlib".into(),
+            ),
+        ] {
+            let control = temporary.path().join(format!("compiler-control-{name}"));
+            fs::write(
+                &control,
+                format!(
+                    "#!/bin/sh\n'{real}' \"$@\" || exit \"$?\"\n{action}\nprintf '%s\\n' 'error: internal compiler error: labeled input identity control' 'query stack during panic:' '#0 [type_of] input_identity_control' 'end of query stack' >&2\nexit 101\n"
+                ),
+            )
+            .unwrap();
+            fs::set_permissions(&control, fs::Permissions::from_mode(0o755)).unwrap();
+            compiler.toolchain.rustc_blake3 = super::super::hash_file(&control).unwrap();
+            compiler.toolchain.rustc = control;
+            let directory = session.root.join(name);
+            prepare_trial(&directory, &input, temporary.path(), source).unwrap();
+            let trial = compile_trial(
+                &mut session,
+                &compiler,
+                &reference,
+                &input,
+                7,
+                0,
+                Vec::new(),
+                &directory,
+                source,
+                None,
+            )
+            .unwrap();
+            assert_eq!(trial.outcome, Outcome::HarnessError, "{name}");
+            assert!(trial.failure.is_none(), "{name}");
+            assert_eq!(trial.process.status, ProcessStatus::Failure);
+            assert_eq!(trial.process.exit_code, Some(101));
+            let (path, expected) = if name == "source" {
+                (directory.join("source.rs"), &input.original_blake3)
+            } else {
+                (directory.join(&dependency), &input.dependencies[0].blake3)
+            };
+            assert_ne!(super::super::hash_file(&path).unwrap(), *expected, "{name}");
+        }
     }
 
     #[cfg(unix)]
