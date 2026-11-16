@@ -296,6 +296,14 @@ A missing, changed, or nonregular file reports `harness_error`, even when the de
 The report retains decoded observations and the frozen fixture digest.
 Nonzero exits, signals, timeouts, and storage stops keep their process-derived outcomes.
 
+After successful compilation, the retained source must match `fixture.source_blake3` and its original byte length.
+The lane repeats this check before successful inspection acceptance.
+Missing, changed, symbolic-link, or nonregular source reports `harness_error`.
+Reports retain the frozen source digest and any decoded observations.
+Process failures, timeouts, and storage stops retain their own outcomes.
+These checks establish stage-boundary file identity, not atomic execution identity.
+
+
 Schema `3` replaces the fixture's `executable_blake3` field with `executable_sha256`.
 Other decoder schemas cannot pass.
 The digest describes file bytes, not resident process memory.

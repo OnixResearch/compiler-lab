@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Bind debugger fixture source to its frozen BLAKE3 digest and byte count after compilation and before inspection acceptance.
+  Reject missing, changed, or nonregular source as `harness_error`. Preserve decoded observations and process outcomes.
+
 - Verify the final Rust source reduction with a fresh bounded compiler call and the complete saved ICE failure.
   Retain original, best, and final replay trials. Preserve reduction resource outcomes in replay and campaign reports.
 

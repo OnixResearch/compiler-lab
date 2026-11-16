@@ -317,6 +317,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         return Ok(Outcome::from_process(&output));
     }
     report.fixture.executable_sha256 = Some(file_digest(&report.fixture.executable)?);
+    verify_retained_source(&report.fixture)?;
     let root = report
         .fixture
         .source
@@ -405,9 +406,38 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     );
     report.decoded = Some(decoded);
     if outcome == Outcome::Pass {
+        verify_retained_source(&report.fixture)?;
         verify_retained_executable(&report.fixture)?;
     }
     Ok(outcome)
+}
+
+fn verify_retained_source(fixture: &Fixture) -> Result<()> {
+    let metadata = fs::symlink_metadata(&fixture.source).map_err(|error| {
+        anyhow::anyhow!(
+            "Inspect the retained debugger source at {}: {error}",
+            fixture.source.display()
+        )
+    })?;
+    let expected_bytes = SOURCE.len() as u64;
+    ensure!(
+        metadata.is_file() && metadata.len() == expected_bytes,
+        "The retained debugger source must be a regular file with {expected_bytes} bytes: {}",
+        fixture.source.display()
+    );
+    let observed = hash_file(&fixture.source).map_err(|error| {
+        anyhow::anyhow!(
+            "Read the retained debugger source at {}: {error:#}",
+            fixture.source.display()
+        )
+    })?;
+    ensure!(
+        observed == fixture.source_blake3,
+        "The debugger source digest differs at {}: expected {}, observed {observed}",
+        fixture.source.display(),
+        fixture.source_blake3
+    );
+    Ok(())
 }
 
 fn verify_retained_executable(fixture: &Fixture) -> Result<()> {
@@ -972,7 +1002,7 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn successful_inspection_needs_the_retained_executable() {
+    fn successful_inspection_needs_retained_fixture_files() {
         const CONTROL_ROOT: &str = "COMPILER_LAB_DEBUGGER_RETENTION_TEST_ROOT";
         const CONTROL_ACTION: &str = "COMPILER_LAB_DEBUGGER_RETENTION_TEST_ACTION";
         if let Some(root) = std::env::var_os(CONTROL_ROOT) {
@@ -1029,18 +1059,40 @@ mod tests {
                     fs::remove_file(&executable).unwrap();
                     fs::create_dir(&executable).unwrap();
                 }
+                "source-bytes" => {
+                    fs::write(&source, SOURCE.replace("seed - 48", "seed - 47")).unwrap();
+                }
+                "source-remove" => fs::remove_file(&source).unwrap(),
+                "source-symlink" => {
+                    let original = root.join("source-original.rs");
+                    fs::rename(&source, &original).unwrap();
+                    std::os::unix::fs::symlink(original, &source).unwrap();
+                }
+                "source-directory" => {
+                    fs::remove_file(&source).unwrap();
+                    fs::create_dir(&source).unwrap();
+                }
                 _ => panic!("Unknown executable control"),
             }
             return;
         }
         let test_binary = std::env::current_exe().unwrap();
         let quoted = test_binary.to_str().unwrap().replace('\'', "'\\''");
-        for action in ["remove", "bytes", "symlink", "directory"] {
+        for action in [
+            "source-bytes",
+            "source-remove",
+            "source-symlink",
+            "source-directory",
+            "remove",
+            "bytes",
+            "symlink",
+            "directory",
+        ] {
             let body = format!(
                 "if [ \"$1\" = \"--version\" ]; then exit 0; fi\n\
                  {CONTROL_ROOT}=\"${{4%/*}}\" {CONTROL_ACTION}={action} \
                  exec '{quoted}' --exact \
-                 validation::debugger::tests::successful_inspection_needs_the_retained_executable \
+                 validation::debugger::tests::successful_inspection_needs_retained_fixture_files \
                  --nocapture"
             );
             let (report, process) = failed_debugger(&body, "30000", "debugger-inspect");
