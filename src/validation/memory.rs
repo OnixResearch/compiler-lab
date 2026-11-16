@@ -97,6 +97,7 @@ struct CaseReport {
     origin: String,
     source: PathBuf,
     source_blake3: String,
+    miri_manifest: Option<ArtifactIdentity>,
     validity_contract: String,
     expected_stdout: String,
     expected_stderr: String,
@@ -215,17 +216,24 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         fs::create_dir_all(directory.join("src"))?;
         let source = directory.join("src/main.rs");
         fs::write(&source, &case.source)?;
-        fs::write(
-            directory.join("Cargo.toml"),
-            format!(
+        let miri_manifest = {
+            let path = directory.join("Cargo.toml");
+            let contents = format!(
                 "[package]\nname = \"memory-case-{index:04}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[workspace]\n"
-            ),
-        )?;
+            );
+            fs::write(&path, &contents)?;
+            (options.detector == DetectorMode::Miri).then(|| ArtifactIdentity {
+                path,
+                blake3: blake3::hash(contents.as_bytes()).to_hex().to_string(),
+                bytes: contents.len() as u64,
+            })
+        };
         report.cases.push(CaseReport {
             name: case.name.clone(),
             origin: case.origin.clone(),
             source_blake3: hash_file(&source)?,
             source,
+            miri_manifest,
             validity_contract: case.contract.clone(),
             expected_stdout: case.expected.clone(),
             expected_stderr: String::new(),
@@ -329,14 +337,14 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         }
     }
     for case in &mut report.cases {
-        verify_source(case)?;
+        verify_inputs(case)?;
         let result = [
             case.detector_artifact.as_ref(),
             case.reference_artifact.as_ref(),
             case.candidate_artifact.as_ref(),
         ]
         .into_iter()
-        .try_for_each(|artifact| verify_artifact(artifact, case.outcome));
+        .try_for_each(|artifact| verify_artifact(artifact, case.outcome, "memory executable"));
         result.inspect_err(|_| invalidate_identity(case))?;
     }
     report.passed = report
@@ -616,7 +624,11 @@ fn record_artifact(path: PathBuf) -> Result<ArtifactIdentity> {
     })
 }
 
-fn verify_artifact(artifact: Option<&ArtifactIdentity>, outcome: Outcome) -> Result<()> {
+fn verify_artifact(
+    artifact: Option<&ArtifactIdentity>,
+    outcome: Outcome,
+    label: &str,
+) -> Result<()> {
     if matches!(outcome, Outcome::Timeout | Outcome::StorageLimit) {
         return Ok(());
     }
@@ -625,31 +637,31 @@ fn verify_artifact(artifact: Option<&ArtifactIdentity>, outcome: Outcome) -> Res
     };
     let metadata = fs::symlink_metadata(&artifact.path).map_err(|error| {
         anyhow::anyhow!(
-            "Inspect the frozen memory executable at {}: {error}",
+            "Inspect the frozen {label} at {}: {error}",
             artifact.path.display()
         )
     })?;
     ensure!(
         metadata.is_file(),
-        "The frozen memory executable must be a regular file: {}",
+        "The frozen {label} must be a regular file: {}",
         artifact.path.display()
     );
     ensure!(
         metadata.len() == artifact.bytes,
-        "The memory executable size differs at {}: expected {}, observed {}",
+        "The {label} size differs at {}: expected {}, observed {}",
         artifact.path.display(),
         artifact.bytes,
         metadata.len()
     );
     let observed = hash_file(&artifact.path).map_err(|error| {
         anyhow::anyhow!(
-            "Read the frozen memory executable at {}: {error:#}",
+            "Read the frozen {label} at {}: {error:#}",
             artifact.path.display()
         )
     })?;
     ensure!(
         observed == artifact.blake3,
-        "The memory executable digest differs at {}: expected {}, observed {}",
+        "The {label} digest differs at {}: expected {}, observed {}",
         artifact.path.display(),
         artifact.blake3,
         observed
@@ -657,7 +669,7 @@ fn verify_artifact(artifact: Option<&ArtifactIdentity>, outcome: Outcome) -> Res
     Ok(())
 }
 
-fn verify_source(case: &mut CaseReport) -> Result<()> {
+fn verify_inputs(case: &mut CaseReport) -> Result<()> {
     if matches!(case.outcome, Outcome::Timeout | Outcome::StorageLimit) {
         return Ok(());
     }
@@ -683,10 +695,11 @@ fn verify_source(case: &mut CaseReport) -> Result<()> {
             case.source_blake3,
             observed
         );
+        verify_artifact(case.miri_manifest.as_ref(), Outcome::Pass, "Miri manifest")?;
         Ok(())
     })()
     .map_err(|error| {
-        anyhow::anyhow!("The frozen memory source failed its identity check: {error:#}")
+        anyhow::anyhow!("The frozen memory inputs failed their identity check: {error:#}")
     });
     if result.is_err() {
         invalidate_identity(case);
@@ -700,7 +713,7 @@ fn screen_case(
     index: usize,
     case: &mut CaseReport,
 ) -> Result<()> {
-    verify_source(case)?;
+    verify_inputs(case)?;
     let label = format!("memory-{index:04}-detector");
     let directory = case.source.parent().unwrap().parent().unwrap();
     let execution = match detector.mode {
@@ -735,7 +748,7 @@ fn screen_case(
             let compiled = process_passed(&output);
             case.outcome = Outcome::from_process(&output);
             case.detector_compile = Some(output);
-            verify_source(case)?;
+            verify_inputs(case)?;
             if !compiled {
                 if case.outcome == Outcome::Fail {
                     case.outcome = Outcome::Unsupported;
@@ -761,9 +774,13 @@ fn screen_case(
         case.outcome = Outcome::Unsupported;
     }
     case.detector_execution = Some(execution);
-    verify_source(case)?;
-    verify_artifact(case.detector_artifact.as_ref(), case.outcome)
-        .inspect_err(|_| invalidate_identity(case))?;
+    verify_inputs(case)?;
+    verify_artifact(
+        case.detector_artifact.as_ref(),
+        case.outcome,
+        "memory executable",
+    )
+    .inspect_err(|_| invalidate_identity(case))?;
     if case.invalid_control {
         if case.validity == Validity::DetectorRejected {
             case.verdict = Verdict::InvalidControlRejected;
@@ -837,7 +854,7 @@ fn compare_native(
     index: usize,
     case: &mut CaseReport,
 ) -> Result<()> {
-    verify_source(case)?;
+    verify_inputs(case)?;
     let reference_binary = case
         .source
         .parent()
@@ -864,7 +881,7 @@ fn compare_native(
     let compiled = process_passed(&output);
     case.outcome = Outcome::from_process(&output);
     case.reference_compile = Some(output);
-    verify_source(case)?;
+    verify_inputs(case)?;
     let reference_ok = if compiled {
         let artifact =
             record_artifact(reference_binary).inspect_err(|_| invalidate_identity(case))?;
@@ -875,9 +892,13 @@ fn compare_native(
         let valid = exact_result(&output, &case.expected_stdout);
         case.outcome = Outcome::from_process(&output);
         case.reference_execution = Some(output);
-        verify_source(case)?;
-        verify_artifact(case.reference_artifact.as_ref(), case.outcome)
-            .inspect_err(|_| invalidate_identity(case))?;
+        verify_inputs(case)?;
+        verify_artifact(
+            case.reference_artifact.as_ref(),
+            case.outcome,
+            "memory executable",
+        )
+        .inspect_err(|_| invalidate_identity(case))?;
         valid
     } else {
         false
@@ -911,7 +932,7 @@ fn compare_native(
     let compiled = process_passed(&output);
     case.outcome = Outcome::from_process(&output);
     case.candidate_compile = Some(output);
-    verify_source(case)?;
+    verify_inputs(case)?;
     let candidate_ok = if compiled {
         let artifact = record_artifact(binary).inspect_err(|_| invalidate_identity(case))?;
         let mut command = Command::new(&artifact.path);
@@ -921,9 +942,13 @@ fn compare_native(
         let valid = exact_result(&output, &case.expected_stdout);
         case.outcome = Outcome::from_process(&output);
         case.candidate_execution = Some(output);
-        verify_source(case)?;
-        verify_artifact(case.candidate_artifact.as_ref(), case.outcome)
-            .inspect_err(|_| invalidate_identity(case))?;
+        verify_inputs(case)?;
+        verify_artifact(
+            case.candidate_artifact.as_ref(),
+            case.outcome,
+            "memory executable",
+        )
+        .inspect_err(|_| invalidate_identity(case))?;
         valid
     } else {
         false
@@ -1332,23 +1357,24 @@ mod tests {
         let path = directory.path().join("executable");
         fs::write(&path, b"first").unwrap();
         let artifact = record_artifact(path.clone()).unwrap();
-        assert!(verify_artifact(Some(&artifact), Outcome::Pass).is_ok());
+        assert!(verify_artifact(Some(&artifact), Outcome::Pass, "memory executable").is_ok());
         fs::write(&path, b"other").unwrap();
-        assert!(verify_artifact(Some(&artifact), Outcome::Pass).is_err());
+        assert!(verify_artifact(Some(&artifact), Outcome::Pass, "memory executable").is_err());
         fs::write(&path, b"longer replacement").unwrap();
-        assert!(verify_artifact(Some(&artifact), Outcome::Pass).is_err());
+        assert!(verify_artifact(Some(&artifact), Outcome::Pass, "memory executable").is_err());
         fs::remove_file(&path).unwrap();
-        let missing = verify_artifact(Some(&artifact), Outcome::Pass).unwrap_err();
+        let missing =
+            verify_artifact(Some(&artifact), Outcome::Pass, "memory executable").unwrap_err();
         assert_eq!(Outcome::from_error(&missing), Outcome::HarnessError);
         for outcome in [Outcome::Timeout, Outcome::StorageLimit] {
-            assert!(verify_artifact(Some(&artifact), outcome).is_ok());
+            assert!(verify_artifact(Some(&artifact), outcome, "memory executable").is_ok());
         }
         #[cfg(unix)]
         {
             let target = directory.path().join("same-bytes");
             fs::write(&target, b"first").unwrap();
             std::os::unix::fs::symlink(&target, &path).unwrap();
-            assert!(verify_artifact(Some(&artifact), Outcome::Pass).is_err());
+            assert!(verify_artifact(Some(&artifact), Outcome::Pass, "memory executable").is_err());
         }
     }
 
@@ -1396,6 +1422,7 @@ mod tests {
             origin: "builtin:test".to_owned(),
             source_blake3: hash_file(&source).unwrap(),
             source,
+            miri_manifest: None,
             validity_contract: "The source uses defined arithmetic and catches checked overflow."
                 .to_owned(),
             expected_stdout: "true:true\n".to_owned(),
@@ -1444,6 +1471,8 @@ mod tests {
             ("candidate", "source"),
             ("reference", "executable"),
             ("candidate", "executable"),
+            ("reference", "manifest"),
+            ("candidate", "manifest"),
         ] {
             let directory = tempfile::tempdir().unwrap();
             let mut session = CommonOptions {
@@ -1459,10 +1488,32 @@ mod tests {
             fs::create_dir(session.root.join("tmp")).unwrap();
             let source = session.root.join("case/src/main.rs");
             fs::create_dir_all(source.parent().unwrap()).unwrap();
-            let mutation = if changed == "source" {
-                r#"std::fs::write(file!(), "fn main() { println!(\"34\"); }\n").unwrap();"#
-            } else {
-                "std::fs::remove_file(std::env::current_exe().unwrap()).unwrap();"
+            let miri_manifest = (changed == "manifest").then(|| {
+                let path = source
+                    .parent()
+                    .unwrap()
+                    .parent()
+                    .unwrap()
+                    .join("Cargo.toml");
+                let text = b"[workspace]\n";
+                fs::write(&path, text).unwrap();
+                ArtifactIdentity {
+                    path,
+                    blake3: blake3::hash(text).to_hex().to_string(),
+                    bytes: text.len() as u64,
+                }
+            });
+            let mutation = match changed {
+                "source" => {
+                    r#"std::fs::write(file!(), "fn main() { println!(\"34\"); }\n").unwrap();"#
+                }
+                "manifest" => {
+                    r#"std::fs::write(
+                        std::path::Path::new(file!()).parent().unwrap().parent().unwrap().join("Cargo.toml"),
+                        "[workspacE]\n"
+                    ).unwrap();"#
+                }
+                _ => "std::fs::remove_file(std::env::current_exe().unwrap()).unwrap();",
             };
             fs::write(
                 &source,
@@ -1494,8 +1545,9 @@ mod tests {
                 origin: "builtin:test".to_owned(),
                 source_blake3: hash_file(&source).unwrap(),
                 source,
+                miri_manifest,
                 validity_contract:
-                    "The program changes only its retained source or executable and prints a constant."
+                    "The program changes one retained input or executable and prints a constant."
                         .to_owned(),
                 expected_stdout: "34\n".to_owned(),
                 expected_stderr: String::new(),
@@ -1515,7 +1567,7 @@ mod tests {
                 compiler_defect: false,
             };
             let result = compare_native(&mut session, &reference, &candidate, 0, &mut case);
-            assert!(result.is_err(), "{stage}: {:?}", case.outcome);
+            assert!(result.is_err(), "{stage} {changed}: {:?}", case.outcome);
             assert_eq!(case.outcome, Outcome::HarnessError);
             assert_eq!(case.validity, Validity::Unknown);
             assert_eq!(case.verdict, Verdict::Unverified);
@@ -1530,6 +1582,10 @@ mod tests {
             assert_eq!(completed.stdout, "34\n");
             if changed == "source" {
                 assert_ne!(case.source_blake3, hash_file(&case.source).unwrap());
+            } else if changed == "manifest" {
+                assert_eq!(case.source_blake3, hash_file(&case.source).unwrap());
+                let manifest = case.miri_manifest.as_ref().unwrap();
+                assert_ne!(manifest.blake3, hash_file(&manifest.path).unwrap());
             } else {
                 assert_eq!(case.source_blake3, hash_file(&case.source).unwrap());
                 assert!(
@@ -1566,6 +1622,7 @@ mod tests {
             origin: "builtin:test".to_owned(),
             source: PathBuf::from("src/main.rs"),
             source_blake3: String::new(),
+            miri_manifest: None,
             validity_contract: "A valid allocation".to_owned(),
             expected_stdout: String::new(),
             expected_stderr: String::new(),
