@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Preserve complete multiline panic messages in exact source-fuzz failure identities.
+  Reject changed continuation values during replay, reduction, and regression export. Keep query and backtrace boundaries separate.
+
 - Preserve location-like diagnostic values in exact source-fuzz failure identities.
   Normalize source positions only in rustc panic headers. Keep message, query, and signal values exact.
 

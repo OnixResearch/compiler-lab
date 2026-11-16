@@ -1059,12 +1059,7 @@ pub(crate) fn failure_from_process(process: &ProcessOutput) -> Option<Failure> {
                 "rustc panicked at{}",
                 normalize_panic_location(location)
             ));
-            if let Some(message) = lines
-                .get(index + 1)
-                .filter(|message| !message.trim().is_empty())
-            {
-                evidence.push(message.trim().to_owned());
-            }
+            extend_panic_message(&mut evidence, &lines[index + 1..]);
         }
         if line.starts_with("query stack during panic:") {
             query = true;
@@ -1151,6 +1146,49 @@ pub(crate) fn validate_saved_failure(
 
 pub(crate) fn exact_failure_matches(expected: &Failure, process: &ProcessOutput) -> bool {
     local_failure(expected) && failure_from_process(process).as_ref() == Some(expected)
+}
+
+// Keep the complete panic message. Ignore separate compiler diagnostic sections.
+fn extend_panic_message(evidence: &mut Vec<String>, lines: &[&str]) {
+    let end = lines
+        .iter()
+        .position(|line| {
+            line.starts_with("note: run with")
+                || *line == "stack backtrace:"
+                || line.starts_with("fatal runtime error:")
+                || line.starts_with("query stack during panic:")
+                || line.starts_with("error: the compiler unexpectedly panicked")
+                || line.starts_with("error: internal compiler error:")
+                || line.starts_with("thread 'rustc") && line.contains("panicked at")
+        })
+        .unwrap_or(lines.len());
+    let mut message = &lines[..end];
+    while message.first().is_some_and(|line| line.trim().is_empty()) {
+        message = &message[1..];
+    }
+    while message.last().is_some_and(|line| line.trim().is_empty()) {
+        message = &message[..message.len() - 1];
+    }
+    let Some((first, rest)) = message.split_first() else {
+        return;
+    };
+    let Some((last, middle)) = rest.split_last() else {
+        evidence.push(first.trim().to_owned());
+        return;
+    };
+    let first = first.trim_start();
+    let last = last.trim_end();
+    let capacity =
+        first.len() + last.len() + middle.iter().map(|line| line.len()).sum::<usize>() + rest.len();
+    let mut message = String::with_capacity(capacity);
+    message.push_str(first);
+    for line in middle {
+        message.push('\n');
+        message.push_str(line);
+    }
+    message.push('\n');
+    message.push_str(last);
+    evidence.push(message);
 }
 
 // Normalize source positions only in a rustc panic header.
@@ -2179,6 +2217,103 @@ mod tests {
         let changed = child_result("ABRT", "signal value `value.rs:99:8`\n");
         let expected = failure_from_process(&original).unwrap();
         assert!(!exact_failure_matches(&expected, &changed));
+    }
+
+    #[test]
+    fn multiline_panic_values_are_exact() {
+        let observe = |message: &str| {
+            rejected(
+                &format!(
+                    "thread 'rustc' panicked at compiler/failure.rs:11:2:\n{message}\nquery stack during panic:\n#0 [type_of] item\nend of query stack"
+                ),
+                Some(101),
+            )
+        };
+        for (original, changed) in [
+            (
+                "assertion failed\n  left: 11\n right: 22",
+                "assertion failed\n  left: 99\n right: 22",
+            ),
+            (
+                "assertion failed\n  left: 11\n right: 22",
+                "assertion failed\n  left: 11\n right: 88",
+            ),
+            (
+                "assertion failed\n  left: 11\n right: 22",
+                "assertion failed\n   left: 11\n right: 22",
+            ),
+            (
+                "assertion failed\n  left: 11\n right: 22",
+                "assertion failed\n  left: 11\n\n right: 22",
+            ),
+            (
+                "assertion failed\n  left: \"a  b\"",
+                "assertion failed\n  left: \"a b\"",
+            ),
+            (
+                "assertion failed\nnote: value 11",
+                "assertion failed\nnote: value 99",
+            ),
+        ] {
+            let expected = failure_from_process(&observe(original)).unwrap();
+            assert!(
+                !exact_failure_matches(&expected, &observe(changed)),
+                "{changed}"
+            );
+        }
+        let original = rejected(
+            "thread 'rustc' panicked at compiler/failure.rs:11:2:\nassertion failed\n  left: 11",
+            Some(101),
+        );
+        let changed = rejected(
+            "thread 'rustc' panicked at compiler/failure.rs:11:2:\nassertion failed\n  left: 99",
+            Some(101),
+        );
+        let expected = failure_from_process(&original).unwrap();
+        assert!(!exact_failure_matches(&expected, &changed));
+    }
+
+    #[test]
+    fn panic_message_boundaries_preserve_query_identity() {
+        let observe = |noise: &str, query: &str| {
+            rejected(
+                &format!(
+                    "thread 'rustc' panicked at compiler/failure.rs:11:2:\nassertion failed\n  left: 11\n right: 22\n{noise}\nquery stack during panic:\n#0 [type_of] {query}\nend of query stack"
+                ),
+                Some(101),
+            )
+        };
+        for (first, second) in [
+            (
+                "stack backtrace:\n  0: 0x1111 frame",
+                "stack backtrace:\n  0: 0x9999 frame",
+            ),
+            (
+                "note: run with `RUST_BACKTRACE=1` to display a backtrace",
+                "note: run with `RUST_BACKTRACE=full` to display a backtrace",
+            ),
+            (
+                "error: the compiler unexpectedly panicked. First report.",
+                "error: the compiler unexpectedly panicked. Second report.",
+            ),
+        ] {
+            let expected = failure_from_process(&observe(first, "item_a")).unwrap();
+            assert!(exact_failure_matches(&expected, &observe(second, "item_a")));
+            assert!(!exact_failure_matches(
+                &expected,
+                &observe(second, "item_b")
+            ));
+        }
+        let message = rejected(
+            "thread 'rustc' panicked at compiler/failure.rs:11:2:\nassertion failed\nquery [type_of] item_a\nquery stack during panic:\n#0 [type_of] item_b\nend of query stack",
+            Some(101),
+        );
+        let query = rejected(
+            "thread 'rustc' panicked at compiler/failure.rs:11:2:\nassertion failed\nquery stack during panic:\n#0 [type_of] item_a\n#1 [type_of] item_b\nend of query stack",
+            Some(101),
+        );
+        let expected = failure_from_process(&message).unwrap();
+        assert!(!exact_failure_matches(&expected, &query));
     }
 
     #[test]

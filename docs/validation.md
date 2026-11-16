@@ -414,6 +414,11 @@ It preserves internal spaces, tabs, and Unicode whitespace in retained diagnosti
 ICE messages, panic messages, and signal diagnostics keep text that resembles a source location.
 Diagnostic values such as `value.rs:11:2` remain exact.
 
+Panic messages retain every message line, including assertion values, internal blank lines, and indentation.
+Capture stops at a backtrace, a backtrace request note, a query stack, another compiler diagnostic, or the end of stderr.
+Query identities remain separate evidence.
+Each message uses one evidence field, so message text cannot become query evidence.
+
 A Unix signal identity includes its number, host operating system, and architecture.
 Exact replay needs the current operating system and architecture.
 Distinct signals cannot satisfy one failure contract, even with identical or empty diagnostics.
@@ -425,7 +430,7 @@ Missing or unknown termination cannot establish an exact failure.
 Malformed termination records and inconsistent saved failure evidence refuse replay.
 
 Schema-2 saved failures must agree with their raw process evidence under this rule.
-Old identities that collapsed meaningful whitespace or diagnostic location values refuse replay and regression export.
+Old identities that discarded diagnostic content or meaningful whitespace refuse replay and regression export.
 
 Controller timeouts and storage stops retain their resource outcomes and do not become compiler failures.
 Reduction still needs a named ICE and preserves its exact termination and diagnostic identity.
