@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Preserve location-like diagnostic values in exact source-fuzz failure identities.
+  Normalize source positions only in rustc panic headers. Keep message, query, and signal values exact.
+
 - Preserve internal diagnostic whitespace in exact source-fuzz failure identities.
   Reject changed message and query values during replay, reduction, and regression export. Keep source-position normalization.
 

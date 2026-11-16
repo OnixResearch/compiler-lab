@@ -1048,10 +1048,7 @@ pub(crate) fn failure_from_process(process: &ProcessOutput) -> Option<Failure> {
             let message = line
                 .strip_prefix("error: internal compiler error:")
                 .unwrap();
-            evidence.push(format!(
-                "internal compiler error:{}",
-                normalize_locations(message)
-            ));
+            evidence.push(format!("internal compiler error:{}", message.trim()));
         }
         if line.starts_with("thread 'rustc") && line.contains("panicked at") {
             let location = line
@@ -1060,13 +1057,13 @@ pub(crate) fn failure_from_process(process: &ProcessOutput) -> Option<Failure> {
                 .unwrap_or(line);
             evidence.push(format!(
                 "rustc panicked at{}",
-                normalize_locations(location)
+                normalize_panic_location(location)
             ));
             if let Some(message) = lines
                 .get(index + 1)
                 .filter(|message| !message.trim().is_empty())
             {
-                evidence.push(normalize_locations(message));
+                evidence.push(message.trim().to_owned());
             }
         }
         if line.starts_with("query stack during panic:") {
@@ -1077,7 +1074,7 @@ pub(crate) fn failure_from_process(process: &ProcessOutput) -> Option<Failure> {
                 .split_once(' ')
                 .map(|(_, value)| value)
                 .unwrap_or(line);
-            evidence.push(format!("query {}", normalize_locations(frame)));
+            evidence.push(format!("query {}", frame.trim()));
         } else if query && line.contains("end of query stack") {
             query = false;
         }
@@ -1086,7 +1083,7 @@ pub(crate) fn failure_from_process(process: &ProcessOutput) -> Option<Failure> {
         "ice"
     } else if matches!(termination, FailureTermination::UnixSignal { .. }) {
         evidence.clear();
-        evidence.push(normalize_locations(&process.stderr));
+        evidence.push(process.stderr.trim().to_owned());
         "compiler_signal"
     } else {
         return None;
@@ -1156,8 +1153,8 @@ pub(crate) fn exact_failure_matches(expected: &Failure, process: &ProcessOutput)
     local_failure(expected) && failure_from_process(process).as_ref() == Some(expected)
 }
 
-// Normalize source positions. Keep internal whitespace, diagnostic values, and compiler paths exact.
-fn normalize_locations(text: &str) -> String {
+// Normalize source positions only in a rustc panic header.
+fn normalize_panic_location(text: &str) -> String {
     let text = text.trim();
     let mut normalized = String::with_capacity(text.len());
     for fragment in text.split_inclusive(char::is_whitespace) {
@@ -2141,6 +2138,47 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn location_text_in_diagnostic_values_is_exact() {
+        for (original, changed) in [
+            ("value.rs:11:2", "value.rs:99:8"),
+            ("'value.rs:11:2'", "'value.rs:99:8'"),
+            ("`value.rs:11:2`", "`value.rs:99:8`"),
+            ("\"value.rs:11:2\"", "\"value.rs:99:8\""),
+        ] {
+            for field in ["ice", "panic", "query"] {
+                let observe = |value: &str| {
+                    let diagnostic = match field {
+                        "ice" => format!(
+                            "error: internal compiler error: {value}\nquery stack during panic:\n#0 [type_of] item\nend of query stack"
+                        ),
+                        "panic" => format!(
+                            "thread 'rustc' panicked at compiler/failure.rs:11:2:\n{value}\nquery stack during panic:\n#0 [type_of] item\nend of query stack"
+                        ),
+                        _ => format!(
+                            "error: internal compiler error: value\nquery stack during panic:\n#0 [type_of] {value}\nend of query stack"
+                        ),
+                    };
+                    rejected(&diagnostic, Some(101))
+                };
+                let expected = failure_from_process(&observe(original)).unwrap();
+                assert!(
+                    !exact_failure_matches(&expected, &observe(changed)),
+                    "{field}: {original}"
+                );
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn location_text_in_signal_diagnostics_is_exact() {
+        let original = child_result("ABRT", "signal value `value.rs:11:2`\n");
+        let changed = child_result("ABRT", "signal value `value.rs:99:8`\n");
+        let expected = failure_from_process(&original).unwrap();
+        assert!(!exact_failure_matches(&expected, &changed));
     }
 
     #[test]

@@ -406,10 +406,13 @@ These checks bind file bytes at compiler boundaries, not an atomic execution ide
 
 The failure identity binds its kind, observed termination, and conservatively normalized diagnostics.
 
-The normalizer ignores outer formatting whitespace and source position numbers.
+The normalizer ignores outer formatting whitespace.
+It normalizes source position numbers only in rustc panic headers.
+Compiler paths in those headers remain exact.
+
 It preserves internal spaces, tabs, and Unicode whitespace in retained diagnostic values and query identities.
-Signal diagnostics use the same rule.
-A whitespace change inside a quoted value cannot satisfy the original failure identity.
+ICE messages, panic messages, and signal diagnostics keep text that resembles a source location.
+Diagnostic values such as `value.rs:11:2` remain exact.
 
 A Unix signal identity includes its number, host operating system, and architecture.
 Exact replay needs the current operating system and architecture.
@@ -422,7 +425,7 @@ Missing or unknown termination cannot establish an exact failure.
 Malformed termination records and inconsistent saved failure evidence refuse replay.
 
 Schema-2 saved failures must agree with their raw process evidence under this rule.
-Old identities that collapsed meaningful whitespace refuse replay and regression export.
+Old identities that collapsed meaningful whitespace or diagnostic location values refuse replay and regression export.
 
 Controller timeouts and storage stops retain their resource outcomes and do not become compiler failures.
 Reduction still needs a named ICE and preserves its exact termination and diagnostic identity.
