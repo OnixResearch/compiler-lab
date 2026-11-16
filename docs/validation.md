@@ -344,6 +344,11 @@ Programs never execute and imported source never enters the native JIT.
 Dependencies must be prebuilt rlibs.
 The harness does not run Cargo or build scripts.
 
+The harness retains each dependency as `dependencies/lib<name>.rlib`.
+The logical name stays unchanged in `--extern`.
+This form supports ordinary names, aliases, and names with a `lib` prefix.
+Replay and reduction reuse each saved dependency path and digest.
+
 The static source screen rejects visible `include!`, `include_str!`, and `include_bytes!` calls, including nested calls and raw identifier spellings.
 It inspects tokens instead of rendered text.
 String literals and identifier comparisons do not create external input claims.

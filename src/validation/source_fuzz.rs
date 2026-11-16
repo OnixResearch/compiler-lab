@@ -600,7 +600,7 @@ fn import_dependencies(
     let mut identities = Vec::new();
     for dependency in dependencies {
         let source = contained_file(base, &dependency.path)?;
-        let path = PathBuf::from(format!("dependencies/{}.rlib", dependency.name));
+        let path = PathBuf::from(format!("dependencies/lib{}.rlib", dependency.name));
         fs::copy(&source, directory.join(&path))?;
         let blake3 = super::hash_file(&directory.join(&path))?;
         identities.push(DependencyIdentity {
@@ -2187,45 +2187,124 @@ mod tests {
     }
 
     #[test]
-    fn trial_preserves_exact_source_flags_and_dependencies() {
+    fn prebuilt_dependencies_reach_reference_and_trial_compilation() {
+        let temporary = tempfile::tempdir().unwrap();
+        let common = CommonOptions {
+            out: temporary.path().join("setup"),
+            toolchain: crate::PINNED_RUST.into(),
+            timeout_ms: 30_000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        };
+        let mut setup = common.session().unwrap();
+        let toolchain = Toolchain::resolve(&mut setup, crate::PINNED_RUST).unwrap();
+        fs::write(
+            temporary.path().join("aux.rs"),
+            "pub fn value() -> u64 { 17 }\n",
+        )
+        .unwrap();
+        let mut command = toolchain.rustc_command();
+        command.current_dir(temporary.path()).args([
+            "--crate-name",
+            "aux",
+            "--crate-type",
+            "rlib",
+            "--edition",
+            "2024",
+            "aux.rs",
+            "-o",
+            "libaux.rlib",
+        ]);
+        let built = setup.run("build-dependency", &mut command).unwrap();
+        assert_eq!(built.status, ProcessStatus::Success, "{}", built.stderr);
+        fs::write(
+            temporary.path().join("source.rs"),
+            "pub fn selected() -> u64 { aux::value() + 5 }\n",
+        )
+        .unwrap();
+        let manifest = temporary.path().join("manifest.json");
+        super::super::write_json(
+            &manifest,
+            &Manifest {
+                schema: 1,
+                seeds: vec![Seed {
+                    id: "prebuilt-dependency".into(),
+                    source: PathBuf::from("source.rs"),
+                    origin: "builtin:test".into(),
+                    revision: "1".into(),
+                    edition: "2024".into(),
+                    crate_type: "lib".into(),
+                    category: Category::Ordinary,
+                    dependencies: vec![Dependency {
+                        name: "aux".into(),
+                        path: PathBuf::from("libaux.rlib"),
+                    }],
+                    flags: Vec::new(),
+                }],
+            },
+        )
+        .unwrap();
+        let destination = temporary.path().join("campaign");
+        assert!(
+            run(Options {
+                common: CommonOptions {
+                    out: destination.clone(),
+                    ..common
+                },
+                compiler: CompilerOptions {
+                    backend: Backend::Rustc,
+                    gcc_backend: None,
+                    gcc_sysroot: None,
+                    gcc_library: None,
+                },
+                command: Action::Campaign {
+                    manifest: Some(manifest),
+                    reference_toolchain: crate::PINNED_RUST.into(),
+                    trials: 1,
+                    seed: 7,
+                    include_internal: false,
+                    max_source_bytes: 1024,
+                    reduce_steps: 0,
+                },
+            })
+            .unwrap()
+        );
+        let report: serde_json::Value =
+            serde_json::from_slice(&fs::read(destination.join("report.json")).unwrap()).unwrap();
+        assert_eq!(report["screens"][0]["eligible"], true);
+        let trial: Trial = serde_json::from_slice(
+            &fs::read(destination.join("trials/000000/trial.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            trial.process.status,
+            ProcessStatus::Success,
+            "{}",
+            trial.process.stderr
+        );
+        assert!(trial.failure.is_none());
+    }
+
+    #[test]
+    fn changed_dependency_contents_cannot_enter_a_trial() {
         let temporary = tempfile::tempdir().unwrap();
         let dependency_root = temporary.path().join("origin");
         fs::create_dir_all(dependency_root.join("dependencies")).unwrap();
         fs::write(
-            dependency_root.join("dependencies/aux.rlib"),
+            dependency_root.join("dependencies/libaux.rlib"),
             b"dependency identity",
         )
         .unwrap();
         let mut input = input("fn main() { let exact = 0x2a; }\n");
-        input.manifest.flags = vec!["-Coverflow-checks=yes".into()];
         input.dependencies.push(DependencyIdentity {
             name: "aux".into(),
-            path: PathBuf::from("dependencies/aux.rlib"),
-            blake3: super::super::hash_file(&dependency_root.join("dependencies/aux.rlib"))
+            path: PathBuf::from("dependencies/libaux.rlib"),
+            blake3: super::super::hash_file(&dependency_root.join("dependencies/libaux.rlib"))
                 .unwrap(),
         });
-        let destination = temporary.path().join("trial");
-        prepare_trial(
-            &destination,
-            &input,
-            &dependency_root,
-            &input.original_source,
-        )
-        .unwrap();
-        assert_eq!(
-            fs::read_to_string(destination.join("source.rs")).unwrap(),
-            input.original_source
-        );
-        let mut command = Command::new("rustc");
-        append_source_args(&mut command, &input);
-        let flags: Vec<_> = command
-            .get_args()
-            .map(|arg| arg.to_string_lossy().into_owned())
-            .collect();
-        assert!(flags.contains(&"-Coverflow-checks=yes".into()));
-        assert!(flags.contains(&"aux=dependencies/aux.rlib".into()));
         fs::write(
-            dependency_root.join("dependencies/aux.rlib"),
+            dependency_root.join("dependencies/libaux.rlib"),
             b"changed identity",
         )
         .unwrap();

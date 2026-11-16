@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use Rust-compatible filenames for source-fuzz rlibs. Preserve logical dependency names and saved replay paths.
+
 - Bind source-fuzz screens, trials, and final reduction replays to retained source bytes.
   Reject source identity errors without compiler-defect claims, and preserve resource-stop outcomes.
 
