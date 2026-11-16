@@ -276,6 +276,10 @@ LLDB needs the Python SB API and permission to debug child processes.
 The fixture needs two resolved breakpoints, expected source locations, three stack frames, and exact local values.
 Reports record breakpoint identifiers, hit counts, frames, local types, and values.
 
+Each of the three checked frames needs a line inside the frozen fixture source.
+The first frame must also match the requested breakpoint line.
+The frame check names the permitted source line range.
+
 The `breakpoint-identities` check needs two distinct, nonzero breakpoint IDs.
 IDs need not be consecutive.
 

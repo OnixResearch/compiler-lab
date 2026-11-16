@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reject debugger frame lines outside the frozen fixture source.
+  Retain decoded observations and name the valid line range. Preserve process-failure outcomes.
+
 - Reject incomplete source-fuzz compiler output as exact failure evidence.
   Preserve complete captures at the bound, raw process records, and resource-stop outcomes.
 

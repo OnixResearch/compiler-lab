@@ -539,6 +539,7 @@ fn validate(
     expected_executable: &Path,
     expected_executable_sha256: &str,
 ) -> Vec<Check> {
+    let source_lines = SOURCE.lines().count() as u32;
     let mut checks = Vec::new();
     let mut check = |name: String, passed: bool, expected: String, observed: String| {
         checks.push(Check {
@@ -658,12 +659,13 @@ fn validate(
                     && function_matches(&frame.function, function)
                     && frame.file == source
                     && frame.line > 0
+                    && frame.line <= source_lines
                     && (frame_index != 0 || frame.line == line)
             });
             check(
                 format!("breakpoint-{index}-frame-{frame_index}"),
                 valid,
-                (*function).into(),
+                format!("{function} at {}:1..={source_lines}", source.display()),
                 format!("{frame:?}"),
             );
         }
@@ -933,6 +935,26 @@ mod tests {
                 .unwrap()
                 .remove(field);
             assert!(serde_json::from_value::<DecodedResult>(missing).is_err());
+        }
+    }
+
+    #[test]
+    fn frame_locations_must_stay_inside_the_frozen_source() {
+        let last_line = SOURCE.lines().count() as u32;
+        let mut boundary = observations();
+        boundary.observations[0].frames[2].line = last_line;
+        assert!(accepted(&boundary));
+        for stop in 0..2 {
+            for frame in 1..3 {
+                for line in [0, last_line + 1] {
+                    let mut decoded = observations();
+                    decoded.observations[stop].frames[frame].line = line;
+                    assert!(
+                        !accepted(&decoded),
+                        "stop {stop}, frame {frame}, line {line}"
+                    );
+                }
+            }
         }
     }
 
