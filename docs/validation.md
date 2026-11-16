@@ -393,6 +393,13 @@ For Miri, this rule also applies to Cargo diagnostics.
 Reports retain the process result.
 The lane does not start native comparison.
 
+Detector rejection needs a normal exit with code 1 and the mode-specific diagnostic.
+`request.detector_error_exit_code` records the fixed rejection code.
+ASan runtime options explicitly set `exitcode=1`.
+A signal or unexpected exit code cannot qualify, even with a detector error prefix.
+The invalid control cannot pass or start native comparison after those outcomes.
+The refusal detail names the unexpected code or absence of an exit code.
+
 A detector observation needs complete captured stdout and stderr.
 Each pipe has a one MiB byte bound.
 Truncation keeps validity unknown and reports `unverified`, even when the retained prefix names a detector error.

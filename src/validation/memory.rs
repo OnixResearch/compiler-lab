@@ -18,7 +18,8 @@ use std::{
 };
 
 const MIRI_FLAGS: &str = "-Zmiri-seed=0";
-const ASAN_OPTIONS: &str = "halt_on_error=1:abort_on_error=0:detect_leaks=0";
+const DETECTOR_ERROR_EXIT_CODE: i32 = 1;
+const ASAN_OPTIONS: &str = "halt_on_error=1:abort_on_error=0:detect_leaks=0:exitcode=1";
 const PROGRAM_FLAGS: [&str; 2] = ["-Cdebug-assertions=yes", "-Coverflow-checks=yes"];
 const INPUT_LIMIT: u64 = 1024 * 1024;
 
@@ -153,6 +154,7 @@ pub fn run(options: Options) -> Result<bool> {
             "backend": options.compiler.backend,
             "detector": options.detector,
             "detector_toolchain": options.detector_toolchain,
+            "detector_error_exit_code": DETECTOR_ERROR_EXIT_CODE,
             "miri_sysroot": options.miri_sysroot,
             "case_manifest": options.case_manifest,
             "timeout_ms": options.common.timeout_ms,
@@ -256,11 +258,24 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         .filter(|case| case.invalid_control)
         .all(|case| case.verdict == Verdict::InvalidControlRejected);
     if !control_passed {
-        report.outcome = report
-            .cases
-            .iter()
-            .find(|case| case.invalid_control)
-            .map_or(Outcome::Unverified, |case| case.outcome);
+        let control = report.cases.iter().find(|case| case.invalid_control);
+        report.outcome = control.map_or(Outcome::Unverified, |case| case.outcome);
+        if let Some(control) = control
+            && let Some(output) = &control.detector_execution
+            && output.status == ProcessStatus::Failure
+            && output.exit_code != Some(DETECTOR_ERROR_EXIT_CODE)
+        {
+            report.detail = Some(match output.exit_code {
+                Some(code) => format!(
+                    "The memory detector control {} exited with code {code}. Detector rejection needs exit code {DETECTOR_ERROR_EXIT_CODE}.",
+                    control.name
+                ),
+                None => format!(
+                    "The memory detector control {} ended without an exit code. Detector rejection needs exit code {DETECTOR_ERROR_EXIT_CODE}.",
+                    control.name
+                ),
+            });
+        }
         return Ok(());
     }
     let reference = Toolchain::resolve(session, &options.common.toolchain)?;
@@ -688,7 +703,8 @@ fn detector_validity(
     {
         return Validity::DetectorAccepted;
     }
-    if output.status != ProcessStatus::Failure {
+    if output.status != ProcessStatus::Failure || output.exit_code != Some(DETECTOR_ERROR_EXIT_CODE)
+    {
         return Validity::Unknown;
     }
     let diagnostic = match mode {
@@ -1084,6 +1100,27 @@ mod tests {
             detector_validity(DetectorMode::Address, &asan, "", true),
             Validity::DetectorRejected
         );
+    }
+
+    #[test]
+    fn detector_rejection_needs_the_expected_normal_exit() {
+        for (mode, diagnostic) in [
+            (DetectorMode::Miri, "error: Undefined Behavior"),
+            (
+                DetectorMode::Address,
+                "ERROR: AddressSanitizer: heap-buffer-overflow",
+            ),
+        ] {
+            for exit_code in [None, Some(23), Some(101)] {
+                let mut observation = output(ProcessStatus::Failure, diagnostic);
+                observation.exit_code = exit_code;
+                assert_eq!(
+                    detector_validity(mode, &observation, "", true),
+                    Validity::Unknown,
+                    "{mode:?}: {exit_code:?}"
+                );
+            }
+        }
     }
 
     #[test]

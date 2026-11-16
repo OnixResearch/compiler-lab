@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check the normal memory detector rejection exit. Reject signals and unexpected codes without compiler-defect claims. Record exit code 1 and set it explicitly for ASan.
+
 - Reject truncated memory detector observations. Keep validity unknown and report unverified without native comparison. Preserve raw process results and resource-stop outcomes.
 
 - Verify frozen memory source bytes at compilation and execution boundaries. Reject changed, absent, symbolic-link, or oversized sources without compiler-defect claims, and preserve resource-stop outcomes.
