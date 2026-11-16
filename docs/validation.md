@@ -405,6 +405,12 @@ Timeout and storage stops keep their resource outcomes.
 These checks bind file bytes at compiler boundaries, not an atomic execution identity.
 
 The failure identity binds its kind, observed termination, and conservatively normalized diagnostics.
+
+The normalizer ignores outer formatting whitespace and source position numbers.
+It preserves internal spaces, tabs, and Unicode whitespace in retained diagnostic values and query identities.
+Signal diagnostics use the same rule.
+A whitespace change inside a quoted value cannot satisfy the original failure identity.
+
 A Unix signal identity includes its number, host operating system, and architecture.
 Exact replay needs the current operating system and architecture.
 Distinct signals cannot satisfy one failure contract, even with identical or empty diagnostics.
@@ -414,6 +420,10 @@ That flag does not establish that a core artifact exists.
 Schema-1 trials remain readable, but replay and regression export report `unsupported` before compilation.
 Missing or unknown termination cannot establish an exact failure.
 Malformed termination records and inconsistent saved failure evidence refuse replay.
+
+Schema-2 saved failures must agree with their raw process evidence under this rule.
+Old identities that collapsed meaningful whitespace refuse replay and regression export.
+
 Controller timeouts and storage stops retain their resource outcomes and do not become compiler failures.
 Reduction still needs a named ICE and preserves its exact termination and diagnostic identity.
 

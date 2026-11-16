@@ -1156,24 +1156,28 @@ pub(crate) fn exact_failure_matches(expected: &Failure, process: &ProcessOutput)
     local_failure(expected) && failure_from_process(process).as_ref() == Some(expected)
 }
 
-// Normalize source positions only. Keep diagnostic values and compiler paths exact.
+// Normalize source positions. Keep internal whitespace, diagnostic values, and compiler paths exact.
 fn normalize_locations(text: &str) -> String {
-    text.split_whitespace()
-        .map(|word| {
-            if let Some((path, position)) = word.split_once(".rs:") {
-                let position = position.trim_end_matches([',', ':', ')', '`', '\'']);
-                if !position.is_empty()
-                    && position
-                        .chars()
-                        .all(|character| character.is_ascii_digit() || character == ':')
-                {
-                    return format!("{path}.rs:<position>");
-                }
+    let text = text.trim();
+    let mut normalized = String::with_capacity(text.len());
+    for fragment in text.split_inclusive(char::is_whitespace) {
+        let word = fragment.trim_end_matches(char::is_whitespace);
+        if let Some((path, position)) = word.split_once(".rs:") {
+            let position = position.trim_end_matches([',', ':', ')', '`', '\'']);
+            if !position.is_empty()
+                && position
+                    .chars()
+                    .all(|character| character.is_ascii_digit() || character == ':')
+            {
+                normalized.push_str(path);
+                normalized.push_str(".rs:<position>");
+                normalized.push_str(&fragment[word.len()..]);
+                continue;
             }
-            word.to_owned()
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+        }
+        normalized.push_str(fragment);
+    }
+    normalized
 }
 
 struct Random(u64);
@@ -2113,6 +2117,44 @@ mod tests {
             ))
             .is_none()
         );
+    }
+
+    #[test]
+    fn diagnostic_whitespace_is_part_of_failure_identity() {
+        for whitespace in ["  ", "\t", "\u{00a0}"] {
+            for in_query in [false, true] {
+                let observe = |value: &str| {
+                    let message = if in_query { "value" } else { value };
+                    let query = if in_query { value } else { "item" };
+                    rejected(
+                        &format!(
+                            "error: internal compiler error: {message}\nquery stack during panic:\n#0 [type_of] {query}\nend of query stack"
+                        ),
+                        Some(101),
+                    )
+                };
+                let original = observe(&format!("\"a{whitespace}b\""));
+                let expected = failure_from_process(&original).unwrap();
+                assert!(
+                    !exact_failure_matches(&expected, &observe("\"a b\"")),
+                    "{whitespace:?}, query: {in_query}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn source_positions_do_not_change_failure_identity() {
+        let observe = |line, column| {
+            rejected(
+                &format!(
+                    "thread 'rustc' panicked at compiler/failure.rs:{line}:{column}:\nvalue \"a  b\"\nquery stack during panic:\n#0 [type_of] item\nend of query stack"
+                ),
+                Some(101),
+            )
+        };
+        let expected = failure_from_process(&observe(11, 2)).unwrap();
+        assert!(exact_failure_matches(&expected, &observe(99, 8)));
     }
 
     #[test]

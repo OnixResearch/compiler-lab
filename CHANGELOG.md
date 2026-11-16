@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Preserve internal diagnostic whitespace in exact source-fuzz failure identities.
+  Reject changed message and query values during replay, reduction, and regression export. Keep source-position normalization.
+
 - Reject debugger frame lines outside the frozen fixture source.
   Retain decoded observations and name the valid line range. Preserve process-failure outcomes.
 
