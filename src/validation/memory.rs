@@ -108,10 +108,20 @@ struct CaseReport {
     reference_execution: Option<ProcessOutput>,
     candidate_compile: Option<ProcessOutput>,
     candidate_execution: Option<ProcessOutput>,
+    detector_artifact: Option<ArtifactIdentity>,
+    reference_artifact: Option<ArtifactIdentity>,
+    candidate_artifact: Option<ArtifactIdentity>,
     outcome: Outcome,
     verdict: Verdict,
     compiler_defect: bool,
 }
+#[derive(Serialize)]
+struct ArtifactIdentity {
+    path: PathBuf,
+    blake3: String,
+    bytes: u64,
+}
+
 #[derive(Clone, Serialize)]
 struct DetectorIdentity {
     mode: DetectorMode,
@@ -227,6 +237,9 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             reference_execution: None,
             candidate_compile: None,
             candidate_execution: None,
+            detector_artifact: None,
+            reference_artifact: None,
+            candidate_artifact: None,
             outcome: Outcome::Unverified,
             verdict: Verdict::Unverified,
             compiler_defect: false,
@@ -317,6 +330,14 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     }
     for case in &mut report.cases {
         verify_source(case)?;
+        let result = [
+            case.detector_artifact.as_ref(),
+            case.reference_artifact.as_ref(),
+            case.candidate_artifact.as_ref(),
+        ]
+        .into_iter()
+        .try_for_each(|artifact| verify_artifact(artifact, case.outcome));
+        result.inspect_err(|_| invalidate_identity(case))?;
     }
     report.passed = report
         .cases
@@ -562,6 +583,80 @@ fn command_temporary_directory(session: &Session, command: &mut Command) {
         .env("TEMP", directory);
 }
 
+fn invalidate_identity(case: &mut CaseReport) {
+    case.outcome = Outcome::HarnessError;
+    case.validity = Validity::Unknown;
+    case.verdict = Verdict::Unverified;
+    case.compiler_defect = false;
+}
+
+// A lost owned output is a harness failure, not an unavailable tool.
+fn record_artifact(path: PathBuf) -> Result<ArtifactIdentity> {
+    let metadata = fs::symlink_metadata(&path).map_err(|error| {
+        anyhow::anyhow!(
+            "Inspect the frozen memory executable at {}: {error}",
+            path.display()
+        )
+    })?;
+    ensure!(
+        metadata.is_file(),
+        "The frozen memory executable must be a regular file: {}",
+        path.display()
+    );
+    let blake3 = hash_file(&path).map_err(|error| {
+        anyhow::anyhow!(
+            "Read the frozen memory executable at {}: {error:#}",
+            path.display()
+        )
+    })?;
+    Ok(ArtifactIdentity {
+        path,
+        blake3,
+        bytes: metadata.len(),
+    })
+}
+
+fn verify_artifact(artifact: Option<&ArtifactIdentity>, outcome: Outcome) -> Result<()> {
+    if matches!(outcome, Outcome::Timeout | Outcome::StorageLimit) {
+        return Ok(());
+    }
+    let Some(artifact) = artifact else {
+        return Ok(());
+    };
+    let metadata = fs::symlink_metadata(&artifact.path).map_err(|error| {
+        anyhow::anyhow!(
+            "Inspect the frozen memory executable at {}: {error}",
+            artifact.path.display()
+        )
+    })?;
+    ensure!(
+        metadata.is_file(),
+        "The frozen memory executable must be a regular file: {}",
+        artifact.path.display()
+    );
+    ensure!(
+        metadata.len() == artifact.bytes,
+        "The memory executable size differs at {}: expected {}, observed {}",
+        artifact.path.display(),
+        artifact.bytes,
+        metadata.len()
+    );
+    let observed = hash_file(&artifact.path).map_err(|error| {
+        anyhow::anyhow!(
+            "Read the frozen memory executable at {}: {error:#}",
+            artifact.path.display()
+        )
+    })?;
+    ensure!(
+        observed == artifact.blake3,
+        "The memory executable digest differs at {}: expected {}, observed {}",
+        artifact.path.display(),
+        artifact.blake3,
+        observed
+    );
+    Ok(())
+}
+
 fn verify_source(case: &mut CaseReport) -> Result<()> {
     if matches!(case.outcome, Outcome::Timeout | Outcome::StorageLimit) {
         return Ok(());
@@ -594,10 +689,7 @@ fn verify_source(case: &mut CaseReport) -> Result<()> {
         anyhow::anyhow!("The frozen memory source failed its identity check: {error:#}")
     });
     if result.is_err() {
-        case.outcome = Outcome::HarnessError;
-        case.validity = Validity::Unknown;
-        case.verdict = Verdict::Unverified;
-        case.compiler_defect = false;
+        invalidate_identity(case);
     }
     result
 }
@@ -650,7 +742,9 @@ fn screen_case(
                 }
                 return Ok(());
             }
-            let mut run = Command::new(binary);
+            let artifact = record_artifact(binary).inspect_err(|_| invalidate_identity(case))?;
+            let mut run = Command::new(&artifact.path);
+            case.detector_artifact = Some(artifact);
             command_temporary_directory(session, &mut run);
             run.env("ASAN_OPTIONS", ASAN_OPTIONS);
             session.run(&format!("{label}-run"), &mut run)?
@@ -668,6 +762,8 @@ fn screen_case(
     }
     case.detector_execution = Some(execution);
     verify_source(case)?;
+    verify_artifact(case.detector_artifact.as_ref(), case.outcome)
+        .inspect_err(|_| invalidate_identity(case))?;
     if case.invalid_control {
         if case.validity == Validity::DetectorRejected {
             case.verdict = Verdict::InvalidControlRejected;
@@ -770,13 +866,18 @@ fn compare_native(
     case.reference_compile = Some(output);
     verify_source(case)?;
     let reference_ok = if compiled {
-        let mut command = Command::new(&reference_binary);
+        let artifact =
+            record_artifact(reference_binary).inspect_err(|_| invalidate_identity(case))?;
+        let mut command = Command::new(&artifact.path);
+        case.reference_artifact = Some(artifact);
         command_temporary_directory(session, &mut command);
         let output = session.run(&format!("memory-{index:04}-reference-run"), &mut command)?;
         let valid = exact_result(&output, &case.expected_stdout);
         case.outcome = Outcome::from_process(&output);
         case.reference_execution = Some(output);
         verify_source(case)?;
+        verify_artifact(case.reference_artifact.as_ref(), case.outcome)
+            .inspect_err(|_| invalidate_identity(case))?;
         valid
     } else {
         false
@@ -812,13 +913,17 @@ fn compare_native(
     case.candidate_compile = Some(output);
     verify_source(case)?;
     let candidate_ok = if compiled {
-        let mut command = Command::new(binary);
+        let artifact = record_artifact(binary).inspect_err(|_| invalidate_identity(case))?;
+        let mut command = Command::new(&artifact.path);
+        case.candidate_artifact = Some(artifact);
         command_temporary_directory(session, &mut command);
         let output = session.run(&format!("memory-{index:04}-candidate-run"), &mut command)?;
         let valid = exact_result(&output, &case.expected_stdout);
         case.outcome = Outcome::from_process(&output);
         case.candidate_execution = Some(output);
         verify_source(case)?;
+        verify_artifact(case.candidate_artifact.as_ref(), case.outcome)
+            .inspect_err(|_| invalidate_identity(case))?;
         valid
     } else {
         false
@@ -1222,6 +1327,32 @@ mod tests {
     }
 
     #[test]
+    fn changed_artifacts_cannot_satisfy_the_retained_identity() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("executable");
+        fs::write(&path, b"first").unwrap();
+        let artifact = record_artifact(path.clone()).unwrap();
+        assert!(verify_artifact(Some(&artifact), Outcome::Pass).is_ok());
+        fs::write(&path, b"other").unwrap();
+        assert!(verify_artifact(Some(&artifact), Outcome::Pass).is_err());
+        fs::write(&path, b"longer replacement").unwrap();
+        assert!(verify_artifact(Some(&artifact), Outcome::Pass).is_err());
+        fs::remove_file(&path).unwrap();
+        let missing = verify_artifact(Some(&artifact), Outcome::Pass).unwrap_err();
+        assert_eq!(Outcome::from_error(&missing), Outcome::HarnessError);
+        for outcome in [Outcome::Timeout, Outcome::StorageLimit] {
+            assert!(verify_artifact(Some(&artifact), outcome).is_ok());
+        }
+        #[cfg(unix)]
+        {
+            let target = directory.path().join("same-bytes");
+            fs::write(&target, b"first").unwrap();
+            std::os::unix::fs::symlink(&target, &path).unwrap();
+            assert!(verify_artifact(Some(&artifact), Outcome::Pass).is_err());
+        }
+    }
+
+    #[test]
     fn native_optimization_preserves_the_checked_program_profile() {
         let directory = tempfile::tempdir().unwrap();
         let mut session = CommonOptions {
@@ -1277,6 +1408,9 @@ mod tests {
             reference_execution: None,
             candidate_compile: None,
             candidate_execution: None,
+            detector_artifact: None,
+            reference_artifact: None,
+            candidate_artifact: None,
             outcome: Outcome::Unverified,
             verdict: Verdict::Unverified,
             compiler_defect: false,
@@ -1304,8 +1438,13 @@ mod tests {
     }
 
     #[test]
-    fn native_execution_cannot_change_the_validated_source() {
-        for stage in ["reference", "candidate"] {
+    fn native_execution_cannot_change_frozen_inputs() {
+        for (stage, changed) in [
+            ("reference", "source"),
+            ("candidate", "source"),
+            ("reference", "executable"),
+            ("candidate", "executable"),
+        ] {
             let directory = tempfile::tempdir().unwrap();
             let mut session = CommonOptions {
                 out: directory.path().join("run"),
@@ -1320,12 +1459,17 @@ mod tests {
             fs::create_dir(session.root.join("tmp")).unwrap();
             let source = session.root.join("case/src/main.rs");
             fs::create_dir_all(source.parent().unwrap()).unwrap();
+            let mutation = if changed == "source" {
+                r#"std::fs::write(file!(), "fn main() { println!(\"34\"); }\n").unwrap();"#
+            } else {
+                "std::fs::remove_file(std::env::current_exe().unwrap()).unwrap();"
+            };
             fs::write(
                 &source,
                 format!(
                     r#"fn main() {{
     if std::env::current_exe().unwrap().file_name().unwrap() == "{stage}" {{
-        std::fs::write(file!(), "fn main() {{ println!(\"34\"); }}\n").unwrap();
+        {mutation}
     }}
     println!("34");
 }}
@@ -1351,7 +1495,8 @@ mod tests {
                 source_blake3: hash_file(&source).unwrap(),
                 source,
                 validity_contract:
-                    "The program changes only its retained source and prints a constant.".to_owned(),
+                    "The program changes only its retained source or executable and prints a constant."
+                        .to_owned(),
                 expected_stdout: "34\n".to_owned(),
                 expected_stderr: String::new(),
                 invalid_control: false,
@@ -1362,6 +1507,9 @@ mod tests {
                 reference_execution: None,
                 candidate_compile: None,
                 candidate_execution: None,
+                detector_artifact: None,
+                reference_artifact: None,
+                candidate_artifact: None,
                 outcome: Outcome::Unverified,
                 verdict: Verdict::Unverified,
                 compiler_defect: false,
@@ -1380,7 +1528,21 @@ mod tests {
             };
             assert!(process_passed(completed));
             assert_eq!(completed.stdout, "34\n");
-            assert_ne!(case.source_blake3, hash_file(&case.source).unwrap());
+            if changed == "source" {
+                assert_ne!(case.source_blake3, hash_file(&case.source).unwrap());
+            } else {
+                assert_eq!(case.source_blake3, hash_file(&case.source).unwrap());
+                assert!(
+                    !case
+                        .source
+                        .parent()
+                        .unwrap()
+                        .parent()
+                        .unwrap()
+                        .join(stage)
+                        .exists()
+                );
+            }
         }
     }
     #[test]
@@ -1418,6 +1580,9 @@ mod tests {
                 "error: internal compiler error: selected defect",
             )),
             candidate_execution: None,
+            detector_artifact: None,
+            reference_artifact: None,
+            candidate_artifact: None,
             outcome: Outcome::Fail,
             verdict: Verdict::CandidateDefect,
             compiler_defect: true,

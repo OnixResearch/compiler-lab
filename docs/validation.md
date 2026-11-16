@@ -429,8 +429,17 @@ A changed, missing, or symbolic-link source reports `harness_error` and cannot e
 Reports retain all completed process observations.
 Timeout and storage stops keep their existing outcomes.
 
-These checks bind source bytes at stage boundaries.
+Each memory case retains optional `detector_artifact`, `reference_artifact`, and `candidate_artifact` records.
+Each record names the regular executable path, BLAKE3 digest, and byte count before execution.
+The lane checks each artifact after its execution and every retained artifact before final acceptance.
+A changed, missing, or symbolic-link artifact reports `harness_error`, unknown validity, and an unverified verdict without a compiler-defect claim.
+The original artifact identity stays in the report.
+Miri has no native detector artifact.
+
+
+These checks bind source and executable file bytes at stage boundaries.
 They do not form an OS security sandbox or an atomic execution attestation.
+File hashes do not identify resident process memory.
 
 Reports separate detector rejection, control failure, reference invalidity, and candidate defect.
 The invalid control must fail.

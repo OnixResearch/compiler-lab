@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bind memory detector, reference, and candidate executables to retained file identities. Reject changed or missing artifacts without compiler-defect claims, and preserve resource-stop outcomes.
+
 - Preserve Unix signals, platform identity, and the OS core-dump flag in process records. Bind schema-2 source replay to exact termination and diagnostics.
   Keep resource stops distinct and legacy trials unsupported for exact replay. Core-dump policy does not change failure equivalence.
 
