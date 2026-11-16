@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Bind source-fuzz screens, trials, and final reduction replays to retained source bytes.
+  Reject source identity errors without compiler-defect claims, and preserve resource-stop outcomes.
+
 - Bind debugger fixture source to its frozen BLAKE3 digest and byte count after compilation and before inspection acceptance.
   Reject missing, changed, or nonregular source as `harness_error`. Preserve decoded observations and process outcomes.
 

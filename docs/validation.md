@@ -371,6 +371,16 @@ Place common options, including `--out`, before `campaign` or `replay`.
 Replay rejects changed source, failure kinds, or markers.
 It needs the same compiler, arguments, environment, and dependency content.
 
+After each completed compiler command, retained `source.rs` must remain a regular file with its original byte count and BLAKE3 digest.
+A changed, missing, symbolic-link, or nonregular source reports `harness_error`.
+The report retains the actual process record and does not select a compiler failure.
+Trials use `compilation: source_identity_error` and optional `detail` for the cause.
+Screen errors prevent eligibility, and reduction errors preserve the last verified child.
+Campaign, replay, and reduction reports retain the source cause.
+
+Timeout and storage stops keep their resource outcomes.
+These checks bind file bytes at compiler boundaries, not an atomic execution identity.
+
 The failure identity binds its kind, observed termination, and conservatively normalized diagnostics.
 A Unix signal identity includes its number, host operating system, and architecture.
 Exact replay needs the current operating system and architecture.

@@ -162,6 +162,8 @@ struct Trial {
     environment: BTreeMap<String, Option<String>>,
     process: ProcessOutput,
     compilation: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
     outcome: Outcome,
     failure: Option<Failure>,
 }
@@ -173,6 +175,8 @@ struct Reduction {
     final_trial: PathBuf,
     final_replay: Option<PathBuf>,
     outcome: Outcome,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -278,28 +282,43 @@ pub fn run(options: Options) -> Result<bool> {
                     command.current_dir(&directory);
                     set_compile_environment(&mut command);
                     let process = session.run(&format!("screen-{index:05}"), &mut command)?;
-                    screen.failure = failure_from_process(&process);
-                    screen.outcome = if screen.failure.is_some() {
+                    let source_error = source_identity_error(
+                        &directory,
+                        &input.original_blake3,
+                        input.original_source.len(),
+                        &process,
+                    );
+                    screen.failure = if source_error.is_none() {
+                        failure_from_process(&process)
+                    } else {
+                        None
+                    };
+                    screen.outcome = if source_error.is_some() {
+                        Outcome::HarnessError
+                    } else if screen.failure.is_some() {
                         Outcome::Fail
                     } else {
                         resource_outcome(&process)
                     };
-                    screen.reason = if screen.failure.is_some() {
-                        "reference_crash"
-                    } else if process.status == ProcessStatus::Success {
-                        "eligible"
-                    } else if matches!(
-                        process.status,
-                        ProcessStatus::Timeout | ProcessStatus::StorageLimit
-                    ) {
-                        "reference_resource_failure"
-                    } else if screen.outcome == Outcome::Unverified {
-                        "reference_unknown_termination"
-                    } else {
-                        "reference_rejected"
-                    }
-                    .into();
-                    screen.eligible = process.status == ProcessStatus::Success;
+                    screen.eligible =
+                        process.status == ProcessStatus::Success && source_error.is_none();
+                    screen.reason = source_error.unwrap_or_else(|| {
+                        if screen.failure.is_some() {
+                            "reference_crash"
+                        } else if process.status == ProcessStatus::Success {
+                            "eligible"
+                        } else if matches!(
+                            process.status,
+                            ProcessStatus::Timeout | ProcessStatus::StorageLimit
+                        ) {
+                            "reference_resource_failure"
+                        } else if screen.outcome == Outcome::Unverified {
+                            "reference_unknown_termination"
+                        } else {
+                            "reference_rejected"
+                        }
+                        .into()
+                    });
                     if screen.eligible {
                         match mutation_sites(&input.original_source) {
                             Ok(0) => {
@@ -317,6 +336,9 @@ pub fn run(options: Options) -> Result<bool> {
                     if screen.outcome != Outcome::Pass {
                         report.passed = false;
                         report.outcome = screen.outcome;
+                        if report.detail.is_none() && screen.outcome == Outcome::HarnessError {
+                            report.detail = Some(screen.reason.clone());
+                        }
                     }
                 }
                 if screen.eligible {
@@ -327,10 +349,12 @@ pub fn run(options: Options) -> Result<bool> {
             session.write("screens.json", &report.screens)?;
             if eligible.is_empty() {
                 report.passed = false;
-                report.detail = Some(format!(
-                    "No screen is eligible across {} seeds",
-                    report.screens.len()
-                ));
+                report.detail.get_or_insert_with(|| {
+                    format!(
+                        "No screen is eligible across {} seeds",
+                        report.screens.len()
+                    )
+                });
                 if report.outcome == Outcome::Pass {
                     report.outcome = Outcome::Unverified;
                 }
@@ -363,8 +387,9 @@ pub fn run(options: Options) -> Result<bool> {
                             trial.outcome
                         };
                         if report.detail.is_none() {
-                            report.detail =
-                                Some(format!("Trial {trial_index} {}", report.outcome.label()));
+                            report.detail = Some(trial.detail.clone().unwrap_or_else(|| {
+                                format!("Trial {trial_index} {}", report.outcome.label())
+                            }));
                         }
                     }
                     if trial
@@ -796,16 +821,26 @@ fn compile_trial(
             .to_string()
             .replace('/', "-")
     );
+    let source_blake3 = digest(source);
     let process = session.run(&label, &mut command)?;
     fs::write(directory.join("stdout.txt"), &process.stdout)?;
     fs::write(directory.join("stderr.txt"), &process.stderr)?;
-    let failure = failure_from_process(&process);
-    let outcome = if failure.is_some() {
+    let detail = source_identity_error(directory, &source_blake3, source.len(), &process);
+    let failure = if detail.is_none() {
+        failure_from_process(&process)
+    } else {
+        None
+    };
+    let outcome = if detail.is_some() {
+        Outcome::HarnessError
+    } else if failure.is_some() {
         Outcome::Fail
     } else {
         resource_outcome(&process)
     };
-    let compilation = if let Some(failure) = &failure {
+    let compilation = if detail.is_some() {
+        "source_identity_error".into()
+    } else if let Some(failure) = &failure {
         failure.kind.clone()
     } else {
         match process.status {
@@ -827,7 +862,7 @@ fn compile_trial(
     let trial = Trial {
         schema: 2,
         source: "source.rs".into(),
-        source_blake3: digest(source),
+        source_blake3,
         input: input.clone(),
         campaign_seed: seed,
         trial: index,
@@ -840,6 +875,7 @@ fn compile_trial(
         environment,
         process,
         compilation,
+        detail,
         outcome,
         failure,
     };
@@ -848,6 +884,43 @@ fn compile_trial(
         session.check_storage()?;
     }
     Ok(trial)
+}
+
+fn source_identity_error(
+    directory: &Path,
+    expected: &str,
+    bytes: usize,
+    process: &ProcessOutput,
+) -> Option<String> {
+    if matches!(
+        process.status,
+        ProcessStatus::Timeout | ProcessStatus::StorageLimit
+    ) {
+        return None;
+    }
+    let source = directory.join("source.rs");
+    let result = (|| -> Result<()> {
+        let metadata = fs::symlink_metadata(&source)
+            .with_context(|| format!("Inspect the retained source at {}", source.display()))?;
+        ensure!(
+            metadata.is_file() && metadata.len() == bytes as u64,
+            "The retained source must be a regular file with {bytes} bytes: {}",
+            source.display()
+        );
+        let observed = super::hash_file(&source)
+            .with_context(|| format!("Read the retained source at {}", source.display()))?;
+        ensure!(
+            observed == expected,
+            "The retained source digest differs at {}: expected {expected}, observed {observed}",
+            source.display()
+        );
+        Ok(())
+    })();
+    result.err().map(|error| {
+        super::sentence(format!(
+            "The frozen source failed its identity check: {error:#}"
+        ))
+    })
 }
 
 fn resource_outcome(process: &ProcessOutput) -> Outcome {
@@ -1197,6 +1270,7 @@ fn reduce(
         final_trial: directory.strip_prefix(&session.root)?.to_path_buf(),
         final_replay: None,
         outcome: Outcome::Pass,
+        detail: None,
     };
     for attempt in 0..limit {
         let Some(candidate) = reduction_candidate(&source, candidate_index)? else {
@@ -1221,8 +1295,12 @@ fn reduce(
             Some(original),
         )?;
         result.attempts += 1;
-        if matches!(trial.outcome, Outcome::Timeout | Outcome::StorageLimit) {
+        if matches!(
+            trial.outcome,
+            Outcome::Timeout | Outcome::StorageLimit | Outcome::HarnessError
+        ) {
             result.outcome = trial.outcome;
+            result.detail = trial.detail;
             break;
         }
         if trial.failure.as_ref() == Some(expected) {
@@ -1256,12 +1334,16 @@ fn reduce(
             } else {
                 trial.outcome
             };
+        result.detail = trial.detail;
     }
     super::write_json(&directory.join("reduction.json"), &result)?;
     Ok(result)
 }
 
 fn reduction_detail(reduction: &Reduction) -> String {
+    if let Some(detail) = &reduction.detail {
+        return detail.clone();
+    }
     if let Some(path) = &reduction.final_replay {
         format!(
             "The final reduction replay at {} did not reproduce the saved ICE: {}.",
@@ -1422,6 +1504,7 @@ fn replay(
     };
     let detail = failed_reduction
         .map(reduction_detail)
+        .or_else(|| replay.detail.clone())
         .or_else(|| replay_cause(passed, replay.outcome))
         .or_else(|| {
             passed.then(|| {
@@ -1769,6 +1852,7 @@ mod tests {
             environment: BTreeMap::new(),
             process,
             compilation: "compiler_signal".into(),
+            detail: None,
             outcome: Outcome::Fail,
             failure: Some(Failure {
                 kind: "compiler_signal".into(),
@@ -1949,6 +2033,80 @@ mod tests {
         assert_ne!(
             failure_from_process(&hexadecimal),
             failure_from_process(&different_hexadecimal)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn compiler_source_changes_cannot_establish_a_failure() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temporary = tempfile::tempdir().unwrap();
+        let mut session = CommonOptions {
+            out: temporary.path().join("run"),
+            toolchain: crate::PINNED_RUST.into(),
+            timeout_ms: 30_000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()
+        .unwrap();
+        let mut compiler = Compiler::resolve(
+            &mut session,
+            crate::PINNED_RUST,
+            &CompilerOptions {
+                backend: Backend::Rustc,
+                gcc_backend: None,
+                gcc_sysroot: None,
+                gcc_library: None,
+            },
+        )
+        .unwrap();
+        let reference = compiler.toolchain.clone();
+        let real = compiler
+            .toolchain
+            .rustc
+            .to_string_lossy()
+            .replace('\'', "'\\''");
+        let source = "pub fn original_marker() -> u64 { 5 }\n";
+        let changed = source.replace("original_marker", "modified_marker");
+        let control = temporary.path().join("compiler-control");
+        fs::write(
+            &control,
+            format!(
+                "#!/bin/sh\n'{real}' \"$@\" || exit \"$?\"\nprintf '%s' '{changed}' > source.rs\nprintf '%s\\n' 'error: internal compiler error: labeled source identity control' 'query stack during panic:' '#0 [type_of] source_identity_control' 'end of query stack' >&2\nexit 101\n"
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&control, fs::Permissions::from_mode(0o755)).unwrap();
+        compiler.toolchain.rustc_blake3 = super::super::hash_file(&control).unwrap();
+        compiler.toolchain.rustc = control;
+        let mut input = input(source);
+        input.manifest.crate_type = "lib".into();
+        let directory = session.root.join("original");
+        prepare_trial(&directory, &input, temporary.path(), source).unwrap();
+        let trial = compile_trial(
+            &mut session,
+            &compiler,
+            &reference,
+            &input,
+            7,
+            0,
+            Vec::new(),
+            &directory,
+            source,
+            None,
+        )
+        .unwrap();
+        assert_eq!(trial.outcome, Outcome::HarnessError);
+        assert!(trial.failure.is_none());
+        assert_eq!(trial.process.status, ProcessStatus::Failure);
+        assert_eq!(trial.process.exit_code, Some(101));
+        assert_eq!(trial.source_blake3, digest(source));
+        assert_eq!(
+            fs::read_to_string(directory.join("source.rs")).unwrap(),
+            changed
         );
     }
 
