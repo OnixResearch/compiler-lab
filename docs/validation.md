@@ -291,6 +291,11 @@ The report freezes `fixture.executable_sha256` after compilation and before debu
 Both the canonical path and digest must match before acceptance.
 Missing identities, changed paths, and changed bytes cannot pass.
 
+Before acceptance, the retained executable must remain a regular file with the frozen SHA-256 digest.
+A missing, changed, or nonregular file reports `harness_error`, even when the decoded receipt names the original digest.
+The report retains decoded observations and the frozen fixture digest.
+Nonzero exits, signals, timeouts, and storage stops keep their process-derived outcomes.
+
 Schema `3` replaces the fixture's `executable_blake3` field with `executable_sha256`.
 Other decoder schemas cannot pass.
 The digest describes file bytes, not resident process memory.

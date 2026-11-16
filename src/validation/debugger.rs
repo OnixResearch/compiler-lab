@@ -404,7 +404,40 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             .or_else(|| decoded.cleanup_error.clone()),
     );
     report.decoded = Some(decoded);
+    if outcome == Outcome::Pass {
+        verify_retained_executable(&report.fixture)?;
+    }
     Ok(outcome)
+}
+
+fn verify_retained_executable(fixture: &Fixture) -> Result<()> {
+    let expected = fixture
+        .executable_sha256
+        .as_deref()
+        .context("The fixture executable digest is absent")?;
+    let metadata = fs::symlink_metadata(&fixture.executable).map_err(|error| {
+        anyhow::anyhow!(
+            "Inspect the retained debugger executable at {}: {error}",
+            fixture.executable.display()
+        )
+    })?;
+    ensure!(
+        metadata.is_file(),
+        "The retained debugger executable must be a regular file: {}",
+        fixture.executable.display()
+    );
+    let observed = file_digest(&fixture.executable).map_err(|error| {
+        anyhow::anyhow!(
+            "Read the retained debugger executable at {}: {error:#}",
+            fixture.executable.display()
+        )
+    })?;
+    ensure!(
+        observed == expected,
+        "The debugger executable digest differs at {}: expected {expected}, observed {observed}",
+        fixture.executable.display()
+    );
+    Ok(())
 }
 
 /// A decoded failure names the executable that LLDB could not inspect.
@@ -935,6 +968,85 @@ mod tests {
         let mut decoded = observations();
         decoded.observations[0].hits = 2;
         assert!(!accepted(&decoded));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn successful_inspection_needs_the_retained_executable() {
+        const CONTROL_ROOT: &str = "COMPILER_LAB_DEBUGGER_RETENTION_TEST_ROOT";
+        const CONTROL_ACTION: &str = "COMPILER_LAB_DEBUGGER_RETENTION_TEST_ACTION";
+        if let Some(root) = std::env::var_os(CONTROL_ROOT) {
+            let root = PathBuf::from(root);
+            let configuration: serde_json::Value = serde_json::from_slice(
+                &fs::read(root.join("debugger-configuration.json")).unwrap(),
+            )
+            .unwrap();
+            let source = PathBuf::from(configuration["source"].as_str().unwrap());
+            let executable = PathBuf::from(configuration["executable"].as_str().unwrap());
+            let mut decoded = observations();
+            decoded.target = target_lexicon::HOST.to_string();
+            decoded.executable = Some(ExecutableIdentity {
+                path: executable.clone(),
+                sha256: file_digest(&executable).unwrap(),
+            });
+            for (index, breakpoint) in decoded.breakpoints.iter_mut().enumerate() {
+                let line = configuration["lines"][index].as_u64().unwrap() as u32;
+                breakpoint.locations = vec![SourceLocation {
+                    file: source.clone(),
+                    line,
+                }];
+                for frame in &mut decoded.observations[index].frames {
+                    frame.file = source.clone();
+                    frame.line = line;
+                }
+            }
+            fs::write(
+                configuration["result"].as_str().unwrap(),
+                serde_json::to_vec(&decoded).unwrap(),
+            )
+            .unwrap();
+            match std::env::var(CONTROL_ACTION).unwrap().as_str() {
+                "remove" => fs::remove_file(&executable).unwrap(),
+                "bytes" => {
+                    use std::io::{Read, Seek, SeekFrom, Write};
+                    let mut file = fs::OpenOptions::new()
+                        .read(true)
+                        .write(true)
+                        .open(&executable)
+                        .unwrap();
+                    let mut byte = [0];
+                    file.read_exact(&mut byte).unwrap();
+                    byte[0] ^= 1;
+                    file.seek(SeekFrom::Start(0)).unwrap();
+                    file.write_all(&byte).unwrap();
+                }
+                "symlink" => {
+                    let original = root.join("compiled-original");
+                    fs::rename(&executable, &original).unwrap();
+                    std::os::unix::fs::symlink(original, &executable).unwrap();
+                }
+                "directory" => {
+                    fs::remove_file(&executable).unwrap();
+                    fs::create_dir(&executable).unwrap();
+                }
+                _ => panic!("Unknown executable control"),
+            }
+            return;
+        }
+        let test_binary = std::env::current_exe().unwrap();
+        let quoted = test_binary.to_str().unwrap().replace('\'', "'\\''");
+        for action in ["remove", "bytes", "symlink", "directory"] {
+            let body = format!(
+                "if [ \"$1\" = \"--version\" ]; then exit 0; fi\n\
+                 {CONTROL_ROOT}=\"${{4%/*}}\" {CONTROL_ACTION}={action} \
+                 exec '{quoted}' --exact \
+                 validation::debugger::tests::successful_inspection_needs_the_retained_executable \
+                 --nocapture"
+            );
+            let (report, process) = failed_debugger(&body, "30000", "debugger-inspect");
+            assert_eq!(process.status, crate::process::ProcessStatus::Success);
+            assert_eq!(report["outcome"], "harness_error", "{action}");
+        }
     }
 
     #[cfg(unix)]

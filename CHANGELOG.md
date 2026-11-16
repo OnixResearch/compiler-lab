@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Check retained debugger executable bytes before acceptance. Reject missing, changed, or nonregular artifacts as `harness_error` without loss of decoded observations or process outcomes.
+
 - Bind memory detector, reference, and candidate executables to retained file identities. Reject changed or missing artifacts without compiler-defect claims, and preserve resource-stop outcomes.
 
 - Preserve Unix signals, platform identity, and the OS core-dump flag in process records. Bind schema-2 source replay to exact termination and diagnostics.
