@@ -276,6 +276,13 @@ LLDB needs the Python SB API and permission to debug child processes.
 The fixture needs two resolved breakpoints, expected source locations, three stack frames, and exact local values.
 Reports record breakpoint identifiers, hit counts, frames, local types, and values.
 
+Before decoding, the lane checks that `lldb_result.json` is a regular file.
+Symbolic links, FIFOs, directories, and sockets report `harness_error` after a successful debugger process.
+An absent receipt remains `unsupported`, and malformed regular JSON remains `harness_error`.
+Process failures, signals, timeouts, and storage stops retain their process-derived outcomes.
+The file-type check prevents a FIFO read after command completion.
+This check does not establish an atomic file identity or an OS sandbox.
+
 Each of the three checked frames needs a line inside the frozen fixture source.
 The first frame must also match the requested breakpoint line.
 The frame check names the permitted source line range.

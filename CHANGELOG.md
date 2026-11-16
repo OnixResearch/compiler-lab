@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reject nonregular LLDB observation files before JSON decoding.
+  Preserve process-failure and resource-stop outcomes. Prevent FIFO decode hangs and reject symbolic-link receipts.
+
 - Preserve complete multiline ICE messages in exact source-fuzz failure identities.
   Reject changed continuation values during replay, reduction, and regression export. Reuse panic message boundaries.
 

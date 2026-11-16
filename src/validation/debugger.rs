@@ -247,6 +247,16 @@ fn debugger_path(requested: Option<&Path>) -> Result<PathBuf> {
 }
 
 fn read_observations(path: &Path) -> Result<Option<DecodedResult>> {
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error).context("Cannot inspect the LLDB observations"),
+    };
+    ensure!(
+        metadata.is_file(),
+        "The LLDB observations must be a regular file: {}",
+        path.display()
+    );
     let raw = match fs::read(path) {
         Ok(raw) => raw,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -1058,6 +1068,12 @@ mod tests {
             )
             .unwrap();
             match std::env::var(CONTROL_ACTION).unwrap().as_str() {
+                "result-symlink" => {
+                    let result = Path::new(configuration["result"].as_str().unwrap());
+                    let original = root.join("observations-original.json");
+                    fs::rename(result, &original).unwrap();
+                    std::os::unix::fs::symlink(original, result).unwrap();
+                }
                 "remove" => fs::remove_file(&executable).unwrap(),
                 "bytes" => {
                     use std::io::{Read, Seek, SeekFrom, Write};
@@ -1101,6 +1117,7 @@ mod tests {
         let test_binary = std::env::current_exe().unwrap();
         let quoted = test_binary.to_str().unwrap().replace('\'', "'\\''");
         for action in [
+            "result-symlink",
             "source-bytes",
             "source-remove",
             "source-symlink",
@@ -1121,6 +1138,44 @@ mod tests {
             assert_eq!(process.status, crate::process::ProcessStatus::Success);
             assert_eq!(report["outcome"], "harness_error", "{action}");
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn observation_fifos_cannot_block_decode() {
+        use std::ffi::CString;
+        use std::os::unix::ffi::OsStrExt;
+        use std::os::unix::fs::FileTypeExt;
+        use std::time::Duration;
+
+        const CONTROL_PATH: &str = "COMPILER_LAB_DEBUGGER_OBSERVATION_FIFO_TEST_PATH";
+        if let Some(path) = std::env::var_os(CONTROL_PATH) {
+            let path = PathBuf::from(path);
+            assert!(fs::symlink_metadata(&path).unwrap().file_type().is_fifo());
+            assert!(read_observations(&path).is_err());
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let fifo = directory.path().join("observations");
+        let name = CString::new(fifo.as_os_str().as_bytes()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+        let output = crate::process::run_command(
+            Command::new(std::env::current_exe().unwrap())
+                .env(CONTROL_PATH, &fifo)
+                .args([
+                    "--exact",
+                    "validation::debugger::tests::observation_fifos_cannot_block_decode",
+                    "--nocapture",
+                ]),
+            Duration::from_secs(2),
+        )
+        .unwrap();
+        assert_eq!(
+            output.status,
+            crate::process::ProcessStatus::Success,
+            "{output:?}"
+        );
+        assert_eq!(output.exit_code, Some(0));
     }
 
     #[cfg(unix)]
