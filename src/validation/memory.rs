@@ -257,11 +257,14 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     report.detector = Some(detector.clone());
     for (index, case) in report.cases.iter_mut().enumerate() {
         screen_case(session, &detector, index, case)?;
-        if !matches!(case.outcome, Outcome::Timeout | Outcome::StorageLimit)
-            && case
-                .detector_execution
-                .as_ref()
-                .is_some_and(|output| !detector_output_complete(output))
+        if matches!(case.outcome, Outcome::Timeout | Outcome::StorageLimit) {
+            report.outcome = case.outcome;
+            return Ok(());
+        }
+        if case
+            .detector_execution
+            .as_ref()
+            .is_some_and(|output| !detector_output_complete(output))
         {
             case.outcome = Outcome::Unverified;
             case.verdict = Verdict::Unverified;
@@ -325,7 +328,14 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     });
     for (index, case) in report.cases.iter_mut().enumerate() {
         if !case.invalid_control && case.validity == Validity::DetectorAccepted {
+            verify_detector_identity(&detector, case.outcome)
+                .inspect_err(|_| invalidate_identity(case))?;
             compare_native(session, &reference, &candidate, index, case)?;
+            if matches!(case.outcome, Outcome::Timeout | Outcome::StorageLimit) {
+                break;
+            }
+            verify_detector_identity(&detector, case.outcome)
+                .inspect_err(|_| invalidate_identity(case))?;
             export_failure(
                 session,
                 &reference,
@@ -351,6 +361,13 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         .cases
         .iter()
         .all(|case| case.outcome == Outcome::Pass);
+    if report.passed {
+        verify_detector_identity(&detector, Outcome::Pass).inspect_err(|_| {
+            for case in &mut report.cases {
+                invalidate_identity(case);
+            }
+        })?;
+    }
     report.outcome = if report.passed {
         Outcome::Pass
     } else {
@@ -484,6 +501,7 @@ fn prepare_detector(
         if !library.is_dir() {
             return Err(missing("The pinned Miri toolchain needs rust-src"));
         }
+        verify_detector_identity(&identity, Outcome::Pass)?;
         let mut setup = miri_command(session, &identity)?;
         setup.args(["miri", "setup", "--target", &identity.toolchain.host]);
         setup.env("MIRI_LIB_SRC", library);
@@ -505,6 +523,7 @@ fn prepare_detector(
                 None => "Miri sysroot setup failed. Inspect detector_setup.stderr".to_owned(),
             }));
         }
+        verify_detector_identity(&identity, Outcome::Pass)?;
     }
     Ok(identity)
 }
@@ -589,6 +608,68 @@ fn command_temporary_directory(session: &Session, command: &mut Command) {
         .env("TMPDIR", &directory)
         .env("TMP", &directory)
         .env("TEMP", directory);
+}
+
+fn verify_detector_tool(path: &Path, expected: &str, label: &str) -> Result<()> {
+    // Preserve tool aliases, as the debugger lane does.
+    let metadata = fs::metadata(path).map_err(|error| {
+        anyhow::anyhow!("Inspect the frozen {label} at {}: {error}", path.display())
+    })?;
+    ensure!(
+        metadata.is_file(),
+        "The frozen {label} must resolve to a regular file: {}",
+        path.display()
+    );
+    let observed = hash_file(path).map_err(|error| {
+        anyhow::anyhow!("Read the frozen {label} at {}: {error:#}", path.display())
+    })?;
+    ensure!(
+        observed == expected,
+        "The frozen {label} digest differs at {}: expected {expected}, observed {observed}",
+        path.display()
+    );
+    Ok(())
+}
+
+fn verify_detector_identity(detector: &DetectorIdentity, outcome: Outcome) -> Result<()> {
+    if matches!(outcome, Outcome::Timeout | Outcome::StorageLimit) {
+        return Ok(());
+    }
+    verify_detector_tool(
+        &detector.toolchain.rustc,
+        &detector.toolchain.rustc_blake3,
+        "detector compiler",
+    )?;
+    if detector.mode == DetectorMode::Miri {
+        verify_detector_tool(
+            &detector.toolchain.cargo,
+            &detector.toolchain.cargo_blake3,
+            "detector Cargo",
+        )?;
+        verify_detector_tool(
+            detector
+                .miri
+                .as_deref()
+                .context("The frozen Miri path is absent")?,
+            detector
+                .miri_blake3
+                .as_deref()
+                .context("The frozen Miri digest is absent")?,
+            "Miri tool",
+        )?;
+        verify_detector_tool(
+            detector
+                .cargo_miri
+                .as_deref()
+                .context("The frozen Cargo Miri path is absent")?,
+            detector
+                .cargo_miri_blake3
+                .as_deref()
+                .context("The frozen Cargo Miri digest is absent")?,
+            "Cargo Miri tool",
+        )?;
+    }
+    Ok(())
 }
 
 fn invalidate_identity(case: &mut CaseReport) {
@@ -714,6 +795,7 @@ fn screen_case(
     case: &mut CaseReport,
 ) -> Result<()> {
     verify_inputs(case)?;
+    verify_detector_identity(detector, case.outcome).inspect_err(|_| invalidate_identity(case))?;
     let label = format!("memory-{index:04}-detector");
     let directory = case.source.parent().unwrap().parent().unwrap();
     let execution = match detector.mode {
@@ -749,6 +831,8 @@ fn screen_case(
             case.outcome = Outcome::from_process(&output);
             case.detector_compile = Some(output);
             verify_inputs(case)?;
+            verify_detector_identity(detector, case.outcome)
+                .inspect_err(|_| invalidate_identity(case))?;
             if !compiled {
                 if case.outcome == Outcome::Fail {
                     case.outcome = Outcome::Unsupported;
@@ -775,6 +859,7 @@ fn screen_case(
     }
     case.detector_execution = Some(execution);
     verify_inputs(case)?;
+    verify_detector_identity(detector, case.outcome).inspect_err(|_| invalidate_identity(case))?;
     verify_artifact(
         case.detector_artifact.as_ref(),
         case.outcome,
@@ -1349,6 +1434,98 @@ mod tests {
             native_verdict(Validity::DetectorAccepted, true, false),
             Verdict::CandidateDefect
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn detector_compilation_cannot_change_its_frozen_tool() {
+        use std::os::unix::fs::PermissionsExt;
+
+        for action in ["change", "remove"] {
+            let directory = tempfile::tempdir().unwrap();
+            let mut session = CommonOptions {
+                out: directory.path().join("run"),
+                toolchain: crate::PINNED_RUST.to_owned(),
+                timeout_ms: 30_000,
+                max_storage_mib: 64,
+                min_free_mib: 0,
+                check_lifecycle: false,
+            }
+            .session()
+            .unwrap();
+            fs::create_dir(session.root.join("tmp")).unwrap();
+            let source = session.root.join("case/src/main.rs");
+            fs::create_dir_all(source.parent().unwrap()).unwrap();
+            fs::write(&source, "fn main() { println!(\"42\"); }\n").unwrap();
+            let mut toolchain = Toolchain::resolve(&mut session, crate::PINNED_RUST).unwrap();
+            let compiler = toolchain.rustc.to_str().unwrap().replace('\'', "'\\''");
+            let change = if action == "change" {
+                "printf '\\n# changed detector tool\\n' >> \"$0\""
+            } else {
+                "rm -f \"$0\""
+            };
+            let wrapper = directory.path().join("detector-rustc");
+            fs::write(
+            &wrapper,
+            format!(
+                "#!/bin/sh\n'{compiler}' \"$@\"\nstatus=$?\nif [ \"$status\" -eq 0 ]; then\n{change}\nfi\nexit \"$status\"\n"
+            ),
+        )
+        .unwrap();
+            fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o700)).unwrap();
+            toolchain.rustc_blake3 = hash_file(&wrapper).unwrap();
+            toolchain.rustc = wrapper;
+            // Native compilation tests the tool boundary, not sanitizer coverage.
+            let detector = DetectorIdentity {
+                mode: DetectorMode::Address,
+                toolchain,
+                miri: None,
+                miri_blake3: None,
+                cargo_miri: None,
+                cargo_miri_blake3: None,
+                sysroot: None,
+                flags: Vec::new(),
+                runtime_options: None,
+            };
+            let mut case = CaseReport {
+                name: "detector-tool-identity".to_owned(),
+                origin: "builtin:test".to_owned(),
+                source_blake3: hash_file(&source).unwrap(),
+                source,
+                miri_manifest: None,
+                validity_contract: "This control uses defined scalar Rust operations.".to_owned(),
+                expected_stdout: "42\n".to_owned(),
+                expected_stderr: String::new(),
+                invalid_control: false,
+                validity: Validity::Unknown,
+                detector_compile: None,
+                detector_execution: None,
+                reference_compile: None,
+                reference_execution: None,
+                candidate_compile: None,
+                candidate_execution: None,
+                detector_artifact: None,
+                reference_artifact: None,
+                candidate_artifact: None,
+                outcome: Outcome::Unverified,
+                verdict: Verdict::Unverified,
+                compiler_defect: false,
+            };
+            let result = screen_case(&mut session, &detector, 0, &mut case);
+            assert!(
+                result.is_err(),
+                "Changed detector bytes reached execution: {action}"
+            );
+            assert_eq!(
+                Outcome::from_error(result.as_ref().unwrap_err()),
+                Outcome::HarnessError
+            );
+            assert_eq!(case.outcome, Outcome::HarnessError);
+            assert_eq!(case.validity, Validity::Unknown);
+            assert!(!case.compiler_defect);
+            assert!(process_passed(case.detector_compile.as_ref().unwrap()));
+            assert!(case.detector_execution.is_none());
+        }
     }
 
     #[test]

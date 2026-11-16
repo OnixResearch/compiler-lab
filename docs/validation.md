@@ -549,8 +549,19 @@ A changed, missing, or symbolic-link artifact reports `harness_error`, unknown v
 The original artifact identity stays in the report.
 Miri has no native detector artifact.
 
+The detector compiler must retain `detector.toolchain.rustc_blake3`.
+Miri also checks `detector.toolchain.cargo_blake3`, `detector.miri_blake3`, and `detector.cargo_miri_blake3`.
+The lane checks these digests before dispatch, after detector commands, at native comparison boundaries, and before successful admission.
+It also checks Miri tools before and after sysroot setup.
+A tool alias remains valid if it resolves to a regular file with the frozen digest.
+Changed, missing, or nonregular frozen tools report `harness_error` and preserve recorded process output.
 
-These checks bind source, Miri manifest, and executable file bytes at stage boundaries.
+A timeout or storage stop ends further detector and native case work.
+The report preserves the resource outcome, completed observations, and unexecuted case records.
+Initial tool discovery keeps its existing unavailable outcome.
+
+
+These checks bind source, Miri manifest, detector tool, and executable bytes at stage boundaries.
 They do not form an OS security sandbox or an atomic execution attestation.
 File hashes do not identify resident process memory.
 
