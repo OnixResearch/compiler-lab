@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Bind retained LLDB driver paths to frozen BLAKE3 digests before successful acceptance.
+  Reject changed, missing, or nonregular drivers. Preserve decoded observations and actual process-stop outcomes.
+
 - Check frozen debugger tool bytes before inspection and successful acceptance.
   Reject changed, missing, or nonregular tools as `harness_error`. Preserve tool aliases and actual process-stop outcomes.
 

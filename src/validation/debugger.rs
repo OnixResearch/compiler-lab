@@ -153,12 +153,19 @@ struct Fixture {
 }
 
 #[derive(Debug, Serialize)]
+struct DriverIdentity {
+    path: PathBuf,
+    blake3: String,
+}
+
+#[derive(Debug, Serialize)]
 struct Report {
     schema: u32,
     request: serde_json::Value,
     outcome: Outcome,
     passed: bool,
     debugger: Option<Identity>,
+    driver: Option<DriverIdentity>,
     target: Option<String>,
     fixture: Fixture,
     decoded: Option<DecodedResult>,
@@ -195,6 +202,7 @@ pub fn run(options: Options) -> Result<bool> {
         outcome: Outcome::Unverified,
         passed: false,
         debugger: None,
+        driver: None,
         target: None,
         fixture: Fixture {
             source,
@@ -337,10 +345,18 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         .source
         .parent()
         .context("The fixture has no directory")?;
-    let driver = root.join("lldb_driver.py");
+    let driver = DriverIdentity {
+        path: root.join("lldb_driver.py"),
+        blake3: blake3::hash(DRIVER.as_bytes()).to_hex().to_string(),
+    };
     let commands = root.join("lldb_commands.txt");
     let result = root.join("lldb_result.json");
-    fs::write(&driver, DRIVER).context("Cannot preserve the LLDB driver")?;
+    fs::write(&driver.path, DRIVER).context("Cannot preserve the LLDB driver")?;
+    report.driver = Some(driver);
+    let driver_identity = report
+        .driver
+        .as_ref()
+        .context("The LLDB driver identity is absent")?;
     let configuration = serde_json::json!({
         "source": report.fixture.source,
         "executable": report.fixture.executable,
@@ -350,7 +366,10 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     });
     session.write("debugger-configuration.json", &configuration)?;
     let encoded = hex_bytes(&serde_json::to_vec(&configuration)?);
-    let driver_path = driver.to_str().context("The driver path is not UTF-8")?;
+    let driver_path = driver_identity
+        .path
+        .to_str()
+        .context("The driver path is not UTF-8")?;
     ensure!(
         !driver_path.contains(['\n', '\r']),
         "The driver path contains a line break"
@@ -424,8 +443,36 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         verify_retained_source(&report.fixture)?;
         verify_retained_executable(&report.fixture)?;
         verify_retained_debugger(debugger_identity)?;
+        verify_retained_driver(driver_identity)?;
     }
     Ok(outcome)
+}
+
+fn verify_retained_driver(identity: &DriverIdentity) -> Result<()> {
+    let metadata = fs::symlink_metadata(&identity.path).map_err(|error| {
+        anyhow::anyhow!(
+            "Inspect the retained LLDB driver at {}: {error}",
+            identity.path.display()
+        )
+    })?;
+    ensure!(
+        metadata.is_file(),
+        "The retained LLDB driver must be a regular file: {}",
+        identity.path.display()
+    );
+    let observed = hash_file(&identity.path).map_err(|error| {
+        anyhow::anyhow!(
+            "Read the retained LLDB driver at {}: {error:#}",
+            identity.path.display()
+        )
+    })?;
+    ensure!(
+        observed == identity.blake3,
+        "The LLDB driver digest differs at {}: expected {}, observed {observed}",
+        identity.path.display(),
+        identity.blake3
+    );
+    Ok(())
 }
 
 fn verify_retained_debugger(identity: &Identity) -> Result<()> {
@@ -1102,6 +1149,15 @@ mod tests {
             )
             .unwrap();
             match std::env::var(CONTROL_ACTION).unwrap().as_str() {
+                "driver-bytes" => {
+                    use std::io::Write;
+                    fs::OpenOptions::new()
+                        .write(true)
+                        .open(root.join("lldb_driver.py"))
+                        .unwrap()
+                        .write_all(&[DRIVER.as_bytes()[0] ^ 1])
+                        .unwrap();
+                }
                 "debugger-bytes" => {
                     fs::write(
                         root.parent().unwrap().join("debugger"),
@@ -1161,6 +1217,7 @@ mod tests {
         let test_binary = std::env::current_exe().unwrap();
         let quoted = test_binary.to_str().unwrap().replace('\'', "'\\''");
         for action in [
+            "driver-bytes",
             "debugger-bytes",
             "debugger-remove",
             "result-symlink",

@@ -321,6 +321,12 @@ A missing, changed, or nonregular tool blocks inspection or successful acceptanc
 Symbolic-link tool aliases remain supported.
 Actual process failures and resource stops retain their own outcomes.
 
+The report records `driver.path` and freezes `driver.blake3` from the embedded LLDB driver bytes.
+Before successful acceptance, that path must remain a regular file with the frozen BLAKE3 digest.
+Changed, missing, symbolic-link, FIFO, or directory driver paths report `harness_error`.
+The report retains decoded observations and the original driver identity.
+Process failures, resource stops, and receipt errors retain their own outcomes.
+
 
 Schema `3` replaces the fixture's `executable_blake3` field with `executable_sha256`.
 Other decoder schemas cannot pass.
