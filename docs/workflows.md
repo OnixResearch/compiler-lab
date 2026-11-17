@@ -692,6 +692,11 @@ Compilation prompts exclude seeds, sample vectors, and teacher assembly.
 The feedback set retains all original boundary pairs and switch-label inputs.
 Agreement on these public inputs never counts as held-out agreement.
 
+The shared case reader checks type and size on the opened file.
+Each read stops at one MiB plus one byte, then refuses excess input.
+Unix opens use nonblocking mode, so FIFOs need no writer for refusal.
+Regular-file symbolic links and complete exact-limit input remain supported.
+
 ```sh
 ./target/debug/compiler-lab dataset \
   --case src/validation/assembly_proof/scalar.json \

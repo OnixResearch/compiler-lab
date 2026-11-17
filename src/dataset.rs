@@ -8,10 +8,12 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 pub const SCHEMA: u32 = 1;
 pub const FINAL_RULE: &str = "x XOR rotate_left_u64(y,17), modulo 2^64";
+const CASE_INPUT_LIMIT: u64 = 1024 * 1024;
 
 #[derive(clap::Args, Debug, Clone)]
 pub struct Options {
@@ -108,18 +110,45 @@ pub fn structural_group(case: &Case) -> Result<String> {
 }
 
 pub fn read_case(path: &Path) -> Result<Case> {
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    let file = options
+        .open(path)
+        .with_context(|| format!("Cannot read the case file {}", path.display()))?;
+    read_case_file(path, file)
+}
+
+fn read_case_file(path: &Path, file: fs::File) -> Result<Case> {
+    let metadata = file
+        .metadata()
+        .with_context(|| format!("Inspect the case file {}", path.display()))?;
     ensure!(
-        !path.exists() || path.is_file(),
+        metadata.is_file(),
         "The case file is not a file at {}",
         path.display()
     );
-    let bytes =
-        fs::read(path).with_context(|| format!("Cannot read the case file {}", path.display()))?;
     ensure!(
-        bytes.len() <= 1024 * 1024,
+        metadata.len() <= CASE_INPUT_LIMIT,
+        "The case file exceeds the input limit"
+    );
+    let bytes = read_case_bytes(file, metadata.len() as usize)
+        .with_context(|| format!("Cannot read the case file {}", path.display()))?;
+    ensure!(
+        bytes.len() as u64 <= CASE_INPUT_LIMIT,
         "The case file exceeds the input limit"
     );
     decode_case(path, &bytes)
+}
+
+fn read_case_bytes(input: impl Read, capacity: usize) -> std::io::Result<Vec<u8>> {
+    let mut bytes = Vec::with_capacity(capacity + 1);
+    input.take(CASE_INPUT_LIMIT + 1).read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 pub(crate) fn decode_case(path: &Path, bytes: &[u8]) -> Result<Case> {
@@ -593,6 +622,78 @@ mod tests {
                 immediate: u64::MAX,
             }],
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_open_case_file_cannot_be_a_fifo() -> Result<()> {
+        use std::ffi::CString;
+        use std::io::Write;
+        use std::os::unix::{ffi::OsStrExt, fs::OpenOptionsExt};
+
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("case.json");
+        let name = CString::new(path.as_os_str().as_bytes())?;
+        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&path)?;
+        let mut writer = fs::OpenOptions::new().write(true).open(&path)?;
+        writer.write_all(&serde_json::to_vec(&case())?)?;
+        drop(writer);
+        assert!(
+            read_case_file(&path, file).is_err(),
+            "An opened FIFO cannot supply a case"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn case_files_preserve_exact_limit_bytes_and_regular_aliases() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("case.json");
+        let original = case();
+        let mut bytes = serde_json::to_vec(&original)?;
+        bytes.resize(CASE_INPUT_LIMIT as usize, b' ');
+        fs::write(&path, &bytes)?;
+        let actual = read_case(&path)?;
+        assert_eq!(actual.inputs, original.inputs);
+        assert_eq!(semantic_identity(&actual)?, semantic_identity(&original)?);
+        #[cfg(unix)]
+        {
+            let alias = directory.path().join("alias.json");
+            std::os::unix::fs::symlink(&path, &alias)?;
+            let actual = read_case(&alias)?;
+            assert_eq!(actual.inputs, original.inputs);
+            assert_eq!(semantic_identity(&actual)?, semantic_identity(&original)?);
+        }
+        bytes.push(b' ');
+        fs::write(&path, bytes)?;
+        assert!(read_case(&path).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn case_input_growth_stops_at_the_byte_limit() -> Result<()> {
+        use std::io::{Seek, Write};
+
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("case.json");
+        let mut bytes = serde_json::to_vec(&case())?;
+        bytes.resize(CASE_INPUT_LIMIT as usize, b' ');
+        fs::write(&path, &bytes)?;
+        let mut file = fs::File::open(&path)?;
+        let capacity = file.metadata()?.len() as usize;
+        bytes.fill(b' ');
+        fs::OpenOptions::new()
+            .append(true)
+            .open(&path)?
+            .write_all(&bytes)?;
+        let captured = read_case_bytes(&mut file, capacity)?;
+        assert_eq!(captured.len() as u64, CASE_INPUT_LIMIT + 1);
+        assert_eq!(file.stream_position()?, CASE_INPUT_LIMIT + 1);
+        Ok(())
     }
 
     /// A scalar and branch case round-trip their mnemonic targets.
