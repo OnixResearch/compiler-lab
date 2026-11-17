@@ -1304,14 +1304,24 @@ fn builtin_cases() -> Vec<Case> {
     cases
 }
 fn bounded_read(path: &Path) -> Result<String> {
-    let metadata = fs::metadata(path)
-        .with_context(|| format!("The memory input is absent at {}", path.display()))?;
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = options
+        .open(path)
+        .with_context(|| format!("Cannot read {}", path.display()))?;
+    let metadata = file
+        .metadata()
+        .with_context(|| format!("Inspect the memory input at {}", path.display()))?;
     ensure!(
         metadata.is_file() && metadata.len() <= INPUT_LIMIT,
         "Input must be a regular file of at most one MiB: {}",
         path.display()
     );
-    let file = fs::File::open(path).with_context(|| format!("Cannot read {}", path.display()))?;
     bounded_contents(file, metadata.len() as usize)
         .with_context(|| format!("Cannot read {}", path.display()))
 }
@@ -2228,6 +2238,55 @@ mod tests {
             Some(&imported[0].contract),
             retained.cases[0].validity_contract.as_ref()
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn input_symbolic_links_cannot_pass() {
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("target");
+        let link = directory.path().join("input");
+        fs::write(&target, "input\n").unwrap();
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+
+        let error = bounded_read(&link).unwrap_err();
+        assert_eq!(Outcome::from_error(&error), Outcome::HarnessError);
+        assert_eq!(bounded_read(&target).unwrap(), "input\n");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn input_fifos_need_no_writer() {
+        use std::ffi::CString;
+        use std::os::unix::ffi::OsStrExt;
+        use std::os::unix::fs::FileTypeExt;
+        use std::time::Duration;
+
+        const CONTROL_PATH: &str = "COMPILER_LAB_MEMORY_INPUT_FIFO_TEST_PATH";
+        if let Some(path) = std::env::var_os(CONTROL_PATH) {
+            let path = PathBuf::from(path);
+            assert!(fs::symlink_metadata(&path).unwrap().file_type().is_fifo());
+            let error = bounded_read(&path).unwrap_err();
+            assert_eq!(Outcome::from_error(&error), Outcome::HarnessError);
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let fifo = directory.path().join("input");
+        let name = CString::new(fifo.as_os_str().as_bytes()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+        let output = crate::process::run_command(
+            Command::new(std::env::current_exe().unwrap())
+                .env(CONTROL_PATH, &fifo)
+                .args([
+                    "--exact",
+                    "validation::memory::tests::input_fifos_need_no_writer",
+                    "--nocapture",
+                ]),
+            Duration::from_secs(5),
+        )
+        .unwrap();
+        assert_eq!(output.status, ProcessStatus::Success, "{output:?}");
+        assert_eq!(output.exit_code, Some(0));
     }
 
     #[test]

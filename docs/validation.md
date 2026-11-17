@@ -515,6 +515,11 @@ Import reads stop at one MiB plus one byte.
 The lane refuses larger inputs before detector setup, even if a file grows after the metadata check.
 Complete UTF-8 input at one MiB remains eligible.
 
+On Unix, the input open uses nonblocking mode and refuses a final symbolic link.
+The lane checks regular-file type and size on the same open file handle.
+A FIFO or symbolic-link substitution reports `harness_error` before detector setup.
+A FIFO needs no writer for this refusal.
+
 The detector, O0 reference, and O2 candidate enable debug assertions and overflow checks.
 Optimization alone must not change `cfg(debug_assertions)` or overflow behavior.
 Reports retain the flags in `request.program_flags`.

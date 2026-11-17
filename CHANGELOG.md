@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Check memory input type and size on the open file handle.
+  Use nonblocking Unix input opens and reject final symbolic links.
+  Refuse substituted FIFOs before detector setup, including FIFOs without a writer.
+
 - Limit memory input reads to one MiB plus one byte.
   Reject larger inputs before detector setup, even when a file grows after its metadata check.
   Preserve complete UTF-8 input at the byte limit.
