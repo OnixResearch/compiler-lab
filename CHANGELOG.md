@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reject incomplete Alive2 stdout or stderr before proof and counterexample classification.
+  Preserve complete one-MiB captures and timeout or storage-limit outcomes.
+
 - Compare revision stdout and stderr against exact expected UTF-8 bytes.
   Apply the same rule to recorded cache traces and their execution archives.
   Reject lossy matches and unknown encoding without changing expected native exit codes.

@@ -1210,6 +1210,12 @@ These preparation passes remain trusted.
 The C check compares its raw IR directly.
 Neither check proves machine code or compiler correctness.
 
+Alive2 classification needs complete stdout and stderr captures.
+Each pipe retains at most one MiB.
+An incomplete capture reports `unproved`, even when its retained prefix contains a success summary or counterexample.
+A complete capture at the byte limit remains eligible.
+Timeout and storage-limit outcomes retain precedence.
+
 Use `--rust-alive-tv`, `--rust-clang`, and `--rust-opt` for a separate rustc LLVM version.
 Use `--inject-masked-shift` for the deliberate fault control.
 The control changes one actual O2 IR shift.

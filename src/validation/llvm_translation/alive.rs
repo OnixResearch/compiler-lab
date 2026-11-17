@@ -1,5 +1,5 @@
 use super::Verdict;
-use crate::process::{ProcessOutput, ProcessStatus};
+use crate::process::{OUTPUT_LIMIT, ProcessOutput, ProcessStatus};
 use std::collections::BTreeMap;
 
 pub(crate) fn llvm_major(version: &str) -> Option<u32> {
@@ -18,6 +18,9 @@ pub(crate) fn classify(output: &ProcessOutput, has_loop: bool) -> Verdict {
         ProcessStatus::Timeout => return Verdict::Timeout,
         ProcessStatus::StorageLimit => return Verdict::StorageLimit,
         _ => {}
+    }
+    if output.stdout.len() > OUTPUT_LIMIT || output.stderr.len() > OUTPUT_LIMIT {
+        return Verdict::Unproved;
     }
     let text = format!("{}\n{}", output.stdout, output.stderr);
     let lower = text.to_ascii_lowercase();
@@ -269,6 +272,46 @@ mod tests {
             classify(&output(&CORRECT.replace("1 correct", "0 correct")), false),
             Verdict::Unproved
         );
+    }
+
+    #[test]
+    fn capture_bound_preserves_only_complete_verdicts() {
+        let counterexample = "Transformation doesn't verify!\nExample:\nSummary:\n  0 correct transformations\n  1 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n";
+        for (summary, has_loop, expected) in [
+            (CORRECT, false, Verdict::Correct),
+            (CORRECT, true, Verdict::BoundedOnly),
+            (counterexample, false, Verdict::CounterexampleUnreproduced),
+        ] {
+            for stderr in [false, true] {
+                let mut observation = output(summary);
+                if stderr {
+                    std::mem::swap(&mut observation.stdout, &mut observation.stderr);
+                }
+                let captured = if stderr {
+                    &mut observation.stderr
+                } else {
+                    &mut observation.stdout
+                };
+                captured.extend(std::iter::repeat_n(
+                    'x',
+                    crate::process::OUTPUT_LIMIT - captured.len(),
+                ));
+                assert_eq!(classify(&observation, has_loop), expected);
+                if stderr {
+                    observation.stderr.push('x');
+                } else {
+                    observation.stdout.push('x');
+                }
+                assert_eq!(classify(&observation, has_loop), Verdict::Unproved);
+                for (status, expected) in [
+                    (ProcessStatus::Timeout, Verdict::Timeout),
+                    (ProcessStatus::StorageLimit, Verdict::StorageLimit),
+                ] {
+                    observation.status = status;
+                    assert_eq!(classify(&observation, has_loop), expected);
+                }
+            }
+        }
     }
     #[test]
     fn concrete_inputs_use_the_source_signature() {

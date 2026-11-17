@@ -2846,6 +2846,10 @@ A refutation from either check gives `refuted`.
 Otherwise a semantic validation gives `semantic-validation`, and concrete agreement alone gives `concrete-agreement`.
 A timeout, an unsupported input, an absent checker, or a producer refusal never inherits another edge's result.
 
+An incomplete Alive2 capture leaves the semantic check `unknown`, without a proof or a refutation.
+The one-MiB bound applies to each pipe. A complete capture at the bound remains eligible.
+Native samples cannot replace incomplete verifier evidence.
+
 The frozen policy names the class that each edge needs.
 The Noble contract needs `semantic-validation` on every edge except `native-artifact`, which needs `concrete-agreement`.
 A candidate is eligible only when every baseline and candidate edge meets its requirement.
