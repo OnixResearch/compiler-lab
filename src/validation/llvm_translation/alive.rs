@@ -19,7 +19,8 @@ pub(crate) fn classify(output: &ProcessOutput, has_loop: bool) -> Verdict {
         ProcessStatus::StorageLimit => return Verdict::StorageLimit,
         _ => {}
     }
-    if output.stdout_utf8 != Some(true)
+    if output.exit_code.is_none()
+        || output.stdout_utf8 != Some(true)
         || output.stderr_utf8 != Some(true)
         || output.stdout.len() > OUTPUT_LIMIT
         || output.stderr.len() > OUTPUT_LIMIT
@@ -385,6 +386,42 @@ mod tests {
                 assert_eq!(classify(&observation, false), expected);
             }
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn native_counterexamples_need_normal_exit() -> anyhow::Result<()> {
+        let shell = crate::validation::find_tool("sh").expect("The control shell is absent");
+        let summary = "Transformation doesn't verify!\nExample:\nSummary:\n  0 correct transformations\n  1 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n";
+        for (stop, expected) in [
+            ("exit 0", Verdict::CounterexampleUnreproduced),
+            ("exit 1", Verdict::CounterexampleUnreproduced),
+            ("kill -TERM $$", Verdict::Unproved),
+            ("kill -KILL $$", Verdict::Unproved),
+        ] {
+            let mut command = std::process::Command::new(&shell);
+            command
+                .arg("-c")
+                .arg(format!("printf '%s' \"$1\"\n{stop}"))
+                .arg("completion-control")
+                .arg(summary);
+            let observed =
+                crate::process::run_command(&mut command, std::time::Duration::from_secs(5))?;
+            let decoded = serde_json::from_value(serde_json::to_value(&observed)?)?;
+            assert_eq!(classify(&decoded, false), expected, "{stop}");
+        }
+        let mut incomplete = output(summary);
+        incomplete.status = ProcessStatus::Failure;
+        incomplete.exit_code = None;
+        assert_eq!(classify(&incomplete, false), Verdict::Unproved);
+        for (status, expected) in [
+            (ProcessStatus::Timeout, Verdict::Timeout),
+            (ProcessStatus::StorageLimit, Verdict::StorageLimit),
+        ] {
+            incomplete.status = status;
+            assert_eq!(classify(&incomplete, false), expected);
+        }
+        Ok(())
     }
 
     #[test]

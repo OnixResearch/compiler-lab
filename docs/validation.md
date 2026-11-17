@@ -2854,6 +2854,10 @@ Invalid bytes or unknown encoding in either Alive2 stream also leave the semanti
 Such evidence cannot establish a proof or refutation.
 Genuine UTF-8 replacement characters remain eligible, and command archives retain the raw process evidence.
 
+A signaled checker cannot establish a proof or refutation.
+Without an exit code, its Alive2 verdict stays `unproved` and the semantic status stays `unknown`.
+The process record keeps its signal and any native resource outcome.
+
 The frozen policy names the class that each edge needs.
 The Noble contract needs `semantic-validation` on every edge except `native-artifact`, which needs `concrete-agreement`.
 A candidate is eligible only when every baseline and candidate edge meets its requirement.

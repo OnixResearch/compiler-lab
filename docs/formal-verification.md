@@ -1242,6 +1242,11 @@ Both streams also need explicit UTF-8 evidence.
 Invalid bytes or unknown encoding report `unproved` before proof or counterexample classification.
 Genuine UTF-8 replacement characters remain eligible.
 
+Alive2 text classification also needs a normal process exit.
+An absent exit code reports `unproved`, even after a complete counterexample summary.
+Normal zero and nonzero exits retain their existing classification rules.
+Native timeout and storage outcomes retain precedence.
+
 Use `--rust-alive-tv`, `--rust-clang`, and `--rust-opt` for a separate rustc LLVM version.
 Use `--inject-masked-shift` for the deliberate fault control.
 The control changes one actual O2 IR shift.

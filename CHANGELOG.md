@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reject Alive2 text verdicts without a normal process exit.
+  Preserve counterexample classification after normal zero and nonzero exits.
+  Keep signal records and native timeout or storage outcomes intact.
+
 - Reject invalid or unknown UTF-8 before Alive2 text classification.
   Apply the shared gate to LLVM translation and optimization-pilot claims.
   Preserve genuine UTF-8, raw process evidence, and native resource outcomes.
