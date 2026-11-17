@@ -139,6 +139,95 @@ fn complete_capture_bound_preserves_only_full_checker_results() {
     }
 }
 
+#[cfg(unix)]
+#[test]
+fn native_checker_results_need_utf8_evidence() -> Result<()> {
+    let shell = crate::validation::find_tool("sh").context("Find the control shell")?;
+    for (implementation, positive, negative) in [
+        (
+            "nanoda",
+            "Checked 17 declarations with no errors\n",
+            "assertion failed: self.def_eq(u, v)\n",
+        ),
+        (
+            "official-export",
+            "COMPILER_LAB_KERNEL_ACCEPTED: 17 declarations\n",
+            "COMPILER_LAB_KERNEL_REJECTED: type mismatch\n",
+        ),
+        (
+            "official",
+            "replaying Control with --fresh\n",
+            "(kernel) declaration type mismatch\n",
+        ),
+    ] {
+        for control in [false, true] {
+            for stderr_pipe in [false, true] {
+                for valid in [true, false] {
+                    let prefix = if valid {
+                        "\\357\\277\\275\\n"
+                    } else {
+                        "\\377\\n"
+                    };
+                    let redirect = if stderr_pipe { " >&2" } else { "" };
+                    let mut command = Command::new(&shell);
+                    command
+                        .arg("-c")
+                        .arg(format!(
+                            "printf '{prefix}'{redirect}\nprintf '%s' \"$1\"\nprintf '%s' \"$2\" >&2\nexit \"$3\""
+                        ))
+                        .arg("encoding-control")
+                        .arg(positive)
+                        .arg(if control { negative } else { "" })
+                        .arg(if control { "1" } else { "0" });
+                    let observed = crate::process::run_command(
+                        &mut command,
+                        std::time::Duration::from_secs(5),
+                    )?;
+                    let decoded = serde_json::from_value(serde_json::to_value(&observed)?)?;
+                    let expected = if !valid {
+                        "error"
+                    } else if control {
+                        "rejected"
+                    } else {
+                        "accepted"
+                    };
+                    assert_eq!(
+                        checker_verdict(implementation, &decoded),
+                        expected,
+                        "{implementation} control={control} stderr={stderr_pipe} valid={valid}"
+                    );
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn unknown_checker_encoding_cannot_qualify_a_result() {
+    for stderr_pipe in [false, true] {
+        let mut result = output(
+            ProcessStatus::Success,
+            Some(0),
+            "Checked 17 declarations with no errors\n",
+            "",
+        );
+        if stderr_pipe {
+            result.stderr_utf8 = None;
+        } else {
+            result.stdout_utf8 = None;
+        }
+        assert_eq!(checker_verdict("nanoda", &result), "error");
+        for (status, expected) in [
+            (ProcessStatus::Timeout, "timeout"),
+            (ProcessStatus::StorageLimit, "storage-limit"),
+        ] {
+            result.status = status;
+            assert_eq!(checker_verdict("nanoda", &result), expected);
+        }
+    }
+}
+
 #[test]
 fn export_identity_needs_the_requested_theorem() {
     let work = tempfile::tempdir().unwrap();

@@ -713,6 +713,11 @@ It reports `error` unless a native timeout or storage stop takes precedence.
 A complete capture at the byte bound remains eligible.
 The report retains process records and completed resource observations.
 
+Each checker stream also needs explicit UTF-8 evidence before text classification.
+Invalid bytes or unknown encoding report `error` and cannot qualify proof acceptance or invalid-control rejection.
+A genuine UTF-8 replacement character remains eligible.
+Native timeout and storage outcomes retain precedence.
+
 Each Nanoda record binds the generated configuration path, SHA-256 digest, and original settings.
 Before admission, the lane checks regular-file type and exact configuration bytes.
 Changed, missing, or nonregular configurations report `error` and an unverified axiom audit.

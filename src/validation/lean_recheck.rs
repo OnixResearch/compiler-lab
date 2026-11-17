@@ -399,7 +399,11 @@ fn checker_verdict(implementation: &str, result: &ProcessOutput) -> &'static str
         ProcessStatus::StorageLimit => return "storage-limit",
         _ => {}
     }
-    if result.stdout.len() > OUTPUT_LIMIT || result.stderr.len() > OUTPUT_LIMIT {
+    if result.stdout_utf8 != Some(true)
+        || result.stderr_utf8 != Some(true)
+        || result.stdout.len() > OUTPUT_LIMIT
+        || result.stderr.len() > OUTPUT_LIMIT
+    {
         return "error";
     }
     let lower = result.stderr.to_lowercase();

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reject invalid or unknown UTF-8 evidence before independent Lean checker text classification.
+  Apply the gate to Nanoda, official export checking, and fresh producer replay.
+  Preserve genuine UTF-8, raw process evidence, and native resource outcomes.
+
 - Bind Nanoda checker results to the generated configuration bytes and SHA-256 identity.
   Reject changed, missing, or nonregular configuration files and clear axiom-audit qualification.
   Preserve original settings, observed verdicts, process records, same-byte rewrites, and native resource outcomes.
