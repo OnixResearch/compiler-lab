@@ -26,6 +26,8 @@ pub mod oracle_matrix;
 pub mod pipeline;
 pub mod provenance;
 pub mod regression;
+pub mod relax;
+pub mod relax_live;
 pub mod relibc;
 pub mod repair;
 mod repair_audit;
@@ -151,6 +153,10 @@ pub enum Checks {
     Memory(memory::Options),
     /// Compare host libc and static relibc with bounded C checks.
     Relibc(relibc::Options),
+    /// Compare scalar cases under a pinned Relax host with the evaluator and rustc.
+    Relax(relax::Options),
+    /// Run bounded live-update scenarios under a pinned Relax host against Noble's corpus.
+    RelaxLive(relax_live::Options),
     /// Validate versioned hardware contracts and supplied evidence receipts.
     Hardware(hardware::Options),
     /// Compile and execute an explicit target through a named runner.
@@ -199,6 +205,8 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Terrane(options) => terrane::run(options),
         Checks::Memory(options) => memory::run(options),
         Checks::Relibc(options) => relibc::run(options),
+        Checks::Relax(options) => relax::run(options),
+        Checks::RelaxLive(options) => relax_live::run(options),
         Checks::Hardware(options) => hardware::run(options),
         Checks::Target(options) => target::run(options),
     }
