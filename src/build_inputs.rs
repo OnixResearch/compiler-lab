@@ -13,9 +13,10 @@ use std::{
 const FILES: [&str; 3] = ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml"];
 
 /// Assets outside `src` and `tests` that the crate reads.
-const ASSETS: [&str; 3] = [
+const ASSETS: [&str; 4] = [
     "nix/setup-riscv-proof.py",
     "nix/wasm-proof.nix",
+    "nix/mm0-certificate.nix",
     "nix/riscv-proof-current",
 ];
 

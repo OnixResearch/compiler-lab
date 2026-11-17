@@ -21,6 +21,7 @@ pub mod llvm_translation;
 pub mod matrix;
 pub mod memory;
 pub mod mir;
+pub mod mm0_certificate;
 pub mod optimization_pilot;
 pub mod oracle_matrix;
 pub mod pipeline;
@@ -135,6 +136,8 @@ pub enum Checks {
     WasmProof(wasm_proof::Options),
     /// Admit caller-supplied LLVM IR pairs under one versioned relation.
     LlvmPair(llvm_pair::Options),
+    /// Check caller-frozen MM0 certificates with the pinned parser-enabled mm0-c.
+    Mm0Certificate(mm0_certificate::Options),
     /// Compare exact rustc and C LLVM optimization inputs.
     LlvmTranslation(llvm_translation::Options),
     /// Run a retained graph and LLVM optimization pilot with separate claim edges.
@@ -195,6 +198,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::SemanticCoverage(options) => semantic::run(options),
         Checks::WasmProof(options) => wasm_proof::run(options),
         Checks::LlvmPair(options) => llvm_pair::run(options),
+        Checks::Mm0Certificate(options) => mm0_certificate::run(options),
         Checks::LlvmTranslation(options) => llvm_translation::run(options),
         Checks::OptimizationPilot(options) => optimization_pilot::run(options),
         Checks::BuildSystem(options) => build_system::run(options),

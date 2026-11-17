@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "profile": "mm0-c-parser-v1",
+  "mm0": {
+    "repository": "https://github.com/digama0/mm0",
+    "revision": "0d414c0bfdaaeb7fea571895127abc1fa5a3d956",
+    "source_nar_hash": "sha256-EIzcXTX6bqhq/IRCDRvHcuXDuKashy+a1p7taUsunBw=",
+    "git_archive_sha256": "741ee2b6e13eb189dcf75dead7dbbfc6f818e33800ea781bda99926b1dcf01db",
+    "format": "mm0-c/mmb.md",
+    "checker_sources": {
+      "mm0-c/index.c": "88214d057ad2c1e7569357022948c0cea1417b2b82a3fe5ce2f8c61bb176a1ac",
+      "mm0-c/main.c": "ecde31379241e38ca0b375df0f40b216e9108f6cfd45952ccb282658d883de17",
+      "mm0-c/parser.c": "695bf56b4fe190e6ba369a8be854cd1031b2624929fc5fda995551e7bad00c39",
+      "mm0-c/types.c": "b3fc325b9269f50298b1d388c80b6544845a7185bc99df0dd9970ff306a215d1",
+      "mm0-c/verifier.c": "71428a117c96a37b81e183ce57ef34b71e99efecba019e65a47ce27dd4faa4b5",
+      "mm0-c/verifier_debug.c": "6db6e3dd5f4edf11a0a019bae785c5cde43dcc2601dcd7f11e90f9c7190b0ca1",
+      "mm0-c/verifier_types.c": "87a0b9470de5ae0beff5edfa565952520957a39b250591b0067ebc4786b5490e"
+    },
+    "base_theory": {
+      "peano.mm0": "463a7d6e4f4791313dedcfd737053dcf2cc07b466371e263c38a994c6fb72052",
+      "peano_hex.mm0": "e2f5e461c568e0e3ef784b507e9111272b38956093df98b943ccc4cd806e351b"
+    }
+  },
+  "nixpkgs": {
+    "revision": "f205b5574fd0cb7da5b702a2da51507b7f4fdd1b",
+    "nar_hash": "sha256-/NAkDSsve+GNM0Bt6tleJdCGfsTlK89nPjkVOzZMo0s="
+  },
+  "checker": {
+    "program": "bin/mm0-c",
+    "build": "cc -O2 main.c -o mm0-c",
+    "flags": ["-O2"],
+    "defines": [],
+    "parser_enabled": true,
+    "prohibited_defines": ["NO_PARSER", "BARE", "HIGHWATER"],
+    "compiler": "gcc 15.2.0 from the pinned nixpkgs stdenv, with hardening flags disabled",
+    "build_log": "share/compiler-lab/build-checker.log",
+    "binary_sha256": {
+      "x86_64-linux": "7b00b9c1373098567fcefda96ef4cffbea8fb7fe65ff729400ba9ab2cc06babb"
+    }
+  },
+  "negative_checker": {
+    "program": "libexec/mm0-c-no-parser",
+    "build": "cc -O2 -DNO_PARSER main.c -o mm0-c-no-parser",
+    "flags": ["-O2"],
+    "defines": ["NO_PARSER"],
+    "parser_enabled": false,
+    "build_log": "share/compiler-lab/build-negative.log",
+    "binary_sha256": {
+      "x86_64-linux": "4f690e9da63e89d8bbd90fda0da94034da3a281d7f04dccb0d8ebaf4e52afb30"
+    }
+  },
+  "measurement": {
+    "program": "libexec/time",
+    "package": "GNU time 1.10 from the pinned nixpkgs",
+    "binary_sha256": {
+      "x86_64-linux": "3ee3e79d92f9c32a1afb6df2856db0a4887f5cf4c0d01c103a2d868953d5d23a"
+    }
+  },
+  "producer": {
+    "program": "bin/mm0-rs",
+    "build": "nixpkgs rustPlatform.buildRustPackage, rustc 1.95.0, cargo build --release --frozen --no-default-features",
+    "cargo_lock_sha256": "3faa2cc6cc6f5e322aa3001677a6c5a28ed90827ab855bf98a6cb8b38fad621f",
+    "cargo_vendor_hash": "sha256-LgqCWvQHPbV/sa5F37kbi3F4DRDewN0ifdAyoBL7ig8=",
+    "trusted_for_admission": false
+  },
+  "limits": {
+    "address_space_bytes": 1073741824,
+    "cpu_seconds": 20,
+    "file_size_bytes": 16777216,
+    "core_bytes": 0
+  }
+}
