@@ -556,12 +556,18 @@ It also checks Miri tools before and after sysroot setup.
 A tool alias remains valid if it resolves to a regular file with the frozen digest.
 Changed, missing, or nonregular frozen tools report `harness_error` and preserve recorded process output.
 
+The native reference compiler must retain `reference.rustc_blake3`.
+The native candidate compiler must retain `candidate.rustc_blake3`.
+The lane checks both before native comparison, after each native compile and execution, and before successful acceptance.
+A shared compiler path and digest need one hash check at each boundary.
+A failed identity check clears detector validity and compiler-defect claims, but retains original identities and completed process observations.
+
 A timeout or storage stop ends further detector and native case work.
 The report preserves the resource outcome, completed observations, and unexecuted case records.
 Initial tool discovery keeps its existing unavailable outcome.
 
 
-These checks bind source, Miri manifest, detector tool, and executable bytes at stage boundaries.
+These checks bind source, Miri manifest, detector tool, native compiler, and executable bytes at stage boundaries.
 They do not form an OS security sandbox or an atomic execution attestation.
 File hashes do not identify resident process memory.
 

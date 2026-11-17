@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Bind native memory comparisons to frozen reference and candidate compiler digests.
+  Reject changed, missing, or nonregular compilers before the next native stage.
+  Preserve original identities, completed observations, resource outcomes, and native result order.
+
 - Check frozen detector compiler bytes before AddressSanitizer admission.
   Bind Miri screening to compiler, Cargo, Miri, and Cargo Miri identities.
   Reject changed, missing, or nonregular frozen tools as `harness_error`. Preserve valid tool aliases and raw process records.

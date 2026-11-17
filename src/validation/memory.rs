@@ -362,7 +362,10 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         .iter()
         .all(|case| case.outcome == Outcome::Pass);
     if report.passed {
-        verify_detector_identity(&detector, Outcome::Pass).inspect_err(|_| {
+        let result = verify_detector_identity(&detector, Outcome::Pass).and_then(|()| {
+            verify_native_compilers(&reference, &candidate.toolchain, Outcome::Pass)
+        });
+        result.inspect_err(|_| {
             for case in &mut report.cases {
                 invalidate_identity(case);
             }
@@ -610,7 +613,7 @@ fn command_temporary_directory(session: &Session, command: &mut Command) {
         .env("TEMP", directory);
 }
 
-fn verify_detector_tool(path: &Path, expected: &str, label: &str) -> Result<()> {
+fn verify_tool_identity(path: &Path, expected: &str, label: &str) -> Result<()> {
     // Preserve tool aliases, as the debugger lane does.
     let metadata = fs::metadata(path).map_err(|error| {
         anyhow::anyhow!("Inspect the frozen {label} at {}: {error}", path.display())
@@ -635,18 +638,18 @@ fn verify_detector_identity(detector: &DetectorIdentity, outcome: Outcome) -> Re
     if matches!(outcome, Outcome::Timeout | Outcome::StorageLimit) {
         return Ok(());
     }
-    verify_detector_tool(
+    verify_tool_identity(
         &detector.toolchain.rustc,
         &detector.toolchain.rustc_blake3,
         "detector compiler",
     )?;
     if detector.mode == DetectorMode::Miri {
-        verify_detector_tool(
+        verify_tool_identity(
             &detector.toolchain.cargo,
             &detector.toolchain.cargo_blake3,
             "detector Cargo",
         )?;
-        verify_detector_tool(
+        verify_tool_identity(
             detector
                 .miri
                 .as_deref()
@@ -657,7 +660,7 @@ fn verify_detector_identity(detector: &DetectorIdentity, outcome: Outcome) -> Re
                 .context("The frozen Miri digest is absent")?,
             "Miri tool",
         )?;
-        verify_detector_tool(
+        verify_tool_identity(
             detector
                 .cargo_miri
                 .as_deref()
@@ -667,6 +670,29 @@ fn verify_detector_identity(detector: &DetectorIdentity, outcome: Outcome) -> Re
                 .as_deref()
                 .context("The frozen Cargo Miri digest is absent")?,
             "Cargo Miri tool",
+        )?;
+    }
+    Ok(())
+}
+
+fn verify_native_compilers(
+    reference: &Toolchain,
+    candidate: &Toolchain,
+    outcome: Outcome,
+) -> Result<()> {
+    if matches!(outcome, Outcome::Timeout | Outcome::StorageLimit) {
+        return Ok(());
+    }
+    verify_tool_identity(
+        &reference.rustc,
+        &reference.rustc_blake3,
+        "reference compiler",
+    )?;
+    if candidate.rustc != reference.rustc || candidate.rustc_blake3 != reference.rustc_blake3 {
+        verify_tool_identity(
+            &candidate.rustc,
+            &candidate.rustc_blake3,
+            "candidate compiler",
         )?;
     }
     Ok(())
@@ -940,6 +966,8 @@ fn compare_native(
     case: &mut CaseReport,
 ) -> Result<()> {
     verify_inputs(case)?;
+    verify_native_compilers(reference, &candidate.toolchain, case.outcome)
+        .inspect_err(|_| invalidate_identity(case))?;
     let reference_binary = case
         .source
         .parent()
@@ -967,6 +995,8 @@ fn compare_native(
     case.outcome = Outcome::from_process(&output);
     case.reference_compile = Some(output);
     verify_inputs(case)?;
+    verify_native_compilers(reference, &candidate.toolchain, case.outcome)
+        .inspect_err(|_| invalidate_identity(case))?;
     let reference_ok = if compiled {
         let artifact =
             record_artifact(reference_binary).inspect_err(|_| invalidate_identity(case))?;
@@ -978,6 +1008,8 @@ fn compare_native(
         case.outcome = Outcome::from_process(&output);
         case.reference_execution = Some(output);
         verify_inputs(case)?;
+        verify_native_compilers(reference, &candidate.toolchain, case.outcome)
+            .inspect_err(|_| invalidate_identity(case))?;
         verify_artifact(
             case.reference_artifact.as_ref(),
             case.outcome,
@@ -1018,6 +1050,8 @@ fn compare_native(
     case.outcome = Outcome::from_process(&output);
     case.candidate_compile = Some(output);
     verify_inputs(case)?;
+    verify_native_compilers(reference, &candidate.toolchain, case.outcome)
+        .inspect_err(|_| invalidate_identity(case))?;
     let candidate_ok = if compiled {
         let artifact = record_artifact(binary).inspect_err(|_| invalidate_identity(case))?;
         let mut command = Command::new(&artifact.path);
@@ -1028,6 +1062,8 @@ fn compare_native(
         case.outcome = Outcome::from_process(&output);
         case.candidate_execution = Some(output);
         verify_inputs(case)?;
+        verify_native_compilers(reference, &candidate.toolchain, case.outcome)
+            .inspect_err(|_| invalidate_identity(case))?;
         verify_artifact(
             case.candidate_artifact.as_ref(),
             case.outcome,
@@ -1525,6 +1561,109 @@ mod tests {
             assert!(!case.compiler_defect);
             assert!(process_passed(case.detector_compile.as_ref().unwrap()));
             assert!(case.detector_execution.is_none());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn native_compilation_cannot_change_a_frozen_compiler() {
+        use std::os::unix::fs::PermissionsExt;
+
+        for stage in ["reference", "candidate"] {
+            for action in ["change", "remove"] {
+                let directory = tempfile::tempdir().unwrap();
+                let mut session = CommonOptions {
+                    out: directory.path().join("run"),
+                    toolchain: crate::PINNED_RUST.to_owned(),
+                    timeout_ms: 30_000,
+                    max_storage_mib: 64,
+                    min_free_mib: 0,
+                    check_lifecycle: false,
+                }
+                .session()
+                .unwrap();
+                fs::create_dir(session.root.join("tmp")).unwrap();
+                let source = session.root.join("case/src/main.rs");
+                fs::create_dir_all(source.parent().unwrap()).unwrap();
+                fs::write(&source, "fn main() { println!(\"34\"); }\n").unwrap();
+                let mut reference = Toolchain::resolve(&mut session, crate::PINNED_RUST).unwrap();
+                let mut candidate = Compiler::resolve(
+                    &mut session,
+                    crate::PINNED_RUST,
+                    &CompilerOptions {
+                        backend: crate::validation::Backend::Rustc,
+                        gcc_backend: None,
+                        gcc_library: None,
+                        gcc_sysroot: None,
+                    },
+                )
+                .unwrap();
+                let compiler = reference.rustc.to_str().unwrap().replace('\'', "'\\''");
+                let change = if action == "change" {
+                    "printf '\\n# changed native compiler\\n' >> \"$0\""
+                } else {
+                    "rm -f \"$0\""
+                };
+                let wrapper = directory.path().join("native-rustc");
+                fs::write(
+                    &wrapper,
+                    format!(
+                        "#!/bin/sh\n'{compiler}' \"$@\"\nstatus=$?\nif [ \"$status\" -eq 0 ]; then\n{change}\nfi\nexit \"$status\"\n"
+                    ),
+                )
+                .unwrap();
+                fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o700)).unwrap();
+                let selected = if stage == "reference" {
+                    &mut reference
+                } else {
+                    &mut candidate.toolchain
+                };
+                selected.rustc_blake3 = hash_file(&wrapper).unwrap();
+                selected.rustc = wrapper;
+                let mut case = CaseReport {
+                    name: format!("{stage}-compiler-identity"),
+                    origin: "builtin:test".to_owned(),
+                    source_blake3: hash_file(&source).unwrap(),
+                    source,
+                    miri_manifest: None,
+                    validity_contract: "The source uses defined scalar Rust operations.".to_owned(),
+                    expected_stdout: "34\n".to_owned(),
+                    expected_stderr: String::new(),
+                    invalid_control: false,
+                    validity: Validity::DetectorAccepted,
+                    detector_compile: None,
+                    detector_execution: None,
+                    reference_compile: None,
+                    reference_execution: None,
+                    candidate_compile: None,
+                    candidate_execution: None,
+                    detector_artifact: None,
+                    reference_artifact: None,
+                    candidate_artifact: None,
+                    outcome: Outcome::Unverified,
+                    verdict: Verdict::Unverified,
+                    compiler_defect: false,
+                };
+                let result = compare_native(&mut session, &reference, &candidate, 0, &mut case);
+                assert!(result.is_err(), "{stage} {action}: {:?}", case.outcome);
+                assert_eq!(
+                    Outcome::from_error(result.as_ref().unwrap_err()),
+                    Outcome::HarnessError
+                );
+                assert_eq!(case.outcome, Outcome::HarnessError);
+                assert_eq!(case.validity, Validity::Unknown);
+                assert_eq!(case.verdict, Verdict::Unverified);
+                assert!(!case.compiler_defect);
+                let completed = if stage == "reference" {
+                    assert!(case.reference_execution.is_none());
+                    assert!(case.candidate_compile.is_none());
+                    case.reference_compile.as_ref().unwrap()
+                } else {
+                    assert!(case.candidate_execution.is_none());
+                    case.candidate_compile.as_ref().unwrap()
+                };
+                assert!(process_passed(completed));
+            }
         }
     }
 
