@@ -413,12 +413,22 @@ const DEPENDENCIES: &[DependencyFact] = &[
     DependencyFact {
         id: "clang",
         program: Some("clang"),
-        purpose: "Produce LLVM translation inputs.",
+        purpose: "Produce LLVM translation inputs and link pinned native artifacts.",
     },
     DependencyFact {
         id: "alive-tv",
         program: Some("alive-tv"),
-        purpose: "Check a C LLVM translation.",
+        purpose: "Check a C LLVM translation or an LLVM module relation.",
+    },
+    DependencyFact {
+        id: "opt",
+        program: Some("opt"),
+        purpose: "Run a frozen LLVM optimization pipeline.",
+    },
+    DependencyFact {
+        id: "llc",
+        program: Some("llc"),
+        purpose: "Generate native code from exact LLVM modules.",
     },
     DependencyFact {
         id: "rust-alive-tv",
@@ -1150,6 +1160,24 @@ const PROFILES: &[ProfileFact] = &[
             "A nonconcrete u64 ABI entry reports unsupported.",
             "A producer and checker LLVM major mismatch reports unsupported.",
             "An absent masked shift reports unsupported.",
+        ],
+    },
+    ProfileFact {
+        id: "optimization-pilot",
+        purpose: "Run a retained graph and LLVM optimization pilot with separate claim edges.",
+        tools: &["alive-tv", "opt", "llc", "clang"],
+        prerequisites: &[
+            "A frozen optimization-pilot-v1 contract.",
+            "A producer bundle with graphs, a certificate, and emitted modules.",
+            "Alive2 and LLVM tools that report the contract's exact LLVM release.",
+        ],
+        host_constraints: &["The frozen target must run natively on the host."],
+        unsupported_case_features: &["guards", "facts", "f32-graphs", "chained-certificates"],
+        restrictions: &[
+            "Graphs outside Input, Const, and wrapping Add, Sub, and Mul report unsupported.",
+            "A certificate rule other than fold-add-constants reports unsupported.",
+            "An absent checker leaves the LLVM relation unknown, so no candidate becomes eligible.",
+            "Native results are concrete observations. Identical machine code is no runtime improvement.",
         ],
     },
     ProfileFact {

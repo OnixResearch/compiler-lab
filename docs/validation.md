@@ -44,6 +44,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `wasm-proof` on a refused case | `unsupported` at once with the named rule, and no kernel runs |
 | `binary-proof`, `statement-audit`, `llvm-translation` | See [formal verification](formal-verification.md). |
 | [`llvm-pair`](#caller-supplied-llvm-pairs) | Caller-supplied LLVM IR pair admission under one versioned relation |
+| [`optimization-pilot`](#retained-optimization-pilot) | Producer graph rewrites, graph-to-LLVM claims, Alive2 relations, and pinned native artifacts as separate claim edges |
 | `ecosystem`, `pipeline`, `provenance`, `oracle-matrix`, `repair` | See [proof workflows](proof-workflows.md). |
 | `pipeline` without Charon, Eurydice, or a C compiler | `unavailable` with one error per missing tool |
 
@@ -2587,6 +2588,136 @@ The replay keeps both module digests, both binary digests, and every sample.
 
 The lane runs no independent pair checker on this host.
 A universal relation needs the Alive2 tool that [#124](https://github.com/brittonr/compiler-lab/issues/124) pins.
+
+### Retained optimization pilot
+
+`validate optimization-pilot` runs one retained optimization experiment over a producer's checked numerical graphs and emitted LLVM modules.
+The profile is `optimization-pilot-v1`.
+The first producer is Noble's `ngraph-llvm-i64/0` lane from [Noble #107](https://github.com/OnixResearch/noble-lang/issues/107).
+The experiment follows [#176](https://github.com/brittonr/compiler-lab/issues/176).
+
+Build the pinned Alive2 and LLVM 21 tools as the [LLVM translation setup](formal-verification.md#llvm-translation-validation) shows.
+Then run the frozen contract against a producer bundle:
+
+```sh
+./target/debug/compiler-lab validate optimization-pilot \
+  --contract src/validation/optimization_pilot/noble-i64.json \
+  --bundle tests/fixtures/optimization-pilot/noble/bundle.json \
+  --alive-tv .tools/llvm-translation/bin/alive-tv \
+  --opt .tools/llvm-translation/bin/opt \
+  --llc .tools/llvm-translation/bin/llc \
+  --clang .tools/llvm-translation/bin/clang \
+  --out runs/optimization-pilot
+./target/debug/compiler-lab validate optimization-pilot \
+  --replay runs/optimization-pilot \
+  --alive-tv .tools/llvm-translation/bin/alive-tv \
+  --opt .tools/llvm-translation/bin/opt \
+  --llc .tools/llvm-translation/bin/llc \
+  --clang .tools/llvm-translation/bin/clang \
+  --out runs/optimization-pilot-replay
+```
+
+The fixture bundle is a verbatim copy of the Noble lane. Its `provenance.json` names the Noble commit and every file digest.
+A Noble checkout can supply its own `verification/llvm-lowering/bundle.json` instead.
+
+The contract freezes these terms before the pilot reads a candidate:
+
+- The SHA-256 digest of each original graph text.
+- The producer bundle schema, lowering profile, and semantic, certificate, and lowering revisions.
+- The two-`i64`-to-`i64` interface, the exact `define` line, the `ccc` convention, the `all-u64-pairs` domain, and the excluded poison inputs.
+- The target triple, data layout, and CPU.
+- The exact LLVM release of every tool, the `opt` pipeline, the `llc` flags, the harness flags, and the SMT timeout.
+- The workload: the 16 standard `llvm-pair` boundary pairs first, then fixed interior pairs.
+- The kernel measurement: warmups, samples, and repetitions.
+- The evidence policy, the decision rule, and the controls with their expected outcomes.
+
+A changed bundle schema, revision, target, interface, pair request, or original graph refuses the whole run as `unsupported`.
+The pilot never edits producer bytes. It retains every producer file under `retained/bundle/` and binds each file by SHA-256.
+The producer's own identities are not cryptographic, so they bind nothing alone.
+
+Each candidate pairs an original graph with a candidate graph, a certificate, and a candidate module.
+An identity candidate pairs each original graph with itself, its own module, and the empty derivation.
+It is the quality baseline. The producer candidate is the bundle's certified pair.
+Controls change one input of a candidate or of the bundle. Each control names its expected outcome in the contract.
+
+The report keeps five claim edges.
+Each edge has a `semantic` check, a `concrete` check, and a summary `status`.
+
+| Edge | Semantic check | Concrete check |
+| --- | --- | --- |
+| `graph-rewrite` | The independent compiler-lab replay of `ngraph-cert/0` `fold-add-constants` steps | Graph evaluation on the workload |
+| `graph-to-llvm-lowering` | The producer's validator and Lean claim, consumed only for the exact graph and module bytes it names | Unoptimized native execution against the graph |
+| `llvm-pair` | Pinned Alive2 in both directions | The `llvm-pair` lane's 16 boundary samples |
+| `llvm-optimisation` | Pinned Alive2 from each module to its `opt` output | Optimized against unoptimized native execution |
+| `native-artifact` | None. Code generation stays trusted | Optimized native execution against the graph |
+
+The `graph-to-llvm-lowering`, `llvm-optimisation`, and `native-artifact` edges exist for the baseline and the candidate.
+Edge names follow the producer bundle's stage names.
+
+A status is `semantic-validation`, `concrete-agreement`, `refuted`, `unknown`, `unsupported`, `timeout`, or `not-run`.
+A refutation from either check gives `refuted`.
+Otherwise a semantic validation gives `semantic-validation`, and concrete agreement alone gives `concrete-agreement`.
+A timeout, an unsupported input, an absent checker, or a producer refusal never inherits another edge's result.
+
+The frozen policy names the class that each edge needs.
+The Noble contract needs `semantic-validation` on every edge except `native-artifact`, which needs `concrete-agreement`.
+A candidate is eligible only when every baseline and candidate edge meets its requirement.
+Agreement on every native sample cannot replace an absent graph-to-LLVM claim or an absent LLVM relation.
+
+An Alive2 refutation retains its concrete inputs. Both exact modules then execute at those inputs through pinned Clang at `-O0`.
+The witness is `reproduced` when the native values differ and `not-reproduced` when they agree.
+A poison refutation, such as an added `nsw` flag, stays `not-reproduced`, because native code wraps.
+
+The pilot submits each module pair to `validate llvm-pair` in a separate process, with the pinned Clang first on `PATH`.
+It rejects lane evidence from a different Clang.
+
+The Noble contract declares these controls:
+
+| Control | Changed input | Refusing evidence |
+| --- | --- | --- |
+| `changed-arithmetic`, `changed-output` | One candidate module instruction or return | Alive2 refutation and boundary disagreement |
+| `boundary-agreement` | A product term that is zero at every boundary word | Alive2 refutation, while all 16 boundary samples agree |
+| `withheld-llvm-relation` | The pair checker does not run | A missing LLVM relation, while every sample agrees |
+| `missing-graph-correspondence` | The producer's substituted-module control | A producer validator refusal, while Alive2 and every sample agree |
+| `reversed-subtraction` | The producer's operand-swapped control | Alive2 refutation and boundary disagreement |
+| `overflow-flag-nsw`, `overflow-flag-nuw` | The producer's flag controls | Alive2 poison refutation that native code cannot reproduce |
+| `changed-triple`, `changed-data-layout`, `changed-abi` | The producer's target and attribute controls | Interface and lane admission |
+| `changed-graph-arithmetic`, `changed-graph-output` | One candidate graph line | Certificate replay and graph evaluation |
+| `malformed-certificate`, `substituted-certificate-claim`, `substituted-certificate-endpoint`, `stale-certificate-revision` | The certificate | Certificate replay |
+| `stale-model-revision`, `changed-bundle-target`, `stale-graph-identity` | The bundle or one frozen graph | Admission |
+
+Every built side compiles through the frozen `opt` pipeline and `llc` flags.
+One shared harness object, compiled once, calls the function over the workload.
+The runner prints each value, then batch timing samples under the `optimization-pilot-kernel-batch-v1` protocol.
+The report retains each function's exact machine code, its SHA-256 digest, and its byte count.
+Each side records one settings digest over tool identities, flags, harness, workload, and measurement terms.
+A settings mismatch reports `incomparable`.
+
+Identical machine code reports `identical-machine-code`, whatever the timing samples show.
+Different code reports `faster-in-every-sample` or `slower-in-every-sample` only when the sample ranges separate.
+Otherwise it reports `overlapping`.
+The identity candidates show the timing spread between two runs of identical code.
+
+The decision rule continues only for an eligible nonidentity candidate with different machine code and separated faster samples.
+Every other result reports `stop`. A correct candidate with identical code is a useful correctness result, not a speedup.
+Coverage and cost totals count every subject and every attempted candidate, including refused candidates and controls.
+The Noble bundle records no proposal cost, so the report keeps that cost `null`.
+
+`--replay <RUN>` checks every retained file against `retained/manifest.json` and refuses a changed file.
+It reruns every check and build from the retained files, without the producer.
+It compares claim statuses, eligibility, control results, artifact identities, and the decision.
+Timing samples are fresh measurements.
+A checker timeout depends on host resources.
+A replay that reaches a different checker result reports that difference and does not pass.
+
+`stage_report` lists every edge of each producer pair in stage order, for retention beside the producer's own stages.
+`trust_boundaries` and `producer_gaps` name what the pilot does not check.
+The producer's lowering claim is consumed, not rechecked.
+The certificate replay and the fold rule are trusted compiler-lab code.
+Alive2, code generation, the linker, and the host stay trusted.
+A timing result applies to one host only.
+An absent tool reports `unavailable`. The command does not substitute another tool.
+
 ## Targets
 
 | Mode | Evidence and needs |

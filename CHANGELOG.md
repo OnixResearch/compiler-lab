@@ -6,6 +6,13 @@
   Reject changed, missing, or nonregular compilers before the next native stage.
   Preserve original identities, completed observations, resource outcomes, and native result order.
 
+- Add `validate optimization-pilot` for one retained graph and LLVM optimization experiment.
+  A frozen contract binds the original graphs, interface, target, backend, workload, evidence policy, decision rule, and controls.
+  Report graph rewrite, graph-to-LLVM lowering, LLVM pair, LLVM optimization, and native-artifact edges with separate semantic and concrete statuses.
+  Replay fold certificates independently, check LLVM relations with the pinned Alive2, and submit each module pair to `llvm-pair`.
+  Compare pinned machine code and kernel samples. Identical code never counts as a speedup.
+  Refuse eligibility for a missing required edge, even when every native sample agrees. Replay retained runs without the producer.
+
 - Check frozen detector compiler bytes before AddressSanitizer admission.
   Bind Miri screening to compiler, Cargo, Miri, and Cargo Miri identities.
   Reject changed, missing, or nonregular frozen tools as `harness_error`. Preserve valid tool aliases and raw process records.

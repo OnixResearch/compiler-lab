@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-fixture-provenance",
+  "purpose": "A verbatim copy of the Noble graph-to-LLVM retained lane for optimization-pilot tests. Compiler-lab does not generate or edit these bytes.",
+  "repository": "https://github.com/OnixResearch/noble-lang",
+  "commit": "62bc01091fea653e2f9e6df7572e7989944c71c6",
+  "last_change": "4f99ccc3bde41bb93e4039d2d5d69d7345f0cf7a",
+  "path": "verification/llvm-lowering",
+  "files": [
+    {
+      "path": "artifacts/foldable.graph",
+      "sha256": "2bb9b6a5de5d6561329d968870e9e6db8d1e851330e15798addb2eb08834e67f"
+    },
+    {
+      "path": "artifacts/foldable.ll",
+      "sha256": "af14ab38b498f4ba52a30204490aa65a9e19b22f1662a4702c3bc3634d122757"
+    },
+    {
+      "path": "artifacts/foldable-rewritten.graph",
+      "sha256": "de6e0b08bd74879a20f332ac5164e40e46583cbb6b662c12cb2dd4c395dff550"
+    },
+    {
+      "path": "artifacts/foldable-rewritten.ll",
+      "sha256": "0c899936a530937a45332a49e8c972f78cea17c14040bed4577d79c53a381f11"
+    },
+    {
+      "path": "artifacts/negative.graph",
+      "sha256": "a73f5ac53a8cea2f1022d81cdc8246fbec00911cbd3a5e8f51cacb94aeadf0ed"
+    },
+    {
+      "path": "artifacts/negative.ll",
+      "sha256": "61e1bc7703eeb17048100cc02e0fbf86f659c9c3b3d168b68ad9481663285180"
+    },
+    {
+      "path": "artifacts/shared.graph",
+      "sha256": "135281fb192d657eac664397fc003679f3956d9b341e90cb037f60c534fb1453"
+    },
+    {
+      "path": "artifacts/shared.ll",
+      "sha256": "c9b420a0d15c6908941f3c178c473d23cb7ce5b08c01b11e0f2232e1f4c3b05f"
+    },
+    {
+      "path": "artifacts/subtractive.graph",
+      "sha256": "52aa5b2b3c76c268200aa23cfe79a35839fd4ce9b21dbcf93cf4c7a5b3454e59"
+    },
+    {
+      "path": "artifacts/subtractive.ll",
+      "sha256": "f016c33558612da3624719c0d685200b27676a53d5fe901d72a470421354c22c"
+    },
+    {
+      "path": "artifacts/wrapping.graph",
+      "sha256": "2ebbf58faaf8ff5441d679ec46eb89b0bed4c37fdc73a2932424dd1e6bd27dee"
+    },
+    {
+      "path": "artifacts/wrapping.ll",
+      "sha256": "232000dbda2cf3c11a54a2592c84dc7c49027725587e3fc9b9f487d0aec0068a"
+    },
+    {
+      "path": "bundle.json",
+      "sha256": "fc70619b8795f04d3649968ea0d6e7b7f637d9f0ad3d862aa7f31e05dd30118f"
+    },
+    {
+      "path": "controls/foldable-artifact-substituted.ll",
+      "sha256": "0c899936a530937a45332a49e8c972f78cea17c14040bed4577d79c53a381f11"
+    },
+    {
+      "path": "controls/negative-constant-changed.ll",
+      "sha256": "c9add544d1776cb6583ac49e69af0ea60b86c4dd1fd3679134dc25db77d4884b"
+    },
+    {
+      "path": "controls/shared-destination-changed.ll",
+      "sha256": "8c729f9a75432c8e687e4a758d7c4739bb27fa68aa52c8e1d257749b7d5331a7"
+    },
+    {
+      "path": "controls/shared-instruction-call.ll",
+      "sha256": "3d214382db444fb47c4d382b94cc30409539d5414f51652692bafc0e887a43a2"
+    },
+    {
+      "path": "controls/shared-instruction-missing.ll",
+      "sha256": "6fd594febd798c4b34a8c683707d9c471318d79072fb5daf0c8e96924e129dbb"
+    },
+    {
+      "path": "controls/shared-negative-zero.ll",
+      "sha256": "6894297351a28bd6fc580476ce1417d68060001072b767b0275f5bbcf958d38d"
+    },
+    {
+      "path": "controls/shared-opcode-unsupported.ll",
+      "sha256": "193edc80e8de1bb9bf6157e7d9196a9915bcef4f61d779fc76c80efec336e701"
+    },
+    {
+      "path": "controls/shared-return-changed.ll",
+      "sha256": "564605e90a108a9d94b438253074959c02d7bf30a517a110f3c0e8c871bf969d"
+    },
+    {
+      "path": "controls/shared-return-duplicated.ll",
+      "sha256": "c6c5e0a0d83fb54121b71df1d1142a476197d4d137f6ad3fe07659789c8187f9"
+    },
+    {
+      "path": "controls/subtractive-operand-swapped.ll",
+      "sha256": "b76c44c47f5d198b5efb7b2a7b71dec225a4a45cf03ad36532b1cf1bda4339b6"
+    },
+    {
+      "path": "controls/wrapping-attribute-dropped.ll",
+      "sha256": "07fb2cc5d0f8388febc0febc9077dd94bd696f434d952c7d6b84be377b495b1c"
+    },
+    {
+      "path": "controls/wrapping-convention-named.ll",
+      "sha256": "cdea450eb568a57da40ee0f0c88dfddcff0c9fa066f37a6997209c1e622f6575"
+    },
+    {
+      "path": "controls/wrapping-datalayout-changed.ll",
+      "sha256": "8a9aacbaa663f572ee9f0cbe34f1b0312ac456ee675d116be02b255850de6ec0"
+    },
+    {
+      "path": "controls/wrapping-flag-nsw.ll",
+      "sha256": "a985b299308a62332d9eb9a8b6ac2993c28e83086cb78c0575f781092d417eae"
+    },
+    {
+      "path": "controls/wrapping-flag-nuw.ll",
+      "sha256": "04f794c569e7351d46c35c29ae36f67eebd037fa875c5088ac2c564a0dc42dd2"
+    },
+    {
+      "path": "controls/wrapping-text-after-brace.ll",
+      "sha256": "0f73852c5d7cfbcf59003c000c9cfe202dba5abdc30020387876b3e8ea516061"
+    },
+    {
+      "path": "controls/wrapping-triple-changed.ll",
+      "sha256": "dee21907cde3d5436d7f73175039609e80587542d53e03d8708feb539fa5d6e6"
+    },
+    {
+      "path": "pair/certificate.json",
+      "sha256": "253df30d2243cc77d102d87005bf32c3a92f5cfd695d1d2dfe668ae8841240eb"
+    },
+    {
+      "path": "pair/source.ll",
+      "sha256": "af14ab38b498f4ba52a30204490aa65a9e19b22f1662a4702c3bc3634d122757"
+    },
+    {
+      "path": "pair/target.ll",
+      "sha256": "0c899936a530937a45332a49e8c972f78cea17c14040bed4577d79c53a381f11"
+    },
+    {
+      "path": "request.json",
+      "sha256": "8b9b633f47982c824054f86f451ae932da90d1c6a18940994eb947abea88553e"
+    }
+  ]
+}

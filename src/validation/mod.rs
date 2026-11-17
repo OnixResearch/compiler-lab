@@ -21,6 +21,7 @@ pub mod llvm_translation;
 pub mod matrix;
 pub mod memory;
 pub mod mir;
+pub mod optimization_pilot;
 pub mod oracle_matrix;
 pub mod pipeline;
 pub mod provenance;
@@ -134,6 +135,8 @@ pub enum Checks {
     LlvmPair(llvm_pair::Options),
     /// Compare exact rustc and C LLVM optimization inputs.
     LlvmTranslation(llvm_translation::Options),
+    /// Run a retained graph and LLVM optimization pilot with separate claim edges.
+    OptimizationPilot(optimization_pilot::Options),
     /// Check a pinned static RISC-V binary with the upstream Rocq kernel.
     BinaryProof(binary_proof::Options),
     /// Check process lifecycle models and event traces with native Rust.
@@ -187,6 +190,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::WasmProof(options) => wasm_proof::run(options),
         Checks::LlvmPair(options) => llvm_pair::run(options),
         Checks::LlvmTranslation(options) => llvm_translation::run(options),
+        Checks::OptimizationPilot(options) => optimization_pilot::run(options),
         Checks::BuildSystem(options) => build_system::run(options),
         Checks::StatementAudit(options) => statement_audit::run(options),
         Checks::Lifecycle(options) => lifecycle::run(options),
