@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Retain selected sysroot entry paths in codegen identities.
+  Reject library aliases that change to different bytes. Preserve canonical backend, compiler, and GCC library paths.
+
 - Check recorded codegen sysroot library digests at native boundaries and before final acceptance.
   Reject changed, missing, or nonregular libraries as `harness_error`. Preserve aliases and resource outcomes.
 

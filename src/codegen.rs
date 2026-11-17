@@ -148,9 +148,10 @@ impl CodegenSelection {
                 .into());
             }
         }
+        // Keep entry paths so later checks follow their current library targets.
         let sysroot_files = files
-            .iter()
-            .map(|path| file_identity(path))
+            .into_iter()
+            .map(identity_at_path)
             .collect::<Result<Vec<_>>>()?;
         let library = gcc
             .map(|config| required_file(&config.library, tool))
@@ -231,6 +232,10 @@ fn file_identity(path: &Path) -> Result<FileIdentity> {
     let path = path
         .canonicalize()
         .with_context(|| format!("Resolve file {}", path.display()))?;
+    identity_at_path(path)
+}
+
+fn identity_at_path(path: PathBuf) -> Result<FileIdentity> {
     let mut file = File::open(&path)
         .with_context(|| format!("Cannot open the file identity input {}", path.display()))?;
     let mut hash = blake3::Hasher::new();

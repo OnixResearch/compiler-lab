@@ -1753,6 +1753,61 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn native_sysroot_alias_cannot_switch_to_other_bytes() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut session = CommonOptions {
+            out: directory.path().join("run"),
+            toolchain: crate::PINNED_RUST.to_owned(),
+            timeout_ms: 30_000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()
+        .unwrap();
+        let reference = Toolchain::resolve(&mut session, crate::PINNED_RUST).unwrap();
+        let config = crate::codegen::GccConfig {
+            backend: directory.path().join("backend"),
+            sysroot: directory.path().join("sysroot"),
+            library: directory.path().join("library"),
+        };
+        fs::write(&config.backend, b"backend").unwrap();
+        fs::write(&config.library, b"library").unwrap();
+        let libraries = config
+            .sysroot
+            .join("lib/rustlib")
+            .join(&reference.host)
+            .join("lib");
+        fs::create_dir_all(&libraries).unwrap();
+        fs::write(libraries.join("libstd-test.rlib"), b"std").unwrap();
+        let original = directory.path().join("original");
+        let same = directory.path().join("same");
+        let other = directory.path().join("other");
+        fs::write(&original, b"first").unwrap();
+        fs::write(&same, b"first").unwrap();
+        fs::write(&other, b"other").unwrap();
+        let entry = libraries.join("libcore-test.rlib");
+        std::os::unix::fs::symlink(&original, &entry).unwrap();
+        let selection =
+            crate::codegen::CodegenSelection::gcc(Some(&config), &reference.rustc, &reference.host)
+                .unwrap();
+        let candidate = Compiler {
+            toolchain: reference.clone(),
+            backend: super::super::Backend::CgGcc,
+            selection: Some(selection),
+        };
+        assert!(verify_native_compilers(&reference, &candidate, Outcome::Pass).is_ok());
+        fs::remove_file(&entry).unwrap();
+        std::os::unix::fs::symlink(&same, &entry).unwrap();
+        assert!(verify_native_compilers(&reference, &candidate, Outcome::Pass).is_ok());
+        fs::remove_file(&entry).unwrap();
+        std::os::unix::fs::symlink(&other, &entry).unwrap();
+        let error = verify_native_compilers(&reference, &candidate, Outcome::Pass).unwrap_err();
+        assert_eq!(Outcome::from_error(&error), Outcome::HarnessError);
+    }
+
     #[test]
     fn changed_artifacts_cannot_satisfy_the_retained_identity() {
         let directory = tempfile::tempdir().unwrap();
