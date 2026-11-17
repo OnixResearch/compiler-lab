@@ -441,7 +441,7 @@ fn a_control_claim_says_declared() {
 }
 
 /// The boundary input pairs that the executable replay compares.
-fn boundary_pairs() -> Vec<[u64; 2]> {
+pub(super) fn boundary_pairs() -> Vec<[u64; 2]> {
     let words = [0_u64, 1, 1 << 63, u64::MAX];
     let mut pairs = Vec::new();
     for first in words {

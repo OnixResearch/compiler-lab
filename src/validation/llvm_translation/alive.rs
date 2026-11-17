@@ -2,7 +2,7 @@ use super::Verdict;
 use crate::process::{ProcessOutput, ProcessStatus};
 use std::collections::BTreeMap;
 
-pub(super) fn llvm_major(version: &str) -> Option<u32> {
+pub(crate) fn llvm_major(version: &str) -> Option<u32> {
     for marker in ["LLVM version: ", "LLVM version ", "clang version "] {
         if let Some((_, tail)) = version.split_once(marker)
             && let Some(major) = tail.split('.').next().and_then(|v| v.trim().parse().ok())
@@ -13,7 +13,7 @@ pub(super) fn llvm_major(version: &str) -> Option<u32> {
     None
 }
 
-pub(super) fn classify(output: &ProcessOutput, has_loop: bool) -> Verdict {
+pub(crate) fn classify(output: &ProcessOutput, has_loop: bool) -> Verdict {
     match output.status {
         ProcessStatus::Timeout => return Verdict::Timeout,
         ProcessStatus::StorageLimit => return Verdict::StorageLimit,
@@ -124,7 +124,7 @@ pub(super) fn concrete_abi(ir: &str, entry: &str) -> Option<(String, String, Str
     Some((ir.replacen(header, &changed, 1), header.to_owned(), changed))
 }
 
-pub(super) fn counterexample(ir: &str, text: &str, entry: &str) -> Option<[u64; 2]> {
+pub(crate) fn counterexample(ir: &str, text: &str, entry: &str) -> Option<[u64; 2]> {
     let (header, _) = probe(ir, entry)?;
     let (_, arguments) = header.split_once(&format!("@{entry}("))?;
     let (arguments, _) = arguments.split_once(')')?;
