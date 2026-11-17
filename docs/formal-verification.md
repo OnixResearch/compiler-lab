@@ -1003,6 +1003,12 @@ Schema `1` has kind `compiler-lab-mm0-certificate-request` and two parts.
 | `frozen.subjects` | Subject names, representation, certificate format, and the digests of both graphs and the certificate |
 | `presented` | Paths of the theory, flattened specification, MMB proof, subject files, and an optional producer receipt |
 
+The request has a four-MiB byte limit, and the MMB proof has a 512-MiB byte limit.
+Other presented files retain their declared size bounds.
+Each read stops at its byte limit plus one, then rejects excess bytes before admission.
+A file that grows after the metadata check cannot bypass the byte limit.
+Complete input exactly at the limit remains eligible.
+
 Presented paths are relative to the request file.
 A declaration matches by MM0 tokens. Each whitespace run in a math string counts as one space.
 The roles are `endpoint-equivalence`, `fold-fact`, and `lemma`.

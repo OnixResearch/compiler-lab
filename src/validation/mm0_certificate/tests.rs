@@ -1186,6 +1186,32 @@ fn the_assessment_names_the_pinned_identities() {
 }
 
 #[test]
+fn input_growth_stops_at_the_byte_limit() -> Result<()> {
+    use std::io::{Seek, Write};
+
+    let directory = tempfile::tempdir()?;
+    for appended in [3, 1024] {
+        let path = directory.path().join(format!("input-{appended}"));
+        fs::write(&path, b"12345")?;
+        let mut file = fs::File::open(&path)?;
+        let capacity = file.metadata()?.len() as usize;
+        fs::OpenOptions::new()
+            .append(true)
+            .open(&path)?
+            .write_all(&vec![b' '; appended])?;
+        let result = bounded_contents(&mut file, capacity, 8);
+        if appended == 3 {
+            assert_eq!(result?, b"12345   ");
+            assert_eq!(file.stream_position()?, 8);
+        } else {
+            assert!(result.is_err());
+            assert_eq!(file.stream_position()?, 9);
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn a_truncated_proof_ends_inside_its_statement_stream() {
     for name in ["different.mmb", "oracle.mmb", "sorry.mmb"] {
         let proof = controls::fixture(name).unwrap();

@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 use spec::{Kind, MathTerm, Statement};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use subject::Model;
 
@@ -1556,7 +1557,17 @@ fn read_bounded(path: &Path, limit: u64, what: &str) -> Result<Vec<u8>> {
         "The {what} at {} exceeds {limit} bytes",
         path.display()
     );
-    fs::read(path).with_context(|| format!("Read the {what} at {}", path.display()))
+    let file =
+        fs::File::open(path).with_context(|| format!("Read the {what} at {}", path.display()))?;
+    bounded_contents(file, metadata.len() as usize, limit)
+        .with_context(|| format!("Read the {what} at {}", path.display()))
+}
+
+fn bounded_contents(input: impl Read, capacity: usize, limit: u64) -> Result<Vec<u8>> {
+    let mut bytes = Vec::with_capacity(capacity + 1);
+    input.take(limit + 1).read_to_end(&mut bytes)?;
+    ensure!(bytes.len() as u64 <= limit, "Input exceeds {limit} bytes");
+    Ok(bytes)
 }
 
 /// Loaded request inputs before the session copies them.

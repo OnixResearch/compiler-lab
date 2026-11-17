@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Bound MM0 input reads by the byte limit plus one.
+  Reject file growth beyond the limit before admission.
+  Preserve complete input at the exact byte limit.
+
 - Preserve native timeout and storage outcomes during MM0 checker identity authentication.
   Keep resource verdicts ahead of dependent unavailable checks.
   Preserve independent refusal and unsupported outcomes, process records, and command archives.
