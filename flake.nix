@@ -62,6 +62,13 @@
           gcc-sysroot = codegen.gccSysroot;
           relibc = relibc.sysroot;
         }
+        // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
+          relax-host =
+            (import ./nix/relax.nix {
+              inherit pkgs;
+              inherit (environment) toolchain;
+            }).host;
+        }
       );
 
       # One derivation per lane tool, so `nix build --out-link` can pin each closure.
@@ -140,6 +147,14 @@
                 export COMPILER_LAB_GCC_SYSROOT="${codegen.gccSysroot}"
                 export COMPILER_LAB_GCC_LIBRARY="${codegen.gccLibrary}/lib/libgccjit.so"
               '';
+          };
+        }
+        // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
+          relax = pkgs.mkShell {
+            inherit (environment) packages;
+            shellHook = environment.shellHook + ''
+              export COMPILER_LAB_RELAX_HOST="${self.packages.${system}.relax-host}/bin/compiler-lab-relax-host"
+            '';
           };
         }
       );
