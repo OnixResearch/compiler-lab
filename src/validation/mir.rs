@@ -1266,16 +1266,12 @@ mod tests {
     }
 
     fn process(status: ProcessStatus, code: Option<i32>, stderr: &str) -> ProcessOutput {
-        ProcessOutput {
-            termination: crate::process::ProcessTermination::unknown(
-                crate::process::UnknownTermination::Unavailable,
-            ),
-            status,
-            exit_code: code,
-            stdout: String::new(),
-            stderr: stderr.into(),
-            elapsed_ms: 0,
-        }
+        ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status,
+        exit_code: code,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.into(),
+        elapsed_ms: 0,}
     }
 
     #[test]

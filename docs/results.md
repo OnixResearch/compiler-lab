@@ -150,6 +150,23 @@ Historical records without `termination` decode as `unknown` with reason `legacy
 They cannot establish exact signal replay.
 Malformed versions, signal numbers, platform identifiers, and contradictory exit records fail decoding.
 
+`stdout` and `stderr` provide human-readable text.
+Lossy conversion can render different byte sequences as the same replacement character.
+Exact output checks use the captured encoding evidence instead.
+
+| Field | Evidence |
+| --- | --- |
+| `stdout_utf8`, `stderr_utf8` | `true` for valid captured UTF-8, `false` for captured non-UTF-8 bytes. |
+| `stdout_raw`, `stderr_raw` | The retained non-UTF-8 byte prefix as an array of byte values. |
+
+Raw byte arrays exclude synthetic truncation and storage notices.
+A missing encoding flag means unknown encoding, not UTF-8.
+Legacy records and redirected stdout retain unknown capture encoding.
+They cannot satisfy an exact output comparison.
+Contradictory flags or missing raw bytes fail decoding.
+A complete capture at the byte bound remains eligible, but a truncation notice cannot satisfy exact output.
+
+
 
 ## Integer precision
 

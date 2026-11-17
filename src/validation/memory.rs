@@ -383,6 +383,19 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             .find(|case| case.outcome != Outcome::Pass)
             .map_or(Outcome::Unverified, |case| case.outcome)
     };
+    if report.outcome == Outcome::Unverified
+        && let Some(case) = report
+            .cases
+            .iter()
+            .find(|case| case.outcome != Outcome::Pass)
+        && let Some(output) = &case.detector_execution
+        && (output.stdout_utf8 != Some(true) || output.stderr_utf8 != Some(true))
+    {
+        report.detail = Some(format!(
+            "The memory detector output for {} does not establish the expected UTF-8 text output.",
+            case.name
+        ));
+    }
     Ok(())
 }
 
@@ -979,7 +992,9 @@ fn detector_validity(
     if !detector_output_complete(output) {
         return Validity::Unknown;
     }
-    if process_passed(output) && output.stderr.is_empty() && (invalid || output.stdout == expected)
+    if process_passed(output)
+        && output.stderr_matches("")
+        && (invalid || output.stdout_matches(expected))
     {
         return Validity::DetectorAccepted;
     }
@@ -1001,7 +1016,7 @@ fn detector_validity(
     }
 }
 fn exact_result(output: &ProcessOutput, expected: &str) -> bool {
-    process_passed(output) && output.stdout == expected && output.stderr.is_empty()
+    process_passed(output) && output.stdout_matches(expected) && output.stderr_matches("")
 }
 fn native_verdict(validity: Validity, reference_ok: bool, candidate_ok: bool) -> Verdict {
     if validity != Validity::DetectorAccepted {
@@ -1369,6 +1384,10 @@ mod tests {
             exit_code: Some(1),
             stdout: String::new(),
             stderr: stderr.to_owned(),
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
             elapsed_ms: 1,
         }
     }
@@ -1421,6 +1440,33 @@ mod tests {
                     "{mode:?}: {exit_code:?}"
                 );
             }
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn exact_output_rejects_lossy_replacement_characters() {
+        for (script, validity) in [
+            ("printf '\\377'", Validity::Unknown),
+            ("printf '\\357\\277\\275'", Validity::DetectorAccepted),
+        ] {
+            let mut command = Command::new("sh");
+            command.args(["-c", script]);
+            let observed =
+                crate::process::run_command(&mut command, std::time::Duration::from_secs(30))
+                    .unwrap();
+            assert!(process_passed(&observed));
+            assert_eq!(observed.stdout, "\u{fffd}");
+            for mode in [DetectorMode::Miri, DetectorMode::Address] {
+                assert_eq!(
+                    detector_validity(mode, &observed, "\u{fffd}", false),
+                    validity
+                );
+            }
+            assert_eq!(
+                exact_result(&observed, "\u{fffd}"),
+                validity == Validity::DetectorAccepted
+            );
         }
     }
 

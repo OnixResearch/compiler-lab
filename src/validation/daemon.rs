@@ -333,16 +333,12 @@ mod tests {
 
     #[test]
     fn cargo_success_does_not_prove_daemon_compilation() {
-        let mut output = ProcessOutput {
-            termination: crate::process::ProcessTermination::unknown(
-                crate::process::UnknownTermination::Unavailable,
-            ),
-            status: ProcessStatus::Success,
-            exit_code: Some(0),
-            stdout: String::new(),
-            stderr: "Finished `dev` profile [unoptimized + debuginfo] target(s) in 1s".into(),
-            elapsed_ms: 1,
-        };
+        let mut output = ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status: ProcessStatus::Success,
+        exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: "Finished `dev` profile [unoptimized + debuginfo] target(s) in 1s".into(),
+        elapsed_ms: 1,};
         assert!(!compiler_proof(&output, DaemonKind::Rustd));
         output.stderr = "    Finished `dev` profile [rustd] target(s) in 1s".into();
         assert!(compiler_proof(&output, DaemonKind::Rustd));

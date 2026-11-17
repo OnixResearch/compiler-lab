@@ -890,16 +890,12 @@ fn tool_output_detail(output: &ProcessOutput) -> String {
 /// A refused tool keeps a message, so the summary does not end with a colon.
 #[test]
 fn a_refused_tool_keeps_a_message() {
-    let output = |stdout: &str, stderr: &str| ProcessOutput {
-        termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: ProcessStatus::Failure,
-        exit_code: Some(1),
-        stdout: stdout.to_owned(),
-        stderr: stderr.to_owned(),
-        elapsed_ms: 0,
-    };
+    let output = |stdout: &str, stderr: &str| ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        crate::process::UnknownTermination::Unavailable,
+    ),
+    status: ProcessStatus::Failure,
+    exit_code: Some(1),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:stdout.to_owned(),stderr: stderr.to_owned(),
+    elapsed_ms: 0,};
     assert_eq!(
         tool_output_detail(&output("", "\n")),
         "The tool exited unsuccessfully and captured no message"

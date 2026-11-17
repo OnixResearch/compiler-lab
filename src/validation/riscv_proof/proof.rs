@@ -742,16 +742,12 @@ mod tests {
 
     #[test]
     fn an_open_obligation_is_not_a_kernel_refutation() {
-        let process = crate::process::ProcessOutput {
-            termination: crate::process::ProcessTermination::unknown(
-                crate::process::UnknownTermination::Unavailable,
-            ),
-            status: crate::process::ProcessStatus::Failure,
-            exit_code: Some(1),
-            stdout: "error: unsolved goals".to_owned(),
-            stderr: String::new(),
-            elapsed_ms: 1,
-        };
+        let process = crate::process::ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status: crate::process::ProcessStatus::Failure,
+        exit_code: Some(1),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:"error: unsolved goals".to_owned(),stderr: String::new(),
+        elapsed_ms: 1,};
         assert!(obligation_failed(&process));
         assert_eq!(nonproof(&process), Outcome::Unverified);
         let timeout = crate::process::ProcessOutput {

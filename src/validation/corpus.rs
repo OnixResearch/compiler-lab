@@ -1208,16 +1208,12 @@ mod tests {
                 "original",
                 "candidate",
                 "test",
-                Ok(ProcessOutput {
-                    termination: crate::process::ProcessTermination::unknown(
-                        crate::process::UnknownTermination::Unavailable,
-                    ),
-                    status: ProcessStatus::Failure,
-                    exit_code: Some(101),
-                    stdout: String::new(),
-                    stderr: diagnostic.into(),
-                    elapsed_ms: 1,
-                }),
+                Ok(ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+                    crate::process::UnknownTermination::Unavailable,
+                ),
+                status: ProcessStatus::Failure,
+                exit_code: Some(101),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: diagnostic.into(),
+                elapsed_ms: 1,}),
             );
             observations.extend(candidate);
             assert_eq!(

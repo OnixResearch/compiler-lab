@@ -40,16 +40,12 @@ fn command_failure_detail(label: &str, output: &crate::process::ProcessOutput) -
 /// A refused command shows the status name, and an absent exit code reads in words.
 #[test]
 fn a_command_failure_names_its_exit_state() {
-    let output = |exit_code: Option<i32>, stderr: &str| crate::process::ProcessOutput {
-        termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: crate::process::ProcessStatus::Failure,
-        exit_code,
-        stdout: String::new(),
-        stderr: stderr.to_owned(),
-        elapsed_ms: 0,
-    };
+    let output = |exit_code: Option<i32>, stderr: &str| crate::process::ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        crate::process::UnknownTermination::Unavailable,
+    ),
+    status: crate::process::ProcessStatus::Failure,
+    exit_code,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.to_owned(),
+    elapsed_ms: 0,};
     assert_eq!(
         command_failure_detail("validate", &output(None, "\n")),
         "validate: failure, no exit code, and it captured no message"
@@ -365,16 +361,12 @@ exit 7"#,
                 super::super::super::Outcome::StorageLimit,
             ),
         ] {
-            let process = crate::process::ProcessOutput {
-                termination: crate::process::ProcessTermination::unknown(
-                    crate::process::UnknownTermination::Unavailable,
-                ),
-                status,
-                exit_code: None,
-                stdout: String::new(),
-                stderr: "retained native diagnostic".into(),
-                elapsed_ms: 1,
-            };
+            let process = crate::process::ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
+            status,
+            exit_code: None,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: "retained native diagnostic".into(),
+            elapsed_ms: 1,};
             let error = check_process(&process, "product check").unwrap_err();
             assert_eq!(error_outcome(&error), expected);
         }
@@ -398,16 +390,12 @@ exit 7"#,
 
     #[test]
     fn stale_products_fail_the_expected_output_check() {
-        let mut output = crate::process::ProcessOutput {
-            termination: crate::process::ProcessTermination::unknown(
-                crate::process::UnknownTermination::Unavailable,
-            ),
-            status: crate::process::ProcessStatus::Success,
-            exit_code: Some(0),
-            stdout: "42\n".into(),
-            stderr: String::new(),
-            elapsed_ms: 1,
-        };
+        let mut output = crate::process::ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status: crate::process::ProcessStatus::Success,
+        exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:"42\n".into(),stderr: String::new(),
+        elapsed_ms: 1,};
         assert!(product_matches(&output, "42\n"));
         assert!(!product_matches(&output, "43\n"));
         output.exit_code = Some(1);

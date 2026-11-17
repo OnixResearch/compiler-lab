@@ -236,23 +236,19 @@ pub(crate) fn passing_checks() -> Vec<PanicCheck> {
         .into_iter()
         .map(|scenario| {
             let expected = scenario.expected();
-            let execution = ProcessOutput {
-                termination: compiler_lab::process::ProcessTermination::unknown(
-                    compiler_lab::process::UnknownTermination::Unavailable,
-                ),
-                status: if expected.exit_code == 0 {
-                    ProcessStatus::Success
-                } else {
-                    ProcessStatus::Failure
-                },
-                exit_code: Some(expected.exit_code),
-                stdout: format!("{}\n", expected.events.join("\n")),
-                stderr: format!(
-                    "thread 'probe' panicked at probe.rs:1:1:\n{}\n",
-                    expected.panic_payload
-                ),
-                elapsed_ms: 0,
-            };
+            let execution = ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
+                compiler_lab::process::UnknownTermination::Unavailable,
+            ),
+            status: if expected.exit_code == 0 {
+                ProcessStatus::Success
+            } else {
+                ProcessStatus::Failure
+            },
+            exit_code: Some(expected.exit_code),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:format!("{}\n", expected.events.join("\n")),stderr: format!(
+                "thread 'probe' panicked at probe.rs:1:1:\n{}\n",
+                expected.panic_payload
+            ),
+            elapsed_ms: 0,};
             PanicCheck {
                 scenario,
                 expected,

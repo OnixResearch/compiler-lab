@@ -1760,21 +1760,17 @@ mod tests {
     }
 
     fn rejected(stderr: &str, exit_code: Option<i32>) -> ProcessOutput {
-        ProcessOutput {
-            status: ProcessStatus::Failure,
-            exit_code,
-            termination: exit_code.map_or_else(
-                || {
-                    crate::process::ProcessTermination::unknown(
-                        crate::process::UnknownTermination::Unavailable,
-                    )
-                },
-                crate::process::ProcessTermination::exit,
-            ),
-            stdout: String::new(),
-            stderr: stderr.into(),
-            elapsed_ms: 1,
-        }
+        ProcessOutput{status: ProcessStatus::Failure,
+        exit_code,
+        termination: exit_code.map_or_else(
+            || {
+                crate::process::ProcessTermination::unknown(
+                    crate::process::UnknownTermination::Unavailable,
+                )
+            },
+            crate::process::ProcessTermination::exit,
+        ),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.into(),
+        elapsed_ms: 1,}
     }
 
     #[cfg(unix)]

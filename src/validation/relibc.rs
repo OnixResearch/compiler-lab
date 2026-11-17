@@ -1111,16 +1111,12 @@ mod tests {
         stdout: &str,
         stderr: &str,
     ) -> ProcessOutput {
-        ProcessOutput {
-            termination: crate::process::ProcessTermination::unknown(
-                crate::process::UnknownTermination::Unavailable,
-            ),
-            status,
-            exit_code: code,
-            stdout: stdout.into(),
-            stderr: stderr.into(),
-            elapsed_ms: 0,
-        }
+        ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status,
+        exit_code: code,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:stdout.into(),stderr: stderr.into(),
+        elapsed_ms: 0,}
     }
 
     #[test]

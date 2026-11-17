@@ -4068,16 +4068,12 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             outcome,
             values,
             note: String::new(),
-            process: Some(ProcessOutput {
-                termination: compiler_lab::process::ProcessTermination::unknown(
-                    compiler_lab::process::UnknownTermination::Unavailable,
-                ),
-                status: ProcessStatus::Failure,
-                exit_code: exit,
-                stdout: String::new(),
-                stderr: stderr.to_owned(),
-                elapsed_ms: 0,
-            }),
+            process: Some(ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
+                compiler_lab::process::UnknownTermination::Unavailable,
+            ),
+            status: ProcessStatus::Failure,
+            exit_code: exit,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.to_owned(),
+            elapsed_ms: 0,}),
             compile_process: None,
             rust_run: None,
         }

@@ -1340,16 +1340,12 @@ mod tests {
             outcome,
             values: Some(values.clone()),
             note: String::new(),
-            process: Some(ProcessOutput {
-                termination: compiler_lab::process::ProcessTermination::unknown(
-                    compiler_lab::process::UnknownTermination::Unavailable,
-                ),
-                status: ProcessStatus::Success,
-                exit_code: Some(0),
-                stdout: serde_json::to_string(&values).unwrap(),
-                stderr: String::new(),
-                elapsed_ms: 0,
-            }),
+            process: Some(ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
+                compiler_lab::process::UnknownTermination::Unavailable,
+            ),
+            status: ProcessStatus::Success,
+            exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:serde_json::to_string(&values).unwrap(),stderr: String::new(),
+            elapsed_ms: 0,}),
             compile_process: None,
             rust_run: None,
         }
@@ -1704,16 +1700,12 @@ mod tests {
             item.backend = name.to_owned();
             item.phase = "execute".to_owned();
             item.rust_run = Some(RustRun {
-                build: ProcessOutput {
-                    termination: compiler_lab::process::ProcessTermination::unknown(
-                        compiler_lab::process::UnknownTermination::Unavailable,
-                    ),
-                    status: ProcessStatus::Success,
-                    exit_code: Some(0),
-                    stdout: String::new(),
-                    stderr: String::new(),
-                    elapsed_ms: 0,
-                },
+                build: ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
+                    compiler_lab::process::UnknownTermination::Unavailable,
+                ),
+                status: ProcessStatus::Success,
+                exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
+                elapsed_ms: 0,},
                 execution: Some(output),
                 backend_verified: true,
                 evidence: String::new(),
@@ -1888,16 +1880,12 @@ mod tests {
     fn verilog_observation(backend: &str, values: Vec<u64>, outcome: Outcome) -> Observation {
         let mut observation = observation(backend, values, outcome);
         observation.phase = "execute".to_owned();
-        observation.compile_process = Some(ProcessOutput {
-            termination: compiler_lab::process::ProcessTermination::unknown(
-                compiler_lab::process::UnknownTermination::Unavailable,
-            ),
-            status: ProcessStatus::Success,
-            exit_code: Some(0),
-            stdout: String::new(),
-            stderr: String::new(),
-            elapsed_ms: 0,
-        });
+        observation.compile_process = Some(ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
+            compiler_lab::process::UnknownTermination::Unavailable,
+        ),
+        status: ProcessStatus::Success,
+        exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
+        elapsed_ms: 0,});
         observation
     }
 

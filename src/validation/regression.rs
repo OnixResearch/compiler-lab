@@ -1299,24 +1299,20 @@ pub fn run(options: Options) -> Result<bool> {
 mod tests {
     use super::*;
     fn output(status: ProcessStatus, stderr: &str) -> ProcessOutput {
-        ProcessOutput {
-            exit_code: Some(if status == ProcessStatus::Success {
+        ProcessOutput{exit_code: Some(if status == ProcessStatus::Success {
+            0
+        } else {
+            101
+        }),
+        termination: crate::process::ProcessTermination::exit(
+            if status == ProcessStatus::Success {
                 0
             } else {
                 101
-            }),
-            termination: crate::process::ProcessTermination::exit(
-                if status == ProcessStatus::Success {
-                    0
-                } else {
-                    101
-                },
-            ),
-            status,
-            stdout: String::new(),
-            stderr: stderr.into(),
-            elapsed_ms: 1,
-        }
+            },
+        ),
+        status,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.into(),
+        elapsed_ms: 1,}
     }
     #[test]
     fn timeout_and_syntax_errors_do_not_preserve_an_ice() {

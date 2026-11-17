@@ -524,6 +524,14 @@ For Miri, this rule also applies to Cargo diagnostics.
 Reports retain the process result.
 The lane does not start native comparison.
 
+Expected stdout uses UTF-8 bytes.
+The detector and native checks compare byte evidence, not lossy display strings.
+A non-UTF-8 detector result cannot match expected text and keeps validity unknown.
+That case has no native comparison or compiler-defect claim.
+The report retains raw non-UTF-8 bytes and the original process status.
+A genuine UTF-8 replacement character remains eligible.
+
+
 Detector rejection needs a normal exit with code 1 and the mode-specific diagnostic.
 `request.detector_error_exit_code` records the fixed rejection code.
 ASan runtime options explicitly set `exitcode=1`.

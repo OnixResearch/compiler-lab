@@ -491,6 +491,10 @@ fn records(session: &Session) -> Vec<ScenarioRecord> {
             exit_code: Some(0),
             stdout,
             stderr: String::new(),
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
             elapsed_ms: 5,
         };
         assemble(

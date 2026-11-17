@@ -868,30 +868,22 @@ fn harness_outcome(process: &ProcessOutput, summaries: &[HarnessSummary]) -> Out
 /// A dirty checkout names its first porcelain line.
 #[test]
 fn a_dirty_checkout_names_its_first_change() {
-    let dirty = ProcessOutput {
-        termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: super::ProcessStatus::Success,
-        exit_code: Some(0),
-        stdout: "?? untracked.txt\n M src/lib.rs\n".into(),
-        stderr: String::new(),
-        elapsed_ms: 1,
-    };
+    let dirty = ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        crate::process::UnknownTermination::Unavailable,
+    ),
+    status: super::ProcessStatus::Success,
+    exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:"?? untracked.txt\n M src/lib.rs\n".into(),stderr: String::new(),
+    elapsed_ms: 1,};
     assert_eq!(
         dirty_checkout_detail(&dirty),
         "The pinned Rust checkout must be clean: ?? untracked.txt"
     );
-    let quiet = ProcessOutput {
-        termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: super::ProcessStatus::Success,
-        exit_code: Some(0),
-        stdout: String::new(),
-        stderr: String::new(),
-        elapsed_ms: 1,
-    };
+    let quiet = ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        crate::process::UnknownTermination::Unavailable,
+    ),
+    status: super::ProcessStatus::Success,
+    exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
+    elapsed_ms: 1,};
     assert_eq!(
         dirty_checkout_detail(&quiet),
         "The pinned Rust checkout must be clean"
@@ -910,30 +902,22 @@ fn a_mismatch_names_both_revisions() {
 /// A failed identity command names its own error line.
 #[test]
 fn a_failed_identity_command_names_its_error_line() {
-    let failed = ProcessOutput {
-        termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: super::ProcessStatus::Failure,
-        exit_code: Some(128),
-        stdout: String::new(),
-        stderr: "fatal: not a git repository (or any of the parent directories): .git\n".into(),
-        elapsed_ms: 1,
-    };
+    let failed = ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        crate::process::UnknownTermination::Unavailable,
+    ),
+    status: super::ProcessStatus::Failure,
+    exit_code: Some(128),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: "fatal: not a git repository (or any of the parent directories): .git\n".into(),
+    elapsed_ms: 1,};
     assert_eq!(
         identity_error(&failed),
         "The checkout identity command failed: fatal: not a git repository (or any of the parent directories): .git"
     );
-    let quiet = ProcessOutput {
-        termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: super::ProcessStatus::Failure,
-        exit_code: Some(1),
-        stdout: String::new(),
-        stderr: String::new(),
-        elapsed_ms: 1,
-    };
+    let quiet = ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        crate::process::UnknownTermination::Unavailable,
+    ),
+    status: super::ProcessStatus::Failure,
+    exit_code: Some(1),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
+    elapsed_ms: 1,};
     assert_eq!(
         identity_error(&quiet),
         "The checkout identity command failed"
@@ -1526,16 +1510,12 @@ mod tests {
     }
 
     fn process(stdout: &str) -> ProcessOutput {
-        ProcessOutput {
-            termination: crate::process::ProcessTermination::unknown(
-                crate::process::UnknownTermination::Unavailable,
-            ),
-            status: ProcessStatus::Success,
-            exit_code: Some(0),
-            stdout: stdout.into(),
-            stderr: String::new(),
-            elapsed_ms: 0,
-        }
+        ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status: ProcessStatus::Success,
+        exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:stdout.into(),stderr: String::new(),
+        elapsed_ms: 0,}
     }
 
     #[test]

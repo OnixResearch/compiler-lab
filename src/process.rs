@@ -158,7 +158,45 @@ pub struct ProcessOutput {
     pub termination: ProcessTermination,
     pub stdout: String,
     pub stderr: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stdout_utf8: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stderr_utf8: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stdout_raw: Option<Vec<u8>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stderr_raw: Option<Vec<u8>>,
     pub elapsed_ms: u64,
+}
+
+impl ProcessOutput {
+    pub fn stdout_matches(&self, expected: &str) -> bool {
+        Self::stream_matches(
+            &self.stdout,
+            self.stdout_utf8,
+            self.stdout_raw.as_deref(),
+            expected,
+        )
+    }
+
+    pub fn stderr_matches(&self, expected: &str) -> bool {
+        Self::stream_matches(
+            &self.stderr,
+            self.stderr_utf8,
+            self.stderr_raw.as_deref(),
+            expected,
+        )
+    }
+
+    fn stream_matches(text: &str, utf8: Option<bool>, raw: Option<&[u8]>, expected: &str) -> bool {
+        if text.len() > OUTPUT_LIMIT {
+            return false;
+        }
+        match (utf8, raw) {
+            (Some(true), None) => text.as_bytes() == expected.as_bytes(),
+            _ => false,
+        }
+    }
 }
 
 impl<'de> Deserialize<'de> for ProcessOutput {
@@ -172,9 +210,27 @@ impl<'de> Deserialize<'de> for ProcessOutput {
             termination: ProcessTermination,
             stdout: String,
             stderr: String,
+            stdout_utf8: Option<bool>,
+            stderr_utf8: Option<bool>,
+            stdout_raw: Option<Vec<u8>>,
+            stderr_raw: Option<Vec<u8>>,
             elapsed_ms: u64,
         }
         let record = Record::deserialize(deserializer)?;
+        for (utf8, raw) in [
+            (record.stdout_utf8, record.stdout_raw.as_deref()),
+            (record.stderr_utf8, record.stderr_raw.as_deref()),
+        ] {
+            match (utf8, raw) {
+                (None | Some(true), None) => {}
+                (Some(false), Some(bytes)) if std::str::from_utf8(bytes).is_err() => {}
+                _ => {
+                    return Err(serde::de::Error::custom(
+                        "Process output encoding differs from its raw bytes",
+                    ));
+                }
+            }
+        }
         match record.termination.state() {
             TerminationState::Exit { code } => {
                 if record.exit_code != Some(*code)
@@ -201,6 +257,10 @@ impl<'de> Deserialize<'de> for ProcessOutput {
             termination: record.termination,
             stdout: record.stdout,
             stderr: record.stderr,
+            stdout_utf8: record.stdout_utf8,
+            stderr_utf8: record.stderr_utf8,
+            stdout_raw: record.stdout_raw,
+            stderr_raw: record.stderr_raw,
             elapsed_ms: record.elapsed_ms,
         })
     }
@@ -467,12 +527,19 @@ mod unix {
             Ok(())
         }
 
-        fn finish(self) -> String {
-            let mut output = String::from_utf8_lossy(&self.bytes).into_owned();
+        fn finish(self) -> (String, Option<bool>, Option<Vec<u8>>) {
+            let (mut output, utf8, raw) = match String::from_utf8(self.bytes) {
+                Ok(text) => (text, Some(true), None),
+                Err(error) => {
+                    let bytes = error.into_bytes();
+                    let text = String::from_utf8_lossy(&bytes).into_owned();
+                    (text, Some(false), Some(bytes))
+                }
+            };
             if self.truncated {
                 output.push_str(TRUNCATION_NOTICE);
             }
-            output
+            (output, utf8, raw)
         }
     }
 
@@ -515,6 +582,10 @@ mod unix {
                 termination: ProcessTermination::unknown(UnknownTermination::NotStarted),
                 stdout: String::new(),
                 stderr: format!("[compiler-lab: {cause}]\n"),
+                stdout_utf8: None,
+                stderr_utf8: None,
+                stdout_raw: None,
+                stderr_raw: None,
                 elapsed_ms: start.elapsed().as_millis().min(u64::MAX as u128) as u64,
             });
         }
@@ -648,7 +719,9 @@ mod unix {
             process.terminate()?;
         }
         let exit = exit.context("child exit status is absent")?;
-        let mut stderr = stderr.finish();
+        let (stdout, stdout_utf8, stdout_raw) =
+            stdout.map_or_else(|| (String::new(), None, None), Capture::finish);
+        let (mut stderr, stderr_utf8, stderr_raw) = stderr.finish();
         if let Some(cause) = &storage_limit {
             if !stderr.is_empty() && !stderr.ends_with('\n') {
                 stderr.push('\n');
@@ -667,8 +740,12 @@ mod unix {
             },
             exit_code: exit.code(),
             termination: ProcessTermination::observed(exit),
-            stdout: stdout.map_or_else(String::new, Capture::finish),
+            stdout,
             stderr,
+            stdout_utf8,
+            stderr_utf8,
+            stdout_raw,
+            stderr_raw,
             elapsed_ms: start.elapsed().as_millis().min(u64::MAX as u128) as u64,
         };
         process.sink.emit(|| ProcessEvent::ResultSelected {
@@ -704,6 +781,45 @@ mod termination_tests {
             "stderr": "",
             "elapsed_ms": 1
         })
+    }
+
+    #[test]
+    fn legacy_display_text_cannot_supply_exact_output_bytes() {
+        let mut record = signal_record();
+        record["stdout"] = "\u{fffd}".into();
+        record["stderr"] = "diagnostic".into();
+        let process: ProcessOutput = serde_json::from_value(record).unwrap();
+        assert!(!process.stdout_matches("\u{fffd}"));
+        assert!(!process.stderr_matches("diagnostic"));
+        let restored: ProcessOutput =
+            serde_json::from_slice(&serde_json::to_vec(&process).unwrap()).unwrap();
+        assert!(!restored.stdout_matches("\u{fffd}"));
+        assert!(!restored.stderr_matches("diagnostic"));
+    }
+
+    #[test]
+    fn crossed_or_incomplete_output_encoding_cannot_decode() {
+        for stream in ["stdout", "stderr"] {
+            for (utf8, raw) in [
+                (Some(true), Some(serde_json::json!([255]))),
+                (Some(false), None),
+                (None, Some(serde_json::json!([255]))),
+                (Some(false), Some(serde_json::json!([239, 191, 189]))),
+                (Some(false), Some(serde_json::json!([]))),
+            ] {
+                let mut record = signal_record();
+                if let Some(utf8) = utf8 {
+                    record[format!("{stream}_utf8")] = utf8.into();
+                }
+                if let Some(raw) = raw {
+                    record[format!("{stream}_raw")] = raw;
+                }
+                assert!(
+                    serde_json::from_value::<ProcessOutput>(record.clone()).is_err(),
+                    "{record}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -823,6 +939,101 @@ mod tests {
             let restored: ProcessOutput =
                 serde_json::from_slice(&serde_json::to_vec(&observations[0]).unwrap()).unwrap();
             assert_eq!(restored, observations[0]);
+        }
+    }
+
+    #[test]
+    fn native_non_utf8_output_stays_distinct_from_valid_replacement_text() {
+        let mut invalid = Command::new("/bin/sh");
+        invalid.args(["-c", "printf '\\377'; printf '\\376' >&2"]);
+        let invalid = run_command(&mut invalid, Duration::from_secs(5)).unwrap();
+        assert_eq!(invalid.status, ProcessStatus::Success);
+        assert_eq!(invalid.stdout, "\u{fffd}");
+        assert_eq!(invalid.stderr, "\u{fffd}");
+        assert_eq!(invalid.stdout_raw.as_deref(), Some(&[255][..]));
+        assert_eq!(invalid.stderr_raw.as_deref(), Some(&[254][..]));
+        assert!(!invalid.stdout_matches("\u{fffd}"));
+        assert!(!invalid.stderr_matches("\u{fffd}"));
+        let restored: ProcessOutput =
+            serde_json::from_slice(&serde_json::to_vec(&invalid).unwrap()).unwrap();
+        assert_eq!(restored, invalid);
+        assert!(!restored.stdout_matches("\u{fffd}"));
+        assert!(!restored.stderr_matches("\u{fffd}"));
+
+        let mut valid = Command::new("/bin/sh");
+        valid.args([
+            "-c",
+            "printf '\\357\\277\\275'; printf '\\357\\277\\275' >&2",
+        ]);
+        let valid = run_command(&mut valid, Duration::from_secs(5)).unwrap();
+        assert_eq!(valid.stdout, invalid.stdout);
+        assert_eq!(valid.stderr, invalid.stderr);
+        assert!(valid.stdout_matches("\u{fffd}"));
+        assert!(valid.stderr_matches("\u{fffd}"));
+        let restored: ProcessOutput =
+            serde_json::from_slice(&serde_json::to_vec(&valid).unwrap()).unwrap();
+        assert!(restored.stdout_matches("\u{fffd}"));
+        assert!(restored.stderr_matches("\u{fffd}"));
+    }
+
+    #[test]
+    fn non_utf8_raw_prefix_excludes_the_truncation_notice() {
+        let mut command = Command::new("/bin/sh");
+        command.args([
+            "-c",
+            "printf '\\377'; dd if=/dev/zero bs=1048576 count=2 2>/dev/null; \
+             printf '\\376' >&2; dd if=/dev/zero bs=1048576 count=2 >&2 2>/dev/null",
+        ]);
+        let output = run_command(&mut command, Duration::from_secs(10)).unwrap();
+        assert_eq!(output.status, ProcessStatus::Success);
+        for (text, raw, first) in [
+            (&output.stdout, output.stdout_raw.as_ref().unwrap(), 255),
+            (&output.stderr, output.stderr_raw.as_ref().unwrap(), 254),
+        ] {
+            assert!(text.ends_with(TRUNCATION_NOTICE));
+            assert_eq!(raw.len(), OUTPUT_LIMIT);
+            assert_eq!(raw[0], first);
+            assert!(raw[1..].iter().all(|byte| *byte == 0));
+        }
+        let restored: ProcessOutput =
+            serde_json::from_slice(&serde_json::to_vec(&output).unwrap()).unwrap();
+        assert_eq!(restored, output);
+    }
+
+    #[test]
+    fn exact_output_refuses_truncation_notices_but_accepts_the_capture_bound() {
+        for size in [OUTPUT_LIMIT, OUTPUT_LIMIT + 1] {
+            let mut command = Command::new("/bin/sh");
+            command.args([
+                "-c",
+                "dd if=/dev/zero bs=\"$1\" count=1 2>/dev/null; \
+                 dd if=/dev/zero bs=\"$1\" count=1 >&2 2>/dev/null",
+                "capture-bound",
+            ]);
+            command.arg(size.to_string());
+            let output = run_command(&mut command, Duration::from_secs(10)).unwrap();
+            assert_eq!(output.status, ProcessStatus::Success);
+            if size == OUTPUT_LIMIT {
+                assert_eq!(output.stdout.len(), OUTPUT_LIMIT);
+                assert_eq!(output.stderr.len(), OUTPUT_LIMIT);
+                assert!(output.stdout_matches(&output.stdout));
+                assert!(output.stderr_matches(&output.stderr));
+            } else {
+                assert!(output.stdout.ends_with(TRUNCATION_NOTICE));
+                assert!(output.stderr.ends_with(TRUNCATION_NOTICE));
+                assert!(!output.stdout_matches(&output.stdout));
+                assert!(!output.stderr_matches(&output.stderr));
+            }
+            let restored: ProcessOutput =
+                serde_json::from_slice(&serde_json::to_vec(&output).unwrap()).unwrap();
+            assert_eq!(
+                restored.stdout_matches(&restored.stdout),
+                size == OUTPUT_LIMIT
+            );
+            assert_eq!(
+                restored.stderr_matches(&restored.stderr),
+                size == OUTPUT_LIMIT
+            );
         }
     }
 
@@ -1064,7 +1275,7 @@ mod tests {
         let mut command = Command::new("/bin/sh");
         command
             .arg("-c")
-            .arg("printf abcd > \"$1\"; printf retained; exit 0")
+            .arg("printf '\\377' >&2; printf abcd > \"$1\"; printf retained; exit 0")
             .arg("sh")
             .arg(directory.path().join("large"));
         let output =
@@ -1072,6 +1283,12 @@ mod tests {
         assert_eq!(output.status, ProcessStatus::StorageLimit);
         assert_eq!(output.exit_code, Some(0));
         assert_eq!(output.stdout, "retained");
+        assert_eq!(output.stderr_raw.as_deref(), Some(&[255][..]));
+        assert!(output.stderr.starts_with("\u{fffd}\n[compiler-lab: "));
+        assert!(!output.stderr_matches(&output.stderr));
+        let restored: ProcessOutput =
+            serde_json::from_slice(&serde_json::to_vec(&output).unwrap()).unwrap();
+        assert_eq!(restored, output);
     }
 
     #[test]
@@ -1095,6 +1312,8 @@ mod tests {
                 .unwrap();
         assert_eq!(output.status, ProcessStatus::Success);
         assert!(output.stdout.is_empty());
+        assert!(!output.stdout_matches(""));
+        assert!(output.stderr_matches("diagnostic"));
         assert_eq!(output.stderr, "diagnostic");
         assert_eq!(
             std::fs::metadata(path).unwrap().len(),

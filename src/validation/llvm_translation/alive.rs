@@ -235,16 +235,12 @@ fn masked_amount(value: &str, body: &[&str], depth: u8) -> bool {
 mod tests {
     use super::*;
     fn output(text: &str) -> ProcessOutput {
-        ProcessOutput {
-            termination: crate::process::ProcessTermination::unknown(
-                crate::process::UnknownTermination::Unavailable,
-            ),
-            status: ProcessStatus::Success,
-            exit_code: Some(0),
-            stdout: text.to_owned(),
-            stderr: String::new(),
-            elapsed_ms: 1,
-        }
+        ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status: ProcessStatus::Success,
+        exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:text.to_owned(),stderr: String::new(),
+        elapsed_ms: 1,}
     }
     const CORRECT: &str = "Transformation seems to be correct!\nSummary:\n  1 correct transformations\n  0 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n";
     #[test]

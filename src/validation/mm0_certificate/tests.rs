@@ -806,17 +806,13 @@ fn subject_mutations_change_the_endpoint_terms() {
 }
 
 fn process(status: ProcessStatus, code: Option<i32>, stderr: &str) -> ProcessOutput {
-    ProcessOutput {
-        status,
-        exit_code: code,
-        termination: code.map_or(
-            ProcessTermination::unknown(UnknownTermination::Unavailable),
-            ProcessTermination::exit,
-        ),
-        stdout: String::new(),
-        stderr: stderr.into(),
-        elapsed_ms: 1,
-    }
+    ProcessOutput{status,
+    exit_code: code,
+    termination: code.map_or(
+        ProcessTermination::unknown(UnknownTermination::Unavailable),
+        ProcessTermination::exit,
+    ),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.into(),
+    elapsed_ms: 1,}
 }
 
 fn time(exit: Option<i32>, signal: Option<i32>) -> TimeRecord {

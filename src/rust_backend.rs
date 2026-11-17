@@ -683,16 +683,18 @@ impl RustRunner {
                     fs::write(archive.join("error.txt"), format!("{error:#}"))?;
                     return Err(error);
                 }
-                Err(error) => ProcessOutput {
-                    termination: crate::process::ProcessTermination::unknown(
-                        crate::process::UnknownTermination::NotStarted,
-                    ),
-                    status: ProcessStatus::Failure,
-                    exit_code: None,
-                    stdout: String::new(),
-                    stderr: format!("cannot execute built program: {error:#}"),
-                    elapsed_ms: 0,
-                },
+                Err(error) => ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+                    crate::process::UnknownTermination::NotStarted,
+                ),
+                status: ProcessStatus::Failure,
+                exit_code: None,
+                stdout_utf8: None,
+                stderr_utf8: None,
+                stdout_raw: None,
+                stderr_raw: None,
+                stdout: String::new(),
+                stderr: format!("cannot execute built program: {error:#}"),
+                elapsed_ms: 0,},
             };
             save_json(&archive.join("execution.json"), &output)?;
             Some(output)
@@ -1168,16 +1170,12 @@ mod tests {
     use super::*;
 
     fn build(stderr: &str) -> ProcessOutput {
-        ProcessOutput {
-            termination: crate::process::ProcessTermination::unknown(
-                crate::process::UnknownTermination::Unavailable,
-            ),
-            status: ProcessStatus::Success,
-            exit_code: Some(0),
-            stdout: String::new(),
-            stderr: stderr.to_owned(),
-            elapsed_ms: 1,
-        }
+        ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status: ProcessStatus::Success,
+        exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.to_owned(),
+        elapsed_ms: 1,}
     }
 
     #[test]

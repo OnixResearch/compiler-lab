@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preserve explicit UTF-8 capture state and exact non-UTF-8 output bytes in process records.
+  Compare memory detector and native outputs against exact expected UTF-8 bytes.
+  Exclude lossy display text and unknown legacy encoding from exact acceptance.
+
 - Import memory cases from the exact captured manifest bytes and resolved source directory.
   Prevent a later input replacement from changing admitted cases, contracts, or expected output.
   Preserve the captured manifest in refusal reports.
