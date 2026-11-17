@@ -266,6 +266,11 @@ The built-in workspace has two crates and a controlled dependency edit.
 An absent, unreadable, or malformed manifest is an invalid input, and the error names its path.
 Without it, the command accepts snapshots only.
 
+Workspace admission parses Cargo metadata only when stdout has explicit UTF-8 evidence.
+Invalid bytes or unknown encoding report `harness_error` before `check`, `build`, or `test`.
+A genuine UTF-8 replacement character remains valid path data.
+Command records retain native output and its encoding state.
+
 The lab adds owner write permission to copied sources and preserves executable bits.
 Original inputs stay unchanged.
 Each stage reports separately.

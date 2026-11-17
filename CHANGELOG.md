@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reject invalid or unknown UTF-8 stdout before corpus workspace metadata admission.
+  Preserve genuine replacement characters and native process records.
+
 - Decode native candidate cases from their retained input bytes.
   Use one shared decoder for case parsing and validation.
   Do not reopen the source case after capture.

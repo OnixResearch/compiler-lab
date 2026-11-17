@@ -611,6 +611,10 @@ fn verify_workspace(
         process_passed(&output),
         "Cargo metadata cannot verify the project workspace"
     );
+    ensure!(
+        output.stdout_utf8 == Some(true),
+        "Cargo metadata stdout has no valid UTF-8 evidence"
+    );
     let value: serde_json::Value = serde_json::from_str(&output.stdout)?;
     let workspace = Path::new(
         value["workspace_root"]
@@ -1108,6 +1112,75 @@ mod tests {
         let text = format!("{error:#}");
         assert!(text.contains("Cannot parse the corpus manifest"));
         assert!(text.contains(&malformed.display().to_string()));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cargo_metadata_paths_need_utf8_evidence() -> Result<()> {
+        use std::os::unix::fs::PermissionsExt;
+
+        let directory = tempfile::tempdir()?;
+        let mut session = CommonOptions {
+            out: directory.path().join("session-\u{fffd}"),
+            toolchain: "metadata-control".into(),
+            timeout_ms: 5000,
+            max_storage_mib: 16,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()?;
+        let (input, base) = built_in_manifest(&session)?;
+        let project = &input.projects[0];
+        let work = base.join("workspace");
+        let cargo = directory.path().join("cargo");
+        fs::write(&cargo, "#!/bin/sh\ncat \"$0.stdout\"\n")?;
+        fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755))?;
+        let compiler = Compiler {
+            toolchain: super::super::Toolchain {
+                name: "metadata-control".into(),
+                rustc: cargo.clone(),
+                cargo: cargo.clone(),
+                sysroot: directory.path().to_owned(),
+                host: "metadata-control".into(),
+                version: "metadata-control".into(),
+                rustc_blake3: hash_file(&cargo)?,
+                cargo_blake3: hash_file(&cargo)?,
+            },
+            backend: Backend::Rustc,
+            selection: None,
+        };
+        let metadata = serde_json::to_vec(&serde_json::json!({
+            "workspace_root": work,
+            "packages": [{"manifest_path": work.join(&project.manifest)}],
+        }))?;
+        for invalid in [true, false] {
+            let mut bytes = metadata.clone();
+            if invalid {
+                let offset = bytes
+                    .windows(3)
+                    .position(|value| value == "\u{fffd}".as_bytes())
+                    .context("The control path has no replacement character")?;
+                bytes.splice(offset..offset + 3, [0xff]);
+            }
+            fs::write(directory.path().join("cargo.stdout"), bytes)?;
+            let result = verify_workspace(
+                &mut session,
+                &compiler,
+                &work,
+                project,
+                "original",
+                "reference",
+            );
+            if invalid {
+                assert!(
+                    result.is_err(),
+                    "Invalid native bytes cannot verify workspace paths"
+                );
+            } else {
+                result?;
+            }
+        }
+        Ok(())
     }
 
     fn manifest() -> Manifest {
