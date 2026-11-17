@@ -9,7 +9,7 @@ pub use generated::check_generated;
 mod tests;
 
 use super::{CommonOptions, Session, process_passed};
-use crate::process::{ProcessOutput, ProcessStatus};
+use crate::process::{OUTPUT_LIMIT, ProcessOutput, ProcessStatus};
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -340,6 +340,14 @@ fn measured(
 }
 
 fn checker_verdict(implementation: &str, result: &ProcessOutput) -> &'static str {
+    match result.status {
+        ProcessStatus::Timeout => return "timeout",
+        ProcessStatus::StorageLimit => return "storage-limit",
+        _ => {}
+    }
+    if result.stdout.len() > OUTPUT_LIMIT || result.stderr.len() > OUTPUT_LIMIT {
+        return "error";
+    }
     let lower = result.stderr.to_lowercase();
     let positive = if implementation == "nanoda" {
         result.stdout.lines().any(|line| {
@@ -380,11 +388,7 @@ fn checker_verdict(implementation: &str, result: &ProcessOutput) -> &'static str
         } else {
             lower.contains("type mismatch") && lower.contains("kernel")
         };
-    if matches!(result.status, ProcessStatus::Timeout) {
-        "timeout"
-    } else if matches!(result.status, ProcessStatus::StorageLimit) {
-        "storage-limit"
-    } else if process_passed(result) && positive {
+    if process_passed(result) && positive {
         "accepted"
     } else if rejected {
         "rejected"

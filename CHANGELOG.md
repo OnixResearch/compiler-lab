@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reject incomplete independent Lean checker captures before proof or invalid-control classification.
+  Preserve exact-bound captures, native resource outcomes, and raw process records.
+  Apply the same rule to Nanoda, official export checking, and fresh producer replay.
+
 - Reject incomplete Alive2 stdout or stderr before proof and counterexample classification.
   Preserve complete one-MiB captures and timeout or storage-limit outcomes.
 

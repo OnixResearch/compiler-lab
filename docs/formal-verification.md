@@ -706,6 +706,13 @@ The invalid controls cover the Arena test and the published bug-hunt proofs for 
 A retained run named `issues-46-statement-current-20261106` covers a statement-audit fixture, and `issues-46-repair-current-20261106` covers a repair corpus case.
 Both closures and the repair proof are accepted by the official export replay and by Nanoda, with no disagreement, and both checkers reject every required invalid control.
 
+Independent checker verdicts need complete stdout and stderr captures.
+Each pipe has a one-MiB bound.
+An incomplete capture cannot accept a proof or qualify an invalid control.
+It reports `error` unless a native timeout or storage stop takes precedence.
+A complete capture at the byte bound remains eligible.
+The report retains process records and completed resource observations.
+
 Each lane records its pinned Lean toolchain and the kernel soundness fixes that the pin lacks:
 
 | Lane | Pin | Missing fixes |

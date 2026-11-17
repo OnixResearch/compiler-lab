@@ -87,6 +87,59 @@ fn timeout_does_not_become_a_rejection() {
 }
 
 #[test]
+fn complete_capture_bound_preserves_only_full_checker_results() {
+    for (implementation, positive, negative) in [
+        (
+            "nanoda",
+            "Checked 17 declarations with no errors\n",
+            "assertion failed: self.def_eq(u, v)",
+        ),
+        (
+            "official-export",
+            "COMPILER_LAB_KERNEL_ACCEPTED: 17 declarations\n",
+            "COMPILER_LAB_KERNEL_REJECTED: type mismatch",
+        ),
+        (
+            "official",
+            "replaying Control with --fresh\n",
+            "(kernel) declaration type mismatch",
+        ),
+    ] {
+        for (status, code, stdout, stderr, expected) in [
+            (ProcessStatus::Success, 0, positive, "", "accepted"),
+            (ProcessStatus::Failure, 1, "", negative, "rejected"),
+        ] {
+            for stderr_pipe in [false, true] {
+                let mut result = output(status.clone(), Some(code), stdout, stderr);
+                let pipe = if stderr_pipe {
+                    &mut result.stderr
+                } else {
+                    &mut result.stdout
+                };
+                pipe.extend(std::iter::repeat_n(
+                    'x',
+                    crate::process::OUTPUT_LIMIT - pipe.len(),
+                ));
+                assert_eq!(checker_verdict(implementation, &result), expected);
+                if stderr_pipe {
+                    result.stderr.push('x');
+                } else {
+                    result.stdout.push('x');
+                }
+                assert_eq!(checker_verdict(implementation, &result), "error");
+                for (status, expected) in [
+                    (ProcessStatus::Timeout, "timeout"),
+                    (ProcessStatus::StorageLimit, "storage-limit"),
+                ] {
+                    result.status = status;
+                    assert_eq!(checker_verdict(implementation, &result), expected);
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn export_identity_needs_the_requested_theorem() {
     let work = tempfile::tempdir().unwrap();
     let path = work.path().join("export.ndjson");
