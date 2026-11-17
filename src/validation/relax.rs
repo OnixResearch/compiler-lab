@@ -351,6 +351,10 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         .filter(|record| record.selected && record.support != "unsupported")
         .map(|record| record.profile)
         .collect();
+    if selected.is_empty() {
+        report.detail = "No selected profile is supported on this host.".into();
+        return Ok(Outcome::Unsupported);
+    }
     let subjects = match &options.replay {
         Some(directory) => retained_subjects(session, directory)?,
         None => generated_subjects(session, options)?,
@@ -1227,6 +1231,9 @@ fn controls(
     Ok(controls)
 }
 
+/// One stale-evidence control: its name, the changed key part, and the change.
+type Mutation = (&'static str, &'static str, fn(&mut EvidenceKey));
+
 /// Mutate one part of a retained evidence key at a time; reuse must refuse each change.
 fn stale_controls(cases: &[CaseRecord]) -> Vec<Control> {
     let retained = cases
@@ -1242,7 +1249,7 @@ fn stale_controls(cases: &[CaseRecord]) -> Vec<Control> {
             "No retained execution key exists to mutate.".into(),
         )];
     };
-    let mutations: [(&'static str, &'static str, fn(&mut EvidenceKey)); 5] = [
+    let mutations: [Mutation; 5] = [
         ("stale-source", "source", |key| key.source_sha256.push('0')),
         ("stale-std", "std", |key| key.std_tree_sha256.push('0')),
         ("stale-host", "host", |key| key.host_sha256.push('0')),

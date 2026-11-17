@@ -513,12 +513,9 @@ pub(crate) fn parse_test(stdout: &str, stderr: &str, prefix: &str) -> TestRun {
 fn test_line(line: &str) -> Option<TestLine> {
     let rest = line.strip_prefix("test ")?;
     let (name, verdict) = rest.split_once(" ... ")?;
-    let (passed, timing) = if let Some(timing) = verdict.strip_prefix("ok") {
-        (true, timing)
-    } else if let Some(timing) = verdict.strip_prefix("FAILED") {
-        (false, timing)
-    } else {
-        return None;
+    let (passed, timing) = match verdict.strip_prefix("ok") {
+        Some(timing) => (true, timing),
+        None => (false, verdict.strip_prefix("FAILED")?),
     };
     Some(TestLine {
         name: name.to_owned(),

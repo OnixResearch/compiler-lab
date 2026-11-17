@@ -87,6 +87,7 @@ pub(crate) const NOT_RUN: &[(&str, &str)] = &[(
 
 const DRIVER: &str = "A Noble root invocation maps to one test-function invocation; a Noble publication maps to one Relax edit step.";
 
+#[allow(clippy::too_many_arguments)]
 fn check(
     id: &'static str,
     origin: &'static str,
