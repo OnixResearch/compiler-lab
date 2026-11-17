@@ -713,6 +713,16 @@ It reports `error` unless a native timeout or storage stop takes precedence.
 A complete capture at the byte bound remains eligible.
 The report retains process records and completed resource observations.
 
+Each Nanoda record binds the generated configuration path, SHA-256 digest, and original settings.
+Before admission, the lane checks regular-file type and exact configuration bytes.
+Changed, missing, or nonregular configurations report `error` and an unverified axiom audit.
+
+The record retains the checker verdict as `observed_verdict` after an integrity failure and preserves its process observations.
+Same-byte rewrites remain eligible.
+A native timeout or storage stop retains its outcome and an unverified axiom audit.
+On Unix, the configuration check uses nonblocking mode and refuses final symbolic links.
+These boundary checks do not establish atomic execution identity.
+
 Each lane records its pinned Lean toolchain and the kernel soundness fixes that the pin lacks:
 
 | Lane | Pin | Missing fixes |

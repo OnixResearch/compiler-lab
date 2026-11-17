@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Bind Nanoda checker results to the generated configuration bytes and SHA-256 identity.
+  Reject changed, missing, or nonregular configuration files and clear axiom-audit qualification.
+  Preserve original settings, observed verdicts, process records, same-byte rewrites, and native resource outcomes.
+
 - Reject incomplete independent Lean checker captures before proof or invalid-control classification.
   Preserve exact-bound captures, native resource outcomes, and raw process records.
   Apply the same rule to Nanoda, official export checking, and fresh producer replay.

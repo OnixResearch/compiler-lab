@@ -357,3 +357,80 @@ fn real_profile_export_compatibility() {
     assert_eq!(evidence["accepted"], true);
     assert_eq!(evidence["checkers"].as_array().unwrap().len(), 2);
 }
+
+#[cfg(unix)]
+#[test]
+fn changed_nanoda_configuration_cannot_qualify_a_checker_result() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let work = tempfile::tempdir().unwrap();
+    let executable = work.path().join("checker");
+    fs::write(
+        &executable,
+        "#!/bin/sh\nif test -f \"$1.change\"; then printf '{}\\n' > \"$1\"; fi\nprintf 'Checked 17 declarations with no errors\\n'\n",
+    )
+    .unwrap();
+    fs::set_permissions(&executable, fs::Permissions::from_mode(0o700)).unwrap();
+    let tool = json!({
+        "path":executable,"sha256":sha256(&executable).unwrap(),
+        "source_revision":"controlled-fixture"
+    });
+    let profile: Profile = serde_json::from_value(json!({
+        "lean":tool,"leanchecker":tool,"exporter":tool,"nanoda":tool,
+        "official_export":tool,"replay_lean":tool,"replay_toolchain":"controlled-fixture",
+        "replay_distribution":null,"producer_runtime":[],"replay_runtime":[],
+        "official_adapter_sha256":"unqualified-control",
+        "official_exporter_revision":"controlled-fixture",
+        "controls_directory":work.path(),"format":"controlled-fixture"
+    }))
+    .unwrap();
+    for changed in [false, true] {
+        let directory = work
+            .path()
+            .join(if changed { "changed" } else { "original" });
+        fs::create_dir(&directory).unwrap();
+        if changed {
+            fs::write(directory.join("nanoda-fixture.json.change"), b"change").unwrap();
+        }
+        let mut session = CommonOptions {
+            out: directory.join("session"),
+            toolchain: crate::PINNED_RUST.to_owned(),
+            timeout_ms: 30_000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()
+        .unwrap();
+        let record = nanoda(
+            &mut session,
+            &profile,
+            &directory,
+            "",
+            &directory.join("subject.ndjson"),
+            "fixture",
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            record["verdict"],
+            if changed { "error" } else { "accepted" }
+        );
+        assert_eq!(record["process"]["status"], "success");
+        if changed {
+            assert_eq!(record["observed_verdict"], "accepted");
+            assert_eq!(record["axiom_audit"]["mode"], "unverified");
+        }
+    }
+}
+
+#[test]
+fn configuration_binding_checks_bytes_not_only_length() {
+    let work = tempfile::tempdir().unwrap();
+    let path = work.path().join("configuration.json");
+    let original = b"{\"num_threads\":1}";
+    fs::write(&path, original).unwrap();
+    assert!(verify_nanoda_configuration(&path, original).is_ok());
+    fs::write(&path, b"{\"num_threads\":2}").unwrap();
+    assert!(verify_nanoda_configuration(&path, original).is_err());
+}

@@ -265,22 +265,76 @@ fn nanoda(
     control: bool,
 ) -> Result<Value> {
     let config = root.join(format!("nanoda-{suffix}.json"));
-    fs::write(
-        &config,
-        serde_json::to_vec_pretty(&json!({"export_file_path":export,"use_stdin":false,
+    let settings = json!({"export_file_path":export,"use_stdin":false,
         "num_threads":1,"stack_size_bytes":268435456,"permitted_axioms":ALLOWED,
         "unpermitted_axiom_hard_error":true,"unsafe_permit_all_axioms":false,
-        "nat_extension":true,"string_extension":true,"print_success_message":true,"pp_to_stdout":true}))?,
-    )?;
+        "nat_extension":true,"string_extension":true,"print_success_message":true,"pp_to_stdout":true});
+    let bytes = serde_json::to_vec_pretty(&settings)?;
+    fs::write(&config, &bytes)?;
     let mut command = command(&profile.nanoda.path, root, lean_path);
     command.arg(&config);
-    measured(
+    let mut record = measured(
         session,
         &format!("lean-recheck-nanoda-{suffix}"),
         command,
         "nanoda",
         control,
-    )
+    )?;
+    record["configuration"] = json!({"path":config});
+    record["configuration"]["sha256"] = Value::String(format!("{:x}", Sha256::digest(&bytes)));
+    record["configuration"]["settings"] = settings;
+    if matches!(
+        record["verdict"].as_str(),
+        Some("timeout" | "storage-limit")
+    ) {
+        record["axiom_audit"]["mode"] = json!("unverified");
+    } else if let Err(error) = verify_nanoda_configuration(&config, &bytes) {
+        record["observed_verdict"] = record["verdict"].take();
+        record["verdict"] = json!("error");
+        record["integrity_error"] = json!(format!("{error:#}"));
+        record["axiom_audit"]["mode"] = json!("unverified");
+    }
+    Ok(record)
+}
+
+fn verify_nanoda_configuration(path: &Path, expected: &[u8]) -> Result<()> {
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    #[cfg(not(unix))]
+    ensure!(
+        fs::symlink_metadata(path)?.file_type().is_file(),
+        "The frozen Nanoda configuration must remain a regular file: {}",
+        path.display()
+    );
+    let mut file = options
+        .open(path)
+        .with_context(|| format!("Open the frozen Nanoda configuration {}", path.display()))?;
+    let metadata = file.metadata()?;
+    ensure!(
+        metadata.is_file() && metadata.len() == expected.len() as u64,
+        "The frozen Nanoda configuration type or length changed at {}",
+        path.display()
+    );
+    let mut buffer = [0u8; 4096];
+    for chunk in expected.chunks(buffer.len()) {
+        file.read_exact(&mut buffer[..chunk.len()])?;
+        ensure!(
+            &buffer[..chunk.len()] == chunk,
+            "The frozen Nanoda configuration bytes changed at {}",
+            path.display()
+        );
+    }
+    ensure!(
+        file.read(&mut buffer[..1])? == 0,
+        "The frozen Nanoda configuration grew at {}",
+        path.display()
+    );
+    Ok(())
 }
 
 fn measured(
