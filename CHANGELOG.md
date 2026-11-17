@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Check MM0 input type and size on the opened file.
+  Use nonblocking Unix opens to refuse FIFOs without a writer.
+  Preserve regular-file symbolic-link aliases and byte limits.
+
 - Bound MM0 input reads by the byte limit plus one.
   Reject file growth beyond the limit before admission.
   Preserve complete input at the exact byte limit.

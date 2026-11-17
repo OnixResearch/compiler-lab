@@ -1545,8 +1545,19 @@ fn run_checker(
 }
 
 fn read_bounded(path: &Path, limit: u64, what: &str) -> Result<Vec<u8>> {
-    let metadata = fs::metadata(path)
-        .with_context(|| format!("The {what} is absent at {}", path.display()))?;
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    let file = options
+        .open(path)
+        .with_context(|| format!("Read the {what} at {}", path.display()))?;
+    let metadata = file
+        .metadata()
+        .with_context(|| format!("Inspect the {what} at {}", path.display()))?;
     ensure!(
         metadata.is_file(),
         "The {what} at {} is not a regular file",
@@ -1557,8 +1568,6 @@ fn read_bounded(path: &Path, limit: u64, what: &str) -> Result<Vec<u8>> {
         "The {what} at {} exceeds {limit} bytes",
         path.display()
     );
-    let file =
-        fs::File::open(path).with_context(|| format!("Read the {what} at {}", path.display()))?;
     bounded_contents(file, metadata.len() as usize, limit)
         .with_context(|| format!("Read the {what} at {}", path.display()))
 }

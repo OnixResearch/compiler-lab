@@ -1211,6 +1211,55 @@ fn input_growth_stops_at_the_byte_limit() -> Result<()> {
     Ok(())
 }
 
+#[cfg(unix)]
+#[test]
+fn input_fifos_need_no_writer() {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::FileTypeExt;
+    use std::process::Command;
+    use std::time::Duration;
+
+    const CONTROL_PATH: &str = "COMPILER_LAB_MM0_INPUT_FIFO_TEST_PATH";
+    if let Some(path) = std::env::var_os(CONTROL_PATH) {
+        let path = PathBuf::from(path);
+        assert!(fs::symlink_metadata(&path).unwrap().file_type().is_fifo());
+        let error = read_bounded(&path, 8, "MM0 input").unwrap_err();
+        assert_eq!(Outcome::from_error(&error), Outcome::HarnessError);
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let fifo = directory.path().join("input");
+    let name = CString::new(fifo.as_os_str().as_bytes()).unwrap();
+    // SAFETY: The path has a valid NUL-terminated buffer for this call.
+    assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+    let output = crate::process::run_command(
+        Command::new(std::env::current_exe().unwrap())
+            .env(CONTROL_PATH, &fifo)
+            .args([
+                "--exact",
+                "validation::mm0_certificate::tests::input_fifos_need_no_writer",
+                "--nocapture",
+            ]),
+        Duration::from_secs(5),
+    )
+    .unwrap();
+    assert_eq!(output.status, ProcessStatus::Success, "{output:?}");
+    assert_eq!(output.exit_code, Some(0));
+}
+
+#[cfg(unix)]
+#[test]
+fn regular_input_aliases_preserve_their_bytes() -> Result<()> {
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join("proof.mmb");
+    let alias = directory.path().join("alias.mmb");
+    fs::write(&path, b"MM0B")?;
+    std::os::unix::fs::symlink(&path, &alias)?;
+    assert_eq!(read_bounded(&alias, 4, "MMB proof")?, b"MM0B");
+    Ok(())
+}
+
 #[test]
 fn a_truncated_proof_ends_inside_its_statement_stream() {
     for name in ["different.mmb", "oracle.mmb", "sorry.mmb"] {

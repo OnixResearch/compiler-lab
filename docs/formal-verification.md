@@ -1009,6 +1009,11 @@ Each read stops at its byte limit plus one, then rejects excess bytes before adm
 A file that grows after the metadata check cannot bypass the byte limit.
 Complete input exactly at the limit remains eligible.
 
+The reader checks regular-file type and size on the opened handle.
+Unix opens use nonblocking mode, so FIFO input needs no writer for refusal.
+Regular-file symbolic-link aliases remain supported.
+These checks do not establish an atomic content snapshot or an OS security boundary.
+
 Presented paths are relative to the request file.
 A declaration matches by MM0 tokens. Each whitespace run in a math string counts as one space.
 The roles are `endpoint-equivalence`, `fold-fact`, and `lemma`.
