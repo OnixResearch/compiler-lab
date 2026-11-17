@@ -677,6 +677,51 @@ mod tests {
         assert_eq!(report["passed"], false);
     }
 
+    /// A missing Relax host cannot satisfy either Relax check, before any corpus is read.
+    #[test]
+    fn a_missing_relax_host_reports_unavailable() {
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let corpus = root.path().join("corpus.json");
+        std::fs::write(&corpus, b"{}").expect("The corpus placeholder writes");
+        // Other platforms refuse before tool access.
+        let expected = if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+            "unavailable"
+        } else {
+            "unsupported"
+        };
+        for (command, corpus) in [("relax", None), ("relax-live", Some(&corpus))] {
+            let out = root.path().join(command);
+            let mut run = std::process::Command::new(&binary);
+            run.args([
+                "validate",
+                command,
+                "--host",
+                "/definitely/absent/compiler-lab-relax-host",
+                "--min-free-mib",
+                "64",
+                "--out",
+            ])
+            .arg(&out);
+            if let Some(corpus) = corpus {
+                run.arg("--corpus").arg(corpus);
+            }
+            let output = run.output().expect("The check runs");
+            assert_eq!(
+                output.status.code(),
+                Some(1),
+                "A missing Relax host is not a pass for {command}"
+            );
+            let raw = std::fs::read(out.join("report.json")).expect("The report reads");
+            let report: serde_json::Value =
+                serde_json::from_slice(&raw).expect("The report decodes");
+            assert_eq!(report["outcome"], expected, "{command}");
+            assert_eq!(report["passed"], false, "{command}");
+            assert_eq!(report["schema"], 1, "{command}");
+        }
+    }
+
     /// The dataset guide names the optimization modes.
     #[test]
     fn a_dataset_rejects_an_unknown_optimization_mode() {

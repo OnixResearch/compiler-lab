@@ -166,6 +166,7 @@ It does not claim a javac O0/O2 optimization comparison.
 | [`src/validation/`](../src/validation/) | Compiler checks, protocol models, and external proof adapters |
 | [`src/validation/elf_facts.rs`](../src/validation/elf_facts.rs), [`src/validation/elf_facts/`](../src/validation/elf_facts/), [`extensions/elf_facts/`](../extensions/elf_facts/) | Bounded ELF facts, independent parsing, fixed diagnostic queries, and exact-input replay. |
 | [`src/validation/relibc.rs`](../src/validation/relibc.rs), [`nix/relibc.nix`](../nix/relibc.nix) | Pinned Linux sysroot and concrete C-library checks. |
+| [`src/validation/relax.rs`](../src/validation/relax.rs), [`src/validation/relax_live.rs`](../src/validation/relax_live.rs), [`nix/relax.nix`](../nix/relax.nix) | Pinned Relax host, scalar comparisons, and live-update scenarios. |
 | [`src/validation/hardware.rs`](../src/validation/hardware.rs), [`src/validation/hardware/`](../src/validation/hardware/) | Versioned hardware contracts, frozen manifest bindings, and supplied evidence admission. |
 | [`src/validation/rtl_equivalence.rs`](../src/validation/rtl_equivalence.rs), [`src/validation/rtl_equivalence/fixtures/`](../src/validation/rtl_equivalence/fixtures/) | External combinational RTL admission with Icarus simulation and Yosys equivalence. |
 | [`src/semantic_trace.rs`](../src/semantic_trace.rs), [`src/validation/semantic.rs`](../src/validation/semantic.rs) | Versioned semantic traces, budgeted input-witness search, and retained semantic replays. |
@@ -259,6 +260,7 @@ The project does not reproduce the complete CLIR research framework.
 - [Wasmtime](https://docs.wasmtime.dev/): Cranelift and Winch strategies for Core Wasm.
 - [spacewasm](https://github.com/nasa/spacewasm/tree/778a37dd52c37af1a12179f9f7c4aa296c2e60c6): Independent Core Wasm interpretation at a fixed source revision.
 - [ra-jit](https://github.com/indexable-inc/ra-jit) and [rustd](https://github.com/DioxusLabs/rustd): compiler daemon integrations.
+- [Makepad Relax](https://github.com/makepad/relax/tree/544158264603dbf90994ac47fc97a2636437b656): an independent Rust front end and JIT, compared through a pinned host.
 - [rustc_codegen_cranelift](https://github.com/rust-lang/rustc_codegen_cranelift) and [rustc_codegen_gcc](https://github.com/rust-lang/rustc_codegen_gcc): alternate Rust codegen backends.
 - [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) and [llvm-cov](https://llvm.org/docs/CommandGuide/llvm-cov.html): instrumentation and coverage formats.
 

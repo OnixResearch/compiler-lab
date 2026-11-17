@@ -697,6 +697,8 @@ struct Report {
     /// Issue 189's policy outcome per admission setting. A failure is a retained observation of
     /// that Relax setting, separate from the command's own acceptance.
     temporal_admission: Vec<Value>,
+    /// One Relax column for each Noble case, shaped after the corpus's `other_runtime` entry.
+    noble_columns: Vec<Value>,
     unsupported: Vec<NotRun>,
     controls: Vec<LiveControl>,
     replay: Vec<Value>,
@@ -739,6 +741,7 @@ pub fn run(options: Options) -> Result<bool> {
         replay_of: options.replay.clone(),
         scenarios: Vec::new(),
         temporal_admission: Vec::new(),
+        noble_columns: Vec::new(),
         unsupported: Vec::new(),
         controls: Vec::new(),
         replay: Vec::new(),
@@ -869,6 +872,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             }))
         })
         .collect();
+    report.noble_columns = noble_columns(session, report)?;
     let controls_pass = report.controls.iter().all(|control| control.passed);
     let scenarios_pass = report.scenarios.len() >= 3
         && report.scenarios.iter().all(|record| {
@@ -908,6 +912,67 @@ fn check_profile_sources(profile: &Value, identity: &Identity) -> Result<Vec<Val
         checked.push(json!({"path": path, "sha256": digest, "lines": source["lines"]}));
     }
     Ok(checked)
+}
+
+/// Shape the results as one Relax column per Noble case, after the corpus's `other_runtime` entry.
+///
+/// Each admission setting names its record file and that file's digest, so a consumer can check the
+/// column against the retained evidence. The first setting in `--admission` gives the top-level class.
+fn noble_columns(session: &Session, report: &Report) -> Result<Vec<Value>> {
+    let profile = report.profile.clone().unwrap_or(Value::Null);
+    let mut columns = Vec::new();
+    for scenario in scenarios::all() {
+        let records: Vec<&ScenarioRecord> = report
+            .scenarios
+            .iter()
+            .filter(|record| record.case_id == scenario.case_id)
+            .collect();
+        let Some(first) = records.first() else {
+            continue;
+        };
+        let mut settings = Vec::new();
+        for record in &records {
+            let path = format!(
+                "scenarios/{}/{}/record.json",
+                record.scenario,
+                record.admission.label()
+            );
+            let bytes = host::read_bounded(&session.root.join(&path), MAX_REPORT)?;
+            settings.push(json!({
+                "admission": record.admission,
+                "result_class": record.result_class,
+                "relax_contract": record.relax_contract,
+                "temporal_admission": record.temporal_admission.as_ref().map(|temporal| {
+                    json!({"policy": temporal.policy, "outcome": temporal.outcome})
+                }),
+                "event_binding_sha256": record.event_binding_sha256,
+                "record": {"path": path, "sha256": host::sha256(&bytes)},
+            }));
+        }
+        columns.push(json!({
+            "case_id": scenario.case_id,
+            "name": "makepad-relax",
+            "scenario": scenario.name,
+            "profile": profile,
+            "result_class": first.result_class,
+            "reason": first.reasons.join(" "),
+            "faithful_mapping": first.faithful_mapping,
+            "unsupported_dimensions": first.unsupported_dimensions,
+            "anticipated_differences": first.relations,
+            "admission_settings": settings,
+        }));
+    }
+    for not_run in &report.unsupported {
+        columns.push(json!({
+            "case_id": not_run.case_id,
+            "name": "makepad-relax",
+            "profile": profile,
+            "result_class": not_run.result_class,
+            "reason": not_run.reason,
+            "admission_settings": [],
+        }));
+    }
+    Ok(columns)
 }
 
 /// Read Noble's corpus and index its scenarios by case identifier.

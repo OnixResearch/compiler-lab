@@ -584,3 +584,65 @@ fn a_control_without_evidence_does_not_pass() {
     let controls = controls(&session, &[]).unwrap();
     assert!(controls.iter().skip(1).all(|control| !control.passed));
 }
+
+#[test]
+fn noble_columns_name_each_record_digest_and_the_unsupported_case() {
+    let directory = tempfile::tempdir().unwrap();
+    let session = session(directory.path());
+    let scenarios = records(&session);
+    for record in &scenarios {
+        session
+            .write(
+                &format!(
+                    "scenarios/{}/{}/record.json",
+                    record.scenario,
+                    record.admission.label()
+                ),
+                record,
+            )
+            .unwrap();
+    }
+    let report = Report {
+        schema: 1,
+        outcome: Outcome::Pass,
+        detail: String::new(),
+        scope: "",
+        non_claims: [""; 5],
+        result_classes: RESULT_CLASSES,
+        pins: None,
+        profile: Some(
+            json!({"path": PROFILE_PATH, "id": PROFILE_ID, "sha256": host::sha256(PROFILE)}),
+        ),
+        profile_sources: Vec::new(),
+        identity: None,
+        identity_unchanged: true,
+        reference: None,
+        corpus: None,
+        replay_of: None,
+        scenarios,
+        temporal_admission: Vec::new(),
+        noble_columns: Vec::new(),
+        unsupported: vec![NotRun {
+            case_id: scenarios::NOT_RUN[0].0.to_owned(),
+            result_class: "unsupported",
+            reason: scenarios::NOT_RUN[0].1,
+        }],
+        controls: Vec::new(),
+        replay: Vec::new(),
+    };
+    let columns = noble_columns(&session, &report).unwrap();
+    assert_eq!(columns.len(), 3);
+    let held = &columns[0];
+    assert_eq!(held["case_id"], "noble-live-update/held-root-and-new-root");
+    assert_eq!(held["name"], "makepad-relax");
+    assert_eq!(held["result_class"], "intentional-semantic-difference");
+    assert_eq!(held["profile"]["id"], PROFILE_ID);
+    let setting = &held["admission_settings"][0];
+    let path = setting["record"]["path"].as_str().unwrap();
+    assert_eq!(
+        setting["record"]["sha256"],
+        host::sha256(&fs::read(session.root.join(path)).unwrap())
+    );
+    assert_eq!(columns[2]["result_class"], "unsupported");
+    assert_eq!(columns[2]["admission_settings"], json!([]));
+}

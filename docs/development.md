@@ -226,6 +226,8 @@ Do not rewrite legal terms to satisfy prose rules.
 
 External compilers, build systems, checkers, models, and source corpora retain their own terms.
 See [build-system licenses](build-systems.md#trust-and-licenses) and [proof tool notices](formal-verification.md).
+The `relax-host` package installs the Relax MIT license and the credits of the standard library sources that Relax compiles.
+See [Relax](validation.md#relax).
 Some repair-corpus inputs remain untracked because redistribution terms are unclear.
 A fresh checkout does not supply those private inputs.
 See [fixed corpus prerequisites](proof-workflows.md#fixed-corpus).
