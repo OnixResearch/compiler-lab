@@ -704,6 +704,9 @@ fn verify_native_compilers(
         if let Some(library) = &selection.library {
             verify_tool_identity(&library.path, &library.blake3, "candidate codegen library")?;
         }
+        for file in &selection.sysroot_files {
+            verify_tool_identity(&file.path, &file.blake3, "candidate sysroot library")?;
+        }
     }
     Ok(())
 }
@@ -1679,7 +1682,7 @@ mod tests {
 
     #[test]
     fn native_codegen_libraries_remain_frozen() {
-        for selected in ["backend", "library"] {
+        for selected in ["backend", "library", "sysroot"] {
             let directory = tempfile::tempdir().unwrap();
             let mut session = CommonOptions {
                 out: directory.path().join("run"),
@@ -1694,8 +1697,10 @@ mod tests {
             let reference = Toolchain::resolve(&mut session, crate::PINNED_RUST).unwrap();
             let backend = directory.path().join("backend");
             let library = directory.path().join("library");
+            let sysroot_file = directory.path().join("sysroot");
             fs::write(&backend, b"first").unwrap();
             fs::write(&library, b"first").unwrap();
+            fs::write(&sysroot_file, b"first").unwrap();
             let candidate = Compiler {
                 toolchain: reference.clone(),
                 backend: super::super::Backend::CgGcc,
@@ -1710,7 +1715,10 @@ mod tests {
                     },
                     target: reference.host.clone(),
                     sysroot: reference.sysroot.clone(),
-                    sysroot_files: Vec::new(),
+                    sysroot_files: vec![crate::codegen::FileIdentity {
+                        path: sysroot_file.clone(),
+                        blake3: hash_file(&sysroot_file).unwrap(),
+                    }],
                     gcc_config: None,
                     library: Some(crate::codegen::FileIdentity {
                         path: library.clone(),

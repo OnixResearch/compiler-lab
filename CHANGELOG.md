@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Check recorded codegen sysroot library digests at native boundaries and before final acceptance.
+  Reject changed, missing, or nonregular libraries as `harness_error`. Preserve aliases and resource outcomes.
+
 - Check frozen memory codegen backend and optional library bytes at native boundaries and before final acceptance.
   Reject changed, missing, or nonregular libraries as `harness_error`. Preserve valid aliases, raw process records, and resource outcomes.
 
