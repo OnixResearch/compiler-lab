@@ -745,6 +745,11 @@ Unix opens use nonblocking mode, so FIFO metadata needs no writer for refusal.
 Regular-file symbolic-link aliases and complete input at the byte limit remain eligible.
 These checks do not establish an atomic snapshot or an operating-system security boundary.
 
+Native candidate validation decodes the same captured bytes that `case-original.json` retains.
+It does not reopen the source case path after capture.
+The canonical case, checker inputs, and semantic identity use that one captured case.
+Malformed JSON and invalid case schemas still report `reference_failure`.
+
 Reports retain `attempt`, `generation_metadata_trusted`, `timings_ms`, `assembly_sha256`, and `native_checks`.
 Buffered prompts state lengths and pointer roles, not checker-only buffer values.
 Observe the return word and all output words after every call.

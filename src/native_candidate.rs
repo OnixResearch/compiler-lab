@@ -5,7 +5,9 @@ mod isolation;
 mod runner;
 
 use crate::case::Case;
-use crate::dataset::{digest, file_digest, read_case, semantic_identity, specification};
+use crate::dataset::{
+    decode_case, digest, file_digest, read_case, semantic_identity, specification,
+};
 use crate::engine::NativeArtifact;
 use crate::process::{ProcessOutput, ProcessStatus};
 use crate::validation::{CommonOptions, Session, find_tool};
@@ -190,6 +192,56 @@ fn bounded_regular_inputs_preserve_bytes_and_limits() -> Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn captured_case_uses_its_single_read() -> Result<()> {
+    use std::os::fd::AsRawFd;
+
+    let directory = tempfile::tempdir()?;
+    let input = directory.path().join("input.json");
+    let bytes = include_bytes!("native_candidate/fixtures/scalar.json");
+    fs::write(&input, bytes)?;
+    let source = fs::File::open(&input)?;
+    let output = directory.path().join("result");
+    let passed = run(Options {
+        common: CommonOptions {
+            out: output.clone(),
+            toolchain: crate::PINNED_RUST.to_owned(),
+            timeout_ms: 1_000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        },
+        case: Some(PathBuf::from(format!("/dev/fd/{}", source.as_raw_fd()))),
+        assembly: Some(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("src/native_candidate/fixtures/scalar.s"),
+        ),
+        replay: None,
+        comparison: None,
+        feedback: false,
+        isolation: Isolation::Unavailable,
+        image: String::new(),
+        assembler: PathBuf::new(),
+        objdump: PathBuf::new(),
+        proofs_root: None,
+        max_steps: 4_096,
+        supplement: None,
+        metadata: None,
+        generation_ms: 0,
+        benchmark_warmups: 0,
+        benchmark_samples: 0,
+    })?;
+    let report: Value = serde_json::from_slice(&fs::read(output.join("report.json"))?)?;
+    assert!(!passed);
+    assert_eq!(report["reference"], "valid");
+    assert_eq!(report["outcome"], "isolation_unavailable");
+    assert_eq!(fs::read(output.join("case-original.json"))?, bytes);
+    let original: Value = serde_json::from_slice(bytes)?;
+    let checker: Value = serde_json::from_slice(&fs::read(output.join("checker.json"))?)?;
+    assert_eq!(checker["inputs"], original["inputs"]);
+    Ok(())
+}
+
 fn classify(output: &ProcessOutput, failure: &'static str) -> Result<()> {
     match output.status {
         ProcessStatus::Success => {
@@ -371,8 +423,8 @@ fn evaluate(session: &mut Session, options: &Options, report: &mut Value) -> Res
     fs::write(session.root.join("candidate.s"), &assembly)?;
     let case_bytes = read_limited(&case_path, 1024 * 1024)?;
     fs::write(session.root.join("case-original.json"), &case_bytes)?;
-    let case =
-        read_case(&case_path).map_err(|error| stop("reference_failure", format!("{error:#}")))?;
+    let case = decode_case(&case_path, &case_bytes)
+        .map_err(|error| stop("reference_failure", format!("{error:#}")))?;
     report["reference"] = json!("valid");
     report["profile"] = json!(case_profile(&case));
     report["output_stride"] = json!(case.output_stride());

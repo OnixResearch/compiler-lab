@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Decode native candidate cases from their retained input bytes.
+  Use one shared decoder for case parsing and validation.
+  Do not reopen the source case after capture.
+  Preserve schema refusal and source-path error context.
+
 - Refuse nonregular native-candidate inputs before the bounded read.
   Use nonblocking Unix opens so FIFO metadata needs no writer for refusal.
   Preserve regular-file aliases and byte limits.
