@@ -204,9 +204,13 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             !fs::symlink_metadata(manifest)?.file_type().is_symlink(),
             "A source manifest cannot be a symbolic link"
         );
-        let original = bounded_read(manifest)?;
-        fs::write(session.root.join("import-manifest.json"), original)?;
-        cases.extend(import_cases(manifest)?);
+        let manifest = manifest.canonicalize()?;
+        let manifest_root = manifest
+            .parent()
+            .context("Manifest has no parent directory")?;
+        let original = bounded_read(&manifest)?;
+        fs::write(session.root.join("import-manifest.json"), &original)?;
+        cases.extend(import_cases(manifest_root, &original)?);
     }
     // Imported valid cases must precede the deliberate invalid control.
     cases.sort_by_key(|case| case.invalid_control);
@@ -1293,18 +1297,9 @@ fn bounded_read(path: &Path) -> Result<String> {
     );
     fs::read_to_string(path).with_context(|| format!("Cannot read {}", path.display()))
 }
-fn import_cases(manifest_path: &Path) -> Result<Vec<Case>> {
-    ensure!(
-        !fs::symlink_metadata(manifest_path)?
-            .file_type()
-            .is_symlink(),
-        "A source manifest cannot be a symbolic link"
-    );
-    let manifest_path = manifest_path.canonicalize()?;
-    let root = manifest_path
-        .parent()
-        .context("Manifest has no parent directory")?;
-    let manifest: ImportManifest = serde_json::from_str(&bounded_read(&manifest_path)?)?;
+// Decode retained bytes relative to their resolved manifest directory.
+fn import_cases(root: &Path, contents: &str) -> Result<Vec<Case>> {
+    let manifest: ImportManifest = serde_json::from_str(contents)?;
     ensure!(
         manifest.schema == 1,
         "The source manifest must use schema 1"
@@ -2146,6 +2141,39 @@ mod tests {
         }
     }
     #[test]
+    fn imports_use_captured_manifest_bytes_after_replacement() {
+        let directory = tempfile::tempdir().unwrap();
+        let first_source = "fn main() { println!(\"first\"); }\n";
+        fs::write(directory.path().join("first.rs"), first_source).unwrap();
+        fs::write(
+            directory.path().join("second.rs"),
+            "fn main() { println!(\"second\"); }\n",
+        )
+        .unwrap();
+        let manifest = directory.path().join("cases.json");
+        fs::write(
+            &manifest,
+            r#"{"schema":1,"cases":[{"name":"captured","source":"first.rs","expected_stdout":"first\n","validity_contract":"A defined first program."}]}"#,
+        )
+        .unwrap();
+        let captured = bounded_read(&manifest).unwrap();
+        let retained: ImportManifest = serde_json::from_str(&captured).unwrap();
+        fs::write(
+            &manifest,
+            r#"{"schema":1,"cases":[{"name":"replacement","source":"second.rs","expected_stdout":"second\n","validity_contract":"A different defined program."}]}"#,
+        )
+        .unwrap();
+        let manifest_root = directory.path().canonicalize().unwrap();
+        let imported = import_cases(&manifest_root, &captured).unwrap();
+        assert_eq!(imported[0].source, first_source);
+        assert_eq!(imported[0].expected, retained.cases[0].expected_stdout);
+        assert_eq!(
+            Some(&imported[0].contract),
+            retained.cases[0].validity_contract.as_ref()
+        );
+    }
+
+    #[test]
     fn imports_require_validity_contracts() {
         let directory = tempfile::tempdir().unwrap();
         fs::write(directory.path().join("case.rs"), "fn main() {}\n").unwrap();
@@ -2155,7 +2183,9 @@ mod tests {
             r#"{"schema":1,"cases":[{"name":"unsafe","source":"case.rs","expected_stdout":""}]}"#,
         )
         .unwrap();
-        assert!(import_cases(&manifest).is_err());
+        let manifest_root = directory.path().canonicalize().unwrap();
+        let captured = bounded_read(&manifest).unwrap();
+        assert!(import_cases(&manifest_root, &captured).is_err());
     }
     #[test]
     fn export_requires_validity_reference_and_a_reproducible_failure_kind() {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Import memory cases from the exact captured manifest bytes and resolved source directory.
+  Prevent a later input replacement from changing admitted cases, contracts, or expected output.
+  Preserve the captured manifest in refusal reports.
+
 - Reject new target sysroot library entries outside the frozen codegen selection before native stages and final acceptance.
   Preserve same-byte aliases, process records, and resource outcomes.
 

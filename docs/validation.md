@@ -500,9 +500,16 @@ nix develop .#validation --command ./target/debug/compiler-lab validate memory \
 Miri defaults to `nightly-2026-10-19`.
 `--detector address` selects AddressSanitizer.
 `--miri-sysroot` uses a prepared sysroot without changes.
+
 A failed sysroot setup names the first error line and points at the recorded process output.
 An unpinned detector toolchain refuses with a dated example.
+
 `--case-manifest` imports sources with explicit validity contracts.
+The lane resolves the manifest path and captures its bytes once.
+It retains those bytes in `import-manifest.json` and uses them for case admission.
+A later input-file replacement cannot change the selected cases, validity contracts, or expected output.
+Source paths resolve relative to the captured manifest's resolved directory.
+An invalid captured manifest still retains its original bytes for the refusal report.
 
 The detector, O0 reference, and O2 candidate enable debug assertions and overflow checks.
 Optimization alone must not change `cfg(debug_assertions)` or overflow behavior.
