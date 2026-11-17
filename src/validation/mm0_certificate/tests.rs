@@ -247,7 +247,6 @@ fn the_control_fixtures_match_their_manifest() {
         "oracle-named-sorry.mm0",
         "different.mm0",
         "different.mmb",
-        "different.mm1",
     ] {
         assert!(
             controls::fixture(name).is_some(),
@@ -256,6 +255,30 @@ fn the_control_fixtures_match_their_manifest() {
     }
     assert!(controls::fixture("absent.mmb").is_none());
     assert_eq!(controls::REQUIRED.len(), 23);
+    let manifest: Value = serde_json::from_str(controls::MANIFEST).unwrap();
+    for (fixture, name, bytes) in [
+        (
+            "sorry",
+            "sorry.mm1",
+            &include_bytes!("controls/sorry.mm1")[..],
+        ),
+        (
+            "oracle",
+            "oracle.mm1",
+            &include_bytes!("controls/oracle.mm1")[..],
+        ),
+        (
+            "different",
+            "different.mm1",
+            &include_bytes!("controls/different.mm1")[..],
+        ),
+    ] {
+        assert_eq!(
+            manifest["fixtures"][fixture]["files"][name],
+            sha256_bytes(bytes).as_str(),
+            "The source {name} differs from its manifest"
+        );
+    }
 }
 
 #[test]
@@ -1107,6 +1130,26 @@ fn the_request_check_needs_a_frozen_endpoint_inventory() {
 fn a_request_rejects_unknown_fields() {
     let text = r#"{"schema": 1, "kind": "compiler-lab-mm0-certificate-request", "frozen": {}, "presented": {}, "extra": 1}"#;
     assert!(serde_json::from_str::<Request>(text).is_err());
+}
+
+#[test]
+fn the_assessment_names_the_pinned_identities() {
+    let assessment: Value = serde_json::from_str(include_str!("assessment.json")).unwrap();
+    let manifest: Value = serde_json::from_str(include_str!("controls/manifest.json")).unwrap();
+    let pins = checker::pins().unwrap();
+    assert_eq!(
+        assessment["identities"]["checker_sha256"],
+        pins.checker.binary_sha256["x86_64-linux"].as_str()
+    );
+    assert_eq!(
+        assessment["identities"]["producer_sha256"],
+        manifest["producer"]["binary_sha256"]
+    );
+    assert_eq!(assessment["profile"], pins.profile.as_str());
+    assert_eq!(
+        assessment["recommendation"]["decision"],
+        "continue-experimental-stop-expansion"
+    );
 }
 
 #[test]

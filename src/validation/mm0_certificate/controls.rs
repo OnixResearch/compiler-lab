@@ -3,19 +3,20 @@
 //! Each control names the stage that must refuse it. A refusal at another stage does not
 //! count, so an unrelated parse error cannot stand in for semantic-policy coverage.
 
+use super::super::Session;
 use super::checker::{self, CheckerStage, CheckerVerdict};
 use super::subject::{self, mutate};
-use super::{Admission, Frozen, Obligation, SubjectBytes, spec};
 use super::{
-    CheckerChoice, Evaluation, Material, Role, Shared, Stage, Verdict, admission, evaluate,
-    write_file,
+    Admission, CheckerChoice, Evaluation, Frozen, Material, Obligation, Role, Shared, Stage,
+    SubjectBytes, Verdict, admission, evaluate, spec, write_file,
 };
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::time::Duration;
 
-const MANIFEST: &str = include_str!("controls/manifest.json");
-const FIXTURES: [(&str, &[u8]); 8] = [
+pub(super) const MANIFEST: &str = include_str!("controls/manifest.json");
+/// The fixture files that admission checks. The `.mm1` sources stay provenance only.
+const FIXTURES: [(&str, &[u8]); 7] = [
     ("sorry.mm0", include_bytes!("controls/sorry.mm0")),
     ("sorry.mmb", include_bytes!("controls/sorry.mmb")),
     ("oracle.mm0", include_bytes!("controls/oracle.mm0")),
@@ -26,7 +27,6 @@ const FIXTURES: [(&str, &[u8]); 8] = [
     ),
     ("different.mm0", include_bytes!("controls/different.mm0")),
     ("different.mmb", include_bytes!("controls/different.mmb")),
-    ("different.mm1", include_bytes!("controls/different.mm1")),
 ];
 /// The address-space limit of the resource control, below the static checker arrays.
 const EXHAUSTED_ADDRESS_SPACE: u64 = 16 << 20;
@@ -222,8 +222,6 @@ fn variant(
     }
     Ok(material)
 }
-
-use super::super::Session;
 
 fn replace_statement(
     specification: &[u8],
