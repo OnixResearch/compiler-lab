@@ -347,6 +347,13 @@ Changed, missing, symbolic-link, FIFO, or directory command paths report `harnes
 The report retains decoded observations and the original command identity.
 Process failures, resource stops, and receipt errors retain their own outcomes.
 
+The decoder checks regular-file type on the opened handle before it reads JSON.
+Unix opens use `O_NONBLOCK` and `O_NOFOLLOW`.
+These flags refuse substituted FIFOs without a writer and prevent final symbolic-link traversal.
+After a successful inspection, missing observations report `unsupported` and malformed JSON reports `harness_error`.
+Process failures and resource stops retain their own outcomes.
+These checks do not establish atomic content or execution identity.
+
 
 
 Schema `3` replaces the fixture's `executable_blake3` field with `executable_sha256`.

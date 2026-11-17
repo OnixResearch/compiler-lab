@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Check debugger observation type on the opened file before JSON decode.
+  Use nonblocking Unix opens and refuse final symbolic links.
+  Preserve missing records and native process outcomes.
+
 - Check shared case input type and size on the opened file.
   Use nonblocking Unix opens to refuse substituted FIFOs without a writer.
   Bound reads by one MiB plus one byte and preserve regular-file aliases.

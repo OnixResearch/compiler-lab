@@ -257,24 +257,48 @@ fn debugger_path(requested: Option<&Path>) -> Result<PathBuf> {
 }
 
 fn read_observations(path: &Path) -> Result<Option<DecodedResult>> {
-    let metadata = match fs::symlink_metadata(path) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error).context("Cannot inspect the LLDB observations"),
-    };
-    ensure!(
-        metadata.is_file(),
-        "The LLDB observations must be a regular file: {}",
-        path.display()
-    );
-    let raw = match fs::read(path) {
-        Ok(raw) => raw,
+    #[cfg(not(unix))]
+    {
+        let metadata = match fs::symlink_metadata(path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error).context("Cannot inspect the LLDB observations"),
+        };
+        ensure!(
+            metadata.is_file(),
+            "The LLDB observations must be a regular file: {}",
+            path.display()
+        );
+    }
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = match options.open(path) {
+        Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error).context("Cannot read the LLDB observations"),
     };
-    serde_json::from_slice(&raw)
-        .context("The LLDB observation format is invalid")
-        .map(Some)
+    decode_observations(path, file).map(Some)
+}
+
+fn decode_observations(path: &Path, file: fs::File) -> Result<DecodedResult> {
+    ensure!(
+        file.metadata()
+            .context("Cannot inspect the LLDB observations")?
+            .is_file(),
+        "The LLDB observations must be a regular file: {}",
+        path.display()
+    );
+    serde_json::from_reader(std::io::BufReader::new(file)).with_context(|| {
+        format!(
+            "The LLDB observation format is invalid at {}",
+            path.display()
+        )
+    })
 }
 
 fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Result<Outcome> {
@@ -1264,6 +1288,33 @@ mod tests {
             assert_eq!(process.status, crate::process::ProcessStatus::Success);
             assert_eq!(report["outcome"], "harness_error", "{action}");
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn opened_observation_fifos_cannot_supply_state() -> Result<()> {
+        use std::ffi::CString;
+        use std::io::Write;
+        use std::os::unix::ffi::OsStrExt;
+        use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
+
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("observations");
+        let name = CString::new(path.as_os_str().as_bytes())?;
+        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+        let reader = fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&path)?;
+        assert!(reader.metadata()?.file_type().is_fifo());
+        let mut writer = fs::OpenOptions::new().write(true).open(&path)?;
+        writer.write_all(&serde_json::to_vec(&observations())?)?;
+        drop(writer);
+        assert!(
+            decode_observations(&path, reader).is_err(),
+            "An opened FIFO cannot supply debugger observations"
+        );
+        Ok(())
     }
 
     #[cfg(unix)]
