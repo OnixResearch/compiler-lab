@@ -2632,6 +2632,9 @@ The contract freezes these terms before the pilot reads a candidate:
 - The evidence policy, the decision rule, and the controls with their expected outcomes.
 
 A changed bundle schema, revision, target, interface, pair request, or original graph refuses the whole run as `unsupported`.
+A data layout that the pinned Clang does not report for the frozen triple also refuses the run.
+The original graphs must be `authored` subjects.
+An extracted, captured, or Nickel-authored graph needs a source-to-graph edge, which this profile does not check, so it refuses.
 The pilot never edits producer bytes. It retains every producer file under `retained/bundle/` and binds each file by SHA-256.
 The producer's own identities are not cryptographic, so they bind nothing alone.
 

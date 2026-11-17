@@ -127,6 +127,11 @@ impl Graph {
             .count()
     }
 
+    /// The subject kind, such as `authored` or `extracted`, from the subject line.
+    pub(super) fn subject_kind(&self) -> &str {
+        self.subject.split(' ').nth(1).unwrap_or("")
+    }
+
     /// Return the first node index where two graphs differ, if any.
     fn first_difference(&self, other: &Self) -> Option<String> {
         if self.subject != other.subject {

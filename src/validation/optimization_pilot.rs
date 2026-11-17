@@ -715,6 +715,16 @@ fn frozen_graph_reason(frozen: &FrozenGraph, bytes: &[u8]) -> Option<String> {
     })
 }
 
+/// Refuse a graph that came from a source program, because this profile checks no source-to-graph edge.
+fn source_boundary_reason(name: &str, graph: &Graph) -> Option<String> {
+    (graph.subject_kind() != "authored").then(|| {
+        format!(
+            "The frozen {name} graph names subject kind {}. Only authored graphs have no source-to-graph edge, and this profile checks none",
+            graph.subject_kind()
+        )
+    })
+}
+
 /// Refuse a producer pair request that differs from the frozen interface.
 fn request_reasons(contract: &Contract, request: &Value) -> Vec<String> {
     let interface = &contract.interface;
@@ -871,6 +881,7 @@ struct CandidateReport {
 struct SubjectReport {
     name: String,
     purpose: String,
+    subject_kind: String,
     graph: Artifact,
     module: Artifact,
     nodes: usize,
@@ -1362,6 +1373,7 @@ fn evaluate_subject(
     Ok(SubjectReport {
         name: subject.frozen.name.clone(),
         purpose: subject.frozen.purpose.clone(),
+        subject_kind: subject.graph.subject_kind().to_owned(),
         graph: Artifact {
             path: format!("retained/bundle/{}", subject.artifact.graph),
             sha256: graph_sha256,
@@ -2343,6 +2355,10 @@ pub fn run(options: Options) -> Result<bool> {
         }
         match Graph::parse(bytes) {
             Ok(graph) => {
+                if let Some(reason) = source_boundary_reason(&frozen.name, &graph) {
+                    admission.push(reason);
+                    continue;
+                }
                 let reference = inputs.iter().map(|input| graph.evaluate(*input)).collect();
                 subjects.push(Subject {
                     frozen: frozen.clone(),
@@ -2816,6 +2832,24 @@ mod tests {
             assert_eq!(
                 frozen_graph_reason(frozen, producer.file(&artifact.graph)),
                 None
+            );
+            let graph = Graph::parse(producer.file(&artifact.graph)).unwrap();
+            assert_eq!(source_boundary_reason(&frozen.name, &graph), None);
+        }
+    }
+
+    #[test]
+    fn a_graph_from_a_source_program_needs_a_source_edge() {
+        let producer = producer();
+        for kind in ["extracted", "captured", "authored-nickel"] {
+            let text = String::from_utf8(producer.file("artifacts/foldable.graph").to_vec())
+                .unwrap()
+                .replacen("subject authored ", &format!("subject {kind} "), 1);
+            let graph = Graph::parse(text.as_bytes()).unwrap();
+            let reason = source_boundary_reason("foldable", &graph).expect(kind);
+            assert!(
+                reason.contains(kind) && reason.contains("source-to-graph"),
+                "{reason}"
             );
         }
     }
