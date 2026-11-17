@@ -1,6 +1,7 @@
 //! The pinned parser-enabled `mm0-c` checker: closure authentication, bounded runs, and verdicts.
 
 use super::super::{Session, process_passed, tools};
+use super::{Check, Stage, Verdict};
 use crate::process::{ProcessOutput, ProcessStatus, TerminationState};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -149,22 +150,41 @@ pub(super) struct Tools {
     pub identity: Value,
 }
 
+fn authentication_failure(process: &ProcessOutput, detail: &str) -> Check {
+    let verdict = match process.status {
+        ProcessStatus::Timeout => Verdict::Timeout,
+        ProcessStatus::StorageLimit => Verdict::StorageLimit,
+        _ => Verdict::Unavailable,
+    };
+    let detail = if matches!(verdict, Verdict::Timeout | Verdict::StorageLimit) {
+        format!("{detail}: {}", process.status.label())
+    } else {
+        detail.to_owned()
+    };
+    Check::with(Stage::CheckerIdentity, verdict, detail)
+}
+
 /// Authenticate a supplied closure as the canonical pinned derivation.
 ///
-/// `Ok(Err(detail))` means that the closure is absent or does not authenticate.
+/// `Ok(Err(check))` preserves the identity refusal and its resource outcome.
 pub(super) fn authenticate(
     session: &mut Session,
     root: &Path,
     pins: &Pins,
-) -> Result<std::result::Result<Tools, String>> {
+) -> Result<std::result::Result<Tools, Check>> {
     let Ok(root) = root.canonicalize() else {
-        return Ok(Err(format!(
-            "The MM0 checker closure is absent at {}",
-            root.display()
+        return Ok(Err(Check::with(
+            Stage::CheckerIdentity,
+            Verdict::Unavailable,
+            format!("The MM0 checker closure is absent at {}", root.display()),
         )));
     };
     if !root.starts_with("/nix/store") {
-        return Ok(Err("The MM0 checker closure is not in the Nix store".into()));
+        return Ok(Err(Check::with(
+            Stage::CheckerIdentity,
+            Verdict::Unavailable,
+            "The MM0 checker closure is not in the Nix store",
+        )));
     }
     write_tooling(session, "tooling/nix/mm0-certificate.nix", EXPRESSION)?;
     write_tooling(
@@ -178,7 +198,13 @@ pub(super) fn authenticate(
             Ok(path) => {
                 programs.insert(name, path);
             }
-            Err(error) => return Ok(Err(format!("{error:#}"))),
+            Err(error) => {
+                return Ok(Err(Check::with(
+                    Stage::CheckerIdentity,
+                    Verdict::Unavailable,
+                    format!("{error:#}"),
+                )));
+            }
         }
     }
     let mut command = Command::new(&programs["nix-store"]);
@@ -188,23 +214,30 @@ pub(super) fn authenticate(
         .arg("source");
     let process = session.run("mm0-pinned-nixpkgs-path", &mut command)?;
     if !process_passed(&process) {
-        return Ok(Err("The pinned Nix source identity is unavailable".into()));
+        return Ok(Err(authentication_failure(
+            &process,
+            "The pinned Nix source identity is unavailable",
+        )));
     }
     let nixpkgs = PathBuf::from(process.stdout.trim());
     if !nixpkgs.is_dir() {
-        return Ok(Err(
-            "The pinned Nix source is absent. Admission does not download sources".into(),
-        ));
+        return Ok(Err(Check::with(
+            Stage::CheckerIdentity,
+            Verdict::Unavailable,
+            "The pinned Nix source is absent. Admission does not download sources",
+        )));
     }
     let nix = programs["nix"].clone();
     let mut command = Command::new(&nix);
     command
         .args(["store", "verify", "--no-trust"])
         .arg(&nixpkgs);
-    if !process_passed(&session.run("mm0-authenticated-nixpkgs", &mut command)?) {
-        return Ok(Err(
-            "The pinned Nix source did not pass content verification".into(),
-        ));
+    let process = session.run("mm0-authenticated-nixpkgs", &mut command)?;
+    if !process_passed(&process) {
+        return Ok(Err(authentication_failure(
+            &process,
+            "The pinned Nix source did not pass content verification",
+        )));
     }
     let mut command = Command::new(&programs["nix-instantiate"]);
     command
@@ -234,31 +267,42 @@ pub(super) fn authenticate(
         .arg(&nixpkgs);
     let process = session.run("mm0-canonical-closure", &mut command)?;
     if !process_passed(&process) {
-        return Ok(Err(
-            "The canonical pinned MM0 derivation is unavailable".into()
-        ));
+        return Ok(Err(authentication_failure(
+            &process,
+            "The canonical pinned MM0 derivation is unavailable",
+        )));
     }
     let canonical: String = serde_json::from_str(&process.stdout)?;
     if Path::new(&canonical) != root {
-        return Ok(Err(format!(
-            "The supplied closure {} differs from the canonical pinned derivation {canonical}",
-            root.display()
+        return Ok(Err(Check::with(
+            Stage::CheckerIdentity,
+            Verdict::Unavailable,
+            format!(
+                "The supplied closure {} differs from the canonical pinned derivation {canonical}",
+                root.display()
+            ),
         )));
     }
     let retained: Value = serde_json::from_slice(
         &fs::read(root.join("share/compiler-lab/pins.json")).context("Read the closure pins")?,
     )?;
     if retained != serde_json::from_str::<Value>(PINS)? {
-        return Ok(Err("The closure pins differ from this lane's pins".into()));
+        return Ok(Err(Check::with(
+            Stage::CheckerIdentity,
+            Verdict::Unavailable,
+            "The closure pins differ from this lane's pins",
+        )));
     }
     let mut command = Command::new(&nix);
     command
         .args(["store", "verify", "--recursive", "--no-trust"])
         .arg(&root);
-    if !process_passed(&session.run("mm0-authenticated-closure", &mut command)?) {
-        return Ok(Err(
-            "The pinned MM0 closure did not pass content verification".into(),
-        ));
+    let process = session.run("mm0-authenticated-closure", &mut command)?;
+    if !process_passed(&process) {
+        return Ok(Err(authentication_failure(
+            &process,
+            "The pinned MM0 closure did not pass content verification",
+        )));
     }
     let mut command = Command::new(&nix);
     command
@@ -266,7 +310,10 @@ pub(super) fn authenticate(
         .arg(&root);
     let process = session.run("mm0-closure-identity", &mut command)?;
     if !process_passed(&process) {
-        return Ok(Err("The pinned MM0 closure identity is unavailable".into()));
+        return Ok(Err(authentication_failure(
+            &process,
+            "The pinned MM0 closure identity is unavailable",
+        )));
     }
     let closure: Value = serde_json::from_str(&process.stdout)?;
     session.write("closure-identity.json", &closure)?;
@@ -300,8 +347,10 @@ pub(super) fn authenticate(
         let path = root.join("share/mm0/examples").join(name);
         let bytes = fs::read(&path).with_context(|| format!("Read {}", path.display()))?;
         if sha256_bytes(&bytes) != *digest {
-            return Ok(Err(format!(
-                "The base theory {name} differs from its pinned digest"
+            return Ok(Err(Check::with(
+                Stage::CheckerIdentity,
+                Verdict::Unavailable,
+                format!("The base theory {name} differs from its pinned digest"),
             )));
         }
         base.insert(

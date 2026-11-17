@@ -1069,6 +1069,43 @@ fn only_complete_fresh_success_with_controls_is_accepted() {
 }
 
 #[test]
+fn identity_resource_limits_do_not_become_unavailable() {
+    for (verdict, class) in [
+        (Verdict::Timeout, Admission::Timeout),
+        (Verdict::StorageLimit, Admission::StorageLimit),
+    ] {
+        let stopped = all_passed_except(&[
+            (Stage::CheckerIdentity, verdict),
+            (Stage::AssumptionPolicy, Verdict::Unavailable),
+            (Stage::Definitions, Verdict::Unavailable),
+            (Stage::Obligations, Verdict::Unavailable),
+            (Stage::TheoryAuthentication, Verdict::Unavailable),
+            (Stage::LogicalCheck, Verdict::Unavailable),
+        ]);
+        assert_eq!(
+            admission(&stopped, false, false),
+            (class, Some(Stage::CheckerIdentity))
+        );
+        for (verdict, class) in [
+            (Verdict::Refused, Admission::Refused),
+            (Verdict::Unsupported, Admission::Unsupported),
+        ] {
+            let mut invalid = stopped.clone();
+            invalid
+                .checks
+                .iter_mut()
+                .find(|check| check.stage == Stage::Request)
+                .unwrap()
+                .verdict = verdict;
+            assert_eq!(
+                admission(&invalid, false, false),
+                (class, Some(Stage::Request))
+            );
+        }
+    }
+}
+
+#[test]
 fn the_frozen_checker_settings_must_equal_the_qualified_profile() {
     let pins = checker::pins().unwrap();
     let material = material();

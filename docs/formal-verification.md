@@ -1092,6 +1092,11 @@ The checker runs as a bounded subprocess. Standard input holds the specification
 The pinned limits are 1 GiB of address space, 20 s of CPU time, 16 MiB of file size, and no core file.
 `--timeout-ms` bounds the wall time of each run and Nix command.
 
+A Nix identity command that reaches a wall-time or storage limit keeps `timeout` or `storage-limit` at `checker-identity`.
+Dependent checks without authenticated tools do not replace that cause with `unavailable`.
+Independent refusals and unsupported cases retain precedence.
+Reports preserve the native process record and command archive.
+
 | Checker result | Classification |
 | --- | --- |
 | Exit `0` with no output | `accepted` |

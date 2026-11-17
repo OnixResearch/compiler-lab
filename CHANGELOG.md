@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preserve native timeout and storage outcomes during MM0 checker identity authentication.
+  Keep resource verdicts ahead of dependent unavailable checks.
+  Preserve independent refusal and unsupported outcomes, process records, and command archives.
+
 - Reject Alive2 text verdicts without a normal process exit.
   Preserve counterexample classification after normal zero and nonzero exits.
   Keep signal records and native timeout or storage outcomes intact.

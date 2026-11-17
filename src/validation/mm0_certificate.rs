@@ -333,10 +333,10 @@ pub(crate) fn admission(
     for (verdict, class) in [
         (Verdict::Refused, Admission::Refused),
         (Verdict::Unsupported, Admission::Unsupported),
-        (Verdict::Unavailable, Admission::Unavailable),
         (Verdict::Timeout, Admission::Timeout),
-        (Verdict::ResourceExhausted, Admission::ResourceExhausted),
         (Verdict::StorageLimit, Admission::StorageLimit),
+        (Verdict::Unavailable, Admission::Unavailable),
+        (Verdict::ResourceExhausted, Admission::ResourceExhausted),
         (Verdict::ToolFailure, Admission::ToolFailure),
     ] {
         if let Some(stage) = evaluation.first(verdict) {
@@ -376,13 +376,12 @@ pub(crate) fn admission(
 /// The tools and pins that every evaluation shares.
 pub(crate) struct Shared<'a> {
     pins: &'a checker::Pins,
-    tools: Option<&'a Tools>,
-    tools_detail: String,
+    tools: std::result::Result<&'a Tools, &'a Check>,
 }
 
 impl Shared<'_> {
     fn base(&self) -> Option<&BTreeMap<String, String>> {
-        self.tools.map(|tools| &tools.base)
+        self.tools.ok().map(|tools| &tools.base)
     }
 }
 
@@ -606,12 +605,9 @@ fn checker_profile_check(frozen: &CheckerRequest, pins: &checker::Pins) -> Check
 }
 
 fn checker_identity_check(context: &Shared<'_>, choice: CheckerChoice) -> Check {
-    let Some(tools) = context.tools else {
-        return Check::with(
-            Stage::CheckerIdentity,
-            Verdict::Unavailable,
-            context.tools_detail.clone(),
-        );
+    let tools = match context.tools {
+        Ok(tools) => tools,
+        Err(check) => return check.clone(),
     };
     let executable = match choice {
         CheckerChoice::Qualified => &tools.checker,
@@ -1491,7 +1487,7 @@ pub(crate) fn evaluate(
     checks.push(specification);
     checks.push(subjects);
     let run = match (
-        context.tools,
+        context.tools.ok(),
         identity_passed || choice == CheckerChoice::Negative,
     ) {
         (Some(tools), true) => {
@@ -1826,7 +1822,7 @@ fn report_value(
         "checks": evaluation.checks,
         "logical_checking": {
             "scope": "The pinned checker derives every theorem of the flattened specification from its axioms and definitions.",
-            "checker": context.tools.map(|tools| json!({"executable": tools.checker, "time": tools.time})),
+            "checker": context.tools.ok().map(|tools| json!({"executable": tools.checker, "time": tools.time})),
             "run": evaluation.run,
         },
         "exact_subject_admission": {
@@ -1844,7 +1840,7 @@ fn report_value(
         "authority": AUTHORITY,
         "controls": controls,
         "replay": replay,
-        "tools": context.tools.map(|tools| &tools.identity),
+        "tools": context.tools.ok().map(|tools| &tools.identity),
         "pins": serde_json::from_str::<Value>(checker::PINS).unwrap_or_default(),
         "producer_invoked": false,
     })
@@ -1876,16 +1872,15 @@ pub fn run(options: Options) -> Result<bool> {
     let (material, binding) = retain(&session, &loaded)?;
     let authenticated = match &options.tools_root {
         Some(root) => checker::authenticate(&mut session, root, &pins)?,
-        None => Err("The pinned MM0 checker closure is absent. Use --tools-root".to_owned()),
-    };
-    let (tools, tools_detail) = match authenticated {
-        Ok(tools) => (Some(tools), String::new()),
-        Err(detail) => (None, detail),
+        None => Err(Check::with(
+            Stage::CheckerIdentity,
+            Verdict::Unavailable,
+            "The pinned MM0 checker closure is absent. Use --tools-root",
+        )),
     };
     let context = Shared {
         pins: &pins,
-        tools: tools.as_ref(),
-        tools_detail,
+        tools: authenticated.as_ref(),
     };
     let evaluation = evaluate(
         &mut session,
@@ -1913,7 +1908,7 @@ pub fn run(options: Options) -> Result<bool> {
             "fresh_checker_verdict": fresh_verdict, "producer_invoked": false})
     });
     // Detect replacement of the checker or the retained inputs before a verdict escapes.
-    if let (Some(tools), Some(root)) = (&tools, &options.tools_root) {
+    if let (Ok(tools), Some(root)) = (&authenticated, &options.tools_root) {
         let current = checker::sha256_file(&tools.checker.path)?;
         ensure!(
             current == tools.checker.sha256 && root.canonicalize()? == tools.root,

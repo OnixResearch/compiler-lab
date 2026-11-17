@@ -325,12 +325,12 @@ pub(super) fn run(
         passed_all &= passed;
         results.push(value);
     };
-    let Some(tools) = context.tools else {
+    let Ok(tools) = context.tools else {
         for name in REQUIRED {
             push(
                 &mut results,
                 false,
-                missing(name, "", "the pinned checker closure is unavailable"),
+                missing(name, "", "the pinned checker closure did not authenticate"),
             );
         }
         return Ok(json!({"schema": 1, "required": REQUIRED, "passed": false, "results": results}));
