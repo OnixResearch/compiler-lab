@@ -1,6 +1,6 @@
 //! LLVM translation checks for exact compiler outputs.
 
-mod alive;
+pub(super) mod alive;
 
 use super::{CommonOptions, Outcome, Session, Toolchain, hash_file, process_passed, tools};
 use crate::case::{Case, generate};
@@ -56,7 +56,7 @@ pub struct Options {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum Verdict {
+pub(crate) enum Verdict {
     Correct,
     Incorrect,
     CounterexampleUnreproduced,

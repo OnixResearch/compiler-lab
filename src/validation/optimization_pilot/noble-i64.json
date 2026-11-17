@@ -1,0 +1,395 @@
+{
+  "schema": 1,
+  "kind": "compiler-lab-optimization-pilot-contract",
+  "profile": "optimization-pilot-v1",
+  "name": "noble-i64-graph-llvm-pilot",
+  "producer": {
+    "bundle_schema": "noble-llvm-lowering-bundle/v1",
+    "lowering_profile": "ngraph-llvm-i64/0",
+    "certificate_schema": "ngraph-certificate-pair/v1",
+    "revisions": {
+      "ir": "ngraph-ir/0",
+      "semantic": "ngraph-sem/0",
+      "facts": "ngraph-facts/0",
+      "lowering": "ngraph-llvm-i64/0",
+      "llvm_parser": "ngraph-llvm-i64/0",
+      "llvm_validator": "ngraph-llvm-i64/0",
+      "rewrite_certificate": "ngraph-cert/0"
+    }
+  },
+  "graphs": [
+    {
+      "name": "foldable",
+      "sha256": "2bb9b6a5de5d6561329d968870e9e6db8d1e851330e15798addb2eb08834e67f",
+      "purpose": "A constant fold and a chain of shared constants that LLVM can already fold"
+    },
+    {
+      "name": "wrapping",
+      "sha256": "2ebbf58faaf8ff5441d679ec46eb89b0bed4c37fdc73a2932424dd1e6bd27dee",
+      "purpose": "Boundary overflow at the minimum and maximum i64 constants"
+    },
+    {
+      "name": "negative",
+      "sha256": "a73f5ac53a8cea2f1022d81cdc8246fbec00911cbd3a5e8f51cacb94aeadf0ed",
+      "purpose": "Negative constants and subtraction of a negative constant"
+    },
+    {
+      "name": "subtractive",
+      "sha256": "52aa5b2b3c76c268200aa23cfe79a35839fd4ce9b21dbcf93cf4c7a5b3454e59",
+      "purpose": "Subtraction order in both operand orders"
+    },
+    {
+      "name": "shared",
+      "sha256": "135281fb192d657eac664397fc003679f3956d9b341e90cb037f60c534fb1453",
+      "purpose": "One shared product and one shared constant with two consumers each"
+    }
+  ],
+  "interface": {
+    "function": "noble_i64",
+    "definition": "define i64 @noble_i64(i64 noundef %a0, i64 noundef %a1) {",
+    "parameters": ["i64 noundef %a0", "i64 noundef %a1"],
+    "arguments": ["i64", "i64"],
+    "result": "i64",
+    "calling_convention": "ccc",
+    "attributes": [],
+    "input_domain": "all-u64-pairs",
+    "poison_policy": "exclude",
+    "observation": "The returned i64 bits for each concrete u64 input pair."
+  },
+  "target": {
+    "triple": "x86_64-unknown-linux-gnu",
+    "data_layout": "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128",
+    "cpu": "x86-64"
+  },
+  "backend": {
+    "llvm_version": "21.1.8",
+    "opt_passes": "default<O2>",
+    "artifact_llc": ["-O2"],
+    "observation_llc": ["-O0"],
+    "harness_clang": ["-O2"],
+    "smt_timeout_ms": 10000
+  },
+  "workload": {
+    "boundary_words": [
+      "0x0000000000000000",
+      "0x0000000000000001",
+      "0x8000000000000000",
+      "0xFFFFFFFFFFFFFFFF"
+    ],
+    "interior_pairs": [
+      ["0x0000000000000002", "0x0000000000000000"],
+      ["0x0000000000000003", "0x0000000000000005"],
+      ["0x0123456789ABCDEF", "0xFEDCBA9876543210"],
+      ["0x7FFFFFFFFFFFFFFF", "0x8000000000000001"],
+      ["0x0000000000003039", "0x0000000000010932"],
+      ["0x00000000DEADBEEF", "0x00000000CAFEBABE"],
+      ["0xFFFFFFFFFFFFFFFE", "0x0000000000000002"],
+      ["0x0000000100000000", "0x0000000080000000"]
+    ]
+  },
+  "measurement": {
+    "warmups": 3,
+    "samples": 15,
+    "repetitions": 4096
+  },
+  "policy": {
+    "name": "universal-graph-and-llvm-v1",
+    "requirements": {
+      "graph-rewrite": "semantic-validation",
+      "graph-to-llvm-lowering": "semantic-validation",
+      "llvm-pair": "semantic-validation",
+      "llvm-optimisation": "semantic-validation",
+      "native-artifact": "concrete-agreement"
+    }
+  },
+  "decision": {
+    "continue": "Continue when an eligible nonidentity candidate has machine code that differs from its baseline, and every candidate kernel sample is faster than every baseline kernel sample.",
+    "stop": "Stop otherwise. Identical machine code, overlapping samples, and slower samples are no improvement."
+  },
+  "controls": [
+    {
+      "name": "changed-arithmetic",
+      "kind": "module",
+      "subject": "foldable",
+      "replace": ["  %v6 = add i64 %v5, %a1\n", "  %v6 = sub i64 %v5, %a1\n"],
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "llvm-pair": "refuted",
+          "llvm-pair.concrete": "refuted",
+          "graph-to-llvm-lowering": "refuted"
+        },
+        "witness": "reproduced"
+      }
+    },
+    {
+      "name": "changed-output",
+      "kind": "module",
+      "subject": "foldable",
+      "replace": ["  ret i64 %v8\n", "  ret i64 %v7\n"],
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "llvm-pair": "refuted",
+          "llvm-pair.concrete": "refuted",
+          "graph-to-llvm-lowering": "refuted"
+        },
+        "witness": "reproduced"
+      }
+    },
+    {
+      "name": "boundary-agreement",
+      "kind": "module",
+      "subject": "foldable",
+      "replace": [
+        "  ret i64 %v8\n",
+        "  %c1 = sub i64 %a0, 1\n  %c2 = sub i64 %a0, -9223372036854775808\n  %c3 = add i64 %a0, 1\n  %c4 = mul i64 %a0, %c1\n  %c5 = mul i64 %c4, %c2\n  %c6 = mul i64 %c5, %c3\n  %c7 = add i64 %v8, %c6\n  ret i64 %c7\n"
+      ],
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "llvm-pair": "refuted",
+          "llvm-pair.semantic": "refuted",
+          "llvm-pair.concrete": "concrete-agreement"
+        },
+        "witness": "reproduced"
+      }
+    },
+    {
+      "name": "withheld-llvm-relation",
+      "kind": "withheld",
+      "subject": "foldable",
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "graph-rewrite": "semantic-validation",
+          "graph-to-llvm-lowering": "semantic-validation",
+          "llvm-pair": "concrete-agreement",
+          "llvm-pair.semantic": "not-run",
+          "native-artifact": "concrete-agreement"
+        }
+      }
+    },
+    {
+      "name": "missing-graph-correspondence",
+      "kind": "producer-control",
+      "subject": "foldable",
+      "class": "artifact-substituted",
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "graph-rewrite": "semantic-validation",
+          "graph-to-llvm-lowering": "concrete-agreement",
+          "graph-to-llvm-lowering.semantic": "unknown",
+          "llvm-pair": "semantic-validation",
+          "native-artifact": "concrete-agreement"
+        }
+      }
+    },
+    {
+      "name": "reversed-subtraction",
+      "kind": "producer-control",
+      "subject": "subtractive",
+      "class": "operand-swapped",
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "llvm-pair": "refuted",
+          "llvm-pair.concrete": "refuted",
+          "graph-to-llvm-lowering": "refuted",
+          "graph-to-llvm-lowering.semantic": "unknown"
+        },
+        "witness": "reproduced"
+      }
+    },
+    {
+      "name": "overflow-flag-nsw",
+      "kind": "producer-control",
+      "subject": "wrapping",
+      "class": "flag-nsw",
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "llvm-pair": "refuted",
+          "llvm-pair.semantic": "refuted",
+          "llvm-pair.concrete": "unsupported",
+          "graph-to-llvm-lowering": "concrete-agreement",
+          "graph-to-llvm-lowering.semantic": "unknown"
+        },
+        "witness": "not-reproduced"
+      }
+    },
+    {
+      "name": "overflow-flag-nuw",
+      "kind": "producer-control",
+      "subject": "wrapping",
+      "class": "flag-nuw",
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "llvm-pair": "refuted",
+          "llvm-pair.semantic": "refuted",
+          "llvm-pair.concrete": "unsupported",
+          "graph-to-llvm-lowering": "concrete-agreement",
+          "graph-to-llvm-lowering.semantic": "unknown"
+        },
+        "witness": "not-reproduced"
+      }
+    },
+    {
+      "name": "changed-triple",
+      "kind": "producer-control",
+      "subject": "wrapping",
+      "class": "triple-changed",
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "llvm-pair": "unsupported",
+          "llvm-pair.concrete": "unsupported",
+          "native-artifact": "not-run"
+        }
+      }
+    },
+    {
+      "name": "changed-data-layout",
+      "kind": "producer-control",
+      "subject": "wrapping",
+      "class": "datalayout-changed",
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "llvm-pair": "unsupported",
+          "llvm-pair.concrete": "unsupported",
+          "native-artifact": "not-run"
+        }
+      }
+    },
+    {
+      "name": "changed-abi",
+      "kind": "producer-control",
+      "subject": "wrapping",
+      "class": "attribute-dropped",
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "llvm-pair.semantic": "unsupported",
+          "native-artifact": "not-run"
+        }
+      }
+    },
+    {
+      "name": "changed-graph-arithmetic",
+      "kind": "graph",
+      "subject": "foldable",
+      "replace": ["%6 = i64.add %5 %1\n", "%6 = i64.sub %5 %1\n"],
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "graph-rewrite": "refuted",
+          "graph-rewrite.semantic": "unknown",
+          "graph-to-llvm-lowering": "refuted",
+          "llvm-pair": "semantic-validation"
+        }
+      }
+    },
+    {
+      "name": "changed-graph-output",
+      "kind": "graph",
+      "subject": "foldable",
+      "replace": ["out %8\n", "out %7\n"],
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "graph-rewrite": "refuted",
+          "graph-rewrite.semantic": "unknown",
+          "graph-to-llvm-lowering": "refuted",
+          "llvm-pair": "semantic-validation"
+        }
+      }
+    },
+    {
+      "name": "malformed-certificate",
+      "kind": "certificate",
+      "subject": "foldable",
+      "replace": ["\"steps\": [", "\"steps\": [[["],
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "graph-rewrite": "concrete-agreement",
+          "graph-rewrite.semantic": "unknown",
+          "llvm-pair": "semantic-validation"
+        }
+      }
+    },
+    {
+      "name": "substituted-certificate-claim",
+      "kind": "certificate",
+      "subject": "foldable",
+      "replace": ["\"claimed\": \"0x0000000000000008\"", "\"claimed\": \"0x0000000000000009\""],
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "graph-rewrite": "concrete-agreement",
+          "graph-rewrite.semantic": "unknown"
+        }
+      }
+    },
+    {
+      "name": "substituted-certificate-endpoint",
+      "kind": "certificate",
+      "subject": "foldable",
+      "replace": [
+        "\"left\": \"f4f71828f4dd4f69000000000000000000000000000000000000000000000000\"",
+        "\"left\": \"0e3aa91e0be07cae000000000000000000000000000000000000000000000000\""
+      ],
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "graph-rewrite": "concrete-agreement",
+          "graph-rewrite.semantic": "unknown"
+        }
+      }
+    },
+    {
+      "name": "stale-certificate-revision",
+      "kind": "certificate",
+      "subject": "foldable",
+      "replace": ["\"revision\": \"ngraph-cert/0\"", "\"revision\": \"ngraph-cert/2\""],
+      "expect": {
+        "eligible": false,
+        "statuses": {
+          "graph-rewrite.semantic": "unsupported"
+        }
+      }
+    },
+    {
+      "name": "stale-model-revision",
+      "kind": "bundle",
+      "subject": "foldable",
+      "pointer": "/revisions/semantic",
+      "value": "ngraph-sem/1",
+      "expect": {
+        "admission": "semantic revision ngraph-sem/1"
+      }
+    },
+    {
+      "name": "changed-bundle-target",
+      "kind": "bundle",
+      "subject": "foldable",
+      "pointer": "/target/triple",
+      "value": "aarch64-unknown-linux-gnu",
+      "expect": {
+        "admission": "target triple aarch64-unknown-linux-gnu"
+      }
+    },
+    {
+      "name": "stale-graph-identity",
+      "kind": "frozen-graph",
+      "subject": "foldable",
+      "replace": ["%2 = const i64 3\n", "%2 = const i64 4\n"],
+      "expect": {
+        "admission": "graph text has SHA-256"
+      }
+    }
+  ]
+}
