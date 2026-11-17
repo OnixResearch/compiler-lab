@@ -691,6 +691,7 @@ These profile names are not rustc optimization levels.
 Each execution keeps an evidence key.
 The key holds the source digest, the standard library tree digest, the host digest and provenance, the target and CPU, and the configuration.
 Relax's disk cache stays off, so each run starts with cold private compiler state.
+Reports name these boundaries: each case is one source file, no case links a native shim, and the disk cache is off.
 
 Case outcomes are `pass`, `wrong_result`, `rejected`, `compiler_failure`, `execution_failure`, `malformed_output`, `timeout`, `storage_limit`, `unavailable`, `unsupported`, `unverified`, `stale`, and `reference_failure`.
 Every run executes these controls:
