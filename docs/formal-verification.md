@@ -1108,6 +1108,11 @@ Dependent checks without authenticated tools do not replace that cause with `una
 Independent refusals and unsupported cases retain precedence.
 Reports preserve the native process record and command archive.
 
+Checker verdicts need complete UTF-8 stdout and stderr captures.
+Each pipe has a one-MiB bound. A complete capture at the bound remains eligible.
+Truncated output and unknown or invalid UTF-8 report `tool-failure` before proof or invalid-control classification.
+Timeout, storage, and signal outcomes retain precedence.
+
 | Checker result | Classification |
 | --- | --- |
 | Exit `0` with no output | `accepted` |

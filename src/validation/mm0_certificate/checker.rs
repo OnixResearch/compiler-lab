@@ -2,7 +2,7 @@
 
 use super::super::{Session, process_passed, tools};
 use super::{Check, Stage, Verdict};
-use crate::process::{ProcessOutput, ProcessStatus, TerminationState};
+use crate::process::{OUTPUT_LIMIT, ProcessOutput, ProcessStatus, TerminationState};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -698,6 +698,15 @@ pub(super) fn classify(
     if time.exit != Some(code) {
         return CheckerVerdict::ToolFailure {
             detail: "The time record and the process exit status differ".into(),
+        };
+    }
+    if process.stdout_utf8 != Some(true)
+        || process.stderr_utf8 != Some(true)
+        || process.stdout.len() > OUTPUT_LIMIT
+        || process.stderr.len() > OUTPUT_LIMIT
+    {
+        return CheckerVerdict::ToolFailure {
+            detail: "The checker output is incomplete or lacks UTF-8 evidence".into(),
         };
     }
     let stderr = process.stderr.as_str();

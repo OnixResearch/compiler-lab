@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reject incomplete MM0 stdout or stderr before proof and invalid-control classification.
+  Reject unknown or invalid UTF-8 evidence before text classification.
+  Preserve complete one-MiB captures, native resource outcomes, and process records.
+
 - Check MM0 input type and size on the opened file.
   Use nonblocking Unix opens to refuse FIFOs without a writer.
   Preserve regular-file symbolic-link aliases and byte limits.

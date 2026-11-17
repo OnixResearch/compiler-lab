@@ -915,6 +915,87 @@ fn checker_runs_classify_by_exit_signal_and_pinned_message() {
     ));
 }
 
+#[cfg(unix)]
+#[test]
+fn checker_messages_need_complete_utf8_captures() -> Result<()> {
+    let shell = crate::validation::find_tool("sh").context("The control shell is absent")?;
+    let limit = crate::process::OUTPUT_LIMIT;
+    for (tail, rejection) in [
+        (String::new(), true),
+        ("printf '\\357\\277\\275'".into(), true),
+        (format!("printf %{limit}s x"), true),
+        (
+            format!("printf %{}s x >&2", limit - b"Not a MM0B file\n".len()),
+            true,
+        ),
+        (format!("printf %{}s x", limit + 1), false),
+        (format!("printf %{}s x >&2", limit + 1), false),
+        ("printf '\\377'".into(), false),
+        ("printf '\\377' >&2".into(), false),
+    ] {
+        let mut command = std::process::Command::new(&shell);
+        command
+            .arg("-c")
+            .arg(format!("printf 'Not a MM0B file\\n' >&2; {tail}\nexit 255"));
+        let observed =
+            crate::process::run_command(&mut command, std::time::Duration::from_secs(30))?;
+        let decoded: ProcessOutput = serde_json::from_slice(&serde_json::to_vec(&observed)?)?;
+        let verdict = checker::classify(&decoded, Some(&time(Some(255), None)), false);
+        if rejection {
+            assert!(
+                matches!(
+                    verdict,
+                    CheckerVerdict::Rejected {
+                        stage: CheckerStage::MmbHeader,
+                        ..
+                    }
+                ),
+                "{tail}: {verdict:?}"
+            );
+        } else {
+            assert!(
+                matches!(verdict, CheckerVerdict::ToolFailure { .. }),
+                "{tail}: {verdict:?}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn unknown_checker_encoding_cannot_qualify_a_result() {
+    for code in [0, 255] {
+        let original = process(
+            if code == 0 {
+                ProcessStatus::Success
+            } else {
+                ProcessStatus::Failure
+            },
+            Some(code),
+            if code == 0 { "" } else { "Not a MM0B file\n" },
+        );
+        for stdout in [false, true] {
+            let mut observed = original.clone();
+            if stdout {
+                observed.stdout_utf8 = None;
+            } else {
+                observed.stderr_utf8 = None;
+            }
+            assert!(matches!(
+                checker::classify(&observed, Some(&time(Some(code), None)), false),
+                CheckerVerdict::ToolFailure { .. }
+            ));
+            for (status, expected) in [
+                (ProcessStatus::Timeout, CheckerVerdict::Timeout),
+                (ProcessStatus::StorageLimit, CheckerVerdict::StorageLimit),
+            ] {
+                observed.status = status;
+                assert_eq!(checker::classify(&observed, None, false), expected);
+            }
+        }
+    }
+}
+
 fn checker_message(stderr: &str) -> String {
     stderr
         .lines()
