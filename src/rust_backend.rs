@@ -1,6 +1,8 @@
 use crate::case::Case;
 use crate::codegen::{CodegenConfig, CodegenSelection};
-use crate::process::{ProcessOutput, ProcessStatus, run_command, run_command_with_budget};
+use crate::process::{
+    OUTPUT_LIMIT, ProcessOutput, ProcessStatus, run_command, run_command_with_budget,
+};
 use crate::storage::StorageBudget;
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
@@ -1040,6 +1042,13 @@ fn daemon_build_evidence(build: &ProcessOutput, backend: RustBackend) -> bool {
         RustBackend::Rustd => "`dev` profile [rustd] target(s) in ",
         RustBackend::Rustc | RustBackend::CgClif | RustBackend::CgGcc => return false,
     };
+    if build.stdout_utf8 != Some(true)
+        || build.stderr_utf8 != Some(true)
+        || build.stdout.len() > OUTPUT_LIMIT
+        || build.stderr.len() > OUTPUT_LIMIT
+    {
+        return false;
+    }
     let lines = || build.stdout.lines().chain(build.stderr.lines());
     if lines().any(|line| line.contains("building with cargo") || line.contains("rustc links `")) {
         return false;
@@ -1196,6 +1205,68 @@ mod tests {
         assert!(!daemon_build_evidence(&output, RustBackend::Rustd));
         let output = build("    Finished `dev` profile [rustd] target(s) in 0.24s\n");
         assert!(daemon_build_evidence(&output, RustBackend::Rustd));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn daemon_selection_needs_complete_utf8_build_output() -> Result<()> {
+        let shell = crate::validation::find_tool("sh")?;
+        let limit = crate::process::OUTPUT_LIMIT;
+        for backend in [RustBackend::RaJit, RustBackend::Rustd] {
+            let marker = format!(
+                "Finished `dev` profile [{}] target(s) in 0.01s\n",
+                backend.name()
+            );
+            for stdout in [false, true] {
+                for (tail, verified) in [
+                    (String::new(), true),
+                    (format!("printf %{}s x", limit - marker.len()), true),
+                    (
+                        format!(
+                            "printf %{}s x; printf '\\nbuilding with cargo\\n'",
+                            limit + 1
+                        ),
+                        false,
+                    ),
+                    ("printf '\\377'".into(), false),
+                    ("printf '\\357\\277\\275'".into(), true),
+                ] {
+                    let redirect = if stdout { "" } else { " >&2" };
+                    let script = format!("{{ printf '{marker}'; {tail}\n}}{redirect}");
+                    let mut command = Command::new(&shell);
+                    command.args(["-c", &script]);
+                    let observed = run_command(&mut command, Duration::from_secs(30))?;
+                    let decoded: ProcessOutput =
+                        serde_json::from_slice(&serde_json::to_vec(&observed)?)?;
+                    assert_eq!(decoded.status, ProcessStatus::Success);
+                    assert_eq!(
+                        daemon_build_evidence(&decoded, backend),
+                        verified,
+                        "{backend:?}, stdout={stdout}, {tail}"
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn unknown_build_encoding_cannot_prove_daemon_selection() {
+        for backend in [RustBackend::RaJit, RustBackend::Rustd] {
+            let original = build(&format!(
+                "Finished `dev` profile [{}] target(s) in 0.01s\n",
+                backend.name()
+            ));
+            for stdout in [false, true] {
+                let mut observed = original.clone();
+                if stdout {
+                    observed.stdout_utf8 = None;
+                } else {
+                    observed.stderr_utf8 = None;
+                }
+                assert!(!daemon_build_evidence(&observed, backend));
+            }
+        }
     }
 
     #[test]

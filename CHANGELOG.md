@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Refuse incomplete or invalid UTF-8 build evidence for daemon compiler selection.
+  Hidden Cargo fallback text cannot establish a verified daemon result.
+  Preserve complete one-MiB captures, execution values, and native resource outcomes.
+
 - Reject incomplete MM0 stdout or stderr before proof and invalid-control classification.
   Reject unknown or invalid UTF-8 evidence before text classification.
   Preserve complete one-MiB captures, native resource outcomes, and process records.

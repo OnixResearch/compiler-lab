@@ -130,6 +130,12 @@ Inspect process status, exit code, stdout, stderr, elapsed time, and compiler re
 An ordinary Cargo success does not establish daemon execution.
 A matching reference must also satisfy its integer-model check.
 
+Daemon compiler selection needs complete UTF-8 build stdout and stderr.
+Each stream has a one-MiB capture bound. A complete capture at the bound remains eligible.
+Truncated output and unknown or invalid encoding cannot establish `backend_verified`.
+A successful build and matching execution stay `unverified` when daemon evidence is incomplete.
+Native timeout and storage outcomes retain precedence.
+
 ### Process observations
 
 Shared process records retain `status`, `exit_code`, `stdout`, `stderr`, and `elapsed_ms`.
