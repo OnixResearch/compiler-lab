@@ -2850,6 +2850,10 @@ An incomplete Alive2 capture leaves the semantic check `unknown`, without a proo
 The one-MiB bound applies to each pipe. A complete capture at the bound remains eligible.
 Native samples cannot replace incomplete verifier evidence.
 
+Invalid bytes or unknown encoding in either Alive2 stream also leave the semantic check `unknown`.
+Such evidence cannot establish a proof or refutation.
+Genuine UTF-8 replacement characters remain eligible, and command archives retain the raw process evidence.
+
 The frozen policy names the class that each edge needs.
 The Noble contract needs `semantic-validation` on every edge except `native-artifact`, which needs `concrete-agreement`.
 A candidate is eligible only when every baseline and candidate edge meets its requirement.

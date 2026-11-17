@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reject invalid or unknown UTF-8 before Alive2 text classification.
+  Apply the shared gate to LLVM translation and optimization-pilot claims.
+  Preserve genuine UTF-8, raw process evidence, and native resource outcomes.
+
 - Reject invalid or unknown UTF-8 evidence before independent Lean checker text classification.
   Apply the gate to Nanoda, official export checking, and fresh producer replay.
   Preserve genuine UTF-8, raw process evidence, and native resource outcomes.

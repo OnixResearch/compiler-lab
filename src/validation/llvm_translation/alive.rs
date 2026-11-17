@@ -19,7 +19,11 @@ pub(crate) fn classify(output: &ProcessOutput, has_loop: bool) -> Verdict {
         ProcessStatus::StorageLimit => return Verdict::StorageLimit,
         _ => {}
     }
-    if output.stdout.len() > OUTPUT_LIMIT || output.stderr.len() > OUTPUT_LIMIT {
+    if output.stdout_utf8 != Some(true)
+        || output.stderr_utf8 != Some(true)
+        || output.stdout.len() > OUTPUT_LIMIT
+        || output.stderr.len() > OUTPUT_LIMIT
+    {
         return Verdict::Unproved;
     }
     let text = format!("{}\n{}", output.stdout, output.stderr);
@@ -313,6 +317,76 @@ mod tests {
             }
         }
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn native_results_need_utf8_evidence() -> anyhow::Result<()> {
+        let shell = crate::validation::find_tool("sh").expect("The control shell is absent");
+        let counterexample = "Transformation doesn't verify!\nExample:\nSummary:\n  0 correct transformations\n  1 incorrect transformations\n  0 failed-to-prove transformations\n  0 Alive2 errors\n";
+        for (summary, has_loop, code, expected) in [
+            (CORRECT, false, "0", Verdict::Correct),
+            (CORRECT, true, "0", Verdict::BoundedOnly),
+            (
+                counterexample,
+                false,
+                "1",
+                Verdict::CounterexampleUnreproduced,
+            ),
+        ] {
+            for stderr_pipe in [false, true] {
+                for valid in [true, false] {
+                    let prefix = if valid {
+                        "\\357\\277\\275\\n"
+                    } else {
+                        "\\377\\n"
+                    };
+                    let redirect = if stderr_pipe { " >&2" } else { "" };
+                    let mut command = std::process::Command::new(&shell);
+                    command
+                        .arg("-c")
+                        .arg(format!(
+                            "printf '{prefix}'{redirect}\nprintf '%s' \"$1\"\nexit \"$2\""
+                        ))
+                        .arg("encoding-control")
+                        .arg(summary)
+                        .arg(code);
+                    let observed = crate::process::run_command(
+                        &mut command,
+                        std::time::Duration::from_secs(5),
+                    )?;
+                    let decoded = serde_json::from_value(serde_json::to_value(&observed)?)?;
+                    assert_eq!(
+                        classify(&decoded, has_loop),
+                        if valid { expected } else { Verdict::Unproved },
+                        "loop={has_loop} code={code} stderr={stderr_pipe} valid={valid}"
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn unknown_encoding_cannot_establish_a_verdict() {
+        for stderr_pipe in [false, true] {
+            let mut observation = output(CORRECT);
+            if stderr_pipe {
+                observation.stderr_utf8 = None;
+            } else {
+                observation.stdout_utf8 = None;
+            }
+            assert_eq!(classify(&observation, false), Verdict::Unproved);
+            assert_eq!(classify(&observation, true), Verdict::Unproved);
+            for (status, expected) in [
+                (ProcessStatus::Timeout, Verdict::Timeout),
+                (ProcessStatus::StorageLimit, Verdict::StorageLimit),
+            ] {
+                observation.status = status;
+                assert_eq!(classify(&observation, false), expected);
+            }
+        }
+    }
+
     #[test]
     fn concrete_inputs_use_the_source_signature() {
         let ir = "define i64 @compiler_lab_probe(i64 %x, i64 %y) {\n ret i64 %x\n}\n";
