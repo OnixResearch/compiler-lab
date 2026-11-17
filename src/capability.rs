@@ -1155,6 +1155,22 @@ const PROFILES: &[ProfileFact] = &[
         ],
     },
     ProfileFact {
+        id: "mm0-certificate",
+        purpose: "Check caller-frozen MM0 certificates with the pinned parser-enabled mm0-c.",
+        tools: &["nix", "nix-store", "nix-instantiate"],
+        prerequisites: &[
+            "--request or --replay.",
+            "--tools-root with the canonical closure from nix/setup-mm0-certificate.py.",
+        ],
+        host_constraints: &["The profile pins checker binary digests for x86_64-linux only."],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "Only ngraph-ir/0 ngraph-i64/0 graphs with input, const, i64.add, and i64.mul nodes.",
+            "Only ngraph-cert/0 FoldAddConstants certificates.",
+            "An accepted certificate is model-level evidence and grants no Lean or deployment authority.",
+        ],
+    },
+    ProfileFact {
         id: "llvm-translation",
         purpose: "Compare exact rustc and C LLVM optimization inputs.",
         tools: &["clang", "alive-tv", "rust-alive-tv"],

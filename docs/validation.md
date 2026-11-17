@@ -47,6 +47,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `binary-proof`, `statement-audit`, `llvm-translation` | See [formal verification](formal-verification.md). |
 | [`llvm-pair`](#caller-supplied-llvm-pairs) | Caller-supplied LLVM IR pair admission under one versioned relation |
 | [`optimization-pilot`](#retained-optimization-pilot) | Producer graph rewrites, graph-to-LLVM claims, Alive2 relations, and pinned native artifacts as separate claim edges |
+| [`mm0-certificate`](formal-verification.md#mm0-certificate-admission) | Caller-frozen MM0 certificate admission with the pinned parser-enabled `mm0-c` and required controls |
 | `ecosystem`, `pipeline`, `provenance`, `oracle-matrix`, `repair` | See [proof workflows](proof-workflows.md). |
 | `pipeline` without Charon, Eurydice, or a C compiler | `unavailable` with one error per missing tool |
 

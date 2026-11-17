@@ -29,6 +29,7 @@ rustPlatform.buildRustPackage {
       ../nix/setup-riscv-proof.py
       ../nix/riscv-proof-current
       ../nix/wasm-proof.nix
+      ../nix/mm0-certificate.nix
     ];
   };
   cargoLock = {
