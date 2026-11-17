@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reject new target sysroot library entries outside the frozen codegen selection before native stages and final acceptance.
+  Preserve same-byte aliases, process records, and resource outcomes.
+
 - Retain selected sysroot entry paths in codegen identities.
   Reject library aliases that change to different bytes. Preserve canonical backend, compiler, and GCC library paths.
 

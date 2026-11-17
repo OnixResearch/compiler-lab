@@ -570,11 +570,16 @@ The candidate codegen backend must retain `selection.backend.blake3` from `compi
 An optional codegen library must also retain `selection.library.blake3`.
 The same native boundaries check these libraries and reject changed, missing, or nonregular files as `harness_error`.
 Valid library aliases and resource-stop outcomes remain intact.
+
 The lane also checks every recorded `selection.sysroot_files` digest at those native boundaries.
 A changed, missing, or nonregular sysroot library cannot satisfy the frozen candidate identity.
 Sysroot identities retain the selected entry path instead of the resolved library target.
 Each later check reads that entry again, so a changed symbolic-link target cannot keep the old identity.
 A new target with identical bytes remains valid.
+
+The same boundaries reject new target library entries outside the recorded `selection.sysroot_files` list as `harness_error`.
+The filename check covers `.a`, `.dll`, `.dylib`, `.lib`, `.o`, `.rlib`, `.rmeta`, and `.so`.
+Nonlibrary alias data files remain valid.
 
 A timeout or storage stop ends further detector and native case work.
 The report preserves the resource outcome, completed observations, and unexecuted case records.
