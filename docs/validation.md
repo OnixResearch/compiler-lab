@@ -562,12 +562,17 @@ The lane checks both before native comparison, after each native compile and exe
 A shared compiler path and digest need one hash check at each boundary.
 A failed identity check clears detector validity and compiler-defect claims, but retains original identities and completed process observations.
 
+The candidate codegen backend must retain `selection.backend.blake3` from `compiler.json`.
+An optional codegen library must also retain `selection.library.blake3`.
+The same native boundaries check these libraries and reject changed, missing, or nonregular files as `harness_error`.
+Valid library aliases and resource-stop outcomes remain intact.
+
 A timeout or storage stop ends further detector and native case work.
 The report preserves the resource outcome, completed observations, and unexecuted case records.
 Initial tool discovery keeps its existing unavailable outcome.
 
 
-These checks bind source, Miri manifest, detector tool, native compiler, and executable bytes at stage boundaries.
+These checks bind source, Miri manifest, detector tool, native compiler, codegen library, and executable bytes at stage boundaries.
 They do not form an OS security sandbox or an atomic execution attestation.
 File hashes do not identify resident process memory.
 

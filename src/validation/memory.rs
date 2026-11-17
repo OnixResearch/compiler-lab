@@ -362,9 +362,8 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         .iter()
         .all(|case| case.outcome == Outcome::Pass);
     if report.passed {
-        let result = verify_detector_identity(&detector, Outcome::Pass).and_then(|()| {
-            verify_native_compilers(&reference, &candidate.toolchain, Outcome::Pass)
-        });
+        let result = verify_detector_identity(&detector, Outcome::Pass)
+            .and_then(|()| verify_native_compilers(&reference, &candidate, Outcome::Pass));
         result.inspect_err(|_| {
             for case in &mut report.cases {
                 invalidate_identity(case);
@@ -677,7 +676,7 @@ fn verify_detector_identity(detector: &DetectorIdentity, outcome: Outcome) -> Re
 
 fn verify_native_compilers(
     reference: &Toolchain,
-    candidate: &Toolchain,
+    candidate: &Compiler,
     outcome: Outcome,
 ) -> Result<()> {
     if matches!(outcome, Outcome::Timeout | Outcome::StorageLimit) {
@@ -688,12 +687,23 @@ fn verify_native_compilers(
         &reference.rustc_blake3,
         "reference compiler",
     )?;
-    if candidate.rustc != reference.rustc || candidate.rustc_blake3 != reference.rustc_blake3 {
+    let toolchain = &candidate.toolchain;
+    if toolchain.rustc != reference.rustc || toolchain.rustc_blake3 != reference.rustc_blake3 {
         verify_tool_identity(
-            &candidate.rustc,
-            &candidate.rustc_blake3,
+            &toolchain.rustc,
+            &toolchain.rustc_blake3,
             "candidate compiler",
         )?;
+    }
+    if let Some(selection) = &candidate.selection {
+        verify_tool_identity(
+            &selection.backend.path,
+            &selection.backend.blake3,
+            "candidate codegen backend",
+        )?;
+        if let Some(library) = &selection.library {
+            verify_tool_identity(&library.path, &library.blake3, "candidate codegen library")?;
+        }
     }
     Ok(())
 }
@@ -966,7 +976,7 @@ fn compare_native(
     case: &mut CaseReport,
 ) -> Result<()> {
     verify_inputs(case)?;
-    verify_native_compilers(reference, &candidate.toolchain, case.outcome)
+    verify_native_compilers(reference, candidate, case.outcome)
         .inspect_err(|_| invalidate_identity(case))?;
     let reference_binary = case
         .source
@@ -995,7 +1005,7 @@ fn compare_native(
     case.outcome = Outcome::from_process(&output);
     case.reference_compile = Some(output);
     verify_inputs(case)?;
-    verify_native_compilers(reference, &candidate.toolchain, case.outcome)
+    verify_native_compilers(reference, candidate, case.outcome)
         .inspect_err(|_| invalidate_identity(case))?;
     let reference_ok = if compiled {
         let artifact =
@@ -1008,7 +1018,7 @@ fn compare_native(
         case.outcome = Outcome::from_process(&output);
         case.reference_execution = Some(output);
         verify_inputs(case)?;
-        verify_native_compilers(reference, &candidate.toolchain, case.outcome)
+        verify_native_compilers(reference, candidate, case.outcome)
             .inspect_err(|_| invalidate_identity(case))?;
         verify_artifact(
             case.reference_artifact.as_ref(),
@@ -1050,7 +1060,7 @@ fn compare_native(
     case.outcome = Outcome::from_process(&output);
     case.candidate_compile = Some(output);
     verify_inputs(case)?;
-    verify_native_compilers(reference, &candidate.toolchain, case.outcome)
+    verify_native_compilers(reference, candidate, case.outcome)
         .inspect_err(|_| invalidate_identity(case))?;
     let candidate_ok = if compiled {
         let artifact = record_artifact(binary).inspect_err(|_| invalidate_identity(case))?;
@@ -1062,7 +1072,7 @@ fn compare_native(
         case.outcome = Outcome::from_process(&output);
         case.candidate_execution = Some(output);
         verify_inputs(case)?;
-        verify_native_compilers(reference, &candidate.toolchain, case.outcome)
+        verify_native_compilers(reference, candidate, case.outcome)
             .inspect_err(|_| invalidate_identity(case))?;
         verify_artifact(
             case.candidate_artifact.as_ref(),
@@ -1663,6 +1673,74 @@ mod tests {
                     case.candidate_compile.as_ref().unwrap()
                 };
                 assert!(process_passed(completed));
+            }
+        }
+    }
+
+    #[test]
+    fn native_codegen_libraries_remain_frozen() {
+        for selected in ["backend", "library"] {
+            let directory = tempfile::tempdir().unwrap();
+            let mut session = CommonOptions {
+                out: directory.path().join("run"),
+                toolchain: crate::PINNED_RUST.to_owned(),
+                timeout_ms: 30_000,
+                max_storage_mib: 64,
+                min_free_mib: 0,
+                check_lifecycle: false,
+            }
+            .session()
+            .unwrap();
+            let reference = Toolchain::resolve(&mut session, crate::PINNED_RUST).unwrap();
+            let backend = directory.path().join("backend");
+            let library = directory.path().join("library");
+            fs::write(&backend, b"first").unwrap();
+            fs::write(&library, b"first").unwrap();
+            let candidate = Compiler {
+                toolchain: reference.clone(),
+                backend: super::super::Backend::CgGcc,
+                selection: Some(crate::codegen::CodegenSelection {
+                    backend: crate::codegen::FileIdentity {
+                        path: backend.clone(),
+                        blake3: hash_file(&backend).unwrap(),
+                    },
+                    rustc: crate::codegen::FileIdentity {
+                        path: reference.rustc.clone(),
+                        blake3: reference.rustc_blake3.clone(),
+                    },
+                    target: reference.host.clone(),
+                    sysroot: reference.sysroot.clone(),
+                    sysroot_files: Vec::new(),
+                    gcc_config: None,
+                    library: Some(crate::codegen::FileIdentity {
+                        path: library.clone(),
+                        blake3: hash_file(&library).unwrap(),
+                    }),
+                    library_directory: Some(directory.path().to_owned()),
+                }),
+            };
+            let selected = directory.path().join(selected);
+            fs::write(&selected, b"other").unwrap();
+            for outcome in [Outcome::Pass, Outcome::Fail] {
+                let error = verify_native_compilers(&reference, &candidate, outcome).unwrap_err();
+                assert_eq!(Outcome::from_error(&error), Outcome::HarnessError);
+            }
+            for outcome in [Outcome::Timeout, Outcome::StorageLimit] {
+                assert!(verify_native_compilers(&reference, &candidate, outcome).is_ok());
+            }
+            fs::remove_file(&selected).unwrap();
+            let error = verify_native_compilers(&reference, &candidate, Outcome::Pass).unwrap_err();
+            assert_eq!(Outcome::from_error(&error), Outcome::HarnessError);
+            fs::create_dir(&selected).unwrap();
+            let error = verify_native_compilers(&reference, &candidate, Outcome::Pass).unwrap_err();
+            assert_eq!(Outcome::from_error(&error), Outcome::HarnessError);
+            #[cfg(unix)]
+            {
+                fs::remove_dir(&selected).unwrap();
+                let target = directory.path().join("same-bytes");
+                fs::write(&target, b"first").unwrap();
+                std::os::unix::fs::symlink(&target, &selected).unwrap();
+                assert!(verify_native_compilers(&reference, &candidate, Outcome::Pass).is_ok());
             }
         }
     }

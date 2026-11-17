@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Check frozen memory codegen backend and optional library bytes at native boundaries and before final acceptance.
+  Reject changed, missing, or nonregular libraries as `harness_error`. Preserve valid aliases, raw process records, and resource outcomes.
+
 - Bind native memory comparisons to frozen reference and candidate compiler digests.
   Reject changed, missing, or nonregular compilers before the next native stage.
   Preserve original identities, completed observations, resource outcomes, and native result order.
