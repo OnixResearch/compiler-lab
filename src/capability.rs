@@ -465,6 +465,11 @@ const DEPENDENCIES: &[DependencyFact] = &[
         program: Some("nix-instantiate"),
         purpose: "Instantiate a pinned proof closure.",
     },
+    DependencyFact {
+        id: "relax-host",
+        program: None,
+        purpose: "Run the pinned Makepad Relax compiler and JIT. A run supplies --host from `nix build .#relax-host`.",
+    },
 ];
 
 #[derive(Debug, Clone, Copy)]
@@ -1267,6 +1272,40 @@ const PROFILES: &[ProfileFact] = &[
         host_constraints: &["The host is native x86_64 or AArch64 Linux."],
         unsupported_case_features: &[],
         restrictions: &["An absent native target reports unsupported."],
+    },
+    ProfileFact {
+        id: "relax",
+        purpose: "Compare scalar cases under a pinned Relax host with the evaluator and rustc.",
+        tools: &["relax-host", "rustup"],
+        prerequisites: &[
+            "The pinned host package and its identity manifest.",
+            "A native x86_64 Linux host.",
+        ],
+        host_constraints: &["The host is native x86_64 Linux."],
+        unsupported_case_features: &["buffers", "contracts"],
+        restrictions: &[
+            "An execution counts only with Relax's runtime marker, this run's nonce, and the driver's compile summary.",
+            "The interpreter profile reports unsupported where the host refuses it.",
+            "Runs report requested tiers; the driver reports no per-function tier.",
+            "Failure reduction is unsupported; a failure keeps its complete retained subject.",
+        ],
+    },
+    ProfileFact {
+        id: "relax-live",
+        purpose: "Run bounded live-update scenarios under a pinned Relax host against Noble's corpus.",
+        tools: &["relax-host", "rustup"],
+        prerequisites: &[
+            "The pinned host package and its identity manifest.",
+            "Noble's live-update corpus, schema noble-live-update-corpus/v1.",
+            "A native x86_64 Linux host.",
+        ],
+        host_constraints: &["The host is native x86_64 Linux."],
+        unsupported_case_features: &[],
+        restrictions: &[
+            "A frozen Relax profile governs every classification.",
+            "Noble's ownership scenario reports unsupported, without a run.",
+            "Timing and memory samples are bounded observations, not benchmarks.",
+        ],
     },
     ProfileFact {
         id: "target",

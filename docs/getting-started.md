@@ -210,8 +210,9 @@ Read [results and evidence](results.md#triage-a-failure) before a defect report.
 | `nix develop .#validation` | Nightly compiler checks and memory tools |
 | `nix develop .#build-system` | Setup dependencies for optional build-system adapters |
 | `nix develop .#statement-audit` | Isolated statement-audit setup dependencies |
+| `nix develop .#relax` | The pinned Relax host in `COMPILER_LAB_RELAX_HOST` on x86-64 Linux |
 
-The `gcc` shell exists only on Linux hosts.
+The `gcc` shell exists only on Linux hosts, and the `relax` shell only on x86-64 Linux.
 These shells do not replace each lane's setup procedure.
 See [compiler validation](validation.md), [build systems](build-systems.md), and [formal verification](formal-verification.md) for exact prerequisites.
 

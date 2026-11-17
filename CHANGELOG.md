@@ -19,6 +19,22 @@
   Compare pinned machine code and kernel samples. Identical code never counts as a speedup.
   Refuse eligibility for a missing required edge, even when every native sample agrees. Replay retained runs without the producer.
 
+- Add the optional `relax-host` package: a command host around the pinned Makepad Relax library at `5441582`.
+  Record the source, host bytes and source, bundled standard library tree, library provenance, and bootstrap compiler in an identity manifest.
+  Install the Relax license and the standard library credits. Add the x86-64 Linux `relax` shell.
+
+- Add `validate relax` for generated scalar cases under the pinned Relax host, compared with the evaluator and a direct rustc reference.
+  Count an execution only with Relax's runtime marker, the run's nonce, and the driver's compile summary.
+  Compare the `default` and `o3-off` profiles on identical inputs and report the `interpreter` profile's support from a probe.
+  Keep separate outcomes for missing tools, rejection, compiler failure, execution failure, wrong results, malformed output, timeouts, and stale evidence, with a control for each.
+  Bind each execution to its source, standard library, host, target, and configuration, and replay retained subjects.
+
+- Add `validate relax-live` for Rust counterparts of four scenarios from Noble's live-update corpus under one Relax process.
+  Classify each run under a frozen Relax profile and relate it separately to each dimension that Noble anticipates.
+  Retain raw streams, exact edits, order, selected versions, effect prefixes, timing, and memory samples.
+  Evaluate the checked-before-execution policy of issue 189 under the `default` and `check-first` admission settings.
+  Check wrong-version, stale-evidence, premature-retirement, edit-binding, and profile mutations, and replay retained edits.
+
 - Check frozen detector compiler bytes before AddressSanitizer admission.
   Bind Miri screening to compiler, Cargo, Miri, and Cargo Miri identities.
   Reject changed, missing, or nonregular frozen tools as `harness_error`. Preserve valid tool aliases and raw process records.

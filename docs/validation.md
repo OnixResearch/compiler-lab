@@ -27,6 +27,8 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `memory` | Miri or AddressSanitizer before native comparison |
 | `target` | Compile-only, native, Wasmtime, emulator, or SSH evidence |
 | [`relibc`](#relibc) | Host-libc and static relibc comparisons with concrete C checks. |
+| [`relax`](#relax-scalar-comparisons) | Scalar cases under the pinned Relax host, compared with the evaluator and rustc |
+| [`relax-live`](#relax-live-update-scenarios) | Rust counterparts of Noble live-update scenarios under one Relax process |
 | [`hardware`](#hardware) | Versioned hardware contracts and supplied evidence receipts |
 | [`rtl-equivalence`](#combinational-rtl-admission) | External combinational RTL with simulation and SAT equivalence |
 | [`rtl-protocol`](#sequential-protocol-checks) | Single-clock ready/valid and FIFO transition contracts at a finite bound |
@@ -635,6 +637,140 @@ The generated C programs retain the [C implementation assumptions](architecture.
 For an installed CLI check on a configured Linux worker, use `checks.aarch64-linux.relibc` or `checks.x86_64-linux.relibc`.
 The check includes lifecycle traces and the named rejection control.
 An exported check alone does not establish successful execution.
+
+### Relax
+
+Use `validate relax` and `validate relax-live` for the optional [Makepad Relax](https://github.com/makepad/relax/tree/544158264603dbf90994ac47fc97a2636437b656) lanes.
+Relax compiles and runs Rust source with its own front end, checker, and JIT.
+These commands do not add a `run` lane, a Rust backend, or a compiler daemon.
+They run on native x86-64 Linux only.
+Other hosts report `unsupported` before tool access.
+
+Relax is a library.
+The `relax-host` package builds a small command host around the library's command driver.
+[`pins.json`](../src/validation/relax/pins.json) pins the source revision, the source hash, the library provenance, and the bootstrap toolchain.
+The host source and its lockfile are in [`nix/relax-host`](../nix/relax-host).
+The project Rust toolchain builds the host, and that bootstrap compiler compiles no case.
+The package manifest records the source, the host bytes and source, the bundled standard library tree, the library provenance, and the bootstrap compiler.
+
+```sh
+nix build .#relax-host --out-link .tools/relax/host
+nix develop --command cargo build --locked
+nix develop --command ./target/debug/compiler-lab validate relax \
+  --host .tools/relax/host/bin/compiler-lab-relax-host --cases 4 \
+  --timeout-ms 120000 --out runs/relax
+```
+
+The `relax` development shell exports `COMPILER_LAB_RELAX_HOST` with the same executable.
+Both commands check the manifest against the pins, hash the executable and the standard library tree, and compare the reported version with the pinned provenance.
+A mismatch reports `unverified` before a case runs, and the check repeats after the run.
+The package installs the Relax MIT license and the standard library credits under `share/licenses/compiler-lab-relax`.
+
+#### Relax scalar comparisons
+
+`validate relax` emits each generated scalar case as a single-file test and runs it with the host's `test` command.
+Case count, size, and seed defaults and bounds match `run`.
+The last input pair of each case is a fresh random nonce.
+The program prints its backend, the nonce, and every output word.
+The direct rustc reference compiles and runs the same file at `-Copt-level=0`.
+The independent evaluator supplies every expected word, including the word for the nonce.
+
+A Relax execution counts only with three observations.
+The program reports Relax's standard library through `std::relax::domain`, which rustc's library lacks.
+The program echoes this run's nonce.
+The driver's summary reports the functions that it compiled, and the case test passed.
+A version banner, a process identifier, or exit status `0` is not evidence.
+
+`--profiles` selects the tier profiles to compare on identical inputs: `default`, `o3-off`, and `interpreter`.
+`default` is Relax's baseline compilation with background O3 builds of hot code.
+`o3-off` sets `MAKEPAD_RUN_O3=0`, and `interpreter` sets `MAKEPAD_RUN_NO_CODEGEN=1`.
+Each run probes all three profiles once and reports each as `supported`, `unsupported`, or `unverified`.
+The pinned host refuses `interpreter` on x86-64 Linux, so that profile reports `unsupported` there.
+The driver reports compile totals, not the tier of each function.
+Reports keep the requested tier, an `unobserved` tier, and the compile totals.
+These profile names are not rustc optimization levels.
+
+Each execution keeps an evidence key.
+The key holds the source digest, the standard library tree digest, the host digest and provenance, the target and CPU, and the configuration.
+Relax's disk cache stays off, so each run starts with cold private compiler state.
+Reports name these boundaries: each case is one source file, no case links a native shim, and the disk cache is off.
+
+Case outcomes are `pass`, `wrong_result`, `rejected`, `compiler_failure`, `execution_failure`, `malformed_output`, `timeout`, `storage_limit`, `unavailable`, `unsupported`, `unverified`, `stale`, and `reference_failure`.
+Every run executes these controls:
+
+| Control | Expected outcome |
+| --- | --- |
+| `missing-tool` | `unavailable` for an absent host |
+| `native-substitution` | `unverified` for a substitute that reports the pinned version but runs the rustc build |
+| `wrong-result` | `wrong_result` for a deliberately wrong emission |
+| `failed-check` | `rejected` with E0308 in Relax and in rustc |
+| `timeout` | `timeout` within a three-second deadline |
+| `malformed-output` | `malformed_output` for an output line without a word |
+| `stale-source`, `stale-std`, `stale-host`, `stale-target`, `stale-configuration` | `stale` for retained evidence with that one part changed |
+
+`--replay` reads an earlier report directory, checks each retained case and source digest, and runs the retained subjects again.
+Retained evidence with another key reads `stale`, and the new execution stands alone.
+Equal keys must reproduce the retained outcome and outputs.
+The lane has no reducer, so a failure reports reduction `unsupported` and keeps its complete subject.
+Buffer cases and case contracts are unsupported features.
+
+#### Relax live-update scenarios
+
+`validate relax-live` runs Rust counterparts of scenarios from Noble's live-update corpus.
+`--corpus` names Noble's `verification/live-update-corpus/evidence/corpus.json` with schema `noble-live-update-corpus/v1`.
+The command binds the corpus digest, revision, source commit, Noble profile identity, and each scenario's digest.
+
+```sh
+nix develop --command ./target/debug/compiler-lab validate relax-live \
+  --host .tools/relax/host/bin/compiler-lab-relax-host \
+  --corpus ../noble-lang/verification/live-update-corpus/evidence/corpus.json \
+  --timeout-ms 120000 --out runs/relax-live
+```
+
+| Scenario | Noble case | Versions |
+| --- | --- | --- |
+| `held-root-and-new-root` | `held-root-and-new-root` | A root parked across an edit, a new root, and a transitive chain |
+| `saved-callables-and-retention` | `saved-program-and-package-retention` | A stored closure and a stored fn pointer across three edits |
+| `effect-prefix-and-rollback` | `relocation-and-effect-prefix` | Effects before a panic, rollback of the patch group, and a later edit |
+| `typed-admission` | `typed-cases-and-bounds` | Type, signature, layout, and borrow errors, then a corrected edit |
+
+The fixtures are in [`src/validation/relax_live`](../src/validation/relax_live).
+A frozen [Relax profile](../src/validation/relax_live/profile.json) declares eight dimensions.
+They are the version-selection boundary, active frames, saved callables, update-group atomicity, incompatible layouts, reclamation, admission, and abnormal exit.
+The profile cites upstream files with their digests, and each run checks those digests against the pinned source.
+Noble's `ownership-duplicates-and-modules` scenario reports `unsupported` without a run, because Relax has no per-value owner.
+
+For each scenario, the command compiles and runs every version with rustc and loads it fresh with the Relax test driver.
+Then one `live` session applies the versions in order to one process.
+The driver runs the test twice before the first edit and once after each edit or rollback.
+Each run prints a session token, a process image word, the process identifier, memory samples, and the scenario's values.
+Every value names the code version that produced it.
+
+Reports retain the raw streams with digests, the exact edits and their order, each edit's outcome, the selected versions, and the normal and abnormal effect prefixes.
+Each declared expectation names its origin: the fixture arithmetic, the frozen profile, or the rustc reference.
+The Relax contract class uses only the Relax profile.
+A separate relation compares each dimension that Noble's scenario anticipates: `intentional-semantic-difference`, `correspondence`, or `unsupported`.
+Result classes follow Noble's corpus: `contract-violation`, `intentional-semantic-difference`, `supported-outcome`, `unexpected-refusal`, `runtime-failure`, `unsupported`, and `not-run`.
+Timing and memory samples bind the scenario, the Relax revision, the host and profile digests, the edit binding, the class, and each edit's outcome.
+`noble_columns` holds one Relax column for each Noble case, shaped after the corpus's `other_runtime` entry.
+Each column names its record files and their digests, and the first `--admission` setting gives its top-level class.
+
+`typed-admission` runs once for each `--admission` setting, `default` and `check-first`.
+`check-first` sets Relax's `jit::CHECK_FIRST` through the host.
+Each run evaluates the checked-before-execution policy of [issue 189](https://github.com/brittonr/compiler-lab/issues/189).
+A version that the pinned rustc rejects must not run after its edit.
+Fresh loads and live edits both keep observations.
+The report lists each policy outcome in `temporal_admission`.
+A policy failure is a retained observation of that Relax setting, and it does not change the command outcome.
+
+Every run verifies its retained evidence again, then checks five mutated copies.
+The mutations are a wrong held-root version, a changed raw stream, a trapping saved closure, a changed edit digest, and a changed profile.
+Each copy must fail for its intended reason.
+`--replay` verifies an earlier report directory, applies its retained edits again, and compares edit outcomes, selected versions, effect prefixes, and classes.
+A changed host, provenance, or standard library reads `stale`.
+
+These results do not promote a canonical Noble case or claim model-to-implementation correspondence.
+They do not require Relax to implement Noble's root-pinned selection.
 
 ## Finite protocols
 
