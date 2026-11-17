@@ -85,6 +85,10 @@ It compares non-incremental builds with clean and retained rustc incremental sta
 Revision reports use schema 2.
 Sequence inputs and cache traces use schema 1.
 
+Expected stdout and stderr use exact UTF-8 bytes.
+Lossy display text cannot satisfy either expectation.
+An expected nonzero program exit remains eligible when both streams and the exit code match.
+
 ```sh
 ./target/debug/compiler-lab validate revisions \
   --internal-toolchain nightly-2026-10-19 --out runs/validation-revisions
@@ -2008,6 +2012,10 @@ Compilers and daemons retain cache operations.
 Each decision model has two request slots.
 Executable and library protocols receive separate checks.
 A deliberate stale-reuse failure must reproduce through model replay.
+
+Recorded execution comparisons use the same exact UTF-8 byte contract as revision checks.
+Legacy process records remain readable, but unknown encoding cannot establish a successful output match.
+The execution archive must match the returned stdout and stderr byte evidence.
 
 | Property | Rule |
 | --- | --- |

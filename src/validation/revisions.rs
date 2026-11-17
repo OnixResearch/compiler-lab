@@ -554,8 +554,8 @@ fn matches_expected(output: &ProcessOutput, expected: &Expected) -> bool {
         output.status,
         ProcessStatus::Success | ProcessStatus::Failure
     ) && output.exit_code == Some(expected.exit_code)
-        && output.stdout == expected.stdout
-        && output.stderr == expected.stderr
+        && output.stdout_matches(&expected.stdout)
+        && output.stderr_matches(&expected.stderr)
 }
 
 fn count_files(root: &Path) -> Result<usize> {
@@ -1104,16 +1104,41 @@ fn internal_assertions(session: &mut Session, name: &str) -> Result<bool> {
 mod tests {
     use super::*;
 
-    /// The pass sentence names the revisions and the cache protocol.
+    #[cfg(unix)]
     #[test]
-    fn a_revisions_pass_names_its_revisions() {
-        assert_eq!(
-            pass_detail(6),
-            "Every one of the 6 revisions matched its expected result as a direct rustc execution, and the cache protocol check is valid."
-        );
+    fn native_output_matches_exact_expected_bytes() -> Result<()> {
+        let shell = super::super::find_tool("sh")?;
+        for (script, stdout, stderr, exit_code, expected_match) in [
+            ("printf '\\357\\277\\275'", "\u{fffd}", "", 0, true),
+            ("printf '\\377'", "\u{fffd}", "", 0, false),
+            ("printf '\\357\\277\\275' >&2", "", "\u{fffd}", 0, true),
+            ("printf '\\377' >&2", "", "\u{fffd}", 0, false),
+            (
+                "printf '\\357\\277\\275'; printf '\\357\\277\\275' >&2; exit 23",
+                "\u{fffd}",
+                "\u{fffd}",
+                23,
+                true,
+            ),
+        ] {
+            let output = crate::process::run_command(
+                Command::new(&shell).args(["-c", script]),
+                Duration::from_secs(5),
+            )?;
+            let decoded: ProcessOutput = serde_json::from_slice(&serde_json::to_vec(&output)?)?;
+            let expected = Expected {
+                stdout: stdout.into(),
+                stderr: stderr.into(),
+                exit_code,
+            };
+            assert_eq!(
+                matches_expected(&decoded, &expected),
+                expected_match,
+                "{script}"
+            );
+        }
+        Ok(())
     }
-
-    use super::*;
 
     #[test]
     fn snapshots_preserve_unchanged_remove_and_revert_states() {

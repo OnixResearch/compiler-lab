@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Compare revision stdout and stderr against exact expected UTF-8 bytes.
+  Apply the same rule to recorded cache traces and their execution archives.
+  Reject lossy matches and unknown encoding without changing expected native exit codes.
+
 - Preserve UTF-8 state and raw bytes across native stderr redirection.
   Restore stdout byte evidence with its text and prevent false empty-stderr claims.
   Preserve native process outcomes and the file-backed stderr record.

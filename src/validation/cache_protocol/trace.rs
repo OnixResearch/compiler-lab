@@ -364,8 +364,8 @@ impl Walk {
                     output.status,
                     ProcessStatus::Success | ProcessStatus::Failure
                 ) && output.exit_code == Some(expected.exit_code)
-                    && output.stdout == expected.stdout
-                    && output.stderr == expected.stderr;
+                    && output.stdout_matches(&expected.stdout)
+                    && output.stderr_matches(&expected.stderr);
                 self.advance(Action::Execute { matches })?;
             }
             Event::Publish {} => {
@@ -613,6 +613,10 @@ impl Recorder {
             saved.exit_code == output.exit_code
                 && saved.stdout == output.stdout
                 && saved.stderr == output.stderr
+                && saved.stdout_utf8 == output.stdout_utf8
+                && saved.stderr_utf8 == output.stderr_utf8
+                && saved.stdout_raw == output.stdout_raw
+                && saved.stderr_raw == output.stderr_raw
                 && saved.status == output.status,
             "The execution archive differs from its native result"
         );
@@ -738,6 +742,117 @@ mod tests {
                 .unwrap();
             assert!(self.recorder.finish_request(true).unwrap().valid);
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn executable_trace_matches_exact_expected_bytes() -> Result<()> {
+        let shell = crate::validation::find_tool("sh")?;
+        for (script, stdout, stderr, exit_code, expected_match) in [
+            ("printf '\\357\\277\\275'", "\u{fffd}", "", 0, true),
+            ("printf '\\377'", "\u{fffd}", "", 0, false),
+            ("printf '\\357\\277\\275' >&2", "", "\u{fffd}", 0, true),
+            ("printf '\\377' >&2", "", "\u{fffd}", 0, false),
+            (
+                "printf '\\357\\277\\275'; printf '\\357\\277\\275' >&2; exit 23",
+                "\u{fffd}",
+                "\u{fffd}",
+                23,
+                true,
+            ),
+        ] {
+            let mut fixture = Fixture::new();
+            fixture.publish(0);
+            let mut session = crate::validation::CommonOptions {
+                out: fixture.directory.path().join("native"),
+                toolchain: "1.99.0".into(),
+                timeout_ms: 30_000,
+                max_storage_mib: 32,
+                min_free_mib: 0,
+                check_lifecycle: false,
+            }
+            .session()?;
+            session.run("execute", Command::new(&shell).args(["-c", script]))?;
+            let archive = session
+                .archive("execute")
+                .context("The native execution archive is absent")?;
+            let mut trace = fixture.recorder.trace().clone();
+            trace.executable = true;
+            let publication = trace
+                .events
+                .iter()
+                .position(|event| matches!(event, Event::Publish {}))
+                .unwrap();
+            trace.events.insert(
+                publication,
+                Event::Execute {
+                    expected: Expected {
+                        stdout: stdout.into(),
+                        stderr: stderr.into(),
+                        exit_code,
+                    },
+                    command: artifact(&archive.join("command.json"))?,
+                    process: artifact(&archive.join("process.json"))?,
+                },
+            );
+            let decoded: Trace = serde_json::from_slice(&serde_json::to_vec(&trace)?)?;
+            assert_eq!(validate_trace(&decoded)?.valid, expected_match, "{script}");
+        }
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn execution_archive_preserves_native_byte_identity() -> Result<()> {
+        let shell = crate::validation::find_tool("sh")?;
+        for (observed_script, archived_script) in [
+            ("printf '\\377'", "printf '\\357\\277\\275'"),
+            ("printf '\\377'", "printf '\\376'"),
+            ("printf '\\377' >&2", "printf '\\357\\277\\275' >&2"),
+            ("printf '\\377' >&2", "printf '\\376' >&2"),
+        ] {
+            let mut fixture = Fixture::new();
+            fixture.recorder = Recorder::new(
+                fixture.recorder.trace.scope.clone(),
+                true,
+                fixture.epoch.clone(),
+            );
+            fixture.build(0, true);
+            fixture.recorder.bind(
+                fixture.inputs.clone(),
+                &fixture.epoch,
+                &fixture.recorder.trace.scope.clone(),
+                &fixture.directory.path().join("snapshot"),
+            )?;
+            let mut session = crate::validation::CommonOptions {
+                out: fixture.directory.path().join("native"),
+                toolchain: "1.99.0".into(),
+                timeout_ms: 30_000,
+                max_storage_mib: 32,
+                min_free_mib: 0,
+                check_lifecycle: false,
+            }
+            .session()?;
+            let observed = session.run(
+                "observed",
+                Command::new(&shell).args(["-c", observed_script]),
+            )?;
+            session.run(
+                "archived",
+                Command::new(&shell).args(["-c", archived_script]),
+            )?;
+            let archive = session
+                .archive("archived")
+                .context("The native execution archive is absent")?;
+            assert!(
+                fixture
+                    .recorder
+                    .execute(&observed, &observed.stdout, &observed.stderr, 0, &archive)
+                    .is_err(),
+                "{observed_script} and {archived_script}"
+            );
+        }
+        Ok(())
     }
 
     #[test]
