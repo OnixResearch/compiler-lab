@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Refuse nonregular native-candidate inputs before the bounded read.
+  Use nonblocking Unix opens so FIFO metadata needs no writer for refusal.
+  Preserve regular-file aliases and byte limits.
+
 - Refuse incomplete or invalid UTF-8 build evidence for daemon compiler selection.
   Hidden Cargo fallback text cannot establish a verified daemon result.
   Preserve complete one-MiB captures, execution values, and native resource outcomes.

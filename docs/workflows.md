@@ -740,6 +740,11 @@ An absent case or assembly file is an invalid argument, and the command reports 
 A proof-enabled result needs two fresh kernels and every rejection control.
 Unsupported instructions and incomplete proofs remain non-proof outcomes.
 
+The bounded input reader checks regular-file type on the opened handle.
+Unix opens use nonblocking mode, so FIFO metadata needs no writer for refusal.
+Regular-file symbolic-link aliases and complete input at the byte limit remain eligible.
+These checks do not establish an atomic snapshot or an operating-system security boundary.
+
 Reports retain `attempt`, `generation_metadata_trusted`, `timings_ms`, `assembly_sha256`, and `native_checks`.
 Buffered prompts state lengths and pointer roles, not checker-only buffer values.
 Observe the return word and all output words after every call.

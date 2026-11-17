@@ -113,8 +113,24 @@ fn proof_complete(proof: &Value) -> bool {
 
 fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
     use std::io::Read;
-    let file = fs::File::open(path)
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    let file = options
+        .open(path)
         .with_context(|| format!("The candidate input is absent at {}", path.display()))?;
+    let metadata = file
+        .metadata()
+        .with_context(|| format!("Cannot inspect the candidate input at {}", path.display()))?;
+    ensure!(
+        metadata.is_file(),
+        "The candidate input is not a regular file at {}.",
+        path.display()
+    );
     let mut bytes = Vec::new();
     file.take(limit + 1).read_to_end(&mut bytes)?;
     ensure!(
@@ -122,6 +138,56 @@ fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
         "The input exceeds its size limit"
     );
     Ok(bytes)
+}
+
+#[cfg(unix)]
+#[test]
+fn bounded_input_fifos_need_no_writer() {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::FileTypeExt;
+    use std::time::Duration;
+
+    const CONTROL_PATH: &str = "COMPILER_LAB_NATIVE_CANDIDATE_FIFO_TEST_PATH";
+    if let Some(path) = std::env::var_os(CONTROL_PATH) {
+        let path = PathBuf::from(path);
+        assert!(fs::symlink_metadata(&path).unwrap().file_type().is_fifo());
+        assert!(read_limited(&path, 16).is_err());
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let fifo = directory.path().join("input");
+    let name = CString::new(fifo.as_os_str().as_bytes()).unwrap();
+    assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+    let output = crate::process::run_command(
+        Command::new(std::env::current_exe().unwrap())
+            .env(CONTROL_PATH, &fifo)
+            .args([
+                "--exact",
+                "native_candidate::bounded_input_fifos_need_no_writer",
+                "--nocapture",
+            ]),
+        Duration::from_secs(5),
+    )
+    .unwrap();
+    assert_eq!(output.status, ProcessStatus::Success, "{output:?}");
+    assert_eq!(output.exit_code, Some(0));
+}
+
+#[cfg(unix)]
+#[test]
+fn bounded_regular_inputs_preserve_bytes_and_limits() -> Result<()> {
+    let directory = tempfile::tempdir()?;
+    let input = directory.path().join("input");
+    let alias = directory.path().join("alias");
+    let bytes = b"\0\xffnative";
+    fs::write(&input, bytes)?;
+    std::os::unix::fs::symlink(&input, &alias)?;
+    for path in [&input, &alias] {
+        assert_eq!(read_limited(path, bytes.len() as u64)?, bytes);
+        assert!(read_limited(path, bytes.len() as u64 - 1).is_err());
+    }
+    Ok(())
 }
 
 fn classify(output: &ProcessOutput, failure: &'static str) -> Result<()> {
