@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preserve UTF-8 state and raw bytes across native stderr redirection.
+  Restore stdout byte evidence with its text and prevent false empty-stderr claims.
+  Preserve native process outcomes and the file-backed stderr record.
+
 - Check memory input type and size on the open file handle.
   Use nonblocking Unix input opens and reject final symbolic links.
   Refuse substituted FIFOs before detector setup, including FIFOs without a writer.

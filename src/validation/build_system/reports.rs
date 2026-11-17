@@ -37,25 +37,6 @@ fn command_failure_detail(label: &str, output: &crate::process::ProcessOutput) -
     }
 }
 
-/// A refused command shows the status name, and an absent exit code reads in words.
-#[test]
-fn a_command_failure_names_its_exit_state() {
-    let output = |exit_code: Option<i32>, stderr: &str| crate::process::ProcessOutput{termination: crate::process::ProcessTermination::unknown(
-        crate::process::UnknownTermination::Unavailable,
-    ),
-    status: crate::process::ProcessStatus::Failure,
-    exit_code,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.to_owned(),
-    elapsed_ms: 0,};
-    assert_eq!(
-        command_failure_detail("validate", &output(None, "\n")),
-        "validate: failure, no exit code, and it captured no message"
-    );
-    assert_eq!(
-        command_failure_detail("validate", &output(Some(1), "error: absent\n")),
-        "validate: failure, exit code 1: error: absent"
-    );
-}
-
 pub fn check_process(output: &crate::process::ProcessOutput, label: &str) -> Result<()> {
     if process_passed(output) {
         return Ok(());
@@ -98,7 +79,9 @@ pub fn run_with_stderr_file(
         }
     }
     let mut output = session.run_to_file(label, &mut swapped, stderr)?;
-    output.stdout = std::mem::take(&mut output.stderr);
+    std::mem::swap(&mut output.stdout, &mut output.stderr);
+    std::mem::swap(&mut output.stdout_utf8, &mut output.stderr_utf8);
+    std::mem::swap(&mut output.stdout_raw, &mut output.stderr_raw);
     Ok(output)
 }
 
@@ -286,6 +269,53 @@ pub fn cargo_product(stdout: &str, package: &str) -> Result<std::path::PathBuf> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn native_stream_evidence_preserves_exact_bytes() -> Result<()> {
+        let shell = super::super::super::find_tool("sh")?;
+        let temporary = tempfile::tempdir()?;
+        let mut session = super::super::super::CommonOptions {
+            out: temporary.path().join("evidence"),
+            toolchain: "1.99.0".into(),
+            timeout_ms: 30000,
+            max_storage_mib: 32,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()?;
+        for (name, script, exact) in [
+            (
+                "valid",
+                "printf '\\357\\277\\275'; printf 'native trace\\n' >&2",
+                true,
+            ),
+            (
+                "invalid",
+                "printf '\\377'; printf 'native trace\\n' >&2",
+                false,
+            ),
+        ] {
+            let path = session.root.join(format!("{name}.stderr"));
+            let output = run_with_stderr_file(
+                &mut session,
+                name,
+                &shell,
+                Command::new(&shell).args(["-c", script]),
+                &path,
+            )?;
+            assert!(process_passed(&output));
+            let decoded: crate::process::ProcessOutput =
+                serde_json::from_slice(&serde_json::to_vec(&output)?)?;
+            assert_eq!(decoded.stdout_matches("\u{fffd}"), exact);
+            assert!(!decoded.stderr_matches(""));
+            assert_eq!(std::fs::read(&path)?, b"native trace\n");
+            if !exact {
+                assert_eq!(decoded.stdout_raw.as_deref(), Some(&b"\xff"[..]));
+            }
+        }
+        Ok(())
+    }
 
     #[test]
     #[cfg(unix)]

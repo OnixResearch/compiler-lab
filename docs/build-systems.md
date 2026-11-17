@@ -58,6 +58,12 @@ Native validation needs the compiler host target from the receipt.
 The source snapshot must contain `Cargo.lock` and `nix/package.nix`.
 The lab retains a copy of the receipt in the output.
 
+The Nix stream adapter writes native stderr to a file under the session budget.
+It restores stdout together with its UTF-8 state and optional raw bytes.
+The file-backed stderr stream keeps unknown pipe-encoding state.
+An empty display string does not establish empty stderr.
+Process status, exit code, and termination evidence remain unchanged.
+
 Use the exact revisions and hashes in these tracked manifests:
 
 - [Nix adapter pins](../src/validation/build_system/nix-pins.json): Crane, crate2nix, naersk, Nixpkgs, and rust-overlay.
