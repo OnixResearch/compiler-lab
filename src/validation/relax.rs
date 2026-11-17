@@ -29,6 +29,21 @@ const MAX_REPORT: u64 = 64 * 1024 * 1024;
 /// The deadline of the timeout control, far below any default deadline.
 const CONTROL_TIMEOUT: Duration = Duration::from_millis(3000);
 const UNSUPPORTED_CASE_FEATURES: [&str; 2] = ["buffers", "contracts"];
+/// What every case input excludes, so a report names the boundaries that its evidence covers.
+const BOUNDARIES: [(&str, &str); 3] = [
+    (
+        "inputs",
+        "Each case is one source file. No Cargo manifest, lockfile, feature, or build script takes part.",
+    ),
+    (
+        "native_shims",
+        "No case links a native crate or C library, and the host leaves --allow-c off.",
+    ),
+    (
+        "cache",
+        "MAKEPAD_RUN_CACHE=off, so Relax's disk cache neither serves nor records code.",
+    ),
+];
 
 #[derive(clap::Args, Debug, Clone, Serialize)]
 pub struct Options {
@@ -262,6 +277,7 @@ struct Report {
     reference: Option<Toolchain>,
     profiles: Vec<ProfileRecord>,
     unsupported_case_features: [&'static str; 2],
+    boundaries: [(&'static str, &'static str); 3],
     replay_of: Option<PathBuf>,
     cases: Vec<CaseRecord>,
     controls: Vec<Control>,
@@ -300,6 +316,7 @@ pub fn run(options: Options) -> Result<bool> {
         reference: None,
         profiles: Vec::new(),
         unsupported_case_features: UNSUPPORTED_CASE_FEATURES,
+        boundaries: BOUNDARIES,
         replay_of: options.replay.clone(),
         cases: Vec::new(),
         controls: Vec::new(),
