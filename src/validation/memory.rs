@@ -13,6 +13,7 @@ use clap::{Args, ValueEnum};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
+    io::Read,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -1310,8 +1311,18 @@ fn bounded_read(path: &Path) -> Result<String> {
         "Input must be a regular file of at most one MiB: {}",
         path.display()
     );
-    fs::read_to_string(path).with_context(|| format!("Cannot read {}", path.display()))
+    let file = fs::File::open(path).with_context(|| format!("Cannot read {}", path.display()))?;
+    bounded_contents(file, metadata.len() as usize)
+        .with_context(|| format!("Cannot read {}", path.display()))
 }
+
+fn bounded_contents(input: impl Read, capacity: usize) -> Result<String> {
+    let mut bytes = Vec::with_capacity(capacity + 1);
+    input.take(INPUT_LIMIT + 1).read_to_end(&mut bytes)?;
+    ensure!(bytes.len() as u64 <= INPUT_LIMIT, "Input exceeds one MiB");
+    String::from_utf8(bytes).context("The memory input is not valid UTF-8")
+}
+
 // Decode retained bytes relative to their resolved manifest directory.
 fn import_cases(root: &Path, contents: &str) -> Result<Vec<Case>> {
     let manifest: ImportManifest = serde_json::from_str(contents)?;
@@ -2217,6 +2228,38 @@ mod tests {
             Some(&imported[0].contract),
             retained.cases[0].validity_contract.as_ref()
         );
+    }
+
+    #[test]
+    fn input_growth_stops_at_the_byte_limit() {
+        use std::io::{Seek, Write};
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("input");
+        let original = vec![b'x'; INPUT_LIMIT as usize];
+        fs::write(&path, &original).unwrap();
+        let mut input = fs::File::open(&path).unwrap();
+        let capacity = input.metadata().unwrap().len() as usize;
+        fs::OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap()
+            .write_all(&original)
+            .unwrap();
+
+        assert!(bounded_contents(&mut input, capacity).is_err());
+        assert_eq!(input.stream_position().unwrap(), INPUT_LIMIT + 1);
+    }
+
+    #[test]
+    fn an_input_at_the_byte_limit_keeps_utf8_text() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("input");
+        let expected = "\u{fffd}".repeat(INPUT_LIMIT as usize / 3) + "x";
+        assert_eq!(expected.len() as u64, INPUT_LIMIT);
+        fs::write(&path, &expected).unwrap();
+
+        assert_eq!(bounded_read(&path).unwrap(), expected);
     }
 
     #[test]

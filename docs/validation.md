@@ -511,6 +511,10 @@ A later input-file replacement cannot change the selected cases, validity contra
 Source paths resolve relative to the captured manifest's resolved directory.
 An invalid captured manifest still retains its original bytes for the refusal report.
 
+Import reads stop at one MiB plus one byte.
+The lane refuses larger inputs before detector setup, even if a file grows after the metadata check.
+Complete UTF-8 input at one MiB remains eligible.
+
 The detector, O0 reference, and O2 candidate enable debug assertions and overflow checks.
 Optimization alone must not change `cfg(debug_assertions)` or overflow behavior.
 Reports retain the flags in `request.program_flags`.

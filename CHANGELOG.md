@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Limit memory input reads to one MiB plus one byte.
+  Reject larger inputs before detector setup, even when a file grows after its metadata check.
+  Preserve complete UTF-8 input at the byte limit.
+
 - Preserve explicit UTF-8 capture state and exact non-UTF-8 output bytes in process records.
   Compare memory detector and native outputs against exact expected UTF-8 bytes.
   Exclude lossy display text and unknown legacy encoding from exact acceptance.
