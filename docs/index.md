@@ -31,7 +31,7 @@ Start with a reader path, then use the topic references for exact prerequisites 
 | [Reproducible benchmarks](benchmarking.md) | Workloads, cache states, raw samples, report interpretation, and baseline comparisons |
 | [Compiler validation](validation.md) | Revisions, MIR, conformance, corpus, C libraries, source mutation, memory, protocols, targets, snapshots, and tool identities |
 | [Optional build systems](build-systems.md) | Mantle, Crane, crate2nix, naersk, Nixpkgs, Buck2, and Bazel |
-| [Formal verification](formal-verification.md) | Kani, AArch64 artifact proofs, Terrane, statement audits, and static RISC-V proofs |
+| [Formal verification](formal-verification.md) | Kani, AArch64 artifact proofs, Terrane, statement audits, static RISC-V proofs, and MM0 certificates |
 | [External proof workflows](proof-workflows.md) | Verus, Vermilion, translation, provenance, mutant matrices, proof repair, and the fixed corpus |
 | [Architecture](architecture.md) | Case semantics, source map, process boundaries, evidence identity, and limits |
 | [Development](development.md) | Checks, pinned lane tools, CI scope, change requirements, and external inputs |

@@ -2,7 +2,7 @@
 
 [Documentation index](index.md) · [Validation protocols](validation.md) · [Proof workflows](proof-workflows.md)
 
-Topics: [Kani](#kani), [AArch64](#aarch64-artifact-proofs), [Terrane](#terrane), [Statement audits](#statement-audits), [RISC-V](#static-risc-v-proof).
+Topics: [Kani](#kani), [AArch64](#aarch64-artifact-proofs), [Terrane](#terrane), [Statement audits](#statement-audits), [RISC-V](#static-risc-v-proof), [MM0 certificates](#mm0-certificate-admission).
 
 All examples start at the repository root. Use new output directories. Setup and native execution do not establish proof acceptance.
 See [validation](validation.md) for compiler protocols, lifecycle controls, and general validation.
@@ -920,6 +920,248 @@ The exporter must preserve the selected declaration closure.
 Its exporter source revision is `caccfbebbc99077962b3321125b2375bb3fa22db`.
 An exporter from another Lean version can reject compiled modules with `incompatible header`.
 
+## MM0 certificate admission
+
+### Purpose and setup
+
+`mm0-certificate` admits one caller-frozen [MM0](https://github.com/digama0/mm0/tree/0d414c0bfdaaeb7fea571895127abc1fa5a3d956) certificate with the pinned parser-enabled `mm0-c` checker.
+The first obligation family is a Noble wrapping-I64 constant-fold rewrite.
+An accepted certificate is experimental model-level evidence.
+It replaces no Lean check, because MM0 does not consume Lean exports.
+The official replay and Nanoda requirements of [independent Lean acceptance](#independent-lean-acceptance) stay unchanged.
+
+```sh
+python3 nix/setup-mm0-certificate.py --out .tools/mm0-certificate
+cargo build --locked
+./target/debug/compiler-lab validate mm0-certificate \
+  --tools-root .tools/mm0-certificate/tools \
+  --request path/to/request.json \
+  --out runs/mm0-certificate
+./target/debug/compiler-lab validate mm0-certificate \
+  --tools-root .tools/mm0-certificate/tools \
+  --replay runs/mm0-certificate \
+  --out runs/mm0-certificate-replay
+```
+
+Replace `path/to/request.json` with a caller-frozen request.
+Supply exactly one of `--request` and `--replay`.
+Replay reads the retained `submission/` copies and runs no proof producer.
+The host needs `nix`, `nix-store`, and `nix-instantiate` on `PATH`.
+
+[`nix/mm0-certificate.nix`](../nix/mm0-certificate.nix) builds the checker from the [pins](../src/validation/mm0_certificate/pins.json).
+The pins name MM0 revision `0d414c0bfdaaeb7fea571895127abc1fa5a3d956`, its source NAR hash, its `git archive` digest, and each `mm0-c` source digest.
+GCC 15.2.0 from nixpkgs `f205b5574fd0cb7da5b702a2da51507b7f4fdd1b` runs `cc -O2 main.c -o mm0-c` with Nix hardening disabled.
+The closure retains the compiler wrapper command lines in `share/compiler-lab/build-checker.log`.
+The pins prohibit `NO_PARSER`, `BARE`, and `HIGHWATER`.
+Another build needs a separately qualified profile.
+The closure also holds a negative `NO_PARSER` build for controls, GNU time 1.10 for measurements, and the pinned `peano.mm0` and `peano_hex.mm0` base theory.
+
+Admission recomputes the canonical derivation with `nix-instantiate`, verifies the closure with `nix store verify --recursive`, and retains `nix path-info`.
+The pins qualify binary digests for `x86_64-linux` only.
+Another host reports `unsupported`.
+An absent closure or Nix tool reports `unavailable`.
+
+`--producer` also builds the untrusted `mm0-rs` producer without default features.
+Fixture generation and [cost measurements](#measurements-and-recommendation) use it. Admission never runs it.
+
+### Frozen request
+
+The caller freezes the request before a producer runs.
+Schema `1` has kind `compiler-lab-mm0-certificate-request` and two parts.
+
+| Field | Content |
+| --- | --- |
+| `frozen.checker` | Profile `mm0-c-parser-v1`, build command, flags, defines, and `parser_enabled: true` |
+| `frozen.obligation_profile` | `ngraph-i64-wrapping-v1` |
+| `frozen.specification` | Caller theory digest, base theory imports in inclusion order, and flattened specification digest |
+| `frozen.approved_axioms` | Full declaration of every axiom in the flattened specification |
+| `frozen.definitions` | Full declaration of every caller definition |
+| `frozen.interpretation` | Names of the modulus, wrapping addition, and wrapping multiplication definitions |
+| `frozen.obligations` | Each required theorem declaration, its role, its subject, and an optional fold step |
+| `frozen.subjects` | Subject names, representation, certificate format, and the digests of both graphs and the certificate |
+| `presented` | Paths of the theory, flattened specification, MMB proof, subject files, and an optional producer receipt |
+
+Presented paths are relative to the request file.
+A declaration matches by MM0 tokens. Each whitespace run in a math string counts as one space.
+The roles are `endpoint-equivalence`, `fold-fact`, and `lemma`.
+An endpoint obligation states equality of every ordered output for every input.
+A fold fact states the wrapping sum of one certified step.
+A lemma matches its frozen declaration only.
+The producer receipt stays untrusted metadata, retained verbatim.
+This abbreviated request shows one obligation of each role:
+
+```json
+{
+  "schema": 1,
+  "kind": "compiler-lab-mm0-certificate-request",
+  "frozen": {
+    "checker": {"profile": "mm0-c-parser-v1", "build": "cc -O2 main.c -o mm0-c",
+      "flags": ["-O2"], "defines": [], "parser_enabled": true},
+    "obligation_profile": "ngraph-i64-wrapping-v1",
+    "specification": {"theory_sha256": "66dab1e3…", "imports": ["peano_hex.mm0", "peano.mm0"],
+      "flattened_sha256": "87391df3…"},
+    "approved_axioms": ["axiom ax_1 (a b: wff): $ a -> b -> a $;"],
+    "definitions": ["def uadd (a b: nat): nat = $ (a + b) % modulus $;"],
+    "interpretation": {"modulus": "modulus", "add": "uadd", "mul": "umul"},
+    "obligations": [
+      {"role": "endpoint-equivalence", "subject": "small", "declaration":
+        "theorem endpoint_small (a: nat): $ 3 : 5 : umul a (uadd 3 5) : 0 = 3 : 5 : umul a 8 : 0 $;"},
+      {"role": "fold-fact", "subject": "small", "declaration": "theorem ufold_small: $ uadd 3 5 = 8 $;"},
+      {"role": "lemma", "declaration": "theorem fold_small: $ 3 + 5 = 8 $;"}
+    ],
+    "subjects": [{"name": "small", "representation": "ngraph-ir/0 ngraph-i64/0",
+      "certificate_format": "ngraph-cert/0 ngraph-sem/0", "before_sha256": "3dd69fc4…",
+      "after_sha256": "221caaec…", "certificate_sha256": "33117f98…"}]
+  },
+  "presented": {"theory": "theory.mm0", "specification": "retained/spec.mm0",
+    "proof": "retained/proof.mmb", "generator": "retained/production.json",
+    "subjects": {"small": {"before": "subjects/small/before.graph",
+      "after": "subjects/small/after.graph", "certificate": "subjects/small/certificate.wire"}}}
+}
+```
+
+A real request lists every approved axiom and caller definition, and full 64-digit digests.
+
+### Admission stages
+
+Every evaluation records each stage verdict.
+The reported stage is the first refusal in this order, so a semantic refusal precedes a digest mismatch.
+
+| Stage | Refusal cause |
+| --- | --- |
+| `request` | Empty inventory, no endpoint obligation, invalid digests, or unpinned imports |
+| `checker-profile` | Changed build, flags, defines, profile, or a disabled parser |
+| `checker-identity` | A noncanonical closure or a checker digest other than the qualified digest |
+| `specification-parse` | Text outside the pinned MM0 statement grammar |
+| `assumption-policy` | An unapproved, changed, missing, or arbitrary-proposition axiom, or an approved axiom outside the pinned base theory |
+| `definitions` | A changed, missing, extra, or abstract caller definition |
+| `interpretation` | A changed wrapping operation, a modulus other than 2^64, or a missing base theory anchor |
+| `obligations` | A missing or changed required theorem, an extra caller theorem, or an axiom that states a required conclusion |
+| `claim-reconstruction` | A stated claim that differs from the claim of the exact subject bytes |
+| `theory-authentication` | A specification other than the flattened caller theory and pinned base theory |
+| `specification-identity`, `subject-identity` | Bytes other than the frozen digests |
+| `logical-check` | A checker rejection, with the checker stage |
+
+The statement splitter also finds an axiom that shares a line with another statement.
+The pinned base theory declares 16 `h2n` digit axioms that way, so the Noble fixture approves 49 axioms.
+
+### Claim reconstruction
+
+The subject decoder reads only the canonical `ngraph-ir/0 ngraph-i64/0` printer form.
+It admits input slots and `input`, `const`, `i64.add`, and `i64.mul` nodes.
+Another operation, a parameter slot, a shape, or a fact is `unsupported`.
+The certificate decoder reads `ngraph-cert/0 ngraph-sem/0` envelopes with `FoldAddConstants` steps.
+The adapter replays every fold on the original graph and requires the exact rewritten graph.
+
+The representation relation reads I64 bits as a natural number below 2^64.
+`i64.add` and `i64.mul` map to the frozen wrapping operations, and input slot `k` maps to theorem binder `k`.
+All ordered outputs form one cons list that ends in `0`. Shared nodes unfold into repeated subterms.
+An endpoint theorem needs one `nat` binder per slot, no hypothesis, and the original endpoint on the left.
+
+The adapter parses each frozen theorem with the notations of the authenticated specification.
+Its parser follows the pinned `mm0-c` precedence rules. It checks no sorts.
+Closed numerals evaluate in the standard model: `d0`, `suc`, `add`, `mul`, and the `h2n` digit axioms.
+An abstract definition, such as `mod`, is not a numeral.
+The interpretation requires `def uadd (a b: nat): nat = $ (a + b) % modulus $;` and the matching multiplication, under the frozen names.
+
+### Checker runs and outcomes
+
+The checker runs as a bounded subprocess. Standard input holds the specification, and the argument names the proof.
+The pinned limits are 1 GiB of address space, 20 s of CPU time, 16 MiB of file size, and no core file.
+`--timeout-ms` bounds the wall time of each run and Nix command.
+
+| Checker result | Classification |
+| --- | --- |
+| Exit `0` with no output | `accepted` |
+| Exit `3` with `some theorems used sorry` | `rejected` at `sorry` |
+| Exit `255` | `rejected` at the stage that names the pinned message |
+| A capacity message, `SIGXCPU`, or a failed proof mapping | `resource-exhausted` |
+| The wall-clock limit | `timeout` |
+| Another signal, exit, or unexpected output | `tool-failure` |
+
+The checker stages are `mmb-header`, `mmb-proof`, `specification-match`, `proof-or-specification`, and `unknown`.
+Six pinned messages occur in both the proof verifier and the specification matcher, so they report `proof-or-specification`.
+
+The admission outcomes are `accepted`, `refused`, `unsupported`, `unavailable`, `timeout`, `resource-exhausted`, `storage-limit`, `tool-failure`, `checker-disagreement`, and `invalid-control-failure`.
+Only `accepted` exits `0`. Every other outcome exits `1`, and an invalid argument exits `2`.
+Acceptance needs every stage, a fresh checker acceptance, and every required control.
+Replay compares the fresh checker verdict with the retained verdict for identical bytes, and a difference reports `checker-disagreement`.
+
+### Required controls
+
+Each admission constructs 23 controls again. Each control names the stage and finding that must refuse it.
+A refusal at another stage does not count.
+
+| Control | Refusing stage |
+| --- | --- |
+| `mmb-sorry`: a proof stream with the Sorry opcode | `logical-check`, checker stage `sorry` |
+| `arbitrary-axiom`: a valid derivation from `oracle_any (p: wff): $ p $` | `assumption-policy`. Raw checking accepts it |
+| `arbitrary-axiom-named-sorry`: the same axiom named `sorry` | `assumption-policy`. Raw checking accepts it |
+| `different-theorem`: a valid proof of another theorem and its own specification | `obligations`. Raw checking accepts it |
+| `different-proof-frozen-specification` | `logical-check`, checker specification match |
+| `extra-axiom`, `changed-axiom-formula` | `assumption-policy` |
+| `renamed-axiom` | `assumption-policy`. Raw checking accepts it, because `mm0-c` matches no axiom names |
+| `changed-definition` | `interpretation` |
+| `missing-obligation` | `obligations` |
+| `weaker-postcondition`, `stronger-precondition` | `claim-reconstruction` |
+| `reordered-outputs`, `unrelated-endpoint`, `changed-shared-use`, `changed-consumed-bits` | `claim-reconstruction` |
+| `stale-subject`: same meaning, changed subject identity | `subject-identity` |
+| `truncated-proof`: cut inside the statement stream | `logical-check`, checker header or proof stage |
+| `malformed-proof`: destroyed header | `logical-check`, checker stage `mmb-header` |
+| `no-parser-checker` | `checker-identity`. The `NO_PARSER` build accepts the changed definition |
+| `changed-checker-settings`: a `HIGHWATER` build request | `checker-profile` |
+| `exhausted-address-space`: 16 MiB | `resource-exhausted` |
+| `exhausted-wall-clock`: a specification stream that never ends | `timeout` |
+
+The [control fixtures](../src/validation/mm0_certificate/controls/manifest.json) come from the pinned producer.
+Controls derived from the submission need a submission whose proof checks.
+A refused submission stays refused whatever these controls show.
+
+### Reports
+
+`report.json` has kind `compiler-lab-mm0-certificate-report`.
+`admission` holds the outcome, the first refusing stage, the checker stage, and every refusing stage.
+`logical_checking`, `exact_subject_admission`, and `correspondence` keep the logical check, the exact-subject claim, and the unproved representation separate.
+`claim_descriptor` records the subjects, specification, propositions, quantifiers, representation relation, and abstract definitions.
+`trust` classifies each boundary as checked, assumed, or unresolved. `authority` grants no Lean, deployment, or other family authority.
+The run directory retains `submission/`, `binding.json`, `controls.json`, `closure-identity.json`, and each command record.
+`binding.json` holds the digest of the compact frozen part, so the caller can compare it with its own record.
+
+### Measurements and recommendation
+
+The [assessment](../src/validation/mm0_certificate/assessment.json) measures the Noble issue 127 fixture, with ten runs of each step on a loaded 32-CPU host:
+
+```sh
+python3 nix/setup-mm0-certificate.py --producer --out .tools/mm0-measure
+python3 nix/measure-mm0-certificate.py --setup .tools/mm0-measure \
+  --fixture path/to/lane --retained-proof path/to/lane/retained/proof.mmb \
+  --repeat 10 --out runs/mm0-measurement
+```
+
+| Step | Median wall time | Median peak RSS | Bytes |
+| --- | --- | --- | --- |
+| Flattening | 12 ms | 2.3 MiB | 34,499 specification bytes |
+| Proof generation | 1,285 ms | 93.7 MiB | 1,242,656 proof bytes |
+| Fresh check of the generated proof | 19.5 ms | 1.3 MiB | |
+| Fresh check of the retained proof | 17.9 ms | 1.3 MiB | 1,242,704 proof bytes |
+| Checker startup on a small fixture | 7.9 ms | 0.8 MiB | |
+
+Generation is deterministic, and both proofs check against the same specification.
+A complete admission with 23 controls takes about 18 s, mostly Nix closure authentication.
+The recommendation is to continue this opt-in profile for bounded wrapping-I64 folds and stop expansion.
+Expansion and promotion need a checked representation argument to the Noble Lean denotation and an independent second checker profile.
+No speed advantage is assumed.
+
+### Trust and limits
+
+The fixture checks are not a soundness audit of `mm0-c`.
+The pinned checker, GCC, glibc, the kernel, the Nix store, and the hardware remain trusted.
+The adapter's decoder, parser, numeral evaluator, and graph-to-term projection are unproved code.
+Cons injectivity, the `div` and `mod` characterization, and the `ngraph-sem/0` operation reading are assumptions in the report.
+No checked representation argument connects this model to the Noble Lean denotation.
+The MMB Sorry opcode fails in the checker. A declared arbitrary-proposition axiom fails in the assumption policy, under any name.
+This profile has no second checker. `second_opinion` was not evaluated, and no profile asks for agreement of two checkers.
+
 ## Switch lowering coverage
 
 `Step::Switch` selects one exact label arm or the default. Saved cases allow at most 32 arms.
@@ -1071,6 +1313,7 @@ See the [verification record](https://github.com/brittonr/compiler-lab/blob/rese
 ## Sources
 
 - [Kani](https://model-checking.github.io/kani/): bounded Rust verification through CBMC.
+- [MM0](https://github.com/digama0/mm0/tree/0d414c0bfdaaeb7fea571895127abc1fa5a3d956): the specification language, the [MMB format](https://github.com/digama0/mm0/blob/0d414c0bfdaaeb7fea571895127abc1fa5a3d956/mm0-c/mmb.md), and the `mm0-c` checker.
 - [OSS Verify proofs](https://github.com/theorem-labs/oss-verify-proofs): exact statements, controls, and trust assumptions.
 - [Linux Process Semantics](https://github.com/theorem-labs/rocq-linux-process-semantics): the reused RISC-V process model.
 - [Formal verification article](https://www.anthropic.com/research/formal-verification): fixed claims, external generation, independent checks, and library reuse.

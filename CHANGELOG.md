@@ -35,6 +35,13 @@
   Evaluate the checked-before-execution policy of issue 189 under the `default` and `check-first` admission settings.
   Check wrong-version, stale-evidence, premature-retirement, edit-binding, and profile mutations, and replay retained edits.
 
+- Add `validate mm0-certificate` for caller-frozen MM0 certificates. Pin MM0 `0d414c0bfdaaeb7fea571895127abc1fa5a3d956` and a parser-enabled `mm0-c` build through Nix.
+  Authenticate the closure, the flattened specification, every axiom declaration, the caller definitions, and the wrapping-I64 interpretation.
+  Reconstruct each endpoint and fold claim from the exact Noble subject bytes. Name the checker stage of each rejection.
+  Keep refused, unsupported, unavailable, timeout, resource-exhausted, tool-failure, checker-disagreement, and control failures nonaccepting.
+  Run 23 required controls in every admission, including the MMB Sorry opcode, an arbitrary-proposition axiom under two names, a `NO_PARSER` build, and resource exhaustion.
+  Record generation and checking costs, and recommend continuing the opt-in profile without expansion.
+
 - Check frozen detector compiler bytes before AddressSanitizer admission.
   Bind Miri screening to compiler, Cargo, Miri, and Cargo Miri identities.
   Reject changed, missing, or nonregular frozen tools as `harness_error`. Preserve valid tool aliases and raw process records.

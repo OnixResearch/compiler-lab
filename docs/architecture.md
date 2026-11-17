@@ -169,6 +169,7 @@ It does not claim a javac O0/O2 optimization comparison.
 | [`src/validation/relax.rs`](../src/validation/relax.rs), [`src/validation/relax_live.rs`](../src/validation/relax_live.rs), [`nix/relax.nix`](../nix/relax.nix) | Pinned Relax host, scalar comparisons, and live-update scenarios. |
 | [`src/validation/hardware.rs`](../src/validation/hardware.rs), [`src/validation/hardware/`](../src/validation/hardware/) | Versioned hardware contracts, frozen manifest bindings, and supplied evidence admission. |
 | [`src/validation/rtl_equivalence.rs`](../src/validation/rtl_equivalence.rs), [`src/validation/rtl_equivalence/fixtures/`](../src/validation/rtl_equivalence/fixtures/) | External combinational RTL admission with Icarus simulation and Yosys equivalence. |
+| [`src/validation/mm0_certificate.rs`](../src/validation/mm0_certificate.rs), [`nix/mm0-certificate.nix`](../nix/mm0-certificate.nix) | Caller-frozen MM0 certificates, subject claim reconstruction, the pinned `mm0-c` checker, and required controls. |
 | [`src/semantic_trace.rs`](../src/semantic_trace.rs), [`src/validation/semantic.rs`](../src/validation/semantic.rs) | Versioned semantic traces, budgeted input-witness search, and retained semantic replays. |
 | [`src/dataset.rs`](../src/dataset.rs), [`src/dataset/partition.rs`](../src/dataset/partition.rs) | Teacher corpus records plus public feedback, private entropy-derived, and frozen comparison inputs. |
 | [`src/build_inputs.rs`](../src/build_inputs.rs) | Copies the crate inputs that self-test and coverage fixtures need. |
