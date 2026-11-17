@@ -1108,3 +1108,18 @@ fn a_request_rejects_unknown_fields() {
     let text = r#"{"schema": 1, "kind": "compiler-lab-mm0-certificate-request", "frozen": {}, "presented": {}, "extra": 1}"#;
     assert!(serde_json::from_str::<Request>(text).is_err());
 }
+
+#[test]
+fn a_truncated_proof_ends_inside_its_statement_stream() {
+    for name in ["different.mmb", "oracle.mmb", "sorry.mmb"] {
+        let proof = controls::fixture(name).unwrap();
+        let start = u32::from_le_bytes(proof[24..28].try_into().unwrap()) as usize;
+        let index = u64::from_le_bytes(proof[32..40].try_into().unwrap()) as usize;
+        let end = controls::stream_end(proof).unwrap();
+        assert_eq!(proof[end], 0, "{name}");
+        assert!(end < index, "{name}: the index follows the stream");
+        let cut = controls::truncated(proof).len();
+        assert!(start < cut && cut < end, "{name}: {start} < {cut} < {end}");
+    }
+    assert_eq!(controls::truncated(b"short").len(), 2);
+}

@@ -67,6 +67,14 @@ pub(super) const REQUIRED: [&str; 23] = [
     "exhausted-wall-clock",
 ];
 
+/// Controls that check only compiler-lab fixtures, independent of the submission.
+const FIXTURE_CONTROLS: [&str; 4] = [
+    "mmb-sorry",
+    "arbitrary-axiom",
+    "arbitrary-axiom-named-sorry",
+    "different-theorem",
+];
+
 /// One fixture file, checked against the manifest digest.
 pub(super) fn fixture(name: &str) -> Option<&'static [u8]> {
     let manifest: Value = serde_json::from_str(MANIFEST).ok()?;
@@ -765,7 +773,7 @@ pub(super) fn run(
             material,
             "truncated-proof",
             None,
-            Some(proof[..proof.len() / 2].to_vec()),
+            Some(truncated(&proof)),
         )?,
         qualified,
     ));
@@ -773,7 +781,7 @@ pub(super) fn run(
         session,
         &mut results,
         "truncated-proof",
-        "A truncated proof cannot produce acceptance. The checker names the stage that refused it.",
+        "A proof cut inside its proof stream cannot produce acceptance. The checker names the stage that refused it.",
         checker_refused(&[
             CheckerStage::MmbHeader,
             CheckerStage::MmbProof,
@@ -914,14 +922,69 @@ pub(super) fn run(
                 else { format!("The run gave {}, not {expected}", run.verdict.label()) }}),
         );
     }
+    for result in &mut results {
+        let derived = {
+            let name = result["name"].as_str().unwrap_or_default();
+            !FIXTURE_CONTROLS.contains(&name) && result["input"] != "fixture"
+        };
+        result["derived_from_submission"] = Value::Bool(derived);
+    }
     let names: Vec<&str> = results
         .iter()
         .filter_map(|result| result["name"].as_str())
         .collect();
     let complete =
         REQUIRED.iter().all(|name| names.contains(name)) && names.len() == REQUIRED.len();
+    let held = results
+        .iter()
+        .filter(|result| result["passed"] == true)
+        .count();
     Ok(
         json!({"schema": 1, "required": REQUIRED, "complete": complete,
-        "passed": passed_all && complete, "results": results}),
+        "passed": passed_all && complete, "held": held, "failed": results.len() - held,
+        "presented_proof_checked": accepted,
+        "scope": "Controls derived from the submission need a submission whose proof checks. A refused submission stays refused whatever these controls show.",
+        "results": results}),
     )
+}
+
+fn little_endian(bytes: &[u8]) -> usize {
+    bytes
+        .iter()
+        .rev()
+        .fold(0, |value, byte| (value << 8) | usize::from(*byte))
+}
+
+/// The offset of the `CMD_END` byte that ends the MMB statement stream.
+///
+/// The header holds `p_proof` at offset 24. Each statement starts with a command byte whose
+/// two high bits give the width of its data field, and that data is the offset of the next
+/// statement, as in the pinned `verify` loop.
+pub(super) fn stream_end(proof: &[u8]) -> Option<usize> {
+    let mut position = little_endian(proof.get(24..28)?);
+    loop {
+        let command = *proof.get(position)?;
+        if command == 0 {
+            return Some(position);
+        }
+        let width = [0, 1, 2, 4][usize::from(command >> 6)];
+        let data = little_endian(proof.get(position + 1..position + 1 + width)?);
+        if data == 0 {
+            return None;
+        }
+        position = position.checked_add(data)?;
+    }
+}
+
+/// Cut a proof halfway through its statement stream.
+///
+/// Debugging names and the index can follow the stream. A cut there can leave a valid
+/// proof, so the cut falls inside the statements themselves.
+pub(super) fn truncated(proof: &[u8]) -> Vec<u8> {
+    let start = proof.get(24..28).map(little_endian);
+    let cut = match (start, stream_end(proof)) {
+        (Some(start), Some(end)) if start < end => start + (end - start) / 2,
+        _ => proof.len() / 2,
+    };
+    proof[..cut].to_vec()
 }
