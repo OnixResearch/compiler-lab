@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the first failing revision in the report detail.
+
 - Correct the snapshot guide: a stable capture reports `unsupported`.
   Add a contract test that runs the stable refusal and checks the detail.
 

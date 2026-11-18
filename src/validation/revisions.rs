@@ -167,7 +167,10 @@ pub fn run(options: Options) -> Result<bool> {
             Vec::new()
         }
     };
-    let detail = error.or_else(|| passed.then(|| pass_detail(observations.len())));
+    let detail = error
+        .or_else(|| passed.then(|| pass_detail(observations.len())))
+        .or_else(|| observer.failure_detail())
+        .or_else(|| observation_failure(&observations));
     session.finish(&serde_json::json!({
         "schema": REPORT_SCHEMA, "kind": "revisions", "passed": passed, "outcome": outcome,
         "detail": detail, "observations": observations, "cache_protocol": cache_protocol,
@@ -186,6 +189,23 @@ pub fn run(options: Options) -> Result<bool> {
 }
 
 /// The pass sentence names the revisions, the execution, and the cache protocol.
+/// The first revision that did not pass supplies the top-level cause.
+fn observation_failure(observations: &[Observation]) -> Option<String> {
+    observations.iter().find_map(|observation| {
+        if observation.outcome == Outcome::Pass {
+            return None;
+        }
+        let cause = observation
+            .detail
+            .clone()
+            .unwrap_or_else(|| format!("The revision ended with {}.", observation.outcome.label()));
+        Some(super::sentence(format!(
+            "Revision {}: {cause}",
+            observation.revision
+        )))
+    })
+}
+
 fn pass_detail(revisions: usize) -> String {
     format!(
         "Every one of the {revisions} revisions matched its expected result as a direct rustc execution, and the cache protocol check is valid."

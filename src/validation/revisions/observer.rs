@@ -126,6 +126,30 @@ impl Report {
         }
     }
 
+    /// The first row that did not pass, with its revision and cause.
+    pub(super) fn failure_detail(&self) -> Option<String> {
+        self.rows.iter().find_map(|row| {
+            let failed = row.semantic != Outcome::Pass
+                || row.work != Outcome::Pass
+                || row.collection != Outcome::Pass;
+            if !failed {
+                return None;
+            }
+            let cause = row.detail.clone().unwrap_or_else(|| {
+                format!(
+                    "The row ended with {} work, {} semantic, and {} collection.",
+                    row.work.label(),
+                    row.semantic.label(),
+                    row.collection.label()
+                )
+            });
+            Some(crate::validation::sentence(format!(
+                "Revision {}: {cause}",
+                row.revision
+            )))
+        })
+    }
+
     pub(super) fn passed(&self) -> bool {
         !self.selected
             || (self.semantic == Outcome::Pass
@@ -765,6 +789,47 @@ fn collect(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A failed row supplies the top-level cause, and a pass supplies none.
+    #[test]
+    fn a_failed_row_supplies_the_top_level_cause() {
+        let mut report = Report::new(true);
+        report.rows.push(Row {
+            revision: 2,
+            observer_enabled: true,
+            semantic: Outcome::Pass,
+            work: Outcome::Fail,
+            collection: Outcome::Pass,
+            raw_counters: "observer/raw/0002-observer-on.json".to_owned(),
+            elapsed_ms: vec![1],
+            detail: Some(
+                "Query evaluation identities differ from the declared fixture work set".to_owned(),
+            ),
+        });
+        assert_eq!(
+            report.failure_detail().as_deref(),
+            Some(
+                "Revision 2: Query evaluation identities differ from the declared fixture work set."
+            )
+        );
+        let mut uncaused = Report::new(true);
+        uncaused.rows.push(Row {
+            revision: 3,
+            observer_enabled: true,
+            semantic: Outcome::Fail,
+            work: Outcome::Pass,
+            collection: Outcome::Pass,
+            raw_counters: String::new(),
+            elapsed_ms: vec![],
+            detail: None,
+        });
+        let detail = uncaused
+            .failure_detail()
+            .expect("A failed row names itself");
+        assert!(detail.contains("Revision 3"), "{detail}");
+        assert!(detail.ends_with('.'), "{detail}");
+        assert_eq!(Report::new(true).failure_detail(), None);
+    }
 
     fn raw(step: &Step) -> Counters {
         let mut counters = evaluate(step, &mut Cache::new(), false, Control::Fixed, 0).unwrap();

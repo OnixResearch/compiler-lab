@@ -127,6 +127,7 @@ Each revision must match its non-incremental native reference.
 ```
 
 The fixed control passes. The seeded control and its replay return exit code `1`.
+A failing revision names its first cause in `detail`, and that detail ends with one full stop.
 Their semantic results pass, but their work results reject excess query evaluations.
 
 The controlled engine uses stable lexical function identities.
