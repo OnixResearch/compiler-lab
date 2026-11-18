@@ -578,6 +578,9 @@ The report retains the original process result and names the case and capture li
 No native comparison starts for an incomplete observation.
 A complete observation at the byte bound remains eligible.
 
+A memory pass names its case count and the identity checks that held.
+A memory refusal detail ends with one full stop.
+
 The retained Rust source must match `source_blake3` before and after each compiler or program execution.
 A final check covers every case before report acceptance.
 The source must remain a regular file of at most one MiB.

@@ -191,10 +191,25 @@ pub fn run(options: Options) -> Result<bool> {
             report.outcome = Outcome::from_error(&error);
         }
         report.error = Some(format!("{error:#}"));
-        report.detail = report.error.clone();
+        report.detail = report.error.clone().map(super::sentence);
         report.passed = false;
     }
     session.finish(&report, report.passed)
+}
+
+/// A pass names its case count and the identity checks that held, so it is not bare.
+fn pass_detail(cases: usize) -> Option<String> {
+    if cases == 0 {
+        return None;
+    }
+    let noun = if cases == 1 {
+        "memory case"
+    } else {
+        "memory cases"
+    };
+    Some(format!(
+        "Every one of the {cases} {noun} matched its expected result, and every retained identity held."
+    ))
 }
 
 fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Result<()> {
@@ -322,7 +337,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         report.outcome = Outcome::Unsupported;
         report.error =
             Some("Detector, reference, and candidate host targets must match".to_owned());
-        report.detail = report.error.clone();
+        report.detail = report.error.clone().map(super::sentence);
         return Ok(());
     }
     let detector_evidence = serde_json::json!({
@@ -384,6 +399,9 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             .find(|case| case.outcome != Outcome::Pass)
             .map_or(Outcome::Unverified, |case| case.outcome)
     };
+    if report.outcome == Outcome::Pass {
+        report.detail = pass_detail(report.cases.len());
+    }
     if report.outcome == Outcome::Unverified
         && let Some(case) = report
             .cases
@@ -2435,5 +2453,16 @@ mod tests {
     #[ignore = "Requires a pinned nightly toolchain with address sanitizer support"]
     fn real_address_sanitizer_accepts_valid_cases_and_rejects_control() {
         real_detector("address");
+    }
+
+    #[test]
+    fn a_memory_pass_names_its_case_count() {
+        assert_eq!(pass_detail(0), None);
+        let one = pass_detail(1).expect("One case names itself");
+        assert!(one.contains("1 memory case"), "{one}");
+        assert!(one.ends_with('.'), "{one}");
+        let five = pass_detail(5).expect("Five cases name themselves");
+        assert!(five.contains("5 memory cases"), "{five}");
+        assert_eq!(five.matches('.').count(), 1, "{five}");
     }
 }

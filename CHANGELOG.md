@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Name the case count and the identity checks on a memory pass.
+  Route a memory refusal detail through the shared sentence rule.
+
 - Capture corpus manifests once before session creation.
   Retain exact input bytes and execute the validated dependency revisions.
   Preserve canonical roots for regular files and symbolic-link aliases.
