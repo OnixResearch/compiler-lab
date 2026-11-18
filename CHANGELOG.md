@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End an ELF facts detail with one full stop.
+
 - Name the capture and diff counts in a snapshot report.
 
 - Name the stages on a target pass.

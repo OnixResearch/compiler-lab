@@ -516,7 +516,7 @@ pub fn run(options: Options) -> Result<bool> {
                 Outcome::from_error(&error)
             };
         }
-        report.detail = format!("{error:#}");
+        report.detail = super::sentence(format!("{error:#}"));
         report.complete = false;
     }
     report.passed = report.complete && report.outcome == Outcome::Pass;
