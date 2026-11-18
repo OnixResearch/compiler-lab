@@ -6472,4 +6472,35 @@ mod tests {
         }
         found
     }
+
+    /// The snapshot guide names the stable refusal outcome, and the CLI matches it.
+    #[test]
+    fn a_stable_snapshot_refusal_is_unsupported() {
+        let text = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/validation.md"),
+        )
+        .expect("The validation guide reads");
+        assert!(
+            text.contains("The stable default cannot pass `-Z` flags, and the command then reports `unsupported`."),
+            "The guide names the stable refusal outcome"
+        );
+        let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
+            .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
+        let work = tempfile::tempdir().expect("The work area opens");
+        let output = std::process::Command::new(&binary)
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .args(["validate", "snapshots", "--out"])
+            .arg(work.path().join("out"))
+            .args(["capture", "--source", "src/integer.rs"])
+            .output()
+            .expect("The capture starts");
+        assert_eq!(output.status.code(), Some(1), "The stable capture refuses");
+        let report: serde_json::Value = serde_json::from_slice(
+            &std::fs::read(work.path().join("out/report.json")).expect("The report reads"),
+        )
+        .expect("It decodes");
+        assert_eq!(report["outcome"], "unsupported");
+        let detail = report["detail"].as_str().expect("The detail reads");
+        assert!(detail.ends_with('.'), "{detail}");
+    }
 }

@@ -2977,7 +2977,7 @@ A target detail ends with one full stop.
 ## Snapshots
 
 Capture runs need an installed dated nightly.
-The stable default cannot pass `-Z` flags, and the command then reports `unverified`.
+The stable default cannot pass `-Z` flags, and the command then reports `unsupported`.
 The `detail` field keeps the compiler message.
 A snapshot detail ends with one full stop.
 

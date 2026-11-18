@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Correct the snapshot guide: a stable capture reports `unsupported`.
+  Add a contract test that runs the stable refusal and checks the detail.
+
 - End a MIR and snapshot detail with one full stop.
 
 - End a build-system detail with one full stop.
