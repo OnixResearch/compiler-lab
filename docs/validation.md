@@ -2975,7 +2975,7 @@ Do not supply a remote command through `--ssh-arg`.
 Reports bind sysroot, linker, runner, target, architecture, operating system, and artifact hashes.
 Compilation alone does not prove target execution.
 Emulator and runtime evidence do not establish native hardware behavior.
-A target detail ends with one full stop.
+A target detail and each observation detail end with one full stop.
 A target pass names its stages.
 
 ## Snapshots

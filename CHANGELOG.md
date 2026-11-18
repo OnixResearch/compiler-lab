@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End each target observation detail with one full stop.
+
 - Name the result on a Verus artifact pass.
   End a Verus artifact refusal with one full stop.
 

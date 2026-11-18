@@ -150,7 +150,7 @@ struct Report {
 
 impl Report {
     fn observe(&mut self, stage: &str, outcome: Outcome, detail: impl Into<String>) {
-        let detail = detail.into();
+        let detail = super::sentence(detail.into());
         if outcome != Outcome::Pass && self.detail.is_none() {
             self.detail = Some(super::sentence(format!("{stage}: {detail}")));
         }
@@ -904,6 +904,8 @@ mod tests {
         report.observe("target-libraries", Outcome::Unavailable, "absent");
         report.observe("runner", Outcome::Unavailable, "also absent");
         assert_eq!(report.detail.as_deref(), Some("target-libraries: absent."));
+        assert_eq!(report.observations[0].detail, "absent.");
+        assert_eq!(report.observations[1].detail, "also absent.");
         let value = serde_json::to_value(&report).unwrap();
         assert_eq!(value["detail"], "target-libraries: absent.");
     }
