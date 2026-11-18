@@ -2975,6 +2975,7 @@ Reports bind sysroot, linker, runner, target, architecture, operating system, an
 Compilation alone does not prove target execution.
 Emulator and runtime evidence do not establish native hardware behavior.
 A target detail ends with one full stop.
+A target pass names its stages.
 
 ## Snapshots
 

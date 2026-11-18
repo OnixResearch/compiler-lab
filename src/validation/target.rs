@@ -225,11 +225,28 @@ pub fn run(options: Options) -> Result<bool> {
                     .all(|item| item.outcome == Outcome::Pass);
             if report.passed {
                 report.outcome = Outcome::Pass;
+                report.detail = pass_detail(&report.observations);
             }
         }
         Err(error) => report.observe("harness", Outcome::from_error(&error), format!("{error:#}")),
     }
     session.finish(&report, report.passed)
+}
+
+/// A target pass names its stage count and the stages that passed.
+fn pass_detail(observations: &[Observation]) -> Option<String> {
+    if observations.is_empty() {
+        return None;
+    }
+    let stages: Vec<&str> = observations
+        .iter()
+        .map(|item| item.stage.as_str())
+        .collect();
+    Some(super::sentence(format!(
+        "Every one of the {} target stages passed: {}.",
+        stages.len(),
+        stages.join(", ")
+    )))
 }
 
 fn validate_mode(mode: Mode, host: &str, target: &str) -> Result<()> {
@@ -832,6 +849,32 @@ fn wasm_error(error: wasmtime::Error) -> anyhow::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A target pass names its stages and keeps one final stop.
+    #[test]
+    fn a_target_pass_names_its_stages() {
+        assert_eq!(pass_detail(&[]), None);
+        let observations = vec![
+            Observation {
+                stage: "compile-reference".to_owned(),
+                outcome: Outcome::Pass,
+                detail: String::new(),
+            },
+            Observation {
+                stage: "execute-candidate".to_owned(),
+                outcome: Outcome::Pass,
+                detail: String::new(),
+            },
+        ];
+        let detail = pass_detail(&observations).expect("A pass names its stages");
+        assert!(detail.contains("2 target stages"), "{detail}");
+        assert!(
+            detail.contains("compile-reference, execute-candidate"),
+            "{detail}"
+        );
+        assert!(detail.ends_with('.'), "{detail}");
+        assert!(!detail.ends_with(".."), "{detail}");
+    }
 
     /// The first failing stage reaches the top level.
     #[test]
