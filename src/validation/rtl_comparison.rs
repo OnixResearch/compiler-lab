@@ -645,7 +645,9 @@ pub fn run(options: Options) -> Result<bool> {
                 "metric": measurement.metric,
                 "stage": measurement.stage,
                 "source": measurement.source,
-                "reason": "Unsupported stays absent from every frontier",
+                "reason": super::sentence(
+                    "Unsupported stays absent from every frontier".to_owned(),
+                ),
             }));
         }
     }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End protocol and comparison property reasons with one full stop.
+
 - End each target observation detail with one full stop.
 
 - Name the result on a Verus artifact pass.

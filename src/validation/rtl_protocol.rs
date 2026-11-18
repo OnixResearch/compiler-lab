@@ -866,11 +866,16 @@ pub fn run(options: Options) -> Result<bool> {
                 outcome: "unproved".to_owned(),
                 induction: json!({
                     "state": "unsupported",
-                    "reason": "A progress obligation needs a fairness profile that this lane does not check",
+                    "reason": super::sentence(
+                    "A progress obligation needs a fairness profile that this lane does not check"
+                        .to_owned(),
+                ),
                 }),
                 fairness: property.fairness.clone(),
                 counterexample: None,
-                detail: Some("A progress property never counts as safety evidence".to_owned()),
+                detail: Some(super::sentence(
+                    "A progress property never counts as safety evidence".to_owned(),
+                )),
             });
             continue;
         }
@@ -914,7 +919,9 @@ pub fn run(options: Options) -> Result<bool> {
             outcome,
             induction: json!({
                 "state": "unsupported",
-                "reason": "The pinned SAT engine proves only the declared bound",
+                "reason": super::sentence(
+                    "The pinned SAT engine proves only the declared bound".to_owned(),
+                ),
             }),
             fairness: None,
             counterexample: retained.map(|text| serde_json::from_str(&text).unwrap_or(Value::Null)),

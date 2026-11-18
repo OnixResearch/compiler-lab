@@ -3157,9 +3157,11 @@ A builtin conformance pass names its fixtures and ends its refusal with a stop.
 An RTL equivalence observation detail ends with one full stop.
 An RTL synthesis observation detail does the same.
 A joined protocol refusal keeps one period between reasons and at the end.
+A protocol property reason and detail end with one full stop.
 An absent comparison candidate reads as its own sentence.
 A bundle without its netlist names its outcome and the cause.
 A refused comparability key names the digest that the baseline holds.
+A comparison reason ends with one full stop.
 A replay report and each executed bundle report name their outcome, their verdict, and their first cause, and the cause reads as one sentence.
 A campaign result names the same three fields.
 A guided trial names its outcome.
