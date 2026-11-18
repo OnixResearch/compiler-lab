@@ -348,6 +348,7 @@ pub fn run(options: Options) -> Result<bool> {
         }
         Err(error) => (proof::error_outcome(&error), format!("{error:#}")),
     };
+    let detail = super::sentence(detail);
     let kernel_runs: u64 = results
         .iter()
         .map(|result| u64::from(result.kernel_runs))

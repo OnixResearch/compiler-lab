@@ -912,6 +912,7 @@ Each accepts two fresh official and Nanoda pairs and rejects all seven artifact 
 Both kernels also reject the invalid Arena theorem.
 `runs/issues-riscv-current-cli-evidence/summary.json` records reports and checker identities.
 Branch and loop captures remain explicit non-proof results.
+A RISC-V proof detail ends with one full stop.
 
 `runs/issues-riscv-current-20261106` retains a fresh capture and admission set.
 The scalar admission passes with two kernel pairs and twelve rejected controls, and its offline replay passes from the retained capture.

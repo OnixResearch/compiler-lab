@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a RISC-V proof detail with one full stop.
+
 - End an ELF facts detail with one full stop.
 
 - Name the capture and diff counts in a snapshot report.
