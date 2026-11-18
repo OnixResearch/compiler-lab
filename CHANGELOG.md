@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the check and backend counts on a matrix pass.
+
 - End a Terrane detail with one full stop.
 
 - Name the first failing revision in the report detail.

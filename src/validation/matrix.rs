@@ -153,14 +153,19 @@ pub fn run(options: Options) -> Result<bool> {
     }
     let passed = records.iter().all(|record| record.passed);
     let failing = failing_checks(&records);
-    let detail = (!passed && !failing.is_empty()).then(|| {
+    let detail = if !passed && !failing.is_empty() {
         let mut detail = failed_checks_detail(&failing);
         if let Some(cause) = first_child_cause(&session.root, &records) {
             detail.push_str(". The first failing check says: ");
             detail.push_str(&cause);
         }
-        super::sentence(detail)
-    });
+        Some(super::sentence(detail))
+    } else if passed {
+        let checks = records.iter().map(|record| record.checks.len()).sum();
+        pass_detail(records.len(), checks)
+    } else {
+        None
+    };
     session.finish(
         &serde_json::json!({
             "schema": 1,
@@ -211,6 +216,39 @@ fn first_child_cause(root: &Path, records: &[BackendRecord]) -> Option<String> {
                     _ => None,
                 })
         })
+}
+
+/// A matrix pass names its check and backend counts.
+fn pass_detail(backends: usize, checks: usize) -> Option<String> {
+    if checks == 0 {
+        return None;
+    }
+    let check_noun = if checks == 1 {
+        "selected check"
+    } else {
+        "selected checks"
+    };
+    let backend_noun = if backends == 1 {
+        "selected backend"
+    } else {
+        "selected backends"
+    };
+    Some(super::sentence(format!(
+        "Every one of the {checks} {check_noun} passed on every one of the {backends} {backend_noun}."
+    )))
+}
+
+/// A matrix pass names its counts, and a zero selection names none.
+#[test]
+fn a_matrix_pass_names_its_counts() {
+    assert_eq!(pass_detail(0, 0), None);
+    let one = pass_detail(1, 1).expect("One check names itself");
+    assert!(one.contains("1 selected check"), "{one}");
+    assert!(one.contains("1 selected backend"), "{one}");
+    assert!(one.ends_with('.'), "{one}");
+    let many = pass_detail(2, 4).expect("Four checks name themselves");
+    assert!(many.contains("4 selected checks"), "{many}");
+    assert!(many.contains("2 selected backends"), "{many}");
 }
 
 /// The checks that did not pass, as "backend/check" names.
