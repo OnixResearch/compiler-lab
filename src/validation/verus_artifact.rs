@@ -67,10 +67,15 @@ pub fn run(options: Options) -> Result<bool> {
         None => capture(&mut session, &options),
     };
     let (passed, detail, evidence, outcome) = match work {
-        Ok(value) => (true, String::new(), value, Outcome::Pass),
+        Ok(value) => (
+            true,
+            "The Verus postcondition and the HOL artifact proofs hold for this fixture.".to_owned(),
+            value,
+            Outcome::Pass,
+        ),
         Err(error) => (
             false,
-            format!("{error:#}"),
+            super::sentence(format!("{error:#}")),
             Value::Null,
             Outcome::from_error(&error),
         ),

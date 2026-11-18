@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Name the result on a Verus artifact pass.
+  End a Verus artifact refusal with one full stop.
+
 - End an ecosystem refusal detail with one full stop.
 
 - End a RISC-V proof detail with one full stop.

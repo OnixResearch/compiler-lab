@@ -557,6 +557,7 @@ HOL independently proves the exact bytes against fixed `lab_eval`.
 The XOR fixture also has a HOL source-property theorem and an artifact composition theorem.
 The general link between the Verus specification and `lab_eval` remains reviewed, not proved.
 The report names this boundary as `semantics_link`.
+A Verus artifact pass names its result, and a refusal ends with one full stop.
 A retained run named `issues-verus-artifact-current-20261106` holds that evidence. Runs live under gitignored local state.
 The XOR fixture passes with the retained Verus result and the HOL proof of the exact object bytes.
 The three controls reject a Verus-rejected source, bytes from a different source, and a Verus specification that disagrees with `lab_eval`.
