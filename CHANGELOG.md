@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a hardware claim reason with one full stop.
+
 - End the unproved native-candidate detail with one full stop.
 
 - End protocol and comparison property reasons with one full stop.

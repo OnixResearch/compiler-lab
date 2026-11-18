@@ -3153,6 +3153,7 @@ A provenance detail ends with one full stop.
 A regression predicate report names its verdict in the detail.
 A regression bundle detail ends with one full stop.
 A joined hardware refusal ends with one full stop.
+A hardware claim reason ends with one full stop.
 A builtin conformance pass names its fixtures and ends its refusal with a stop.
 An RTL equivalence observation detail ends with one full stop.
 An RTL synthesis observation detail does the same.

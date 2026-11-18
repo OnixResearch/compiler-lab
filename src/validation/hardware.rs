@@ -967,7 +967,7 @@ fn claim_state(
     ClaimSummary {
         claim,
         state,
-        reason,
+        reason: super::sentence(reason),
         partitions: evidence.partitions.len(),
         bounded_depth: evidence.bounded_depth,
     }
@@ -1066,7 +1066,7 @@ fn decide(
             claims.push(ClaimSummary {
                 claim: *claim,
                 state: "missing",
-                reason: "The required claim is absent or repeated".to_owned(),
+                reason: super::sentence("The required claim is absent or repeated".to_owned()),
                 partitions: 0,
                 bounded_depth: None,
             });
