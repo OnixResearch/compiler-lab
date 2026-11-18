@@ -126,7 +126,7 @@ fn unavailable(session: &Session, runner: &str, detail: &str) -> Result<bool> {
             resolved: None,
             identity_blake3: None,
             exit_code: None,
-            detail: detail.to_owned(),
+            detail: super::sentence(detail.to_owned()),
         },
         false,
     )

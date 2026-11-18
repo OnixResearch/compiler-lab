@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End an ecosystem refusal detail with one full stop.
+
 - End a RISC-V proof detail with one full stop.
 
 - End an ELF facts detail with one full stop.
