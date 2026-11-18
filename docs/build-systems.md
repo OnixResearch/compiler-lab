@@ -205,6 +205,7 @@ Reports retain source identities, lockfiles, generated build files, settings, to
 The lab checks output, exit status, and test outcomes separately from native build reports.
 Malformed or unsupported reports cannot establish success.
 Unsupported stages and absent tools produce non-success outcomes.
+A build-system detail ends with one full stop.
 Owned cancellation must stop requested work without termination of unrelated builders.
 The command does not clear shared stores or change user configuration.
 

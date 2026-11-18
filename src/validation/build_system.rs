@@ -69,7 +69,10 @@ pub fn run(mut options: Options) -> Result<bool> {
                 adapter: Adapter::Mantle,
                 stages: Vec::new(),
                 outcome: Outcome::Unavailable,
-                detail: "The pinned Mantle interchange needs x86_64 Linux, bubblewrap, and enabled user namespaces".into(),
+                detail: super::sentence(
+                    "The pinned Mantle interchange needs x86_64 Linux, bubblewrap, and enabled user namespaces"
+                        .into(),
+                ),
             });
         }
     }
@@ -94,7 +97,7 @@ pub fn run(mut options: Options) -> Result<bool> {
     };
     let error = result
         .err()
-        .map(|error| format!("{error:#}"))
+        .map(|error| super::sentence(format!("{error:#}")))
         .or_else(|| adapter_cause(&adapters));
     session.finish(&serde_json::json!({
         "schema": 1, "kind": "build-system", "phase": options.phase,
@@ -131,7 +134,7 @@ fn adapter_cause(adapters: &[AdapterReport]) -> Option<String> {
     adapters
         .iter()
         .find(|report| report.outcome != Outcome::Pass)
-        .map(|report| format!("{:?}: {}", report.adapter, report.detail))
+        .map(|report| super::sentence(format!("{:?}: {}", report.adapter, report.detail)))
 }
 
 fn campaign(
@@ -499,7 +502,7 @@ fn evaluate(
     match result {
         Err(error) => {
             stage.outcome = reports::error_outcome(&error);
-            stage.detail = format!("{error:#}");
+            stage.detail = super::sentence(format!("{error:#}"));
         }
         Ok(upstream) => {
             stage.outcome = upstream.outcome;
@@ -508,9 +511,9 @@ fn evaluate(
                 match control::admit(&stage.request, &upstream) {
                     Ok(()) => {
                         stage.outcome = Outcome::Pass;
-                        stage.detail = format!(
+                        stage.detail = super::sentence(format!(
                             "The intended native phase and cause establish negative control {control}"
-                        );
+                        ));
                     }
                     Err(error) => {
                         stage.outcome = if matches!(
@@ -525,8 +528,9 @@ fn evaluate(
                         } else {
                             Outcome::Fail
                         };
-                        stage.detail =
-                            format!("Negative control {control} was not established: {error:#}");
+                        stage.detail = super::sentence(format!(
+                            "Negative control {control} was not established: {error:#}"
+                        ));
                     }
                 }
             } else if upstream.outcome == Outcome::Pass {
@@ -585,7 +589,7 @@ fn evaluate(
                         Outcome::HarnessError => Outcome::Fail,
                         outcome => outcome,
                     };
-                    stage.detail = format!("{error:#}");
+                    stage.detail = super::sentence(format!("{error:#}"));
                 }
             }
             stage.upstream = Some(upstream);
@@ -860,7 +864,7 @@ mod tests {
         ];
         assert_eq!(
             adapter_cause(&adapters).as_deref(),
-            Some("Mantle: needs x86_64 Linux")
+            Some("Mantle: needs x86_64 Linux.")
         );
         assert_eq!(adapter_cause(&[]), None);
     }

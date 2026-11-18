@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a build-system detail with one full stop.
+
 - End a native-candidate stop detail with one full stop.
 
 - End a reduction status with one full stop.
