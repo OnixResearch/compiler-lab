@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Record the guided case and corpus counts in `guided.json`.
+  Name the first stop cause when a campaign does not pass.
+
 - End a pipeline, target, or matrix detail with one full stop.
 
 - Name the case count and the identity checks on a memory pass.

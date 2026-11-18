@@ -133,6 +133,9 @@ struct Report {
     storage_usage: Option<StorageUsage>,
     storage_limited: bool,
     stop_reason: Option<String>,
+    /// The campaign summary at the top level, where a generic reader looks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
     results: Vec<Trial>,
     build_cache: Option<CacheReport>,
     preparation: Option<PreparationTiming>,
@@ -208,6 +211,35 @@ fn case_line(
         counted(targets, "new semantic target", "new semantic targets"),
         counted(retained, "retained case", "retained cases")
     )
+}
+
+/// A guided report names its retained cases or its first stop cause.
+fn report_detail(report: &Report) -> Option<String> {
+    if !report.passed {
+        if let Some(reason) = &report.stop_reason {
+            return Some(compiler_lab::validation::sentence(reason.clone()));
+        }
+        return report
+            .results
+            .iter()
+            .find(|trial| trial.outcome != "pass")
+            .map(|trial| {
+                compiler_lab::validation::sentence(format!(
+                    "The guided campaign ended with {}.",
+                    trial.outcome
+                ))
+            });
+    }
+    Some(compiler_lab::validation::sentence(format!(
+        "The {} passed, and the retained corpus holds {} and {}.",
+        counted(report.passed_cases as usize, "guided case", "guided cases"),
+        counted(report.corpus_size, "case", "cases"),
+        counted(
+            report.covered_region_entries,
+            "region entry",
+            "region entries"
+        )
+    )))
 }
 
 fn elapsed_ns(started: Instant) -> u64 {
@@ -670,6 +702,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
     } else {
         lab::Outcome::Unverified
     };
+    report.detail = report_detail(&report);
     let entries = match compiler {
         Some(compiler) if coverage.count() > 0 => compiler.mapping.entries(&coverage)?,
         _ => Default::default(),
@@ -843,6 +876,81 @@ mod tests {
         assert!(!Retention::CompilerRegion.includes_semantic());
         assert!(Retention::Semantic.includes_semantic());
         assert!(Retention::Both.includes_semantic());
+    }
+
+    #[test]
+    fn a_guided_pass_names_its_cases_and_entries() {
+        let report = Report {
+            passed: true,
+            passed_cases: 2,
+            corpus_size: 2,
+            covered_region_entries: 11,
+            ..Default::default()
+        };
+        let detail = report_detail(&report).expect("A pass names its counts");
+        assert!(detail.contains("2 guided cases passed"), "{detail}");
+        assert!(detail.contains("2 cases"), "{detail}");
+        assert!(detail.contains("11 region entries"), "{detail}");
+        assert!(detail.ends_with('.'), "{detail}");
+        assert_eq!(detail.matches('.').count(), 1, "{detail}");
+        let single = Report {
+            passed: true,
+            passed_cases: 1,
+            corpus_size: 1,
+            covered_region_entries: 1,
+            ..Default::default()
+        };
+        let detail = report_detail(&single).expect("One case names itself");
+        assert!(detail.contains("1 guided case passed"), "{detail}");
+        assert!(detail.contains("1 case"), "{detail}");
+        assert!(detail.contains("1 region entry"), "{detail}");
+    }
+
+    #[test]
+    fn a_guided_stop_names_its_cause() {
+        let stopped = Report {
+            stop_reason: Some("The budget ended".to_owned()),
+            ..Default::default()
+        };
+        assert_eq!(
+            report_detail(&stopped),
+            Some("The budget ended.".to_owned())
+        );
+        let already = Report {
+            stop_reason: Some("The budget ended.".to_owned()),
+            ..Default::default()
+        };
+        assert_eq!(
+            report_detail(&already),
+            Some("The budget ended.".to_owned())
+        );
+        let failed = Report {
+            results: vec![Trial {
+                index: 0,
+                seed: 0,
+                parent: None,
+                passed: false,
+                outcome: "timeout".to_owned(),
+                retained: false,
+                new_region_entries: 0,
+                total_region_entries: 0,
+                new_semantic_targets: 0,
+                total_semantic_targets: 0,
+                bundle: None,
+                failure: None,
+                coverage_error: None,
+                report_error: None,
+                reduction: None,
+                artifacts_removed: false,
+                timing: TrialTiming::default(),
+            }],
+            ..Default::default()
+        };
+        assert_eq!(
+            report_detail(&failed),
+            Some("The guided campaign ended with timeout.".to_owned())
+        );
+        assert_eq!(report_detail(&Report::default()), None);
     }
 
     #[test]

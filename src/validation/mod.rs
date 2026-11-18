@@ -560,7 +560,7 @@ pub enum Outcome {
 }
 
 /// A user-facing detail that ends with one full stop.
-pub(crate) fn sentence(text: String) -> String {
+pub fn sentence(text: String) -> String {
     let trimmed = text.trim_end();
     if trimmed.is_empty() {
         return String::new();

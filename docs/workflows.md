@@ -651,6 +651,7 @@ Cleanup errors remain in reports and prevent success.
 Retained cases and failure bundles remain intact.
 
 `guided.json` records limits, usage, `storage_limited`, and `stop_reason`.
+A complete pass records `detail` with its guided-case count and retained corpus counts.
 Its results record trial removal state.
 Coverage records usage and build cleanup in `storage.json`.
 Self-test reports include per-compiler cleanup results.
