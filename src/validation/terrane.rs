@@ -135,7 +135,7 @@ pub fn run(options: Options) -> Result<bool> {
         Ok(outcome) => report.outcome = outcome,
         Err(error) => {
             report.outcome = Outcome::from_error(&error);
-            report.detail = format!("{error:#}");
+            report.detail = super::sentence(format!("{error:#}"));
             for surface in &mut report.surfaces {
                 surface.admitted = false;
             }
@@ -258,18 +258,11 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         if reasons.is_empty() {
             reasons.push("no admitted surface".to_owned());
         }
-        let mut detail = format!("Required evidence is absent: {}.", reasons.join(", "));
-        if let Some(cause) = runtime_cause {
-            detail.push_str(&format!(" {cause}"));
-        }
-        if report
+        let timed_out = report
             .runtime
             .as_ref()
-            .is_some_and(|runtime| runtime.outcome == Outcome::Timeout)
-        {
-            detail.push_str(" Raise --timeout-ms to give the runtime more time.");
-        }
-        detail
+            .is_some_and(|runtime| runtime.outcome == Outcome::Timeout);
+        evidence_detail(&reasons, runtime_cause.as_deref(), timed_out)
     };
     Ok(if passed {
         Outcome::Pass
@@ -465,9 +458,34 @@ fn collect_artifacts(directory: &Path, artifacts: &mut Vec<Artifact>) -> Result<
     Ok(())
 }
 
+/// A failing report names its missing evidence, and the runtime cause keeps one final stop.
+fn evidence_detail(reasons: &[String], runtime_cause: Option<&str>, timed_out: bool) -> String {
+    let mut detail = format!("Required evidence is absent: {}.", reasons.join(", "));
+    if let Some(cause) = runtime_cause {
+        detail.push_str(&format!(" {cause}"));
+    }
+    if timed_out {
+        detail.push_str(" Raise --timeout-ms to give the runtime more time.");
+    }
+    super::sentence(detail)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A runtime cause keeps the detail to one final stop.
+    #[test]
+    fn a_runtime_cause_ends_the_terrane_detail() {
+        let reasons = vec!["runtime timeout, raise --timeout-ms".to_owned()];
+        let detail = evidence_detail(&reasons, Some("The runtime stopped early"), false);
+        assert!(detail.ends_with('.'), "{detail}");
+        assert!(!detail.ends_with(".."), "{detail}");
+        assert!(detail.contains("The runtime stopped early."), "{detail}");
+        let timed = evidence_detail(&reasons, None, true);
+        assert!(timed.ends_with('.'), "{timed}");
+        assert!(timed.contains("raise --timeout-ms"), "{timed}");
+    }
 
     /// A timeout hint names the caller's bound.
     #[test]

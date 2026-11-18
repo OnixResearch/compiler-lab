@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a Terrane detail with one full stop.
+
 - Name the first failing revision in the report detail.
 
 - Correct the snapshot guide: a stable capture reports `unsupported`.
