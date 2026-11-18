@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a native-candidate stop detail with one full stop.
+
 - End a reduction status with one full stop.
 
 - Record a campaign detail with its case counts or its first outcome.

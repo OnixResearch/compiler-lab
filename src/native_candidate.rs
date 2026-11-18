@@ -97,7 +97,7 @@ impl std::error::Error for Stop {}
 fn stop(outcome: &'static str, detail: impl Into<String>) -> anyhow::Error {
     Stop {
         outcome,
-        detail: detail.into(),
+        detail: crate::validation::sentence(detail.into()),
     }
     .into()
 }
