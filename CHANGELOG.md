@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a MIR and snapshot detail with one full stop.
+
 - End a build-system detail with one full stop.
 
 - End a native-candidate stop detail with one full stop.

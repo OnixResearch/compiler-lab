@@ -263,7 +263,7 @@ fn capture(
                         &serde_json::json!({
                             "schema": SCHEMA,
                             "outcome": Outcome::Unavailable,
-                            "detail": format!("{error:#}"),
+                            "detail": super::sentence(format!("{error:#}")),
                         }),
                         false,
                     )?;
@@ -280,7 +280,7 @@ fn capture(
                         &serde_json::json!({
                             "schema": SCHEMA,
                             "outcome": Outcome::Unavailable,
-                            "detail": format!("{error:#}"),
+                            "detail": super::sentence(format!("{error:#}")),
                         }),
                         false,
                     )?;
@@ -309,7 +309,7 @@ fn capture(
                 &serde_json::json!({
                     "schema": SCHEMA,
                     "outcome": outcome,
-                    "detail": format!("{error:#}"),
+                    "detail": super::sentence(format!("{error:#}")),
                 }),
                 false,
             )?;

@@ -173,6 +173,7 @@ MIR emission and validation always use the rustc frontend.
 `--compare-executables` executes optimized and unoptimized binaries.
 A failed report carries `detail` when the compiler lacks the flag probe.
 The detail names the refused flags, such as `-Zvalidate-mir`.
+A MIR detail ends with one full stop.
 A matrix detail ends with one full stop.
 
 `--debug-toolchain` repeats checks with a linked debug-assertion compiler.
@@ -2978,6 +2979,7 @@ A target detail ends with one full stop.
 Capture runs need an installed dated nightly.
 The stable default cannot pass `-Z` flags, and the command then reports `unverified`.
 The `detail` field keeps the compiler message.
+A snapshot detail ends with one full stop.
 
 ```sh
 ./target/debug/compiler-lab validate snapshots \

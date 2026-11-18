@@ -313,14 +313,14 @@ fn unsupported_flags(configurations: &[Configuration]) -> Vec<String> {
 fn flag_probe_detail(flags: &[String], unsupported: usize) -> String {
     let noun = if unsupported == 1 { "check" } else { "checks" };
     if flags.is_empty() {
-        return format!(
+        return super::sentence(format!(
             "The selected compiler did not pass the flag probe for {unsupported} MIR {noun}"
-        );
+        ));
     }
-    format!(
+    super::sentence(format!(
         "The selected compiler does not support {}, so {unsupported} MIR {noun} stay unsupported",
         flags.join(" and ")
-    )
+    ))
 }
 
 pub fn run(options: Options) -> Result<bool> {
@@ -815,7 +815,7 @@ fn probe_capability(
         if observation.passed() && !root.join("probe.mir").is_file() {
             observation.outcome = Outcome::Unverified;
             observation.failure = Some(FailureKind::MissingArtifact);
-            observation.detail = "The flag probe did not produce MIR".into();
+            observation.detail = "The flag probe did not produce MIR.".into();
         }
         Ok(observation)
     })();
@@ -1318,18 +1318,18 @@ mod tests {
     fn a_flag_probe_detail_names_the_refused_flags() {
         assert_eq!(
             flag_probe_detail(&["-Zvalidate-mir".to_owned()], 3),
-            "The selected compiler does not support -Zvalidate-mir, so 3 MIR checks stay unsupported"
+            "The selected compiler does not support -Zvalidate-mir, so 3 MIR checks stay unsupported."
         );
         assert_eq!(
             flag_probe_detail(
                 &["-Zmir-opt-level=4".to_owned(), "-Zvalidate-mir".to_owned()],
                 3
             ),
-            "The selected compiler does not support -Zmir-opt-level=4 and -Zvalidate-mir, so 3 MIR checks stay unsupported"
+            "The selected compiler does not support -Zmir-opt-level=4 and -Zvalidate-mir, so 3 MIR checks stay unsupported."
         );
         assert_eq!(
             flag_probe_detail(&[], 1),
-            "The selected compiler did not pass the flag probe for 1 MIR check"
+            "The selected compiler did not pass the flag probe for 1 MIR check."
         );
     }
 
