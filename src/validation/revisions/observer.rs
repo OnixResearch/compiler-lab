@@ -719,7 +719,10 @@ fn collect(
                             semantic = Outcome::Fail;
                         }
                         if row_work == Outcome::Fail {
-                            detail = Some("Query evaluation identities differ from the declared fixture work set".into());
+                            detail = Some(crate::validation::sentence(
+                                "Query evaluation identities differ from the declared fixture work set"
+                                    .into(),
+                            ));
                         }
                     }
                     Err(error) => {

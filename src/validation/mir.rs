@@ -159,7 +159,7 @@ impl Observation {
         Self {
             outcome,
             failure: None,
-            detail: detail.into(),
+            detail: super::sentence(detail.to_owned()),
             process: None,
         }
     }
@@ -882,12 +882,14 @@ fn compile_mir(
         if check.observation.passed() && check.mir.as_ref().is_none_or(|mir| mir.bytes == 0) {
             check.observation.outcome = Outcome::Unverified;
             check.observation.failure = Some(FailureKind::MissingArtifact);
-            check.observation.detail = "The compiler did not preserve nonempty MIR".into();
+            check.observation.detail =
+                super::sentence("The compiler did not preserve nonempty MIR".to_owned());
         }
         if check.observation.passed() && dump_requested && check.dumps.is_empty() {
             check.observation.outcome = Outcome::Unverified;
             check.observation.failure = Some(FailureKind::MissingArtifact);
-            check.observation.detail = "The requested MIR filter produced no pass dumps".into();
+            check.observation.detail =
+                super::sentence("The requested MIR filter produced no pass dumps".to_owned());
         }
         session.check_storage()
     })();
@@ -977,7 +979,7 @@ fn compiler_observation(process: ProcessOutput, probe: bool, arguments: &[String
     Observation {
         outcome,
         failure,
-        detail,
+        detail: super::sentence(detail),
         process: Some(process),
     }
 }
@@ -1355,7 +1357,7 @@ mod tests {
         );
         assert_eq!(
             observation.detail,
-            "The selected compiler does not support -Zvalidate-mir"
+            "The selected compiler does not support -Zvalidate-mir."
         );
         assert_eq!(observation.outcome, Outcome::Unsupported);
         assert_eq!(observation.failure, Some(FailureKind::UnsupportedFlags));

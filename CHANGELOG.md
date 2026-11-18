@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End MIR capability, revision row, and RISC-V result details with one full stop.
+
 - End a hardware claim reason with one full stop.
 
 - End the unproved native-candidate detail with one full stop.

@@ -300,7 +300,7 @@ pub fn run(options: Options) -> Result<bool> {
                         kernel_runs: 0,
                         controls: Vec::new(),
                         model_proof: None,
-                        detail: format!("RISC-V capture failed: {error:#}"),
+                        detail: super::sentence(format!("RISC-V capture failed: {error:#}")),
                     }),
                 }
             }
@@ -407,7 +407,7 @@ fn attach_proof(
         }
         Some(Err((outcome, detail))) => {
             result.outcome = *outcome;
-            result.detail = detail.clone();
+            result.detail = super::sentence(detail.clone());
         }
         Some(Ok(root)) => {
             let checked = proof::check(session, root, capture, directory)?;
