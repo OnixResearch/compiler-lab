@@ -201,20 +201,25 @@ fn first_child_cause(root: &Path, records: &[BackendRecord]) -> Option<String> {
         .flat_map(|record| record.checks.iter())
         .filter(|check| !check.passed)
         .find_map(|check| {
-            let path = root.join(&check.report).join("report.json");
-            let bytes = fs::read(&path).ok()?;
-            let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
-            ["detail", "error"]
-                .into_iter()
-                .filter_map(|key| value.get(key))
-                .find_map(|item| match item {
-                    serde_json::Value::String(text) if !text.is_empty() => Some(text.clone()),
-                    serde_json::Value::Array(items) => items
-                        .first()
-                        .and_then(|first| first.as_str())
-                        .map(str::to_owned),
-                    _ => None,
-                })
+            let from_report = fs::read(root.join(&check.report).join("report.json"))
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+                .and_then(|value| {
+                    ["detail", "error"]
+                        .into_iter()
+                        .filter_map(|key| value.get(key))
+                        .find_map(|item| match item {
+                            serde_json::Value::String(text) if !text.is_empty() => {
+                                Some(text.clone())
+                            }
+                            serde_json::Value::Array(items) => items
+                                .first()
+                                .and_then(|first| first.as_str())
+                                .map(str::to_owned),
+                            _ => None,
+                        })
+                });
+            from_report.or_else(|| check.error.clone())
         })
 }
 
@@ -339,6 +344,24 @@ fn a_child_cause_reaches_the_matrix_detail() {
         Some("unavailable tool cg-clif: the backend directory is absent")
     );
     let _ = std::fs::remove_dir_all(&root);
+    let absent_root = std::env::temp_dir().join(format!("matrix-absent-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&absent_root);
+    let records = vec![BackendRecord {
+        backend: Backend::CgClif,
+        passed: false,
+        checks: vec![CheckRecord {
+            name: "conformance",
+            outcome: Outcome::Unavailable,
+            passed: false,
+            elapsed_ms: 1,
+            report: PathBuf::from("cg-clif/conformance"),
+            error: Some("unavailable tool cg-clif: the backend directory is absent".to_owned()),
+        }],
+    }];
+    assert_eq!(
+        first_child_cause(&absent_root, &records).as_deref(),
+        Some("unavailable tool cg-clif: the backend directory is absent")
+    );
 }
 
 fn selected_backends(requested: &[Backend]) -> Result<Vec<Backend>> {

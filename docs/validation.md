@@ -177,6 +177,7 @@ The detail names the refused flags, such as `-Zvalidate-mir`.
 A MIR detail ends with one full stop.
 A matrix detail ends with one full stop.
 A passing matrix names its check and backend counts.
+A missing child report keeps its check error as the cause.
 
 `--debug-toolchain` repeats checks with a linked debug-assertion compiler.
 It also needs a build record through `--debug-provenance`.

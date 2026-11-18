@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep a child check error in the matrix detail when its report is absent.
+
 - End MIR capability, revision row, and RISC-V result details with one full stop.
 
 - End a hardware claim reason with one full stop.
