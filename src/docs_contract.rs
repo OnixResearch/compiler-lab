@@ -4587,7 +4587,7 @@ mod tests {
         )
         .expect("The workflow guide reads");
         assert!(
-            text.contains("An unsupported failure prints `The original report has no supported compiler defect` and exits `1`."),
+            text.contains("An unsupported failure prints `The original report has no supported compiler defect.` and exits `1`."),
             "The guide keeps the unsupported rule"
         );
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
@@ -4610,7 +4610,7 @@ mod tests {
         assert_eq!(reduce.status.code(), Some(1), "The reduction stops");
         let stdout = String::from_utf8_lossy(&reduce.stdout);
         assert!(
-            stdout.contains("The original report has no supported compiler defect"),
+            stdout.contains("The original report has no supported compiler defect."),
             "The output names the cause: {stdout}"
         );
         let raw = std::fs::read(work.path().join("out/reduction.json")).expect("The report reads");

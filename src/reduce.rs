@@ -539,7 +539,9 @@ impl ReductionReport {
             max_evaluations,
             evaluations: 0,
             success: false,
-            status: "The original report has no supported compiler defect".to_owned(),
+            status: compiler_lab::validation::sentence(
+                "The original report has no supported compiler defect".to_owned(),
+            ),
             failure,
             local_minimum: false,
             guarantee: GUARANTEE,
@@ -837,7 +839,9 @@ where
         &target,
         &mut evaluate,
     )? {
-        evidence.status = "The original failure does not reproduce".to_owned();
+        evidence.status = compiler_lab::validation::sentence(
+            "The original failure does not reproduce".to_owned(),
+        );
         evidence.final_evaluation = Some(evidence.evaluations);
         return Ok((current, evidence));
     }
@@ -881,14 +885,16 @@ where
     } else {
         "unverified"
     };
-    evidence.status = if !evidence.success {
-        "The final failure does not reproduce"
-    } else if evidence.local_minimum {
-        "The final failure reproduces at a local minimum"
-    } else {
-        "The final failure reproduces. The evaluation limit prevents a local-minimum guarantee"
-    }
-    .to_owned();
+    evidence.status = compiler_lab::validation::sentence(
+        if !evidence.success {
+            "The final failure does not reproduce"
+        } else if evidence.local_minimum {
+            "The final failure reproduces at a local minimum"
+        } else {
+            "The final failure reproduces. The evaluation limit prevents a local-minimum guarantee"
+        }
+        .to_owned(),
+    );
     Ok((current, evidence))
 }
 
@@ -1298,6 +1304,15 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An unsupported reduction names its cause with one full stop.
+    #[test]
+    fn an_unsupported_reduction_ends_its_cause() {
+        let report = ReductionReport::new(1, None);
+        assert!(report.status.ends_with('.'), "{}", report.status);
+        assert_eq!(report.status.matches('.').count(), 1, "{}", report.status);
+        assert!(report.status.contains("no supported compiler defect"));
+    }
     use crate::lab::Lane;
     use compiler_lab::{case::SCHEMA, integer::Op};
 

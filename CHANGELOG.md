@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a reduction status with one full stop.
+
 - Record a campaign detail with its case counts or its first outcome.
   Share the count helper with guided reports.
 
