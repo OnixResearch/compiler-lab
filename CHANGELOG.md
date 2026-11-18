@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Record a campaign detail with its case counts or its first outcome.
+  Share the count helper with guided reports.
+
 - Record the guided case and corpus counts in `guided.json`.
   Name the first stop cause when a campaign does not pass.
 

@@ -2557,6 +2557,25 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
     Ok(result.passed())
 }
 
+/// A campaign detail names its counts, or the first outcome that is not a pass.
+fn campaign_detail(requested: u32, passed: usize, outcome: Outcome) -> Option<String> {
+    let requested = requested as usize;
+    if requested == 0 {
+        return None;
+    }
+    let cases = counted(requested, "requested case", "requested cases");
+    if outcome == Outcome::Pass {
+        return Some(compiler_lab::validation::sentence(format!(
+            "Every one of the {cases} passed."
+        )));
+    }
+    let open = requested.saturating_sub(passed);
+    Some(compiler_lab::validation::sentence(format!(
+        "The campaign ended with {}, and {open} of {requested} cases did not pass.",
+        outcome.label()
+    )))
+}
+
 /// The campaign report with each case result carrying its own status.
 fn campaign_summary(report: &CampaignReport) -> serde_json::Value {
     let mut value = serde_json::to_value(report).unwrap_or(serde_json::Value::Null);
@@ -2567,6 +2586,12 @@ fn campaign_summary(report: &CampaignReport) -> serde_json::Value {
         for (result, case) in results.iter_mut().zip(&report.results) {
             *result = case_summary(case);
         }
+    }
+    if let Some(object) = value.as_object_mut()
+        && let Some(detail) =
+            campaign_detail(report.requested_cases, report.passed_cases, report.outcome)
+    {
+        object.insert("detail".into(), serde_json::json!(detail));
     }
     value
 }
@@ -2624,6 +2649,15 @@ fn unverified_case(report: &CaseReport) -> bool {
 }
 
 /// The summary counts a pass, a defect, and an unresolved case apart.
+/// One count with the noun that agrees with it.
+pub(crate) fn counted(count: usize, singular: &str, plural: &str) -> String {
+    if count == 1 {
+        format!("1 {singular}")
+    } else {
+        format!("{count} {plural}")
+    }
+}
+
 fn cases_line(passed: usize, failed: usize, unverified: usize) -> String {
     if unverified == 0 {
         format!("Cases: {passed} pass, {failed} fail")
@@ -2736,6 +2770,22 @@ mod tests {
     fn a_campaign_outcome_names_the_first_mismatch() {
         assert_eq!(campaign_outcome(true, &[]), Outcome::Pass);
         assert_eq!(campaign_outcome(false, &[]), Outcome::Unverified);
+    }
+
+    /// A campaign detail names its counts, or the first outcome that is not a pass.
+    #[test]
+    fn a_campaign_detail_names_its_counts_or_its_first_cause() {
+        let passed = campaign_detail(2, 2, Outcome::Pass).expect("A pass names its counts");
+        assert!(passed.contains("2 requested cases"), "{passed}");
+        assert!(passed.ends_with('.'), "{passed}");
+        assert_eq!(passed.matches('.').count(), 1, "{passed}");
+        let single = campaign_detail(1, 1, Outcome::Pass).expect("One case names itself");
+        assert!(single.contains("1 requested case"), "{single}");
+        let stopped = campaign_detail(2, 1, Outcome::Timeout).expect("A stop names its cause");
+        assert!(stopped.contains("ended with timeout"), "{stopped}");
+        assert!(stopped.contains("1 of 2 cases"), "{stopped}");
+        assert!(stopped.ends_with('.'), "{stopped}");
+        assert_eq!(campaign_detail(0, 0, Outcome::Unverified), None);
     }
 
     /// The documented Python snippet indexes these four counts by name.

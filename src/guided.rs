@@ -188,15 +188,6 @@ impl CampaignTiming {
     }
 }
 
-/// One count with the noun that agrees with it.
-fn counted(count: usize, singular: &str, plural: &str) -> String {
-    if count == 1 {
-        format!("1 {singular}")
-    } else {
-        format!("{count} {plural}")
-    }
-}
-
 /// One guided case line, and every count agrees with its noun.
 fn case_line(
     index: usize,
@@ -207,9 +198,9 @@ fn case_line(
 ) -> String {
     format!(
         "case {index}: {status}, {}, {}, {}",
-        counted(entries, "new region entry", "new region entries"),
-        counted(targets, "new semantic target", "new semantic targets"),
-        counted(retained, "retained case", "retained cases")
+        lab::counted(entries, "new region entry", "new region entries"),
+        lab::counted(targets, "new semantic target", "new semantic targets"),
+        lab::counted(retained, "retained case", "retained cases")
     )
 }
 
@@ -232,9 +223,9 @@ fn report_detail(report: &Report) -> Option<String> {
     }
     Some(compiler_lab::validation::sentence(format!(
         "The {} passed, and the retained corpus holds {} and {}.",
-        counted(report.passed_cases as usize, "guided case", "guided cases"),
-        counted(report.corpus_size, "case", "cases"),
-        counted(
+        lab::counted(report.passed_cases as usize, "guided case", "guided cases"),
+        lab::counted(report.corpus_size, "case", "cases"),
+        lab::counted(
             report.covered_region_entries,
             "region entry",
             "region entries"

@@ -40,6 +40,7 @@ Compare requested and completed counts before you treat the campaign as complete
 | `failure_subgroups` | Bundle names grouped under a 16-character digest of the versioned failure signature |
 | `failure_signatures` | Each digest and its inspectable backend, phase, outcome, process status, normalized diagnostic, and value witness |
 | `results` | Ordered per-case reports |
+| `detail` | Campaign summary with its requested-case count, or the first outcome that is not `pass` |
 
 The campaign advances the seed for each case with unsigned wrap semantics.
 A passing case needs a nonempty observation list in which every observation has outcome `pass`.
