@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End the unproved native-candidate detail with one full stop.
+
 - End protocol and comparison property reasons with one full stop.
 
 - End each target observation detail with one full stop.

@@ -372,7 +372,7 @@ fn run_single(options: Options) -> Result<bool> {
     let mut report = json!({"schema": 1, "kind": "native_candidate", "profile": PROFILE,
         "attempt_budget": 1, "attempt": 1, "selection": "first attempt, no replacement",
         "outcome": "unverified", "reference": "unavailable", "agreement": false,
-        "proof": {"outcome": "unproved", "detail": "No fresh proof result exists"},
+        "proof": {"outcome": "unproved", "detail": crate::validation::sentence("No fresh proof result exists".to_owned())},
         "replay": options.replay, "generation_metadata_trusted": false,
         "timings_ms": {"generation_supplied": options.generation_ms, "assembly": 0,
             "isolation_setup": 0, "execution": 0, "proof": 0, "evidence_overhead": 0},

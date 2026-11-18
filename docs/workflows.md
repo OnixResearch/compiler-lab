@@ -759,6 +759,7 @@ Malformed JSON and invalid case schemas still report `reference_failure`.
 Reports retain `attempt`, `generation_metadata_trusted`, `timings_ms`, `assembly_sha256`, and `native_checks`.
 Buffered prompts state lengths and pointer roles, not checker-only buffer values.
 A stopped candidate ends its detail with one full stop.
+An unproved placeholder detail ends with one full stop.
 Observe the return word and all output words after every call.
 
 
