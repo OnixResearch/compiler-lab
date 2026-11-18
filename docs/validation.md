@@ -2983,6 +2983,7 @@ Capture runs need an installed dated nightly.
 The stable default cannot pass `-Z` flags, and the command then reports `unsupported`.
 The `detail` field keeps the compiler message.
 A snapshot detail ends with one full stop.
+A capture and a diff name their counts in `detail`.
 
 ```sh
 ./target/debug/compiler-lab validate snapshots \

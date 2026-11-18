@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the capture and diff counts in a snapshot report.
+
 - Name the stages on a target pass.
 
 - Name the check and backend counts on a matrix pass.

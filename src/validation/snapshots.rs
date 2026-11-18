@@ -325,9 +325,33 @@ fn capture(
             "producer": snapshot.producer.kind,
             "producer_version": snapshot.producer.version,
             "function_count": snapshot.functions.len(),
+            "detail": capture_detail(&snapshot.producer.kind, snapshot.functions.len(), source),
         }),
         true,
     )
+}
+
+/// A capture names its function count and its source.
+fn capture_detail(producer: &str, functions: usize, source: &Path) -> String {
+    let noun = if functions == 1 {
+        "function"
+    } else {
+        "functions"
+    };
+    super::sentence(format!(
+        "The {producer} capture holds {functions} {noun} from {}.",
+        source.display()
+    ))
+}
+
+/// A diff names its agreement or its changed function counts.
+fn diff_detail(identical: bool, added: usize, removed: usize, changed: usize) -> String {
+    if identical {
+        return "The two snapshots agree on every function.".to_owned();
+    }
+    super::sentence(format!(
+        "The snapshots differ: {added} added, {removed} removed, and {changed} changed."
+    ))
 }
 
 /// A compiler that refuses the unstable flags cannot produce a snapshot.
@@ -1241,6 +1265,12 @@ fn diff(session: &Session, before: &Path, after: &Path) -> Result<bool> {
             "outcome": Outcome::Pass,
             "diff": "diff.json",
             "identical": report.identical,
+            "detail": diff_detail(
+                report.identical,
+                report.added.len(),
+                report.removed.len(),
+                report.changed.len()
+            ),
         }),
         true,
     )
@@ -1375,6 +1405,23 @@ fn compare(before: &Snapshot, after: &Snapshot) -> DiffReport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A capture names its functions, and a diff names its agreement or counts.
+    #[test]
+    fn a_snapshot_report_names_its_counts() {
+        let one = capture_detail("mir", 1, Path::new("/tmp/tiny.rs"));
+        assert!(one.contains("1 function"), "{one}");
+        assert!(one.contains("/tmp/tiny.rs"), "{one}");
+        assert!(one.ends_with('.'), "{one}");
+        let many = capture_detail("charon", 3, Path::new("/tmp/tiny.rs"));
+        assert!(many.contains("3 functions"), "{many}");
+        assert!(diff_detail(true, 0, 0, 0).ends_with('.'));
+        let changed = diff_detail(false, 1, 2, 3);
+        assert!(changed.contains("1 added"), "{changed}");
+        assert!(changed.contains("2 removed"), "{changed}");
+        assert!(changed.contains("3 changed"), "{changed}");
+        assert!(!changed.ends_with(".."), "{changed}");
+    }
 
     fn snapshot(source: &str, functions: &[(&str, &[&str])]) -> Snapshot {
         Snapshot {
