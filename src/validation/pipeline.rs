@@ -112,11 +112,12 @@ pub fn run(options: Options) -> Result<bool> {
                 .flatten()
                 .map(|error| format!("{error:#}"))
                 .collect::<Vec<_>>();
+            let detail = errors.first().map(|error| super::sentence(error.clone()));
             session.finish(
                 &serde_json::json!({
                     "schema": 1,
                     "outcome": Outcome::Unavailable,
-                    "detail": errors.first(),
+                    "detail": detail,
                     "errors": errors,
                 }),
                 false,
@@ -131,7 +132,7 @@ pub fn run(options: Options) -> Result<bool> {
                 &serde_json::json!({
                     "schema": 1,
                     "outcome": Outcome::Unavailable,
-                    "detail": format!("{error:#}"),
+                    "detail": super::sentence(format!("{error:#}")),
                     "errors": [format!("{error:#}")],
                 }),
                 false,

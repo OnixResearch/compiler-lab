@@ -159,7 +159,7 @@ pub fn run(options: Options) -> Result<bool> {
             detail.push_str(". The first failing check says: ");
             detail.push_str(&cause);
         }
-        detail
+        super::sentence(detail)
     });
     session.finish(
         &serde_json::json!({
@@ -268,8 +268,8 @@ fn a_joined_detail_names_the_first_failing_check() {
     let mut detail = failed_checks_detail(&failing);
     detail.push_str(". The first failing check says: later cause");
     assert_eq!(
-        detail,
-        "These checks did not pass: rustc/mir (fail), cg-clif/mir (unavailable). The first failing check says: later cause"
+        crate::validation::sentence(detail),
+        "These checks did not pass: rustc/mir (fail), cg-clif/mir (unavailable). The first failing check says: later cause."
     );
 }
 

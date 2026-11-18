@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a pipeline, target, or matrix detail with one full stop.
+
 - Name the case count and the identity checks on a memory pass.
   Route a memory refusal detail through the shared sentence rule.
 

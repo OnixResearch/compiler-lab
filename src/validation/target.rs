@@ -152,7 +152,7 @@ impl Report {
     fn observe(&mut self, stage: &str, outcome: Outcome, detail: impl Into<String>) {
         let detail = detail.into();
         if outcome != Outcome::Pass && self.detail.is_none() {
-            self.detail = Some(format!("{stage}: {detail}"));
+            self.detail = Some(super::sentence(format!("{stage}: {detail}")));
         }
         self.observations.push(Observation {
             stage: stage.to_owned(),
@@ -860,9 +860,9 @@ mod tests {
         };
         report.observe("target-libraries", Outcome::Unavailable, "absent");
         report.observe("runner", Outcome::Unavailable, "also absent");
-        assert_eq!(report.detail.as_deref(), Some("target-libraries: absent"));
+        assert_eq!(report.detail.as_deref(), Some("target-libraries: absent."));
         let value = serde_json::to_value(&report).unwrap();
-        assert_eq!(value["detail"], "target-libraries: absent");
+        assert_eq!(value["detail"], "target-libraries: absent.");
     }
 
     #[test]

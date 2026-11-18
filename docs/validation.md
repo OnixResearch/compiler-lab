@@ -173,6 +173,7 @@ MIR emission and validation always use the rustc frontend.
 `--compare-executables` executes optimized and unoptimized binaries.
 A failed report carries `detail` when the compiler lacks the flag probe.
 The detail names the refused flags, such as `-Zvalidate-mir`.
+A matrix detail ends with one full stop.
 
 `--debug-toolchain` repeats checks with a linked debug-assertion compiler.
 It also needs a build record through `--debug-provenance`.
@@ -2970,6 +2971,7 @@ Do not supply a remote command through `--ssh-arg`.
 Reports bind sysroot, linker, runner, target, architecture, operating system, and artifact hashes.
 Compilation alone does not prove target execution.
 Emulator and runtime evidence do not establish native hardware behavior.
+A target detail ends with one full stop.
 
 ## Snapshots
 
@@ -3063,6 +3065,7 @@ A synthesis report names its first failing observation at the top level.
 A bundle refusal names the bundle and its outcome.
 A build-system and an oracle-matrix refusal name their adapter or path.
 A pipeline and a source-fuzz report carry their first cause in detail.
+A pipeline refusal detail ends with one full stop.
 A matrix and a blocked MIR run carry their cause, and a blocked check names its prerequisite.
 The MIR dump probe carries the filter that the caller set.
 A snapshot on a compiler without unstable flags reports unsupported.
