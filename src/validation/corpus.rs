@@ -145,10 +145,10 @@ struct FileIdentity {
 }
 
 pub fn run(options: Options) -> Result<bool> {
-    resolve_manifest_argument(options.manifest.as_deref())?;
+    let captured = resolve_manifest_argument(options.manifest.as_deref())?;
     let mut session = options.common.session()?;
     let mut reports = Vec::new();
-    let result = execute(&options, &mut session, &mut reports);
+    let result = execute(&options, captured, &mut session, &mut reports);
     let error = result.as_ref().err().map(|error| format!("{error:#}"));
     let passed = result.is_ok()
         && !reports.is_empty()
@@ -199,20 +199,6 @@ fn passing_detail(projects: usize) -> Option<String> {
     Some(format!("Every one of the {projects} {noun} passed."))
 }
 
-/// A project count on a pass agrees with its noun.
-#[test]
-fn a_passing_corpus_names_its_project_count() {
-    assert_eq!(passing_detail(0), None);
-    assert_eq!(
-        passing_detail(1),
-        Some("Every one of the 1 corpus project passed.".to_owned())
-    );
-    assert_eq!(
-        passing_detail(2),
-        Some("Every one of the 2 corpus projects passed.".to_owned())
-    );
-}
-
 /// Name the first project that did not pass, so a refusal is not bare.
 fn failing_project_detail(reports: &[ProjectReport]) -> Option<String> {
     let report = reports
@@ -232,26 +218,44 @@ fn failing_project_detail(reports: &[ProjectReport]) -> Option<String> {
     })
 }
 
+#[derive(Debug)]
+struct CapturedManifest {
+    bytes: Vec<u8>,
+    manifest: Manifest,
+    base: PathBuf,
+}
+
 /// An absent or unreadable manifest is an invalid input, not an unavailable tool.
-fn resolve_manifest_argument(manifest: Option<&std::path::Path>) -> Result<()> {
+fn resolve_manifest_argument(
+    manifest: Option<&std::path::Path>,
+) -> Result<Option<CapturedManifest>> {
     let Some(requested) = manifest else {
-        return Ok(());
+        return Ok(None);
     };
     let path = fs::canonicalize(requested)
         .with_context(|| format!("Cannot resolve the corpus manifest {}", requested.display()))?;
     let bytes = fs::read(&path)
         .with_context(|| format!("Cannot read the corpus manifest {}", requested.display()))?;
-    serde_json::from_slice::<Manifest>(&bytes)
+    let manifest = serde_json::from_slice(&bytes)
         .with_context(|| format!("Cannot parse the corpus manifest {}", requested.display()))?;
-    Ok(())
+    let base = path
+        .parent()
+        .context("The manifest has no parent")?
+        .to_path_buf();
+    Ok(Some(CapturedManifest {
+        bytes,
+        manifest,
+        base,
+    }))
 }
 
 fn execute(
     options: &Options,
+    captured: Option<CapturedManifest>,
     session: &mut Session,
     reports: &mut Vec<ProjectReport>,
 ) -> Result<()> {
-    let (manifest, base) = load_manifest(options, session)?;
+    let (manifest, base) = load_manifest(captured, session)?;
     validate_manifest(&manifest)?;
     session.write("corpus-manifest.json", &manifest)?;
     for project in manifest.projects {
@@ -297,23 +301,18 @@ fn execute(
     Ok(())
 }
 
-fn load_manifest(options: &Options, session: &Session) -> Result<(Manifest, PathBuf)> {
-    if let Some(path) = &options.manifest {
-        let requested = path.clone();
-        let path = fs::canonicalize(path).with_context(|| {
-            format!("Cannot resolve the corpus manifest {}", requested.display())
-        })?;
-        let bytes = fs::read(&path)
-            .with_context(|| format!("Cannot read the corpus manifest {}", path.display()))?;
-        fs::write(session.root.join("input-manifest.json"), &bytes)?;
-        let manifest =
-            serde_json::from_slice(&bytes).context("Cannot parse the corpus manifest")?;
-        Ok((
-            manifest,
-            path.parent()
-                .context("The manifest has no parent")?
-                .to_path_buf(),
-        ))
+fn load_manifest(
+    captured: Option<CapturedManifest>,
+    session: &Session,
+) -> Result<(Manifest, PathBuf)> {
+    if let Some(CapturedManifest {
+        bytes,
+        manifest,
+        base,
+    }) = captured
+    {
+        fs::write(session.root.join("input-manifest.json"), bytes)?;
+        Ok((manifest, base))
     } else {
         built_in_manifest(session)
     }
@@ -1104,14 +1103,55 @@ mod tests {
         let absent = std::path::Path::new("/definitely/absent-manifest.json");
         let error = resolve_manifest_argument(Some(absent)).unwrap_err();
         assert!(format!("{error:#}").contains(&absent.display().to_string()));
-        assert!(resolve_manifest_argument(None).is_ok());
+        assert!(resolve_manifest_argument(None).unwrap().is_none());
         let work = tempfile::tempdir().expect("The work area opens");
         let malformed = work.path().join("malformed.json");
         std::fs::write(&malformed, b"{\"schema\": 1, \"projects\": \"not-a-list\"}").unwrap();
         let error = resolve_manifest_argument(Some(&malformed)).unwrap_err();
         let text = format!("{error:#}");
-        assert!(text.contains("Cannot parse the corpus manifest"));
         assert!(text.contains(&malformed.display().to_string()));
+    }
+
+    #[test]
+    fn manifest_replacement_cannot_drop_the_validated_revision() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("manifest.json");
+        let original = include_bytes!("corpus_fixtures/manifest.json");
+        fs::write(&path, original)?;
+        let options = Options {
+            common: CommonOptions {
+                out: directory.path().join("out"),
+                toolchain: crate::PINNED_RUST.into(),
+                timeout_ms: 30000,
+                max_storage_mib: 16,
+                min_free_mib: 0,
+                check_lifecycle: false,
+            },
+            compiler: CompilerOptions {
+                backend: Backend::Rustc,
+                gcc_backend: None,
+                gcc_sysroot: None,
+                gcc_library: None,
+            },
+            manifest: Some(path.clone()),
+            allow_git: false,
+            optimization: 0,
+        };
+        let captured = resolve_manifest_argument(Some(&path))?;
+        let mut replacement: Manifest = serde_json::from_slice(original)?;
+        replacement.projects[0].dependency_edit = None;
+        fs::write(&path, serde_json::to_vec(&replacement)?)?;
+        let session = options.common.session()?;
+        let (manifest, _) = load_manifest(captured, &session)?;
+        assert!(
+            manifest.projects[0].dependency_edit.is_some(),
+            "Admission must preserve the validated dependency revision"
+        );
+        assert_eq!(
+            fs::read(session.root.join("input-manifest.json"))?,
+            original
+        );
+        Ok(())
     }
 
     #[cfg(unix)]

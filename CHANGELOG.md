@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Capture corpus manifests once before session creation.
+  Retain exact input bytes and execute the validated dependency revisions.
+  Preserve canonical roots for regular files and symbolic-link aliases.
+
 - Check debugger observation type on the opened file before JSON decode.
   Use nonblocking Unix opens and refuse final symbolic links.
   Preserve missing records and native process outcomes.

@@ -266,6 +266,13 @@ The built-in workspace has two crates and a controlled dependency edit.
 An absent, unreadable, or malformed manifest is an invalid input, and the error names its path.
 Without it, the command accepts snapshots only.
 
+The command reads and parses the caller manifest once, before it creates the output session.
+`input-manifest.json` retains those exact bytes.
+Corpus execution uses that captured manifest and its canonical base directory.
+Later file changes cannot remove captured dependency revisions.
+Symbolic-link aliases keep the resolved manifest directory for relative snapshot paths.
+This captures the bytes from that read, not atomic filesystem state.
+
 Workspace admission parses Cargo metadata only when stdout has explicit UTF-8 evidence.
 Invalid bytes or unknown encoding report `harness_error` before `check`, `build`, or `test`.
 A genuine UTF-8 replacement character remains valid path data.
