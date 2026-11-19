@@ -219,7 +219,7 @@ pub fn run(options: Options) -> Result<bool> {
     };
     if let Err(error) = execute(&mut session, &options, &mut report) {
         report.outcome = Outcome::from_error(&error);
-        report.detail = Some(format!("{error:#}"));
+        report.detail = Some(super::sentence(format!("{error:#}")));
     }
     session.finish(&report, report.outcome == Outcome::Pass)
 }

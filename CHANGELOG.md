@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- End a process trace refusal with one full stop.
 - End a repair protocol trace refusal with one full stop.
 - Name the first differing control index in a refused replay.
 - Name both values in a refused qualification replay.
