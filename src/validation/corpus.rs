@@ -397,14 +397,16 @@ fn validate_manifest(manifest: &Manifest) -> Result<()> {
                 .manifest
                 .file_name()
                 .is_some_and(|name| name == "Cargo.toml"),
-            "The project manifest must be Cargo.toml"
+            "The project manifest {} must be Cargo.toml",
+            project.manifest.display()
         );
         ensure!(
             project
                 .cargo_lock
                 .file_name()
                 .is_some_and(|name| name == "Cargo.lock"),
-            "The lock identity must name Cargo.lock"
+            "The lock identity {} must name Cargo.lock",
+            project.cargo_lock.display()
         );
         match &project.source {
             Source::Snapshot { path, .. } => {
@@ -413,7 +415,8 @@ fn validate_manifest(manifest: &Manifest) -> Result<()> {
                     !path
                         .components()
                         .any(|part| matches!(part, Component::ParentDir)),
-                    "The snapshot path has parent traversal"
+                    "The snapshot path {} has parent traversal",
+                    path.display()
                 );
             }
             Source::Git { url, revision, .. } => {
