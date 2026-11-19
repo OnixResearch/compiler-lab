@@ -3141,6 +3141,7 @@ A shallow protocol bound stays unverified, and only a rejected safety property f
 A refused build-system command names its status and its exit state.
 A failed guided trial names its first observation outcome.
 A storage stop names its cause without the internal bracket, and the report always holds a detail.
+The detail names the storage budget cause.
 A comparison bundle without its report names the absent report path.
 A coverage detail ends with a full stop.
 A declared control detail ends with a full stop.

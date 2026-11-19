@@ -132,7 +132,7 @@ impl std::fmt::Display for CompilerStorageStop {
 impl std::error::Error for CompilerStorageStop {}
 
 /// The cause without the internal bracket or a trailing full stop.
-fn storage_cause(text: &str) -> String {
+pub(crate) fn storage_cause(text: &str) -> String {
     let trimmed = text.trim();
     let inner = trimmed
         .strip_prefix("[compiler-lab: ")

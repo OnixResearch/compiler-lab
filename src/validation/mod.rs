@@ -523,10 +523,13 @@ impl Session {
                 "storage_error".into(),
                 serde_json::Value::String(message.clone()),
             );
-            let absent = object.get("detail").is_none_or(serde_json::Value::is_null);
-            if absent {
-                object.insert("detail".into(), serde_json::Value::String(message.clone()));
-            }
+            let cause = crate::rust_backend::storage_cause(message);
+            object.insert(
+                "detail".into(),
+                serde_json::Value::String(sentence(format!(
+                    "The storage budget stopped the command: {cause}"
+                ))),
+            );
             self.write("report.json", &value)?;
         }
         let verdict = value
