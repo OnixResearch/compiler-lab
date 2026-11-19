@@ -493,7 +493,11 @@ fn load_manifest(path: Option<&Path>) -> Result<(Manifest, PathBuf)> {
     );
     let manifest: Manifest = serde_json::from_str(&text)
         .with_context(|| format!("Invalid source corpus manifest at {source}"))?;
-    ensure!(manifest.schema == 1, "Unsupported source corpus schema");
+    ensure!(
+        manifest.schema == 1,
+        "The source corpus schema is {}, not 1",
+        manifest.schema
+    );
     ensure!(!manifest.seeds.is_empty(), "The source corpus is empty");
     Ok((manifest, base))
 }
@@ -1111,7 +1115,7 @@ pub(crate) fn trial_compatibility(schema: u32) -> Result<Option<&'static str>> {
             "Schema-1 source trials do not support exact termination replay",
         )),
         2 => Ok(None),
-        _ => bail!("Unsupported source trial schema"),
+        _ => bail!("The source trial schema is {schema}, not 1 or 2"),
     }
 }
 
