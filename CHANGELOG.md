@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add the dirty-checkout cause to the compiletest detail.
+
 - Name the Kani archive path in its refusal.
 
 - End a revision refusal detail with one full stop.

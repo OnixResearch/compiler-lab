@@ -1078,10 +1078,11 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
     ]);
     let status = session.run("compiletest-checkout-status", &mut status)?;
     if !process_passed(&status) || !status.stdout.is_empty() {
+        let error = dirty_checkout_detail(&status);
         return session.finish(&json!({
             "schema": 1, "request": request, "checkout": checkout, "identity": identity, "status": status,
-            "outcome": Outcome::Unverified,
-            "error": dirty_checkout_detail(&status),
+            "outcome": Outcome::Unverified, "error": error,
+            "detail": super::sentence(error.clone()),
             "passed": false,
         }), false);
     }
