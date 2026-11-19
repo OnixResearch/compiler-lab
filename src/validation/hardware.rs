@@ -1222,7 +1222,12 @@ pub fn run(options: Options) -> Result<bool> {
     let raw_manifest: Value = read(&options.manifest)?;
     let manifest: Manifest = serde_json::from_value(raw_manifest.clone())
         .with_context(|| format!("Decode {}", options.manifest.display()))?;
-    let unsupported = validate_manifest(&manifest)?;
+    let unsupported = validate_manifest(&manifest).with_context(|| {
+        format!(
+            "Validate the hardware manifest at {}",
+            options.manifest.display()
+        )
+    })?;
     let binding = binding_sha256(&raw_manifest)?;
     ensure!(hex_digest(&binding), "The binding digest is malformed");
     let receipt = match &options.receipt {
