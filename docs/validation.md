@@ -3174,6 +3174,7 @@ A comparison bundle without its report names the absent report path.
 A baseline comparison failure ends with one full stop.
 A baseline mismatch names both values.
 An unsupported baseline names its path and both values.
+A repeated baseline workload names its key.
 A coverage detail ends with a full stop.
 A declared control detail ends with a full stop.
 A benchmark, lifecycle, or corpus pass detail ends with a full stop.

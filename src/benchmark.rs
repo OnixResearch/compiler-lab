@@ -2541,10 +2541,15 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
         .iter()
         .map(|row| (row.key.as_str(), row))
         .collect();
-    ensure!(
-        previous.len() == baseline.rows.len(),
-        "The baseline repeats a workload"
-    );
+    let mut seen = std::collections::BTreeSet::new();
+    if let Some(repeated) = baseline
+        .rows
+        .iter()
+        .map(|row| row.key.as_str())
+        .find(|key| !seen.insert(*key))
+    {
+        anyhow::bail!("The baseline repeats the workload {repeated}");
+    }
     let present: BTreeMap<_, _> = current
         .rows
         .iter()
