@@ -3161,6 +3161,7 @@ A failed guided trial names its first observation outcome.
 A storage stop names its cause without the internal bracket, and the report always holds a detail.
 The detail names the storage budget cause.
 A comparison bundle without its report names the absent report path.
+A baseline comparison failure ends with one full stop.
 A coverage detail ends with a full stop.
 A declared control detail ends with a full stop.
 A benchmark, lifecycle, or corpus pass detail ends with a full stop.

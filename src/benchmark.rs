@@ -1223,7 +1223,9 @@ pub fn run(options: Options) -> Result<bool> {
             }
             Err(error) => {
                 report.outcome = Outcome::HarnessError;
-                report.detail = format!("Baseline comparison failed: {error:#}");
+                report.detail = compiler_lab::validation::sentence(format!(
+                    "Baseline comparison failed: {error:#}"
+                ));
             }
         }
     }

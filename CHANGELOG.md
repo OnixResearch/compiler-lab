@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- End a benchmark baseline failure with one full stop.
 - Name a single-project corpus pass without the count phrase.
 - End a corpus refusal detail with one full stop.
 - Name a single-case campaign pass without the count phrase.
