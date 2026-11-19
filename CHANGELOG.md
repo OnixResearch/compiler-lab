@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the matched observations in a replay pass report.
 - Name both values in a baseline comparison reason.
 - Name both values in a hardware manifest refusal.
 - Name both values in the remaining receipt field refusals.

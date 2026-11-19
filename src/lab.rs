@@ -2606,12 +2606,12 @@ fn case_summary(report: &CaseReport) -> serde_json::Value {
         object.insert("outcome".into(), serde_json::json!(case_status(report)));
         object.insert("passed".into(), serde_json::json!(report.passed()));
         let status = case_status(report);
-        if status != "pass" {
-            object.insert(
-                "detail".into(),
-                serde_json::json!(format!("The case ended with {status}.")),
-            );
-        }
+        let detail = if status == "pass" {
+            "Every observation matched its expected result.".to_owned()
+        } else {
+            format!("The case ended with {status}.")
+        };
+        object.insert("detail".into(), serde_json::json!(detail));
     }
     value
 }
@@ -2641,6 +2641,28 @@ fn a_replay_report_names_its_status() {
     assert_eq!(value["passed"], false);
     assert_eq!(value["detail"], "The case ended with timeout.");
     assert_eq!(value["observations"].as_array().map(Vec::len), Some(1));
+    let passed = case_summary(&CaseReport {
+        schema: 1,
+        seed: 7,
+        expected: vec![1],
+        observations: vec![Observation {
+            backend: "clif".to_owned(),
+            phase: "execute".to_owned(),
+            outcome: Outcome::Pass,
+            values: Some(vec![1]),
+            note: String::new(),
+            process: None,
+            compile_process: None,
+            rust_run: None,
+        }],
+        semantic: None,
+        compilations: BTreeMap::new(),
+    });
+    assert_eq!(passed["outcome"], "pass");
+    assert_eq!(
+        passed["detail"],
+        "Every observation matched its expected result."
+    );
 }
 
 /// A case that reached neither a pass nor a defect.

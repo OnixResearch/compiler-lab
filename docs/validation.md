@@ -451,6 +451,7 @@ The report retains the actual process record and does not select a compiler fail
 Trials use `compilation: source_identity_error` and optional `detail` for the cause.
 Screen errors prevent eligibility, and reduction errors preserve the last verified child.
 Campaign, replay, and reduction reports retain the source cause.
+A replay pass names its matched observations.
 
 Each declared dependency must also remain a regular file with its frozen BLAKE3 digest.
 Dependency paths must not contain symbolic links.
