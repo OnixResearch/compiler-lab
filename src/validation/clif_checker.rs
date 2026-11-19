@@ -913,10 +913,13 @@ fn read_receipt(root: &Path, artifact: &Artifact) -> Result<Vec<u8>> {
     }
     let bytes =
         fs::read(&path).with_context(|| format!("Read retained receipt {}", path.display()))?;
+    let actual = digest(&bytes);
     ensure!(
-        digest(&bytes) == artifact.blake3,
-        "A retained receipt digest differs: {}",
-        artifact.path.display()
+        actual == artifact.blake3,
+        "The retained receipt {} holds {}, not {}",
+        artifact.path.display(),
+        actual,
+        artifact.blake3
     );
     Ok(bytes)
 }
