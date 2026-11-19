@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name both values in an RTL protocol contract refusal.
 - Name the matched observations in a replay pass report.
 - Name both values in a baseline comparison reason.
 - Name both values in a hardware manifest refusal.

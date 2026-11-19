@@ -925,6 +925,7 @@ The FIFO profile admits capacities from one through eight entries.
 
 The contract owns the environment assumptions, the reset epoch, the safety properties, and the required covers.
 A contract that declares no safety property or no cover is an invalid input.
+An RTL protocol contract refusal names both values.
 It declares harness parameters, and each result binds them.
 It also names each harness monitor that starts at zero.
 The candidate registers keep an arbitrary initial value, and the reset asserts at cycle one.

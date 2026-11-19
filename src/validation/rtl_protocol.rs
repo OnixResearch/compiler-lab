@@ -306,10 +306,19 @@ fn contract_digest(raw: &[u8]) -> String {
 
 fn validate_contract(contract: &Contract) -> Result<Option<String>> {
     ensure!(
-        contract.schema == SCHEMA
-            && contract.kind == CONTRACT_KIND
-            && contract.evidence_profile == EVIDENCE_PROFILE,
-        "The RTL protocol contract schema, kind, or evidence profile differs"
+        contract.schema == SCHEMA,
+        "The RTL protocol contract holds schema {}, not {SCHEMA}",
+        contract.schema
+    );
+    ensure!(
+        contract.kind == CONTRACT_KIND,
+        "The RTL protocol contract kind is {}, not {CONTRACT_KIND}",
+        contract.kind
+    );
+    ensure!(
+        contract.evidence_profile == EVIDENCE_PROFILE,
+        "The RTL protocol contract evidence profile is {}, not {EVIDENCE_PROFILE}",
+        contract.evidence_profile
     );
     ensure!(!contract.top.is_empty(), "The harness top module is absent");
     ensure!(
