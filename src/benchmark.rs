@@ -2431,6 +2431,13 @@ fn compatible_compilation(before: &Row, after: &Row) -> Result<()> {
     Ok(())
 }
 
+fn host_identity(host: &Host) -> String {
+    format!(
+        "{} {} with {} CPUs on {} {}",
+        host.architecture, host.cpu, host.logical_cpus, host.os, host.os_version
+    )
+}
+
 fn compare(current: &Report, path: &Path) -> Result<Comparison> {
     // The length check runs before the read, so a huge baseline never enters memory.
     let length = fs::metadata(path)
@@ -2466,10 +2473,17 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
     );
     let mut reasons = vec![];
     if baseline.host != current.host {
-        reasons.push("The host, CPU, or OS identity differs".to_owned());
+        reasons.push(format!(
+            "The baseline host is {}, not {}",
+            host_identity(&baseline.host),
+            host_identity(&current.host)
+        ));
     }
     if baseline.debug_assertions != current.debug_assertions {
-        reasons.push("The benchmark executable profile differs".to_owned());
+        reasons.push(format!(
+            "The baseline executable profile has debug assertions {}, not {}",
+            baseline.debug_assertions, current.debug_assertions
+        ));
     }
     let profiles = |configuration: &serde_json::Value| {
         configuration
@@ -2478,7 +2492,11 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
             .unwrap_or_else(|| serde_json::json!(["ordinary"]))
     };
     if profiles(&baseline.configuration) != profiles(&current.configuration) {
-        reasons.push("The CLIF profile selection differs".to_owned());
+        reasons.push(format!(
+            "The baseline CLIF profile selection is {}, not {}",
+            profiles(&baseline.configuration),
+            profiles(&current.configuration)
+        ));
     }
     for field in [
         "iterations",
@@ -2505,7 +2523,10 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
         "wasm_instance_policy",
     ] {
         if baseline.configuration[field] != current.configuration[field] {
-            reasons.push(format!("The {field} setting differs"));
+            reasons.push(format!(
+                "The {field} setting is {}, not {}",
+                baseline.configuration[field], current.configuration[field]
+            ));
         }
     }
     let previous: BTreeMap<_, _> = baseline

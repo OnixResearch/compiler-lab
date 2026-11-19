@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name both values in a baseline comparison reason.
 - Name both values in a hardware manifest refusal.
 - Name both values in the remaining receipt field refusals.
 - Name both values in a receipt binding refusal.

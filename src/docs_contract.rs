@@ -3902,8 +3902,8 @@ mod tests {
         assert_eq!(report["outcome"], "unverified");
         let detail = report["detail"].as_str().expect("The detail exists");
         assert!(
-            detail.contains("iterations setting differs"),
-            "The detail names the setting: {detail}"
+            detail.contains("iterations setting is") && detail.contains(", not "),
+            "The detail names both settings: {detail}"
         );
     }
 
