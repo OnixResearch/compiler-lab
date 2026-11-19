@@ -154,13 +154,22 @@ fn campaign(
     );
     let bytes = fs::read(&options.setup).with_context(|| {
         format!(
-            "The build-system setup is absent at {}. Run python3 nix/setup-build-system.py first",
+            "The build-system setup is absent at {} (run python3 nix/setup-build-system.py first)",
             options.setup.display()
         )
     })?;
-    let setup: Setup =
-        serde_json::from_slice(&bytes).context("Read build-system setup schema 1")?;
-    ensure!(setup.schema == 1, "Unsupported build-system setup schema");
+    let setup: Setup = serde_json::from_slice(&bytes).with_context(|| {
+        format!(
+            "Decode the build-system setup at {}",
+            options.setup.display()
+        )
+    })?;
+    ensure!(
+        setup.schema == 1,
+        "The build-system setup at {} has schema {}, not 1",
+        options.setup.display(),
+        setup.schema
+    );
     for (label, path) in [
         ("root", &setup.root),
         ("toolchain", &setup.toolchain),

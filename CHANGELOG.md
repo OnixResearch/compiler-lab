@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the build-system setup path in its refusals.
 - Name the input path in an ELF type or size refusal.
 - Name the ELF inventory path and drop its inner stop.
 - End a benchmark baseline failure with one full stop.
