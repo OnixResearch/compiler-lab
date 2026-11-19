@@ -3187,6 +3187,7 @@ A repeated baseline workload names its key.
 A benchmark failure detail ends with one full stop.
 A one-cycle bound reads as one cycle.
 A reproduced counterexample names its retained file.
+A closure binding refusal names both digests.
 A compilation mismatch names both identities.
 A coverage detail ends with a full stop.
 A declared control detail ends with a full stop.

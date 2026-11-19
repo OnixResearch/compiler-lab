@@ -219,9 +219,12 @@ fn request_for(root: &BundleRoot) -> Result<Request> {
         request.schema,
         SCHEMA
     );
+    let actual = binding(&request)?;
     ensure!(
-        binding(&request)? == request.binding_sha256,
-        "The retained source closure differs from its binding"
+        actual == request.binding_sha256,
+        "The retained source closure holds {}, not {}",
+        actual,
+        request.binding_sha256
     );
     root.verify_sources(&request.reference, &request.candidate)?;
     Ok(request)
