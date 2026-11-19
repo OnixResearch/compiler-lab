@@ -634,7 +634,8 @@ fn validate_manifest(manifest: &Manifest) -> Result<Vec<String>> {
             );
             ensure!(
                 !property.imported_property.is_empty(),
-                "An inventory property identity is empty"
+                "The inventory assertion {} lacks an imported property",
+                property.assertion
             );
             ensure!(
                 manifest
