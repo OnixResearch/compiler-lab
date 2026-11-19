@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the daemon tool directory in its refusal.
+
 - End an RTL equivalence observation detail with one full stop.
 
 - End hardware coverage gaps and admission reasons with one full stop.

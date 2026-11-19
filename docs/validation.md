@@ -98,6 +98,7 @@ An expected nonzero program exit remains eligible when both streams and the exit
 `--daemon ra-jit` and `--daemon rustd` select private persistent servers.
 Both protocols need Rust `1.99.0`.
 `--daemon-tools` selects the daemon tool directory, with `.tools/bin` by default.
+A refused daemon tool directory names its path.
 Keep daemon paths short because Unix socket paths use fixed limits.
 Reports retain cache state, executable hashes, readiness, and cache protocol traces.
 A stopped case writes its name into `detail`, for example `Case executable-model is incomplete`.

@@ -42,7 +42,7 @@ impl IsolatedDaemon {
     pub fn create(session: &mut Session, kind: DaemonKind, tools: &Path) -> Result<Self> {
         let tools = tools
             .canonicalize()
-            .context("Resolve daemon tool directory")?;
+            .with_context(|| format!("Resolve daemon tool directory {}", tools.display()))?;
         let mut names = vec![
             format!("cargo-{}", kind.name()),
             kind.name().to_owned(),
