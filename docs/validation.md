@@ -105,6 +105,7 @@ A compiletest report carries its lane outcome and a `detail`.
 Keep daemon paths short because Unix socket paths use fixed limits.
 Reports retain cache state, executable hashes, readiness, and cache protocol traces.
 A stopped case writes its name into `detail`, for example `Case executable-model is incomplete`.
+A cache trace refusal ends with one full stop.
 
 `--alternate-toolchain` repeats the sequence with another compiler and the same retained target.
 `--restart-daemons` restarts selected daemons halfway through their sequences and preserves private caches.

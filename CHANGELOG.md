@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- End a cache trace refusal detail with one full stop.
 - Add the compiletest report outcome and detail.
 - Add the dirty-checkout cause to the compiletest detail.
 
