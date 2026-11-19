@@ -221,11 +221,14 @@ pub fn run(options: Options) -> Result<bool> {
                 .with_context(|| format!("Decode {}", request_path.display()))?;
             ensure!(
                 request.schema == SCHEMA,
-                "The retained semantic request schema is unsupported"
+                "The retained semantic request holds schema {}, not {SCHEMA}",
+                request.schema
             );
             ensure!(
                 digest == request.case_sha256,
-                "The retained case program differs from its request digest"
+                "The retained case program holds {}, not {}",
+                digest,
+                request.case_sha256
             );
             ensure!(
                 request == request_for(&case, &digest, request.budget)?,

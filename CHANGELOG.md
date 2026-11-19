@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the schema or both digests in a semantic replay refusal.
 - Name the schema in a reduce refusal.
 - Name the case or configuration path in a replay refusal.
 - Name both digests in a retained receipt refusal.
