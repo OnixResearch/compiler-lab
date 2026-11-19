@@ -511,12 +511,19 @@ fn hex_digest(value: &str) -> bool {
 
 fn validate_manifest(manifest: &Manifest) -> Result<Vec<String>> {
     ensure!(
-        manifest.schema == SCHEMA && manifest.kind == MANIFEST_KIND,
-        "The hardware manifest schema or kind differs"
+        manifest.schema == SCHEMA,
+        "The hardware manifest holds schema {}, not {SCHEMA}",
+        manifest.schema
+    );
+    ensure!(
+        manifest.kind == MANIFEST_KIND,
+        "The hardware manifest kind is {}, not {MANIFEST_KIND}",
+        manifest.kind
     );
     ensure!(
         manifest.evidence_profile == EVIDENCE_PROFILE,
-        "The hardware manifest evidence profile differs"
+        "The hardware manifest evidence profile is {}, not {EVIDENCE_PROFILE}",
+        manifest.evidence_profile
     );
     ensure!(
         !manifest.contract.id.is_empty() && !manifest.contract.assumptions.is_empty(),
