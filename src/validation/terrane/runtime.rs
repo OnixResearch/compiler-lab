@@ -243,9 +243,10 @@ fn execute(
         "The source Cargo.lock changed"
     );
     if !passed {
-        report.detail =
-            "The original Terrane library build failed. Build evidence remains in the report."
-                .into();
+        report.detail = format!(
+            "The original Terrane library build ended with {}. Build evidence remains in the report.",
+            outcome.label()
+        );
         return Ok(outcome);
     }
     let library = library_outputs(&build_stdout, &target, source)?;

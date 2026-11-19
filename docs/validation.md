@@ -1158,6 +1158,7 @@ An empty or long source bundle reference names its input.
 A pair triple or layout reason names the declared value.
 An unreadable pair external reads as two sentences and names the byte.
 A failed artifact outcome reads as its own sentence.
+A timed-out Terrane run names the timeout without the absent-evidence label.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.

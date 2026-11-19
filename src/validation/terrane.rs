@@ -273,8 +273,10 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
 
 /// A refused runtime names its outcome and the bound that the caller set.
 fn runtime_reason(outcome: Outcome, bound_ms: u64) -> String {
-    let hint = timeout_hint(outcome, bound_ms);
-    format!("runtime {}{hint}", outcome.label())
+    if outcome == Outcome::Timeout {
+        return format!("The runtime timed out within the {bound_ms} ms bound");
+    }
+    format!("runtime {}", outcome.label())
 }
 
 /// A refused runtime names its outcome and the bound.
@@ -283,16 +285,8 @@ fn a_refused_runtime_names_its_outcome() {
     assert_eq!(runtime_reason(Outcome::Fail, 30_000), "runtime fail");
     assert_eq!(
         runtime_reason(Outcome::Timeout, 30_000),
-        "runtime timeout within the 30000 ms bound"
+        "The runtime timed out within the 30000 ms bound"
     );
-}
-
-/// A timeout names the bound that the caller set.
-fn timeout_hint(outcome: Outcome, bound_ms: u64) -> String {
-    match outcome {
-        Outcome::Timeout => format!(" within the {bound_ms} ms bound"),
-        _ => String::new(),
-    }
 }
 
 fn non_pass_outcome(report: &Report) -> Outcome {
@@ -460,7 +454,11 @@ fn collect_artifacts(directory: &Path, artifacts: &mut Vec<Artifact>) -> Result<
 
 /// A failing report names its missing evidence, and the runtime cause keeps one final stop.
 fn evidence_detail(reasons: &[String], runtime_cause: Option<&str>, timed_out: bool) -> String {
-    let mut detail = format!("Required evidence is absent: {}.", reasons.join(", "));
+    let mut detail = if timed_out {
+        format!("{}.", reasons.join(", "))
+    } else {
+        format!("Required evidence is absent: {}.", reasons.join(", "))
+    };
     if let Some(cause) = runtime_cause {
         detail.push_str(&format!(" {cause}"));
     }
@@ -485,16 +483,5 @@ mod tests {
         let timed = evidence_detail(&reasons, None, true);
         assert!(timed.ends_with('.'), "{timed}");
         assert!(timed.contains("raise --timeout-ms"), "{timed}");
-    }
-
-    /// A timeout hint names the caller's bound.
-    #[test]
-    fn a_timeout_hint_names_the_bound() {
-        assert_eq!(
-            timeout_hint(Outcome::Timeout, 30000),
-            " within the 30000 ms bound"
-        );
-        assert_eq!(timeout_hint(Outcome::Fail, 30000), "");
-        assert_eq!(timeout_hint(Outcome::Unavailable, 900), "");
     }
 }
