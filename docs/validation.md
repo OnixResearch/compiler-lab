@@ -1134,6 +1134,7 @@ A witness record refusal names the differing entry.
 A search comparison names the differing witness.
 A search comparison names the seed, counts, and coverage.
 A search refusal names the profile, program, or termination.
+A search refusal names the evaluator, candidate, and strategies.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.

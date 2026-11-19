@@ -454,9 +454,11 @@ pub fn verify(case: &Case, retained: &Search) -> Result<()> {
         "The retained semantic trace holds program {}, not {digest}",
         retained.case_blake3
     );
+    let evaluator = evaluator_identity();
     ensure!(
-        retained.evaluator == evaluator_identity(),
-        "The retained semantic trace belongs to another evaluator"
+        retained.evaluator == evaluator,
+        "The retained semantic trace holds evaluator {}, not {evaluator}",
+        retained.evaluator
     );
     ensure!(
         retained.seed == case.seed,
@@ -465,10 +467,19 @@ pub fn verify(case: &Case, retained: &Search) -> Result<()> {
         case.seed
     );
     let fresh = search(case, retained.budget, retained.seed)?;
-    ensure!(
-        fresh.candidates == retained.candidates,
-        "The retained candidate order differs"
-    );
+    if fresh.candidates != retained.candidates {
+        let index = (0..fresh.candidates.len().max(retained.candidates.len()))
+            .find(|index| fresh.candidates.get(*index) != retained.candidates.get(*index))
+            .unwrap_or(0);
+        let shown = |entry: Option<&[u64; 2]>| {
+            entry.map_or_else(|| "absent".to_owned(), |entry| format!("{entry:?}"))
+        };
+        anyhow::bail!(
+            "The retained candidate {index} is {}, not {}",
+            shown(retained.candidates.get(index)),
+            shown(fresh.candidates.get(index))
+        );
+    }
     ensure!(
         fresh.targets == retained.targets,
         "The retained target inventory differs"
@@ -499,7 +510,9 @@ pub fn verify(case: &Case, retained: &Search) -> Result<()> {
     );
     ensure!(
         fresh.strategies == retained.strategies,
-        "The retained search strategies differ"
+        "The retained strategies are {}, not {}",
+        retained.strategies,
+        fresh.strategies
     );
     ensure!(
         fresh.unreachable_evidence == retained.unreachable_evidence,
@@ -641,7 +654,7 @@ mod tests {
         changed.strategies = String::from("another");
         assert!(
             format!("{:#}", verify(&case, &changed).unwrap_err())
-                .contains("search strategies differ")
+                .contains("retained strategies are")
         );
         let mut changed = retained.clone();
         changed.unreachable_evidence = String::from("proof absent");
