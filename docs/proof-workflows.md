@@ -221,6 +221,7 @@ Supply a caller-owned `--originals` manifest with relative paths:
 Use `legacy` for old mutable-reference postconditions.
 The checker binds this setting to contract identity and adds compatibility attributes only to checked source.
 Frozen inputs remain unchanged.
+A repair refusal detail ends with one full stop.
 
 Proof-only repair is the default.
 Before ExVerus starts, the checker freezes contracts, specification definitions, original assertions, and caller harnesses.

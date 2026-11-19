@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a repair refusal detail with one full stop.
+
 - End a CLIF checker mode detail with one full stop.
 
 - End an LLVM translation lane detail with one full stop.

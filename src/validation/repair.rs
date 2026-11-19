@@ -363,6 +363,7 @@ impl VerifierOptions {
 }
 
 fn unavailable(session: &Session, detail: &str) -> Result<bool> {
+    let detail = super::sentence(detail.to_owned());
     session.finish(
         &Report {
             schema: 1,
@@ -370,8 +371,8 @@ fn unavailable(session: &Session, detail: &str) -> Result<bool> {
             runner: "exverus-repair".to_owned(),
             invoking: true,
             external_exit_code: None,
-            external_detail: Some(detail.to_owned()),
-            detail: Some(detail.to_owned()),
+            external_detail: Some(detail.clone()),
+            detail: Some(detail),
             summary: Summary::default(),
             candidates: Vec::new(),
             checker_blake3: None,
