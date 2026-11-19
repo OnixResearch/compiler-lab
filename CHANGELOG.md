@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a revision refusal detail with one full stop.
+
 - Name the pilot contract path in its refusal.
 
 - Name the translation case path in a schema refusal.

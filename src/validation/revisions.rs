@@ -168,6 +168,7 @@ pub fn run(options: Options) -> Result<bool> {
         }
     };
     let detail = error
+        .map(super::sentence)
         .or_else(|| passed.then(|| pass_detail(observations.len())))
         .or_else(|| observer.failure_detail())
         .or_else(|| observation_failure(&observations));
