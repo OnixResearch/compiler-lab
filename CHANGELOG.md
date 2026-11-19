@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the pilot contract path in its refusal.
+
 - Name the translation case path in a schema refusal.
 
 - Name the compiletest refusal cause in detail.

@@ -2812,6 +2812,7 @@ A universal relation needs the Alive2 tool that [#124](https://github.com/britto
 
 `validate optimization-pilot` runs one retained optimization experiment over a producer's checked numerical graphs and emitted LLVM modules.
 The profile is `optimization-pilot-v1`.
+A refused pilot contract names its path.
 The first producer is Noble's `ngraph-llvm-i64/0` lane from [Noble #107](https://github.com/OnixResearch/noble-lang/issues/107).
 The experiment follows [#176](https://github.com/brittonr/compiler-lab/issues/176).
 

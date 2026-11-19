@@ -2304,7 +2304,8 @@ pub fn run(options: Options) -> Result<bool> {
         .with_context(|| format!("Read the pilot contract at {}", contract_path.display()))?;
     let contract: Contract = serde_json::from_slice(&contract_bytes)
         .with_context(|| format!("Parse the pilot contract at {}", contract_path.display()))?;
-    validate_contract(&contract)?;
+    validate_contract(&contract)
+        .with_context(|| format!("Validate the pilot contract at {}", contract_path.display()))?;
     let inputs = workload(&contract)?;
     let mut session = options.common.session()?;
     session.write("options.json", &options)?;
