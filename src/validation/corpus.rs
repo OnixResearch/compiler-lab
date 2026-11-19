@@ -358,7 +358,11 @@ fn built_in_manifest(session: &Session) -> Result<(Manifest, PathBuf)> {
 }
 
 fn validate_manifest(manifest: &Manifest) -> Result<()> {
-    ensure!(manifest.schema == 1, "Unsupported corpus manifest schema");
+    ensure!(
+        manifest.schema == 1,
+        "The corpus manifest holds schema {}, not 1",
+        manifest.schema
+    );
     ensure!(!manifest.projects.is_empty(), "The corpus has no projects");
     let mut names = BTreeSet::new();
     for project in &manifest.projects {
@@ -1121,10 +1125,7 @@ mod tests {
         let error = resolve_manifest_argument(Some(&path)).unwrap_err();
         let text = format!("{error:#}");
         assert!(text.contains(&path.display().to_string()), "{text}");
-        assert!(
-            text.contains("Unsupported corpus manifest schema"),
-            "{text}"
-        );
+        assert!(text.contains("holds schema 2, not 1"), "{text}");
     }
 
     #[test]
