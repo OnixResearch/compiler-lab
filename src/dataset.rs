@@ -165,6 +165,20 @@ struct DecodedInstruction {
     text: String,
 }
 
+/// A failed tool names its status, exit state, and first stderr line.
+fn tool_failure(label: &str, output: &crate::process::ProcessOutput) -> String {
+    let exit = match output.exit_code {
+        Some(code) => format!("exit code {code}"),
+        None => "no exit code".to_owned(),
+    };
+    let message = output.stderr.trim();
+    if message.is_empty() {
+        format!("{label}: {}, {exit}", output.status.label())
+    } else {
+        format!("{label}: {}, {exit}: {message}", output.status.label())
+    }
+}
+
 /// Return the declared mnemonic subtree status for one teacher artifact.
 fn mnemonic_target(
     directory: &Path,
@@ -198,14 +212,14 @@ fn mnemonic_target(
     }
     let byte_source = directory.join("teacher.s");
     let object = directory.join("teacher.o");
-    let assembled = match std::process::Command::new(&options.assembler)
+    let mut assemble = std::process::Command::new(&options.assembler);
+    assemble
         .arg(format!("--target={target}"))
         .arg("-c")
         .arg(&byte_source)
         .arg("-o")
-        .arg(&object)
-        .output()
-    {
+        .arg(&object);
+    let assembled = match crate::process::run_command(&mut assemble, timeout) {
         Ok(output) => output,
         Err(error) => {
             return Ok(json!({
@@ -215,18 +229,16 @@ fn mnemonic_target(
             }));
         }
     };
-    if !assembled.status.success() {
+    if assembled.status != crate::process::ProcessStatus::Success {
         return Ok(json!({
             "status": "unavailable",
-            "reason": format!("The byte source did not assemble: {}", String::from_utf8_lossy(&assembled.stderr)),
+            "reason": tool_failure("The byte source did not assemble", &assembled),
             "tools": tools,
         }));
     }
-    let listing = match std::process::Command::new(&options.disassembler)
-        .args(["-d", "--no-show-raw-insn"])
-        .arg(&object)
-        .output()
-    {
+    let mut disassemble = std::process::Command::new(&options.disassembler);
+    disassemble.args(["-d", "--no-show-raw-insn"]).arg(&object);
+    let listing = match crate::process::run_command(&mut disassemble, timeout) {
         Ok(output) => output,
         Err(error) => {
             return Ok(json!({
@@ -236,9 +248,13 @@ fn mnemonic_target(
             }));
         }
     };
-    ensure!(listing.status.success(), "The pinned disassembler failed");
+    ensure!(
+        listing.status == crate::process::ProcessStatus::Success,
+        "{}",
+        tool_failure("The pinned disassembler failed", &listing)
+    );
     let mut decoded = Vec::new();
-    for line in String::from_utf8_lossy(&listing.stdout).lines() {
+    for line in listing.stdout.lines() {
         let trimmed = line.trim_start();
         let Some((address, text)) = trimmed.split_once(':') else {
             continue;
@@ -308,14 +324,14 @@ fn mnemonic_target(
     let mnemonic_source = directory.join("teacher.mnemonic.s");
     fs::write(&mnemonic_source, &source)?;
     let mnemonic_object = directory.join("teacher.mnemonic.o");
-    let rebuilt = match std::process::Command::new(&options.assembler)
+    let mut reassemble = std::process::Command::new(&options.assembler);
+    reassemble
         .arg(format!("--target={target}"))
         .arg("-c")
         .arg(&mnemonic_source)
         .arg("-o")
-        .arg(&mnemonic_object)
-        .output()
-    {
+        .arg(&mnemonic_object);
+    let rebuilt = match crate::process::run_command(&mut reassemble, timeout) {
         Ok(output) => output,
         Err(error) => {
             return Ok(json!({
@@ -325,18 +341,16 @@ fn mnemonic_target(
             }));
         }
     };
-    if !rebuilt.status.success() {
+    if rebuilt.status != crate::process::ProcessStatus::Success {
         return Ok(json!({
             "status": "non-round-tripping",
-            "reason": format!("The mnemonic source did not assemble: {}", String::from_utf8_lossy(&rebuilt.stderr)),
+            "reason": tool_failure("The mnemonic source did not assemble", &rebuilt),
             "tools": tools,
         }));
     }
-    let section = match std::process::Command::new(&options.disassembler)
-        .args(["-s", "-j", "__text"])
-        .arg(&mnemonic_object)
-        .output()
-    {
+    let mut section_dump = std::process::Command::new(&options.disassembler);
+    section_dump.args(["-s", "-j", "__text"]).arg(&mnemonic_object);
+    let section = match crate::process::run_command(&mut section_dump, timeout) {
         Ok(output) => output,
         Err(error) => {
             return Ok(json!({
@@ -346,9 +360,13 @@ fn mnemonic_target(
             }));
         }
     };
-    ensure!(section.status.success(), "The section dump failed");
+    ensure!(
+        section.status == crate::process::ProcessStatus::Success,
+        "{}",
+        tool_failure("The section dump failed", &section)
+    );
     let mut rebuilt_bytes = Vec::new();
-    for line in String::from_utf8_lossy(&section.stdout).lines() {
+    for line in section.stdout.lines() {
         let trimmed = line.trim_start();
         let mut words = trimmed.split_whitespace();
         let Some(offset) = words.next() else {
@@ -387,6 +405,7 @@ fn mnemonic_target(
 
 pub fn run(options: Options) -> Result<bool> {
     let session = options.common.session()?;
+    let timeout = std::time::Duration::from_millis(options.common.timeout_ms);
     let teacher_executable = file_digest(&std::env::current_exe()?)?;
     let mut records: BTreeMap<String, (Case, Vec<Value>)> = BTreeMap::new();
     for path in &options.case {
@@ -452,7 +471,7 @@ pub fn run(options: Options) -> Result<bool> {
                     &artifact.target,
                     &artifact.bytes,
                     &options,
-                    std::time::Duration::from_millis(120_000),
+                    timeout,
                 )?)
             } else {
                 None

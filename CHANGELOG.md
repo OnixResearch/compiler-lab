@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Apply the caller timeout to the dataset assembler and disassembler.
 - Say a silent debugger stop captured no message.
 - Split the Kani refusal into sentences.
 - Name a Terrane timeout without the absent-evidence label.
