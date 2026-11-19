@@ -768,7 +768,7 @@ fn validate_revision(revision: &str) -> Result<()> {
 }
 
 fn validate_filter(path: &Path) -> Result<()> {
-    safe_relative(path)?;
+    safe_relative(path).with_context(|| format!("Validate the filter path {}", path.display()))?;
     let components: Vec<_> = path.components().collect();
     ensure!(
         components.len() >= 3
@@ -777,7 +777,8 @@ fn validate_filter(path: &Path) -> Result<()> {
                 components[1].as_os_str().to_str(),
                 Some("ui" | "incremental" | "run-make")
             ),
-        "Use a specific path beneath tests/ui, tests/incremental, or tests/run-make"
+        "Use a specific path beneath tests/ui, tests/incremental, or tests/run-make: {}",
+        path.display()
     );
     ensure!(
         !path
@@ -785,7 +786,8 @@ fn validate_filter(path: &Path) -> Result<()> {
             .to_string_lossy()
             .chars()
             .any(char::is_whitespace),
-        "Bootstrap filters cannot contain whitespace"
+        "Bootstrap filters cannot contain whitespace: {}",
+        path.display()
     );
     Ok(())
 }

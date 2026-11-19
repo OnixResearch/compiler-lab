@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the refused compiletest filter path.
+
 - Name the daemon tool directory in its refusal.
 
 - End an RTL equivalence observation detail with one full stop.
