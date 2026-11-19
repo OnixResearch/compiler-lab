@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the path and value in a synthesis bundle refusal.
 - Name the value in a clock, reset state, or width refusal.
 - Name the value in a reset polarity or timing refusal.
 - Refuse a parameter with a control character.

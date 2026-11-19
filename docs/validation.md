@@ -1124,6 +1124,7 @@ An expected binding refusal names both digests.
 A parameter with a control character is refused and shown escaped.
 A reset polarity or timing refusal names the value.
 A clock, reset state, or width refusal names the value.
+A synthesis bundle refusal names the path and the value.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.

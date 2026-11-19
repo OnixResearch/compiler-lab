@@ -200,7 +200,10 @@ fn read_bundle(bundle: &Path) -> Result<(Retained, Vec<usize>)> {
         .with_context(|| format!("Decode {}", report_path.display()))?;
     ensure!(
         retained.schema == super::rtl_synthesis::SCHEMA,
-        "The synthesis bundle schema is unsupported"
+        "The synthesis bundle at {} holds schema {}, not {}",
+        report_path.display(),
+        retained.schema,
+        super::rtl_synthesis::SCHEMA
     );
     ensure!(
         retained.request.schema == super::rtl_synthesis::SCHEMA,
@@ -209,13 +212,24 @@ fn read_bundle(bundle: &Path) -> Result<(Retained, Vec<usize>)> {
         super::rtl_synthesis::SCHEMA
     );
     ensure!(
-        retained.profile == super::rtl_synthesis::PROFILE
-            && retained.target == super::rtl_synthesis::TARGET,
-        "The synthesis bundle profile or target is unsupported"
+        retained.profile == super::rtl_synthesis::PROFILE,
+        "The synthesis bundle at {} holds profile {}, not {}",
+        report_path.display(),
+        retained.profile,
+        super::rtl_synthesis::PROFILE
+    );
+    ensure!(
+        retained.target == super::rtl_synthesis::TARGET,
+        "The synthesis bundle at {} holds target {}, not {}",
+        report_path.display(),
+        retained.target,
+        super::rtl_synthesis::TARGET
     );
     ensure!(
         retained.request.target == retained.target,
-        "The retained request target differs from the report target"
+        "The retained request target is {}, not the report target {}",
+        retained.request.target,
+        retained.target
     );
     ensure!(
         retained.request.binding_sha256
