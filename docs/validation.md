@@ -1147,6 +1147,7 @@ An empty monitor, cover, or initial policy names its value.
 An empty clock or reset name names its field.
 An empty cover signal stops at exit 2.
 An empty snapshot path names its corpus project.
+A failed case detail names its first failing backend.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.

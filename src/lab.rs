@@ -2611,6 +2611,12 @@ fn case_summary(report: &CaseReport) -> serde_json::Value {
         let status = case_status(report);
         let detail = if status == "pass" {
             "Every observation matched its expected result.".to_owned()
+        } else if let Some(observation) = report
+            .observations
+            .iter()
+            .find(|observation| observation.outcome != Outcome::Pass)
+        {
+            format!("The {} case ended with {status}.", observation.backend)
         } else {
             format!("The case ended with {status}.")
         };
@@ -2642,7 +2648,7 @@ fn a_replay_report_names_its_status() {
     let value = case_summary(&report);
     assert_eq!(value["outcome"], "timeout");
     assert_eq!(value["passed"], false);
-    assert_eq!(value["detail"], "The case ended with timeout.");
+    assert_eq!(value["detail"], "The clif case ended with timeout.");
     assert_eq!(value["observations"].as_array().map(Vec::len), Some(1));
     let passed = case_summary(&CaseReport {
         schema: 1,
