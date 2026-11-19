@@ -547,8 +547,16 @@ pub fn run(mut options: Options) -> Result<bool> {
     let (request, reference, candidate_files) = if let Some(bundle) = &retained_root {
         let request = request_for(bundle)?;
         ensure!(
-            request.contract == options.contract && request.module == options.module,
-            "The replay request differs from the current contract"
+            request.contract == options.contract,
+            "The replay request contract is {}, not {}",
+            request.contract,
+            options.contract
+        );
+        ensure!(
+            request.module == options.module,
+            "The replay request module is {}, not {}",
+            request.module,
+            options.module
         );
         bundle.copy_sources(&session.root, &request.reference, &request.candidate)?;
         let reference = request

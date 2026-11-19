@@ -1119,6 +1119,7 @@ Only the same reproduced numeric violation establishes the concrete counterexamp
 
 A shared parameter needs one nonempty name and one nonempty value in `NAME=VALUE` form.
 A malformed parameter stops at exit 2 and names the entry.
+A replay contract or module refusal names both values.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.
