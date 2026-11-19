@@ -683,8 +683,14 @@ struct CoverResult {
 fn request_for(replay: &Path) -> Result<Request> {
     let request: Request = read(&replay.join("request.json"))?;
     ensure!(
-        request.schema == SCHEMA && request.evidence_profile == EVIDENCE_PROFILE,
-        "The retained request schema or evidence profile differs"
+        request.schema == SCHEMA,
+        "The retained request holds schema {}, not {SCHEMA}",
+        request.schema
+    );
+    ensure!(
+        request.evidence_profile == EVIDENCE_PROFILE,
+        "The retained request evidence profile is {}, not {EVIDENCE_PROFILE}",
+        request.evidence_profile
     );
     ensure!(
         !request.rtl.is_empty(),
