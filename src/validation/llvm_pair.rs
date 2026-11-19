@@ -766,13 +766,15 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
     let triple = declarations.triple.as_ref();
     if triple != module.triple {
         reasons.push(format!(
-            "The {side} triple {triple} differs from its declaration"
+            "The {side} triple {triple} differs from the declared {}",
+            module.triple
         ));
     }
     let layout = declarations.data_layout.as_ref();
     if layout != module.data_layout {
         reasons.push(format!(
-            "The {side} data layout differs from its declaration"
+            "The {side} data layout {layout} differs from the declared {}",
+            module.data_layout
         ));
     }
     let features = match scan_body(declarations.body) {
