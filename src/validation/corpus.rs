@@ -146,6 +146,19 @@ struct FileIdentity {
 
 pub fn run(options: Options) -> Result<bool> {
     let captured = resolve_manifest_argument(options.manifest.as_deref())?;
+    if !options.allow_git
+        && let Some(captured) = &captured
+        && let Some(project) = captured
+            .manifest
+            .projects
+            .iter()
+            .find(|project| matches!(&project.source, Source::Git { .. }))
+    {
+        anyhow::bail!(
+            "The corpus project {} needs --allow-git for its git source",
+            project.name
+        );
+    }
     let mut session = options.common.session()?;
     let mut reports = Vec::new();
     let result = execute(&options, captured, &mut session, &mut reports);
@@ -472,7 +485,11 @@ fn prepare_project(
     let source = match &report.project.source {
         Source::Snapshot { path, .. } => base.join(path),
         Source::Git { url, revision, .. } => {
-            ensure!(options.allow_git, "Git acquisition requires --allow-git");
+            ensure!(
+                options.allow_git,
+                "The git source for {} needs --allow-git",
+                report.project.name
+            );
             acquire_git(
                 session,
                 &root.join("acquired"),
