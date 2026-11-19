@@ -1160,6 +1160,7 @@ An unreadable pair external reads as two sentences and names the byte.
 A failed artifact outcome reads as its own sentence.
 A timed-out Terrane run names the timeout without the absent-evidence label.
 A Kani refusal reads as two sentences.
+A silent debugger stop says it captured no message.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.

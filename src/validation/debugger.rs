@@ -230,16 +230,19 @@ pub fn run(options: Options) -> Result<bool> {
 
 /// Name a failed command, its status, exit state, and first stderr line.
 fn process_detail(label: &str, output: &crate::process::ProcessOutput) -> String {
+    let status = output.status.label();
+    let exit = match output.exit_code {
+        Some(code) => format!("exit code {code}"),
+        None => "no exit code".to_owned(),
+    };
     let line = output
         .stderr
         .lines()
         .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or("no diagnostic");
-    let status = output.status.label();
-    super::sentence(match output.exit_code {
-        Some(code) => format!("{label}: {status}, exit code {code}: {line}"),
-        None => format!("{label}: {status}, no exit code: {line}"),
+        .find(|line| !line.is_empty());
+    super::sentence(match line {
+        Some(line) => format!("{label}: {status}, {exit}: {line}"),
+        None => format!("{label}: {status}, {exit}, and it captured no message"),
     })
 }
 
