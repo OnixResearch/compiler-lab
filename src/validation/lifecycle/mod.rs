@@ -284,6 +284,7 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         )?;
         if !case.check.completed {
             report.outcome = case.check.outcome;
+            report.detail = Some(stopped_detail(&case));
             report.cases.push(case);
             return Ok(());
         }
@@ -344,6 +345,7 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
                 .map(|artifact| &artifact.blake3);
     if !reproduction.check.completed {
         report.outcome = reproduction.check.outcome;
+        report.detail = Some(stopped_detail(&reproduction));
         report.cases.push(reproduction);
         return Ok(());
     }
@@ -448,15 +450,26 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         report.detail = Some(pass_detail(report.cases.len()));
         Outcome::Pass
     } else {
-        report
+        let offender = report
             .cases
             .iter()
             .filter(|case| !case.matched)
-            .map(|case| case.check.outcome)
-            .find(|outcome| !matches!(outcome, Outcome::Pass | Outcome::Fail))
-            .unwrap_or(Outcome::Fail)
+            .find(|case| !matches!(case.check.outcome, Outcome::Pass | Outcome::Fail));
+        if let Some(case) = offender {
+            report.detail = Some(stopped_detail(case));
+        }
+        offender.map_or(Outcome::Fail, |case| case.check.outcome)
     };
     session.check_storage()
+}
+
+/// A stopped case names the case and its outcome.
+fn stopped_detail(case: &Case) -> String {
+    super::sentence(format!(
+        "The {} case ended with {}",
+        case.name,
+        case.check.outcome.label()
+    ))
 }
 
 /// Name the case count in a lifecycle pass.

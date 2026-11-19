@@ -4273,8 +4273,8 @@ mod tests {
         assert_eq!(report["outcome"], "timeout", "The outcome is a timeout");
         let detail = report["detail"].as_str().expect("The detail exists");
         assert!(
-            detail.starts_with("Case ") && detail.ends_with(" is incomplete"),
-            "The detail names the case: {detail}"
+            detail.starts_with("Case ") && detail.ends_with(" ended with timeout."),
+            "The detail names the case and its outcome: {detail}"
         );
     }
 

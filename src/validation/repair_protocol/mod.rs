@@ -366,6 +366,14 @@ pub fn run(options: Options) -> Result<bool> {
     }
     if report.outcome == Outcome::Pass {
         report.detail = Some(pass_detail(report.cases.len()));
+    } else if report.detail.is_none()
+        && let Some(case) = report.cases.iter().find(|case| !case.matched)
+    {
+        report.detail = Some(super::sentence(format!(
+            "The {} case ended with {}",
+            case.name,
+            case.check.outcome.label()
+        )));
     }
     session.finish(&report, report.outcome == Outcome::Pass)
 }

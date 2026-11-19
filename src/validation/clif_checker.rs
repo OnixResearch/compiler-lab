@@ -248,6 +248,16 @@ fn qualify(session: &mut Session, options: &Options, report: &mut Report) -> Res
         .map_or(Outcome::Pass, |mode| mode.outcome);
     if report.outcome == Outcome::Pass {
         report.detail = Some("All four bounded processes retain complete compilation, spill/reload, allocator-control, and native agreement evidence.".into());
+    } else if let Some(mode) = report
+        .modes
+        .iter()
+        .find(|mode| mode.outcome != Outcome::Pass)
+    {
+        report.detail = Some(super::sentence(format!(
+            "The {} process ended with {}",
+            mode.mode,
+            mode.outcome.label()
+        )));
     }
     Ok(())
 }

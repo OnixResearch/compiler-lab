@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the stopping case in a model lane detail.
 - Name the failing backend in a case detail.
 - Name the corpus project in a snapshot path refusal.
 - Refuse an empty cover signal.
