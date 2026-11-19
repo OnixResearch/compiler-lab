@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the path in a relative-path refusal.
 - Name both digests in a corpus identity refusal.
 - Name the project value in a corpus name refusal.
 - Name both values in a corpus manifest schema refusal.

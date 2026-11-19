@@ -1023,12 +1023,12 @@ pub fn process_passed(process: &ProcessOutput) -> bool {
 }
 
 pub fn safe_relative(path: &Path) -> Result<()> {
+    ensure!(!path.as_os_str().is_empty(), "The relative path is empty");
     ensure!(
-        !path.as_os_str().is_empty()
-            && path
-                .components()
-                .all(|part| matches!(part, Component::Normal(_))),
-        "The path must contain only normal relative components"
+        path.components()
+            .all(|part| matches!(part, Component::Normal(_))),
+        "The path {} must contain only normal relative components",
+        path.display()
     );
     Ok(())
 }

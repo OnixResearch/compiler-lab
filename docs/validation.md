@@ -3140,6 +3140,7 @@ A corpus refusal detail ends with one full stop.
 A refused corpus manifest schema names both values.
 A refused corpus project name names the value.
 A corpus identity refusal names both digests.
+A refused relative path names the path or says it is empty.
 A regression predicate report names its outcome beside its observation.
 A stored assertion diagnostic keeps its source indentation and still matches the observed message.
 A lifecycle pass names its case count beside its outcome.
