@@ -201,8 +201,16 @@ fn valid_locator(value: &str) -> bool {
 
 fn validate_request(request: &Request) -> Result<()> {
     ensure!(
-        request.schema == SCHEMA && request.profile == PROFILE,
-        "The ELF inventory schema or profile is unsupported."
+        request.schema == SCHEMA,
+        "The ELF inventory schema {} is not {}",
+        request.schema,
+        SCHEMA
+    );
+    ensure!(
+        request.profile == PROFILE,
+        "The inventory profile {} is not {}",
+        request.profile,
+        PROFILE
     );
     ensure!(
         request.scope == INVENTORY_SCOPE,
@@ -215,7 +223,8 @@ fn validate_request(request: &Request) -> Result<()> {
             request.runtime_bindings.as_str(),
             "not-requested" | "required"
         ),
-        "The runtime binding policy is unsupported."
+        "The runtime binding policy {} is unsupported",
+        request.runtime_bindings
     );
     request.limits.validate()?;
     ensure!(

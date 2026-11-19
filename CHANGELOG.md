@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the schema, profile, and binding value in an ELF refusal.
 - Name the held value in an ELF limit refusal.
 - Name the value in an ELF inventory refusal.
 - Name the path, size, and limit for a fuzz source over the limit.
