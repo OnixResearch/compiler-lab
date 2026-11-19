@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End an RTL equivalence observation detail with one full stop.
+
 - End hardware coverage gaps and admission reasons with one full stop.
 
 - Mark a structurally invalid hardware receipt invalid in inspection.

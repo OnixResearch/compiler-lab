@@ -124,7 +124,7 @@ impl Report {
         outcome: Outcome,
         detail: impl Into<String>,
     ) {
-        let detail = detail.into();
+        let detail = super::sentence(detail.into());
         self.observations.push(Observation {
             candidate,
             stage: stage.to_owned(),
