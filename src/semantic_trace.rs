@@ -439,12 +439,20 @@ pub fn search(case: &Case, budget: u32, seed: u64) -> Result<Search> {
 /// Recompute one retained search and check the exact claimed coverage.
 pub fn verify(case: &Case, retained: &Search) -> Result<()> {
     ensure!(
-        retained.profile == PROFILE && retained.schema == SCHEMA,
-        "The retained semantic profile is unsupported"
+        retained.schema == SCHEMA,
+        "The retained semantic trace holds schema {}, not {SCHEMA}",
+        retained.schema
     );
     ensure!(
-        retained.case_blake3 == case_digest(case)?,
-        "The retained semantic trace belongs to another program"
+        retained.profile == PROFILE,
+        "The retained semantic profile is {}, not {PROFILE}",
+        retained.profile
+    );
+    let digest = case_digest(case)?;
+    ensure!(
+        retained.case_blake3 == digest,
+        "The retained semantic trace holds program {}, not {digest}",
+        retained.case_blake3
     );
     ensure!(
         retained.evaluator == evaluator_identity(),
@@ -499,7 +507,9 @@ pub fn verify(case: &Case, retained: &Search) -> Result<()> {
     );
     ensure!(
         fresh.termination == retained.termination,
-        "The retained termination differs"
+        "The retained termination is {}, not {}",
+        retained.termination,
+        fresh.termination
     );
     Ok(())
 }
@@ -642,7 +652,7 @@ mod tests {
         let mut changed = retained.clone();
         changed.termination = String::from("bounded");
         assert!(
-            format!("{:#}", verify(&case, &changed).unwrap_err()).contains("termination differs")
+            format!("{:#}", verify(&case, &changed).unwrap_err()).contains("termination is")
         );
     }
 
@@ -669,7 +679,7 @@ mod tests {
             immediate: 9,
         };
         let error = verify(&changed, &retained).unwrap_err().to_string();
-        assert!(error.contains("another program"), "{error}");
+        assert!(error.contains("holds program"), "{error}");
         let mut tampered = retained.clone();
         tampered
             .exercised

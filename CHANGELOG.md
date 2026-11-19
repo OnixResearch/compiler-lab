@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the profile, program, and termination in a search refusal.
 - Name the seed, counts, and coverage in a search comparison.
 - Name the witness index in a search comparison.
 - Name the differing entry in a witness record refusal.
