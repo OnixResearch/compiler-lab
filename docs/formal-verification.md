@@ -1226,6 +1226,7 @@ The x64 `JmpTableSeq` code is not reached on this host.
 Each probe has one named external entry.
 The report retains source, raw IR, prepared IR, tool identities, solver results, and native counterexample replay.
 An absent `--case` file is an invalid argument with exit `2`. The message names the path.
+A translation lane detail ends with one full stop.
 
 The [pinned setup](../nix/llvm-translation.nix) uses Alive2 v21.0, LLVM 21.1.8, and Rust 1.92.0.
 Select its Rust toolchain explicitly.

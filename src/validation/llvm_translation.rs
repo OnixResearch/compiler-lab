@@ -199,7 +199,7 @@ pub fn run(options: Options) -> Result<bool> {
                 && let Err(error) = &toolchain
             {
                 lane.verdict = identity_error(error);
-                lane.detail = format!("{error:#}");
+                lane.detail = super::sentence(format!("{error:#}"));
                 lanes.push(lane);
                 continue;
             }
@@ -228,12 +228,12 @@ pub fn run(options: Options) -> Result<bool> {
                             Outcome::StorageLimit => Verdict::StorageLimit,
                             _ => Verdict::HarnessError,
                         };
-                        lane.detail = format!("{error:#}");
+                        lane.detail = super::sentence(format!("{error:#}"));
                     }
                 }
                 (Err(error), _) | (_, Err(error)) => {
                     lane.verdict = identity_error(error);
-                    lane.detail = format!("{error:#}");
+                    lane.detail = super::sentence(format!("{error:#}"));
                 }
             }
             lanes.push(lane);
@@ -470,7 +470,7 @@ fn run_lane(
             Ok(opt) => opt,
             Err(error) => {
                 lane.verdict = identity_error(&error);
-                lane.detail = format!("{error:#}");
+                lane.detail = super::sentence(format!("{error:#}"));
                 return Ok(());
             }
         };

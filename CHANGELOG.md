@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End an LLVM translation lane detail with one full stop.
+
 - End a native-candidate replay refusal with one full stop.
 
 - Keep a child check error in the matrix detail when its report is absent.
