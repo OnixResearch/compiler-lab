@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the held value in an ELF limit refusal.
 - Name the value in an ELF inventory refusal.
 - Name the path, size, and limit for a fuzz source over the limit.
 - Name the counts in a guided stop detail.

@@ -1152,6 +1152,7 @@ A stopped model case names its case and outcome.
 A guided stop names its case counts.
 An over-size fuzz source names its path, size, and limit.
 An ELF inventory refusal names the locator, digest, scope, or query.
+An ELF limit refusal names the held value and its bound.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.

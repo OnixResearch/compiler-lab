@@ -111,14 +111,15 @@ impl Limits {
         ] {
             if value == 0 || value > cap {
                 return Err(FactError::invalid(format!(
-                    "{name} must be between 1 and {cap}"
+                    "{name} holds {value}, outside the bound of 1 to {cap}"
                 )));
             }
         }
         if self.max_total_bytes < self.max_file_bytes {
-            return Err(FactError::invalid(
-                "max_total_bytes is less than max_file_bytes",
-            ));
+            return Err(FactError::invalid(format!(
+                "max_total_bytes {} is less than max_file_bytes {}",
+                self.max_total_bytes, self.max_file_bytes
+            )));
         }
         Ok(())
     }
