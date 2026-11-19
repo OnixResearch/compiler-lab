@@ -135,6 +135,18 @@ fn first_cause(results: &[Observation]) -> Option<String> {
         .iter()
         .find(|result| result.outcome != Outcome::Pass)
         .map(|result| {
+            if result.outcome == Outcome::StorageLimit {
+                let note = result.note.trim().trim_end_matches('.');
+                let cause = note
+                    .split_once("Storage limit reached: ")
+                    .map(|(_, rest)| rest)
+                    .unwrap_or(note);
+                return compiler_lab::validation::sentence(format!(
+                    "The storage budget stopped {} O{}: {cause}",
+                    result.backend.name(),
+                    result.opt_level
+                ));
+            }
             format!(
                 "{} O{}: {}.",
                 result.backend.name(),
@@ -1041,6 +1053,18 @@ mod tests {
             probe,
             cleanup: Cleanup::default(),
         }
+    }
+
+    #[test]
+    fn a_storage_stop_names_the_budget() {
+        let mut result = observation(true, Outcome::StorageLimit, None);
+        result.note = "Compiler setup failed: Storage limit reached: used 1 byte, maximum 0 bytes, free 2 bytes, minimum free 0 bytes.".to_owned();
+        assert_eq!(
+            first_cause(&[result]).as_deref(),
+            Some(
+                "The storage budget stopped rustc O0: used 1 byte, maximum 0 bytes, free 2 bytes, minimum free 0 bytes."
+            )
+        );
     }
 
     #[test]

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the storage budget in a self-test stop detail.
+
 - Name the storage budget cause in the report detail on a stop.
 
 - End a repair refusal detail with one full stop.
