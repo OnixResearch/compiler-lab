@@ -452,7 +452,9 @@ pub fn verify(case: &Case, retained: &Search) -> Result<()> {
     );
     ensure!(
         retained.seed == case.seed,
-        "The retained semantic seed differs from the case seed"
+        "The retained semantic seed is {}, not the case seed {}",
+        retained.seed,
+        case.seed
     );
     let fresh = search(case, retained.budget, retained.seed)?;
     ensure!(
@@ -471,7 +473,11 @@ pub fn verify(case: &Case, retained: &Search) -> Result<()> {
     }
     ensure!(
         fresh.exercised == retained.exercised && fresh.unresolved == retained.unresolved,
-        "The retained coverage differs"
+        "The retained coverage holds {} exercised and {} unresolved, not {} and {}",
+        retained.exercised.len(),
+        retained.unresolved.len(),
+        fresh.exercised.len(),
+        fresh.unresolved.len()
     );
     ensure!(
         fresh.unreachable == retained.unreachable,
@@ -479,7 +485,9 @@ pub fn verify(case: &Case, retained: &Search) -> Result<()> {
     );
     ensure!(
         fresh.evaluations == retained.evaluations,
-        "The retained evaluation count differs"
+        "The retained evaluation count is {}, not {}",
+        retained.evaluations,
+        fresh.evaluations
     );
     ensure!(
         fresh.strategies == retained.strategies,
@@ -617,7 +625,7 @@ mod tests {
         changed.evaluations += 1;
         assert!(
             format!("{:#}", verify(&case, &changed).unwrap_err())
-                .contains("evaluation count differs")
+                .contains("evaluation count is")
         );
         let mut changed = retained.clone();
         changed.strategies = String::from("another");
@@ -647,7 +655,7 @@ mod tests {
         let mut changed = retained.clone();
         changed.seed = case.seed + 96;
         let error = verify(&case, &changed).unwrap_err();
-        assert!(format!("{error:#}").contains("The retained semantic seed differs"));
+        assert!(format!("{error:#}").contains("The retained semantic seed is"));
     }
 
     #[test]

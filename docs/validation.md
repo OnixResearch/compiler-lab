@@ -1132,6 +1132,7 @@ A reduction names an unsupported report schema.
 A semantic replay refusal names the schema or both digests.
 A witness record refusal names the differing entry.
 A search comparison names the differing witness.
+A search comparison names the seed, counts, and coverage.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.
