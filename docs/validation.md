@@ -1149,6 +1149,7 @@ An empty cover signal stops at exit 2.
 An empty snapshot path names its corpus project.
 A failed case detail names its first failing backend.
 A stopped model case names its case and outcome.
+A guided stop names its case counts.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.

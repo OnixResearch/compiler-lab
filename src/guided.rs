@@ -215,10 +215,17 @@ fn report_detail(report: &Report) -> Option<String> {
             .iter()
             .find(|trial| trial.outcome != "pass")
             .map(|trial| {
-                compiler_lab::validation::sentence(format!(
-                    "The guided campaign ended with {}.",
-                    trial.outcome
-                ))
+                let requested = report.requested_cases as usize;
+                let detail = if requested == 0 {
+                    format!("The guided campaign ended with {}", trial.outcome)
+                } else {
+                    let open = requested.saturating_sub(report.passed_cases as usize);
+                    format!(
+                        "The guided campaign ended with {}, and {open} of {requested} cases did not pass",
+                        trial.outcome
+                    )
+                };
+                compiler_lab::validation::sentence(detail)
             });
     }
     Some(compiler_lab::validation::sentence(format!(
@@ -940,6 +947,13 @@ mod tests {
         assert_eq!(
             report_detail(&failed),
             Some("The guided campaign ended with timeout.".to_owned())
+        );
+        let mut counted = failed;
+        counted.requested_cases = 2;
+        counted.passed_cases = 1;
+        assert_eq!(
+            report_detail(&counted),
+            Some("The guided campaign ended with timeout, and 1 of 2 cases did not pass.".to_owned())
         );
         assert_eq!(report_detail(&Report::default()), None);
     }

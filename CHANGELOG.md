@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the counts in a guided stop detail.
 - Name the stopping case in a model lane detail.
 - Name the failing backend in a case detail.
 - Name the corpus project in a snapshot path refusal.
