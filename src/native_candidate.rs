@@ -349,14 +349,6 @@ pub fn run(options: Options) -> Result<bool> {
             );
         }
     }
-    let case_bytes = match (&options.case, &options.replay) {
-        (Some(case), None) => {
-            let bytes = read_limited(case, 1024 * 1024)?;
-            decode_case(case, &bytes)?;
-            Some(bytes)
-        }
-        _ => None,
-    };
     if options.comparison.is_some()
         || options
             .replay
@@ -365,6 +357,19 @@ pub fn run(options: Options) -> Result<bool> {
     {
         return comparison::run(options);
     }
+    let case_source = match (&options.replay, &options.case) {
+        (Some(root), _) => Some(root.join("case.json")),
+        (None, Some(case)) => Some(case.clone()),
+        (None, None) => None,
+    };
+    let case_bytes = match case_source {
+        Some(case) => {
+            let bytes = read_limited(&case, 1024 * 1024)?;
+            decode_case(&case, &bytes)?;
+            Some(bytes)
+        }
+        None => None,
+    };
     run_single(options, case_bytes)
 }
 

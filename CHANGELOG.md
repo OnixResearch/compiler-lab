@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Treat an invalid replay case as an argument error at exit 2.
 - Treat an invalid native case as an argument error at exit 2.
 - Name both values in a refused revision sequence schema.
 - Name the build-system setup path in its refusals.
