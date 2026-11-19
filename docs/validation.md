@@ -100,6 +100,7 @@ Both protocols need Rust `1.99.0`.
 `--daemon-tools` selects the daemon tool directory, with `.tools/bin` by default.
 A refused daemon tool directory names its path.
 A refused compiletest filter names its path.
+A compiletest refusal names its cause in `detail`.
 Keep daemon paths short because Unix socket paths use fixed limits.
 Reports retain cache state, executable hashes, readiness, and cache protocol traces.
 A stopped case writes its name into `detail`, for example `Case executable-model is incomplete`.

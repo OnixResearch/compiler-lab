@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the compiletest refusal cause in detail.
+
 - Name the refused compiletest filter path.
 
 - Name the daemon tool directory in its refusal.

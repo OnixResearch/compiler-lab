@@ -1048,19 +1048,22 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
     let identity = session.run("compiletest-checkout-head", &mut identity)?;
     let actual_revision = identity.stdout.trim();
     if !process_passed(&identity) {
+        let error = identity_error(&identity);
         return session.finish(&json!({
             "schema": 1, "request": request, "checkout": checkout,
             "actual_revision": actual_revision, "identity": identity,
-            "outcome": Outcome::HarnessError, "error": identity_error(&identity), "passed": false,
+            "outcome": Outcome::HarnessError, "error": error,
+            "detail": super::sentence(error.clone()), "passed": false,
         }), false);
     }
     if !actual_revision.eq_ignore_ascii_case(revision) {
+        let error = revision_mismatch(actual_revision, revision);
         return session.finish(
             &json!({
                 "schema": 1, "request": request, "checkout": checkout,
                 "actual_revision": actual_revision, "identity": identity,
-                "outcome": Outcome::Fail,
-                "error": revision_mismatch(actual_revision, revision),
+                "outcome": Outcome::Fail, "error": error,
+                "detail": super::sentence(error.clone()),
                 "passed": false,
             }),
             false,
