@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name both host targets in a build-system refusal.
 - Name both releases in a build-system refusal.
 - Name the schema in a source-fuzz refusal.
 - Name the targets, counts, and evidence in a search refusal.

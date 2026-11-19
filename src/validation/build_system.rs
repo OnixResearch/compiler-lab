@@ -202,12 +202,15 @@ fn campaign(
                 "The compiler release is {release}, not the requested {}",
                 options.common.toolchain
             );
+            let host = process
+                .stdout
+                .lines()
+                .find_map(|line| line.strip_prefix("host: "))
+                .unwrap_or("absent");
             ensure!(
-                process
-                    .stdout
-                    .lines()
-                    .any(|line| line == format!("host: {}", setup.target)),
-                "Native build validation needs the compiler host target"
+                host == setup.target,
+                "The compiler host is {host}, not the setup target {}",
+                setup.target
             );
         }
         session.write(
