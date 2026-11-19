@@ -335,7 +335,9 @@ fn validate_contract(contract: &Contract) -> Result<Option<String>> {
     ensure!(!contract.top.is_empty(), "The harness top module is absent");
     ensure!(
         contract.clock.count == 1 && contract.clock.edge == "posedge",
-        "The profile admits exactly one positive-edge clock"
+        "The clock count {} with edge {} is not one posedge",
+        contract.clock.count,
+        contract.clock.edge
     );
     ensure!(
         !contract.clock.name.is_empty() && !contract.reset.name.is_empty(),
@@ -356,11 +358,13 @@ fn validate_contract(contract: &Contract) -> Result<Option<String>> {
     );
     ensure!(
         contract.reset.state == "flushes-pending-transactions",
-        "The reset state is unsupported"
+        "The reset state {} is not flushes-pending-transactions",
+        contract.reset.state
     );
     ensure!(
         matches!(contract.data.width, 8 | 16 | 32 | 64),
-        "The data width is unsupported"
+        "The data width {} is not 8, 16, 32, or 64",
+        contract.data.width
     );
     ensure!(contract.capacity > 0, "The capacity is zero");
     ensure!(

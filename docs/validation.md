@@ -1123,6 +1123,7 @@ A replay contract or module refusal names both values.
 An expected binding refusal names both digests.
 A parameter with a control character is refused and shown escaped.
 A reset polarity or timing refusal names the value.
+A clock, reset state, or width refusal names the value.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.
