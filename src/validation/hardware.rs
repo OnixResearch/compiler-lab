@@ -1026,10 +1026,16 @@ fn decide(
         ));
     }
     if receipt.subject.binding_sha256 != binding {
-        reasons.push("The receipt binds a different frozen manifest".to_owned());
+        reasons.push(format!(
+            "The receipt binds frozen manifest {} instead of {binding}",
+            receipt.subject.binding_sha256
+        ));
     }
     if receipt.subject.contract_id != manifest.contract.id {
-        reasons.push("The receipt names a different contract".to_owned());
+        reasons.push(format!(
+            "The receipt names contract {} instead of {}",
+            receipt.subject.contract_id, manifest.contract.id
+        ));
     }
     for artifact in &manifest.artifacts {
         if receipt.subject.artifact_identities.get(&artifact.role) != Some(&artifact.identity) {
@@ -2237,7 +2243,7 @@ mod tests {
                 .is_some_and(|reasons| reasons.iter().any(|reason| reason
                     .as_str()
                     .unwrap()
-                    .contains("different frozen manifest"))),
+                    .contains("binds frozen manifest"))),
             "{admission}"
         );
         let mut strategy: Value =
@@ -2313,7 +2319,7 @@ mod tests {
                 .is_some_and(|reasons| reasons.iter().any(|reason| reason
                     .as_str()
                     .unwrap()
-                    .contains("different frozen manifest"))),
+                    .contains("binds frozen manifest"))),
             "{admission}"
         );
         let (outcome, _, admission, _, _, _, _) = decide(
@@ -2329,7 +2335,7 @@ mod tests {
                 .is_some_and(|reasons| reasons.iter().any(|reason| reason
                     .as_str()
                     .unwrap()
-                    .contains("different frozen manifest"))),
+                    .contains("binds frozen manifest"))),
             "{admission}"
         );
     }
