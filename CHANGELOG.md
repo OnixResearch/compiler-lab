@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the byte in an unreadable pair external refusal.
 - Name the declared triple and layout in a pair reason.
 - Name the input in a source bundle refusal.
 - Name the schema, profile, and binding value in an ELF refusal.

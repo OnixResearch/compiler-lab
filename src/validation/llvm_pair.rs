@@ -780,7 +780,7 @@ fn module_reasons(side: &str, module: &Module, bytes: &[u8], request: &Request) 
     let features = match scan_body(declarations.body) {
         Ok(features) => features,
         Err(error) => {
-            reasons.push(format!("The {side} external name is unsupported: {error}"));
+            reasons.push(format!("The {side} external name is unsupported. {error}"));
             return reasons;
         }
     };
@@ -1873,7 +1873,10 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
             }
             LlvmToken::Global(spelling) => {
                 let name = decoded_llvm_string(spelling)?;
-                ensure!(!name.is_empty(), "An external name is empty or unreadable");
+                ensure!(
+                    !name.is_empty(),
+                    "The name near byte {position} is empty"
+                );
                 if let Some(index) = intrinsic_memory_index(&name) {
                     features.memory[index] = true;
                 }

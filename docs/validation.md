@@ -1156,6 +1156,7 @@ An ELF limit refusal names the held value and its bound.
 An ELF schema, profile, or binding refusal names its value.
 An empty or long source bundle reference names its input.
 A pair triple or layout reason names the declared value.
+An unreadable pair external reads as two sentences and names the byte.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.
