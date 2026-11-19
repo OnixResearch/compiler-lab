@@ -35,7 +35,7 @@ pub(super) fn definition(id: &str) -> FactResult<String> {
         "symbols" => SYMBOLS,
         "relocations" => RELOCATIONS,
         "candidate-providers" => CANDIDATE_PROVIDERS,
-        _ => return Err(FactError::invalid("unknown reviewed query ID")),
+        _ => return Err(FactError::invalid(format!("unknown reviewed query ID {id}"))),
     };
     Ok(text.to_owned())
 }

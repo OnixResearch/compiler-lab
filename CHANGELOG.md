@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the value in an ELF inventory refusal.
 - Name the path, size, and limit for a fuzz source over the limit.
 - Name the counts in a guided stop detail.
 - Name the stopping case in a model lane detail.

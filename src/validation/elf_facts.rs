@@ -206,7 +206,9 @@ fn validate_request(request: &Request) -> Result<()> {
     );
     ensure!(
         request.scope == INVENTORY_SCOPE,
-        "The inventory must declare its explicit input scope."
+        "The inventory scope {} is not {}",
+        request.scope,
+        INVENTORY_SCOPE
     );
     ensure!(
         matches!(
@@ -229,11 +231,13 @@ fn validate_request(request: &Request) -> Result<()> {
     for input in &request.inputs {
         ensure!(
             valid_locator(&input.locator),
-            "An input has an invalid logical locator."
+            "The input locator {} is invalid",
+            input.locator
         );
         ensure!(
             locators.insert(&input.locator),
-            "An input repeats a logical locator."
+            "The input locator {} repeats",
+            input.locator
         );
         if let Some(value) = &input.blake3 {
             ensure!(
@@ -241,7 +245,8 @@ fn validate_request(request: &Request) -> Result<()> {
                     && value
                         .bytes()
                         .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f')),
-                "An input digest is not lowercase BLAKE3 hex."
+                "The input {} holds a digest that is not lowercase BLAKE3 hex",
+                input.locator
             );
         }
         ensure!(
