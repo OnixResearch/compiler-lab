@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the bundle and digests in an incomparable key refusal.
 - Name the path and value in a synthesis bundle refusal.
 - Name the value in a clock, reset state, or width refusal.
 - Name the value in a reset polarity or timing refusal.

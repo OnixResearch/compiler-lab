@@ -539,7 +539,11 @@ fn comparison_outcome(candidates_admitted: bool) -> Outcome {
 }
 
 /// Prefer a refused record, then an incomparable bundle cause.
-fn refused_candidate_detail(records: &[Record], has_incomparable_bundles: bool) -> String {
+fn refused_candidate_detail(
+    records: &[Record],
+    baseline_key: &str,
+    incomparable: &[Value],
+) -> String {
     records
         .iter()
         .find(|item| item.role != "baseline")
@@ -557,9 +561,13 @@ fn refused_candidate_detail(records: &[Record], has_incomparable_bundles: bool) 
             )
         })
         .unwrap_or_else(|| {
-            if has_incomparable_bundles {
-                "a supplied candidate bundle has a synthesis comparability key that differs from the baseline."
-                    .to_owned()
+            if let Some(item) = incomparable.first() {
+                format!(
+                    "The candidate bundle {} holds comparability key {}, not {}.",
+                    item["bundle"].as_str().unwrap_or_default(),
+                    item["key_sha256"].as_str().unwrap_or_default(),
+                    baseline_key
+                )
             } else {
                 "the bundle holds no candidate record.".to_owned()
             }
@@ -773,7 +781,7 @@ pub fn run(options: Options) -> Result<bool> {
     } else {
         format!(
             "The evidence policy admitted no candidate record: {}",
-            refused_candidate_detail(&records, !incomparable.is_empty())
+            refused_candidate_detail(&records, &key_sha256, &incomparable)
         )
     };
     let report = Report {
