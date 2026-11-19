@@ -1591,6 +1591,7 @@ Checked modes set the actual `regalloc_checker` flag and retain requested and ef
 ./target/debug/compiler-lab validate clif-checker \
   --replay runs/clif-checker --min-free-mib 128 --out runs/clif-checker-replay
 ```
+A refused replay names the report path it read.
 
 The positive fixture carries 96 integer states through block parameters and one through eight loop iterations.
 Its 64 input pairs compare native output with an independent wrapping-arithmetic reference.

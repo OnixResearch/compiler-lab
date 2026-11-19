@@ -681,10 +681,19 @@ fn load_replay(
     } else {
         path.to_owned()
     };
-    let bytes = fs::read(&path).context("Read the original qualification report")?;
+    let bytes = fs::read(&path).with_context(|| {
+        format!(
+            "Read the original qualification report at {}",
+            path.display()
+        )
+    })?;
     current.replay_original = Some(write_bytes(session, "replay/original-report.json", &bytes)?);
-    let old: Report =
-        serde_json::from_slice(&bytes).context("Decode the original qualification report")?;
+    let old: Report = serde_json::from_slice(&bytes).with_context(|| {
+        format!(
+            "Decode the original qualification report at {}",
+            path.display()
+        )
+    })?;
     ensure!(
         old.schema == SCHEMA && old.subject == pressure::SUBJECT && old.scope == SCOPE,
         "The original qualification subject differs"
