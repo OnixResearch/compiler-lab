@@ -477,6 +477,10 @@ fn validate_contract(contract: &Contract) -> Result<Option<String>> {
             cover.id
         );
         ensure!(
+            !cover.signal.is_empty(),
+            "The cover at index {index} holds an empty signal"
+        );
+        ensure!(
             signals.insert(&cover.signal),
             "The cover signal {} repeats",
             cover.signal

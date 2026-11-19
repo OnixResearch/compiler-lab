@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Refuse an empty cover signal.
 - Separate an empty clock name from an empty reset name.
 - Name the value in an initial policy, monitor, or cover refusal.
 - Name the index for an empty protocol property.

@@ -1145,6 +1145,7 @@ An empty imported property names its assertion.
 An empty protocol property names its index.
 An empty monitor, cover, or initial policy names its value.
 An empty clock or reset name names its field.
+An empty cover signal stops at exit 2.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.
