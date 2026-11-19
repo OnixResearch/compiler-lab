@@ -480,10 +480,19 @@ pub fn verify(case: &Case, retained: &Search) -> Result<()> {
             shown(fresh.candidates.get(index))
         );
     }
-    ensure!(
-        fresh.targets == retained.targets,
-        "The retained target inventory differs"
-    );
+    if fresh.targets != retained.targets {
+        let index = (0..fresh.targets.len().max(retained.targets.len()))
+            .find(|index| fresh.targets.get(*index) != retained.targets.get(*index))
+            .unwrap_or(0);
+        let shown = |entry: Option<&Target>| {
+            entry.map_or_else(|| "absent".to_owned(), |entry| format!("{entry:?}"))
+        };
+        anyhow::bail!(
+            "The retained target {index} is {}, not {}",
+            shown(retained.targets.get(index)),
+            shown(fresh.targets.get(index))
+        );
+    }
     if fresh.witnesses != retained.witnesses {
         let index = (0..fresh.witnesses.len().max(retained.witnesses.len()))
             .find(|index| fresh.witnesses.get(*index) != retained.witnesses.get(*index))
@@ -498,10 +507,21 @@ pub fn verify(case: &Case, retained: &Search) -> Result<()> {
         fresh.exercised.len(),
         fresh.unresolved.len()
     );
-    ensure!(
-        fresh.unreachable == retained.unreachable,
-        "The retained unreachable set differs"
-    );
+    if fresh.unreachable != retained.unreachable {
+        let index = (0..fresh.unreachable.len().max(retained.unreachable.len()))
+            .find(|index| fresh.unreachable.get(*index) != retained.unreachable.get(*index))
+            .unwrap_or(0);
+        let noun = if retained.unreachable.len() == 1 {
+            "entry"
+        } else {
+            "entries"
+        };
+        anyhow::bail!(
+            "The retained unreachable set holds {} {noun}, not {}. The first difference is at {index}.",
+            retained.unreachable.len(),
+            fresh.unreachable.len()
+        );
+    }
     ensure!(
         fresh.evaluations == retained.evaluations,
         "The retained evaluation count is {}, not {}",
@@ -516,7 +536,9 @@ pub fn verify(case: &Case, retained: &Search) -> Result<()> {
     );
     ensure!(
         fresh.unreachable_evidence == retained.unreachable_evidence,
-        "The retained unreachability evidence differs"
+        "The retained unreachability evidence is {}, not {}",
+        retained.unreachable_evidence,
+        fresh.unreachable_evidence
     );
     ensure!(
         fresh.termination == retained.termination,
@@ -660,7 +682,7 @@ mod tests {
         changed.unreachable_evidence = String::from("proof absent");
         assert!(
             format!("{:#}", verify(&case, &changed).unwrap_err())
-                .contains("unreachability evidence differs")
+                .contains("unreachability evidence is")
         );
         let mut changed = retained.clone();
         changed.termination = String::from("bounded");
