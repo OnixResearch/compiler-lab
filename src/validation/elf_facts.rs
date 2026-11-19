@@ -615,7 +615,13 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
             path.parent().unwrap_or(Path::new(".")).to_owned(),
         )
     };
-    validate_request(&request)?;
+    validate_request(&request).with_context(|| {
+        options
+            .request
+            .as_deref()
+            .map(|path| format!("Validate the ELF inventory at {}", path.display()))
+            .unwrap_or_else(|| "Validate the retained ELF inventory".to_owned())
+    })?;
     request
         .inputs
         .sort_by(|left, right| left.locator.cmp(&right.locator));

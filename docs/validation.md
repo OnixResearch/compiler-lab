@@ -1676,6 +1676,7 @@ Namespace, load order, preloads, IFUNC, TLS, and dynamic loading remain outside 
 The profile establishes no ABI compatibility, safe upgrade, semantic equivalence, or kernel proof.
 The report remains a separate artifact-fact companion, not a compiler HIR/MIR session or source-effect model.
 An ELF facts detail ends with one full stop.
+A refused inventory names its path.
 
 | Bound | Default | Maximum |
 | --- | ---: | ---: |

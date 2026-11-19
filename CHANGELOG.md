@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the ELF inventory path in its refusal.
+
 - Name the hardware manifest path in its refusal.
 
 - Refuse a corpus manifest schema mismatch as an invalid input with its path.
