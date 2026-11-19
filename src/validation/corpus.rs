@@ -425,12 +425,17 @@ fn validate_manifest(manifest: &Manifest) -> Result<()> {
         );
         match &project.source {
             Source::Snapshot { path, .. } => {
-                ensure!(!path.as_os_str().is_empty(), "The snapshot path is empty");
+                ensure!(
+                    !path.as_os_str().is_empty(),
+                    "The project {} has an empty snapshot path",
+                    project.name
+                );
                 ensure!(
                     !path
                         .components()
                         .any(|part| matches!(part, Component::ParentDir)),
-                    "The snapshot path {} has parent traversal",
+                    "The project {} has a snapshot path {} with parent traversal",
+                    project.name,
                     path.display()
                 );
             }

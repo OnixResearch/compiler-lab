@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the corpus project in a snapshot path refusal.
 - Refuse an empty cover signal.
 - Separate an empty clock name from an empty reset name.
 - Name the value in an initial policy, monitor, or cover refusal.
