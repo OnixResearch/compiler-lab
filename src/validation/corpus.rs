@@ -1021,10 +1021,13 @@ fn inspect_snapshot(root: &Path, project: &Project, phase: &str) -> Result<Snaps
 
 fn apply_edit(root: &Path, edit: &DependencyEdit) -> Result<()> {
     let path = root.join(&edit.path);
-    let text = fs::read_to_string(&path).context("Cannot read the dependency edit input")?;
+    let text = fs::read_to_string(&path)
+        .with_context(|| format!("Read the dependency edit input at {}", path.display()))?;
+    let count = text.matches(&edit.before).count();
     ensure!(
-        text.matches(&edit.before).count() == 1,
-        "The dependency edit must match exactly once"
+        count == 1,
+        "The dependency edit {} matches {count} times, not once",
+        edit.path.display()
     );
     fs::write(path, text.replacen(&edit.before, &edit.after, 1))?;
     Ok(())

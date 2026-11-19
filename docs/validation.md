@@ -3144,6 +3144,7 @@ A refused relative path names the path or says it is empty.
 A corpus path refusal names the path.
 A corpus text refusal names the project or edit.
 A refused git source names the URL or revision.
+A refused dependency edit names its path and match count.
 A regression predicate report names its outcome beside its observation.
 A stored assertion diagnostic keeps its source indentation and still matches the observed message.
 A lifecycle pass names its case count beside its outcome.
