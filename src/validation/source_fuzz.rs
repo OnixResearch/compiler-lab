@@ -533,13 +533,20 @@ fn load_source(base: &Path, relative: &Path, limit: usize) -> Result<String> {
             Some("internal_feature.rs") => include_str!("source_fuzz_fixtures/internal_feature.rs"),
             _ => bail!("Unknown built-in source"),
         };
-        ensure!(source.len() <= limit, "A source exceeds the byte limit");
+        ensure!(
+            source.len() <= limit,
+            "The built-in source {} holds {} bytes, more than the limit of {limit}",
+            relative.display(),
+            source.len()
+        );
         return Ok(source.to_owned());
     }
     let path = contained_file(base, relative)?;
+    let size = fs::metadata(&path)?.len();
     ensure!(
-        fs::metadata(&path)?.len() <= limit as u64,
-        "A source exceeds the byte limit"
+        size <= limit as u64,
+        "The source {} holds {size} bytes, more than the limit of {limit}",
+        path.display()
     );
     Ok(fs::read_to_string(path)?)
 }

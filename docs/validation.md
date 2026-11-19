@@ -1150,6 +1150,7 @@ An empty snapshot path names its corpus project.
 A failed case detail names its first failing backend.
 A stopped model case names its case and outcome.
 A guided stop names its case counts.
+An over-size fuzz source names its path, size, and limit.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.
