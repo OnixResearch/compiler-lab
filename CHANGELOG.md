@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the malformed parameter and stop at exit 2.
 - Stop a retained synthesis request with another target.
 - Name the empty candidate selection in both RTL lanes.
 - Name both digests in a retained file refusal.

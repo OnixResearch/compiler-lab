@@ -199,6 +199,15 @@ fn request_for(root: &BundleRoot) -> Result<Request> {
         actual,
         request.binding_sha256
     );
+    let problems = parameter_problems(&request.parameters);
+    ensure!(
+        problems.is_empty(),
+        "The retained parameter {} needs a NAME=VALUE form",
+        problems[0]
+    );
+    if let Some(name) = repeated_parameter(&request.parameters) {
+        anyhow::bail!("The retained parameter name {name} repeats");
+    }
     root.verify_sources(&request.reference, &request.candidate)?;
     Ok(request)
 }
@@ -1131,9 +1140,11 @@ pub fn run(mut options: Options) -> Result<bool> {
                 files,
             )?);
         }
+        let problems = parameter_problems(&options.parameter);
         ensure!(
-            parameter_problems(&options.parameter).is_empty(),
-            "Every shared parameter needs a NAME=VALUE form"
+            problems.is_empty(),
+            "The shared parameter {} needs a NAME=VALUE form",
+            problems[0]
         );
         if let Some(name) = repeated_parameter(&options.parameter) {
             anyhow::bail!("A shared parameter name repeats: {name}");

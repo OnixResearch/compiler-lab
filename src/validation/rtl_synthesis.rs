@@ -231,6 +231,15 @@ fn request_for(root: &BundleRoot) -> Result<Request> {
         "The retained request target is {}, not {TARGET}",
         request.target
     );
+    let problems = super::rtl_equivalence::parameter_problems(&request.parameters);
+    ensure!(
+        problems.is_empty(),
+        "The retained parameter {} needs a NAME=VALUE form",
+        problems[0]
+    );
+    if let Some(name) = super::rtl_equivalence::repeated_parameter(&request.parameters) {
+        anyhow::bail!("The retained parameter name {name} repeats");
+    }
     root.verify_sources(&request.reference, &request.candidate)?;
     Ok(request)
 }
