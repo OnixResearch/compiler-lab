@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the empty candidate selection in both RTL lanes.
 - Name both digests in a retained file refusal.
 - Name both digests in a closure binding refusal.
 - Name the retained counterexample file in an equivalence refusal.

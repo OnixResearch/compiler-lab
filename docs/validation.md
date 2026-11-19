@@ -3189,6 +3189,8 @@ A one-cycle bound reads as one cycle.
 A reproduced counterexample names its retained file.
 A closure binding refusal names both digests.
 A retained file digest refusal names both digests.
+A request with no candidate names the empty selection.
+The synthesis lane names the same empty selection.
 A compilation mismatch names both identities.
 A coverage detail ends with a full stop.
 A declared control detail ends with a full stop.

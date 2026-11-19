@@ -799,6 +799,9 @@ pub fn run(mut options: Options) -> Result<bool> {
     }
     if report.observations.is_empty() {
         report.outcome = Outcome::Unverified;
+        report.detail = Some(super::sentence(
+            "The request names no candidate, so no comparison exists".to_owned(),
+        ));
     }
     session.write("synthesis.json", &report)?;
     if let Some(root) = &retained_root {
