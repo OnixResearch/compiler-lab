@@ -601,7 +601,11 @@ fn validate_manifest(manifest: &Manifest) -> Result<Vec<String>> {
             );
             let mut ids = std::collections::BTreeSet::new();
             for id in &entry.partitions {
-                ensure!(!id.is_empty(), "An expected partition identity is empty");
+                ensure!(
+                    !id.is_empty(),
+                    "The inventory claim {} holds an empty expected partition identity",
+                    entry.claim.label()
+                );
                 ensure!(
                     ids.insert(id),
                     "The inventory claim {} repeats the partition {id}",
@@ -609,7 +613,11 @@ fn validate_manifest(manifest: &Manifest) -> Result<Vec<String>> {
                 );
             }
             for id in &entry.optional_partitions {
-                ensure!(!id.is_empty(), "An optional partition identity is empty");
+                ensure!(
+                    !id.is_empty(),
+                    "The inventory claim {} holds an empty optional partition identity",
+                    entry.claim.label()
+                );
                 ensure!(
                     !ids.contains(id),
                     "The inventory claim {} lists the partition {id} as expected and optional",
