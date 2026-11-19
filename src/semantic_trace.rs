@@ -463,10 +463,12 @@ pub fn verify(case: &Case, retained: &Search) -> Result<()> {
         fresh.targets == retained.targets,
         "The retained target inventory differs"
     );
-    ensure!(
-        fresh.witnesses == retained.witnesses,
-        "The retained witnesses differ"
-    );
+    if fresh.witnesses != retained.witnesses {
+        let index = (0..fresh.witnesses.len().max(retained.witnesses.len()))
+            .find(|index| fresh.witnesses.get(*index) != retained.witnesses.get(*index))
+            .unwrap_or(0);
+        anyhow::bail!("The retained witness {index} differs");
+    }
     ensure!(
         fresh.exercised == retained.exercised && fresh.unresolved == retained.unresolved,
         "The retained coverage differs"

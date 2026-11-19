@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the witness index in a search comparison.
 - Name the differing entry in a witness record refusal.
 - Name the schema or both digests in a semantic replay refusal.
 - Name the schema in a reduce refusal.
