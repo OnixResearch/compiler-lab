@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the pair request path in its refusals.
+
 - Name the case path in a semantic coverage schema refusal.
 
 - Name the storage budget in a self-test stop detail.

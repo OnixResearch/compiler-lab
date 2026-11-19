@@ -185,10 +185,13 @@ pub fn run(options: Options) -> Result<bool> {
         options.request.is_some() != options.replay.is_some(),
         "Name either --request or --replay"
     );
-    let (raw, _root, source_path, target_path) = if let Some(retained) = &options.replay {
+    let (raw, request_path, _root, source_path, target_path) = if let Some(retained) =
+        &options.replay
+    {
         (
             fs::read(retained.join("request.json"))
                 .with_context(|| format!("Read the retained request at {}", retained.display()))?,
+            retained.join("request.json"),
             retained.clone(),
             retained.join("source/module.ll"),
             retained.join("target/module.ll"),
@@ -204,24 +207,28 @@ pub fn run(options: Options) -> Result<bool> {
             .to_path_buf();
         let raw = fs::read(&supplied)
             .with_context(|| format!("Read the pair request at {}", supplied.display()))?;
-        let parsed: Request = serde_json::from_slice(&raw).context("Parse the pair request")?;
+        let parsed: Request = serde_json::from_slice(&raw)
+            .with_context(|| format!("Parse the pair request at {}", supplied.display()))?;
         (
             raw,
+            supplied,
             root.clone(),
             root.join(&parsed.source_module.path),
             root.join(&parsed.target_module.path),
         )
     };
-    let request: Request =
-        serde_json::from_slice(&raw).context("Parse the caller-supplied pair request")?;
+    let request: Request = serde_json::from_slice(&raw)
+        .with_context(|| format!("Parse the pair request at {}", request_path.display()))?;
     ensure!(
         request.schema == SCHEMA,
-        "The pair request names schema {}, and this lane needs {SCHEMA}",
+        "The pair request at {} names schema {}, and this lane needs {SCHEMA}",
+        request_path.display(),
         request.schema
     );
     ensure!(
         request.kind == KIND,
-        "The pair request names kind {}, and this lane needs {KIND}",
+        "The pair request at {} names kind {}, and this lane needs {KIND}",
+        request_path.display(),
         request.kind
     );
 

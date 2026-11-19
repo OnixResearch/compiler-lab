@@ -2296,6 +2296,7 @@ It admits loop-free, memory-free integer functions only, and it refuses the rest
 
 The request names both module paths, both entries, both target triples, both data layouts, the argument types, the result type, the calling convention, the attributes, the input domain, the poison policy, the relation, its direction, and the permitted externals.
 A path resolves against the request directory.
+A refused pair request names its path.
 The input domain is machine-readable and starts with the single value `all-u64-pairs`.
 Any other domain reports `unsupported`, so descriptive metadata never narrows a checked claim.
 
