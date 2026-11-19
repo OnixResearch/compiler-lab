@@ -189,7 +189,8 @@ fn property_reason(id: &str, outcome: &str, depth: u64, retained: Option<&str>) 
         None => "no counterexample".to_owned(),
     };
     super::sentence(format!(
-        "The safety property {id} reports {outcome} within the checked bound of {depth} cycles, at {at}"
+        "The safety property {id} reports {outcome} within the checked bound of {}, at {at}",
+        cycle_count(depth)
     ))
 }
 
@@ -243,18 +244,29 @@ fn a_joined_protocol_refusal_keeps_one_period() {
     );
 }
 
+/// A cycle count agrees with its number.
+fn cycle_count(depth: u64) -> String {
+    if depth == 1 {
+        "1 cycle".to_owned()
+    } else {
+        format!("{depth} cycles")
+    }
+}
+
 /// A shallow check names the depth it reached and the bound the contract declares.
 fn shallow_detail(depth: u64, declared: u64) -> String {
     format!(
-        "The checked bound of {depth} cycles is shallower than the declared bound of {declared} cycles, so later cycles stay unverified."
+        "The checked bound of {} is shallower than the declared bound of {}, so later cycles stay unverified.",
+        cycle_count(depth),
+        cycle_count(declared)
     )
 }
 
 /// The bound sentence agrees with its count.
 fn holds_detail(depth: u64) -> String {
-    let cycles = if depth == 1 { "cycle" } else { "cycles" };
     format!(
-        "Every safety property and required cover hold through the checked bound of {depth} {cycles}."
+        "Every safety property and required cover hold through the checked bound of {}.",
+        cycle_count(depth)
     )
 }
 
@@ -989,8 +1001,9 @@ pub fn run(options: Options) -> Result<bool> {
         )?;
         if !admitted {
             unreached.push(format!(
-                "The required cover {} reports {outcome} within the checked bound of {} cycles",
-                cover.id, request.depth
+                "The required cover {} reports {outcome} within the checked bound of {}",
+                cover.id,
+                cycle_count(request.depth)
             ));
         }
         covers.push(CoverResult {
