@@ -647,7 +647,8 @@ pub fn run(mut options: Options) -> Result<bool> {
     if let Some(expected) = &options.expect_binding_sha256 {
         ensure!(
             expected == &request.binding_sha256,
-            "The source closure or contract binding differs from the caller's expected digest"
+            "The source closure holds {}, not the expected {expected}",
+            request.binding_sha256
         );
     }
     let root = session.root.clone();

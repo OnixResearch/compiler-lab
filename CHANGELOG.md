@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name both digests in an expected binding refusal.
 - Name both values in a replay contract or module refusal.
 - Name the malformed parameter and stop at exit 2.
 - Stop a retained synthesis request with another target.
