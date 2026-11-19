@@ -803,7 +803,9 @@ pub fn run(options: Options) -> Result<bool> {
         let engine = engine_identity(&mut session, &options.yosys)?;
         ensure!(
             engine == request.engine,
-            "The pinned solver identity differs from the retained identity"
+            "The pinned solver identity is {}, not {}",
+            engine,
+            request.engine
         );
         copy_sources(replay, &session, &request)?;
         session.write("contract.json", &contract)?;
