@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- End a benchmark failure detail with one full stop.
 - Stop a git source without --allow-git at exit 2.
 - Name the edit path and match count in a dependency refusal.
 - Name the value in a git source or root-edit refusal.

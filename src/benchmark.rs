@@ -1270,27 +1270,30 @@ fn selection_outcome(rows: &[Row]) -> Outcome {
 /// A selection detail names its absence or its row count.
 fn selection_detail(rows: &[Row]) -> String {
     if rows.is_empty() {
-        "The request selected no latency row, so no sample exists".to_owned()
-    } else if rows.iter().all(|row| row.outcome == Outcome::Pass) {
-        pass_detail(rows.len())
-    } else {
-        match rows.iter().find(|row| row.outcome != Outcome::Pass) {
-            Some(row) if row.detail.trim().is_empty() => {
-                format!(
-                    "The first failing row is {} ({})",
-                    row.key,
-                    row.outcome.label()
-                )
-            }
-            Some(row) => format!(
-                "The first failing row is {} ({}): {}",
-                row.key,
-                row.outcome.label(),
-                row.detail.trim()
-            ),
-            None => String::new(),
-        }
+        return compiler_lab::validation::sentence(
+            "The request selected no latency row, so no sample exists".to_owned(),
+        );
     }
+    if rows.iter().all(|row| row.outcome == Outcome::Pass) {
+        return pass_detail(rows.len());
+    }
+    let detail = match rows.iter().find(|row| row.outcome != Outcome::Pass) {
+        Some(row) if row.detail.trim().is_empty() => {
+            format!(
+                "The first failing row is {} ({})",
+                row.key,
+                row.outcome.label()
+            )
+        }
+        Some(row) => format!(
+            "The first failing row is {} ({}): {}",
+            row.key,
+            row.outcome.label(),
+            row.detail.trim()
+        ),
+        None => "The benchmark recorded no failing row".to_owned(),
+    };
+    compiler_lab::validation::sentence(detail)
 }
 
 /// A benchmark pass names the rows that it measured.
@@ -2861,7 +2864,7 @@ mod tests {
         );
         assert_eq!(
             selection_detail(std::slice::from_ref(&row)),
-            "The first failing row is compiler/zig-Debug/seed-1/size-3/cold (timeout): The benchmark worker did not complete"
+            "The first failing row is compiler/zig-Debug/seed-1/size-3/cold (timeout): The benchmark worker did not complete."
         );
     }
 
@@ -2897,7 +2900,7 @@ mod tests {
         assert_eq!(selection_outcome(&[]), Outcome::Unverified);
         assert_eq!(
             selection_detail(&[]),
-            "The request selected no latency row, so no sample exists"
+            "The request selected no latency row, so no sample exists."
         );
     }
 
