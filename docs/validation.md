@@ -3125,6 +3125,8 @@ A single-case campaign pass names the case without a count phrase.
 A guided report names its outcome beside its case counts.
 A reduction report names its outcome beside its status text.
 A corpus report names its outcome, and a stopped corpus names the failing project.
+A single-project corpus pass names the project without a count phrase.
+A corpus refusal detail ends with one full stop.
 A regression predicate report names its outcome beside its observation.
 A stored assertion diagnostic keeps its source indentation and still matches the observed message.
 A lifecycle pass names its case count beside its outcome.

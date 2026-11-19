@@ -191,12 +191,10 @@ fn passing_detail(projects: usize) -> Option<String> {
     if projects == 0 {
         return None;
     }
-    let noun = if projects == 1 {
-        "corpus project"
-    } else {
-        "corpus projects"
-    };
-    Some(format!("Every one of the {projects} {noun} passed."))
+    if projects == 1 {
+        return Some("The corpus project passed.".to_owned());
+    }
+    Some(format!("Every one of the {projects} corpus projects passed."))
 }
 
 /// Name the first project that did not pass, so a refusal is not bare.
@@ -204,7 +202,7 @@ fn failing_project_detail(reports: &[ProjectReport]) -> Option<String> {
     let report = reports
         .iter()
         .find(|report| report.outcome != Outcome::Pass)?;
-    Some(match &report.error {
+    Some(super::sentence(match &report.error {
         Some(error) => format!(
             "Project {} reported {}: {error}",
             report.project.name,
@@ -215,7 +213,7 @@ fn failing_project_detail(reports: &[ProjectReport]) -> Option<String> {
             report.project.name,
             report.outcome.label()
         ),
-    })
+    }))
 }
 
 #[derive(Debug)]
