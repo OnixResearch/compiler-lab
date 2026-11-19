@@ -340,8 +340,12 @@ fn validate_contract(contract: &Contract) -> Result<Option<String>> {
         contract.clock.edge
     );
     ensure!(
-        !contract.clock.name.is_empty() && !contract.reset.name.is_empty(),
-        "The clock or reset name is absent"
+        !contract.clock.name.is_empty(),
+        "The clock name is empty"
+    );
+    ensure!(
+        !contract.reset.name.is_empty(),
+        "The reset name is empty"
     );
     ensure!(
         matches!(
