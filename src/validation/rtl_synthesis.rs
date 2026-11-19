@@ -234,7 +234,7 @@ fn request_for(root: &BundleRoot) -> Result<Request> {
     let problems = super::rtl_equivalence::parameter_problems(&request.parameters);
     ensure!(
         problems.is_empty(),
-        "The retained parameter {} needs a NAME=VALUE form",
+        "The retained parameter {} is not a valid NAME=VALUE entry",
         problems[0]
     );
     if let Some(name) = super::rtl_equivalence::repeated_parameter(&request.parameters) {
@@ -619,9 +619,11 @@ pub fn run(mut options: Options) -> Result<bool> {
                 files,
             )?);
         }
+        let problems = parameter_problems(&options.parameter);
         ensure!(
-            parameter_problems(&options.parameter).is_empty(),
-            "Every shared parameter needs a NAME=VALUE form"
+            problems.is_empty(),
+            "The shared parameter {} is not a valid NAME=VALUE entry",
+            super::rtl_equivalence::shown(&problems[0])
         );
         if let Some(name) = repeated_parameter(&options.parameter) {
             anyhow::bail!("A shared parameter name repeats: {name}");

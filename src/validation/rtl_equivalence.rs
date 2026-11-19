@@ -202,8 +202,8 @@ fn request_for(root: &BundleRoot) -> Result<Request> {
     let problems = parameter_problems(&request.parameters);
     ensure!(
         problems.is_empty(),
-        "The retained parameter {} needs a NAME=VALUE form",
-        problems[0]
+        "The retained parameter {} is not a valid NAME=VALUE entry",
+        shown(&problems[0])
     );
     if let Some(name) = repeated_parameter(&request.parameters) {
         anyhow::bail!("The retained parameter name {name} repeats");
@@ -395,11 +395,21 @@ pub(super) fn parameter_problems(parameters: &[String]) -> Vec<String> {
     parameters
         .iter()
         .filter(|parameter| match parameter.split_once('=') {
-            Some((name, value)) => name.trim().is_empty() || value.trim().is_empty(),
+            Some((name, value)) => {
+                name.trim().is_empty()
+                    || value.trim().is_empty()
+                    || name.chars().any(char::is_control)
+                    || value.chars().any(char::is_control)
+            }
             None => true,
         })
         .cloned()
         .collect()
+}
+
+/// A parameter shown on one line, with control characters escaped.
+pub(super) fn shown(parameter: &str) -> String {
+    parameter.escape_default().to_string()
 }
 
 /// One source token, with comments absent and quoted text intact.
@@ -1151,8 +1161,8 @@ pub fn run(mut options: Options) -> Result<bool> {
         let problems = parameter_problems(&options.parameter);
         ensure!(
             problems.is_empty(),
-            "The shared parameter {} needs a NAME=VALUE form",
-            problems[0]
+            "The shared parameter {} is not a valid NAME=VALUE entry",
+            shown(&problems[0])
         );
         if let Some(name) = repeated_parameter(&options.parameter) {
             anyhow::bail!("A shared parameter name repeats: {name}");
