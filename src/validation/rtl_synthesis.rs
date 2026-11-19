@@ -226,6 +226,11 @@ fn request_for(root: &BundleRoot) -> Result<Request> {
         actual,
         request.binding_sha256
     );
+    ensure!(
+        request.target == TARGET,
+        "The retained request target is {}, not {TARGET}",
+        request.target
+    );
     root.verify_sources(&request.reference, &request.candidate)?;
     Ok(request)
 }

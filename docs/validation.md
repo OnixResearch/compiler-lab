@@ -1758,6 +1758,7 @@ The `rtl-synthesis` command maps an admitted combinational candidate to generic 
 ```
 
 The pinned target is `yosys-generic-synth-v1`.
+A retained request with another target stops at exit 2.
 Each candidate closure passes five stages.
 The identity stage refuses a candidate closure whose digests match the reference closure.
 It also refuses a candidate closure that repeats an earlier candidate.

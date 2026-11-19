@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Stop a retained synthesis request with another target.
 - Name the empty candidate selection in both RTL lanes.
 - Name both digests in a retained file refusal.
 - Name both digests in a closure binding refusal.
