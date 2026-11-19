@@ -192,12 +192,15 @@ fn campaign(
             first_stderr_line(&process.stderr)
         );
         if label == "compiler-under-test" {
+            let release = process
+                .stdout
+                .lines()
+                .find_map(|line| line.strip_prefix("release: "))
+                .unwrap_or("absent");
             ensure!(
-                process
-                    .stdout
-                    .lines()
-                    .any(|line| line == format!("release: {}", options.common.toolchain)),
-                "The compiler release differs from the requested toolchain"
+                release == options.common.toolchain.as_str(),
+                "The compiler release is {release}, not the requested {}",
+                options.common.toolchain
             );
             ensure!(
                 process

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name both releases in a build-system refusal.
 - Name the schema in a source-fuzz refusal.
 - Name the targets, counts, and evidence in a search refusal.
 - Name the evaluator, candidate, and strategies in a search refusal.
