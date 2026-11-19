@@ -2467,9 +2467,16 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
     let baseline: Report = serde_json::from_slice(&bytes)
         .with_context(|| format!("Decode the baseline report {}", path.display()))?;
     ensure!(
-        baseline.schema == SCHEMA && baseline.kind == "compiler-lab-benchmark",
-        "The baseline schema at {} is unsupported",
-        path.display()
+        baseline.schema == SCHEMA,
+        "The baseline schema at {} is {}, not {SCHEMA}",
+        path.display(),
+        baseline.schema
+    );
+    ensure!(
+        baseline.kind == "compiler-lab-benchmark",
+        "The baseline kind at {} is {}, not compiler-lab-benchmark",
+        path.display(),
+        baseline.kind
     );
     let mut reasons = vec![];
     if baseline.host != current.host {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name both values in an unsupported baseline refusal.
 - Name the differing fields in a frozen contract mismatch.
 - Name both solver identities in a retained protocol refusal.
 - Name both values in a retained protocol digest or bound refusal.
