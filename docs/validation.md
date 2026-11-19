@@ -1128,6 +1128,7 @@ A synthesis bundle refusal names the path and the value.
 An incomparable key refusal names the bundle and both digests.
 A retained receipt refusal names both digests.
 A replay case or configuration refusal names its path.
+A reduction names an unsupported report schema.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.

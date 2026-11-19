@@ -830,6 +830,12 @@ where
     let mut evidence = ReductionReport::new(max_evaluations, failure.clone());
     let mut current = original.clone();
     let Some(target) = failure else {
+        if saved.schema != 1 {
+            evidence.status = compiler_lab::validation::sentence(format!(
+                "The original report holds schema {}, not 1",
+                saved.schema
+            ));
+        }
         return Ok((current, evidence));
     };
     if !evidence.attempt(
@@ -1135,8 +1141,18 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
             bundle.join("report.json").display()
         )
     })?;
-    case.validate()?;
-    config.validate()?;
+    case.validate().with_context(|| {
+        format!(
+            "Validate the case at {}",
+            bundle.join("case.json").display()
+        )
+    })?;
+    config.validate().with_context(|| {
+        format!(
+            "Validate the configuration at {}",
+            bundle.join("config.json").display()
+        )
+    })?;
     let previous = lab::replay_compilations(bundle, &case, &config)?;
     lab::reserve_directory(out)?;
     let out = fs::canonicalize(out)?;
