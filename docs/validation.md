@@ -1918,6 +1918,7 @@ The profile is `semantic-trace-v1`.
 It records the program locations that the reference evaluator actually reached for one concrete input pair.
 It stays separate from compiler-region coverage, because a matched region says that syntax occurs.
 Only an executed trace says that a path ran.
+A wrong case schema names the case path.
 
 The trace observes branch arms, switch arms and the default arm, loop iterations, buffer loads, buffer stores, and buffer overwrites.
 A target inventory lists every location that the case structure can execute.

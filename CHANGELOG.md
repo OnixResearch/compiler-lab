@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the case path in a semantic coverage schema refusal.
+
 - Name the storage budget in a self-test stop detail.
 
 - Name the storage budget cause in the report detail on a stop.

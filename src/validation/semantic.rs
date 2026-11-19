@@ -81,7 +81,8 @@ fn read_case(path: &Path) -> Result<(Case, String)> {
     let bytes = fs::read(path).with_context(|| format!("Read {}", path.display()))?;
     let case: Case = serde_json::from_slice(&bytes)
         .with_context(|| format!("Decode the case program at {}", path.display()))?;
-    case.validate()?;
+    case.validate()
+        .with_context(|| format!("Validate the case program at {}", path.display()))?;
     Ok((case, hash_file(path)?))
 }
 
@@ -260,6 +261,22 @@ mod tests {
     use crate::evaluator::Condition;
     use crate::evaluator::Step;
     use crate::integer::Op;
+
+    /// A wrong schema refusal names the case path.
+    #[test]
+    fn a_schema_refusal_names_the_case_path() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("wrong-schema.json");
+        let mut value = serde_json::to_value(branch_case())?;
+        value["schema"] = serde_json::json!(99);
+        fs::write(&path, serde_json::to_vec(&value)?)?;
+        let error = read_case(&path).unwrap_err();
+        let text = format!("{error:#}");
+        assert!(text.contains("Validate the case program at"), "{text}");
+        assert!(text.contains("wrong-schema.json"), "{text}");
+        assert!(text.contains("unsupported case schema 99"), "{text}");
+        Ok(())
+    }
 
     fn branch_case() -> Case {
         Case {
