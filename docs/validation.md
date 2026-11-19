@@ -1598,6 +1598,7 @@ Only the complete expected symbolic-value diagnostic satisfies the negative cont
 Generic compiler failure, malformed allocation shape, and unrelated panics do not satisfy it.
 
 Reports separate IR verification, allocation checking, pressure, native agreement, process failure, and replay identity.
+A CLIF checker mode detail ends with one full stop.
 A disabled or unreached checker never counts as accepted allocation evidence.
 Timeout, unsupported compilation, and resource stops remain distinct from native output disagreement.
 The pinned Cranelift checker uses a panic for its checker error.

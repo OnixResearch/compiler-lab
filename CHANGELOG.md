@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End a CLIF checker mode detail with one full stop.
+
 - End an LLVM translation lane detail with one full stop.
 
 - End a native-candidate replay refusal with one full stop.

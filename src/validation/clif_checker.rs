@@ -176,7 +176,7 @@ pub fn run(options: Options) -> Result<bool> {
     };
     if let Err(error) = qualify(&mut session, &options, &mut report) {
         report.outcome = Outcome::from_error(&error);
-        report.detail = Some(format!("{error:#}"));
+        report.detail = Some(super::sentence(format!("{error:#}")));
     }
     session.finish(&report, report.outcome == Outcome::Pass)
 }
@@ -295,7 +295,7 @@ fn execute_mode(
         }
         Err(error) => {
             result.outcome = Outcome::from_error(&error);
-            result.detail = Some(format!("{error:#}"));
+            result.detail = Some(super::sentence(format!("{error:#}")));
             result.outcome
         }
     };
@@ -388,6 +388,7 @@ fn execute_mode(
 }
 
 fn append_detail(detail: &mut Option<String>, text: String) {
+    let text = super::sentence(text);
     if let Some(detail) = detail {
         detail.push('\n');
         detail.push_str(&text);
@@ -428,7 +429,7 @@ pub fn run_worker(mode: &str, out: &Path) -> Result<bool> {
         } else {
             Outcome::from_error(&error)
         };
-        record.detail = Some(format!("{error:#}"));
+        record.detail = Some(super::sentence(format!("{error:#}")));
     }
     checkpoint(out, &record)?;
     Ok(record.outcome == Outcome::Pass)
