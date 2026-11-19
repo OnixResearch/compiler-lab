@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the differing fields in a frozen contract mismatch.
 - Name both solver identities in a retained protocol refusal.
 - Name both values in a retained protocol digest or bound refusal.
 - Name both values in a retained protocol request refusal.

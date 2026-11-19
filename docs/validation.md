@@ -3198,6 +3198,7 @@ A joined protocol refusal keeps one period between reasons and at the end.
 A protocol property reason and detail end with one full stop.
 An absent comparison candidate reads as its own sentence.
 A bundle without its netlist names its outcome and the cause.
+A frozen contract mismatch names its differing fields.
 A refused comparability key names the digest that the baseline holds.
 A comparison reason ends with one full stop.
 A replay report and each executed bundle report name their outcome, their verdict, and their first cause, and the cause reads as one sentence.

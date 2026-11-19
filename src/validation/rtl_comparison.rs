@@ -167,6 +167,25 @@ struct Report {
 }
 
 /// Read one retained bundle and refuse an inconsistent report.
+fn differing_fields(left: &Value, right: &Value) -> String {
+    let (Some(left), Some(right)) = (left.as_object(), right.as_object()) else {
+        return "<root>".to_owned();
+    };
+    let mut names: Vec<&str> = left
+        .keys()
+        .chain(right.keys())
+        .filter(|key| left.get(*key) != right.get(*key))
+        .map(String::as_str)
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    if names.is_empty() {
+        "<root>".to_owned()
+    } else {
+        names.join(", ")
+    }
+}
+
 fn read_bundle(bundle: &Path) -> Result<(Retained, Vec<usize>)> {
     ensure!(
         bundle.is_dir(),
@@ -274,7 +293,8 @@ fn read_bundle(bundle: &Path) -> Result<(Retained, Vec<usize>)> {
         .with_context(|| format!("Decode {}", contract_path.display()))?;
     ensure!(
         frozen == retained.contract,
-        "The retained contract record differs from its frozen contract"
+        "The retained contract record differs from its frozen contract at {}",
+        differing_fields(&frozen, &retained.contract)
     );
     retained
         .observations
