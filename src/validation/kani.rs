@@ -809,16 +809,21 @@ fn authenticate_bundle(options: &Options, root: &Path, pins: &Pins) -> Result<se
         .get(target)
         .context("The host bundle pin is absent")?;
     let name = format!("kani-{}-{target}.tar.gz", pins.kani_version);
-    let archive = options
+    let requested = options
         .kani_bundle
         .clone()
-        .unwrap_or_else(|| root.parent().unwrap_or(root).join("downloads").join(&name))
-        .canonicalize()
-        .context("The pinned release archive is absent. Use --kani-bundle")?;
+        .unwrap_or_else(|| root.parent().unwrap_or(root).join("downloads").join(&name));
+    let archive = requested.canonicalize().with_context(|| {
+        format!(
+            "The pinned release archive is absent at {}. Use --kani-bundle",
+            requested.display()
+        )
+    })?;
     let metadata = fs::metadata(&archive)?;
     ensure!(
         metadata.is_file() && metadata.len() <= 512 * 1024 * 1024,
-        "The release archive is not a bounded regular file"
+        "The release archive is not a bounded regular file at {}",
+        archive.display()
     );
     let mut source = fs::File::open(&archive)?;
     let mut sha256 = Sha256::new();

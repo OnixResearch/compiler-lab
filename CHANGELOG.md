@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the Kani archive path in its refusal.
+
 - End a revision refusal detail with one full stop.
 
 - Name the pilot contract path in its refusal.
