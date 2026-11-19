@@ -228,19 +228,17 @@ fn pass_detail(backends: usize, checks: usize) -> Option<String> {
     if checks == 0 {
         return None;
     }
-    let check_noun = if checks == 1 {
-        "selected check"
+    let backend_phrase = if backends == 1 {
+        "the selected backend".to_owned()
     } else {
-        "selected checks"
+        format!("all {backends} selected backends")
     };
-    let backend_noun = if backends == 1 {
-        "selected backend"
+    let sentence = if checks == 1 {
+        format!("The selected check passed on {backend_phrase}")
     } else {
-        "selected backends"
+        format!("All {checks} selected checks passed on {backend_phrase}")
     };
-    Some(super::sentence(format!(
-        "Every one of the {checks} {check_noun} passed on every one of the {backends} {backend_noun}."
-    )))
+    Some(super::sentence(sentence))
 }
 
 /// A matrix pass names its counts, and a zero selection names none.
@@ -248,11 +246,13 @@ fn pass_detail(backends: usize, checks: usize) -> Option<String> {
 fn a_matrix_pass_names_its_counts() {
     assert_eq!(pass_detail(0, 0), None);
     let one = pass_detail(1, 1).expect("One check names itself");
-    assert!(one.contains("1 selected check"), "{one}");
-    assert!(one.contains("1 selected backend"), "{one}");
+    assert!(one.starts_with("The selected check"), "{one}");
+    assert!(one.contains("the selected backend"), "{one}");
     assert!(one.ends_with('.'), "{one}");
+    let one_of_many = pass_detail(3, 1).expect("One check names three backends");
+    assert!(one_of_many.contains("all 3 selected backends"), "{one_of_many}");
     let many = pass_detail(2, 4).expect("Four checks name themselves");
-    assert!(many.contains("4 selected checks"), "{many}");
+    assert!(many.contains("All 4 selected checks"), "{many}");
     assert!(many.contains("2 selected backends"), "{many}");
 }
 

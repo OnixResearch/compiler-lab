@@ -3112,6 +3112,7 @@ A MIR report names its outcome, and a refused flag probe names the flags.
 A cache-protocol pass names its cases and generated states.
 A conformance report names its outcome, and the detail names the fixture runs.
 A matrix report names its outcome, and a refused child check names its own.
+A matrix pass names its selected checks and backends.
 A repair-protocol pass names its acceptance cases.
 A repair-protocol refusal ends with one full stop.
 A semantic search with an unresolved location stays unverified.
