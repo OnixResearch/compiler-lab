@@ -387,7 +387,7 @@ fn run_single(options: Options) -> Result<bool> {
                 .downcast_ref::<Stop>()
                 .map_or("unverified", |stop| stop.outcome)
         );
-        report["detail"] = json!(format!("{error:#}"));
+        report["detail"] = json!(crate::validation::sentence(format!("{error:#}")));
     }
     let elapsed = started.elapsed().as_secs_f64() * 1000.0;
     report["timings_ms"]["evaluation_total"] = json!(elapsed);
