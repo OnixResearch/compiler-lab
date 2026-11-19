@@ -1142,6 +1142,7 @@ A build-system host refusal names both targets.
 A tensor element or overflow refusal names the value.
 An empty partition identity names its claim.
 An empty imported property names its assertion.
+An empty protocol property names its index.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.

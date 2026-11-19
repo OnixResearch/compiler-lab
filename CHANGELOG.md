@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the index for an empty protocol property.
 - Name the assertion for an empty imported property.
 - Name the claim for an empty partition identity.
 - Name the value in a tensor element or overflow refusal.

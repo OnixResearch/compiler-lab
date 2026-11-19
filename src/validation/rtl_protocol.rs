@@ -425,14 +425,20 @@ fn validate_contract(contract: &Contract) -> Result<Option<String>> {
     let mut identities = BTreeSet::new();
     let mut signals = BTreeSet::new();
     let mut safety = 0;
-    for property in &contract.properties {
-        ensure!(!property.id.is_empty(), "A property identity is empty");
+    for (index, property) in contract.properties.iter().enumerate() {
+        ensure!(
+            !property.id.is_empty(),
+            "The property at index {index} holds an empty identity"
+        );
         ensure!(
             identities.insert(&property.id),
             "The property identity {} repeats",
             property.id
         );
-        ensure!(!property.signal.is_empty(), "A property signal is empty");
+        ensure!(
+            !property.signal.is_empty(),
+            "The property at index {index} holds an empty signal"
+        );
         ensure!(
             signals.insert(&property.signal),
             "The property signal {} repeats",
