@@ -382,11 +382,13 @@ fn validate_manifest(manifest: &Manifest) -> Result<()> {
         );
         ensure!(
             !project.origin.trim().is_empty(),
-            "The source origin is empty"
+            "The project {} has an empty source origin",
+            project.name
         );
         ensure!(
             !project.license.trim().is_empty(),
-            "The project license is empty"
+            "The project {} has an empty license",
+            project.name
         );
         require_digest(project.source.identity())?;
         require_digest(&project.cargo_lock_blake3)?;
@@ -435,7 +437,8 @@ fn validate_manifest(manifest: &Manifest) -> Result<()> {
             safe_relative(&edit.path)?;
             ensure!(
                 !edit.before.is_empty() && edit.before != edit.after,
-                "The dependency edit has no change"
+                "The dependency edit {} has no change",
+                edit.path.display()
             );
             ensure!(
                 edit.path != project.cargo_lock && edit.path != project.manifest,

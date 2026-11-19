@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the project or edit in corpus text refusals.
 - Name the path in three corpus manifest refusals.
 - Name the path in a relative-path refusal.
 - Name both digests in a corpus identity refusal.
