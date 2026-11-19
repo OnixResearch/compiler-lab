@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the value in a tensor element or overflow refusal.
 - Name both host targets in a build-system refusal.
 - Name both releases in a build-system refusal.
 - Name the schema in a source-fuzz refusal.

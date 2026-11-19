@@ -1139,6 +1139,7 @@ A search refusal names the targets, counts, and evidence.
 A source-fuzz refusal names its schema.
 A build-system release refusal names both releases.
 A build-system host refusal names both targets.
+A tensor element or overflow refusal names the value.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.

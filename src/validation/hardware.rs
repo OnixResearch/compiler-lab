@@ -684,8 +684,14 @@ fn validate_manifest(manifest: &Manifest) -> Result<Vec<String>> {
                 .as_ref()
                 .context("An I32 tensor manifest needs its profile fields")?;
             ensure!(
-                tensor.element == "i32" && tensor.overflow == "wrapping-mod-2^32",
-                "The tensor element or overflow rule is unsupported"
+                tensor.element == "i32",
+                "The tensor element {} is not i32",
+                tensor.element
+            );
+            ensure!(
+                tensor.overflow == "wrapping-mod-2^32",
+                "The tensor overflow rule {} is not wrapping-mod-2^32",
+                tensor.overflow
             );
             ensure!(!tensor.shape.is_empty(), "The tensor shape is absent");
             ensure!(
