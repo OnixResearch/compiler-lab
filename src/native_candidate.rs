@@ -242,7 +242,7 @@ fn captured_case_uses_its_single_read() -> Result<()> {
     Ok(())
 }
 
-fn classify(output: &ProcessOutput, failure: &'static str) -> Result<()> {
+fn classify(output: &ProcessOutput, failure: &'static str, subject: &'static str) -> Result<()> {
     match output.status {
         ProcessStatus::Success => {
             if output
@@ -254,15 +254,18 @@ fn classify(output: &ProcessOutput, failure: &'static str) -> Result<()> {
             {
                 return Err(stop(
                     "resource_stop",
-                    "The command exceeded the output limit",
+                    format!("The output limit stopped {subject}"),
                 ));
             }
             Ok(())
         }
-        ProcessStatus::Timeout => Err(stop("timeout", "The owned process exceeded its deadline")),
+        ProcessStatus::Timeout => Err(stop(
+            "timeout",
+            format!("The deadline stopped {subject}"),
+        )),
         ProcessStatus::StorageLimit => Err(stop(
             "resource_stop",
-            "The storage budget stopped the owned process",
+            format!("The storage budget stopped {subject}"),
         )),
         ProcessStatus::Failure => Err(stop(failure, exit_detail(output))),
     }
@@ -544,7 +547,7 @@ fn evaluate(
         &["--version".into()],
         true,
     )?;
-    classify(&version, "isolation_unavailable")?;
+    classify(&version, "isolation_unavailable", "the compiler identity probe")?;
     report["tools"] = json!({"assembler": compiler, "version": version.stdout,
         "executable_sha256": file_digest(&compiler).ok(),
         "compiler_lab_executable_sha256": file_digest(&std::env::current_exe()?)?});
@@ -552,7 +555,7 @@ fn evaluate(
         let mut inspect = Command::new(find_tool("container")?);
         inspect.args(["image", "inspect", &options.image]);
         let identity = session.run("container-image-identity", &mut inspect)?;
-        classify(&identity, "isolation_unavailable")?;
+        classify(&identity, "isolation_unavailable", "the container image probe")?;
         session.write("container-image-identity.json", &identity)?;
     }
     report["timings_ms"]["isolation_setup"] = json!(setup.elapsed().as_secs_f64() * 1000.0);
@@ -576,7 +579,7 @@ fn evaluate(
     ];
     let output = isolated(session, options, "assembly", &compiler, &arguments, true)?;
     report["timings_ms"]["assembly"] = json!(assembly_start.elapsed().as_secs_f64() * 1000.0);
-    classify(&output, "malformed_assembly")?;
+    classify(&output, "malformed_assembly", "the assembler")?;
     let object_bytes = read_limited(&session.root.join("candidate.o"), 4 * 1024 * 1024)?;
     let (bytes, inspection) =
         inspect::inspect(&object_bytes, options.isolation == Isolation::Darwin)
@@ -620,7 +623,7 @@ fn evaluate(
     let mut identity_command = Command::new(&objdump);
     identity_command.arg("--version");
     let objdump_version = session.run("inspection-tool-identity", &mut identity_command)?;
-    classify(&objdump_version, "inspection_unavailable")?;
+    classify(&objdump_version, "inspection_unavailable", "the inspection tool identity probe")?;
     report["tools"]["inspection"] = json!({"path": objdump, "sha256": file_digest(&objdump)?,
         "version": objdump_version.stdout});
     let mut disassembly = Command::new(&objdump);
@@ -628,7 +631,7 @@ fn evaluate(
         .args(["--disassemble", "--reloc", "--section-headers", "--syms"])
         .arg(session.root.join("candidate.o"));
     let inspection_output = session.run("assembly-inspection", &mut disassembly)?;
-    classify(&inspection_output, "inspection_unavailable")?;
+    classify(&inspection_output, "inspection_unavailable", "the inspection tool")?;
     fs::write(
         session.root.join("assembly-inspection.txt"),
         &inspection_output.stdout,
@@ -679,7 +682,7 @@ fn evaluate(
         &compile_args,
         true,
     )?;
-    classify(&compiled, "toolchain_unavailable")?;
+    classify(&compiled, "toolchain_unavailable", "the runner build")?;
     let old_setup = report["timings_ms"]["isolation_setup"]
         .as_f64()
         .unwrap_or(0.0);
@@ -702,7 +705,7 @@ fn evaluate(
             "The candidate changed a required ABI state component",
         ));
     }
-    classify(&output, "crash")?;
+    classify(&output, "crash", "the runner")?;
     compare(&case, &output.stdout, report)?;
     report["agreement"] = json!(true);
     if options.benchmark_samples > 0 {

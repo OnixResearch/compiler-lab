@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the stopped tool in a native candidate report.
 - Apply the caller timeout to the dataset assembler and disassembler.
 - Say a silent debugger stop captured no message.
 - Split the Kani refusal into sentences.
