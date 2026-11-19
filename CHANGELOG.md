@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name both values in a refused revision sequence schema.
 - Name the build-system setup path in its refusals.
 - Name the input path in an ELF type or size refusal.
 - Name the ELF inventory path and drop its inner stop.

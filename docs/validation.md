@@ -3109,6 +3109,7 @@ An RTL-equivalence pass names the simulation inputs and the equivalence proof.
 An RTL-synthesis pass names its stages, and the unsupported metrics stay named.
 An isolation pass and refusal name the cases and the part that differs.
 A revisions pass names the revision count and the cache protocol check.
+A refused sequence schema names both values.
 A MIR report names its outcome, and a refused flag probe names the flags.
 A cache-protocol pass names its cases and generated states.
 A conformance report names its outcome, and the detail names the fixture runs.

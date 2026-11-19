@@ -605,7 +605,11 @@ fn crate_source(krate: &CrateSpec) -> String {
 }
 
 fn validate_sequence(sequence: &Sequence) -> Result<()> {
-    ensure!(sequence.schema == 1, "Unsupported revision sequence schema");
+    ensure!(
+        sequence.schema == 1,
+        "The revision sequence holds schema {}, not 1",
+        sequence.schema
+    );
     ensure!(
         !sequence.crates.is_empty() && !sequence.revisions.is_empty(),
         "Sequence must contain crates and revisions"
