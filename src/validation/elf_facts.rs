@@ -258,13 +258,19 @@ fn validate_request(request: &Request) -> Result<()> {
                 input.locator
             );
         }
-        ensure!(
-            input
-                .source_bundle
-                .as_ref()
-                .is_none_or(|value| !value.is_empty() && value.len() <= 4096),
-            "A source bundle reference exceeds its bound or is empty."
-        );
+        if let Some(value) = &input.source_bundle {
+            ensure!(
+                !value.is_empty(),
+                "The input {} holds an empty source bundle reference",
+                input.locator
+            );
+            ensure!(
+                value.len() <= 4096,
+                "The input {} holds a source bundle reference of {} bytes, more than 4096",
+                input.locator,
+                value.len()
+            );
+        }
     }
     let mut ids = BTreeSet::new();
     ensure!(

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the input in a source bundle refusal.
 - Name the schema, profile, and binding value in an ELF refusal.
 - Name the held value in an ELF limit refusal.
 - Name the value in an ELF inventory refusal.
