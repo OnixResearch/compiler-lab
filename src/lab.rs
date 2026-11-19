@@ -2517,8 +2517,11 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
     })?;
     let config: RunConfig = serde_json::from_slice(&config_bytes)
         .with_context(|| format!("Read the replay configuration at {}", config_path.display()))?;
-    case.validate()?;
-    config.validate()?;
+    case.validate()
+        .with_context(|| format!("Validate the case at {}", case_path.display()))?;
+    config
+        .validate()
+        .with_context(|| format!("Validate the replay configuration at {}", config_path.display()))?;
     let previous = replay_compilations(bundle, &case, &config)?;
     reserve_directory(out)?;
     let out = fs::canonicalize(out)?;

@@ -1127,6 +1127,7 @@ A clock, reset state, or width refusal names the value.
 A synthesis bundle refusal names the path and the value.
 An incomparable key refusal names the bundle and both digests.
 A retained receipt refusal names both digests.
+A replay case or configuration refusal names its path.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.

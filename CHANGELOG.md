@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the case or configuration path in a replay refusal.
 - Name both digests in a retained receipt refusal.
 - Name the bundle and digests in an incomparable key refusal.
 - Name the path and value in a synthesis bundle refusal.
