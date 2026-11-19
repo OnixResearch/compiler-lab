@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the differing entry in a witness record refusal.
 - Name the schema or both digests in a semantic replay refusal.
 - Name the schema in a reduce refusal.
 - Name the case or configuration path in a replay refusal.

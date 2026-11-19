@@ -1130,6 +1130,7 @@ A retained receipt refusal names both digests.
 A replay case or configuration refusal names its path.
 A reduction names an unsupported report schema.
 A semantic replay refusal names the schema or both digests.
+A witness record refusal names the differing entry.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.
