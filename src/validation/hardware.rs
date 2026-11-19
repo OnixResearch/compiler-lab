@@ -1013,11 +1013,29 @@ fn decide(
     let receipt_well_formed = receipt.schema == SCHEMA
         && receipt.kind == RECEIPT_KIND
         && receipt.evidence_profile == EVIDENCE_PROFILE;
-    if !receipt_well_formed {
-        reasons.push("The hardware receipt schema, kind, or evidence profile differs".to_owned());
+    if receipt.schema != SCHEMA {
+        reasons.push(format!(
+            "The receipt holds schema {}, not {SCHEMA}",
+            receipt.schema
+        ));
+    }
+    if receipt.kind != RECEIPT_KIND {
+        reasons.push(format!(
+            "The receipt kind is {}, not {RECEIPT_KIND}",
+            receipt.kind
+        ));
+    }
+    if receipt.evidence_profile != EVIDENCE_PROFILE {
+        reasons.push(format!(
+            "The receipt evidence profile is {}, not {EVIDENCE_PROFILE}",
+            receipt.evidence_profile
+        ));
     }
     if receipt.profile != manifest.profile {
-        reasons.push("The receipt profile differs from the manifest profile".to_owned());
+        reasons.push(format!(
+            "The receipt profile is {}, not {}",
+            receipt.profile, manifest.profile
+        ));
     }
     if receipt.subject.binding_version != BINDING_VERSION {
         reasons.push(format!(
@@ -1039,17 +1057,30 @@ fn decide(
     }
     for artifact in &manifest.artifacts {
         if receipt.subject.artifact_identities.get(&artifact.role) != Some(&artifact.identity) {
+            let stored = receipt
+                .subject
+                .artifact_identities
+                .get(&artifact.role)
+                .map_or("absent", String::as_str);
             reasons.push(format!(
-                "The receipt artifact identity {} differs",
-                artifact.role
+                "The receipt artifact identity for {} is {stored}, not {}",
+                artifact.role, artifact.identity
             ));
         }
     }
     if receipt.subject.artifact_identities.len() != manifest.artifacts.len() {
-        reasons.push("The receipt artifact role set differs".to_owned());
+        let stored = receipt.subject.artifact_identities.len();
+        let noun = if stored == 1 { "role" } else { "roles" };
+        reasons.push(format!(
+            "The receipt holds {stored} artifact {noun}, not {}",
+            manifest.artifacts.len()
+        ));
     }
     if receipt.subject.parameters != manifest.parameters {
-        reasons.push("The receipt parameters differ".to_owned());
+        reasons.push(format!(
+            "The receipt parameters are {:?}, not {:?}",
+            receipt.subject.parameters, manifest.parameters
+        ));
     }
     if receipt.check.state == CheckState::Historical {
         reasons.push("The receipt is a historical success marker".to_owned());

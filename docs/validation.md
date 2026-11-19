@@ -3103,7 +3103,7 @@ A binary-proof refusal names the escaping source or the control that failed.
 A RISC-V capture refusal names the mode, address, bound, or range that failed.
 An LLVM-lane refusal names the schema, kind, profile, probe, or output that failed.
 A hardware refusal names the role, signedness, overflow rule, order count, or shape that failed.
-A receipt binding refusal names both values.
+A receipt field refusal names the stored value and the expected value.
 A Verus-artifact refusal names the compiler, target, or stderr line that failed.
 An RTL-protocol refusal names the checked bound and the retained counterexample path.
 An RTL-protocol check shallower than the declared bound is unverified, and the verdict line names the report outcome.

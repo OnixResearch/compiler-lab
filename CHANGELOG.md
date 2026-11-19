@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name both values in the remaining receipt field refusals.
 - Name both values in a receipt binding refusal.
 - Treat an invalid replay case as an argument error at exit 2.
 - Treat an invalid native case as an argument error at exit 2.
