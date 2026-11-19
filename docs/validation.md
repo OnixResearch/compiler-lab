@@ -3112,6 +3112,7 @@ A cache-protocol pass names its cases and generated states.
 A conformance report names its outcome, and the detail names the fixture runs.
 A matrix report names its outcome, and a refused child check names its own.
 A repair-protocol pass names its acceptance cases.
+A repair-protocol refusal ends with one full stop.
 A semantic search with an unresolved location stays unverified.
 A comparison with no admitted candidate record stays unverified.
 A source-fuzz campaign pass names its trials and its eligible screens.
