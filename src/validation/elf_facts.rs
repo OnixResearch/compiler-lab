@@ -269,7 +269,7 @@ fn validate_request(request: &Request) -> Result<()> {
 
 fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
     let metadata = fs::symlink_metadata(path)
-        .with_context(|| format!("Read input metadata {}.", path.display()))?;
+        .with_context(|| format!("Read input metadata {}", path.display()))?;
     if !metadata.is_file() || metadata.file_type().is_symlink() {
         return Err(FactError::invalid("The input is not a regular file.").into());
     }
@@ -611,7 +611,9 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
             retain_bytes(session, Path::new("original-inventory.json"), &bytes)?,
         )?;
         (
-            serde_json::from_slice(&bytes).context("Decode the ELF inventory.")?,
+            serde_json::from_slice(&bytes).with_context(|| {
+                format!("Decode the ELF inventory at {}", path.display())
+            })?,
             path.parent().unwrap_or(Path::new(".")).to_owned(),
         )
     };

@@ -1633,6 +1633,7 @@ It does not change native-candidate admission or exact-artifact proof policy.
 The object 0.40.0 parser reads retained bytes in bounded child processes.
 Pinned GNU readelf 2.46 independently checks class, endianness, machine, object type, entry, and needed libraries.
 No input ELF executes, and no command invokes `ldd` or resolves an ambient library closure.
+An ELF inventory refusal names the request path and keeps one final stop.
 
 ```sh
 nix develop .#elf-facts
