@@ -1593,6 +1593,7 @@ Checked modes set the actual `regalloc_checker` flag and retain requested and ef
 ```
 A refused replay names the report path it read.
 A refused replay names the differing field and both values.
+A refused replay names the first differing index or the receipt count.
 
 The positive fixture carries 96 integer states through block parameters and one through eight loop iterations.
 Its 64 input pairs compare native output with an independent wrapping-arithmetic reference.

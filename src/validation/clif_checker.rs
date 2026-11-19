@@ -131,6 +131,16 @@ fn digest(bytes: &[u8]) -> String {
     blake3::hash(bytes).to_hex().to_string()
 }
 
+fn first_mismatch<T: PartialEq + std::fmt::Debug>(stored: &[T], current: &[T]) -> String {
+    match stored.iter().zip(current).position(|(left, right)| left != right) {
+        Some(index) => format!(
+            "index {index} holds {:?}, not {:?}",
+            stored[index], current[index]
+        ),
+        None => format!("{} entries, not {}", stored.len(), current.len()),
+    }
+}
+
 fn inputs() -> Vec<[u64; 2]> {
     let mut result = Vec::with_capacity(64);
     for a in [
@@ -715,13 +725,23 @@ fn load_replay(
         "The original compiler executable is {}, not {executable_blake3}",
         old.executable_blake3.as_deref().unwrap_or("absent")
     );
+    let current_inputs = inputs();
     ensure!(
-        old.inputs == inputs() && old.expected == expected(&old.inputs),
-        "The original pressure controls differ"
+        old.inputs == current_inputs,
+        "The original pressure inputs differ: {}",
+        first_mismatch(&old.inputs, &current_inputs)
+    );
+    let current_expected = expected(&current_inputs);
+    ensure!(
+        old.expected == current_expected,
+        "The original pressure outputs differ: {}",
+        first_mismatch(&old.expected, &current_expected)
     );
     ensure!(
         old.sources.len() == SOURCES.len(),
-        "The original source receipts are incomplete"
+        "The original source receipts are incomplete: {} receipts, not {}",
+        old.sources.len(),
+        SOURCES.len()
     );
     let root = path
         .parent()
