@@ -337,7 +337,7 @@ pub fn run(options: Options) -> Result<bool> {
                     format!("The {} artifact", failure.optimization)
                 };
                 format!(
-                    "{subject} reports {}: {}",
+                    "{subject} is {}. {}",
                     failure.outcome.label(),
                     failure.detail
                 )
