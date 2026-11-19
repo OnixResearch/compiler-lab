@@ -346,11 +346,13 @@ fn validate_contract(contract: &Contract) -> Result<Option<String>> {
             contract.reset.polarity.as_str(),
             "active-high" | "active-low"
         ),
-        "The reset polarity is unknown"
+        "The reset polarity {} is not active-high or active-low",
+        contract.reset.polarity
     );
     ensure!(
         contract.reset.timing == "synchronous",
-        "The profile admits only a synchronous reset"
+        "The reset timing {} is not synchronous",
+        contract.reset.timing
     );
     ensure!(
         contract.reset.state == "flushes-pending-transactions",

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the value in a reset polarity or timing refusal.
 - Refuse a parameter with a control character.
 - Name both digests in an expected binding refusal.
 - Name both values in a replay contract or module refusal.
