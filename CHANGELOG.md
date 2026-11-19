@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name both values in a refused qualification replay.
 - Name the qualification report path in its refusal.
 - End a cache trace refusal detail with one full stop.
 - Add the compiletest report outcome and detail.

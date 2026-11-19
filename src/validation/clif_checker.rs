@@ -695,12 +695,25 @@ fn load_replay(
         )
     })?;
     ensure!(
-        old.schema == SCHEMA && old.subject == pressure::SUBJECT && old.scope == SCOPE,
-        "The original qualification subject differs"
+        old.schema == SCHEMA,
+        "The original report schema is {}, not {SCHEMA}",
+        old.schema
+    );
+    ensure!(
+        old.subject == pressure::SUBJECT,
+        "The original qualification subject is {}, not {}",
+        old.subject,
+        pressure::SUBJECT
+    );
+    ensure!(
+        old.scope == SCOPE,
+        "The original qualification scope is {}, not {SCOPE}",
+        old.scope
     );
     ensure!(
         old.executable_blake3.as_deref() == Some(executable_blake3),
-        "The original compiler executable differs"
+        "The original compiler executable is {}, not {executable_blake3}",
+        old.executable_blake3.as_deref().unwrap_or("absent")
     );
     ensure!(
         old.inputs == inputs() && old.expected == expected(&old.inputs),
