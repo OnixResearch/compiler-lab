@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refuse a corpus manifest schema mismatch as an invalid input with its path.
+
 - Name the pair request path in its refusals.
 
 - Name the case path in a semantic coverage schema refusal.

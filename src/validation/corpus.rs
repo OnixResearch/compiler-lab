@@ -236,8 +236,10 @@ fn resolve_manifest_argument(
         .with_context(|| format!("Cannot resolve the corpus manifest {}", requested.display()))?;
     let bytes = fs::read(&path)
         .with_context(|| format!("Cannot read the corpus manifest {}", requested.display()))?;
-    let manifest = serde_json::from_slice(&bytes)
+    let manifest: Manifest = serde_json::from_slice(&bytes)
         .with_context(|| format!("Cannot parse the corpus manifest {}", requested.display()))?;
+    validate_manifest(&manifest)
+        .with_context(|| format!("Validate the corpus manifest at {}", requested.display()))?;
     let base = path
         .parent()
         .context("The manifest has no parent")?
@@ -1110,6 +1112,21 @@ mod tests {
         let error = resolve_manifest_argument(Some(&malformed)).unwrap_err();
         let text = format!("{error:#}");
         assert!(text.contains(&malformed.display().to_string()));
+    }
+
+    /// A wrong schema is an invalid input, and the error names the path.
+    #[test]
+    fn a_wrong_schema_is_an_invalid_input() {
+        let work = tempfile::tempdir().expect("The work area opens");
+        let path = work.path().join("schema-two.json");
+        std::fs::write(&path, br#"{"schema":2,"projects":[]}"#).unwrap();
+        let error = resolve_manifest_argument(Some(&path)).unwrap_err();
+        let text = format!("{error:#}");
+        assert!(text.contains(&path.display().to_string()), "{text}");
+        assert!(
+            text.contains("Unsupported corpus manifest schema"),
+            "{text}"
+        );
     }
 
     #[test]
