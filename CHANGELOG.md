@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- End hardware coverage gaps and admission reasons with one full stop.
+
 - Mark a structurally invalid hardware receipt invalid in inspection.
 
 - Name the ELF inventory path in its refusal.

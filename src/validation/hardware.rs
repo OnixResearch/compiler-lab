@@ -755,7 +755,7 @@ fn coverage_gaps(manifest: &Manifest, receipt: &Receipt) -> Vec<String> {
             ));
         }
     }
-    gaps
+    gaps.into_iter().map(super::sentence).collect()
 }
 
 /// Return the completeness gaps of the expected inventory against one receipt.
@@ -769,7 +769,7 @@ fn inventory_gaps(manifest: &Manifest, receipt: &Receipt, required: &[ClaimId]) 
             "The manifest declares no expected inventory, so completeness is unestablished"
                 .to_owned(),
         );
-        return gaps;
+        return gaps.into_iter().map(super::sentence).collect();
     };
     if inventory.strategy.is_empty() {
         gaps.push("The inventory strategy is absent".to_owned());
@@ -846,7 +846,7 @@ fn inventory_gaps(manifest: &Manifest, receipt: &Receipt, required: &[ClaimId]) 
             ));
         }
     }
-    gaps
+    gaps.into_iter().map(super::sentence).collect()
 }
 
 pub(crate) fn partition_label(state: PartitionState) -> &'static str {
@@ -1163,6 +1163,7 @@ fn decide(
         .filter(|entry| claim_state(entry.claim, entry, policy).state != "accepted")
         .map(|entry| entry.claim.label())
         .collect();
+    let reasons: Vec<String> = reasons.into_iter().map(super::sentence).collect();
     let admission = json!({
         "state": state,
         "required_claims": required_json,
