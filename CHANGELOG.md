@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the project value in a corpus name refusal.
 - Name both values in a corpus manifest schema refusal.
 - Name both identities in a compilation mismatch reason.
 - Name the repeated workload in a baseline refusal.

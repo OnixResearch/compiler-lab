@@ -3138,6 +3138,7 @@ A corpus report names its outcome, and a stopped corpus names the failing projec
 A single-project corpus pass names the project without a count phrase.
 A corpus refusal detail ends with one full stop.
 A refused corpus manifest schema names both values.
+A refused corpus project name names the value.
 A regression predicate report names its outcome beside its observation.
 A stored assertion diagnostic keeps its source indentation and still matches the observed message.
 A lifecycle pass names its case count beside its outcome.

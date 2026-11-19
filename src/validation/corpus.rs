@@ -372,9 +372,14 @@ fn validate_manifest(manifest: &Manifest) -> Result<()> {
                     .name
                     .bytes()
                     .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'),
-            "Invalid project name"
+            "The project name {} is invalid",
+            project.name
         );
-        ensure!(names.insert(&project.name), "Duplicate project name");
+        ensure!(
+            names.insert(&project.name),
+            "The project name {} repeats",
+            project.name
+        );
         ensure!(
             !project.origin.trim().is_empty(),
             "The source origin is empty"
