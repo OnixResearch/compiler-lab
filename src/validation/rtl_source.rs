@@ -126,10 +126,13 @@ impl BundleRoot {
 
     pub(super) fn verify_file(&self, relative: impl AsRef<Path>, expected: &str) -> Result<()> {
         let path = self.file(relative)?;
+        let actual = hash_file(&path)?;
         ensure!(
-            hash_file(&path)? == expected,
-            "The retained file {} differs from its recorded digest",
-            path.display()
+            actual == expected,
+            "The retained file {} holds {}, not {}",
+            path.display(),
+            actual,
+            expected
         );
         Ok(())
     }
