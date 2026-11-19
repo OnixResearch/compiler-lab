@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name both values in a retained protocol digest or bound refusal.
 - Name both values in a retained protocol request refusal.
 - Name both values in an RTL protocol contract refusal.
 - Name the matched observations in a replay pass report.

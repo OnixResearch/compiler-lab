@@ -927,6 +927,7 @@ The contract owns the environment assumptions, the reset epoch, the safety prope
 A contract that declares no safety property or no cover is an invalid input.
 An RTL protocol contract refusal names both values.
 A retained protocol request refusal names both values.
+A retained digest or bound refusal names both values.
 It declares harness parameters, and each result binds them.
 It also names each harness monitor that starts at zero.
 The candidate registers keep an arbitrary initial value, and the reset asserts at cycle one.

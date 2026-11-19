@@ -708,11 +708,14 @@ fn request_for(replay: &Path) -> Result<Request> {
             file.role,
             path.display()
         );
+        let digest = hash_file(&path)?;
         ensure!(
-            hash_file(&path)? == file.sha256,
-            "The retained {} source {} differs from its recorded digest",
+            digest == file.sha256,
+            "The retained {} source {} holds {}, not {}",
             file.role,
-            path.display()
+            path.display(),
+            digest,
+            file.sha256
         );
     }
     Ok(request)
@@ -760,9 +763,12 @@ pub fn run(options: Options) -> Result<bool> {
         let request = request_for(replay)?;
         let raw = fs::read(replay.join("contract.json"))
             .with_context(|| format!("Read {}", replay.join("contract.json").display()))?;
+        let digest = contract_digest(&raw);
         ensure!(
-            contract_digest(&raw) == request.contract_sha256,
-            "The retained contract differs from its recorded digest"
+            digest == request.contract_sha256,
+            "The retained contract holds {}, not {}",
+            digest,
+            request.contract_sha256
         );
         let contract: Contract =
             serde_json::from_slice(&raw).context("Decode the retained contract")?;
@@ -771,13 +777,28 @@ pub fn run(options: Options) -> Result<bool> {
             "The retained contract is unsupported"
         );
         ensure!(
-            request.profile == contract.profile && request.top == contract.top,
-            "The retained request profile or top module differs from the contract"
+            request.profile == contract.profile,
+            "The retained request profile is {}, not {}",
+            request.profile,
+            contract.profile
         );
         ensure!(
-            request.depth <= contract.evidence.bound
-                && request.declared_bound == contract.evidence.bound,
-            "The retained depth or declared bound differs from the contract"
+            request.top == contract.top,
+            "The retained request top module is {}, not {}",
+            request.top,
+            contract.top
+        );
+        ensure!(
+            request.depth <= contract.evidence.bound,
+            "The retained depth {} exceeds the contract bound {}",
+            request.depth,
+            contract.evidence.bound
+        );
+        ensure!(
+            request.declared_bound == contract.evidence.bound,
+            "The retained declared bound is {}, not {}",
+            request.declared_bound,
+            contract.evidence.bound
         );
         let engine = engine_identity(&mut session, &options.yosys)?;
         ensure!(
