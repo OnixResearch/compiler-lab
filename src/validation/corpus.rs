@@ -424,12 +424,12 @@ fn validate_manifest(manifest: &Manifest) -> Result<()> {
             Source::Git { url, revision, .. } => {
                 ensure!(
                     url.starts_with("https://") && !url.chars().any(char::is_control),
-                    "Git acquisition requires an HTTPS URL"
+                    "The git URL {url} is not an HTTPS URL"
                 );
                 ensure!(
                     matches!(revision.len(), 40 | 64)
                         && revision.bytes().all(|byte| byte.is_ascii_hexdigit()),
-                    "Git acquisition requires a full commit identity"
+                    "The git revision {revision} is not a full commit identity"
                 );
             }
         }
@@ -442,7 +442,8 @@ fn validate_manifest(manifest: &Manifest) -> Result<()> {
             );
             ensure!(
                 edit.path != project.cargo_lock && edit.path != project.manifest,
-                "The dependency edit cannot change the root manifest or lock"
+                "The dependency edit {} cannot change the root manifest or lock",
+                edit.path.display()
             );
         }
     }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the value in a git source or root-edit refusal.
 - Name the project or edit in corpus text refusals.
 - Name the path in three corpus manifest refusals.
 - Name the path in a relative-path refusal.
