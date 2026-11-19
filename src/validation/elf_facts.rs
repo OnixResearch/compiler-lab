@@ -271,10 +271,18 @@ fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
     let metadata = fs::symlink_metadata(path)
         .with_context(|| format!("Read input metadata {}", path.display()))?;
     if !metadata.is_file() || metadata.file_type().is_symlink() {
-        return Err(FactError::invalid("The input is not a regular file.").into());
+        return Err(FactError::invalid(format!(
+            "The input at {} is not a regular file.",
+            path.display()
+        ))
+        .into());
     }
     if metadata.len() > limit {
-        return Err(FactError::exhausted("The input exceeds its byte bound.").into());
+        return Err(FactError::exhausted(format!(
+            "The input at {} exceeds its byte bound.",
+            path.display()
+        ))
+        .into());
     }
     let mut bytes = Vec::with_capacity(usize::try_from(metadata.len())?);
     File::open(path)?
@@ -285,7 +293,11 @@ fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
         )
         .read_to_end(&mut bytes)?;
     if bytes.len() as u64 > limit {
-        return Err(FactError::exhausted("The input grew beyond its byte bound.").into());
+        return Err(FactError::exhausted(format!(
+            "The input at {} grew beyond its byte bound.",
+            path.display()
+        ))
+        .into());
     }
     Ok(bytes)
 }
