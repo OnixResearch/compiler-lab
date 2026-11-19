@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name the translation case path in a schema refusal.
+
 - Name the compiletest refusal cause in detail.
 
 - Name the refused compiletest filter path.
