@@ -1010,10 +1010,10 @@ fn decide(
         );
     };
     let mut reasons = Vec::new();
-    if receipt.schema != SCHEMA
-        || receipt.kind != RECEIPT_KIND
-        || receipt.evidence_profile != EVIDENCE_PROFILE
-    {
+    let receipt_well_formed = receipt.schema == SCHEMA
+        && receipt.kind == RECEIPT_KIND
+        && receipt.evidence_profile == EVIDENCE_PROFILE;
+    if !receipt_well_formed {
         reasons.push("The hardware receipt schema, kind, or evidence profile differs".to_owned());
     }
     if receipt.profile != manifest.profile {
@@ -1209,7 +1209,10 @@ fn decide(
     };
     (
         outcome,
-        json!({"manifest": "valid", "receipt": "valid"}),
+        json!({
+            "manifest": "valid",
+            "receipt": if receipt_well_formed { "valid" } else { "invalid" },
+        }),
         admission,
         claims,
         gaps,

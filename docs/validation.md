@@ -3161,6 +3161,7 @@ A regression bundle detail ends with one full stop.
 A joined hardware refusal ends with one full stop.
 A hardware claim reason ends with one full stop.
 A refused hardware manifest names its path.
+A structurally invalid receipt reads as invalid in inspection.
 A MIR capability, revision row, and RISC-V result detail end with one full stop.
 A builtin conformance pass names its fixtures and ends its refusal with a stop.
 An RTL equivalence observation detail ends with one full stop.

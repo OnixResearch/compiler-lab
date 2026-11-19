@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mark a structurally invalid hardware receipt invalid in inspection.
+
 - Name the ELF inventory path in its refusal.
 
 - Name the hardware manifest path in its refusal.
