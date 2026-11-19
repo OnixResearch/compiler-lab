@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Split the Kani refusal into sentences.
 - Name a Terrane timeout without the absent-evidence label.
 - Split a failed artifact detail into sentences.
 - Name the byte in an unreadable pair external refusal.

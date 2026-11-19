@@ -254,7 +254,7 @@ fn check(options: &Options, session: &mut Session, report: &mut Report) -> Resul
             let outcome = error
                 .downcast_ref::<ProbeFailure>()
                 .map_or_else(|| Outcome::from_error(&error), |failure| failure.0);
-            report.detail = format!("The pinned verifier is not ready: {error:#}.");
+            report.detail = format!("The pinned verifier is not ready. {error:#}.");
             let outcome = match outcome {
                 Outcome::StorageLimit | Outcome::Timeout | Outcome::Unsupported => outcome,
                 _ => Outcome::Unavailable,
