@@ -449,7 +449,7 @@ fn require_digest(value: &str) -> Result<()> {
             && value
                 .bytes()
                 .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)),
-        "A BLAKE3 identity must have 64 lower-case hexadecimal digits"
+        "The BLAKE3 identity {value} does not hold 64 lower-case hexadecimal digits"
     );
     Ok(())
 }
@@ -481,14 +481,18 @@ fn prepare_project(
     let identity = inspect_snapshot(&original, &report.project, "original")?;
     let identity_matches = identity.blake3 == report.project.source.identity();
     let lock_matches = identity.cargo_lock_blake3 == report.project.cargo_lock_blake3;
+    let stored_source = identity.blake3.clone();
+    let stored_lock = identity.cargo_lock_blake3.clone();
     report.snapshots.push(identity);
     ensure!(
         identity_matches,
-        "The source content does not match its pinned identity"
+        "The source content holds {stored_source}, not {}",
+        report.project.source.identity()
     );
     ensure!(
         lock_matches,
-        "Cargo.lock does not match its pinned identity"
+        "The Cargo.lock content holds {stored_lock}, not {}",
+        report.project.cargo_lock_blake3
     );
     validate_cargo_paths(&original)?;
     if let Some(edit) = &report.project.dependency_edit {
