@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add the compiletest report outcome and detail.
 - Add the dirty-checkout cause to the compiletest detail.
 
 - Name the Kani archive path in its refusal.

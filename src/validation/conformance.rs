@@ -850,6 +850,26 @@ fn read_harness_summaries(path: &Path) -> Result<Vec<HarnessSummary>> {
     Ok(summaries)
 }
 
+fn compiletest_outcome(outcomes: &[Outcome]) -> Outcome {
+    if outcomes.is_empty() {
+        return Outcome::Unverified;
+    }
+    for candidate in [
+        Outcome::Fail,
+        Outcome::HarnessError,
+        Outcome::Timeout,
+        Outcome::StorageLimit,
+        Outcome::Unavailable,
+        Outcome::Unsupported,
+        Outcome::Unverified,
+    ] {
+        if outcomes.contains(&candidate) {
+            return candidate;
+        }
+    }
+    Outcome::Pass
+}
+
 fn harness_outcome(process: &ProcessOutput, summaries: &[HarnessSummary]) -> Outcome {
     let outcome = Outcome::from_process(process);
     if outcome != Outcome::Pass {
@@ -865,6 +885,25 @@ fn harness_outcome(process: &ProcessOutput, summaries: &[HarnessSummary]) -> Out
         return Outcome::Unsupported;
     }
     Outcome::Pass
+}
+
+/// A compiletest report names its worst outcome.
+#[test]
+fn a_compiletest_report_names_its_worst_outcome() {
+    assert_eq!(compiletest_outcome(&[]), Outcome::Unverified);
+    assert_eq!(compiletest_outcome(&[Outcome::Pass]), Outcome::Pass);
+    assert_eq!(
+        compiletest_outcome(&[Outcome::Pass, Outcome::Timeout]),
+        Outcome::Timeout
+    );
+    assert_eq!(
+        compiletest_outcome(&[Outcome::Timeout, Outcome::Fail]),
+        Outcome::Fail
+    );
+    assert_eq!(
+        compiletest_outcome(&[Outcome::Unsupported, Outcome::Unverified]),
+        Outcome::Unsupported
+    );
 }
 
 /// A dirty checkout names its first porcelain line.
@@ -1128,6 +1167,8 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
         None => find_tool("python3")?,
     };
     let mut results = Vec::new();
+    let mut outcomes = Vec::new();
+    let mut first_failure: Option<String> = None;
     for optimization in [0, 2] {
         for (index, filter) in options.suite_filter.iter().enumerate() {
             let label = format!("compiletest-O{optimization}-{index}");
@@ -1206,13 +1247,28 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                     session.check_storage()?;
                     let summaries = read_harness_summaries(&stdout)?;
                     let outcome = harness_outcome(&process, &summaries);
+                    if outcome != Outcome::Pass && first_failure.is_none() {
+                        first_failure = Some(format!(
+                            "The {} filter at O{optimization} reported {}",
+                            filter.display(),
+                            outcome.label()
+                        ));
+                    }
+                    outcomes.push(outcome);
                     results.push(json!({ "filter": filter, "optimization": optimization,
                         "outcome": outcome, "process": process, "summaries": summaries,
                         "stdout": stdout, "build": build, "config": config }));
                 }
-                Err(error) => results.push(json!({ "filter": filter, "optimization": optimization,
-                    "outcome": Outcome::from_error(&error), "error": format!("{error:#}"),
-                    "stdout": stdout, "build": build, "config": config })),
+                Err(error) => {
+                    let outcome = Outcome::from_error(&error);
+                    if first_failure.is_none() {
+                        first_failure = Some(format!("{error:#}"));
+                    }
+                    outcomes.push(outcome);
+                    results.push(json!({ "filter": filter, "optimization": optimization,
+                        "outcome": outcome, "error": format!("{error:#}"),
+                        "stdout": stdout, "build": build, "config": config }))
+                }
             }
         }
     }
@@ -1220,10 +1276,20 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
         && results
             .iter()
             .all(|result| result["outcome"] == json!(Outcome::Pass));
+    let outcome = compiletest_outcome(&outcomes);
+    let detail = match (first_failure, passed) {
+        (Some(failure), _) => super::sentence(failure),
+        (None, true) => super::sentence("Every requested compiletest filter passed".to_owned()),
+        (None, false) => super::sentence(format!(
+            "The compiletest run reported {}",
+            outcome.label()
+        )),
+    };
     session.finish(&json!({
         "schema": 1, "request": request, "checkout": checkout, "actual_revision": actual_revision,
         "identity": identity, "status": status, "bootstrap_blake3": bootstrap_blake3,
-        "toolchain": compiler.toolchain, "results": results, "passed": passed, "exclusions": options.exclude,
+        "toolchain": compiler.toolchain, "results": results, "outcome": outcome, "detail": detail,
+        "passed": passed, "exclusions": options.exclude,
         "source_origins": "upstream-source-origins.json",
         "limitations": [
             "The upstream harness owns directives and test expectations.",
