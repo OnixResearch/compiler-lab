@@ -2336,13 +2336,17 @@ fn validate_clif_sample(
 fn compatible_compilation(before: &Row, after: &Row) -> Result<()> {
     ensure!(
         before.backend == after.backend,
-        "The backend identity differs"
+        "The backend identity is {}, not {}",
+        before.backend,
+        after.backend
     );
     for row in [before, after] {
         if let Some(target) = &row.target {
             ensure!(
                 target.name() == row.backend,
-                "The target and row identity differ"
+                "The target identity {} is not the row identity {}",
+                target.name(),
+                row.backend
             );
         }
     }

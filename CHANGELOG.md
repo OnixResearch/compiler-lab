@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name both identities in a compilation mismatch reason.
 - Name the repeated workload in a baseline refusal.
 - Name both values in an unsupported baseline refusal.
 - Name the differing fields in a frozen contract mismatch.
