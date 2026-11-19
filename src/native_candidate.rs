@@ -349,6 +349,14 @@ pub fn run(options: Options) -> Result<bool> {
             );
         }
     }
+    let case_bytes = match (&options.case, &options.replay) {
+        (Some(case), None) => {
+            let bytes = read_limited(case, 1024 * 1024)?;
+            decode_case(case, &bytes)?;
+            Some(bytes)
+        }
+        _ => None,
+    };
     if options.comparison.is_some()
         || options
             .replay
@@ -357,10 +365,10 @@ pub fn run(options: Options) -> Result<bool> {
     {
         return comparison::run(options);
     }
-    run_single(options)
+    run_single(options, case_bytes)
 }
 
-fn run_single(options: Options) -> Result<bool> {
+fn run_single(options: Options, case_bytes: Option<Vec<u8>>) -> Result<bool> {
     let started = Instant::now();
     let mut session = options.common.session()?;
     session.write("candidate-options.json", &options)?;
@@ -380,7 +388,7 @@ fn run_single(options: Options) -> Result<bool> {
         "assumptions": "Sequential little-endian AArch64. X0 and X1 contain scalar arguments. Buffered calls also use X2 for input words and X3 for output words. Result in X0. Complete single text section. No relocations.",
         "native_checks": "SP, X19-X29, low 64 bits of D8-D15, FPCR, and Darwin X18",
         "security": "Execution needs an explicit operating-system security boundary. Process limits alone cannot authorize execution."});
-    let work = evaluate(&mut session, &options, &mut report);
+    let work = evaluate(&mut session, &options, case_bytes, &mut report);
     if let Err(error) = work {
         report["outcome"] = json!(
             error
@@ -407,7 +415,12 @@ fn run_single(options: Options) -> Result<bool> {
     session.finish(&report, passed)
 }
 
-fn evaluate(session: &mut Session, options: &Options, report: &mut Value) -> Result<()> {
+fn evaluate(
+    session: &mut Session,
+    options: &Options,
+    case_bytes: Option<Vec<u8>>,
+    report: &mut Value,
+) -> Result<()> {
     let (case_path, assembly_path) = if let Some(root) = &options.replay {
         (root.join("case.json"), root.join("candidate.s"))
     } else {
@@ -421,7 +434,10 @@ fn evaluate(session: &mut Session, options: &Options, report: &mut Value) -> Res
     };
     let assembly = read_limited(&assembly_path, 1024 * 1024)?;
     fs::write(session.root.join("candidate.s"), &assembly)?;
-    let case_bytes = read_limited(&case_path, 1024 * 1024)?;
+    let case_bytes = match case_bytes {
+        Some(bytes) => bytes,
+        None => read_limited(&case_path, 1024 * 1024)?,
+    };
     fs::write(session.root.join("case-original.json"), &case_bytes)?;
     let case = decode_case(&case_path, &case_bytes)
         .map_err(|error| stop("reference_failure", format!("{error:#}")))?;

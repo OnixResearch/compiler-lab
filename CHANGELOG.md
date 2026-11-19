@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Treat an invalid native case as an argument error at exit 2.
 - Name both values in a refused revision sequence schema.
 - Name the build-system setup path in its refusals.
 - Name the input path in an ELF type or size refusal.

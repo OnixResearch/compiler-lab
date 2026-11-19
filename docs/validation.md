@@ -3097,6 +3097,7 @@ A closed output pipe is not a run failure, and the verdict lines stay quiet.
 Every verdict line of coverage, guided, benchmark, reduce, lab, self-test, and build-system corpus uses that rule.
 A diagnostic line on stderr follows the same rule.
 A build-system refusal names the setup path, tool, or source that failed.
+An invalid native case is an argument error at exit 2.
 An assembly-proof refusal names the target, address, or bound that failed.
 A binary-proof refusal names the escaping source or the control that failed.
 A RISC-V capture refusal names the mode, address, bound, or range that failed.

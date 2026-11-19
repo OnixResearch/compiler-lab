@@ -210,7 +210,7 @@ fn evaluate_set(
         if !proof {
             child.proofs_root = None;
         }
-        run_single(child.clone())?;
+        run_single(child.clone(), None)?;
         let report: Value = load(&child.common.out.join("report.json"))?;
         results.push(
             json!({"bundle": format!("{label}-{index}"), "outcome": report["outcome"],
