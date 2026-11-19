@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the retained counterexample file in an equivalence refusal.
 - Agree a one-cycle bound with its count.
 - End a benchmark failure detail with one full stop.
 - Stop a git source without --allow-git at exit 2.

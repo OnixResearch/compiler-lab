@@ -1023,9 +1023,15 @@ fn equivalence(
             replay_outcome
         },
         if reproduced {
-            "Yosys found a counterexample to all-input equivalence, and Icarus reproduced the same violation.".to_owned()
+            format!(
+                "Yosys found a counterexample to all-input equivalence, and Icarus reproduced the same violation in {}.",
+                model.display()
+            )
         } else {
-            "The formal counterexample did not reproduce as the same concrete violation.".to_owned()
+            format!(
+                "The formal counterexample in {} did not reproduce as the same concrete violation.",
+                model.display()
+            )
         },
         Some(witness),
     ))
