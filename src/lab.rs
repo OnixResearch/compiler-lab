@@ -2563,11 +2563,14 @@ fn campaign_detail(requested: u32, passed: usize, outcome: Outcome) -> Option<St
     if requested == 0 {
         return None;
     }
-    let cases = counted(requested, "requested case", "requested cases");
     if outcome == Outcome::Pass {
-        return Some(compiler_lab::validation::sentence(format!(
-            "Every one of the {cases} passed."
-        )));
+        let detail = if requested == 1 {
+            "The requested case passed".to_owned()
+        } else {
+            let cases = counted(requested, "requested case", "requested cases");
+            format!("Every one of the {cases} passed")
+        };
+        return Some(compiler_lab::validation::sentence(detail));
     }
     let open = requested.saturating_sub(passed);
     Some(compiler_lab::validation::sentence(format!(
@@ -2780,7 +2783,7 @@ mod tests {
         assert!(passed.ends_with('.'), "{passed}");
         assert_eq!(passed.matches('.').count(), 1, "{passed}");
         let single = campaign_detail(1, 1, Outcome::Pass).expect("One case names itself");
-        assert!(single.contains("1 requested case"), "{single}");
+        assert_eq!(single, "The requested case passed.");
         let stopped = campaign_detail(2, 1, Outcome::Timeout).expect("A stop names its cause");
         assert!(stopped.contains("ended with timeout"), "{stopped}");
         assert!(stopped.contains("1 of 2 cases"), "{stopped}");

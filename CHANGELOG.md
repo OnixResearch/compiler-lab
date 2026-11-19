@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a single-case campaign pass without the count phrase.
 - Name a single matrix pass without the count phrase.
 - End a process trace refusal with one full stop.
 - End a repair protocol trace refusal with one full stop.
