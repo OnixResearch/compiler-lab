@@ -381,15 +381,19 @@ fn validate_contract(contract: &Contract) -> Result<Option<String>> {
     );
     ensure!(
         contract.initial.design == "arbitrary",
-        "The design initial-state policy is unsupported"
+        "The design initial-state policy {} is not arbitrary",
+        contract.initial.design
     );
     ensure!(
         !contract.initial.monitors.is_empty(),
         "The harness monitors are absent"
     );
     let mut monitors = BTreeSet::new();
-    for monitor in &contract.initial.monitors {
-        ensure!(!monitor.is_empty(), "A harness monitor name is empty");
+    for (index, monitor) in contract.initial.monitors.iter().enumerate() {
+        ensure!(
+            !monitor.is_empty(),
+            "The harness monitor at index {index} is empty"
+        );
         ensure!(
             monitors.insert(monitor),
             "The harness monitor {monitor} repeats"
@@ -458,8 +462,11 @@ fn validate_contract(contract: &Contract) -> Result<Option<String>> {
         );
     }
     ensure!(safety > 0, "The contract states no safety property");
-    for cover in &contract.covers {
-        ensure!(!cover.id.is_empty(), "A cover identity is empty");
+    for (index, cover) in contract.covers.iter().enumerate() {
+        ensure!(
+            !cover.id.is_empty(),
+            "The cover at index {index} holds an empty identity"
+        );
         ensure!(
             identities.insert(&cover.id),
             "The cover identity {} repeats",

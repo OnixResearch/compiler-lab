@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the value in an initial policy, monitor, or cover refusal.
 - Name the index for an empty protocol property.
 - Name the assertion for an empty imported property.
 - Name the claim for an empty partition identity.
