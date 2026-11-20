@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Map a blocked MIR resolution to its own outcome.
 - Read a matrix failure and its cause as sentences.
 - Read the reduction schemas in the house form.
 - Map a corpus tool error to its own outcome.

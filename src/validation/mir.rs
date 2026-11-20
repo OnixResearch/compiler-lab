@@ -279,7 +279,11 @@ fn report_outcome(
     if refused {
         return Outcome::Unsupported;
     }
-    Outcome::Fail
+    configurations
+        .iter()
+        .map(|configuration| &configuration.resolution)
+        .find(|resolution| resolution.outcome != Outcome::Pass)
+        .map_or(Outcome::Fail, |resolution| resolution.outcome)
 }
 
 /// A preparation failure keeps its own outcome rather than a bare fail.
