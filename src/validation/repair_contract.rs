@@ -88,7 +88,8 @@ impl Originals {
             serde_json::from_slice(&bytes).context("Decode original obligations")?;
         ensure!(
             input.schema == 1,
-            "The original-obligation schema must be 1"
+            "The original-obligation schema is {}, not 1",
+            input.schema
         );
         ensure!(
             !input.tasks.is_empty(),

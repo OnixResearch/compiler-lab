@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the held value in an obligation schema refusal.
 - Read the original-obligation manifest in the house form.
 - Split the runner tool-need sentence.
 - Name the checkout path in a Vermilion refusal.
