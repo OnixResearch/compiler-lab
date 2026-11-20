@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read an unavailable tool as stopped sentences.
 - Name a benchmark case size outside its bound.
 - Match the ELF input read to the house form.
 - Split a blocked translation lane detail into sentences.

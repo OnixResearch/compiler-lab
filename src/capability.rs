@@ -1748,7 +1748,7 @@ pub fn run(options: Options) -> Result<bool> {
 
 /// The matrix names the probe error without the lane prefix.
 fn absent_detail(program: &str, error: &str) -> String {
-    let prefix = format!("unavailable tool {program}: ");
+    let prefix = format!("The tool {program} is unavailable. ");
     error.strip_prefix(&prefix).unwrap_or(error).to_owned()
 }
 

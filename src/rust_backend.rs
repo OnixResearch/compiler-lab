@@ -61,15 +61,16 @@ pub struct UnavailableTool {
 
 impl std::fmt::Display for UnavailableTool {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if self.detail.trim().is_empty() {
-            return write!(formatter, "unavailable tool {}", self.tool);
-        }
-        write!(
-            formatter,
-            "unavailable tool {}: {}",
-            self.tool,
-            self.detail.trim()
-        )
+        let detail = if self.detail.trim().is_empty() {
+            format!("The tool {} is unavailable", self.tool)
+        } else {
+            format!(
+                "The tool {} is unavailable. {}",
+                self.tool,
+                self.detail.trim()
+            )
+        };
+        write!(formatter, "{}", crate::validation::sentence(detail))
     }
 }
 
@@ -80,14 +81,14 @@ fn an_absent_tool_detail_leaves_no_colon() {
         tool: "0.0.0-nope".to_owned(),
         detail: String::new(),
     };
-    assert_eq!(bare.to_string(), "unavailable tool 0.0.0-nope");
+    assert_eq!(bare.to_string(), "The tool 0.0.0-nope is unavailable.");
     let named = UnavailableTool {
         tool: "rustc".to_owned(),
         detail: "No executable named rustc exists on PATH".to_owned(),
     };
     assert_eq!(
         named.to_string(),
-        "unavailable tool rustc: No executable named rustc exists on PATH"
+        "The tool rustc is unavailable. No executable named rustc exists on PATH."
     );
 }
 
