@@ -156,7 +156,7 @@ pub fn run(options: Options) -> Result<bool> {
     let detail = if !passed && !failing.is_empty() {
         let mut detail = failed_checks_detail(&failing);
         if let Some(cause) = first_child_cause(&session.root, &records) {
-            detail.push_str(". The first failing check says: ");
+            detail.push_str(". ");
             detail.push_str(&cause);
         }
         Some(super::sentence(detail))
@@ -280,9 +280,9 @@ fn failing_checks(records: &[BackendRecord]) -> Vec<String> {
 /// A failed matrix detail matches its count.
 fn failed_checks_detail(failing: &[String]) -> String {
     if failing.len() == 1 {
-        return format!("This check did not pass: {}", failing[0]);
+        return format!("The failing check is {}", failing[0]);
     }
-    format!("These checks did not pass: {}", failing.join(", "))
+    format!("The failing checks are {}", failing.join(", "))
 }
 
 /// A failed matrix detail matches its count.
@@ -290,14 +290,14 @@ fn failed_checks_detail(failing: &[String]) -> String {
 fn a_failed_matrix_detail_matches_its_count() {
     assert_eq!(
         failed_checks_detail(&["rustc/mir (fail)".to_owned()]),
-        "This check did not pass: rustc/mir (fail)"
+        "The failing check is rustc/mir (fail)"
     );
     assert_eq!(
         failed_checks_detail(&[
             "rustc/mir (fail)".to_owned(),
             "cg-clif/mir (unavailable)".to_owned()
         ]),
-        "These checks did not pass: rustc/mir (fail), cg-clif/mir (unavailable)"
+        "The failing checks are rustc/mir (fail), cg-clif/mir (unavailable)"
     );
 }
 
@@ -309,10 +309,10 @@ fn a_joined_detail_names_the_first_failing_check() {
         "cg-clif/mir (unavailable)".to_owned(),
     ];
     let mut detail = failed_checks_detail(&failing);
-    detail.push_str(". The first failing check says: later cause");
+    detail.push_str(". The first cause is later");
     assert_eq!(
         crate::validation::sentence(detail),
-        "These checks did not pass: rustc/mir (fail), cg-clif/mir (unavailable). The first failing check says: later cause."
+        "The failing checks are rustc/mir (fail), cg-clif/mir (unavailable). The first cause is later."
     );
 }
 
