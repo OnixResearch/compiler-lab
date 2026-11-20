@@ -253,7 +253,12 @@ impl CommonOptions {
             .parent()
             .filter(|path| !path.as_os_str().is_empty())
         {
-            fs::create_dir_all(parent)?;
+            fs::create_dir_all(parent).with_context(|| {
+                format!(
+                    "The output parent path is not usable at {}",
+                    parent.display()
+                )
+            })?;
         }
         fs::create_dir(&self.out).map_err(|error| {
             if error.kind() == std::io::ErrorKind::AlreadyExists {

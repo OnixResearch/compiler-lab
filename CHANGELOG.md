@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the output parent path when it is unusable.
 - Read an existing output path as a path, not a directory.
 - Read an absent lab manifest as its own sentence.
 - Name the input metadata path in the standard wording.
