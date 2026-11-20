@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Match the ELF input read to the house form.
 - Split a blocked translation lane detail into sentences.
 - Read a guided storage stop as the session sentence.
 - Read setup and storage evidence as sentences.

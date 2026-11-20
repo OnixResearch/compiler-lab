@@ -289,7 +289,7 @@ fn validate_request(request: &Request) -> Result<()> {
 
 fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
     let metadata = fs::symlink_metadata(path)
-        .with_context(|| format!("Read the input metadata at {}", path.display()))?;
+        .with_context(|| format!("Cannot read the input metadata {}", path.display()))?;
     if !metadata.is_file() || metadata.file_type().is_symlink() {
         return Err(FactError::invalid(format!(
             "The input at {} is not a regular file.",
