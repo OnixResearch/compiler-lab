@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the counts in an over-count inventory refusal.
 - Name the allowance in an exhausted receipt refusal.
 - Read a failed self-probe as a sentence.
 - Report an invalid ELF input as a harness error.

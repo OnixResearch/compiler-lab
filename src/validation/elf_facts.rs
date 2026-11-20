@@ -232,9 +232,12 @@ fn validate_request(request: &Request) -> Result<()> {
         "The explicit input inventory is empty."
     );
     if request.inputs.len() > request.limits.max_files {
-        return Err(
-            FactError::exhausted("The explicit input inventory exceeds its file bound.").into(),
-        );
+        return Err(FactError::exhausted(format!(
+            "The inventory holds {} inputs, more than the {}-file bound",
+            request.inputs.len(),
+            request.limits.max_files
+        ))
+        .into());
     }
     let mut locators = BTreeSet::new();
     for input in &request.inputs {
