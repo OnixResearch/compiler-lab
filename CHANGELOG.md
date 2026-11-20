@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a missing retained file in the cannot-resolve form.
 - Name the fuzz trial file when a bundle lacks it.
 - Name the pilot replay files in read refusals.
 - Read a missing replay qualification report in the house form.

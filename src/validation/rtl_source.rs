@@ -92,7 +92,7 @@ impl BundleRoot {
     pub(super) fn new(root: &Path) -> Result<Self> {
         let root = root
             .canonicalize()
-            .with_context(|| format!("Resolve the retained bundle {}", root.display()))?;
+            .with_context(|| format!("Cannot resolve the retained bundle {}", root.display()))?;
         Ok(Self { root })
     }
 
@@ -109,7 +109,7 @@ impl BundleRoot {
         let path = self.root.join(relative);
         let resolved = path
             .canonicalize()
-            .with_context(|| format!("Resolve the retained file {}", path.display()))?;
+            .with_context(|| format!("Cannot resolve the retained file {}", path.display()))?;
         ensure!(
             resolved.starts_with(&self.root),
             "The retained file {} resolves outside its bundle {}.",
