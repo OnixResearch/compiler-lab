@@ -385,10 +385,9 @@ fn capture_mir(
         .arg(session.root.join("source.rs"));
     let output = session.run("snapshot-mir", &mut command)?;
     if !process_passed(&output) {
-        let message = format!(
-            "The compiler did not produce MIR: {}",
-            first_stderr(&output)
-        );
+        let line = first_stderr(&output);
+        let cause = line.strip_prefix("error: ").unwrap_or(&line);
+        let message = format!("The compiler did not produce MIR: {cause}");
         if super::mir::unsupported_diagnostic(&output.stderr) {
             return Err(UnsupportedCompiler(message).into());
         }
