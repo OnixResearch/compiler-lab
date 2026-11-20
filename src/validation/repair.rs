@@ -356,10 +356,10 @@ impl VerifierOptions {
             ));
         }
         if let Err(error) = tools::locate(None, "lake") {
-            return Err(format!("The Lean runner needs lake: {error:#}"));
+            return Err(format!("The Lean runner needs lake. {error:#}"));
         }
         if let Err(error) = tools::locate(None, "rustup") {
-            return Err(format!("The Verus runtime needs rustup: {error:#}"));
+            return Err(format!("The Verus runtime needs rustup. {error:#}"));
         }
         if let Err(error) = Sandbox::locate() {
             return Err(format!("{error:#}"));
