@@ -1195,6 +1195,7 @@ An exhausted receipt bound names its limit.
 An over-count inventory names both numbers.
 A repeated query names its id.
 A MIR capture cause drops the compiler tag.
+A snapshot source read takes the house form.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

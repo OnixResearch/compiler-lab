@@ -247,7 +247,7 @@ fn capture(
     tools: CaptureTools<'_>,
 ) -> Result<bool> {
     let bytes = fs::read(source)
-        .with_context(|| format!("Read the snapshot source at {}", source.display()))?;
+        .with_context(|| format!("Cannot read the snapshot source at {}", source.display()))?;
     ensure!(!bytes.is_empty(), "The snapshot source is empty");
     session.write(
         "source-origin.json",

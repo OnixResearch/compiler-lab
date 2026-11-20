@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a snapshot source in the house form.
 - Drop the compiler tag from the MIR capture cause.
 - Name the id in a repeated query refusal.
 - Name the counts in an over-count inventory refusal.
