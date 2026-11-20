@@ -148,7 +148,7 @@ fn first_cause(results: &[Observation]) -> Option<String> {
                 ));
             }
             format!(
-                "{} O{}: {}.",
+                "The {} O{} self-probe ended with {}.",
                 result.backend.name(),
                 result.opt_level,
                 result.outcome.name()
