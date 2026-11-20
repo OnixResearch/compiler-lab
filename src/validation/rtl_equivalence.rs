@@ -137,9 +137,7 @@ impl Report {
             self.outcome = outcome;
         }
         if outcome != Outcome::Pass && self.detail.is_none() {
-            self.detail = Some(super::sentence(format!(
-                "candidate {candidate} {stage}: {detail}"
-            )));
+            self.detail = Some(detail);
         }
     }
 }
