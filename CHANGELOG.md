@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a stopped isolation probe and its outcome.
 - Keep a target stage in the record, not the detail.
 - Name the conformance fixtures before the verb.
 - Use one sentence for an unusable output parent.

@@ -195,20 +195,18 @@ pub fn run(options: Options) -> Result<bool> {
     };
     match check(&mut session, &mut report) {
         Ok(()) => {
-            report.outcome = if report
+            let offender = report
                 .cases
                 .iter()
-                .all(|case| case.outcome == Outcome::Pass)
-            {
-                Outcome::Pass
-            } else {
-                report
-                    .cases
-                    .iter()
-                    .find(|case| case.outcome != Outcome::Pass)
-                    .unwrap()
-                    .outcome
-            };
+                .find(|case| case.outcome != Outcome::Pass);
+            report.outcome = offender.map_or(Outcome::Pass, |case| case.outcome);
+            if let Some(case) = offender {
+                report.detail = Some(super::sentence(format!(
+                    "The {} probe ended with {}",
+                    case.name,
+                    case.outcome.label()
+                )));
+            }
         }
         Err(error) => {
             report.outcome = Outcome::from_error(&error);
