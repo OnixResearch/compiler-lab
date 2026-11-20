@@ -1169,6 +1169,7 @@ An unusable output parent names its path.
 A conformance pass names its fixtures before the verb.
 A target observation keeps its stage in the record, not the detail.
 A stopped isolation probe names itself and its outcome.
+A guided storage stop reads as the session sentence.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.

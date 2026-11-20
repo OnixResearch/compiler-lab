@@ -208,6 +208,15 @@ fn case_line(
 fn report_detail(report: &Report) -> Option<String> {
     if !report.passed {
         if let Some(reason) = &report.stop_reason {
+            let trimmed = reason.trim();
+            if trimmed.starts_with("Storage limit reached:")
+                || trimmed.starts_with("[compiler-lab:")
+            {
+                let cause = compiler_lab::rust_backend::storage_cause(reason);
+                return Some(compiler_lab::validation::sentence(format!(
+                    "The storage budget stopped the command: {cause}"
+                )));
+            }
             return Some(compiler_lab::validation::sentence(reason.clone()));
         }
         return report

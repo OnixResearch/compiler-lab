@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a guided storage stop as the session sentence.
 - Read setup and storage evidence as sentences.
 - Name a stopped isolation probe and its outcome.
 - Keep a target stage in the record, not the detail.
