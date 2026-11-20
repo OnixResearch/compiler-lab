@@ -114,7 +114,7 @@ impl Report {
             collection: Outcome::Unavailable,
             timing: serde_json::json!({
                 "verdict": "descriptive-only", "raw_samples": "rows[].elapsed_ms",
-                "unit": "milliseconds", "scope": "native compilation subprocesses per revision",
+                "unit": "milliseconds", "scope": "Timing covers the native compilation subprocesses for each revision.",
                 "comparison": "unavailable", "distributions": [],
                 "detail": "Each revision has one paired total-time sample. No compatible-host timing comparison or speedup claim is available."
             }),

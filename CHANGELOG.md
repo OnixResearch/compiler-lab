@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read the revisions timer scope as a sentence.
 - Name the event index in a lifecycle case detail.
 - Read the dataset deduplication note as a sentence.
 - End a present tool detail with a stop.

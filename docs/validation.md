@@ -1217,6 +1217,7 @@ A storage stop reads as one sentence at the terminal and in the report.
 A present tool detail reads as a sentence.
 A dataset deduplication note reads as a sentence.
 A lifecycle case detail names its event and stops.
+A revisions timer scope reads as a sentence.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
