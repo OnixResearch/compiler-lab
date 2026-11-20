@@ -766,7 +766,7 @@ pub fn reserve_directory(path: &Path) -> Result<()> {
         .filter(|parent| !parent.as_os_str().is_empty())
     {
         fs::create_dir_all(parent).with_context(|| {
-            format!("Create the output parent directory at {}", parent.display())
+            format!("The output parent path is not usable at {}", parent.display())
         })?;
     }
     fs::create_dir(path).map_err(|error| {

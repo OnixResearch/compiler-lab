@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Use one sentence for an unusable output parent.
 - Name the output parent path when it is unusable.
 - Read an existing output path as a path, not a directory.
 - Read an absent lab manifest as its own sentence.
