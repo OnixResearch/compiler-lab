@@ -559,7 +559,7 @@ pub fn run(options: Options) -> Result<bool> {
     session.finish(&json!({"schema": SCHEMA, "kind": "teacher_corpus",
         "outcome": corpus_outcome(failed).label(),
         "detail": corpus_detail(options.case.len(), &entries, failed),
-        "deduplication": "canonical instructions and final rule, without seed or checker inputs",
+        "deduplication": "The key holds canonical instructions and the final rule, without the seed or the checker inputs.",
         "structural_deduplication": "All constant, order, and repeat-count variants of one operation combination share one group and one split",
         "held_out_operation_combinations": groups.values().filter(|group| group["split"] == "eval").collect::<Vec<_>>(),
         "groups": groups,

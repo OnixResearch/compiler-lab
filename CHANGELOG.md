@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read the dataset deduplication note as a sentence.
 - End a present tool detail with a stop.
 - Read a present tool detail as a sentence.
 - Read the storage stop as one sentence everywhere.
