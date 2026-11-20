@@ -506,11 +506,20 @@ pub(crate) fn write_charon_llbc(
         .arg("--")
         .arg(&source_path);
     let output = session.run(label, &mut command)?;
-    ensure!(
-        process_passed(&output),
-        "Charon did not produce LLBC: {}",
-        first_stderr(&output)
-    );
+    if !process_passed(&output) {
+        let line = output
+            .stderr
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty());
+        return Err(anyhow::anyhow!(match line {
+            Some(line) => format!("Charon did not produce LLBC: {line}"),
+            None => format!(
+                "Charon did not produce LLBC with {}, and it captured no message",
+                output.status.label()
+            ),
+        }));
+    }
     let json = fs::read(&output_path).context("Read the Charon LLBC output")?;
     let root: Value = serde_json::from_slice(&json).context("Decode the Charon LLBC output")?;
     let encoded_version = root

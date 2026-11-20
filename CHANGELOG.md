@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the status when Charon writes no message.
 - Read a churn corpus in the house form.
 - Name the side and value in a churn version refusal.
 - Read a snapshot diff file in the house form.
