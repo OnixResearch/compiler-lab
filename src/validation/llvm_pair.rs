@@ -188,10 +188,12 @@ pub fn run(options: Options) -> Result<bool> {
     let (raw, request_path, _root, source_path, target_path) = if let Some(retained) =
         &options.replay
     {
+        let retained_request = retained.join("request.json");
         (
-            fs::read(retained.join("request.json"))
-                .with_context(|| format!("Read the retained request at {}", retained.display()))?,
-            retained.join("request.json"),
+            fs::read(&retained_request).with_context(|| {
+                format!("Cannot read the retained request {}", retained_request.display())
+            })?,
+            retained_request,
             retained.clone(),
             retained.join("source/module.ll"),
             retained.join("target/module.ll"),
@@ -237,9 +239,11 @@ pub fn run(options: Options) -> Result<bool> {
     let target = fs::read(&target_path)
         .with_context(|| format!("Read the target module at {}", target_path.display()))?;
     if let Some(retained) = &options.replay {
+        let retained_binding = retained.join("binding.json");
         let saved: Value = serde_json::from_slice(
-            &fs::read(retained.join("binding.json"))
-                .with_context(|| format!("Read the retained binding at {}", retained.display()))?,
+            &fs::read(&retained_binding).with_context(|| {
+                format!("Cannot read the retained binding {}", retained_binding.display())
+            })?,
         )
         .context("Parse the retained binding")?;
         let current = binding_sha256(&request, &source, &target)?;
