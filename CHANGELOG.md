@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Report an Icarus build failure as a harness error.
 - Name the flag in the protocol depth refusal.
 - Keep an equivalence stage in the record, not the detail.
 - Refuse a parameter value with a second equals sign.

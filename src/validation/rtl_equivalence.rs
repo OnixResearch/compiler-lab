@@ -301,15 +301,20 @@ fn simulated(
     )?;
     let outcome = Outcome::from_process(&output);
     if outcome != Outcome::Pass {
-        let stderr = output.stderr.trim();
+        let first = output
+            .stderr
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .unwrap_or_default();
         return Ok(Simulation {
             stage: "build",
-            outcome: if undeclared_parameter(stderr) {
-                Outcome::HarnessError
+            outcome: Outcome::HarnessError,
+            detail: if first.is_empty() {
+                "The Icarus build failed, and it captured no message".to_owned()
             } else {
-                outcome
+                super::sentence(format!("The Icarus build failed: {first}"))
             },
-            detail: format!("Icarus build: {stderr}"),
             values: Vec::new(),
         });
     }
@@ -1274,8 +1279,14 @@ pub fn run(mut options: Options) -> Result<bool> {
         }
         let interface = match tops.len() {
             1 => interface_reasons(&tops[0], &options.module),
-            0 => vec![format!("The closure declares no module {}", options.module)],
-            _ => vec![format!("The closure declares {} twice", options.module)],
+            0 => vec![format!(
+                "The candidate {index} closure declares no module {}",
+                options.module
+            )],
+            count => vec![format!(
+                "The candidate {index} closure declares {} {count} times",
+                options.module
+            )],
         };
         if !interface.is_empty() {
             report.observe(
