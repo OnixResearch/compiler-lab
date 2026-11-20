@@ -703,14 +703,14 @@ fn load_replay(
     };
     let bytes = fs::read(&path).with_context(|| {
         format!(
-            "Read the original qualification report at {}",
+            "Cannot read the original qualification report {}",
             path.display()
         )
     })?;
     current.replay_original = Some(write_bytes(session, "replay/original-report.json", &bytes)?);
     let old: Report = serde_json::from_slice(&bytes).with_context(|| {
         format!(
-            "Decode the original qualification report at {}",
+            "Cannot decode the original qualification report {}",
             path.display()
         )
     })?;

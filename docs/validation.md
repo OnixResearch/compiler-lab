@@ -1176,6 +1176,7 @@ A blocked MIR resolution keeps its own outcome.
 A missing retained search names its path.
 A missing pair replay file names the file itself.
 A missing certificate replay file names the file.
+A missing replay qualification report takes the house form.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
