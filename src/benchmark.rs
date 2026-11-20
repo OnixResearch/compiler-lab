@@ -1027,8 +1027,18 @@ fn check_invocation_cycles(sizes: &[u32], seeds: &[u64], invocations: u32) -> Re
 
 pub fn run(options: Options) -> Result<bool> {
     ensure!(
-        !options.sizes.is_empty() && options.sizes.iter().all(|size| (3..=256).contains(size)),
-        "Case sizes must be 3 through 256"
+        !options.sizes.is_empty(),
+        "The request names no case size"
+    );
+    ensure!(
+        options.sizes.iter().all(|size| (3..=256u32).contains(size)),
+        "The case size {} is outside 3 through 256",
+        options
+            .sizes
+            .iter()
+            .find(|size| !(3..=256u32).contains(*size))
+            .copied()
+            .unwrap_or_default()
     );
     ensure!(
         !options.seeds.is_empty() && !options.cache.is_empty(),
