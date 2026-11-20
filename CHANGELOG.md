@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the VIR file or directory in a Verus output refusal.
 - Read the Verus VIR in the house form.
 - Name the status when the Verus front end writes no message.
 - Name the side in a missing Verus version refusal.

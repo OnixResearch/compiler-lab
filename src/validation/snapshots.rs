@@ -642,13 +642,23 @@ pub(crate) fn verus_snapshot(
     candidates.sort();
     ensure!(
         candidates.len() == 1,
-        "The Verus output has {} {} stage files",
+        "The Verus output at {} holds {} {} stage files",
+        log.display(),
         candidates.len(),
         vir_stage_name(stage)
     );
-    let text = fs::read_to_string(&candidates[0]).context("Read the Verus VIR output")?;
+    let text = fs::read_to_string(&candidates[0]).with_context(|| {
+        format!(
+            "Cannot read the Verus VIR output {}",
+            candidates[0].display()
+        )
+    })?;
     let functions = vir_functions(&text)?;
-    ensure!(!functions.is_empty(), "The Verus output has no functions");
+    ensure!(
+        !functions.is_empty(),
+        "The Verus VIR output {} holds no functions",
+        candidates[0].display()
+    );
     Ok(Snapshot {
         schema: SCHEMA,
         source: SourceIdentity {
