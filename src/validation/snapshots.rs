@@ -630,7 +630,7 @@ pub(crate) fn verus_snapshot(
     }
     let mut candidates = Vec::new();
     for entry in
-        fs::read_dir(&log).with_context(|| format!("Read the Verus VIR at {}", log.display()))?
+        fs::read_dir(&log).with_context(|| format!("Cannot read the Verus VIR at {}", log.display()))?
     {
         let path = entry?.path();
         if path.extension().is_some_and(|extension| extension == "vir")
