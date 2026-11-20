@@ -4535,7 +4535,7 @@ mod tests {
             assert!(reason.contains(part), "The reason names {part}: {reason}");
         }
         assert!(
-            reason.contains("Storage limit reached"),
+            reason.contains("The storage budget stopped the command"),
             "The reason: {reason}"
         );
         assert!(report["storage_usage"]["used_bytes"].is_number());

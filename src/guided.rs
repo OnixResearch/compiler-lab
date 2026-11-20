@@ -210,6 +210,7 @@ fn report_detail(report: &Report) -> Option<String> {
         if let Some(reason) = &report.stop_reason {
             let trimmed = reason.trim();
             if trimmed.starts_with("Storage limit reached:")
+                || trimmed.starts_with("The storage budget stopped the command:")
                 || trimmed.starts_with("[compiler-lab:")
             {
                 let cause = compiler_lab::rust_backend::storage_cause(reason);

@@ -1213,6 +1213,7 @@ A missing checker artifact takes the house form.
 A missing Lake packages link names its path.
 A missing obligations import names its path.
 A file identity read takes the house form.
+A storage stop reads as one sentence at the terminal and in the report.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

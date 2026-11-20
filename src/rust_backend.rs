@@ -141,7 +141,8 @@ pub fn storage_cause(text: &str) -> String {
         .map(str::trim)
         .unwrap_or(trimmed);
     let inner = inner
-        .strip_prefix("Storage limit reached: ")
+        .strip_prefix("The storage budget stopped the command: ")
+        .or_else(|| inner.strip_prefix("Storage limit reached: "))
         .map(str::trim)
         .unwrap_or(inner);
     let cause = inner.trim_end_matches('.').trim_end();

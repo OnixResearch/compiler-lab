@@ -138,7 +138,8 @@ fn first_cause(results: &[Observation]) -> Option<String> {
             if result.outcome == Outcome::StorageLimit {
                 let note = result.note.trim().trim_end_matches('.');
                 let cause = note
-                    .split_once("Storage limit reached: ")
+                    .split_once("The storage budget stopped the command: ")
+                    .or_else(|| note.split_once("Storage limit reached: "))
                     .map(|(_, rest)| rest)
                     .unwrap_or(note);
                 return compiler_lab::validation::sentence(format!(
@@ -1058,7 +1059,7 @@ mod tests {
     #[test]
     fn a_storage_stop_names_the_budget() {
         let mut result = observation(true, Outcome::StorageLimit, None);
-        result.note = "Compiler setup failed: Storage limit reached: used 1 byte, maximum 0 bytes, free 2 bytes, minimum free 0 bytes.".to_owned();
+        result.note = "Compiler setup failed: The storage budget stopped the command: used 1 byte, maximum 0 bytes, free 2 bytes, minimum free 0 bytes.".to_owned();
         assert_eq!(
             first_cause(&[result]).as_deref(),
             Some(

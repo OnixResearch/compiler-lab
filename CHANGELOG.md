@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read the storage stop as one sentence everywhere.
 - Read a file identity in the house form.
 - Name the path in the checker link and support reads.
 - Read a checker artifact in the house form.
