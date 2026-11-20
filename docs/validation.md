@@ -1179,6 +1179,7 @@ A missing certificate replay file names the file.
 A missing replay qualification report takes the house form.
 A missing fuzz trial names the trial file.
 A missing retained file takes the cannot-resolve form.
+A parameter value with a second equals sign stops at the parser.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 

@@ -400,6 +400,7 @@ pub(super) fn parameter_problems(parameters: &[String]) -> Vec<String> {
                     || value.trim().is_empty()
                     || name.chars().any(char::is_control)
                     || value.chars().any(char::is_control)
+                    || value.contains('=')
             }
             None => true,
         })
