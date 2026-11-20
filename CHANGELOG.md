@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the id in a repeated query refusal.
 - Name the counts in an over-count inventory refusal.
 - Name the allowance in an exhausted receipt refusal.
 - Read a failed self-probe as a sentence.

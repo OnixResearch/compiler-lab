@@ -283,7 +283,8 @@ fn validate_request(request: &Request) -> Result<()> {
     for id in &request.queries {
         ensure!(
             ids.insert(id),
-            "The reviewed query selection repeats an identity."
+            "The reviewed query {} repeats",
+            id
         );
         queries::definition(id)?;
     }
