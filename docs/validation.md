@@ -1177,6 +1177,7 @@ A missing retained search names its path.
 A missing pair replay file names the file itself.
 A missing certificate replay file names the file.
 A missing replay qualification report takes the house form.
+A missing fuzz trial names the trial file.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 

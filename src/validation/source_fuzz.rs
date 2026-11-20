@@ -1518,7 +1518,9 @@ fn replay(
             bundle.display()
         )
     })?;
-    let record = contained_file(&root, Path::new("trial.json"))?;
+    let record = contained_file(&root, Path::new("trial.json")).with_context(|| {
+        format!("Cannot read the source trial {}", root.join("trial.json").display())
+    })?;
     let original: Trial = serde_json::from_slice(
         &fs::read(&record)
             .with_context(|| format!("Read the source trial at {}", record.display()))?,
