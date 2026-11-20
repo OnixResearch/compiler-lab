@@ -152,7 +152,7 @@ impl Report {
     fn observe(&mut self, stage: &str, outcome: Outcome, detail: impl Into<String>) {
         let detail = super::sentence(detail.into());
         if outcome != Outcome::Pass && self.detail.is_none() {
-            self.detail = Some(super::sentence(format!("{stage}: {detail}")));
+            self.detail = Some(detail.clone());
         }
         self.observations.push(Observation {
             stage: stage.to_owned(),
@@ -318,14 +318,14 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         report.observe(
             "target-libraries",
             Outcome::Unavailable,
-            "the target core library is absent",
+            "The target core library is absent",
         );
         return Ok(());
     }
     report.observe(
         "target-libraries",
         Outcome::Pass,
-        "target library identities are recorded",
+        "Target library identities are recorded",
     );
     session.check_storage()?;
     let linker = if let Some(path) = &options.linker {
@@ -347,7 +347,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             report.observe(
                 "linker",
                 Outcome::Unavailable,
-                "the toolchain Rust linker is absent",
+                "The toolchain Rust linker is absent",
             );
             return Ok(());
         }
@@ -358,7 +358,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         report.observe(
             "linker",
             Outcome::Unavailable,
-            "a non-host target requires an explicit linker",
+            "A non-host target requires an explicit linker",
         );
         return Ok(());
     };
@@ -396,7 +396,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             report.observe(
                 &format!("compile-{role}"),
                 Outcome::from_process(&process),
-                "target compilation did not succeed",
+                "Target compilation did not succeed",
             );
             return Ok(());
         }
@@ -410,7 +410,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         report.observe(
             &format!("compile-{role}"),
             Outcome::Pass,
-            "the target artifact exists with a recorded identity",
+            "The target artifact exists with a recorded identity",
         );
     }
     if options.mode == Mode::CompileOnly {
@@ -903,11 +903,12 @@ mod tests {
         };
         report.observe("target-libraries", Outcome::Unavailable, "absent");
         report.observe("runner", Outcome::Unavailable, "also absent");
-        assert_eq!(report.detail.as_deref(), Some("target-libraries: absent."));
+        assert_eq!(report.detail.as_deref(), Some("absent."));
         assert_eq!(report.observations[0].detail, "absent.");
         assert_eq!(report.observations[1].detail, "also absent.");
         let value = serde_json::to_value(&report).unwrap();
-        assert_eq!(value["detail"], "target-libraries: absent.");
+        assert_eq!(value["detail"], "absent.");
+        assert_eq!(value["observations"][0]["stage"], "target-libraries");
     }
 
     #[test]

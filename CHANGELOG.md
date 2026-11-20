@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep a target stage in the record, not the detail.
 - Name the conformance fixtures before the verb.
 - Use one sentence for an unusable output parent.
 - Name the output parent path when it is unusable.

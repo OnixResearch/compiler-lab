@@ -1167,6 +1167,7 @@ An absent lab manifest reads as its own sentence.
 An existing output path reads as a path, not a directory.
 An unusable output parent names its path.
 A conformance pass names its fixtures before the verb.
+A target observation keeps its stage in the record, not the detail.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.
