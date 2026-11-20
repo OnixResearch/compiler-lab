@@ -1185,7 +1185,7 @@ where
     F: FnMut(&mut Session, bool, &Path, &[u8], &Path, &str) -> Result<Snapshot>,
 {
     let mut sources = fs::read_dir(corpus)
-        .with_context(|| format!("Read the corpus at {}", corpus.display()))?
+        .with_context(|| format!("Cannot read the corpus at {}", corpus.display()))?
         .map(|entry| entry.map(|entry| entry.path()))
         .collect::<std::result::Result<Vec<_>, _>>()?;
     sources.retain(|path| path.extension().is_some_and(|extension| extension == "rs"));
@@ -1195,7 +1195,7 @@ where
     let mut unstable = std::collections::BTreeSet::new();
     for (index, source) in sources.iter().enumerate() {
         let bytes = fs::read(source)
-            .with_context(|| format!("Read the churn source at {}", source.display()))?;
+            .with_context(|| format!("Cannot read the churn source at {}", source.display()))?;
         ensure!(!bytes.is_empty(), "A churn source is empty");
         let mut snapshots = Vec::with_capacity(2);
         for (position, after) in [false, true].into_iter().enumerate() {

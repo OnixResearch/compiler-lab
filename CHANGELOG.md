@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a churn corpus in the house form.
 - Name the side and value in a churn version refusal.
 - Read a snapshot diff file in the house form.
 - Read a snapshot source in the house form.
