@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the certificate replay file in a read refusal.
 - Name the pair replay file in a read refusal.
 - Name the retained search in a coverage replay read.
 - Map a blocked MIR resolution to its own outcome.

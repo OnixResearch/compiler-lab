@@ -1725,9 +1725,11 @@ fn frozen_sha256(frozen: &Frozen) -> Result<String> {
 
 /// Compare a retained bundle with its binding before replay.
 fn verify_retained(directory: &Path) -> Result<Value> {
+    let binding_path = directory.join("binding.json");
     let binding: Value = serde_json::from_slice(
-        &fs::read(directory.join("binding.json"))
-            .with_context(|| format!("Read the retained binding at {}", directory.display()))?,
+        &fs::read(&binding_path).with_context(|| {
+            format!("Cannot read the retained binding {}", binding_path.display())
+        })?,
     )
     .context("Parse the retained binding")?;
     let files = binding["files"]
@@ -1876,11 +1878,13 @@ pub fn run(options: Options) -> Result<bool> {
         (Some(request), None) => (load(request)?, None),
         (None, Some(directory)) => {
             let binding = verify_retained(directory)?;
-            let report: Value =
-                serde_json::from_slice(&fs::read(directory.join("report.json")).with_context(
-                    || format!("Read the retained report at {}", directory.display()),
-                )?)
-                .context("Parse the retained report")?;
+            let report_path = directory.join("report.json");
+            let report: Value = serde_json::from_slice(
+                &fs::read(&report_path).with_context(|| {
+                    format!("Cannot read the retained report {}", report_path.display())
+                })?,
+            )
+            .context("Parse the retained report")?;
             (
                 load(&directory.join("submission/request.json"))?,
                 Some((directory.clone(), binding, report)),
