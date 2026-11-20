@@ -59,7 +59,7 @@ fn summarize(value: &Value) -> Result<CoverageSummary> {
         .as_array()
         .context("Coverage has no data array")?;
     let mut result = CoverageSummary {
-        scope: "cranelift-codegen and cranelift-frontend compiler source",
+        scope: "Coverage covers the cranelift-codegen and cranelift-frontend compiler source.",
         ..Default::default()
     };
     let mut files = BTreeSet::new();
