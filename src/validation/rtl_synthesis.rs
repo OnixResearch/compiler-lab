@@ -340,7 +340,18 @@ fn synthesize(
                 elapsed_ms: elapsed,
             },
             outcome,
-            format!("Yosys synthesis failed: {}", output.stderr.trim()),
+            match output
+                .stderr
+                .lines()
+                .map(str::trim)
+                .find(|line| !line.is_empty())
+            {
+                Some(line) => format!("Yosys synthesis failed: {line}"),
+                None => format!(
+                    "Yosys synthesis stopped with {}, and it captured no message",
+                    output.status.label()
+                ),
+            },
         ));
     }
     ensure!(

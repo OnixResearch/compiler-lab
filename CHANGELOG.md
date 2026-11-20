@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the status when Yosys writes no message.
 - Keep a synthesis candidate and stage in the record.
 - Report an Icarus build failure as a harness error.
 - Name the flag in the protocol depth refusal.

@@ -1181,6 +1181,7 @@ A missing fuzz trial names the trial file.
 A missing retained file takes the cannot-resolve form.
 A parameter value with a second equals sign stops at the parser.
 A synthesis detail keeps its candidate and stage in the record.
+A silent Yosys stop names its status.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
