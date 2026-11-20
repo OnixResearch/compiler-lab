@@ -1207,6 +1207,7 @@ A missing VIR directory takes the house form.
 A VIR file without functions names its path.
 A Vermilion refusal names its checkout.
 A missing runner tool reads as two sentences.
+A manifest read failure names the read.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read the original-obligation manifest in the house form.
 - Split the runner tool-need sentence.
 - Name the checkout path in a Vermilion refusal.
 - Name the VIR file or directory in a Verus output refusal.

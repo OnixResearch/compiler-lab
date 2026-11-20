@@ -80,7 +80,7 @@ impl Originals {
     pub fn load(manifest: &Path, destination: &Path) -> Result<Self> {
         let bytes = fs::read(manifest).with_context(|| {
             format!(
-                "The original-obligation manifest is absent at {}",
+                "Cannot read the original-obligation manifest at {}",
                 manifest.display()
             )
         })?;
