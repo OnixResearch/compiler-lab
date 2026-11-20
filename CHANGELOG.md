@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Stand a failing benchmark row apart from its cause.
 - Give the workspace context a clause.
 - Give the protocol pass sentence a plural subject.
 - Name the status when Yosys writes no message.

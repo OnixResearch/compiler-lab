@@ -1296,10 +1296,10 @@ fn selection_detail(rows: &[Row]) -> String {
             )
         }
         Some(row) => format!(
-            "The first failing row is {} ({}): {}",
+            "The first failing row is {} ({}). {}",
             row.key,
             row.outcome.label(),
-            row.detail.trim()
+            compiler_lab::validation::sentence(row.detail.trim().to_owned())
         ),
         None => "The benchmark recorded no failing row".to_owned(),
     };
@@ -2874,7 +2874,7 @@ mod tests {
         );
         assert_eq!(
             selection_detail(std::slice::from_ref(&row)),
-            "The first failing row is compiler/zig-Debug/seed-1/size-3/cold (timeout): The benchmark worker did not complete."
+            "The first failing row is compiler/zig-Debug/seed-1/size-3/cold (timeout). The benchmark worker did not complete."
         );
     }
 
