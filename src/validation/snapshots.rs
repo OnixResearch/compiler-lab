@@ -1277,9 +1277,9 @@ fn diff(session: &Session, before: &Path, after: &Path) -> Result<bool> {
 
 fn read_snapshot(path: &Path) -> Result<Snapshot> {
     let bytes =
-        fs::read(path).with_context(|| format!("Read the snapshot at {}", path.display()))?;
+        fs::read(path).with_context(|| format!("Cannot read the snapshot at {}", path.display()))?;
     let snapshot: Snapshot = serde_json::from_slice(&bytes)
-        .with_context(|| format!("Decode the snapshot at {}", path.display()))?;
+        .with_context(|| format!("Cannot parse the snapshot at {}", path.display()))?;
     ensure!(
         snapshot.schema == SCHEMA,
         "The snapshot schema {} is not supported",
