@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a present tool detail as a sentence.
 - Read the storage stop as one sentence everywhere.
 - Read a file identity in the house form.
 - Name the path in the checker link and support reads.

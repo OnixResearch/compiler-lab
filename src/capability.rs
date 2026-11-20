@@ -1471,7 +1471,10 @@ fn lane_includes(lane: lab::Lane, id: &str) -> bool {
 fn host(fact: &DependencyFact, users: usize) -> Dependency {
     let (state, detail) = match fact.program {
         Some(program) => match compiler_lab::validation::find_tool(program) {
-            Ok(path) => ("present", format!("Found at {}", path.display())),
+            Ok(path) => (
+                "present",
+                format!("The host holds the tool at {}", path.display()),
+            ),
             Err(error) => ("absent", absent_detail(program, &format!("{error:#}"))),
         },
         None => (
