@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read the reduction schemas in the house form.
 - Map a corpus tool error to its own outcome.
 - Read an unavailable tool as stopped sentences.
 - Name a benchmark case size outside its bound.

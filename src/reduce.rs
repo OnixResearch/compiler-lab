@@ -1125,19 +1125,19 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     })?;
     let case: Case = serde_json::from_slice(&case_bytes).with_context(|| {
         format!(
-            "Read the case schema at {}",
+            "Cannot read the case schema {}",
             bundle.join("case.json").display()
         )
     })?;
     let config: RunConfig = serde_json::from_slice(&config_bytes).with_context(|| {
         format!(
-            "Read the configuration schema at {}",
+            "Cannot read the configuration schema {}",
             bundle.join("config.json").display()
         )
     })?;
     let saved: CaseReport = serde_json::from_slice(&report_bytes).with_context(|| {
         format!(
-            "Read the report schema at {}",
+            "Cannot read the report schema {}",
             bundle.join("report.json").display()
         )
     })?;
@@ -1203,7 +1203,7 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         let path = bundle.join(compiler_lab::verilog::MODULE_FILE);
         if path.is_file() {
             Some(fs::read_to_string(&path).with_context(|| {
-                format!("Read the retained Verilog candidate {}", path.display())
+                format!("Cannot read the retained Verilog candidate {}", path.display())
             })?)
         } else {
             None
