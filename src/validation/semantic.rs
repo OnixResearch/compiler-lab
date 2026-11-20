@@ -227,9 +227,13 @@ fn witness_difference(retained: &serde_json::Value, fresh: &serde_json::Value) -
 pub fn run(options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
     if let Some(replay) = &options.replay {
-        let search: semantic_trace::Search =
-            serde_json::from_slice(&fs::read(replay.join("semantic.json"))?)
-                .with_context(|| format!("Decode {}", replay.join("semantic.json").display()))?;
+        let search_path = replay.join("semantic.json");
+        let search: semantic_trace::Search = serde_json::from_slice(
+            &fs::read(&search_path).with_context(|| {
+                format!("Cannot read the retained search {}", search_path.display())
+            })?,
+        )
+        .with_context(|| format!("Cannot decode the retained search {}", search_path.display()))?;
         let case_path = replay.join("case.json");
         let (case, digest) = read_case(&case_path)?;
         // A guided corpus bundle retains no request record, so its case and
