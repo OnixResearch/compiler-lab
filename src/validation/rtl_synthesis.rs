@@ -143,9 +143,7 @@ impl Report {
     ) {
         let detail = detail.into();
         if outcome != Outcome::Pass && self.detail.is_none() {
-            self.detail = Some(super::sentence(format!(
-                "candidate {candidate} {stage}: {detail}"
-            )));
+            self.detail = Some(super::sentence(detail.clone()));
         }
         self.observations.push(Observation {
             candidate,
@@ -907,12 +905,11 @@ mod tests {
         };
         report.observe(0, "interface", Outcome::Unsupported, "no module");
         report.observe(1, "synthesis", Outcome::Fail, "also absent");
-        assert_eq!(
-            report.detail.as_deref(),
-            Some("candidate 0 interface: no module.")
-        );
+        assert_eq!(report.detail.as_deref(), Some("no module."));
+        assert_eq!(report.observations[0].candidate, 0);
+        assert_eq!(report.observations[0].stage, "interface");
         let value = serde_json::to_value(&report).unwrap();
-        assert_eq!(value["detail"], "candidate 0 interface: no module.");
+        assert_eq!(value["detail"], "no module.");
     }
 
     /// A synthesis failure names either a candidate defect or an engine error.
@@ -1024,7 +1021,6 @@ mod tests {
         let report = load(&temp.path().join("run"));
         assert_eq!(report["outcome"], "fail");
         let detail = report["detail"].as_str().unwrap();
-        assert!(detail.contains("netlist-simulation"), "{detail}");
         assert!(
             detail.contains("Retained-netlist simulation mismatch at input (1, 1)"),
             "{detail}"

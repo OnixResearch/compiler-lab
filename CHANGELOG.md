@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep a synthesis candidate and stage in the record.
 - Report an Icarus build failure as a harness error.
 - Name the flag in the protocol depth refusal.
 - Keep an equivalence stage in the record, not the detail.
