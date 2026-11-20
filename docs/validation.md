@@ -1162,6 +1162,7 @@ A timed-out Terrane run names the timeout without the absent-evidence label.
 A Kani refusal reads as two sentences.
 A silent debugger stop says it captured no message.
 An absent WasmCert closure reports before a case limit.
+An ELF input read names its path with the standard wording.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
 
 Repeat `--candidate` for independent implementations.
