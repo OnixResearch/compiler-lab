@@ -614,11 +614,20 @@ pub(crate) fn verus_snapshot(
     }
     command.arg(&source_path);
     let output = session.run(label, &mut command)?;
-    ensure!(
-        process_passed(&output),
-        "The Verus front end did not produce VIR: {}",
-        first_stderr(&output)
-    );
+    if !process_passed(&output) {
+        let line = output
+            .stderr
+            .lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty());
+        return Err(anyhow::anyhow!(match line {
+            Some(line) => format!("The Verus front end did not produce VIR: {line}"),
+            None => format!(
+                "The Verus front end did not produce VIR with {}, and it captured no message",
+                output.status.label()
+            ),
+        }));
+    }
     let mut candidates = Vec::new();
     for entry in
         fs::read_dir(&log).with_context(|| format!("Read the Verus VIR at {}", log.display()))?

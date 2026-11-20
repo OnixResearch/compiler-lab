@@ -1202,6 +1202,7 @@ A churn corpus read takes the house form.
 A silent Charon stop names its status.
 A missing LLBC output names its path.
 A missing Verus version names its side.
+A silent Verus front end names its status.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

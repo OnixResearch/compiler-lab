@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the status when the Verus front end writes no message.
 - Name the side in a missing Verus version refusal.
 - Name the LLBC output path in a read refusal.
 - Name the status when Charon writes no message.
