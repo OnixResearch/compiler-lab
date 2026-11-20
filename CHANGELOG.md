@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read an ELF fact cause without a kind label.
 - Keep a build-system adapter in the record, not the detail.
 - Read a missing pilot producer file in the house form.
 - Read a pair request in the cannot-read and cannot-parse forms.

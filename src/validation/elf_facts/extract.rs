@@ -53,7 +53,7 @@ impl FactError {
 
 impl fmt::Display for FactError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{:?}: {}", self.kind, self.detail)
+        write!(formatter, "{}", self.detail)
     }
 }
 

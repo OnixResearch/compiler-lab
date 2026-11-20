@@ -1188,6 +1188,7 @@ A bad protocol contract takes the cannot-parse wording.
 A pair request read or parse takes the same wording.
 A missing pilot producer file takes the same wording.
 A build-system cause keeps its adapter in the record.
+An ELF fact cause reads without a kind label.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
