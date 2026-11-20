@@ -309,7 +309,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
     );
     let manifest = manifest
         .canonicalize()
-        .with_context(|| format!("Find the lab manifest at {}", manifest.display()))?;
+        .with_context(|| format!("The lab manifest is absent at {}", manifest.display()))?;
     ensure!(
         manifest.is_file(),
         "The lab manifest is not a file at {}",

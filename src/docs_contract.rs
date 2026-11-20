@@ -2223,7 +2223,7 @@ mod tests {
         assert_eq!(output.status.code(), Some(2), "The path is invalid");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            stderr.contains("Find the lab manifest at /definitely/absent/Cargo.toml"),
+            stderr.contains("The lab manifest is absent at /definitely/absent/Cargo.toml"),
             "The error names the path: {stderr}"
         );
     }

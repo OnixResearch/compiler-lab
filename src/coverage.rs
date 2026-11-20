@@ -96,7 +96,7 @@ pub fn collect(
     limits: StorageLimits,
 ) -> Result<bool> {
     let manifest = fs::canonicalize(manifest)
-        .with_context(|| format!("Find the lab manifest at {}", manifest.display()))?;
+        .with_context(|| format!("The lab manifest is absent at {}", manifest.display()))?;
     let project = manifest
         .parent()
         .context("The manifest has no parent directory")?;
@@ -318,7 +318,7 @@ impl InstrumentedCompiler {
     ) -> Result<Self> {
         let start = Instant::now();
         let manifest = fs::canonicalize(manifest)
-            .with_context(|| format!("Find the lab manifest at {}", manifest.display()))?;
+            .with_context(|| format!("The lab manifest is absent at {}", manifest.display()))?;
         ensure!(
             manifest.is_file(),
             "The lab manifest is not a file at {}",
