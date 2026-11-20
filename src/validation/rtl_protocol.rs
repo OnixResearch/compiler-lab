@@ -861,13 +861,13 @@ pub fn run(options: Options) -> Result<bool> {
         );
         let raw = fs::read(contract_path).with_context(|| {
             format!(
-                "Read the formal transition contract at {}",
+                "Cannot read the formal transition contract at {}",
                 contract_path.display()
             )
         })?;
         let contract: Contract = serde_json::from_slice(&raw).with_context(|| {
             format!(
-                "Decode the formal transition contract at {}",
+                "Cannot parse the formal transition contract at {}",
                 contract_path.display()
             )
         })?;
