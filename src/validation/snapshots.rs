@@ -567,7 +567,7 @@ fn capture_verus(
     vstd: bool,
 ) -> Result<Snapshot> {
     let raw_version = super::tools::version(session, "verus", binary)?;
-    let version = parse_verus_version(&raw_version)?;
+    let version = parse_verus_version("probed", &raw_version)?;
     ensure!(
         version.starts_with("0."),
         "The Verus version {} is not supported",
@@ -660,7 +660,7 @@ pub(crate) fn verus_snapshot(
     })
 }
 
-pub(crate) fn parse_verus_version(raw: &str) -> Result<String> {
+pub(crate) fn parse_verus_version(side: &str, raw: &str) -> Result<String> {
     let version = raw
         .split(" | ")
         .find_map(|line| line.strip_prefix("Version: "))
@@ -668,10 +668,10 @@ pub(crate) fn parse_verus_version(raw: &str) -> Result<String> {
             raw.lines()
                 .find_map(|line| line.trim().strip_prefix("Version: "))
         })
-        .context("The Verus version is absent")?
+        .with_context(|| format!("The {side} Verus version is absent"))?
         .trim()
         .to_owned();
-    ensure!(!version.is_empty(), "The Verus version is empty");
+    ensure!(!version.is_empty(), "The {side} Verus version is empty");
     Ok(version)
 }
 
@@ -1148,16 +1148,14 @@ fn churn_verus(
             return Ok(false);
         }
     };
-    let before_version = parse_verus_version(&super::tools::version(
-        session,
-        "verus-before",
-        &before_binary,
-    )?)?;
-    let after_version = parse_verus_version(&super::tools::version(
-        session,
-        "verus-after",
-        &after_binary,
-    )?)?;
+    let before_version = parse_verus_version(
+        "before",
+        &super::tools::version(session, "verus-before", &before_binary)?,
+    )?;
+    let after_version = parse_verus_version(
+        "after",
+        &super::tools::version(session, "verus-after", &after_binary)?,
+    )?;
     ensure!(
         before_version.starts_with("0."),
         "The before Verus version {before_version} is not supported"
@@ -1621,9 +1619,9 @@ mod tests {
     fn verus_version_lines_are_parsed() {
         let raw = "Verus | Version: 0.2026.07.12.0b42f4c | Profile: release";
         assert_eq!(
-            parse_verus_version(raw).expect("version"),
+            parse_verus_version("probed", raw).expect("version"),
             "0.2026.07.12.0b42f4c"
         );
-        assert!(parse_verus_version("Verus").is_err());
+        assert!(parse_verus_version("probed", "Verus").is_err());
     }
 }

@@ -234,7 +234,7 @@ fn verus_corpus(
         }
     };
     let raw_version = tools::version(session, "verus", &verus)?;
-    let version = super::snapshots::parse_verus_version(&raw_version)?;
+    let version = super::snapshots::parse_verus_version("probed", &raw_version)?;
     let mut sources = Vec::new();
     collect_sources(corpus, &mut sources)?;
     sources.sort();
