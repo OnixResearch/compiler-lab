@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Report an invalid ELF input as a harness error.
 - Read an ELF fact cause without a kind label.
 - Keep a build-system adapter in the record, not the detail.
 - Read a missing pilot producer file in the house form.

@@ -491,7 +491,7 @@ fn process_outcome(process: &ProcessOutput) -> Outcome {
 
 fn failure_outcome(kind: &FailureKind) -> Outcome {
     match kind {
-        FailureKind::Invalid => Outcome::Fail,
+        FailureKind::Invalid => Outcome::HarnessError,
         FailureKind::Unsupported => Outcome::Unsupported,
         FailureKind::Exhausted => Outcome::Unverified,
     }
