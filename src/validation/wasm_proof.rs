@@ -268,14 +268,14 @@ fn check(options: &Options, session: &mut Session, report: &mut Report) -> Resul
     session.write("capture.json", &capture)?;
     session.write("case.json", &capture.case)?;
     write_bytes(session, "module.wasm", &capture.module)?;
-    if let Some(detail) = unsupported_case_detail(&capture.case) {
-        report.detail = detail.to_owned();
-        return Ok(Outcome::Unsupported);
-    }
     let Some(root) = &options.proofs_root else {
         report.detail = "The pinned WasmCert closure is absent. Use --proofs-root.".to_owned();
         return Ok(Outcome::Unavailable);
     };
+    if let Some(detail) = unsupported_case_detail(&capture.case) {
+        report.detail = detail.to_owned();
+        return Ok(Outcome::Unsupported);
+    }
     let python = tools::locate(None, "python3")?;
     let Some(root) = prepare(session, root, report)? else {
         return Ok(report.outcome);
