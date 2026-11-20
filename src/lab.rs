@@ -772,7 +772,7 @@ pub fn reserve_directory(path: &Path) -> Result<()> {
     fs::create_dir(path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::AlreadyExists {
             anyhow::Error::new(error).context(format!(
-                "The output directory already exists at {}. Supply a new output path",
+                "The output path already exists at {}. Supply another path",
                 path.display()
             ))
         } else {
