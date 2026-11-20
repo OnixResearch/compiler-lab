@@ -265,7 +265,7 @@ fn shallow_detail(depth: u64, declared: u64) -> String {
 /// The bound sentence agrees with its count.
 fn holds_detail(depth: u64) -> String {
     format!(
-        "Every safety property and required cover hold through the checked bound of {}.",
+        "All safety properties and required covers hold through the checked bound of {}.",
         cycle_count(depth)
     )
 }
@@ -1518,11 +1518,11 @@ mod tests {
         );
         assert_eq!(
             holds_detail(1),
-            "Every safety property and required cover hold through the checked bound of 1 cycle."
+            "All safety properties and required covers hold through the checked bound of 1 cycle."
         );
         assert_eq!(
             holds_detail(8),
-            "Every safety property and required cover hold through the checked bound of 8 cycles."
+            "All safety properties and required covers hold through the checked bound of 8 cycles."
         );
     }
 

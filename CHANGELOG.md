@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Give the protocol pass sentence a plural subject.
 - Name the status when Yosys writes no message.
 - Keep a synthesis candidate and stage in the record.
 - Report an Icarus build failure as a harness error.
