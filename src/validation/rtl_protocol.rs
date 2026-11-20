@@ -882,7 +882,7 @@ pub fn run(options: Options) -> Result<bool> {
             });
             return session.finish(&report, false);
         }
-        ensure!(options.depth > 0, "The bounded depth is zero");
+        ensure!(options.depth > 0, "The --depth bound is zero");
         ensure!(
             options.depth <= contract.evidence.bound,
             "The requested depth {} exceeds the contract bound {}",

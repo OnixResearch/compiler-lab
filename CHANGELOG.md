@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the flag in the protocol depth refusal.
 - Keep an equivalence stage in the record, not the detail.
 - Refuse a parameter value with a second equals sign.
 - Read a missing retained file in the cannot-resolve form.
