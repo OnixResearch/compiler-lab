@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the side and value in a churn version refusal.
 - Read a snapshot diff file in the house form.
 - Read a snapshot source in the house form.
 - Drop the compiler tag from the MIR capture cause.
