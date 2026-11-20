@@ -162,12 +162,15 @@ pub fn run(options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
     let mut reports = Vec::new();
     let result = execute(&options, captured, &mut session, &mut reports);
-    let error = result.as_ref().err().map(|error| format!("{error:#}"));
+    let result_error = result.as_ref().err();
+    let error = result_error.map(|error| format!("{error:#}"));
     let passed = result.is_ok()
         && !reports.is_empty()
         && reports.iter().all(|report| report.outcome == Outcome::Pass);
     let outcome = if passed {
         Outcome::Pass
+    } else if let Some(error) = result_error {
+        Outcome::from_error(error)
     } else {
         reports
             .iter()
