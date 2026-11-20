@@ -103,7 +103,7 @@ impl std::fmt::Display for CompilerSetupTimeout {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             formatter,
-            "compiler setup timeout during {}. Evidence: {}",
+            "Compiler setup timed out during {}. The evidence sits under {}.",
             self.stage,
             self.evidence.display()
         )
@@ -122,7 +122,7 @@ impl std::fmt::Display for CompilerStorageStop {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             formatter,
-            "Storage limit: {}. Evidence: {}",
+            "The storage limit stopped the command: {}. The evidence sits under {}.",
             storage_cause(&self.detail),
             self.evidence.display()
         )
@@ -220,7 +220,7 @@ impl RustRunner {
             return Err(UnavailableTool {
                 tool: format!("rustc +{toolchain}"),
                 detail: format!(
-                    "{}\n{}\nEvidence: {}",
+                    "{}\n{}\nThe evidence sits under {}.",
                     output.stdout,
                     output.stderr,
                     root.display()
