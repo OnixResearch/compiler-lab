@@ -1245,12 +1245,14 @@ pub fn run(options: Options) -> Result<bool> {
                 "{}: p50 {:.0} ns/{}, p99 {:.0} ns/{}",
                 row.key, total.p50_ns, row.unit, total.p99_ns, row.unit
             ));
+        } else if row.detail.trim().is_empty() {
+            crate::output::line(format_args!("{} ({})", row.key, row.outcome.label()));
         } else {
             crate::output::line(format_args!(
-                "{}: {}: {}",
+                "{} ({}). {}",
                 row.key,
                 row.outcome.label(),
-                row.detail
+                row.detail.trim()
             ));
         }
     }

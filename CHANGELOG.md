@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a benchmark failure line as a sentence.
 - Stand a failing benchmark row apart from its cause.
 - Give the workspace context a clause.
 - Give the protocol pass sentence a plural subject.
