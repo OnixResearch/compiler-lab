@@ -122,7 +122,11 @@ fn encoded_size(value: &impl Serialize, limit: u64) -> FactResult<u64> {
 pub(super) fn encoded_size_pretty(value: &impl Serialize, limit: u64) -> FactResult<u64> {
     let mut counter = ByteCounter { bytes: 0, limit };
     serde_json::to_writer_pretty(&mut counter, value)
-        .map_err(|_| FactError::exhausted("encoded ELF receipt byte limit exceeded"))?;
+        .map_err(|_| {
+        FactError::exhausted(format!(
+            "The encoded ELF receipt exceeds the {limit}-byte allowance"
+        ))
+    })?;
     Ok(counter.bytes)
 }
 
