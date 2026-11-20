@@ -208,9 +208,9 @@ pub fn run(options: Options) -> Result<bool> {
             .unwrap_or_else(|| Path::new("."))
             .to_path_buf();
         let raw = fs::read(&supplied)
-            .with_context(|| format!("Read the pair request at {}", supplied.display()))?;
+            .with_context(|| format!("Cannot read the pair request at {}", supplied.display()))?;
         let parsed: Request = serde_json::from_slice(&raw)
-            .with_context(|| format!("Parse the pair request at {}", supplied.display()))?;
+            .with_context(|| format!("Cannot parse the pair request at {}", supplied.display()))?;
         (
             raw,
             supplied,
@@ -220,7 +220,7 @@ pub fn run(options: Options) -> Result<bool> {
         )
     };
     let request: Request = serde_json::from_slice(&raw)
-        .with_context(|| format!("Parse the pair request at {}", request_path.display()))?;
+        .with_context(|| format!("Cannot parse the pair request at {}", request_path.display()))?;
     ensure!(
         request.schema == SCHEMA,
         "The pair request at {} names schema {}, and this lane needs {SCHEMA}",
