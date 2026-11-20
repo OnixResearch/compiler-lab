@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the pilot replay files in read refusals.
 - Read a missing replay qualification report in the house form.
 - Name the provenance tool in its locate refusal.
 - Name the certificate replay file in a read refusal.

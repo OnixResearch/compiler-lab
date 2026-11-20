@@ -2250,14 +2250,19 @@ fn plans(
 }
 
 fn verify_retained(run: &Path) -> Result<(PathBuf, PathBuf, Value)> {
+    let manifest_path = run.join("retained/manifest.json");
     let manifest: Value = serde_json::from_slice(
-        &fs::read(run.join("retained/manifest.json"))
-            .with_context(|| format!("Read the retained manifest of {}", run.display()))?,
+        &fs::read(&manifest_path).with_context(|| {
+            format!("Cannot read the retained manifest {}", manifest_path.display())
+        })?,
     )
     .context("Parse the retained manifest")?;
     let contract = run.join("retained/contract.json");
+    let contract_bytes = fs::read(&contract).with_context(|| {
+        format!("Cannot read the retained contract {}", contract.display())
+    })?;
     ensure!(
-        manifest["contract"]["sha256"].as_str() == Some(sha256(&fs::read(&contract)?).as_str()),
+        manifest["contract"]["sha256"].as_str() == Some(sha256(&contract_bytes).as_str()),
         "The retained contract differs from its manifest digest"
     );
     for file in manifest["producer"]["files"]
@@ -2276,9 +2281,11 @@ fn verify_retained(run: &Path) -> Result<(PathBuf, PathBuf, Value)> {
             "The retained producer file {relative} differs from its manifest digest"
         );
     }
+    let report_path = run.join("report.json");
     let previous: Value = serde_json::from_slice(
-        &fs::read(run.join("report.json"))
-            .with_context(|| format!("Read the retained report of {}", run.display()))?,
+        &fs::read(&report_path).with_context(|| {
+            format!("Cannot read the retained report {}", report_path.display())
+        })?,
     )
     .context("Parse the retained report")?;
     Ok((contract, run.join("retained/bundle/bundle.json"), previous))
