@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a missing pilot producer file in the house form.
 - Read a pair request in the cannot-read and cannot-parse forms.
 - Read a protocol contract in the cannot-parse form.
 - Read a benchmark failure line as a sentence.

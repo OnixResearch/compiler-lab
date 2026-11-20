@@ -2275,7 +2275,7 @@ fn verify_retained(run: &Path) -> Result<(PathBuf, PathBuf, Value)> {
             .context("A retained file has no path")?;
         safe_relative(Path::new(relative))?;
         let bytes = fs::read(run.join("retained/bundle").join(relative))
-            .with_context(|| format!("Read the retained producer file {relative}"))?;
+            .with_context(|| format!("Cannot read the retained producer file {relative}"))?;
         ensure!(
             file["sha256"].as_str() == Some(sha256(&bytes).as_str()),
             "The retained producer file {relative} differs from its manifest digest"
