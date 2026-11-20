@@ -511,11 +511,11 @@ impl RustRunner {
         let source_root = manifest.parent().context("Cargo manifest has no parent")?;
         if let Err(error) = self.check_backend_tools(backend) {
             fs::write(archive.join("error.txt"), format!("{error:#}"))?;
-            return Err(error).with_context(|| format!("workspace: {}", workspace.display()));
+            return Err(error).with_context(|| format!("The Rust workspace at {} stopped", workspace.display()));
         }
         if let Err(error) = self.prepare_codegen(backend, archive) {
             fs::write(archive.join("error.txt"), format!("{error:#}"))?;
-            return Err(error).with_context(|| format!("workspace: {}", workspace.display()));
+            return Err(error).with_context(|| format!("The Rust workspace at {} stopped", workspace.display()));
         }
         let selection = match backend {
             RustBackend::CgClif => self.clif_selection.as_ref(),

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Give the workspace context a clause.
 - Give the protocol pass sentence a plural subject.
 - Name the status when Yosys writes no message.
 - Keep a synthesis candidate and stage in the record.
