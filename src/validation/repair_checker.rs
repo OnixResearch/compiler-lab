@@ -218,16 +218,21 @@ impl Checker {
         if upstream.join(".lake/config").exists() {
             copy_tree(&upstream.join(".lake/config"), &root.join(".lake/config"))?;
         }
-        link_directory(
-            &upstream.join(".lake/packages").canonicalize()?,
-            &root.join(".lake/packages"),
-        )?;
-        prepare_verus_checkout(
-            &upstream.join(".verus-checkout").canonicalize()?,
-            &root.join(".verus-checkout"),
-        )?;
+        let packages = upstream.join(".lake/packages");
+        let packages = packages.canonicalize().with_context(|| {
+            format!("Cannot resolve the Lake packages at {}", packages.display())
+        })?;
+        link_directory(&packages, &root.join(".lake/packages"))?;
+        let checkout = upstream.join(".verus-checkout");
+        let checkout = checkout.canonicalize().with_context(|| {
+            format!("Cannot resolve the Verus checkout at {}", checkout.display())
+        })?;
+        prepare_verus_checkout(&checkout, &root.join(".verus-checkout"))?;
         fs::create_dir_all(root.join(".vermilion"))?;
-        for entry in fs::read_dir(upstream.join(".vermilion"))? {
+        let support_root = upstream.join(".vermilion");
+        for entry in fs::read_dir(&support_root).with_context(|| {
+            format!("Cannot read the Vermilion support directory at {}", support_root.display())
+        })? {
             let entry = entry?;
             let name = entry.file_name();
             let text = name.to_string_lossy();

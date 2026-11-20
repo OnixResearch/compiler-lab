@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the path in the checker link and support reads.
 - Read a checker artifact in the house form.
 - Name the held value in an obligation schema refusal.
 - Read the original-obligation manifest in the house form.

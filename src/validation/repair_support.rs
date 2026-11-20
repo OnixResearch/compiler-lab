@@ -63,8 +63,12 @@ pub(super) fn prepare(checker_root: &Path) -> Result<SupportEvidence> {
         )
     })?;
     let obligations_path = writable_path(&root, OBLIGATIONS_PATH)?;
-    let obligations = fs::read_to_string(&obligations_path)
-        .context("Read the Vermilion obligations import root")?;
+    let obligations = fs::read_to_string(&obligations_path).with_context(|| {
+        format!(
+            "Cannot read the Vermilion obligations import root {}",
+            obligations_path.display()
+        )
+    })?;
     let upstream_obligations = obligations.strip_prefix(IMPORT).unwrap_or(&obligations);
     ensure!(
         upstream_obligations.starts_with("import Vermilion.Metadata\n"),
