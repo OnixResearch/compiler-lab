@@ -1000,7 +1000,7 @@ fn executable(path: &Path) -> bool {
 
 pub fn hash_file(path: &Path) -> Result<String> {
     let mut file =
-        File::open(path).with_context(|| format!("Read identity at {}", path.display()))?;
+        File::open(path).with_context(|| format!("Cannot read the identity at {}", path.display()))?;
     let mut hash = blake3::Hasher::new();
     let mut buffer = [0_u8; 64 * 1024];
     loop {
