@@ -134,7 +134,7 @@ fn adapter_cause(adapters: &[AdapterReport]) -> Option<String> {
     adapters
         .iter()
         .find(|report| report.outcome != Outcome::Pass)
-        .map(|report| super::sentence(format!("{:?}: {}", report.adapter, report.detail)))
+        .map(|report| super::sentence(report.detail.clone()))
 }
 
 fn campaign(
@@ -879,7 +879,7 @@ mod tests {
         ];
         assert_eq!(
             adapter_cause(&adapters).as_deref(),
-            Some("Mantle: needs x86_64 Linux.")
+            Some("needs x86_64 Linux.")
         );
         assert_eq!(adapter_cause(&[]), None);
     }
