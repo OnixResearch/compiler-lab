@@ -260,11 +260,13 @@ fn validate_vermilion(root: &Path) -> Result<()> {
     ensure!(
         root.join(".verus-checkout/source/target-verus/release/rust_verify")
             .is_file(),
-        "The Vermilion checkout has no pinned Verus binary"
+        "The Vermilion checkout at {} has no pinned Verus binary",
+        root.display()
     );
     ensure!(
         root.join("scripts/run_example.sh").is_file(),
-        "The Vermilion checkout has no Lean runner"
+        "The Vermilion checkout at {} has no Lean runner",
+        root.display()
     );
     Ok(())
 }

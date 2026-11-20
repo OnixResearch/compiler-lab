@@ -344,10 +344,16 @@ impl VerifierOptions {
             .join(".verus-checkout/source/target-verus/release/rust_verify")
             .is_file()
         {
-            return Err("The Vermilion checkout has no pinned Verus binary".to_owned());
+            return Err(format!(
+                "The Vermilion checkout at {} has no pinned Verus binary",
+                self.vermilion_root.display()
+            ));
         }
         if !self.vermilion_root.join("scripts/run_example.sh").is_file() {
-            return Err("The Vermilion checkout has no Lean runner".to_owned());
+            return Err(format!(
+                "The Vermilion checkout at {} has no Lean runner",
+                self.vermilion_root.display()
+            ));
         }
         if let Err(error) = tools::locate(None, "lake") {
             return Err(format!("The Lean runner needs lake: {error:#}"));
