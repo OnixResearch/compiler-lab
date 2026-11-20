@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the LLBC output path in a read refusal.
 - Name the status when Charon writes no message.
 - Read a churn corpus in the house form.
 - Name the side and value in a churn version refusal.

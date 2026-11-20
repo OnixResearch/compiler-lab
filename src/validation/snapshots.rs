@@ -520,8 +520,18 @@ pub(crate) fn write_charon_llbc(
             ),
         }));
     }
-    let json = fs::read(&output_path).context("Read the Charon LLBC output")?;
-    let root: Value = serde_json::from_slice(&json).context("Decode the Charon LLBC output")?;
+    let json = fs::read(&output_path).with_context(|| {
+        format!(
+            "Cannot read the Charon LLBC output {}",
+            output_path.display()
+        )
+    })?;
+    let root: Value = serde_json::from_slice(&json).with_context(|| {
+        format!(
+            "Cannot decode the Charon LLBC output {}",
+            output_path.display()
+        )
+    })?;
     let encoded_version = root
         .get("charon_version")
         .and_then(Value::as_str)
