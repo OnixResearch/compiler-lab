@@ -392,7 +392,7 @@ fn builtin_detail(results: &[SemanticResult], passed: bool) -> String {
             }
         }
         return format!(
-            "Every one of the {} builtin fixture runs met its exact expected output, from {}.",
+            "Every one of the {} builtin fixture runs from {} met its exact expected output.",
             results.len(),
             super::tools::name_list(&fixtures)
         );
