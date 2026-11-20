@@ -714,7 +714,7 @@ fn lanes_detail(lanes: &[Lane]) -> Option<String> {
         .all(|lane| lane.detail.trim() == first.detail.trim());
     if blocked.len() == 1 {
         return Some(format!(
-            "The {} lane stops: {}",
+            "The {} lane stops. {}",
             first.lane,
             crate::validation::sentence(first.detail.trim().to_owned())
         ));
@@ -725,13 +725,13 @@ fn lanes_detail(lanes: &[Lane]) -> Option<String> {
             .map(|lane| lane.lane.as_str())
             .collect::<Vec<_>>();
         return Some(format!(
-            "The {} lanes stop with one cause: {}",
+            "The {} lanes stop with one cause. {}",
             crate::validation::tools::name_list(&names),
             crate::validation::sentence(first.detail.trim().to_owned())
         ));
     }
     Some(format!(
-        "The first blocked lane is {}: {}",
+        "The first blocked lane is {}. {}",
         first.lane,
         crate::validation::sentence(first.detail.trim().to_owned())
     ))
@@ -752,7 +752,7 @@ mod tests {
         c.detail = "The alive-tv binary is not on PATH".to_owned();
         assert_eq!(
             lanes_detail(&[rustc, c]).unwrap(),
-            "The rustc and c lanes stop with one cause: The alive-tv binary is not on PATH."
+            "The rustc and c lanes stop with one cause. The alive-tv binary is not on PATH."
         );
         let mut other = Lane::new(7, "c", false);
         other.verdict = Verdict::Timeout;
@@ -762,7 +762,7 @@ mod tests {
         rustc.detail = "The alive-tv binary is not on PATH".to_owned();
         assert_eq!(
             lanes_detail(&[rustc, other]).unwrap(),
-            "The first blocked lane is rustc: The alive-tv binary is not on PATH."
+            "The first blocked lane is rustc. The alive-tv binary is not on PATH."
         );
         assert_eq!(lanes_detail(&[]).is_none(), true);
     }

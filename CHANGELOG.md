@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Split a blocked translation lane detail into sentences.
 - Read a guided storage stop as the session sentence.
 - Read setup and storage evidence as sentences.
 - Name a stopped isolation probe and its outcome.
