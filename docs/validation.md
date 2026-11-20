@@ -1209,6 +1209,7 @@ A Vermilion refusal names its checkout.
 A missing runner tool reads as two sentences.
 A manifest read failure names the read.
 A wrong obligation schema names its value.
+A missing checker artifact takes the house form.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

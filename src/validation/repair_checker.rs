@@ -595,7 +595,7 @@ fn prepare_verus_checkout(source: &Path, destination: &Path) -> Result<()> {
 
 fn copy_tree(source: &Path, destination: &Path) -> Result<()> {
     let metadata = fs::metadata(source)
-        .with_context(|| format!("Read checker artifact {}", source.display()))?;
+        .with_context(|| format!("Cannot read the checker artifact {}", source.display()))?;
     if metadata.is_dir() {
         fs::create_dir_all(destination)?;
         for entry in fs::read_dir(source)? {
