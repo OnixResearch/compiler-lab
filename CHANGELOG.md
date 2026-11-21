@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Drop the OS tail from a reduction report refusal.
 - Drop the OS tail from a bundle config refusal.
 - Drop the OS tail from an absent repair manifest.
 - Drop the OS tail from an absent proof setup.

@@ -1149,11 +1149,16 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         "The reduction bundle report.json is not a file at {}",
         bundle.join("report.json").display()
     );
-    let report_bytes = fs::read(bundle.join("report.json")).with_context(|| {
-        format!(
-            "The reduction bundle needs report.json at {}",
-            bundle.join("report.json").display()
-        )
+    let report_path = bundle.join("report.json");
+    let report_bytes = fs::read(&report_path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!("The reduction bundle needs report.json at {}", report_path.display())
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The reduction bundle cannot read report.json at {}",
+                report_path.display()
+            ))
+        }
     })?;
     let case: Case = serde_json::from_slice(&case_bytes).with_context(|| {
         format!(
