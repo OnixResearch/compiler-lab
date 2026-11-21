@@ -1593,6 +1593,24 @@ mod tests {
         assert_eq!(report.changed[0].function, "stable");
     }
 
+    /// A diff detail names only the counts that changed.
+    #[test]
+    fn a_diff_detail_names_only_the_changed_counts() {
+        assert_eq!(
+            diff_detail(true, 0, 0, 0),
+            "The two snapshots agree on every function."
+        );
+        assert_eq!(diff_detail(false, 0, 0, 1), "The snapshots differ: 1 changed.");
+        assert_eq!(
+            diff_detail(false, 1, 0, 1),
+            "The snapshots differ: 1 added and 1 changed."
+        );
+        assert_eq!(
+            diff_detail(false, 1, 1, 1),
+            "The snapshots differ: 1 added, 1 removed and 1 changed."
+        );
+    }
+
     #[test]
     fn unknown_snapshot_fields_are_rejected() {
         let encoded = serde_json::json!({
