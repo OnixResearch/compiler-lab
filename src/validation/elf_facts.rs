@@ -288,8 +288,20 @@ fn validate_request(request: &Request) -> Result<()> {
 }
 
 fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
-    let metadata = fs::symlink_metadata(path)
-        .with_context(|| format!("Cannot read the input metadata {}", path.display()))?;
+    let metadata = fs::symlink_metadata(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            crate::process::AbsentInput {
+                subject: "The input metadata".to_owned(),
+                path: path.display().to_string(),
+            }
+            .into()
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The input metadata is unreadable at {}",
+                path.display()
+            ))
+        }
+    })?;
     if !metadata.is_file() || metadata.file_type().is_symlink() {
         return Err(FactError::invalid(format!(
             "The input at {} is not a regular file.",

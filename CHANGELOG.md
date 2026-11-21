@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name an absent ELF input without an OS tail.
 - Name an absent retained binding.
 - Name an absent pair module by its role.
 - Drop the OS tail from an absent retained request.
