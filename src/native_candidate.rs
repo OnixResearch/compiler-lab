@@ -781,9 +781,15 @@ fn evaluate(
             stop(
                 "unavailable",
                 if root.exists() {
-                    "The fresh proof closure path is not a directory"
+                    format!(
+                        "The fresh proof closure path is not a directory at {}",
+                        root.display()
+                    )
                 } else {
-                    "The fresh proof closure directory is absent"
+                    format!(
+                        "The fresh proof closure directory is absent at {}",
+                        root.display()
+                    )
                 }
             )
         );

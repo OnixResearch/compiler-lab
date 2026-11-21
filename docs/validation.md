@@ -1254,6 +1254,7 @@ An absent repair manifest names its path without an OS tail.
 A bundle without its config names the file without an OS tail.
 A reduction bundle without its report does the same.
 A reduction bundle without its case does the same.
+An absent native proof closure names its path.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
