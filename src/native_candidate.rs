@@ -384,6 +384,10 @@ pub fn run(options: Options) -> Result<bool> {
             );
         }
     }
+    ensure!(
+        !options.feedback || options.comparison.is_some(),
+        "The feedback flag needs a comparison export, so name it with --comparison"
+    );
     if options.comparison.is_some()
         || options
             .replay
