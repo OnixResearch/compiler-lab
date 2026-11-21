@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read the build-system setup refusal as two sentences.
 - Drop the OS tail from an absent source-fuzz bundle.
 - Name a source corpus manifest refusal by its path.
 - Name a RISC-V capture refusal in every form.

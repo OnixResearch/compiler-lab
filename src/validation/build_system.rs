@@ -152,15 +152,24 @@ fn campaign(
             == options.adapter.len(),
         "Adapter selections must be unique"
     );
-    let bytes = fs::read(&options.setup).with_context(|| {
-        format!(
-            "The build-system setup is absent at {} (run python3 nix/setup-build-system.py first)",
-            options.setup.display()
-        )
+    let bytes = fs::read(&options.setup).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            crate::process::AbsentPrerequisite {
+                subject: "The build-system setup".to_owned(),
+                path: options.setup.display().to_string(),
+                advice: "Run python3 nix/setup-build-system.py to create it".to_owned(),
+            }
+            .into()
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The build-system setup is unreadable at {}",
+                options.setup.display()
+            ))
+        }
     })?;
     let setup: Setup = serde_json::from_slice(&bytes).with_context(|| {
         format!(
-            "Decode the build-system setup at {}",
+            "The build-system setup does not decode at {}",
             options.setup.display()
         )
     })?;

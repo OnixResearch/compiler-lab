@@ -892,6 +892,9 @@ fn error_observation(backend: &str, error: anyhow::Error) -> Observation {
         || error
             .downcast_ref::<compiler_lab::process::AbsentInput>()
             .is_some()
+        || error
+            .downcast_ref::<compiler_lab::process::AbsentPrerequisite>()
+            .is_some()
         || error.chain().any(|source| {
             source
                 .downcast_ref::<std::io::Error>()
@@ -2506,7 +2509,10 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
     );
     let case_bytes = fs::read(&case_path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
-            anyhow::anyhow!("The replay bundle needs case.json at {}", case_path.display())
+            anyhow::anyhow!(
+                "The replay bundle needs case.json at {}",
+                case_path.display()
+            )
         } else {
             anyhow::Error::new(error).context(format!(
                 "The replay bundle cannot read case.json at {}",
@@ -2514,12 +2520,8 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
             ))
         }
     })?;
-    let case: Case = serde_json::from_slice(&case_bytes).with_context(|| {
-        format!(
-            "The case schema does not decode at {}",
-            case_path.display()
-        )
-    })?;
+    let case: Case = serde_json::from_slice(&case_bytes)
+        .with_context(|| format!("The case schema does not decode at {}", case_path.display()))?;
     let config_path = bundle.join("config.json");
     ensure!(
         !config_path.exists() || config_path.is_file(),
@@ -2528,7 +2530,10 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
     );
     let config_bytes = fs::read(&config_path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
-            anyhow::anyhow!("The replay bundle needs config.json at {}", config_path.display())
+            anyhow::anyhow!(
+                "The replay bundle needs config.json at {}",
+                config_path.display()
+            )
         } else {
             anyhow::Error::new(error).context(format!(
                 "The replay bundle cannot read config.json at {}",

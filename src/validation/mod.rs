@@ -616,6 +616,9 @@ impl Outcome {
                 .downcast_ref::<crate::process::AbsentInput>()
                 .is_some()
             || error
+                .downcast_ref::<crate::process::AbsentPrerequisite>()
+                .is_some()
+            || error
                 .downcast_ref::<std::io::Error>()
                 .is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound)
         {

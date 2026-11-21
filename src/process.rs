@@ -61,6 +61,26 @@ impl std::fmt::Display for AbsentInput {
 
 impl std::error::Error for AbsentInput {}
 
+/// A missing prerequisite, with the advice that repairs it.
+#[derive(Debug)]
+pub struct AbsentPrerequisite {
+    pub subject: String,
+    pub path: String,
+    pub advice: String,
+}
+
+impl std::fmt::Display for AbsentPrerequisite {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "{} is absent at {}. {}",
+            self.subject, self.path, self.advice
+        )
+    }
+}
+
+impl std::error::Error for AbsentPrerequisite {}
+
 /// Each pipe retains at most this many bytes, plus a truncation notice.
 pub const OUTPUT_LIMIT: usize = 1024 * 1024;
 const TRUNCATION_NOTICE: &str = "\n[compiler-lab: output limit reached]\n";
