@@ -252,14 +252,37 @@ fn resolve_manifest_argument(
     let Some(requested) = manifest else {
         return Ok(None);
     };
-    let path = fs::canonicalize(requested)
-        .with_context(|| format!("Cannot resolve the corpus manifest {}", requested.display()))?;
-    let bytes = fs::read(&path)
-        .with_context(|| format!("Cannot read the corpus manifest {}", requested.display()))?;
-    let manifest: Manifest = serde_json::from_slice(&bytes)
-        .with_context(|| format!("Cannot parse the corpus manifest {}", requested.display()))?;
-    validate_manifest(&manifest)
-        .with_context(|| format!("Validate the corpus manifest at {}", requested.display()))?;
+    let path = fs::canonicalize(requested).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!(
+                "The corpus manifest is absent at {}",
+                requested.display()
+            )
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The corpus manifest is unreadable at {}",
+                requested.display()
+            ))
+        }
+    })?;
+    let bytes = fs::read(&path).with_context(|| {
+        format!(
+            "The corpus manifest is unreadable at {}",
+            requested.display()
+        )
+    })?;
+    let manifest: Manifest = serde_json::from_slice(&bytes).with_context(|| {
+        format!(
+            "The corpus manifest does not decode at {}",
+            requested.display()
+        )
+    })?;
+    validate_manifest(&manifest).with_context(|| {
+        format!(
+            "The corpus manifest at {} fails validation",
+            requested.display()
+        )
+    })?;
     let base = path
         .parent()
         .context("The manifest has no parent")?
