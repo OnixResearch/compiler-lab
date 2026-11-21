@@ -1225,6 +1225,7 @@ A readelf pin refusal names the observed version.
 An unusable readelf observation reads as a clause.
 A stopped ELF input names its locator.
 A tool absence detail reads as a clause.
+An unsupported reduction names the observations that stay unsupported.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

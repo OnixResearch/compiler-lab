@@ -532,16 +532,43 @@ struct ReductionReport {
     outcome: &'static str,
 }
 
+/// Name the observations that stay unsupported, so a refusal is never bare.
+fn unsupported_status(saved: &CaseReport) -> String {
+    let mut labels: Vec<String> = Vec::new();
+    for observation in &saved.observations {
+        let label = format!("{} on {}", observation.outcome.label(), observation.backend);
+        if !labels.contains(&label) {
+            labels.push(label);
+        }
+    }
+    let cause = "The original report has no supported compiler defect.";
+    match labels.len() {
+        0 => format!("{cause} It holds no observations."),
+        1 => format!("{cause} The observation is {}.", labels[0]),
+        _ => format!("{cause} The observations are {}.", join_and(&labels)),
+    }
+}
+
+/// Join names with a final "and", keeping an Oxford comma for three or more.
+fn join_and(names: &[String]) -> String {
+    match names {
+        [only] => only.clone(),
+        [first, second] => format!("{first} and {second}"),
+        _ => {
+            let (last, rest) = names.split_last().expect("a list holds a name");
+            format!("{} and {last}", rest.join(", "))
+        }
+    }
+}
+
 impl ReductionReport {
-    fn new(max_evaluations: u32, failure: Option<FailureIdentity>) -> Self {
+    fn new(max_evaluations: u32, failure: Option<FailureIdentity>, saved: &CaseReport) -> Self {
         Self {
             schema: 1,
             max_evaluations,
             evaluations: 0,
             success: false,
-            status: compiler_lab::validation::sentence(
-                "The original report has no supported compiler defect".to_owned(),
-            ),
+            status: unsupported_status(saved),
             failure,
             local_minimum: false,
             guarantee: GUARANTEE,
@@ -827,7 +854,7 @@ where
         "The evaluation limit must be positive"
     );
     let failure = select_failure(original, config, saved);
-    let mut evidence = ReductionReport::new(max_evaluations, failure.clone());
+    let mut evidence = ReductionReport::new(max_evaluations, failure.clone(), saved);
     let mut current = original.clone();
     let Some(target) = failure else {
         if saved.schema != 1 {
@@ -1203,7 +1230,10 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         let path = bundle.join(compiler_lab::verilog::MODULE_FILE);
         if path.is_file() {
             Some(fs::read_to_string(&path).with_context(|| {
-                format!("Cannot read the retained Verilog candidate {}", path.display())
+                format!(
+                    "Cannot read the retained Verilog candidate {}",
+                    path.display()
+                )
             })?)
         } else {
             None
@@ -1324,10 +1354,21 @@ mod tests {
     /// An unsupported reduction names its cause with one full stop.
     #[test]
     fn an_unsupported_reduction_ends_its_cause() {
-        let report = ReductionReport::new(1, None);
-        assert!(report.status.ends_with('.'), "{}", report.status);
-        assert_eq!(report.status.matches('.').count(), 1, "{}", report.status);
-        assert!(report.status.contains("no supported compiler defect"));
+        let saved = report(&case(), false);
+        let evidence = ReductionReport::new(1, None, &saved);
+        assert!(evidence.status.ends_with('.'), "{}", evidence.status);
+        assert!(
+            evidence.status.contains("no supported compiler defect"),
+            "{}",
+            evidence.status
+        );
+        assert!(
+            evidence
+                .status
+                .contains("The observations are pass on clif-interpreter and pass on clif-speed."),
+            "{}",
+            evidence.status
+        );
     }
     use crate::lab::Lane;
     use compiler_lab::{case::SCHEMA, integer::Op};
@@ -1371,12 +1412,20 @@ mod tests {
             outcome,
             values: Some(values.clone()),
             note: String::new(),
-            process: Some(ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
-                compiler_lab::process::UnknownTermination::Unavailable,
-            ),
-            status: ProcessStatus::Success,
-            exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:serde_json::to_string(&values).unwrap(),stderr: String::new(),
-            elapsed_ms: 0,}),
+            process: Some(ProcessOutput {
+                termination: compiler_lab::process::ProcessTermination::unknown(
+                    compiler_lab::process::UnknownTermination::Unavailable,
+                ),
+                status: ProcessStatus::Success,
+                exit_code: Some(0),
+                stdout_utf8: Some(true),
+                stderr_utf8: Some(true),
+                stdout_raw: None,
+                stderr_raw: None,
+                stdout: serde_json::to_string(&values).unwrap(),
+                stderr: String::new(),
+                elapsed_ms: 0,
+            }),
             compile_process: None,
             rust_run: None,
         }
@@ -1731,12 +1780,20 @@ mod tests {
             item.backend = name.to_owned();
             item.phase = "execute".to_owned();
             item.rust_run = Some(RustRun {
-                build: ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
-                    compiler_lab::process::UnknownTermination::Unavailable,
-                ),
-                status: ProcessStatus::Success,
-                exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
-                elapsed_ms: 0,},
+                build: ProcessOutput {
+                    termination: compiler_lab::process::ProcessTermination::unknown(
+                        compiler_lab::process::UnknownTermination::Unavailable,
+                    ),
+                    status: ProcessStatus::Success,
+                    exit_code: Some(0),
+                    stdout_utf8: Some(true),
+                    stderr_utf8: Some(true),
+                    stdout_raw: None,
+                    stderr_raw: None,
+                    stdout: String::new(),
+                    stderr: String::new(),
+                    elapsed_ms: 0,
+                },
                 execution: Some(output),
                 backend_verified: true,
                 evidence: String::new(),
@@ -1911,12 +1968,20 @@ mod tests {
     fn verilog_observation(backend: &str, values: Vec<u64>, outcome: Outcome) -> Observation {
         let mut observation = observation(backend, values, outcome);
         observation.phase = "execute".to_owned();
-        observation.compile_process = Some(ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
-            compiler_lab::process::UnknownTermination::Unavailable,
-        ),
-        status: ProcessStatus::Success,
-        exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
-        elapsed_ms: 0,});
+        observation.compile_process = Some(ProcessOutput {
+            termination: compiler_lab::process::ProcessTermination::unknown(
+                compiler_lab::process::UnknownTermination::Unavailable,
+            ),
+            status: ProcessStatus::Success,
+            exit_code: Some(0),
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
+            stdout: String::new(),
+            stderr: String::new(),
+            elapsed_ms: 0,
+        });
         observation
     }
 
