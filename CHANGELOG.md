@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the snapshot file when a caller passes a directory.
 - Keep one cause line in a refused native command detail.
 - Name the input and the ABI state in an ABI stop.
 - Read a native candidate mismatch as a sentence.

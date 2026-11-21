@@ -1230,6 +1230,7 @@ A refused native command names its subject and its exit code.
 A native candidate mismatch reads as a sentence.
 An ABI stop names the input and the state.
 A refused native command detail keeps one cause line.
+A snapshot directory names the snapshot file inside it.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
