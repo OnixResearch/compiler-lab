@@ -259,10 +259,7 @@ fn classify(output: &ProcessOutput, failure: &'static str, subject: &'static str
             }
             Ok(())
         }
-        ProcessStatus::Timeout => Err(stop(
-            "timeout",
-            format!("The deadline stopped {subject}"),
-        )),
+        ProcessStatus::Timeout => Err(stop("timeout", format!("The deadline stopped {subject}"))),
         ProcessStatus::StorageLimit => Err(stop(
             "resource_stop",
             format!("The storage budget stopped {subject}"),
@@ -293,6 +290,30 @@ fn a_passing_candidate_names_its_comparison_count() {
         pass_detail(&serde_json::json!([{"equal": true}, {"equal": true}])),
         "The candidate agreed with the reference on all 2 comparisons."
     );
+}
+
+/// Name the input and the ABI state from the runner's last result line.
+fn abi_detail(case: &Case, stdout: &str) -> String {
+    let last = stdout
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .next_back()
+        .unwrap_or_default();
+    let fields: Vec<&str> = last.split_whitespace().collect();
+    match (
+        fields.first().and_then(|value| value.parse::<usize>().ok()),
+        fields.get(2),
+    ) {
+        (Some(index), Some(abi)) => match case.inputs.get(index) {
+            Some(input) => {
+                format!("The input {input:?} returned ABI state {abi}, and a pass needs 0")
+            }
+            None => format!(
+                "The runner returned ABI state {abi} for the input at index {index}, and a pass needs 0"
+            ),
+        },
+        _ => "The runner exited 86, and its last line names no ABI state".to_owned(),
+    }
 }
 
 /// The exit state of a refused command, with a sentence when it captured no message.
@@ -547,7 +568,11 @@ fn evaluate(
         &["--version".into()],
         true,
     )?;
-    classify(&version, "isolation_unavailable", "the compiler identity probe")?;
+    classify(
+        &version,
+        "isolation_unavailable",
+        "the compiler identity probe",
+    )?;
     report["tools"] = json!({"assembler": compiler, "version": version.stdout,
         "executable_sha256": file_digest(&compiler).ok(),
         "compiler_lab_executable_sha256": file_digest(&std::env::current_exe()?)?});
@@ -555,7 +580,11 @@ fn evaluate(
         let mut inspect = Command::new(find_tool("container")?);
         inspect.args(["image", "inspect", &options.image]);
         let identity = session.run("container-image-identity", &mut inspect)?;
-        classify(&identity, "isolation_unavailable", "the container image probe")?;
+        classify(
+            &identity,
+            "isolation_unavailable",
+            "the container image probe",
+        )?;
         session.write("container-image-identity.json", &identity)?;
     }
     report["timings_ms"]["isolation_setup"] = json!(setup.elapsed().as_secs_f64() * 1000.0);
@@ -623,7 +652,11 @@ fn evaluate(
     let mut identity_command = Command::new(&objdump);
     identity_command.arg("--version");
     let objdump_version = session.run("inspection-tool-identity", &mut identity_command)?;
-    classify(&objdump_version, "inspection_unavailable", "the inspection tool identity probe")?;
+    classify(
+        &objdump_version,
+        "inspection_unavailable",
+        "the inspection tool identity probe",
+    )?;
     report["tools"]["inspection"] = json!({"path": objdump, "sha256": file_digest(&objdump)?,
         "version": objdump_version.stdout});
     let mut disassembly = Command::new(&objdump);
@@ -631,7 +664,11 @@ fn evaluate(
         .args(["--disassemble", "--reloc", "--section-headers", "--syms"])
         .arg(session.root.join("candidate.o"));
     let inspection_output = session.run("assembly-inspection", &mut disassembly)?;
-    classify(&inspection_output, "inspection_unavailable", "the inspection tool")?;
+    classify(
+        &inspection_output,
+        "inspection_unavailable",
+        "the inspection tool",
+    )?;
     fs::write(
         session.root.join("assembly-inspection.txt"),
         &inspection_output.stdout,
@@ -700,10 +737,7 @@ fn evaluate(
         "wall_ms_per_input": output.elapsed_ms as f64 / case.inputs.len() as f64,
         "boundary": "Owned isolated runner process. Includes launch, memory setup, ABI checks, and output."});
     if output.exit_code == Some(86) {
-        return Err(stop(
-            "abi_failure",
-            "The candidate changed a required ABI state component",
-        ));
+        return Err(stop("abi_failure", abi_detail(&case, &output.stdout)));
     }
     classify(&output, "crash", "the runner")?;
     compare(&case, &output.stdout, report)?;
@@ -876,7 +910,10 @@ fn compare(case: &Case, stdout: &str, report: &mut Value) -> Result<()> {
         if values[2] != 0 {
             return Err(stop(
                 "abi_failure",
-                "The candidate changed a required ABI state component",
+                format!(
+                    "The input {input:?} returned ABI state {}, and a pass needs 0",
+                    values[2]
+                ),
             ));
         }
         if !equal {

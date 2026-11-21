@@ -47,6 +47,23 @@ fn output_agreement_does_not_hide_abi_failure() {
     assert_eq!(error.downcast_ref::<Stop>().unwrap().outcome, "abi_failure");
 }
 
+/// An ABI stop names the input and the state from the runner line.
+#[test]
+fn an_abi_stop_names_the_input_and_the_state() {
+    assert_eq!(
+        abi_detail(&case(), "ADDRESS 1\n0 0 3\n"),
+        "The input [1, 2] returned ABI state 3, and a pass needs 0"
+    );
+    assert_eq!(
+        abi_detail(&case(), "ADDRESS 1\n1 0 3\n"),
+        "The runner returned ABI state 3 for the input at index 1, and a pass needs 0"
+    );
+    assert_eq!(
+        abi_detail(&case(), "ADDRESS 1\n"),
+        "The runner exited 86, and its last line names no ABI state"
+    );
+}
+
 #[test]
 fn missing_and_extra_output_fail() {
     let mut report = json!({});
@@ -148,10 +165,12 @@ fn kernel_batch_telemetry_is_bounded_and_repeatable() {
     assert_eq!(measurement["batch_elapsed_ns"], json!([11, 13]));
     assert_eq!(measurement["batch_inputs"], 1);
     assert_eq!(measurement["artifact_sha256"], "abc");
-    assert!(measurement["trust_boundary"]
-        .as_str()
-        .unwrap()
-        .contains("untrusted"));
+    assert!(
+        measurement["trust_boundary"]
+            .as_str()
+            .unwrap()
+            .contains("untrusted")
+    );
 }
 
 #[test]
@@ -161,12 +180,24 @@ fn missing_forged_or_inconsistent_telemetry_fails() {
     let expected = case.expected()[0];
     let cases = [
         format!("ADDRESS {address}\n0 {expected} 0\nBENCH 0 1 11\n"),
-        format!("ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=0 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 1 11\n"),
-        format!("ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 2 11\nBENCH 1 2 12\n"),
-        format!("ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 1 0\nBENCH 1 1 12\n"),
-        format!("ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 1 11\nBENCH 1 1 12\n"),
-        format!("ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 1 1 11\nBENCH 0 1 12\n"),
-        format!("ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 1 11 FORGED\nBENCH 1 1 12\n"),
+        format!(
+            "ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=0 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 1 11\n"
+        ),
+        format!(
+            "ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 2 11\nBENCH 1 2 12\n"
+        ),
+        format!(
+            "ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 1 0\nBENCH 1 1 12\n"
+        ),
+        format!(
+            "ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 1 11\nBENCH 1 1 12\n"
+        ),
+        format!(
+            "ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 1 1 11\nBENCH 0 1 12\n"
+        ),
+        format!(
+            "ADDRESS {address}\n0 {expected} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=2 reset=x output=x overhead=x\nBENCH 0 1 11 FORGED\nBENCH 1 1 12\n"
+        ),
     ];
     for stdout in cases {
         assert!(
@@ -181,7 +212,8 @@ fn a_wrong_result_receives_no_kernel_measurement() {
     let case = case();
     let stdout = format!(
         "ADDRESS {}\n0 {} 0\nBENCH-META clock=CLOCK_MONOTONIC_RAW warmups=1 batch=1 samples=1 reset=x output=x overhead=x\nBENCH 0 1 11\n",
-        runner::ADDRESS, 0
+        runner::ADDRESS,
+        0
     );
     let mut report = json!({});
     let error = compare(&case, &stdout, &mut report).unwrap_err();
