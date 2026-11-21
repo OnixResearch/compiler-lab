@@ -251,6 +251,16 @@ fn capture(
         "The snapshot source path {} is a directory, and a capture needs one Rust source file",
         source.display()
     );
+    ensure!(
+        tools.charon.is_none() || producer == Producer::Charon,
+        "The charon path needs --producer charon, and the producer is {:?}",
+        producer
+    );
+    ensure!(
+        tools.verus.is_none() || producer == Producer::Verus,
+        "The verus path needs --producer verus, and the producer is {:?}",
+        producer
+    );
     let bytes = fs::read(source)
         .with_context(|| format!("Cannot read the snapshot source at {}", source.display()))?;
     ensure!(!bytes.is_empty(), "The snapshot source is empty");
@@ -450,8 +460,7 @@ fn capture_charon(
     let version = super::tools::version(session, "charon", binary)?;
     ensure!(
         supported_charon(&version),
-        "The Charon version {} is not supported",
-        version
+        "The Charon version {version:?} is not supported"
     );
     let work = session.root.join("charon");
     fs::create_dir_all(&work)?;
