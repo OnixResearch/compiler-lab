@@ -701,16 +701,24 @@ fn load_replay(
     } else {
         path.to_owned()
     };
-    let bytes = fs::read(&path).with_context(|| {
-        format!(
-            "Cannot read the original qualification report {}",
-            path.display()
-        )
+    let bytes = fs::read(&path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            crate::process::AbsentInput {
+                subject: "The original qualification report".to_owned(),
+                path: path.display().to_string(),
+            }
+            .into()
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The original qualification report is unreadable at {}",
+                path.display()
+            ))
+        }
     })?;
     current.replay_original = Some(write_bytes(session, "replay/original-report.json", &bytes)?);
     let old: Report = serde_json::from_slice(&bytes).with_context(|| {
         format!(
-            "Cannot decode the original qualification report {}",
+            "The original qualification report does not decode at {}",
             path.display()
         )
     })?;

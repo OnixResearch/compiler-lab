@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name an absent qualification report.
 - Name a reduction schema that does not decode.
 - Read a missing input as absent in three refusals.
 - Name an explicit path in the absent tool detail.
