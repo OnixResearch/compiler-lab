@@ -1735,13 +1735,15 @@ pub fn run(options: Options) -> Result<bool> {
     let bytes = serde_json::to_vec_pretty(&matrix)?;
     if let Some(out) = &options.out {
         ensure!(
-            !out.exists() || out.is_dir(),
-            "The output path is not a directory at {}",
+            !out.exists(),
+            "The output path already exists at {}, so the command needs another path",
             out.display()
         );
-        fs::create_dir_all(out)?;
+        fs::create_dir(out)
+            .with_context(|| format!("Create the output directory at {}", out.display()))?;
         let path = out.join("capabilities.json");
-        fs::write(&path, &bytes).with_context(|| format!("Write {}", path.display()))?;
+        fs::write(&path, &bytes)
+            .with_context(|| format!("Write the capabilities file at {}", path.display()))?;
     }
     let mut stdout = std::io::stdout().lock();
     std::io::Write::write_all(&mut stdout, &bytes)?;

@@ -1263,6 +1263,7 @@ A replay case that does not decode names its path.
 The validate summary names the work that its subcommands do.
 A program that the host cannot execute names the remedy.
 A dataset case that fails validation names its file.
+A capability export keeps its output path new.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
