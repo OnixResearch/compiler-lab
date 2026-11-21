@@ -40,7 +40,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Check compilers, C libraries, diagnostics, memory, and targets.
+    /// Check compilers, C libraries, semantic fixtures, MIR, proofs, and RTL targets.
     Validate {
         #[command(subcommand)]
         check: Box<compiler_lab::validation::Checks>,

@@ -1260,6 +1260,7 @@ An altered retained header names the field and both values.
 A retained report that does not decode names its path.
 A raw producer observation that does not decode names its receipt.
 A replay case that does not decode names its path.
+The validate summary names the work that its subcommands do.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
