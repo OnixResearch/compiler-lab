@@ -27,6 +27,25 @@ impl std::fmt::Display for MissingProgram {
 
 impl std::error::Error for MissingProgram {}
 
+/// A program that the host cannot execute, with the cause and the remedy.
+#[derive(Debug)]
+pub struct UnstartableProgram {
+    pub command: String,
+    pub cause: String,
+}
+
+impl std::fmt::Display for UnstartableProgram {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "Cannot start the command {}: {}. Name a program that the host can execute",
+            self.command, self.cause
+        )
+    }
+}
+
+impl std::error::Error for UnstartableProgram {}
+
 /// A retained input that is absent, with the sentence that names it.
 #[derive(Debug)]
 pub struct AbsentInput {
@@ -645,7 +664,10 @@ mod unix {
                 }
                 .into()
             } else {
-                anyhow::Error::new(error).context(format!("Cannot start the command {command:?}"))
+                anyhow::Error::new(UnstartableProgram {
+                    command: format!("{command:?}"),
+                    cause: error.to_string(),
+                })
             }
         })?;
         let group = child.id() as libc::pid_t;
