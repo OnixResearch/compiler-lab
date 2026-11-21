@@ -1295,6 +1295,7 @@ An absent tool detail names an explicit path.
 A missing input reads as absent, not as a failed existence test.
 A reduction schema that does not decode names its file.
 An absent qualification report names its path.
+A blocked Lean stage names its cause before the claim limit.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

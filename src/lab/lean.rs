@@ -11,15 +11,17 @@ fn command(program: &str, directory: &Path, cc: &str) -> Command {
 }
 
 fn blocked(backend: &str, prerequisite: &Observation) -> Observation {
+    let prefix = format!("{}\n", emitter::LIMITATION);
+    let note = match prerequisite.note.strip_prefix(&prefix) {
+        Some(rest) => format!("{rest}\n{}", emitter::LIMITATION),
+        None => prerequisite.note.clone(),
+    };
     Observation {
         backend: backend.to_owned(),
         phase: prerequisite.phase.clone(),
         outcome: prerequisite.outcome,
         values: None,
-        note: format!(
-            "Prerequisite {}: {}",
-            prerequisite.backend, prerequisite.note
-        ),
+        note: format!("Prerequisite {}: {}", prerequisite.backend, note),
         process: prerequisite.process.clone(),
         compile_process: None,
         rust_run: None,
