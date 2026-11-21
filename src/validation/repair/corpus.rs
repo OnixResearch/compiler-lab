@@ -289,11 +289,18 @@ pub(super) fn run(session: &mut Session, options: Options) -> Result<bool> {
 }
 
 fn load(session: &Session, manifest: &Path, exverus: Option<&Path>) -> Result<Inputs> {
-    let bytes = fs::read(manifest).with_context(|| {
-        format!(
-            "The fixed repair manifest is absent at {}",
-            manifest.display()
-        )
+    let bytes = fs::read(manifest).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!(
+                "The fixed repair manifest is absent at {}",
+                manifest.display()
+            )
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The fixed repair manifest is unreadable at {}",
+                manifest.display()
+            ))
+        }
     })?;
     let manifest_blake3 = super::super::repair_contract::digest(&bytes);
     let manifest_data: Manifest =
