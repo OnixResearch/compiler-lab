@@ -359,10 +359,23 @@ fn verify_sources(root: &Path, pins: &Pins) -> Result<()> {
 }
 
 fn read_pinned(path: &Path, bytes: u64, expected: &str) -> Result<Vec<u8>> {
-    let metadata = fs::symlink_metadata(path)?;
+    let metadata = fs::symlink_metadata(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            crate::process::AbsentInput {
+                subject: "The pinned file".to_owned(),
+                path: path.display().to_string(),
+            }
+            .into()
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The pinned file is unreadable at {}",
+                path.display()
+            ))
+        }
+    })?;
     if !metadata.is_file() || metadata.len() != bytes {
         return Err(Rejected(format!(
-            "The pinned file size or type differs: {}",
+            "The pinned file size or type differs at {}",
             path.display()
         ))
         .into());

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a pinned binary refusal by its path.
 - Drop the OS tail from a retained file refusal.
 - Drop the OS tail from an absent Verus root.
 - Drop the OS tail from an absent Sail proof library.
