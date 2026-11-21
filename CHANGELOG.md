@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Drop the OS tail from an absent candidate input.
 - Refuse a feedback flag without a comparison export.
 - Drop the OS tail from a missing program refusal.
 - Read the chicken dry-run line as a sentence.

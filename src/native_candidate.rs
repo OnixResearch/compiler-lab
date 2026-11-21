@@ -122,9 +122,16 @@ fn read_limited(path: &Path, limit: u64) -> Result<Vec<u8>> {
         use std::os::unix::fs::OpenOptionsExt;
         options.custom_flags(libc::O_NONBLOCK);
     }
-    let file = options
-        .open(path)
-        .with_context(|| format!("The candidate input is absent at {}", path.display()))?;
+    let file = options.open(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!("The candidate input is absent at {}", path.display())
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The candidate input is unreadable at {}",
+                path.display()
+            ))
+        }
+    })?;
     let metadata = file
         .metadata()
         .with_context(|| format!("Cannot inspect the candidate input at {}", path.display()))?;
