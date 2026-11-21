@@ -262,10 +262,10 @@ impl CommonOptions {
         }
         fs::create_dir(&self.out).map_err(|error| {
             if error.kind() == std::io::ErrorKind::AlreadyExists {
-                anyhow::Error::new(error).context(format!(
-                    "The output path already exists at {}. Supply another path",
+                anyhow::anyhow!(
+                    "The output path already exists at {}, so the command needs another path",
                     self.out.display()
-                ))
+                )
             } else {
                 anyhow::Error::new(error).context(format!(
                     "Create a new output directory at {}",

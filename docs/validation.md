@@ -1233,6 +1233,7 @@ A refused native command detail keeps one cause line.
 A snapshot directory names the snapshot file inside it.
 A snapshot source directory names its refusal.
 A churn report without its binaries names them in a detail.
+An existing output path reads as one sentence.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

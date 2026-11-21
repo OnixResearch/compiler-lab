@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read an existing output path refusal as one sentence.
 - Give a churn report a detail when its binaries are absent.
 - Name the source refusal when a snapshot capture gets a directory.
 - Name the snapshot file when a caller passes a directory.
