@@ -223,15 +223,26 @@ fn validate_options(options: &Options) -> Result<()> {
     }
     match options.mode {
         Mode::Builtin | Mode::Daemon => {
+            let compiletest_only = [
+                ("rust checkout", options.rust_checkout.is_some()),
+                ("rust revision", options.rust_revision.is_some()),
+                ("suite filter", !options.suite_filter.is_empty()),
+                ("exclude list", !options.exclude.is_empty()),
+                ("LLVM config", options.llvm_config.is_some()),
+                ("FileCheck binary", options.llvm_filecheck.is_some()),
+                ("Python interpreter", options.python.is_some()),
+            ];
+            let named: Vec<&str> = compiletest_only
+                .iter()
+                .filter(|(_, set)| *set)
+                .map(|(name, _)| *name)
+                .collect();
+            let (plural, verb) = if named.len() == 1 { ("", "needs") } else { ("s", "need") };
             ensure!(
-                options.rust_checkout.is_none()
-                    && options.rust_revision.is_none()
-                    && options.suite_filter.is_empty()
-                    && options.exclude.is_empty()
-                    && options.llvm_config.is_none()
-                    && options.llvm_filecheck.is_none()
-                    && options.python.is_none(),
-                "Compiletest settings need --mode compiletest"
+                named.is_empty(),
+                "The {} setting{plural} {verb} --mode compiletest, and the mode is {}",
+                named.join(" and "),
+                format!("{:?}", options.mode).to_lowercase()
             );
             if options.mode == Mode::Daemon {
                 ensure!(

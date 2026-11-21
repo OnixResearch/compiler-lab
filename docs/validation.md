@@ -1279,6 +1279,7 @@ An unusable output directory names its path.
 A file as the output parent reads as its own sentence.
 A comparison replay accepts the feedback flag.
 A comparison record that does not decode names its path.
+A compiletest setting names itself and the current mode.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

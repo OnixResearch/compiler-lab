@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the compiletest setting that needs its mode.
 - Accept feedback on a comparison replay and name its record.
 - Name a file as the output parent.
 - Name an unusable output directory in every command.
