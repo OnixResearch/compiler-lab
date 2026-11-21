@@ -2518,11 +2518,15 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
         "The replay bundle config.json is not a file at {}",
         config_path.display()
     );
-    let config_bytes = fs::read(&config_path).with_context(|| {
-        format!(
-            "The replay bundle needs config.json at {}",
-            config_path.display()
-        )
+    let config_bytes = fs::read(&config_path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!("The replay bundle needs config.json at {}", config_path.display())
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The replay bundle cannot read config.json at {}",
+                config_path.display()
+            ))
+        }
     })?;
     let config: RunConfig = serde_json::from_slice(&config_bytes)
         .with_context(|| format!("Read the replay configuration at {}", config_path.display()))?;

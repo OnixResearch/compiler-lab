@@ -1251,6 +1251,7 @@ An absent oracle root names its path without an OS tail.
 An absent regression source names its path without an OS tail.
 An absent proof setup names its path without an OS tail.
 An absent repair manifest names its path without an OS tail.
+A bundle without its config names the file without an OS tail.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

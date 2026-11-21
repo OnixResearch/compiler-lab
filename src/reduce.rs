@@ -1133,11 +1133,16 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         "The reduction bundle config.json is not a file at {}",
         bundle.join("config.json").display()
     );
-    let config_bytes = fs::read(bundle.join("config.json")).with_context(|| {
-        format!(
-            "The reduction bundle needs config.json at {}",
-            bundle.join("config.json").display()
-        )
+    let config_path = bundle.join("config.json");
+    let config_bytes = fs::read(&config_path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!("The reduction bundle needs config.json at {}", config_path.display())
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The reduction bundle cannot read config.json at {}",
+                config_path.display()
+            ))
+        }
     })?;
     ensure!(
         !bundle.join("report.json").exists() || bundle.join("report.json").is_file(),
