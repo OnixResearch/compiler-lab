@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name an absent pair module by its role.
 - Drop the OS tail from an absent retained request.
 - Drop the OS tail from an absent Rust checkout.
 - Name what a wrong Rust commit identity holds.

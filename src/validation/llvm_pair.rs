@@ -244,10 +244,22 @@ pub fn run(options: Options) -> Result<bool> {
         request.kind
     );
 
-    let source = fs::read(&source_path)
-        .with_context(|| format!("Read the source module at {}", source_path.display()))?;
-    let target = fs::read(&target_path)
-        .with_context(|| format!("Read the target module at {}", target_path.display()))?;
+/// Read one module, and name an absent file without an OS tail.
+fn read_module(path: &Path, role: &str) -> Result<Vec<u8>> {
+    fs::read(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!("The {role} module is absent at {}", path.display())
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The {role} module is unreadable at {}",
+                path.display()
+            ))
+        }
+    })
+}
+
+    let source = read_module(&source_path, "source")?;
+    let target = read_module(&target_path, "target")?;
     if let Some(retained) = &options.replay {
         let retained_binding = retained.join("binding.json");
         let saved: Value = serde_json::from_slice(
