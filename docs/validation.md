@@ -1239,6 +1239,7 @@ A provenance tool refusal reads as one sentence.
 An absent spec source names its path.
 A hardware record that does not decode names its path.
 A replay digest mismatch names both sides.
+A missing retained receipt names its path.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

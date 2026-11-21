@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the path of a missing retained receipt.
 - Name both digests in a clif checker replay mismatch.
 - Name a hardware record that does not decode by its path.
 - Name an absent spec source by its path.

@@ -917,12 +917,18 @@ fn read_receipt(root: &Path, artifact: &Artifact) -> Result<Vec<u8>> {
     for component in artifact.path.components() {
         path.push(component);
         ensure!(
-            !fs::symlink_metadata(&path)?.file_type().is_symlink(),
+            !fs::symlink_metadata(&path)
+                .with_context(|| format!(
+                    "The retained receipt is absent or unreadable at {}",
+                    path.display()
+                ))?
+                .file_type()
+                .is_symlink(),
             "A retained receipt cannot traverse a symbolic link"
         );
     }
-    let bytes =
-        fs::read(&path).with_context(|| format!("Read retained receipt {}", path.display()))?;
+    let bytes = fs::read(&path)
+        .with_context(|| format!("The retained receipt is unreadable at {}", path.display()))?;
     let actual = digest(&bytes);
     ensure!(
         actual == artifact.blake3,
