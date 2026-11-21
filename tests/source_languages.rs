@@ -1,11 +1,236 @@
 use compiler_lab::{
-    case::{Buffers, Case, SCHEMA},
-    evaluator::{Condition, Step},
-    integer::Op,
+    case::{Buffers, Case, OBSERVED_SCHEMA, SCHEMA},
+    evaluator::{Condition, Operand, Step},
+    integer::{NARROW_BITS, Op},
     process::{ProcessStatus, run_command},
     source_backend::Language,
 };
 use std::{fs, time::Duration};
+
+/// One schema 2 case per operation. Each probe starts from the first input and the
+/// checksum observes its result, so every probe needs its own correct value.
+fn observed_boundary_cases() -> Vec<Case> {
+    let words = [
+        0,
+        1,
+        63,
+        0x80,
+        0xff,
+        0x8000,
+        0x8000_0000,
+        0xffff_ffff,
+        1 << 63,
+        (1 << 63) - 1,
+        u64::MAX,
+    ];
+    let inputs: Vec<_> = words
+        .iter()
+        .flat_map(|&x| words.iter().map(move |&y| [x, y]))
+        .collect();
+    let scalar = |op, immediate, operand, wide| Step::Scalar {
+        op,
+        immediate,
+        operand,
+        wide,
+    };
+    // x & 0, then x + first, returns the accumulator to the first input.
+    let reset = [
+        scalar(Op::And, 0, Operand::Constant, false),
+        scalar(Op::Add, 0, Operand::First, false),
+    ];
+    Op::ALL
+        .iter()
+        .enumerate()
+        .map(|(index, &op)| {
+            let mut probes = vec![
+                scalar(op, 0, Operand::Input, false),
+                scalar(op, 0x8000_0000_0000_0001, Operand::Constant, false),
+                scalar(op, 0, Operand::First, false),
+                scalar(op, u64::MAX, Operand::Mixed, false),
+                scalar(op, 0, Operand::Input, true),
+            ];
+            for bits in [8, 16, 32] {
+                for signed in [false, true] {
+                    probes.push(Step::Narrow {
+                        bits,
+                        signed,
+                        op,
+                        immediate: 0,
+                        operand: Operand::Input,
+                    });
+                }
+            }
+            probes.push(Step::repeat(3, op, 5));
+            probes.push(Step::Branch {
+                condition: Condition::Equal,
+                pivot: 0,
+                then_op: op,
+                else_op: Op::Xor,
+                immediate: 0,
+                operand: Operand::Input,
+                mask: 3,
+                select: true,
+            });
+            probes.push(Step::Branch {
+                condition: Condition::SignedLess,
+                pivot: 1 << 63,
+                then_op: Op::Add,
+                else_op: op,
+                immediate: 0,
+                operand: Operand::First,
+                mask: u64::MAX,
+                select: false,
+            });
+            let mut steps = Vec::new();
+            for probe in probes {
+                steps.push(probe);
+                steps.extend(reset.iter().cloned());
+            }
+            // A saved slot holds the first input. The last probe reads it after a change of x.
+            steps.push(Step::Save { slot: 3 });
+            steps.push(scalar(Op::Xor, 0x5555, Operand::Constant, false));
+            steps.push(scalar(op, 0, Operand::Saved(3), false));
+            Case {
+                buffers: None,
+                contract: None,
+                schema: OBSERVED_SCHEMA,
+                seed: 1000 + index as u64,
+                inputs: inputs.clone(),
+                steps,
+            }
+        })
+        .collect()
+}
+
+/// A mixed schema 2 case with every operation, operand kind, width, and division guard.
+fn observed_coverage() -> Case {
+    let kinds = [
+        Operand::Mixed,
+        Operand::Constant,
+        Operand::Input,
+        Operand::First,
+        Operand::Saved(0),
+    ];
+    let constant = |op, immediate| Step::Scalar {
+        op,
+        immediate,
+        operand: Operand::Constant,
+        wide: false,
+    };
+    let mut steps = vec![Step::Save { slot: 0 }];
+    for (number, op) in Op::ALL.into_iter().enumerate() {
+        steps.push(Step::Scalar {
+            op,
+            immediate: 0x0123_4567_89ab_cdef_u64.rotate_left(number as u32),
+            operand: kinds[number % kinds.len()],
+            wide: number % 2 == 0,
+        });
+    }
+    for op in [Op::SignedDiv, Op::SignedRem] {
+        steps.extend([
+            constant(Op::And, 0),
+            constant(Op::Or, 1 << 63),
+            constant(op, u64::MAX),
+            constant(op, 0),
+        ]);
+    }
+    steps.push(Step::Save { slot: 2 });
+    for bits in NARROW_BITS {
+        for (number, op) in Op::ALL.into_iter().enumerate() {
+            steps.push(Step::Narrow {
+                bits,
+                signed: number % 2 == bits as usize / 16 % 2,
+                op,
+                immediate: 0xfedc_ba98_7654_3210_u64.rotate_left(number as u32 + bits),
+                operand: if number % 5 == 4 {
+                    Operand::Saved(2)
+                } else {
+                    kinds[number % kinds.len()]
+                },
+            });
+        }
+        let sign = 1_u64 << (bits - 1);
+        let all = (1_u64 << bits) - 1;
+        for (number, op) in [
+            Op::SignedDiv,
+            Op::SignedRem,
+            Op::UnsignedDiv,
+            Op::UnsignedRem,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let narrow = |immediate| Step::Narrow {
+                bits,
+                signed: number % 2 == 0,
+                op,
+                immediate,
+                operand: Operand::Constant,
+            };
+            steps.extend([
+                constant(Op::And, 0),
+                constant(Op::Or, sign),
+                narrow(all),
+                narrow(0),
+            ]);
+        }
+    }
+    steps.extend([
+        Step::Branch {
+            condition: Condition::Equal,
+            pivot: 0x55,
+            then_op: Op::PopCount,
+            else_op: Op::SignedMax,
+            immediate: 9,
+            operand: Operand::Saved(1),
+            mask: 0xff,
+            select: true,
+        },
+        Step::Branch {
+            condition: Condition::SignedLess,
+            pivot: 1 << 63,
+            then_op: Op::UnsignedRem,
+            else_op: Op::ByteSwap,
+            immediate: 3,
+            operand: Operand::First,
+            mask: u64::MAX,
+            select: false,
+        },
+        Step::Switch {
+            cases: vec![(0, Op::LeadingZeros, 1), (64, Op::SignedDiv, 7)],
+            default: (Op::UnsignedMin, 5),
+        },
+        Step::Save { slot: 3 },
+    ]);
+    for (number, operand) in kinds
+        .into_iter()
+        .chain([Operand::Saved(3), Operand::Saved(1)])
+        .enumerate()
+    {
+        steps.push(Step::Loop {
+            limit: 3 + number as u32,
+            op: [Op::Add, Op::SignedRem, Op::RotateLeft, Op::UnsignedMax, Op::Mul][number % 5],
+            immediate: 0x9e37_79b9_7f4a_7c15_u64.rotate_left(number as u32),
+            operand,
+        });
+    }
+    Case {
+        schema: OBSERVED_SCHEMA,
+        seed: 2,
+        inputs: vec![
+            [0, 0],
+            [u64::MAX, 1],
+            [1 << 63, u64::MAX],
+            [0x80, 0xff],
+            [0x8000_0000, 0xffff_ffff],
+            [0x0123_4567_89ab_cdef, 0x8000],
+            [7, 9],
+        ],
+        steps,
+        buffers: None,
+        contract: None,
+    }
+}
 
 fn boundary_cases() -> Vec<Case> {
     let words = [0, 1, 32, 33, 63, 64, 65, u64::MAX, 1 << 63, (1 << 63) - 1];
@@ -26,23 +251,14 @@ fn boundary_cases() -> Vec<Case> {
         Op::SignedShr,
         Op::RotateLeft,
     ] {
-        steps.push(vec![Step::Scalar {
-            op,
-            immediate: u64::MAX,
-        }]);
+        steps.push(vec![Step::scalar(op, u64::MAX)]);
     }
     for condition in [
         Condition::Equal,
         Condition::UnsignedLess,
         Condition::SignedLess,
     ] {
-        steps.push(vec![Step::Branch {
-            condition,
-            pivot: 1 << 63,
-            then_op: Op::Add,
-            else_op: Op::Sub,
-            immediate: 1,
-        }]);
+        steps.push(vec![Step::branch(condition, 1 << 63, Op::Add, Op::Sub, 1)]);
     }
     for limit in [0, 1, 32] {
         for op in [
@@ -57,11 +273,7 @@ fn boundary_cases() -> Vec<Case> {
             Op::SignedShr,
             Op::RotateLeft,
         ] {
-            steps.push(vec![Step::Loop {
-                limit,
-                op,
-                immediate: u64::MAX,
-            }]);
+            steps.push(vec![Step::repeat(limit, op, u64::MAX)]);
         }
     }
     let mut cases: Vec<_> = steps
@@ -85,7 +297,7 @@ fn boundary_cases() -> Vec<Case> {
             inputs: (0..64)
                 .flat_map(|shift| [[1 << 63, shift], [(1 << 63) - 1, shift]])
                 .collect(),
-            steps: vec![Step::Scalar { op, immediate: 0 }],
+            steps: vec![Step::scalar(op, 0)],
         });
     }
     cases.extend([
@@ -104,10 +316,7 @@ fn boundary_cases() -> Vec<Case> {
         steps: vec![
             Step::Store { index: 3 },
             Step::Load { index: 2 },
-            Step::Scalar {
-                op: Op::SignedShr,
-                immediate: 64,
-            },
+            Step::scalar(Op::SignedShr, 64),
             Step::Store { index: 0 },
             Step::Load { index: 1 },
             Step::Store { index: 2 },
@@ -122,10 +331,7 @@ fn boundary_cases() -> Vec<Case> {
             output_len: 0,
         }),
         contract: None,
-        steps: vec![Step::Scalar {
-            op: Op::Mul,
-            immediate: 1,
-        }],
+        steps: vec![Step::scalar(Op::Mul, 1)],
     });
     cases.push(Case {
         schema: SCHEMA,
@@ -137,11 +343,7 @@ fn boundary_cases() -> Vec<Case> {
         }),
         contract: None,
         steps: vec![
-            Step::Loop {
-                limit: 32,
-                op: Op::Add,
-                immediate: u64::MAX,
-            },
+            Step::repeat(32, Op::Add, u64::MAX),
             Step::Store { index: 15 },
             Step::Load { index: 15 },
             Step::Store { index: 0 },
@@ -152,6 +354,8 @@ fn boundary_cases() -> Vec<Case> {
             .into_iter()
             .map(|(_, case)| case),
     );
+    cases.extend(observed_boundary_cases());
+    cases.push(observed_coverage());
     cases
 }
 
@@ -362,10 +566,7 @@ fn verilog_mixed_signed_ternary_mutation_produces_a_mismatch() {
         schema: SCHEMA,
         seed: 104,
         inputs: vec![[u64::MAX, 1], [u64::MAX, 63], [1 << 63, 7], [0, 63]],
-        steps: vec![Step::Scalar {
-            op: Op::SignedShr,
-            immediate: 0,
-        }],
+        steps: vec![Step::scalar(Op::SignedShr, 0)],
         buffers: None,
         contract: None,
     };

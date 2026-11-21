@@ -7,7 +7,7 @@
 //! Unreachability needs retained checker evidence, which this profile lacks.
 
 use crate::case::Case;
-use crate::evaluator::{Condition, Step};
+use crate::evaluator::{Machine, Step, condition_holds};
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 
@@ -62,9 +62,11 @@ pub struct Event {
 /// Execute one case and record every observed program location.
 pub fn trace(case: &Case, input: [u64; 2]) -> Result<Trace> {
     let [x, y] = input;
-    let mut x = x;
+    let mut machine = Machine::new(x, y);
     let mut events = Vec::new();
     let buffers = case.buffers.as_ref();
+    let empty = Vec::new();
+    let buffer_input = buffers.map_or(&empty, |buffers| &buffers.input);
     let mut output = vec![0_u64; buffers.map_or(0, |buffers| buffers.output_len)];
     let mut stores = vec![false; output.len()];
     for (step, instruction) in case.steps.iter().enumerate() {
@@ -72,69 +74,36 @@ pub fn trace(case: &Case, input: [u64; 2]) -> Result<Trace> {
             Step::Branch {
                 condition,
                 pivot,
-                then_op,
-                else_op,
-                immediate,
+                mask,
+                ..
             } => {
-                let rhs = y ^ pivot;
-                let take_then = match condition {
-                    Condition::Equal => x == rhs,
-                    Condition::UnsignedLess => x < rhs,
-                    Condition::SignedLess => (x as i64) < (rhs as i64),
-                };
+                let taken = condition_holds(condition, mask, machine.x, y ^ pivot);
                 events.push(Event {
-                    target: if take_then {
+                    target: if taken {
                         Target::BranchTaken { step }
                     } else {
                         Target::BranchFallthrough { step }
                     },
                     buffer: None,
                 });
-                x = crate::integer::apply(
-                    if take_then { then_op } else { else_op },
-                    x,
-                    y ^ immediate,
-                );
             }
-            Step::Switch { ref cases, default } => {
-                let mut selected = None;
-                for (arm, &(value, op, immediate)) in cases.iter().enumerate() {
-                    if value == x {
-                        selected = Some((arm, op, immediate));
-                        break;
-                    }
-                }
-                match selected {
-                    Some((arm, op, immediate)) => {
-                        events.push(Event {
-                            target: Target::SwitchArm { step, arm },
-                            buffer: None,
-                        });
-                        x = crate::integer::apply(op, x, y ^ immediate);
-                    }
-                    None => {
-                        events.push(Event {
-                            target: Target::SwitchDefault { step },
-                            buffer: None,
-                        });
-                        x = crate::integer::apply(default.0, x, y ^ default.1);
-                    }
-                }
+            Step::Switch { ref cases, .. } => {
+                let target = match cases.iter().position(|&(value, ..)| value == machine.x) {
+                    Some(arm) => Target::SwitchArm { step, arm },
+                    None => Target::SwitchDefault { step },
+                };
+                events.push(Event {
+                    target,
+                    buffer: None,
+                });
             }
-            Step::Loop {
-                limit,
-                op,
-                immediate,
-            } => {
+            Step::Loop { limit, .. } => {
                 let count = y % (u64::from(limit) + 1);
                 for iterations in 0..=count {
                     events.push(Event {
                         target: Target::LoopIteration { step, iterations },
                         buffer: None,
                     });
-                }
-                for index in 0..count {
-                    x = crate::integer::apply(op, x, y ^ immediate ^ index);
                 }
             }
             Step::Load { index } => {
@@ -147,15 +116,10 @@ pub fn trace(case: &Case, input: [u64; 2]) -> Result<Trace> {
                     target: Target::Load { step, index },
                     buffer: Some(buffers.input.clone()),
                 });
-                x = buffers.input[index];
             }
             Step::Store { index } => {
-                let buffers = case
-                    .buffers
-                    .as_ref()
-                    .context("A store needs buffer output")?;
                 ensure!(
-                    index < buffers.output_len,
+                    buffers.is_some() && index < output.len(),
                     "A store index is outside the output"
                 );
                 events.push(Event {
@@ -169,14 +133,12 @@ pub fn trace(case: &Case, input: [u64; 2]) -> Result<Trace> {
                     });
                 }
                 stores[index] = true;
-                output[index] = x;
             }
-            Step::Scalar { op, immediate } => {
-                x = crate::integer::apply(op, x, y ^ immediate);
-            }
+            Step::Scalar { .. } | Step::Save { .. } | Step::Narrow { .. } => {}
         }
+        machine.execute(instruction, buffer_input, &mut output);
     }
-    let result = x ^ y.rotate_left(17);
+    let result = machine.result(case.observation());
     let expected = expected_for(case, input)?;
     ensure!(
         result == expected,
@@ -200,18 +162,20 @@ pub struct Trace {
 
 /// The reference result for one concrete input row.
 fn expected_for(case: &Case, [x, y]: [u64; 2]) -> Result<u64> {
+    let observation = case.observation();
     match &case.buffers {
         Some(buffers) => {
             let mut output = vec![0_u64; buffers.output_len];
             Ok(crate::evaluator::evaluate_with_buffers(
                 &case.steps,
+                observation,
                 x,
                 y,
                 &buffers.input,
                 &mut output,
             ))
         }
-        None => Ok(crate::evaluator::evaluate(&case.steps, x, y)),
+        None => Ok(crate::evaluator::evaluate(&case.steps, observation, x, y)),
     }
 }
 
@@ -566,6 +530,7 @@ pub fn evaluator_identity() -> String {
 mod tests {
     use super::*;
     use crate::case::SCHEMA as CASE_SCHEMA;
+    use crate::evaluator::{Condition, Step};
     use crate::integer::Op;
 
     fn branch_case() -> Case {
@@ -576,17 +541,8 @@ mod tests {
             seed: 7,
             inputs: vec![[0, 0]],
             steps: vec![
-                Step::Scalar {
-                    op: Op::Add,
-                    immediate: 9,
-                },
-                Step::Branch {
-                    condition: Condition::SignedLess,
-                    pivot: 6,
-                    then_op: Op::Add,
-                    else_op: Op::Sub,
-                    immediate: 11,
-                },
+                Step::scalar(Op::Add, 9),
+                Step::branch(Condition::SignedLess, 6, Op::Add, Op::Sub, 11),
             ],
         }
     }
@@ -624,11 +580,7 @@ mod tests {
             schema: CASE_SCHEMA,
             seed: 9,
             inputs: vec![[0, 0]],
-            steps: vec![Step::Loop {
-                limit: 3,
-                op: Op::Xor,
-                immediate: 5,
-            }],
+            steps: vec![Step::repeat(3, Op::Xor, 5)],
         };
         let search = search(&case, 400, 1).unwrap();
         for iterations in 0..=3 {
@@ -709,10 +661,7 @@ mod tests {
         let retained = search(&case, 40, case.seed).unwrap();
         verify(&case, &retained).unwrap();
         let mut changed = case.clone();
-        changed.steps[0] = Step::Scalar {
-            op: Op::Sub,
-            immediate: 9,
-        };
+        changed.steps[0] = Step::scalar(Op::Sub, 9);
         let error = verify(&changed, &retained).unwrap_err().to_string();
         assert!(error.contains("holds program"), "{error}");
         let mut tampered = retained.clone();

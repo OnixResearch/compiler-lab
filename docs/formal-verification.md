@@ -35,15 +35,24 @@ An absent archive reports `unavailable` and names the path. [Pins](../src/valida
 
 ### Claims and gates
 
+<!-- ste-disable paragraph-length sentence-length -->
 | Group | Harnesses | Domain |
 | --- | ---: | --- |
 | Wrapping arithmetic, shifts, rotation | 7 | Unrestricted `u64` operands |
 | XOR, AND, OR truth tables | 3 | Unrestricted words and bit positions 0 through 63 |
-| Scalar instruction | 1 | All operations and unrestricted operands and immediates |
-| Branch selection | 1 | All conditions and operation pairs, unrestricted operands, pivots, and immediates |
-| Switch selection | 1 | Zero through 32 arms, all operations, and unrestricted labels, operands, and immediates. |
-| Loop execution | 1 | All operations and loop limits 0 through 4 |
+| Scalar instruction | 1 | Schema 1 operations and unrestricted operands and immediates |
+| Branch selection | 1 | All conditions and schema 1 operation pairs, unrestricted operands, pivots, and immediates |
+| Switch selection | 1 | Zero through 32 arms, schema 1 operations, and unrestricted labels, operands, and immediates |
+| Loop execution | 1 | Schema 1 operations and loop limits 0 through 4 |
 | Program composition and final result | 1 | 0 through 4 instructions, with loop limits 0 through 4 |
+| Division and remainder guards | 2 | Unrestricted `u64` operands with zero and overflow guards |
+| Minimum, maximum, and bit counts | 4 | Unrestricted `u64` operands |
+| Narrow operations | 1 | All 22 operations at 8, 16, and 32 bits, with both extensions |
+| Operand kinds and masked branches | 2 | All operand kinds, four unrestricted slots, unrestricted masks, and the select hint |
+| Schema 2 program and checksum | 1 | 0 through 4 instructions, including save and narrow steps |
+<!-- ste-enable paragraph-length sentence-length -->
+
+The division proofs check guard behavior, not the implementation of Rust's division primitives.
 
 Production bounds remain 256 instructions, 32 switch arms, and 32 loop iterations.
 These proofs do not cover every production-sized program.
@@ -52,7 +61,7 @@ The [manifest](../src/validation/kani/harnesses.json) records claims and domains
 One buffer-program proof covers four instructions and separate buffers of at most sixteen words.
 It checks an arbitrary output index, including memory outside the output slice.
 
-Manifest and report schema 3 separate instruction, loop, switch, buffer, and unwind bounds.
+Manifest and report schema 4 separate instruction, loop, switch, buffer, and unwind bounds.
 
 Loop and switch proofs use a deterministic operation model.
 Program proofs use a deterministic instruction-transition model.
@@ -60,17 +69,21 @@ Each new argument tuple receives an unrestricted `u64` result. Equal tuples reta
 Each cache has eight entries and capacity assertions.
 
 Loop and switch proofs depend on all ten concrete operation proofs.
-Both program proofs depend on scalar, branch, switch, and loop proofs.
+Both schema 1 program proofs depend on scalar, branch, switch, and loop proofs.
+The operand and masked-branch proofs depend on all sixteen concrete operation proofs.
+The schema 2 program proof also depends on the narrow, operand, and masked-branch proofs.
+
 Reports disclose `abstraction` and `dependencies`. Acceptance needs every dependency to pass.
 Model counterexamples need not reproduce concrete arithmetic. Deliberate counterexample controls use concrete execution.
 
 The loop proof and omitted-iteration control use unwind bound six.
-The switch and both program proofs use unwind bound 34.
+The switch and the three program proofs use unwind bound 34.
+The population-count proof uses unwind bound 66, and the byte-swap proof uses unwind bound ten.
 Every other harness uses unwind bound two.
 
 Rotation, signed-branch, and omitted-iteration controls must produce counterexamples and concrete playback code.
 The insufficient-unwind control must remain `unverified`.
-`lane_success` needs sixteen proofs and all four expected controls.
+`lane_success` needs twenty-six proofs and all four expected controls.
 Expected negative results are not proofs.
 
 ### Evidence and limits

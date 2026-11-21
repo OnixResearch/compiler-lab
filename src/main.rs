@@ -62,10 +62,22 @@ enum Commands {
         #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(3..=256))]
         size: u32,
         /// Select the versioned case-generation profile.
-        #[arg(long, value_enum, default_value_t = GenerationProfile::Scalar)]
+        #[arg(long, value_enum, default_value_t = GenerationProfile::ScalarV2)]
         generation: GenerationProfile,
         #[arg(long)]
         out: PathBuf,
+    },
+    /// Measure how well generated cases expose single-step miscompiles.
+    GeneratorMetrics {
+        #[arg(long, default_value_t = 120, value_parser = clap::value_parser!(u32).range(1..=100000))]
+        cases: u32,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(3..=256))]
+        size: u32,
+        /// Select the versioned case-generation profile.
+        #[arg(long, value_enum, default_value_t = GenerationProfile::ScalarV2)]
+        generation: GenerationProfile,
     },
     /// Compare compiler results and preserve failures.
     Run {
@@ -106,7 +118,7 @@ enum Commands {
         #[arg(long, default_value_t = 24, value_parser = clap::value_parser!(u32).range(3..=256))]
         size: u32,
         /// Select the versioned case-generation profile.
-        #[arg(long, value_enum, default_value_t = GenerationProfile::Scalar)]
+        #[arg(long, value_enum, default_value_t = GenerationProfile::ScalarV2)]
         generation: GenerationProfile,
         #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
         timeout_ms: u64,
@@ -240,7 +252,7 @@ struct RunOptions {
     #[arg(long, value_enum, value_delimiter = ',', default_value = "ordinary")]
     clif_profile: Vec<engine::CompilationProfile>,
     /// Select the versioned case-generation profile.
-    #[arg(long, value_enum, default_value_t = GenerationProfile::Scalar)]
+    #[arg(long, value_enum, default_value_t = GenerationProfile::ScalarV2)]
     generation: GenerationProfile,
     /// Add a compiler candidate to the Rust lane.
     #[arg(long, value_enum)]
@@ -502,6 +514,21 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
         }
         Commands::ElfFactsWorker { request, out } => {
             compiler_lab::validation::elf_facts::run_worker(&request, &out)
+        }
+        Commands::GeneratorMetrics {
+            cases,
+            seed,
+            size,
+            generation,
+        } => {
+            ensure!(
+                generation != GenerationProfile::BoundedBuffers,
+                "The generator metrics cover scalar profiles. Select scalar, scalar-v2, or switch"
+            );
+            let seeds = (0..u64::from(cases)).map(|offset| seed.wrapping_add(offset));
+            let metrics = compiler_lab::detection::measure(generation, size as usize, seeds);
+            println!("{}", serde_json::to_string_pretty(&metrics.summary())?);
+            Ok(true)
         }
         Commands::Generate {
             seed,

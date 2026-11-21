@@ -113,6 +113,11 @@ pub fn capture(
 ) -> Result<Capture> {
     case.validate()?;
     ensure!(
+        case.schema == crate::case::SCHEMA,
+        "The RISC-V proof models case schema {} only. Generate with --generation scalar",
+        crate::case::SCHEMA
+    );
+    ensure!(
         matches!(optimization, "none" | "speed" | "speed_and_size"),
         "The optimization mode {optimization} is not none, speed, or speed_and_size"
     );

@@ -678,7 +678,7 @@ fn replay(
             }
         }
     }
-    let expected = evaluate(&case.steps, inputs[0], inputs[1]);
+    let expected = evaluate(&case.steps, case.observation(), inputs[0], inputs[1]);
     let outcome = if outputs[0] != expected {
         "reference_failure"
     } else if outputs[1] != expected {

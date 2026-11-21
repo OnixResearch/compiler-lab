@@ -280,10 +280,7 @@ mod tests {
         );
         case.inputs = vec![[0, 0]];
         case.steps = vec![
-            Step::Scalar {
-                op: Op::Add,
-                immediate: 1,
-            },
+            Step::scalar(Op::Add, 1),
             Step::Switch {
                 cases: vec![(1, Op::Sub, 21)],
                 default: (Op::Add, 0),

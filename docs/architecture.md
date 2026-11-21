@@ -10,6 +10,7 @@ They do not convert concrete compiler comparisons into universal correctness pro
 
 - [Comparison flow](#comparison-flow).
 - [Case language](#case-language).
+  - [Case schema 2](#case-schema-2).
   - [C compiler assumptions](#c-compiler-assumptions).
 - [Source map](#source-map).
 - [Execution boundaries](#execution-boundaries).
@@ -49,8 +50,8 @@ The final result also consumes the second input through rotation and XOR.
 | Switches | Exact accumulator match, at most 32 distinct labels, and one default action. |
 | Loops | Input-dependent iteration count, with a limit no greater than 32 |
 | Generator size | 3 through 256 instructions |
-| Generated inputs | 116 scalar pairs, or at most 128 pairs with switch label boundaries. |
-| Saved case schema | Schema 1, zero through 256 instructions, and 1 through 128 input pairs |
+| Generated inputs | `scalar-v1`: 116 scalar pairs. `scalar-v2`: 128 pairs. A switch case holds at most 128 pairs with label boundaries. |
+| Saved case schema | Schema 1 or 2, zero through 256 instructions, and 1 through 128 input pairs |
 
 The generator bounds differ from saved-case bounds because reduction can remove instructions and inputs.
 [`Case::validate`](../src/case.rs) checks saved-case limits before execution or emission.
@@ -90,6 +91,46 @@ Calls, heap allocation, and aliasing buffers remain outside the case language.
 Scalar generation retains its existing instruction and input bounds.
 The bounded-buffer profile adds valid load and store steps with zero through sixteen input and output words.
 Both profiles stay deterministic for a seed and size.
+
+### Case schema 2
+
+Case schema 2 adds observation, operand variety, and more operations to the same instruction set.
+The `scalar-v2` generation profile emits it.
+Saved schema 1 cases keep their meaning, and they replay without change.
+Schema 1 rejects each schema 2 element.
+
+The schema 2 result folds the accumulator into a checksum after each instruction.
+The fold is `h = rotl(h, 7) XOR x`, and h starts at zero.
+The result is `h XOR rotl(y, 17)`.
+Thus a wrong value in an early instruction changes the result, even when a later instruction discards the accumulator.
+
+<!-- ste-disable paragraph-length sentence-length -->
+| Element | Semantics |
+| --- | --- |
+| Operand | `mixed` is `y XOR immediate`. `constant` is the immediate. `input` is y. `first` is the first argument. `saved` reads one of four slots |
+| Save | Copies the accumulator into one slot. A slot without a save holds zero |
+| Narrow | Applies one operation at 8, 16, or 32 bits, then sign-extends or zero-extends the result. Shift counts use the width minus one as a mask |
+| Masked equality | An Equal branch can compare only the bits in a mask |
+| Select hint | A branch can request a branchless form. The result does not change |
+| Wide hint | A scalar instruction can request 128-bit arithmetic in the CLIF and Rust lanes. The result does not change |
+| Division | Unsigned and signed division and remainder. A zero divisor keeps x. Signed division of the minimum by -1 keeps x |
+| Minimum and maximum | Unsigned and signed forms |
+| Bit counts | Leading zeros, trailing zeros, population count, and byte swap of x. These operations ignore the right operand |
+<!-- ste-enable paragraph-length sentence-length -->
+
+The `scalar-v2` generator also changes how it selects instructions:
+
+- About half of the operation weight goes to updates that keep x recoverable: addition, subtraction, XOR, rotation, multiplication, and byte swap.
+- Loop bodies use operations without a fixed point, so a wrong iteration count changes the result.
+- Half of the constants come from a boundary set.
+  The set holds 0, 1, -1, the sign words, 2^k, 2^k - 1, 2^k + 1, high masks, and bit patterns.
+- Shift and rotation constants favor counts from 0 through 66.
+- A constant never makes its operation an identity, such as `x + 0` or a shift by 64.
+- The generator executes each new instruction on every input. A branch pivot comes from an accumulator that one input reaches.
+- The pivot search keeps the pivot that splits the inputs best. Branch arms always differ.
+- A case holds 128 input pairs: the 100 boundary pairs and 28 seeded random pairs.
+
+The [detection metrics](development.md#measure-generator-detection) measure the effect of each change.
 
 The CLIF builder uses block parameters at branch merges and loop boundaries.
 It verifies generated IR before compilation or interpretation.

@@ -293,18 +293,14 @@ fn worker_parity(tools: &Tools, binary: &Path, root: &Path) -> Result<()> {
                 default: (Op::Xor, 17),
             },
         );
-        case.steps.push(Step::Branch {
-            condition: Condition::UnsignedLess,
-            pivot: 7,
-            then_op: Op::RotateLeft,
-            else_op: Op::Xor,
-            immediate: 3,
-        });
-        case.steps.push(Step::Loop {
-            limit: 8,
-            op: Op::Add,
-            immediate: 9,
-        });
+        case.steps.push(Step::branch(
+            Condition::UnsignedLess,
+            7,
+            Op::RotateLeft,
+            Op::Xor,
+            3,
+        ));
+        case.steps.push(Step::repeat(8, Op::Add, 9));
         case.inputs.truncate(case::MAX_INPUTS - 3);
         case.inputs.extend([[0, 0], [1, 3], [u64::MAX, 8]]);
         case.validate()?;

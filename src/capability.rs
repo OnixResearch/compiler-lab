@@ -483,7 +483,9 @@ struct BackendFact {
     benchmark_families: &'static [&'static str],
 }
 
-const CASE_FEATURES: &[&str] = &["scalar", "branch", "loop", "switch", "memory", "buffers"];
+const CASE_FEATURES: &[&str] = &[
+    "scalar", "branch", "loop", "switch", "memory", "buffers", "schema-2",
+];
 
 const BACKENDS: &[BackendFact] = &[
     BackendFact {
@@ -1090,7 +1092,7 @@ const PROFILES: &[ProfileFact] = &[
             "Setup schema 2 with pinned nixpkgs, HOL, and s2n sources.",
         ],
         host_constraints: &["The scripted artifact targets AArch64."],
-        unsupported_case_features: &[],
+        unsupported_case_features: &["schema-2"],
         restrictions: &[
             "The loop theorem covers only AArch64 without buffers.",
             "Buffer claims and each contract admission stay separate.",
@@ -1105,7 +1107,7 @@ const PROFILES: &[ProfileFact] = &[
             "An AArch64 host target.",
         ],
         host_constraints: &["The host target is AArch64."],
-        unsupported_case_features: &[],
+        unsupported_case_features: &["schema-2"],
         restrictions: &[
             "Scalar arguments only.",
             "The contract predicate must use one of three fixed forms.",
@@ -1120,7 +1122,7 @@ const PROFILES: &[ProfileFact] = &[
             "A pinned Sail proof library in the Nix store.",
         ],
         host_constraints: &["The pinned Sail proof library comes from the Nix store."],
-        unsupported_case_features: &["buffers", "contracts"],
+        unsupported_case_features: &["buffers", "contracts", "schema-2"],
         restrictions: &[
             "General branches and loops lack a proof.",
             "Four-byte instructions and the final RISC-V return bound the claim.",
@@ -1132,7 +1134,7 @@ const PROFILES: &[ProfileFact] = &[
         tools: &["python3", "nix", "nix-store", "nix-instantiate"],
         prerequisites: &["--proofs-root.", "A pinned WasmCert closure."],
         host_constraints: &["The pinned WasmCert proof closure comes from Nix."],
-        unsupported_case_features: &["buffers", "contracts", "memory"],
+        unsupported_case_features: &["buffers", "contracts", "memory", "schema-2"],
         restrictions: &[
             "An absent proof closure reports unavailable.",
             "A loop step reports unsupported, because its replay grows past the budget.",
@@ -1934,7 +1936,14 @@ mod tests {
             .expect("The Wasm proof profile exists");
         assert_eq!(
             profile.unsupported_case_features,
-            ["buffers", "contracts", "memory"]
+            ["buffers", "contracts", "memory", "schema-2"]
+        );
+        let mut observed = compiler_lab::case::generate(1, 8);
+        observed.schema = compiler_lab::case::OBSERVED_SCHEMA;
+        assert_eq!(
+            wasm_proof::unsupported_case_detail(&observed),
+            Some(wasm_proof::UNSUPPORTED_SCHEMA_DETAIL),
+            "A case schema 2 case must stay refused"
         );
         let mut base = compiler_lab::case::generate(1, 8);
         let loop_index = base
@@ -2015,13 +2024,13 @@ mod tests {
             "An equality-chain switch must stay admitted"
         );
         let mut switch_with_branch = sparse.clone();
-        switch_with_branch.steps.push(Step::Branch {
-            condition: compiler_lab::evaluator::Condition::Equal,
-            pivot: 0,
-            then_op: compiler_lab::integer::Op::Add,
-            else_op: compiler_lab::integer::Op::Sub,
-            immediate: 0,
-        });
+        switch_with_branch.steps.push(Step::branch(
+            compiler_lab::evaluator::Condition::Equal,
+            0,
+            compiler_lab::integer::Op::Add,
+            compiler_lab::integer::Op::Sub,
+            0,
+        ));
         assert_eq!(
             wasm_proof::unsupported_case_detail(&switch_with_branch),
             Some(wasm_proof::UNSUPPORTED_SPLIT_DETAIL),

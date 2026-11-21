@@ -1,5 +1,5 @@
 use crate::case::Case;
-use crate::evaluator::{Condition, Step};
+use crate::evaluator::{Condition, Operand, SLOTS, Step};
 use crate::integer::Op;
 use std::fmt::Write;
 
@@ -174,6 +174,140 @@ def show(a: LabWord) -> String:
 
 "#;
 
+/// Helpers that only case schema 2 programs call. Every division keeps the dividend for a zero divisor.
+const OBSERVED_RUNTIME: &str = r#"def negative(a: LabWord) -> Bool:
+  U32.is_ge(high(a), 2147483648)
+
+def neg(a: LabWord) -> LabWord:
+  sub(W{0, 0}, a)
+
+def is_zero(a: LabWord) -> Bool:
+  equal(a, W{0, 0})
+
+def magnitude(+a: LabWord) -> LabWord:
+  choose(negative(a), neg(a), a)
+
+def div_steps(fuel: Nat, +n: LabWord, +d: LabWord, +q: LabWord, +r: LabWord) -> LabWord & LabWord:
+  match fuel:
+    case 0n: (q, r)
+    case 1n+p:
+      +shifted = or(shl(r, 1), shr(n, 63))
+      +fits = negative(r) || Bool.not(less(shifted, d))
+      div_steps(p, shl(n, 1), d, or(shl(q, 1), W{bit(fits), 0}), choose(fits, sub(shifted, d), shifted))
+
+def quotient(pair: LabWord & LabWord) -> LabWord:
+  match pair:
+    case (q, r): q
+
+def remainder(pair: LabWord & LabWord) -> LabWord:
+  match pair:
+    case (q, r): r
+
+def udiv(+a: LabWord, +b: LabWord) -> LabWord:
+  choose(is_zero(b), a, quotient(div_steps(64n, a, b, W{0, 0}, W{0, 0})))
+
+def urem(+a: LabWord, +b: LabWord) -> LabWord:
+  choose(is_zero(b), a, remainder(div_steps(64n, a, b, W{0, 0}, W{0, 0})))
+
+def signed_guard(+a: LabWord, +b: LabWord) -> Bool:
+  is_zero(b) || (equal(a, W{0, 2147483648}) && equal(b, W{4294967295, 4294967295}))
+
+def sdiv(+a: LabWord, +b: LabWord) -> LabWord:
+  +q = quotient(div_steps(64n, magnitude(a), magnitude(b), W{0, 0}, W{0, 0}))
+  choose(signed_guard(a, b), a, choose(Bool.xor(negative(a), negative(b)), neg(q), q))
+
+def srem(+a: LabWord, +b: LabWord) -> LabWord:
+  +r = remainder(div_steps(64n, magnitude(a), magnitude(b), W{0, 0}, W{0, 0}))
+  choose(signed_guard(a, b), a, choose(negative(a), neg(r), r))
+
+def umin(+a: LabWord, +b: LabWord) -> LabWord:
+  choose(less(b, a), b, a)
+
+def umax(+a: LabWord, +b: LabWord) -> LabWord:
+  choose(less(a, b), b, a)
+
+def smin(+a: LabWord, +b: LabWord) -> LabWord:
+  choose(signed_less(b, a), b, a)
+
+def smax(+a: LabWord, +b: LabWord) -> LabWord:
+  choose(signed_less(a, b), b, a)
+
+def pop32(+v: U32) -> U32:
+  +a = (v - ((v >> 1n : U32) .&. 1431655765 : U32) : U32)
+  +b = ((a .&. 858993459 : U32) + ((a >> 2n : U32) .&. 858993459 : U32) : U32)
+  +c = ((b + (b >> 4n : U32) : U32) .&. 252645135 : U32)
+  ((c * 16843009 : U32) >> 24n : U32)
+
+def clz32(+v: U32) -> U32:
+  +a = (v .|. (v >> 1n : U32) : U32)
+  +b = (a .|. (a >> 2n : U32) : U32)
+  +c = (b .|. (b >> 4n : U32) : U32)
+  +d = (c .|. (c >> 8n : U32) : U32)
+  (32 - pop32((d .|. (d >> 16n : U32) : U32)) : U32)
+
+def ctz32(+v: U32) -> U32:
+  pop32(((v .&. (0 - v : U32) : U32) - 1 : U32))
+
+def clz(a: LabWord) -> LabWord:
+  W{lo, +hi} = a
+  W{(clz32(hi) + bit(U32.is_eq(hi, 0)) * clz32(lo) : U32), 0}
+
+def ctz(a: LabWord) -> LabWord:
+  W{+lo, hi} = a
+  W{(ctz32(lo) + bit(U32.is_eq(lo, 0)) * ctz32(hi) : U32), 0}
+
+def popcount(a: LabWord) -> LabWord:
+  W{lo, hi} = a
+  W{(pop32(lo) + pop32(hi) : U32), 0}
+
+def bswap32(+v: U32) -> U32:
+  ((v << 24n : U32) .|. ((v .&. 65280 : U32) << 8n : U32) .|. ((v >> 8n : U32) .&. 65280 : U32) .|. (v >> 24n : U32) : U32)
+
+def bswap(a: LabWord) -> LabWord:
+  W{lo, hi} = a
+  W{bswap32(hi), bswap32(lo)}
+
+def narrow_mask(+w: U32) -> LabWord:
+  shr(W{4294967295, 4294967295}, (64 - w : U32))
+
+def sext(a: LabWord, +w: U32) -> LabWord:
+  ashr(shl(a, (64 - w : U32)), (64 - w : U32))
+
+def narrow_guard(+n: LabWord, +r: LabWord, +w: U32) -> Bool:
+  is_zero(r) || (equal(n, shl(W{1, 0}, (w - 1 : U32))) && equal(r, narrow_mask(w)))
+
+def narrow_sdiv(+n: LabWord, +r: LabWord, +w: U32) -> LabWord:
+  choose(narrow_guard(n, r, w), n, sdiv(sext(n, w), sext(r, w)))
+
+def narrow_srem(+n: LabWord, +r: LabWord, +w: U32) -> LabWord:
+  choose(narrow_guard(n, r, w), n, srem(sext(n, w), sext(r, w)))
+
+def narrow_rot(+n: LabWord, +s: U32, +w: U32) -> LabWord:
+  or(shl(n, s), shr(n, (w - s : U32)))
+
+def narrow_finish(signed: Bool, +v: LabWord, +w: U32) -> LabWord:
+  match signed:
+    case True{}: sext(v, w)
+    case False{}: and(v, narrow_mask(w))
+
+def udiv32_if(zero: Bool, +a: U32, +b: U32) -> U32:
+  match zero:
+    case True{}: a
+    case False{}: (a / b : U32)
+
+def udiv32(+a: U32, +b: U32) -> U32:
+  udiv32_if(U32.is_eq(b, 0), a, b)
+
+def urem32_if(zero: Bool, +a: U32, +b: U32) -> U32:
+  match zero:
+    case True{}: a
+    case False{}: (a % b : U32)
+
+def urem32(+a: U32, +b: U32) -> U32:
+  urem32_if(U32.is_eq(b, 0), a, b)
+
+"#;
+
 fn literal(value: u64) -> String {
     format!("W{{{}, {}}}", value as u32, value >> 32)
 }
@@ -190,6 +324,18 @@ fn operation(op: Op, x: &str, rhs: &str) -> String {
         Op::Shr => "shr",
         Op::SignedShr => "ashr",
         Op::RotateLeft => "rot",
+        Op::UnsignedDiv => "udiv",
+        Op::SignedDiv => "sdiv",
+        Op::UnsignedRem => "urem",
+        Op::SignedRem => "srem",
+        Op::UnsignedMin => "umin",
+        Op::UnsignedMax => "umax",
+        Op::SignedMin => "smin",
+        Op::SignedMax => "smax",
+        Op::LeadingZeros => return format!("clz({x})"),
+        Op::TrailingZeros => return format!("ctz({x})"),
+        Op::PopCount => return format!("popcount({x})"),
+        Op::ByteSwap => return format!("bswap({x})"),
     };
     if matches!(op, Op::Shl | Op::Shr | Op::SignedShr | Op::RotateLeft) {
         format!("{function}({x}, low({rhs}))")
@@ -198,11 +344,85 @@ fn operation(op: Op, x: &str, rhs: &str) -> String {
     }
 }
 
+/// The Bend expression for one operand source.
+///
+/// `saved` holds the accumulator binding that each slot copied, or None while the slot holds zero.
+fn operand_value(operand: Operand, immediate: u64, saved: &[Option<String>; SLOTS]) -> String {
+    match operand {
+        Operand::Mixed => format!("xor(y, {})", literal(immediate)),
+        Operand::Constant => literal(immediate),
+        Operand::Input => "y".to_owned(),
+        Operand::First => "x0".to_owned(),
+        Operand::Saved(slot) => saved[slot].clone().unwrap_or_else(|| literal(0)),
+    }
+}
+
+/// A 32-bit narrow operation that the native U32 type computes directly.
+fn native_u32(op: Op) -> bool {
+    matches!(
+        op,
+        Op::Add
+            | Op::Sub
+            | Op::Mul
+            | Op::Xor
+            | Op::And
+            | Op::Or
+            | Op::Shl
+            | Op::Shr
+            | Op::UnsignedDiv
+            | Op::UnsignedRem
+            | Op::UnsignedMin
+            | Op::UnsignedMax
+    )
+}
+
+/// The U32 expression for a native 32-bit narrow operation on the U32 operands `n` and `r`.
+fn native_u32_operation(op: Op, n: &str, r: &str) -> String {
+    match op {
+        Op::Add => format!("({n} + {r} : U32)"),
+        Op::Sub => format!("({n} - {r} : U32)"),
+        Op::Mul => format!("({n} * {r} : U32)"),
+        Op::Xor => format!("({n} .^. {r} : U32)"),
+        Op::And => format!("({n} .&. {r} : U32)"),
+        Op::Or => format!("({n} .|. {r} : U32)"),
+        Op::Shl => format!("({n} << U32.to_nat(({r} .&. 31 : U32)) : U32)"),
+        Op::Shr => format!("({n} >> U32.to_nat(({r} .&. 31 : U32)) : U32)"),
+        Op::UnsignedDiv => format!("udiv32({n}, {r})"),
+        Op::UnsignedRem => format!("urem32({n}, {r})"),
+        Op::UnsignedMin => format!("U32.min({n}, {r})"),
+        Op::UnsignedMax => format!("U32.max({n}, {r})"),
+        _ => unreachable!("{op:?} has no native U32 form"),
+    }
+}
+
+/// The word expression for a narrow operation on the masked words `n` and `r`.
+fn narrow_operation(op: Op, bits: u32, n: &str, r: &str) -> String {
+    let shift = format!("(low({r}) .&. {} : U32)", bits - 1);
+    match op {
+        Op::Shl => format!("shl({n}, {shift})"),
+        Op::Shr => format!("shr({n}, {shift})"),
+        Op::SignedShr => format!("ashr(sext({n}, {bits}), {shift})"),
+        Op::RotateLeft => format!("narrow_rot({n}, {shift}, {bits})"),
+        Op::SignedDiv => format!("narrow_sdiv({n}, {r}, {bits})"),
+        Op::SignedRem => format!("narrow_srem({n}, {r}, {bits})"),
+        Op::SignedMin => format!("smin(sext({n}, {bits}), sext({r}, {bits}))"),
+        Op::SignedMax => format!("smax(sext({n}, {bits}), sext({r}, {bits}))"),
+        Op::LeadingZeros => format!("sub(clz({n}), {})", literal(u64::from(64 - bits))),
+        Op::TrailingZeros => format!("ctz(or({n}, {}))", literal(1 << bits)),
+        Op::ByteSwap => format!("shr(bswap({n}), {})", 64 - bits),
+        _ => operation(op, n, r),
+    }
+}
+
 /// Emit a total Bend program with two unsigned 32-bit limbs per model word.
 /// Buffer calls use distinct input and result records with explicit affine word bindings.
 pub fn source(case: &Case) -> String {
     case.validate().expect("Bend source needs a valid case");
+    let observed = case.observes_every_step();
     let mut source = RUNTIME.to_owned();
+    if observed {
+        source.push_str(OBSERVED_RUNTIME);
+    }
     if let Some(buffers) = &case.buffers {
         let inputs = (0..buffers.input.len())
             .map(|index| format!("word{index}: LabWord"))
@@ -219,9 +439,20 @@ pub fn source(case: &Case) -> String {
         .unwrap();
     }
     for (index, step) in case.steps.iter().enumerate() {
-        if let Step::Loop { op, immediate, .. } = *step {
-            let rhs = format!("xor(xor(y, {}), W{{i, 0}})", literal(immediate));
-            writeln!(source, "def loop_{index}(fuel: Nat, +x: LabWord, +y: LabWord, +i: U32) -> LabWord:\n  match fuel:\n    case 0n: x\n    case 1n+p:\n      loop_{index}(p, {}, y, (i + 1 : U32))\n", operation(op, "x", &rhs)).unwrap();
+        if let Step::Loop {
+            op,
+            immediate,
+            operand,
+            ..
+        } = *step
+        {
+            if operand.is_mixed() {
+                let rhs = format!("xor(xor(y, {}), W{{i, 0}})", literal(immediate));
+                writeln!(source, "def loop_{index}(fuel: Nat, +x: LabWord, +y: LabWord, +i: U32) -> LabWord:\n  match fuel:\n    case 0n: x\n    case 1n+p:\n      loop_{index}(p, {}, y, (i + 1 : U32))\n", operation(op, "x", &rhs)).unwrap();
+            } else {
+                // The loop receives the operand value, so it reads no slot or input itself.
+                writeln!(source, "def loop_{index}(fuel: Nat, +x: LabWord, +v: LabWord, +i: U32) -> LabWord:\n  match fuel:\n    case 0n: x\n    case 1n+p:\n      loop_{index}(p, {}, v, (i + 1 : U32))\n", operation(op, "x", "xor(v, W{i, 0})")).unwrap();
+            }
         }
     }
     if let Some(buffers) = &case.buffers {
@@ -235,9 +466,13 @@ pub fn source(case: &Case) -> String {
     } else {
         source.push_str("def generated(+x0: LabWord, +y: LabWord) -> LabWord:\n");
     }
+    if observed {
+        source.push_str("  +h0 = {W{0, 0} : LabWord}\n");
+    }
     let mut outputs = case.buffers.as_ref().map_or_else(Vec::new, |buffers| {
         vec!["W{0, 0}".to_owned(); buffers.output_len]
     });
+    let mut saved: [Option<String>; SLOTS] = Default::default();
     for (index, step) in case.steps.iter().enumerate() {
         let x = format!("x{index}");
         if let Step::Store { index: slot } = *step {
@@ -248,25 +483,39 @@ pub fn source(case: &Case) -> String {
         let value = match *step {
             Step::Load { index } => format!("input{index}"),
             Step::Store { .. } => x.clone(),
-            Step::Scalar { op, immediate } => {
-                operation(op, &x, &format!("xor(y, {})", literal(immediate)))
+            Step::Save { slot } => {
+                saved[slot] = Some(x.clone());
+                x.clone()
             }
+            Step::Scalar {
+                op,
+                immediate,
+                operand,
+                ..
+            } => operation(op, &x, &operand_value(operand, immediate, &saved)),
             Step::Branch {
                 condition,
                 pivot,
                 then_op,
                 else_op,
                 immediate,
+                operand,
+                mask,
+                ..
             } => {
+                let pivot = format!("xor(y, {})", literal(pivot));
                 let compare = match condition {
-                    Condition::Equal => "equal",
-                    Condition::UnsignedLess => "less",
-                    Condition::SignedLess => "signed_less",
+                    Condition::Equal if mask != u64::MAX => {
+                        let mask = literal(mask);
+                        format!("equal(and({x}, {mask}), and({pivot}, {mask}))")
+                    }
+                    Condition::Equal => format!("equal({x}, {pivot})"),
+                    Condition::UnsignedLess => format!("less({x}, {pivot})"),
+                    Condition::SignedLess => format!("signed_less({x}, {pivot})"),
                 };
-                let rhs = format!("xor(y, {})", literal(immediate));
+                let rhs = operand_value(operand, immediate, &saved);
                 format!(
-                    "choose({compare}({x}, xor(y, {})), {}, {})",
-                    literal(pivot),
+                    "choose({compare}, {}, {})",
                     operation(then_op, &x, &rhs),
                     operation(else_op, &x, &rhs)
                 )
@@ -285,14 +534,68 @@ pub fn source(case: &Case) -> String {
                 }
                 value
             }
-            Step::Loop { limit, .. } => format!(
-                "loop_{index}(U32.to_nat(mod_small(y, {})), {x}, y, 0)",
-                u64::from(limit) + 1
-            ),
+            Step::Loop {
+                limit,
+                immediate,
+                operand,
+                ..
+            } => {
+                let carried = if operand.is_mixed() {
+                    "y".to_owned()
+                } else {
+                    operand_value(operand, immediate, &saved)
+                };
+                format!(
+                    "loop_{index}(U32.to_nat(mod_small(y, {})), {x}, {carried}, 0)",
+                    u64::from(limit) + 1
+                )
+            }
+            Step::Narrow {
+                bits,
+                signed,
+                op,
+                immediate,
+                operand,
+            } => {
+                let (n, r) = (format!("n{index}"), format!("r{index}"));
+                let rhs = operand_value(operand, immediate, &saved);
+                let signed = if signed { "True{}" } else { "False{}" };
+                if bits == 32 && native_u32(op) {
+                    writeln!(source, "  +{n} = low({x})\n  +{r} = low({rhs})").unwrap();
+                    format!(
+                        "narrow_finish({signed}, W{{{}, 0}}, 32)",
+                        native_u32_operation(op, &n, &r)
+                    )
+                } else {
+                    writeln!(
+                        source,
+                        "  +{n} = and({x}, narrow_mask({bits}))\n  +{r} = and({rhs}, narrow_mask({bits}))"
+                    )
+                    .unwrap();
+                    format!(
+                        "narrow_finish({signed}, {}, {bits})",
+                        narrow_operation(op, bits, &n, &r)
+                    )
+                }
+            }
         };
         writeln!(source, "  +x{} = {value}", index + 1).unwrap();
+        if observed {
+            writeln!(
+                source,
+                "  +h{} = xor(rot(h{index}, 7), x{})",
+                index + 1,
+                index + 1
+            )
+            .unwrap();
+        }
     }
-    let result = format!("xor(x{}, rot(y, 17))", case.steps.len());
+    let steps = case.steps.len();
+    let result = if observed {
+        format!("xor(h{steps}, rot(y, 17))")
+    } else {
+        format!("xor(x{steps}, rot(y, 17))")
+    };
     if let Some(buffers) = &case.buffers {
         writeln!(
             source,

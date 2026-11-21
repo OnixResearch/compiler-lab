@@ -1,13 +1,16 @@
 //! Prolog sources for deterministic integer evaluation.
 //!
-//! Every value stays non-negative and below `2^64`.
+//! Every accumulator word stays non-negative and below `2^64`.
+//! Only signed division, remainder, and narrow sign extension read negative intermediates, and a mask follows each.
 //! ISO `>>` on a negative integer is implementation-defined, so no goal needs it.
 //! Each operation masks to 64 bits, and each shift count masks to 63.
 //! An arithmetic right shift is a logical shift of a non-negative value plus an explicit sign fill.
 //! Each loop is a tail-recursive predicate, and each switch is one clause of guarded arms.
+//! Case schema 2 threads a checksum variable through the generator clause.
+//! A save slot is the accumulator variable of its last Save step, and bit counts are portable helper predicates.
 
 use crate::case::Case;
-use crate::evaluator::{Condition, Step};
+use crate::evaluator::{Condition, Operand, SLOTS, Step};
 use crate::integer::Op;
 use std::fmt::Write;
 
@@ -35,6 +38,7 @@ fn right_operand(y: &str, immediate: u64) -> String {
 fn transform(op: Op, x: &str, rhs: &str, next: &str, tag: &str) -> Vec<String> {
     let shift = format!("Sh{tag}");
     let fill = format!("Fi{tag}");
+    let right = format!("Rv{tag}");
     match op {
         Op::Add => vec![format!("{next} is (({x} + {rhs}) /\\ {MASK})")],
         Op::Sub => vec![format!("{next} is (({x} - {rhs}) /\\ {MASK})")],
@@ -67,6 +71,153 @@ fn transform(op: Op, x: &str, rhs: &str, next: &str, tag: &str) -> Vec<String> {
                  {next} is ((({x} << {shift}) \\/ ({x} >> {fill})) /\\ {MASK})))"
             ),
         ],
+        Op::UnsignedDiv | Op::UnsignedRem => {
+            let operator = if op == Op::UnsignedDiv { "//" } else { "rem" };
+            vec![
+                format!("{right} is {rhs}"),
+                format!("({right} =:= 0 -> {next} = {x} ; {next} is ({x} {operator} {right}))"),
+            ]
+        }
+        Op::SignedDiv | Op::SignedRem => {
+            let operator = if op == Op::SignedDiv { "//" } else { "rem" };
+            let (left_signed, right_signed) = (format!("Sx{tag}"), format!("Sy{tag}"));
+            vec![
+                format!("{right} is {rhs}"),
+                format!(
+                    "(({right} =:= 0 ; {x} =:= {SIGN_BIT}, {right} =:= {MASK}) -> {next} = {x} ; \
+                     ({left_signed} is (xor({x}, {SIGN_BIT}) - {SIGN_BIT}), \
+                     {right_signed} is (xor({right}, {SIGN_BIT}) - {SIGN_BIT}), \
+                     {next} is (({left_signed} {operator} {right_signed}) /\\ {MASK})))"
+                ),
+            ]
+        }
+        Op::UnsignedMin => vec![format!("{next} is min({x}, {rhs})")],
+        Op::UnsignedMax => vec![format!("{next} is max({x}, {rhs})")],
+        Op::SignedMin | Op::SignedMax => {
+            let function = if op == Op::SignedMin { "min" } else { "max" };
+            vec![format!(
+                "{next} is xor({function}(xor({x}, {SIGN_BIT}), xor({rhs}, {SIGN_BIT})), {SIGN_BIT})"
+            )]
+        }
+        Op::LeadingZeros => vec![format!("leading_zeros64({x}, {next})")],
+        Op::TrailingZeros => vec![format!("trailing_zeros64({x}, {next})")],
+        Op::PopCount => vec![format!("pop_count64({x}, {next})")],
+        Op::ByteSwap => vec![format!("byte_swap64({x}, {next})")],
+    }
+}
+
+/// The goals of one narrow operation, from `x` onto `next`.
+///
+/// Both words keep their low `bits` bits. The signed operations read them as `bits`-bit
+/// two's complement integers. Every value stays an unbounded integer until the final mask.
+fn narrow(op: Op, (bits, signed): (u32, bool), x: &str, rhs: &str, next: &str, tag: &str) -> Vec<String> {
+    let all = (1_u64 << bits) - 1;
+    let sign = 1_u64 << (bits - 1);
+    let top = bits - 1;
+    let (n, r, value) = (format!("Na{tag}"), format!("Nb{tag}"), format!("Nv{tag}"));
+    let (sn, sr) = (format!("Nc{tag}"), format!("Nd{tag}"));
+    let shift = format!("Nt{tag}");
+    // Each goal binds only the words that the operation reads, so no variable is a singleton.
+    let mut goals = vec![format!("{n} is ({x} /\\ {all})")];
+    if !op.is_unary() {
+        goals.push(format!("{r} is ({rhs} /\\ {all})"));
+    }
+    if matches!(
+        op,
+        Op::SignedShr | Op::SignedDiv | Op::SignedRem | Op::SignedMin | Op::SignedMax
+    ) {
+        goals.push(format!("{sn} is (xor({n}, {sign}) - {sign})"));
+    }
+    if matches!(
+        op,
+        Op::SignedDiv | Op::SignedRem | Op::SignedMin | Op::SignedMax
+    ) {
+        goals.push(format!("{sr} is (xor({r}, {sign}) - {sign})"));
+    }
+    goals.push(match op {
+        Op::Add => format!("{value} is ({n} + {r})"),
+        Op::Sub => format!("{value} is ({n} - {r})"),
+        Op::Mul => format!("{value} is ({n} * {r})"),
+        Op::Xor => format!("{value} is xor({n}, {r})"),
+        Op::And => format!("{value} is ({n} /\\ {r})"),
+        Op::Or => format!("{value} is ({n} \\/ {r})"),
+        Op::Shl => format!("{value} is ({n} << ({r} /\\ {top}))"),
+        Op::Shr => format!("{value} is ({n} >> ({r} /\\ {top}))"),
+        // The complement of a negative word is non-negative, so no shift reads a negative integer.
+        Op::SignedShr => format!(
+            "{shift} is ({r} /\\ {top}), \
+             ({sn} < 0 -> {value} is \\((\\({sn})) >> {shift}) ; {value} is ({sn} >> {shift}))"
+        ),
+        Op::RotateLeft => format!(
+            "{shift} is ({r} /\\ {top}), \
+             ({shift} =:= 0 -> {value} = {n} ; {value} is (({n} << {shift}) \\/ ({n} >> ({bits} - {shift}))))"
+        ),
+        Op::UnsignedDiv => format!("({r} =:= 0 -> {value} = {n} ; {value} is ({n} // {r}))"),
+        Op::UnsignedRem => format!("({r} =:= 0 -> {value} = {n} ; {value} is ({n} rem {r}))"),
+        Op::SignedDiv | Op::SignedRem => {
+            let operator = if op == Op::SignedDiv { "//" } else { "rem" };
+            format!(
+                "(({r} =:= 0 ; {n} =:= {sign}, {r} =:= {all}) -> {value} = {n} ; \
+                 {value} is ({sn} {operator} {sr}))"
+            )
+        }
+        Op::UnsignedMin => format!("{value} is min({n}, {r})"),
+        Op::UnsignedMax => format!("{value} is max({n}, {r})"),
+        Op::SignedMin => format!("{value} is min({sn}, {sr})"),
+        Op::SignedMax => format!("{value} is max({sn}, {sr})"),
+        Op::LeadingZeros => format!(
+            "leading_zeros64({n}, {shift}), {value} is ({shift} - {})",
+            64 - bits
+        ),
+        Op::TrailingZeros => {
+            format!("trailing_zeros64(({n} \\/ {}), {value})", 1_u64 << bits)
+        }
+        Op::PopCount => format!("pop_count64({n}, {value})"),
+        Op::ByteSwap => format!(
+            "byte_swap64({n}, {shift}), {value} is ({shift} >> {})",
+            64 - bits
+        ),
+    });
+    if signed {
+        goals.push(format!(
+            "{next} is ((xor(({value} /\\ {all}), {sign}) - {sign}) /\\ {MASK})"
+        ));
+    } else {
+        goals.push(format!("{next} is ({value} /\\ {all})"));
+    }
+    goals
+}
+
+/// The helper predicates of the schema 2 bit operations. Each loops over the bits of a word.
+const OBSERVED_HELPERS: &str = "\
+pop_count64(X, N) :- pop_count64(X, 0, N).
+pop_count64(0, N, N) :- !.
+pop_count64(X, A, N) :- A1 is A + (X /\\ 1), X1 is X >> 1, pop_count64(X1, A1, N).
+
+leading_zeros64(X, N) :- bit_length64(X, 0, L), N is 64 - L.
+bit_length64(0, L, L) :- !.
+bit_length64(X, A, L) :- A1 is A + 1, X1 is X >> 1, bit_length64(X1, A1, L).
+
+trailing_zeros64(0, 64) :- !.
+trailing_zeros64(X, N) :- trailing_zeros64(X, 0, N).
+trailing_zeros64(X, A, N) :- ( X /\\ 1 =:= 1 -> N = A ; A1 is A + 1, X1 is X >> 1, trailing_zeros64(X1, A1, N) ).
+
+byte_swap64(X, R) :- byte_swap64(X, 8, 0, R).
+byte_swap64(_, 0, R, R) :- !.
+byte_swap64(X, K, A, R) :- A1 is ((A << 8) \\/ (X /\\ 255)), X1 is X >> 8, K1 is K - 1, byte_swap64(X1, K1, A1, R).
+
+";
+
+/// The right operand of one schema 2 step.
+///
+/// `slots` holds the accumulator variable that each save slot keeps.
+fn operand(source: Operand, immediate: u64, first: &str, slots: &[String; SLOTS]) -> String {
+    match source {
+        Operand::Mixed => right_operand("Y", immediate),
+        Operand::Constant => literal(immediate),
+        Operand::Input => "Y".to_owned(),
+        Operand::First => first.to_owned(),
+        Operand::Saved(slot) => slots[slot].clone(),
     }
 }
 
@@ -94,6 +245,7 @@ fn switch_clause_body(
 /// Emit a stratisfied Prolog program for a valid case.
 pub fn source(case: &Case) -> String {
     case.validate().expect("Prolog source needs a valid case");
+    let observed = case.observes_every_step();
     let mut out = String::from("%% Generated Prolog for one valid case.\n\n");
 
     for (index, &[x, y]) in case.inputs.iter().enumerate() {
@@ -124,28 +276,54 @@ pub fn source(case: &Case) -> String {
             limit,
             op,
             immediate,
+            operand,
         } = step
         {
             let body = transform(*op, "X", "Rhs", "X1", &format!("l{index}"));
-            writeln!(
-                out,
-                "loop_{index}(I, N, X, Y, Out) :-\n\
-                 \x20 ( I >= N -> Out = X\n\
-                 \x20 ; I1 is I + 1, Rhs is xor(xor(Y, {}), I), {},\n\
-                 \x20   loop_{index}(I1, N, X1, Y, Out) ).\n",
-                literal(*immediate),
-                body.join(", ")
-            )
-            .unwrap();
-            writeln!(
-                out,
-                "loop_run_{index}(X, Y, Out) :-\n\
-                 \x20 N is (Y mod {}),\n\
-                 \x20 loop_{index}(0, N, X, Y, Out).\n",
-                literal(u64::from(*limit) + 1)
-            )
-            .unwrap();
+            if operand.is_mixed() {
+                writeln!(
+                    out,
+                    "loop_{index}(I, N, X, Y, Out) :-\n\
+                     \x20 ( I >= N -> Out = X\n\
+                     \x20 ; I1 is I + 1, Rhs is xor(xor(Y, {}), I), {},\n\
+                     \x20   loop_{index}(I1, N, X1, Y, Out) ).\n",
+                    literal(*immediate),
+                    body.join(", ")
+                )
+                .unwrap();
+                writeln!(
+                    out,
+                    "loop_run_{index}(X, Y, Out) :-\n\
+                     \x20 N is (Y mod {}),\n\
+                     \x20 loop_{index}(0, N, X, Y, Out).\n",
+                    literal(u64::from(*limit) + 1)
+                )
+                .unwrap();
+            } else {
+                // The caller passes the operand word B, so the loop reads no slot or input itself.
+                writeln!(
+                    out,
+                    "loop_{index}(I, N, X, B, Out) :-\n\
+                     \x20 ( I >= N -> Out = X\n\
+                     \x20 ; I1 is I + 1, Rhs is xor(B, I), {},\n\
+                     \x20   loop_{index}(I1, N, X1, B, Out) ).\n",
+                    body.join(", ")
+                )
+                .unwrap();
+                writeln!(
+                    out,
+                    "loop_run_{index}(X, Y, B, Out) :-\n\
+                     \x20 N is (Y mod {}),\n\
+                     \x20 loop_{index}(0, N, X, B, Out).\n",
+                    literal(u64::from(*limit) + 1)
+                )
+                .unwrap();
+            }
         }
+    }
+
+    if observed {
+        out.push_str(OBSERVED_HELPERS);
     }
 
     out.push_str("%% stored_last(+List, +Index, -Value) keeps the last write for one index.\n");
@@ -159,17 +337,26 @@ pub fn source(case: &Case) -> String {
     out.push_str("%% generated(+InputIndex, +X0, +Y, -Result, -StoreList)\n");
     out.push_str("generated(I, X0, Y, R, S) :-\n");
     out.push_str("    S0 = [],\n");
+    if observed {
+        out.push_str("    H0 = 0,\n");
+    }
     let mut accumulator = "X0".to_owned();
     let mut stores = "S0".to_owned();
     let mut store_count = 0_usize;
+    let mut slots: [String; SLOTS] = std::array::from_fn(|_| "0".to_owned());
     for (index, step) in case.steps.iter().enumerate() {
         let next = format!("X{}", index + 1);
         match *step {
-            Step::Scalar { op, immediate } => {
+            Step::Scalar {
+                op,
+                immediate,
+                operand: source,
+                ..
+            } => {
                 let body = transform(
                     op,
                     &accumulator,
-                    &right_operand("Y", immediate),
+                    &operand(source, immediate, "X0", &slots),
                     &next,
                     &format!("{index}"),
                 );
@@ -181,15 +368,25 @@ pub fn source(case: &Case) -> String {
                 then_op,
                 else_op,
                 immediate,
+                operand: source,
+                mask,
+                ..
             } => {
-                let rhs = right_operand("Y", immediate);
+                let rhs = operand(source, immediate, "X0", &slots);
                 let pivot_term = format!("xor(Y, {})", literal(pivot));
                 let then_body = transform(then_op, &accumulator, &rhs, &next, &format!("t{index}"));
                 let else_body = transform(else_op, &accumulator, &rhs, &next, &format!("e{index}"));
+                let test = match condition {
+                    Condition::Equal if mask != u64::MAX => {
+                        let mask = literal(mask);
+                        format!("({accumulator} /\\ {mask}) =:= ({pivot_term} /\\ {mask})")
+                    }
+                    _ => comparison(condition, &accumulator, &pivot_term),
+                };
                 writeln!(
                     out,
                     "    ({} -> ({}) ; ({})),",
-                    comparison(condition, &accumulator, &pivot_term),
+                    test,
                     then_body.join(", "),
                     else_body.join(", "),
                 )
@@ -198,8 +395,18 @@ pub fn source(case: &Case) -> String {
             Step::Switch { .. } => {
                 writeln!(out, "    switch_{index}({}, Y, {}),", accumulator, next).unwrap();
             }
-            Step::Loop { .. } => {
-                writeln!(out, "    loop_run_{index}({}, Y, {}),", accumulator, next).unwrap();
+            Step::Loop {
+                operand: source,
+                immediate,
+                ..
+            } => {
+                if source.is_mixed() {
+                    writeln!(out, "    loop_run_{index}({}, Y, {}),", accumulator, next).unwrap();
+                } else {
+                    let base = operand(source, immediate, "X0", &slots);
+                    writeln!(out, "    loop_run_{index}({accumulator}, Y, {base}, {next}),")
+                        .unwrap();
+                }
             }
             Step::Load { index: buffer } => {
                 writeln!(out, "    buffer({buffer}, {}),", next).unwrap();
@@ -211,13 +418,47 @@ pub fn source(case: &Case) -> String {
                 writeln!(out, "    {next} = {accumulator},").unwrap();
                 stores = updated;
             }
+            Step::Save { slot } => {
+                writeln!(out, "    {next} = {accumulator},").unwrap();
+                slots[slot] = accumulator.clone();
+            }
+            Step::Narrow {
+                bits,
+                signed,
+                op,
+                immediate,
+                operand: source,
+            } => {
+                let body = narrow(
+                    op,
+                    (bits, signed),
+                    &accumulator,
+                    &operand(source, immediate, "X0", &slots),
+                    &next,
+                    &format!("{index}"),
+                );
+                writeln!(out, "    {},", body.join(", ")).unwrap();
+            }
+        }
+        if observed {
+            writeln!(
+                out,
+                "    H{} is xor(((H{index} << 7) /\\ {MASK}) \\/ (H{index} >> 57), {next}),",
+                index + 1
+            )
+            .unwrap();
         }
         accumulator = next;
     }
+    let observed_word = if observed {
+        format!("H{}", case.steps.len())
+    } else {
+        accumulator
+    };
     writeln!(
         out,
         "    R is ((xor({}, ((Y << 17) \\/ (Y >> 47)))) /\\ {MASK}),",
-        accumulator
+        observed_word
     )
     .unwrap();
     writeln!(out, "    S = {stores}.").unwrap();
@@ -256,26 +497,13 @@ mod tests {
             seed: 55,
             inputs: vec![[u64::MAX, 1 << 63], [0, 3]],
             steps: vec![
-                Step::Scalar {
-                    op: Op::SignedShr,
-                    immediate: 0,
-                },
-                Step::Branch {
-                    condition: Condition::SignedLess,
-                    pivot: u64::MAX,
-                    then_op: Op::RotateLeft,
-                    else_op: Op::Mul,
-                    immediate: 1,
-                },
+                Step::scalar(Op::SignedShr, 0),
+                Step::branch(Condition::SignedLess, u64::MAX, Op::RotateLeft, Op::Mul, 1),
                 Step::Switch {
                     cases: vec![(u64::MAX, Op::Sub, 2), (0, Op::Shl, 63)],
                     default: (Op::Xor, 5),
                 },
-                Step::Loop {
-                    limit: 3,
-                    op: Op::SignedShr,
-                    immediate: 7,
-                },
+                Step::repeat(3, Op::SignedShr, 7),
             ],
             buffers: None,
             contract: None,
@@ -314,17 +542,10 @@ mod tests {
             seed: 601,
             inputs: vec![[0, 0], [u64::MAX, u64::MAX]],
             steps: vec![
-                Step::Loop {
-                    limit: 32,
-                    op: Op::RotateLeft,
-                    immediate: u64::MAX,
-                },
+                Step::repeat(32, Op::RotateLeft, u64::MAX),
                 Step::Store { index: 15 },
                 Step::Load { index: 15 },
-                Step::Scalar {
-                    op: Op::SignedShr,
-                    immediate: 63,
-                },
+                Step::scalar(Op::SignedShr, 63),
             ],
             buffers: Some(Buffers {
                 input: (0..16).map(|index| (1_u64 << 63) | index).collect(),
@@ -384,10 +605,7 @@ mod tests {
         case.steps = vec![
             Step::Load { index: 0 },
             Step::Store { index: 1 },
-            Step::Scalar {
-                op: Op::Add,
-                immediate: 0,
-            },
+            Step::scalar(Op::Add, 0),
             Step::Store { index: 1 },
         ];
         let source = source(&case);

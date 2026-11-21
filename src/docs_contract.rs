@@ -5651,7 +5651,7 @@ mod tests {
         );
     }
 
-    /// The workflow guide names the generated input count.
+    /// The workflow guide names the generated input count of both scalar profiles.
     #[test]
     fn the_default_case_holds_the_documented_input_pairs() {
         let text = std::fs::read_to_string(
@@ -5659,11 +5659,17 @@ mod tests {
         )
         .expect("The workflow guide reads");
         assert!(
-            text.contains("Generated cases use 116 input pairs."),
+            text.contains("Generated cases use 128 input pairs."),
             "The guide keeps the input count"
         );
+        assert!(
+            text.contains("`--generation scalar` cases use 116 input pairs."),
+            "The guide keeps the schema 1 input count"
+        );
+        let case = compiler_lab::case::generate_observed(1, 24);
+        assert_eq!(case.inputs.len(), 128, "The default case holds 128 pairs");
         let case = compiler_lab::case::generate(1, 24);
-        assert_eq!(case.inputs.len(), 116, "The default case holds 116 pairs");
+        assert_eq!(case.inputs.len(), 116, "A scalar-v1 case holds 116 pairs");
     }
 
     /// The workflow lane table names only accepted lane values.
@@ -6105,7 +6111,7 @@ mod tests {
         }
     }
 
-    /// The guides promise 116 input pairs in an ordinary generated case.
+    /// The guides promise 128 input pairs in an ordinary generated case.
     #[test]
     fn an_ordinary_case_holds_the_documented_input_count() {
         let text = std::fs::read_to_string(
@@ -6113,11 +6119,13 @@ mod tests {
         )
         .expect("The workflow guide reads");
         assert!(
-            text.contains("Generated cases use 116 input pairs."),
+            text.contains("Generated cases use 128 input pairs."),
             "The guide keeps the documented count"
         );
-        let case = compiler_lab::case::generate(1, 24);
-        assert_eq!(case.inputs.len(), 116, "The generated case count");
+        for seed in [1, 4] {
+            let case = compiler_lab::case::generate_observed(seed, 24);
+            assert_eq!(case.inputs.len(), 128, "The generated case count");
+        }
         let switch = compiler_lab::case::generate(4, 24);
         assert!(
             switch.inputs.len() <= 128 && switch.inputs.len() > 116,

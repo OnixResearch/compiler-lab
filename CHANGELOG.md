@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Add case schema 2. Its result folds the accumulator after every step into a checksum.
+- Add schema 2 operand kinds, save slots, narrow 8, 16, and 32-bit steps, masked equality, and select and wide hints.
+- Add guarded division and remainder, minimum, maximum, bit counts, and byte swap to schema 2.
+- Add the scalar-v2 generation profile, and make it the default for run, generate, guided, and generator-metrics.
+- Select scalar-v2 constants from boundary words, and never let a constant make its operation an identity.
+- Balance scalar-v2 branch pivots over the inputs, and keep the two branch arms different.
+- Give recoverable updates half of the scalar-v2 operation weight, and use the first input as an operand.
+- Add the generator-metrics command and committed detection floors for scalar-v2.
+- Emit case schema 2 in every run lane.
+- Compute wide steps through i128 values in the CLIF and Rust lanes.
+- Mark the generated C function noinline, and read its inputs from a volatile table.
+- Refuse case schema 2 in the assembly, RISC-V, Verus, and Wasm proof lanes.
+- Add Kani bounds for the schema 2 operations, operands, masked branches, narrow steps, and the checksum.
+- Add the nightly campaign workflow and its rotating-seed driver.
+- Add planted Cranelift bug controls that record the cases to detection.
+- Check one fixed LLVM wrong-code witness under affected and fixed Clang releases.
+- Run protocol and documentation checks on every pull request.
 - Name the codegen file that an unavailable backend lacks.
 - Name the contract gap in an unsupported daemon run.
 - Name the cause when a daemon fail holds no process.

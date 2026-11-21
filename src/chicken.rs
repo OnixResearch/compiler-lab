@@ -5,7 +5,7 @@
 //! That conversion sends negative bignums through the CHICKEN shift.
 
 use crate::case::Case;
-use crate::evaluator::{Condition, Step};
+use crate::evaluator::{Condition, Operand, SLOTS, Step};
 use crate::integer::Op;
 use std::fmt::Write;
 
@@ -38,6 +38,19 @@ fn right_operand(y: &str, immediate: u64) -> String {
     format!("(u64 (bitwise-xor {y} {}))", literal(immediate))
 }
 
+/// The Scheme expression for one operand source.
+///
+/// `saved` holds the accumulator binding that each slot copied, or None while the slot holds zero.
+fn operand_value(operand: Operand, immediate: u64, saved: &[Option<String>; SLOTS]) -> String {
+    match operand {
+        Operand::Mixed => right_operand("y", immediate),
+        Operand::Constant => literal(immediate),
+        Operand::Input => "y".to_owned(),
+        Operand::First => "x0".to_owned(),
+        Operand::Saved(slot) => saved[slot].clone().unwrap_or_else(|| "0".to_owned()),
+    }
+}
+
 /// The Scheme expression for one operation.
 fn operation(op: Op, x: &str, rhs: &str) -> String {
     match op {
@@ -51,22 +64,96 @@ fn operation(op: Op, x: &str, rhs: &str) -> String {
         Op::Shr => format!("(u64 (shr64 {x} (bitwise-and {rhs} {SHIFT_MASK})))"),
         Op::SignedShr => format!("(signed-shr {x} {rhs})"),
         Op::RotateLeft => format!("(rotl64 {x} {rhs})"),
+        Op::UnsignedDiv => format!("(udiv64 {x} {rhs})"),
+        Op::UnsignedRem => format!("(urem64 {x} {rhs})"),
+        Op::SignedDiv => format!("(sdiv64 {x} {rhs})"),
+        Op::SignedRem => format!("(srem64 {x} {rhs})"),
+        Op::UnsignedMin => format!("(min {x} {rhs})"),
+        Op::UnsignedMax => format!("(max {x} {rhs})"),
+        Op::SignedMin => format!("(smin64 {x} {rhs})"),
+        Op::SignedMax => format!("(smax64 {x} {rhs})"),
+        Op::LeadingZeros => format!("(clz64 {x})"),
+        Op::TrailingZeros => format!("(ctz64 {x})"),
+        Op::PopCount => format!("(popcount64 {x})"),
+        Op::ByteSwap => format!("(bswap64 {x})"),
     }
 }
 
-/// The Scheme comparison of the accumulator against a pivot.
-fn comparison(condition: Condition, x: &str, pivot: u64) -> String {
+/// The Scheme expression for one operation on the low `bits` bits.
+///
+/// It reads the bindings `n` and `r`, which hold the masked operands, and `shift`, which holds `r` modulo `bits`.
+fn narrow_operation(op: Op, bits: u32) -> String {
+    match op {
+        Op::Shl => "(arithmetic-shift n shift)".to_owned(),
+        Op::Shr => "(shr64 n shift)".to_owned(),
+        Op::SignedShr => format!("(floor-div (sext {bits} n) (expt 2 shift))"),
+        Op::RotateLeft => format!(
+            "(if (= shift 0) n (bitwise-ior (arithmetic-shift n shift) (shr64 n (- {bits} shift))))"
+        ),
+        Op::SignedDiv => {
+            format!("(if (narrow-guard {bits} n r) n (quotient (sext {bits} n) (sext {bits} r)))")
+        }
+        Op::SignedRem => {
+            format!("(if (narrow-guard {bits} n r) n (remainder (sext {bits} n) (sext {bits} r)))")
+        }
+        Op::SignedMin => format!("(if (< (sext {bits} r) (sext {bits} n)) r n)"),
+        Op::SignedMax => format!("(if (< (sext {bits} n) (sext {bits} r)) r n)"),
+        Op::LeadingZeros => format!("(- {bits} (integer-length n))"),
+        Op::TrailingZeros => format!("(ctz64 (bitwise-ior n (arithmetic-shift 1 {bits})))"),
+        Op::ByteSwap => format!("(shr64 (bswap64 n) (- 64 {bits}))"),
+        _ => operation(op, "n", "r"),
+    }
+}
+
+/// The Scheme comparison of the accumulator against a pivot. Equal compares only the bits in mask.
+fn comparison(condition: Condition, x: &str, pivot: u64, mask: u64) -> String {
     let right = format!("(u64 (bitwise-xor y {}))", literal(pivot));
     match condition {
+        Condition::Equal if mask != u64::MAX => {
+            let mask = literal(mask);
+            format!("(= (bitwise-and {x} {mask}) (bitwise-and {right} {mask}))")
+        }
         Condition::Equal => format!("(= {x} {right})"),
         Condition::UnsignedLess => format!("(< {x} {right})"),
         Condition::SignedLess => format!("(< (s64 {x}) (s64 {right}))"),
     }
 }
 
+/// Helpers that only case schema 2 programs call.
+///
+/// Every division is guarded, so a zero divisor or the overflowing signed quotient keeps the dividend.
+const OBSERVED_HELPERS: &str = "\
+(define (udiv64 a b) (if (= b 0) a (quotient a b)))
+(define (urem64 a b) (if (= b 0) a (remainder a b)))
+(define (signed-guard a b) (or (= b 0) (and (= a sign-bit) (= b mask))))
+(define (sdiv64 a b) (if (signed-guard a b) a (u64 (quotient (s64 a) (s64 b)))))
+(define (srem64 a b) (if (signed-guard a b) a (u64 (remainder (s64 a) (s64 b)))))
+(define (smin64 a b) (if (< (s64 b) (s64 a)) b a))
+(define (smax64 a b) (if (< (s64 a) (s64 b)) b a))
+(define (clz64 a) (- 64 (integer-length a)))
+(define (ctz64 a) (if (= a 0) 64 (- (integer-length (bitwise-and a (- 0 a))) 1)))
+(define (popcount64 a)
+  (let loop ((value a) (count 0))
+    (if (= value 0) count (loop (bitwise-and value (- value 1)) (+ count 1)))))
+(define (bswap64 a)
+  (let loop ((index 0) (value a) (swapped 0))
+    (if (= index 8)
+        swapped
+        (loop (+ index 1) (quotient value 256) (+ (* swapped 256) (bitwise-and value 255))))))
+(define (low-bits bits value) (bitwise-and value (- (arithmetic-shift 1 bits) 1)))
+(define (sext bits value)
+  (if (>= value (arithmetic-shift 1 (- bits 1))) (- value (arithmetic-shift 1 bits)) value))
+(define (narrow-guard bits n r)
+  (or (= r 0) (and (= n (arithmetic-shift 1 (- bits 1))) (= r (low-bits bits mask)))))
+(define (narrow-finish bits signed value)
+  (let ((low (low-bits bits value))) (if signed (u64 (sext bits low)) low)))
+
+";
+
 /// Emit a standalone CHICKEN program for one case.
 pub fn source(case: &Case) -> String {
     case.validate().expect("Scheme source needs a valid case");
+    let observed = case.observes_every_step();
     let mut out = String::from(
         ";; Generated CHICKEN Scheme for one valid case.\n\
          (import (chicken bitwise) (chicken base))\n\n\
@@ -99,9 +186,12 @@ pub fn source(case: &Case) -> String {
          \x20   (if (= amount 0)\n\
          \x20       (u64 value)\n\
          \x20       (u64 (bitwise-ior (arithmetic-shift (u64 value) amount)\n\
-         \x20                         (shr64 (u64 value) (- 64 amount)))))))\n\n\
-         (define inputs (vector",
+         \x20                         (shr64 (u64 value) (- 64 amount)))))))\n\n",
     );
+    if observed {
+        out.push_str(OBSERVED_HELPERS);
+    }
+    out.push_str("(define inputs (vector");
     for [x, y] in &case.inputs {
         write!(out, " (list {} {})", literal(*x), literal(*y)).unwrap();
     }
@@ -119,6 +209,10 @@ pub fn source(case: &Case) -> String {
         "\n(define (generated start y)\n  (let ((output (make-vector output-len 0)))\n    (let* (\n",
     );
     out.push_str("        (x0 (u64 start))");
+    if observed {
+        out.push_str("\n        (h0 0)");
+    }
+    let mut saved: [Option<String>; SLOTS] = Default::default();
     for (index, step) in case.steps.iter().enumerate() {
         let next = format!("x{}", index + 1);
         let current = format!("x{index}");
@@ -133,8 +227,17 @@ pub fn source(case: &Case) -> String {
                 )
                 .unwrap();
             }
-            Step::Scalar { op, immediate } => {
-                let rhs = right_operand("y", immediate);
+            Step::Save { slot } => {
+                writeln!(out, "\n        ({next} {current})").unwrap();
+                saved[slot] = Some(current);
+            }
+            Step::Scalar {
+                op,
+                immediate,
+                operand,
+                ..
+            } => {
+                let rhs = operand_value(operand, immediate, &saved);
                 writeln!(out, "\n        ({next} {})", operation(op, &current, &rhs)).unwrap();
             }
             Step::Branch {
@@ -143,12 +246,15 @@ pub fn source(case: &Case) -> String {
                 then_op,
                 else_op,
                 immediate,
+                operand,
+                mask,
+                ..
             } => {
-                let rhs = right_operand("y", immediate);
+                let rhs = operand_value(operand, immediate, &saved);
                 writeln!(
                     out,
                     "\n        ({next} (if {}\n                   {}\n                   {}))",
-                    comparison(condition, &current, pivot),
+                    comparison(condition, &current, pivot, mask),
                     operation(then_op, &current, &rhs),
                     operation(else_op, &current, &rhs)
                 )
@@ -176,11 +282,19 @@ pub fn source(case: &Case) -> String {
                 limit,
                 op,
                 immediate,
+                operand,
             } => {
-                let rhs = format!(
-                    "(u64 (bitwise-xor (bitwise-xor y {}) index))",
-                    literal(immediate)
-                );
+                let rhs = if operand.is_mixed() {
+                    format!(
+                        "(u64 (bitwise-xor (bitwise-xor y {}) index))",
+                        literal(immediate)
+                    )
+                } else {
+                    format!(
+                        "(u64 (bitwise-xor {} index))",
+                        operand_value(operand, immediate, &saved)
+                    )
+                };
                 writeln!(
                     out,
                     "\n        ({next} (let loop ((index 0) (value {current}))\n\
@@ -192,12 +306,45 @@ pub fn source(case: &Case) -> String {
                 )
                 .unwrap();
             }
+            Step::Narrow {
+                bits,
+                signed,
+                op,
+                immediate,
+                operand,
+            } => {
+                writeln!(
+                    out,
+                    "\n        ({next} (let* ((n (low-bits {bits} {current}))\n\
+                     \x20                     (r (low-bits {bits} {}))\n\
+                     \x20                     (shift (bitwise-and r {})))\n\
+                     \x20                (narrow-finish {bits} {} {})))",
+                    operand_value(operand, immediate, &saved),
+                    bits - 1,
+                    if signed { "#t" } else { "#f" },
+                    narrow_operation(op, bits)
+                )
+                .unwrap();
+            }
+        }
+        if observed {
+            writeln!(
+                out,
+                "        (h{} (bitwise-xor (rotl64 h{index} 7) {next}))",
+                index + 1
+            )
+            .unwrap();
         }
     }
-    let last = format!("x{}", case.steps.len());
+    let steps = case.steps.len();
+    let observation = if observed {
+        format!("h{steps}")
+    } else {
+        format!("x{steps}")
+    };
     writeln!(
         out,
-        "\n        (result (u64 (bitwise-xor {last} (rotl64 y 17))))) \n\
+        "\n        (result (u64 (bitwise-xor {observation} (rotl64 y 17))))) \n\
          \x20   (values result output))))\n"
     )
     .unwrap();
@@ -226,22 +373,9 @@ mod tests {
             seed: 901,
             inputs: vec![[u64::MAX, 1 << 63], [0, 0]],
             steps: vec![
-                Step::Scalar {
-                    op: Op::SignedShr,
-                    immediate: u64::MAX,
-                },
-                Step::Branch {
-                    condition: Condition::SignedLess,
-                    pivot: 1 << 63,
-                    then_op: Op::RotateLeft,
-                    else_op: Op::Add,
-                    immediate: 0,
-                },
-                Step::Loop {
-                    limit: 4,
-                    op: Op::Shr,
-                    immediate: 3,
-                },
+                Step::scalar(Op::SignedShr, u64::MAX),
+                Step::branch(Condition::SignedLess, 1 << 63, Op::RotateLeft, Op::Add, 0),
+                Step::repeat(4, Op::Shr, 3),
                 Step::Load { index: 1 },
                 Step::Store { index: 0 },
                 Step::Switch {
@@ -281,23 +415,17 @@ mod tests {
             .collect();
         for seed in 1..12 {
             cases.push(crate::case::generate(seed, 12));
+            cases.push(crate::case::generate_observed(seed, 48));
         }
         cases.push(Case {
             schema: SCHEMA,
             seed: 501,
             inputs: vec![[0, 0], [u64::MAX, u64::MAX]],
             steps: vec![
-                Step::Loop {
-                    limit: 32,
-                    op: Op::RotateLeft,
-                    immediate: u64::MAX,
-                },
+                Step::repeat(32, Op::RotateLeft, u64::MAX),
                 Step::Store { index: 15 },
                 Step::Load { index: 15 },
-                Step::Scalar {
-                    op: Op::SignedShr,
-                    immediate: 63,
-                },
+                Step::scalar(Op::SignedShr, 63),
             ],
             buffers: Some(Buffers {
                 input: (0..16).map(|index| (1_u64 << 63) | index).collect(),

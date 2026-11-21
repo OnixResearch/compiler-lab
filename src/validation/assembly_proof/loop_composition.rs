@@ -1,5 +1,5 @@
 use super::{Bundle, KernelControl};
-use crate::evaluator::Step;
+use crate::evaluator::{Operand, Step};
 use crate::integer::Op;
 use std::fmt::Write;
 
@@ -22,6 +22,7 @@ fn blocks(bundle: &Bundle, collect: bool) -> Option<(Vec<Block>, u64)> {
         limit,
         op: Op::Add,
         immediate: 0,
+        operand: Operand::Mixed,
     } = bundle.case.steps[0]
     else {
         return None;
@@ -31,7 +32,7 @@ fn blocks(bundle: &Bundle, collect: bool) -> Option<(Vec<Block>, u64)> {
         || !(2..=32).contains(&modulus)
         || !bundle.case.steps.iter().all(|step| {
             matches!(step,
-            Step::Loop { limit: other, op: Op::Add, immediate: 0 } if *other == limit)
+            Step::Loop { limit: other, op: Op::Add, immediate: 0, operand: Operand::Mixed } if *other == limit)
         })
     {
         return None;

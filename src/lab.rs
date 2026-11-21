@@ -2970,10 +2970,10 @@ mod tests {
             schema: compiler_lab::case::SCHEMA,
             seed: 19,
             inputs: vec![[0, 0], [1 << 63, 63], [u64::MAX, 64]],
-            steps: vec![compiler_lab::evaluator::Step::Scalar {
-                op: compiler_lab::integer::Op::SignedShr,
-                immediate: 0,
-            }],
+            steps: vec![compiler_lab::evaluator::Step::scalar(
+                compiler_lab::integer::Op::SignedShr,
+                0,
+            )],
         }
     }
 

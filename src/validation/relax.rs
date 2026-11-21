@@ -545,7 +545,12 @@ pub(crate) fn relax_source(case: &Case, nonce: [u64; 2]) -> Result<String> {
 /// The evaluator's outputs for the case inputs and then the nonce.
 fn expected(case: &Case, nonce: [u64; 2]) -> Vec<u64> {
     let mut values = case.expected();
-    values.push(crate::evaluator::evaluate(&case.steps, nonce[0], nonce[1]));
+    values.push(crate::evaluator::evaluate(
+        &case.steps,
+        case.observation(),
+        nonce[0],
+        nonce[1],
+    ));
     values
 }
 
@@ -1515,7 +1520,7 @@ mod tests {
         assert_eq!(values.len(), case.inputs.len() + 1);
         assert_eq!(
             *values.last().unwrap(),
-            crate::evaluator::evaluate(&case.steps, 11, 13)
+            crate::evaluator::evaluate(&case.steps, case.observation(), 11, 13)
         );
     }
 

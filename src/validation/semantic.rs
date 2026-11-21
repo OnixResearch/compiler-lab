@@ -312,17 +312,8 @@ mod tests {
             seed: 5,
             inputs: vec![[0, 0]],
             steps: vec![
-                Step::Branch {
-                    condition: Condition::Equal,
-                    pivot: 3,
-                    then_op: Op::Add,
-                    else_op: Op::Xor,
-                    immediate: 1,
-                },
-                Step::Scalar {
-                    op: Op::Mul,
-                    immediate: 7,
-                },
+                Step::branch(Condition::Equal, 3, Op::Add, Op::Xor, 1),
+                Step::scalar(Op::Mul, 7),
             ],
         }
     }

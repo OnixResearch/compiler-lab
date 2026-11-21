@@ -2,12 +2,6 @@ name: Documentation checks
 
 on:
   pull_request:
-    paths:
-      - "docs/**"
-      - "README.md"
-      - "CONTRIBUTING.md"
-      - "nix/check-docs.py"
-      - ".github/workflows/docs.yml"
   push:
     paths:
       - "docs/**"

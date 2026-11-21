@@ -63,6 +63,15 @@ pub fn apply(op: Op, x: u64, rhs: u64) -> u64 {
     }
 }
 
+/// Model division only when the operands satisfy the primitive's preconditions.
+pub fn guarded_division(op: Op, x: u64, rhs: u64) -> u64 {
+    assert!(rhs != 0, "division must guard a zero divisor");
+    if matches!(op, Op::SignedDiv | Op::SignedRem) {
+        assert!(x as i64 != i64::MIN || rhs as i64 != -1, "division must guard overflow");
+    }
+    apply(op, x, rhs)
+}
+
 struct Pair {
     first: Entry,
     calls: u8,

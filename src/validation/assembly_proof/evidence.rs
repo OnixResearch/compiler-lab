@@ -227,25 +227,28 @@ fn alter(session: &Session, directory: &str, bundle: &Bundle, mutation: Mutation
         }
         Mutation::StaleSpec => {
             if changed.case.steps.is_empty() {
-                changed.case.steps.push(crate::evaluator::Step::Scalar {
-                    op: crate::integer::Op::Add,
-                    immediate: 1,
-                });
+                changed
+                    .case
+                    .steps
+                    .push(crate::evaluator::Step::scalar(crate::integer::Op::Add, 1));
             } else {
                 match &mut changed.case.steps[0] {
                     crate::evaluator::Step::Scalar { immediate, .. }
                     | crate::evaluator::Step::Branch { immediate, .. }
-                    | crate::evaluator::Step::Loop { immediate, .. } => {
+                    | crate::evaluator::Step::Loop { immediate, .. }
+                    | crate::evaluator::Step::Narrow { immediate, .. } => {
                         *immediate = immediate.wrapping_add(1)
                     }
                     crate::evaluator::Step::Switch { default, .. } => {
                         default.1 = default.1.wrapping_add(1);
                     }
-                    crate::evaluator::Step::Load { .. } | crate::evaluator::Step::Store { .. } => {
-                        changed.case.steps.push(crate::evaluator::Step::Scalar {
-                            op: crate::integer::Op::Add,
-                            immediate: 1,
-                        });
+                    crate::evaluator::Step::Load { .. }
+                    | crate::evaluator::Step::Store { .. }
+                    | crate::evaluator::Step::Save { .. } => {
+                        changed
+                            .case
+                            .steps
+                            .push(crate::evaluator::Step::scalar(crate::integer::Op::Add, 1));
                     }
                 }
             }

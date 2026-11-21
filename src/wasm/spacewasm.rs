@@ -115,6 +115,10 @@ pub(super) fn run(case: &Case, bytes: &[u8]) -> Result<Vec<u64>> {
         .as_ref()
         .map(|_| engine.store.get_memory(module).clone());
     // The bound includes loop bodies, output initialization, memory accesses, and returns.
+    // Each step holds its checksum update and at most two operation lowerings. One
+    // lowering, such as a byte swap or a guarded division, stays below OP_FUEL instructions.
+    const STEP_FUEL: usize = 64;
+    const OP_FUEL: usize = 48;
     let fuel = 256
         + case
             .buffers
@@ -124,9 +128,11 @@ pub(super) fn run(case: &Case, bytes: &[u8]) -> Result<Vec<u64>> {
             .steps
             .iter()
             .map(|step| match step {
-                Step::Loop { limit, .. } => 64 * (*limit as usize + 1),
-                Step::Switch { cases, .. } => 32 + 16 * cases.len(),
-                _ => 64,
+                Step::Loop { limit, .. } => STEP_FUEL + (*limit as usize + 1) * (16 + OP_FUEL),
+                Step::Switch { cases, .. } => STEP_FUEL + 16 * cases.len() + OP_FUEL,
+                Step::Branch { .. } | Step::Narrow { .. } => STEP_FUEL + 2 * OP_FUEL,
+                Step::Scalar { .. } => STEP_FUEL + OP_FUEL,
+                Step::Load { .. } | Step::Store { .. } | Step::Save { .. } => STEP_FUEL,
             })
             .sum::<usize>();
     let mut values = Vec::with_capacity(case.output_word_count());

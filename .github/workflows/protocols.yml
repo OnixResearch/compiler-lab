@@ -2,16 +2,6 @@ name: Native protocol checks
 
 on:
   pull_request:
-    paths:
-      - "src/**"
-      - "tests/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - "devenv.*"
-      - "flake.*"
-      - "nix/**"
-      - ".github/workflows/protocols.yml"
   push:
     paths:
       - "src/**"
@@ -61,6 +51,8 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - name: Check default protocols and compiler traces
         run: nix develop --command bash nix/protocols.sh
+      - name: Hold the generator detection floors
+        run: nix develop --command cargo test --locked --lib detection
       - name: Check native languages
         run: |
           nix develop --command ./target/debug/compiler-lab run \

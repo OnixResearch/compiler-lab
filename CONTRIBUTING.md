@@ -47,6 +47,9 @@ Do not suppress failures or weaken reference checks to make a comparison pass.
 Controls must retain their declared expected outcomes.
 Saved source, configuration, compiler, and proof identities must remain consistent.
 
+Defer new lanes until the generator audit gates pass and the CI checks on `main` are green.
+Batch wording-only changes separately from generator and harness work.
+
 ## Verify the change
 
 Use the combined development checks:

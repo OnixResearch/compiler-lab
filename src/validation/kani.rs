@@ -34,7 +34,26 @@ const PRIMITIVE_PROOFS: [&str; 10] = [
     "and_bit_truth_table",
     "or_bit_truth_table",
 ];
-const NAMES: [&str; 20] = [
+/// Primitive proofs for the operations that case schema 2 adds.
+const SCHEMA_2_PRIMITIVE_PROOFS: [&str; 16] = [
+    "addition_modulo_u64",
+    "subtraction_modulo_u64",
+    "multiplication_low_word",
+    "shift_left_low_word",
+    "logical_shift_right",
+    "arithmetic_shift_right",
+    "rotate_left_concatenation",
+    "xor_bit_truth_table",
+    "and_bit_truth_table",
+    "or_bit_truth_table",
+    "unsigned_division_guards",
+    "signed_division_guards",
+    "minimum_maximum_order",
+    "leading_trailing_zero_counts",
+    "population_count_bits",
+    "byte_swap_bytes",
+];
+const NAMES: [&str; 30] = [
     "addition_modulo_u64",
     "subtraction_modulo_u64",
     "multiplication_low_word",
@@ -55,6 +74,16 @@ const NAMES: [&str; 20] = [
     "signed_branch_counterexample_control",
     "bounded_buffer_program",
     "loop_iteration_counterexample_control",
+    "unsigned_division_guards",
+    "signed_division_guards",
+    "minimum_maximum_order",
+    "leading_trailing_zero_counts",
+    "population_count_bits",
+    "byte_swap_bytes",
+    "narrow_operation",
+    "operand_selection",
+    "masked_branch_selection",
+    "observed_program",
 ];
 
 #[derive(clap::Args, Debug, Clone)]
@@ -374,7 +403,7 @@ fn check(options: &Options, session: &mut Session, report: &mut Report) -> Resul
 
 fn validate_bounds(bounds: &Bounds) -> Result<()> {
     ensure!(
-        bounds.schema == 3
+        bounds.schema == 4
             && bounds.integer_bits == 64
             && bounds.edition == "2021"
             && bounds.max_steps == 4
@@ -408,7 +437,10 @@ fn validate_bounds(bounds: &Bounds) -> Result<()> {
         );
         let unwind = match harness.name.as_str() {
             "bounded_loop" | "loop_iteration_counterexample_control" => 6,
-            "switch_selection" | "bounded_program" | "bounded_buffer_program" => 34,
+            "switch_selection" | "bounded_program" | "bounded_buffer_program"
+            | "observed_program" => 34,
+            "population_count_bits" => 66,
+            "byte_swap_bytes" => 10,
             _ => 2,
         };
         ensure!(harness.unwind == unwind, "The harness unwind bound differs");
@@ -717,24 +749,40 @@ fn harness_report(harness: &Harness, parsed: Parsed, artifacts: Vec<Artifact>) -
         input_domain: harness.input_domain.clone(),
         unwind: harness.unwind,
         abstraction: match harness.name.as_str() {
+            "unsigned_division_guards" | "signed_division_guards" | "narrow_operation" => Some(
+                "Rust division and remainder are trusted primitives. The model checks their guards and operands with shared unrestricted results.",
+            ),
             "bounded_loop" => Some(
                 "Any deterministic function of (Op, u64, u64), with at most eight distinct argument tuples.",
             ),
-            "switch_selection" => Some(
+            "switch_selection" | "operand_selection" | "masked_branch_selection" => Some(
                 "Exact operation arguments for two calls, with one unrestricted result shared by the runtime and reference.",
             ),
             "bounded_program" | "bounded_buffer_program" => Some(
                 "Any deterministic function of (immutable instruction address, u64, u64), with at most eight distinct argument tuples.",
             ),
+            "observed_program" => Some(
+                "Any deterministic function of (immutable instruction address, u64, u64, live words), with at most eight distinct argument tuples.",
+            ),
             _ => None,
         },
         dependencies: match harness.name.as_str() {
             "bounded_loop" | "switch_selection" => &PRIMITIVE_PROOFS,
+            "operand_selection" | "masked_branch_selection" => &SCHEMA_2_PRIMITIVE_PROOFS,
             "bounded_program" | "bounded_buffer_program" => &[
                 "scalar_step",
                 "branch_selection",
                 "bounded_loop",
                 "switch_selection",
+            ],
+            "observed_program" => &[
+                "scalar_step",
+                "branch_selection",
+                "bounded_loop",
+                "switch_selection",
+                "narrow_operation",
+                "operand_selection",
+                "masked_branch_selection",
             ],
             _ => &[],
         },

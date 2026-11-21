@@ -1,6 +1,6 @@
 use crate::case::Case;
 use crate::case_contract::Contract;
-use crate::evaluator::{Condition, Step};
+use crate::evaluator::{Condition, Operand, Step};
 use crate::integer::Op;
 use anyhow::{Context, Result, ensure};
 use quote::{ToTokens, quote};
@@ -45,7 +45,9 @@ pub(super) fn parity_case(case: &Case) -> bool {
         case.steps.as_slice(),
         [Step::Scalar {
             op: Op::Xor,
-            immediate: 0
+            immediate: 0,
+            operand: Operand::Mixed,
+            wide: false,
         }]
     )
 }
@@ -87,6 +89,11 @@ fn selected_contract(case: &Case) -> Result<Option<Contract>> {
 pub(super) fn emit(case: &Case, variant: Variant) -> Result<Sources> {
     case.validate()?;
     anyhow::ensure!(
+        case.schema == crate::case::SCHEMA,
+        "The Verus artifact profile models case schema {} only",
+        crate::case::SCHEMA
+    );
+    anyhow::ensure!(
         case.buffers.is_none(),
         "The Verus artifact profile accepts scalar arguments only"
     );
@@ -102,7 +109,7 @@ pub(super) fn emit(case: &Case, variant: Variant) -> Result<Sources> {
     let mut current = 0usize;
     for step in &case.steps {
         match *step {
-            Step::Scalar { op, immediate } => {
+            Step::Scalar { op, immediate, .. } => {
                 let expression =
                     operation(op, &format!("v{current}"), &format!("(y ^ {immediate}u64)"));
                 current += 1;
@@ -114,6 +121,7 @@ pub(super) fn emit(case: &Case, variant: Variant) -> Result<Sources> {
                 then_op,
                 else_op,
                 immediate,
+                ..
             } => {
                 let x = format!("v{current}");
                 let rhs = format!("(y ^ {immediate}u64)");
@@ -147,6 +155,7 @@ pub(super) fn emit(case: &Case, variant: Variant) -> Result<Sources> {
                 limit,
                 op,
                 immediate,
+                ..
             } => {
                 for index in 0..limit {
                     let x = format!("v{current}");
@@ -162,6 +171,9 @@ pub(super) fn emit(case: &Case, variant: Variant) -> Result<Sources> {
             }
             Step::Load { .. } | Step::Store { .. } => {
                 anyhow::bail!("The Verus artifact profile accepts scalar arguments only");
+            }
+            Step::Save { .. } | Step::Narrow { .. } => {
+                anyhow::bail!("The Verus artifact profile accepts case schema 1 steps only");
             }
         }
     }
@@ -338,6 +350,7 @@ fn operation(op: Op, x: &str, rhs: &str) -> String {
         Op::RotateLeft => format!(
             "({x} << (({rhs} & 63u64) as u32)) | ({x} >> ((0u64.wrapping_sub({rhs}) & 63u64) as u32))"
         ),
+        _ => unreachable!("The Verus artifact profile accepts case schema 1 operations only"),
     }
 }
 

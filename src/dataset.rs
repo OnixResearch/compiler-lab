@@ -13,6 +13,9 @@ use std::path::{Path, PathBuf};
 
 pub const SCHEMA: u32 = 1;
 pub const FINAL_RULE: &str = "x XOR rotate_left_u64(y,17), modulo 2^64";
+/// The case schema 2 result folds the accumulator after every step.
+pub const OBSERVED_RULE: &str = "h XOR rotate_left_u64(y,17), modulo 2^64, where h starts at 0 \
+     and becomes rotate_left_u64(h,7) XOR x after every step";
 const CASE_INPUT_LIMIT: u64 = 1024 * 1024;
 
 #[derive(clap::Args, Debug, Clone)]
@@ -61,8 +64,24 @@ pub fn file_digest(path: &Path) -> Result<String> {
 }
 
 pub fn specification(case: &Case) -> Value {
+    let final_rule = if case.observes_every_step() {
+        OBSERVED_RULE
+    } else {
+        FINAL_RULE
+    };
     let mut specification = json!({"schema": SCHEMA, "word_bits": 64, "steps": case.steps,
-        "arithmetic": "wrapping", "shift_mask": 63, "final_rule": FINAL_RULE});
+        "arithmetic": "wrapping", "shift_mask": 63, "final_rule": final_rule});
+    if case.observes_every_step() {
+        specification["case_schema"] = json!(case.schema);
+        specification["operands"] = json!("mixed is y XOR immediate, constant is the immediate, \
+            input is y, first is the first argument, saved reads a slot that a save step wrote, \
+            and a slot without a save holds 0");
+        specification["narrow_rule"] = json!("a narrow step applies its operation to the low \
+            bits of x and of the operand, masks shift counts to bits - 1, and then sign-extends \
+            or zero-extends the low bits of the result");
+        specification["division_rule"] = json!("a zero divisor keeps x, and signed division \
+            of the minimum by -1 keeps x");
+    }
     if let Some(buffers) = &case.buffers {
         specification["buffers"] = json!({"input_len": buffers.input.len(),
             "output_len": buffers.output_len, "output_initialization": "zero before each call",
@@ -641,10 +660,7 @@ mod tests {
             schema: crate::case::SCHEMA,
             seed: 1,
             inputs: vec![[0, 0]],
-            steps: vec![Step::Scalar {
-                op: Op::Add,
-                immediate: u64::MAX,
-            }],
+            steps: vec![Step::scalar(Op::Add, u64::MAX)],
         }
     }
 
@@ -886,10 +902,7 @@ mod tests {
     fn semantic_identity_retains_all_constant_bits() {
         let first = case();
         let mut second = first.clone();
-        second.steps = vec![Step::Scalar {
-            op: Op::Add,
-            immediate: u64::MAX - 1,
-        }];
+        second.steps = vec![Step::scalar(Op::Add, u64::MAX - 1)];
         assert_ne!(
             semantic_identity(&first).unwrap(),
             semantic_identity(&second).unwrap()
@@ -909,10 +922,7 @@ mod tests {
     fn operation_combinations_define_split_groups() {
         let first = case();
         let mut second = first.clone();
-        second.steps.push(Step::Scalar {
-            op: Op::Mul,
-            immediate: 1,
-        });
+        second.steps.push(Step::scalar(Op::Mul, 1));
         assert_ne!(
             structural_group(&first).unwrap(),
             structural_group(&second).unwrap()

@@ -1,5 +1,5 @@
 use super::{Bundle, KernelControl};
-use crate::evaluator::Step;
+use crate::evaluator::{Operand, Step};
 use crate::integer::Op;
 
 pub(super) fn supports(bundle: &Bundle) -> bool {
@@ -11,6 +11,7 @@ pub(super) fn supports(bundle: &Bundle) -> bool {
             limit,
             op: Op::Add,
             immediate: 0,
+            operand: Operand::Mixed,
         },
     ] = bundle.case.steps.as_slice()
     else {

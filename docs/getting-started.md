@@ -129,8 +129,8 @@ RUN_DIR="$(mktemp -d "$PWD/runs/first-comparison.XXXXXX")"
 Success returns exit code `0` and writes `$RUN_DIR/comparison/campaign.json`.
 The terminal summary ends with `Cases: 4 pass, 0 fail`.
 The report records each reference and candidate result.
-A default generated case contains 116 input pairs.
-A four-case campaign therefore checks 464 input pairs in each selected execution mode.
+A default generated case contains 128 input pairs.
+A four-case campaign therefore checks 512 input pairs in each selected execution mode.
 
 The `all` lane needs Rust, C, Swift, Kotlin/JVM, and Java.
 Compiler options select alternate executable paths.

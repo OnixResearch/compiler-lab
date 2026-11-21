@@ -49,7 +49,8 @@ RUN_DIR="$(mktemp -d "$PWD/runs/quickstart.XXXXXX")"
 ```
 
 This command selects Rust, C, C++, and Zig.
-Each generated case contains 116 input pairs, including integer and shift boundaries.
+Each generated case contains 128 input pairs, including integer and shift boundaries.
+The result folds the accumulator after every step into a checksum, so an early miscompile stays visible.
 The C lane uses `cc` unless you select another compiler with `--c-compiler`.
 For a smaller first comparison without external candidate compilers, use `--lane clif`.
 Use `--lane all` for every language and extraction path. Missing selected tools remain explicit non-success results.
@@ -126,6 +127,7 @@ See [comparison workflows](docs/workflows.md) for references, backend setup, res
 | Command | Purpose |
 | --- | --- |
 | [`generate`](docs/workflows.md#generate-and-replay-a-case) | Create a deterministic case bundle without execution |
+| [`generator-metrics`](docs/development.md#measure-generator-detection) | Measure how well generated cases expose single-step miscompiles |
 | [`run`](docs/workflows.md#compare-compiler-results) | Execute a comparison campaign and retain failures |
 | [`replay`](docs/workflows.md#generate-and-replay-a-case) | Repeat a saved case with its recorded configuration |
 | [`reduce`](docs/workflows.md#reduce-a-failed-case) | Minimize a supported, reproducible failure |

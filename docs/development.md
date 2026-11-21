@@ -10,6 +10,8 @@ See [setup](getting-started.md) before these commands.
 
 - [Run project checks](#run-project-checks).
 - [Check installed commands](#check-installed-commands).
+- [Measure generator detection](#measure-generator-detection).
+- [Run nightly campaigns and planted-bug controls](#run-nightly-campaigns-and-planted-bug-controls).
 - [Understand CI coverage](#understand-ci-coverage).
 - [Change code and documentation](#change-code-and-documentation).
 - [Report a defect](#report-a-defect).
@@ -162,6 +164,76 @@ nix/rerun-boundary.sh
 That suite holds 18 language boundary tests and takes about 18 minutes.
 The Lean toolchain arrives through elan instead, so this pin does not cover it.
 
+## Measure generator detection
+
+A generator change can lower the detection power of every lane.
+The detection metrics measure that power without a compiler:
+
+```sh
+./target/debug/compiler-lab generator-metrics --generation scalar-v2 --size 96 --cases 40
+```
+
+The command prints raw counts and rates as JSON.
+A single-step mutant changes one instruction in one way.
+The ways are another operation, another comparison, swapped branch arms, a loop count off by one, or another loop operation.
+Narrow instructions also admit the other extension and another width.
+A mutant is silent when every case input keeps its expected result.
+
+<!-- ste-disable paragraph-length sentence-length -->
+| Metric | `scalar-v1`, size 24 | `scalar-v1`, size 96 | `scalar-v2`, size 24 | `scalar-v2`, size 96 |
+| --- | --- | --- | --- | --- |
+| Silent single-step mutants | 23.2% (5081 of 21903) | 73.8% (21390 of 28991) | 1.26% (576 of 45876) | 1.24% (773 of 62148) |
+| Result depends on the first input | 55.8% | 0% | 100% | 100% |
+| Final accumulator depends on the first input | 55.8% | 0% | 91.7% | 97.5% |
+| Distinct results per case | 28.1 of 118.6 | 25.4 of 118.7 | 127.2 of 128 | 128.0 of 128 |
+| Then-arm rate: Equal, UnsignedLess, SignedLess | 0%, 63%, 50% | 0%, 61%, 51% | 29%, 62%, 50% | 31%, 64%, 50% |
+| Branches with identical arms | 11.1% | 10.4% | 0% | 0% |
+| Right operands that are boundary words | 0.004% | 0.001% | 25.8% | 26.4% |
+<!-- ste-enable paragraph-length sentence-length -->
+
+The table uses seeds 1 through 120 at size 24 and seeds 1 through 40 at size 96.
+`cargo test --locked --lib detection` holds committed floors for `scalar-v2` on the same seeds.
+A generator change fails that test when more than 2% of the mutants are silent.
+The test also fails when a dependence, branch, operand, or distinct-result floor drops.
+Read the floors in [`detection.rs`](../src/detection.rs).
+
+## Run nightly campaigns and planted-bug controls
+
+[`nix/campaign.py`](../nix/campaign.py) runs one campaign over several lanes and sizes.
+The seed defaults to the UTC date, so each night runs new cases.
+Each lane and size gets its own seed range.
+
+```sh
+python3 nix/campaign.py --lanes clif,rust,c,cpp --sizes 24,96,256 --cases 200 \
+  --compiler-matrix --out runs/campaign
+```
+
+Linux runs the full C-family matrix. macOS uses its default C and C++ drivers because TinyCC is not in its development shell.
+
+`report.json` records cases per hour, each failing seed, and its failure bundle.
+It also records the generator metrics of the profile.
+`summary.md` holds the same facts as a table.
+The command exits with status 1 when a run fails or stays unverified.
+
+[`nix/planted-bugs.py`](../nix/planted-bugs.py) is the control for the campaign itself.
+Each entry in [`nix/planted-bugs.json`](../nix/planted-bugs.json) replaces one rule in a copy of the pinned Cranelift source.
+The script builds compiler-lab against that copy and runs one CLIF campaign for each profile.
+The unchanged build must pass the same seeds first.
+
+```sh
+cargo build --release --locked
+python3 nix/planted-bugs.py --cases 200 --size 24 --out runs/planted-bugs
+```
+
+`report.json` records the number of cases run before the first wrong result for each bug and profile.
+Every planted bug must cause a mismatch under `scalar-v2`.
+A missing tool, crash, timeout, or incomplete campaign does not count as detection.
+
+The weekly workflow also checks a fixed [LLVM wrong-code witness](https://github.com/llvm/llvm-project/issues/124387).
+On that witness, Clang 19.1.7 at `-O2` differs from its `-O0` control and from Clang 20.1.8.
+[`nix/known-clang-control.py`](../nix/known-clang-control.py) retains the source, commands, and results.
+This witness depends on inlining across functions. It is not a seed that the wrapping case generator can produce.
+
 ## Understand CI coverage
 
 | Workflow | Scope |
@@ -171,19 +243,23 @@ The Lean toolchain arrives through elan instead, so this pin does not cover it.
 | [Build systems](../.github/workflows/build-system.yml) | Optional adapter validation and retained native build evidence |
 | [Assembly proofs](../.github/workflows/assembly-proof.yml) | Finalized AArch64 artifacts and checker controls |
 | [Statement audits](../.github/workflows/statement-audit.yml) | Isolated formal statement comparisons and pilot controls |
-| [Documentation checks](../.github/workflows/docs.yml) | Links, anchors, shell blocks, and the CLI contract tests after a documentation change |
+| [Documentation checks](../.github/workflows/docs.yml) | Links, anchors, shell blocks, and the CLI contract tests after a documentation change. |
+| [Nightly campaign](../.github/workflows/campaign.yml) | Rotating-seed campaigns over four lanes and three sizes. A failure opens or updates a `triage` issue. A weekly job runs the planted-bug controls. |
 
 Lint workflow edits with `nix run nixpkgs#actionlint -- .github/workflows/*.yml`.
 That run also lints the embedded shell blocks with ShellCheck.
 
 Protocol, assembly, and statement-audit artifacts remain available for fourteen days.
 Benchmark artifacts remain available for thirty days.
+Campaign, planted-bug, and historical compiler artifacts remain available for ninety days.
 Artifact retention is not permanent archival storage.
 Preserve evidence separately when a release or defect report depends on it.
 
-The protocol workflow selects source, dependency, Nix, and workflow paths for push and pull-request events.
-Documentation-only changes do not trigger those path-filtered checks.
-Use manual checks when a documentation command changes.
+The protocol and documentation workflows run on every pull request.
+Their push triggers still filter by path.
+
+Once GitHub Actions billing is active, rerun both workflows on `main`.
+Set branch protection to need both `package` and `protocols` matrix checks and the `docs` check.
 Do not treat an absent workflow run as verification.
 
 ## Change code and documentation

@@ -74,6 +74,7 @@ struct Report {
 
 pub fn capture(case: &Case, max_steps: u64) -> Result<Capture> {
     case.validate()?;
+    ensure!(!case.observes_every_step(), UNSUPPORTED_SCHEMA_DETAIL);
     ensure!(
         (1..=1_000_000).contains(&max_steps),
         "The proof bound is invalid"
@@ -96,6 +97,10 @@ pub fn capture(case: &Case, max_steps: u64) -> Result<Capture> {
 
 fn validate_capture(capture: &Capture) -> Result<()> {
     capture.case.validate()?;
+    ensure!(
+        !capture.case.observes_every_step(),
+        UNSUPPORTED_SCHEMA_DETAIL
+    );
     ensure!(
         capture.schema == 1 && capture.claim == CLAIM,
         "The capture schema or claim differs"
@@ -169,6 +174,9 @@ pub fn run(options: Options) -> Result<bool> {
     session.finish(&report, report.outcome == Outcome::Pass)
 }
 
+/// The theorem and its controls cover the case schema 1 result only.
+pub const UNSUPPORTED_SCHEMA_DETAIL: &str = "The proof lane supports case schema 1 only. Case schema 2 observes every step through a checksum, which the exact-module theorem does not cover.";
+
 /// The case features that the exact-module proof does not admit.
 pub const UNSUPPORTED_CASE_DETAIL: &str =
     "The proof lane does not support buffers, contracts, or memory instructions.";
@@ -188,6 +196,9 @@ pub const UNSUPPORTED_LOOP_DETAIL: &str =
 /// The capability matrix calls this function, so a new restricted case feature
 /// cannot leave the published inventory stale.
 pub fn unsupported_case_detail(case: &Case) -> Option<&'static str> {
+    if case.observes_every_step() {
+        return Some(UNSUPPORTED_SCHEMA_DETAIL);
+    }
     if case.buffers.is_some()
         || case.contract.is_some()
         || case.steps.iter().any(|step| {
@@ -248,6 +259,10 @@ fn check(options: &Options, session: &mut Session, report: &mut Report) -> Resul
         };
         if let Err(error) = case.validate() {
             report.detail = error.to_string();
+            return Ok(Outcome::Unsupported);
+        }
+        if case.observes_every_step() {
+            report.detail = UNSUPPORTED_SCHEMA_DETAIL.to_owned();
             return Ok(Outcome::Unsupported);
         }
         capture(&case, options.max_steps)?
@@ -657,6 +672,23 @@ mod tests {
         changed = scalar();
         changed.max_steps += 1;
         assert_ne!(identity, sha256(&serde_json::to_vec(&changed).unwrap()));
+    }
+
+    #[test]
+    fn case_schema_2_refuses_before_encoding() {
+        let case =
+            crate::case::generate_with_profile(1, 8, crate::case::GenerationProfile::ScalarV2);
+        assert!(case.observes_every_step());
+        assert_eq!(
+            capture(&case, 256).unwrap_err().to_string(),
+            UNSUPPORTED_SCHEMA_DETAIL
+        );
+        let mut artifact = scalar();
+        artifact.case = case;
+        assert_eq!(
+            validate_capture(&artifact).unwrap_err().to_string(),
+            UNSUPPORTED_SCHEMA_DETAIL
+        );
     }
 
     /// The inventory names every generated switch seed and its verdict.

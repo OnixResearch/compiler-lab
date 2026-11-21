@@ -15,6 +15,7 @@ fn operation(op: Op, x: &str, rhs: &str) -> String {
         Op::Shr => format!("({x} >>> (({rhs}).toNat % 64))"),
         Op::SignedShr => format!("BitVec.sshiftRight {x} (({rhs}).toNat % 64)"),
         Op::RotateLeft => format!("BitVec.rotateLeft {x} (({rhs}).toNat % 64)"),
+        _ => unreachable!("The RISC-V proof accepts case schema 1 operations only"),
     }
 }
 
@@ -23,7 +24,7 @@ pub fn append(text: &mut String, case: &Case, changed: bool) {
     let mut current = 0;
     for step in &case.steps {
         match *step {
-            Step::Scalar { op, immediate } => {
+            Step::Scalar { op, immediate, .. } => {
                 let value = operation(
                     op,
                     &format!("v{current}"),
@@ -38,6 +39,7 @@ pub fn append(text: &mut String, case: &Case, changed: bool) {
                 then_op,
                 else_op,
                 immediate,
+                ..
             } => {
                 let x = format!("v{current}");
                 let pivot = format!("(y ^^^ {pivot}#64)");
@@ -72,6 +74,7 @@ pub fn append(text: &mut String, case: &Case, changed: bool) {
                 limit,
                 op,
                 immediate,
+                ..
             } => {
                 for index in 0..limit {
                     let x = format!("v{current}");
@@ -88,6 +91,9 @@ pub fn append(text: &mut String, case: &Case, changed: bool) {
             }
             Step::Load { .. } | Step::Store { .. } => {
                 unreachable!("The scalar proof rejects data buffers")
+            }
+            Step::Save { .. } | Step::Narrow { .. } => {
+                unreachable!("The RISC-V proof accepts case schema 1 steps only")
             }
         }
     }

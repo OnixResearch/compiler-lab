@@ -9,10 +9,7 @@ fn case() -> Case {
         schema: crate::case::SCHEMA,
         seed: 29,
         inputs: vec![[1, 2]],
-        steps: vec![Step::Scalar {
-            op: Op::Add,
-            immediate: 0,
-        }],
+        steps: vec![Step::scalar(Op::Add, 0)],
     }
 }
 

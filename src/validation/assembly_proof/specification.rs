@@ -15,6 +15,7 @@ fn operation(op: Op, x: &str, rhs: &str) -> String {
         Op::Shr => format!("word_ushr ({x}) (val ({rhs}) MOD 64)"),
         Op::SignedShr => format!("word_ishr ({x}) (val ({rhs}) MOD 64)"),
         Op::RotateLeft => format!("word_rol ({x}) (val ({rhs}) MOD 64)"),
+        _ => unreachable!("The assembly proof lane accepts case schema 1 operations only"),
     }
 }
 
@@ -41,7 +42,7 @@ pub fn case_term(case: &Case) -> String {
             result.push(';');
         }
         match *step {
-            Step::Scalar { op, immediate } => {
+            Step::Scalar { op, immediate, .. } => {
                 write!(result, "LabScalar {} {immediate}", operation_term(op)).unwrap();
             }
             Step::Branch {
@@ -50,6 +51,7 @@ pub fn case_term(case: &Case) -> String {
                 then_op,
                 else_op,
                 immediate,
+                ..
             } => {
                 let condition = match condition {
                     Condition::Equal => "LabEqual",
@@ -68,6 +70,7 @@ pub fn case_term(case: &Case) -> String {
                 limit,
                 op,
                 immediate,
+                ..
             } => {
                 write!(result, "LabLoop {limit} {} {immediate}", operation_term(op)).unwrap();
             }
@@ -85,6 +88,9 @@ pub fn case_term(case: &Case) -> String {
                     write!(result, "({label},{},{immediate})", operation_term(*op)).unwrap();
                 }
                 write!(result, "] ({},{immediate})", operation_term(op)).unwrap();
+            }
+            Step::Save { .. } | Step::Narrow { .. } => {
+                unreachable!("The assembly proof lane accepts case schema 1 steps only")
             }
         }
     }
@@ -104,6 +110,7 @@ fn operation_term(op: Op) -> &'static str {
         Op::Shr => "LabShr",
         Op::SignedShr => "LabSignedShr",
         Op::RotateLeft => "LabRotateLeft",
+        _ => unreachable!("The assembly proof lane accepts case schema 1 operations only"),
     }
 }
 
@@ -120,7 +127,7 @@ fn render(case: &Case, recursive: bool) -> String {
     let mut current = 0;
     for (step_index, step) in case.steps.iter().enumerate() {
         match *step {
-            Step::Scalar { op, immediate } => {
+            Step::Scalar { op, immediate, .. } => {
                 let x = format!("v{current}");
                 let rhs = format!("word_xor y (word {immediate})");
                 current += 1;
@@ -132,6 +139,7 @@ fn render(case: &Case, recursive: bool) -> String {
                 then_op,
                 else_op,
                 immediate,
+                ..
             } => {
                 let x = format!("v{current}");
                 let pivot = format!("word_xor y (word {pivot})");
@@ -154,6 +162,7 @@ fn render(case: &Case, recursive: bool) -> String {
                 limit,
                 op,
                 immediate,
+                ..
             } => {
                 if recursive {
                     let x = format!("v{current}");
@@ -204,6 +213,9 @@ fn render(case: &Case, recursive: bool) -> String {
                 let rhs = format!("word_xor y (word {immediate})");
                 writeln!(result, "{} in", operation(op, &x, &rhs)).unwrap();
             }
+            Step::Save { .. } | Step::Narrow { .. } => {
+                unreachable!("The assembly proof lane accepts case schema 1 steps only")
+            }
         }
     }
     write!(result, "word_xor v{current} (word_rol y 17)").unwrap();
@@ -218,6 +230,7 @@ pub fn loop_definitions(case: &Case) -> String {
             limit,
             op,
             immediate,
+            ..
         } = *step
         else {
             continue;

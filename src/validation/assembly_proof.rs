@@ -188,7 +188,7 @@ pub fn run(options: Options) -> Result<bool> {
                 Some(path) => read_json(path, 1024 * 1024)?,
                 None => generate(options.seed, options.size as usize),
             };
-            case.validate()?;
+            admit_schema(&case)?;
             let contract = select_contract(&case, options.contract.as_deref())?;
             let supplement: Option<admission::Supplement> = options
                 .supplement
@@ -288,7 +288,7 @@ pub fn check_external(
     directory: &str,
     options: ExternalOptions<'_>,
 ) -> Result<serde_json::Value> {
-    case.validate()?;
+    admit_schema(case)?;
     let tools = prepare(proofs_root, session)?;
     let supplement: Option<admission::Supplement> = options
         .supplement
@@ -348,12 +348,23 @@ fn semantics_hash() -> String {
     format!("{:x}", Sha256::digest(SEMANTICS.as_bytes()))
 }
 
+/// Validate a case that the HOL Light models can describe.
+fn admit_schema(case: &Case) -> Result<()> {
+    case.validate()?;
+    ensure!(
+        case.schema == crate::case::SCHEMA,
+        "The assembly proof lane models case schema {} only. Generate with --generation scalar",
+        crate::case::SCHEMA
+    );
+    Ok(())
+}
+
 fn validate(bundle: &Bundle) -> Result<()> {
     ensure!(
         bundle.schema == 2 && bundle.claim == CLAIM,
         "The proof claim or schema differs"
     );
-    bundle.case.validate()?;
+    admit_schema(&bundle.case)?;
     if let Some(contract) = &bundle.case.contract {
         ensure!(
             Some(contract) == bundle.contract.as_ref(),
@@ -1476,10 +1487,7 @@ mod tests {
                 schema: crate::case::SCHEMA,
                 seed: 1,
                 inputs: vec![[0, 0]],
-                steps: vec![Step::Scalar {
-                    op: Op::Add,
-                    immediate: 0,
-                }],
+                steps: vec![Step::scalar(Op::Add, 0)],
                 buffers: None,
                 contract: None,
             },
@@ -1689,10 +1697,7 @@ mod admission_tests {
     fn offline_validator_rejects_stale_certificate_for_new_specification() {
         let temp = retained();
         let mut bundle = evidence::read(temp.path()).unwrap();
-        bundle.case.steps[0] = crate::evaluator::Step::Scalar {
-            op: crate::integer::Op::Sub,
-            immediate: 0,
-        };
+        bundle.case.steps[0] = crate::evaluator::Step::scalar(crate::integer::Op::Sub, 0);
         fs::write(
             temp.path().join("bundle.json"),
             serde_json::to_vec(&bundle).unwrap(),

@@ -1,0 +1,138 @@
+name: Nightly differential campaign
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+    - cron: "47 4 * * 6"
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: Cases per lane and size
+        required: false
+        default: "200"
+        type: string
+      seed:
+        description: Campaign seed. Empty selects the UTC date
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: campaign-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  campaign:
+    if: github.event.schedule != '47 4 * * 6'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build the release executable
+        run: nix develop --command cargo build --release --locked
+      - name: Hold the detection floors
+        run: nix develop --command cargo test --locked --lib detection
+      - name: Run the rotating-seed campaign
+        id: campaign
+        env:
+          CAMPAIGN_CASES: ${{ inputs.cases || '200' }}
+          CAMPAIGN_SEED: ${{ inputs.seed }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ -n "$CAMPAIGN_SEED" ]]; then
+            args+=(--seed "$CAMPAIGN_SEED")
+          fi
+          # The macOS development shell does not provide TinyCC.
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            args+=(--compiler-matrix)
+          fi
+          status=0
+          nix develop --command python3 nix/campaign.py "${args[@]}" \
+            --lanes clif,rust,c,cpp --sizes 24,96,256 --cases "$CAMPAIGN_CASES" \
+            --out runs/campaign || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          cat runs/campaign/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain reports, failure bundles, and throughput
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: campaign-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runs/campaign
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Send failures to triage
+        if: always() && steps.campaign.outputs.status != '' && steps.campaign.outputs.status != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Campaign failures on ${{ matrix.os }}"
+          body="$(printf '%s\n\nRun: %s\nThe failure bundles are in the run artifacts.\n' "$(cat runs/campaign/summary.md)" "$RUN_URL")"
+          gh label create triage --description "Campaign failure for review" --color D93F0B 2>/dev/null || true
+          existing="$(gh issue list --state open --label triage --search "$title in:title" --json number --jq '.[0].number // empty')"
+          if [[ -n "$existing" ]]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --label triage --body "$body"
+          fi
+          exit 1
+
+  planted-bugs:
+    # The weekly control proves that a campaign still catches known planted miscompiles.
+    if: github.event.schedule == '47 4 * * 6' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build the release executable
+        run: nix develop --command cargo build --release --locked
+      - name: Run the planted Cranelift bugs
+        run: |
+          nix develop --command python3 nix/planted-bugs.py --cases 200 --size 24 \
+            --work "$RUNNER_TEMP/planted" --out runs/planted-bugs
+      - name: Retain the planted-bug report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: planted-bugs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runs/planted-bugs
+          if-no-files-found: warn
+          retention-days: 90
+
+  historical-clang:
+    if: github.event.schedule == '47 4 * * 6' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Compare affected and fixed Clang releases
+        run: |
+          set -euo pipefail
+          pkgs=github:NixOS/nixpkgs/f205b5574fd0cb7da5b702a2da51507b7f4fdd1b
+          affected=$(nix build "$pkgs#llvmPackages_19.clang" --no-link --print-out-paths)
+          fixed=$(nix build "$pkgs#llvmPackages_20.clang" --no-link --print-out-paths)
+          python3 nix/known-clang-control.py --affected "$affected/bin/clang" \
+            --fixed "$fixed/bin/clang" --out runs/historical-clang
+      - name: Retain historical compiler evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: historical-clang-${{ github.run_id }}-${{ github.run_attempt }}
+          path: runs/historical-clang
+          if-no-files-found: warn
+          retention-days: 90

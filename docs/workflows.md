@@ -64,12 +64,17 @@ Use `native` for Rust, C, C++, and Zig. Use `all` for every compiler and runtime
 <!-- ste-enable paragraph-length sentence-length -->
 
 
-Generated cases use 116 input pairs.
+The default generation profile is `scalar-v2`.
+Generated cases use 128 input pairs.
+`--generation scalar` cases use 116 input pairs.
 Inputs cover zero, integer limits, shift boundaries, bit patterns, and seeded random values.
+
 Use `--size` to select the generated step count.
 Loops execute at most 32 iterations.
 Integer arithmetic wraps explicitly, and shifts use masked counts.
-See the [architecture and semantics](architecture.md#case-language).
+A `scalar-v2` result folds the accumulator after every step into a checksum.
+The checksum makes early changes harder for later steps to erase.
+See the [architecture and semantics](architecture.md#case-language) and [case schema 2](architecture.md#case-schema-2).
 
 The process timeout is separate from the total campaign duration.
 Use [campaign options](cli-reference.md#campaign-options) for defaults, accepted ranges, and candidate constraints.

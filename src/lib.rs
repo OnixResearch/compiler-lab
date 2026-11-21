@@ -7,6 +7,7 @@ pub mod coverage_map;
 pub mod coverage_runtime;
 pub mod datalog;
 pub mod dataset;
+pub mod detection;
 pub mod engine;
 pub mod evaluator;
 pub mod fstar;

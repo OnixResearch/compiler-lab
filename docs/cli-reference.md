@@ -61,7 +61,7 @@ Other commands can use the same option names with different defaults.
 | `--size` | `24` | `3` through `256` generated instructions |
 | `--lane` | `clif` | See [compiler lanes](../README.md#compiler-lanes), including `both`, `native`, and `all`. |
 | `--clif-profile` | `ordinary` | Comma-separated `ordinary` and `checked` profiles. Checked compilation needs a CLIF lane. |
-| `--generation` | `scalar` | `scalar` keeps the existing seed mapping. `bounded-buffers` adds valid load and store operations with bounded input and output buffers |
+| `--generation` | `scalar-v2` | `scalar-v2` emits case schema 2: a checksum over every step, operand kinds, save slots, narrow steps, and more operations. `scalar` keeps the schema 1 seed mapping. `bounded-buffers` adds valid load and store operations with bounded input and output buffers. `switch` holds one fixed switch shape |
 | `--semantic-budget` | `0` | Witness-search budget for the semantic trace. `0` turns the profile off |
 | `--toolchain` | `1.99.0` | Rust toolchain for the Rust lane. A lane without Rust rejects the option |
 | `--c-compiler` | `cc` | C compiler program name or path. A lane that generates no C rejects the option |
@@ -101,10 +101,14 @@ Saved replay bundles keep materialized defaults for inactive tools.
 
 
 `generate`, `coverage`, `guided`, and `self-test` also accept `--seed` and `--size`.
-`generate`, `guided`, and `run` accept `--generation`.
+`generate`, `guided`, `run`, and `generator-metrics` accept `--generation`.
 `coverage` and `guided` use the same case-count default and range as `run`.
 `self-test --cases` defaults to `8` and accepts `1` through `32`.
 `self-test --rust-backend` adds a candidate with `ra-jit`, `rustd`, `cg-clif`, or `cg-gcc`, and it can repeat.
+
+`generator-metrics` measures how well generated cases expose single-step miscompiles.
+It defaults to 120 cases and accepts the bounds of `run`.
+See [generator detection](development.md#measure-generator-detection).
 
 `benchmark` uses workload lists instead of `--cases`.
 Its default lane is `all`.

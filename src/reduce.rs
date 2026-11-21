@@ -3,7 +3,7 @@ use anyhow::{Context, Result, ensure};
 use compiler_lab::{
     case::Case,
     engine::{CheckStatus, CompilationProfile},
-    evaluator::{Condition, Step},
+    evaluator::{Condition, Operand, Step},
     process::{ProcessOutput, ProcessStatus},
     source_backend::{
         C_DRIVER_NAMES, C_ZIG_DRIVER, CCompiler, CPP_DRIVER_NAMES, CPP_ZIG_DRIVER, c_compilers,
@@ -697,39 +697,107 @@ where
         let operand = match *step {
             Step::Scalar { immediate, .. }
             | Step::Branch { immediate, .. }
-            | Step::Loop { immediate, .. } => immediate,
+            | Step::Loop { immediate, .. }
+            | Step::Narrow { immediate, .. } => immediate,
             Step::Switch { default, .. } => default.1,
             Step::Load { index } | Step::Store { index } => index as u64,
+            Step::Save { slot } => slot as u64,
         };
         for value in smaller_integers(operand) {
             let mut candidate = case.clone();
             match &mut candidate.steps[index] {
                 Step::Scalar { immediate, .. }
                 | Step::Branch { immediate, .. }
-                | Step::Loop { immediate, .. } => *immediate = value,
+                | Step::Loop { immediate, .. }
+                | Step::Narrow { immediate, .. } => *immediate = value,
                 Step::Switch { default, .. } => default.1 = value,
                 Step::Load { index } | Step::Store { index } => *index = value as usize,
+                Step::Save { slot } => *slot = value as usize,
             }
             if visit(candidate, format!("Reduce step {index} operand to {value}"))? {
                 return Ok(true);
             }
         }
+        if step.operand().is_some_and(|operand| !operand.is_mixed()) {
+            let mut candidate = case.clone();
+            match &mut candidate.steps[index] {
+                Step::Scalar { operand, .. }
+                | Step::Branch { operand, .. }
+                | Step::Loop { operand, .. }
+                | Step::Narrow { operand, .. } => *operand = Operand::Mixed,
+                _ => unreachable!("The step holds an operand"),
+            }
+            if visit(candidate, format!("Reduce step {index} operand to y ^ immediate"))? {
+                return Ok(true);
+            }
+        }
         match *step {
-            Step::Scalar { .. } | Step::Load { .. } | Step::Store { .. } => {}
+            Step::Load { .. } | Step::Store { .. } | Step::Save { .. } => {}
+            Step::Scalar { op, immediate, operand, wide } => {
+                if wide {
+                    let mut candidate = case.clone();
+                    candidate.steps[index] = Step::Scalar {
+                        op,
+                        immediate,
+                        operand,
+                        wide: false,
+                    };
+                    if visit(candidate, format!("Compute step {index} in 64 bits"))? {
+                        return Ok(true);
+                    }
+                }
+            }
+            Step::Narrow {
+                op,
+                immediate,
+                operand,
+                ..
+            } => {
+                let mut candidate = case.clone();
+                candidate.steps[index] = Step::Scalar {
+                    op,
+                    immediate,
+                    operand,
+                    wide: false,
+                };
+                if visit(candidate, format!("Replace narrow step {index} with a scalar step"))? {
+                    return Ok(true);
+                }
+            }
             Step::Branch {
                 condition,
                 pivot,
                 then_op,
                 else_op,
                 immediate,
+                operand,
+                mask,
+                select,
             } => {
                 for (arm, op) in [then_op, else_op].into_iter().enumerate() {
                     if arm == 1 && then_op == else_op {
                         continue;
                     }
                     let mut candidate = case.clone();
-                    candidate.steps[index] = Step::Scalar { op, immediate };
+                    candidate.steps[index] = Step::Scalar {
+                        op,
+                        immediate,
+                        operand,
+                        wide: false,
+                    };
                     if visit(candidate, format!("Replace branch {index} with {op:?}"))? {
+                        return Ok(true);
+                    }
+                }
+                if select || mask != u64::MAX {
+                    let mut candidate = case.clone();
+                    if let Step::Branch { mask, select, .. } = &mut candidate.steps[index] {
+                        (*mask, *select) = (u64::MAX, false);
+                    }
+                    if visit(
+                        candidate,
+                        format!("Compare every bit in branch {index} with a jump"),
+                    )? {
                         return Ok(true);
                     }
                 }
@@ -769,7 +837,7 @@ where
                     .chain(std::iter::once(&(0, default.0, default.1)))
                 {
                     let mut candidate = case.clone();
-                    candidate.steps[index] = Step::Scalar { op, immediate };
+                    candidate.steps[index] = Step::scalar(op, immediate);
                     if visit(candidate, format!("Replace switch {index} with {op:?}"))? {
                         return Ok(true);
                     }
@@ -815,9 +883,15 @@ where
                 limit,
                 op,
                 immediate,
+                operand,
             } => {
                 let mut candidate = case.clone();
-                candidate.steps[index] = Step::Scalar { op, immediate };
+                candidate.steps[index] = Step::Scalar {
+                    op,
+                    immediate,
+                    operand,
+                    wide: false,
+                };
                 if visit(
                     candidate,
                     format!("Replace loop {index} with a scalar step"),
@@ -1396,26 +1470,10 @@ mod tests {
             seed: 31,
             inputs: vec![[14, 12], [9, 7], [2, 8]],
             steps: vec![
-                Step::Scalar {
-                    op: Op::Add,
-                    immediate: 8,
-                },
-                Step::Loop {
-                    limit: 5,
-                    op: Op::Xor,
-                    immediate: 13,
-                },
-                Step::Branch {
-                    condition: Condition::SignedLess,
-                    pivot: 6,
-                    then_op: Op::Add,
-                    else_op: Op::Sub,
-                    immediate: 11,
-                },
-                Step::Scalar {
-                    op: Op::Mul,
-                    immediate: 3,
-                },
+                Step::scalar(Op::Add, 8),
+                Step::repeat(5, Op::Xor, 13),
+                Step::branch(Condition::SignedLess, 6, Op::Add, Op::Sub, 11),
+                Step::scalar(Op::Mul, 3),
             ],
         }
     }
@@ -1480,7 +1538,8 @@ mod tests {
                     step,
                     Step::Scalar {
                         op: Op::Mul,
-                        immediate: 3
+                        immediate: 3,
+                        ..
                     }
                 )
             })
@@ -1501,7 +1560,8 @@ mod tests {
             reduced.steps[0],
             Step::Scalar {
                 op: Op::Mul,
-                immediate: 3
+                immediate: 3,
+                ..
             }
         ));
         assert!(!evidence.accepted_reductions.is_empty());
@@ -1512,6 +1572,73 @@ mod tests {
         );
         assert_eq!(original.inputs.len(), 3);
         assert_eq!(original.steps.len(), 4);
+    }
+
+    /// The schema 2 neighbors turn narrow, wide, masked, and select steps into plain steps.
+    #[test]
+    fn reduction_simplifies_schema_2_steps_to_a_plain_scalar_step() {
+        let mut original = case();
+        original.schema = compiler_lab::case::OBSERVED_SCHEMA;
+        original.steps = vec![
+            Step::Narrow {
+                bits: 16,
+                signed: true,
+                op: Op::Mul,
+                immediate: 3,
+                operand: Operand::First,
+            },
+            Step::Save { slot: 2 },
+            Step::Branch {
+                condition: Condition::Equal,
+                pivot: 9,
+                then_op: Op::PopCount,
+                else_op: Op::SignedDiv,
+                immediate: 4,
+                operand: Operand::Saved(2),
+                mask: 7,
+                select: true,
+            },
+            Step::Scalar {
+                op: Op::ByteSwap,
+                immediate: 1,
+                operand: Operand::Input,
+                wide: true,
+            },
+        ];
+        original.validate().unwrap();
+        let config = RunConfig::default();
+        let saved = report(&original, true);
+        // The defect needs input 9 and a multiplication by 3 in any step kind.
+        let defect = |candidate: &Case| {
+            candidate.inputs.iter().any(|input| input[0] == 9)
+                && candidate.steps.iter().any(|step| {
+                    matches!(
+                        step,
+                        Step::Scalar {
+                            op: Op::Mul,
+                            immediate: 3,
+                            ..
+                        } | Step::Narrow {
+                            op: Op::Mul,
+                            immediate: 3,
+                            ..
+                        }
+                    )
+                })
+        };
+        let evaluate = |candidate: &Case| {
+            candidate.validate()?;
+            Ok(report(candidate, defect(candidate)))
+        };
+        let (reduced, evidence) = reduce_with(&original, &config, &saved, 2_000, evaluate).unwrap();
+        assert!(evidence.success && evidence.local_minimum);
+        assert_eq!(reduced.schema, compiler_lab::case::OBSERVED_SCHEMA);
+        assert_eq!(reduced.inputs, vec![[9, 0]]);
+        assert_eq!(
+            reduced.steps,
+            vec![Step::scalar(Op::Mul, 3)],
+            "Only the plain multiplication keeps the defect"
+        );
     }
 
     #[test]
@@ -1729,31 +1856,22 @@ mod tests {
     fn structural_reductions_include_equal_branch_arms_and_loop_limits() {
         let mut original = case();
         original.inputs = vec![[0, 0]];
-        original.steps = vec![Step::Branch {
-            condition: Condition::Equal,
-            pivot: 0,
-            then_op: Op::Mul,
-            else_op: Op::Mul,
-            immediate: 0,
-        }];
+        original.steps = vec![Step::branch(Condition::Equal, 0, Op::Mul, Op::Mul, 0)];
         let mut scalar_seen = false;
         neighbors(&original, |candidate, _| {
             scalar_seen |= matches!(
                 candidate.steps.as_slice(),
                 [Step::Scalar {
                     op: Op::Mul,
-                    immediate: 0
+                    immediate: 0,
+                    ..
                 }]
             );
             Ok(false)
         })
         .unwrap();
         assert!(scalar_seen);
-        original.steps = vec![Step::Loop {
-            limit: 4,
-            op: Op::Mul,
-            immediate: 0,
-        }];
+        original.steps = vec![Step::repeat(4, Op::Mul, 0)];
         let mut limits = Vec::new();
         neighbors(&original, |candidate, _| {
             if let [Step::Loop { limit, .. }] = candidate.steps.as_slice() {
@@ -2127,10 +2245,7 @@ mod tests {
             schema: SCHEMA,
             seed: 104,
             inputs: vec![[u64::MAX, 1], [u64::MAX, 63], [1 << 63, 7], [0, 63]],
-            steps: vec![Step::Scalar {
-                op: Op::SignedShr,
-                immediate: 0,
-            }],
+            steps: vec![Step::scalar(Op::SignedShr, 0)],
             buffers: None,
             contract: None,
         };

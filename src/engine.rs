@@ -1,5 +1,5 @@
 use crate::case::{Case, MAX_BUFFER_WORDS, MAX_LOOP_LIMIT, MAX_SWITCH_ARMS};
-use crate::evaluator::{Condition, Step};
+use crate::evaluator::{Condition, Operand, SLOTS, Step};
 use crate::integer::Op;
 use anyhow::{Context, Result, anyhow, bail};
 use cranelift_codegen::data_value::DataValue;
@@ -74,11 +74,17 @@ fn generate_function(case: &Case, config: TargetFrontendConfig) -> Result<Functi
         builder.switch_to_block(entry);
         let mut x = builder.block_params(entry)[0];
         let y = builder.block_params(entry)[1];
+        let zero = builder.ins().iconst(types::I64, 0);
+        let mut live = LiveValues {
+            first: x,
+            slots: [zero; SLOTS],
+        };
+        let observed = case.observes_every_step();
+        let mut checksum = zero;
         if let Some(buffers) = &case.buffers
             && buffers.output_len != 0
         {
             let output = builder.block_params(entry)[3];
-            let zero = builder.ins().iconst(types::I64, 0);
             for index in 0..buffers.output_len {
                 builder
                     .ins()
@@ -87,9 +93,18 @@ fn generate_function(case: &Case, config: TargetFrontendConfig) -> Result<Functi
         }
         for step in &case.steps {
             match *step {
-                Step::Scalar { op, immediate } => {
-                    let rhs = operand(&mut builder, y, immediate);
-                    x = emit_op(&mut builder, op, x, rhs);
+                Step::Scalar {
+                    op,
+                    immediate,
+                    operand,
+                    wide,
+                } => {
+                    let rhs = live.operand(&mut builder, operand, immediate, y);
+                    x = if wide {
+                        emit_wide_op(&mut builder, op, x, rhs)
+                    } else {
+                        emit_op(&mut builder, op, x, rhs)
+                    };
                 }
                 Step::Branch {
                     condition,
@@ -97,30 +112,50 @@ fn generate_function(case: &Case, config: TargetFrontendConfig) -> Result<Functi
                     then_op,
                     else_op,
                     immediate,
+                    operand,
+                    mask,
+                    select,
                 } => {
-                    let then_block = builder.create_block();
-                    let else_block = builder.create_block();
-                    let merge = builder.create_block();
-                    builder.append_block_param(merge, types::I64);
-                    let comparison_rhs = operand(&mut builder, y, pivot);
-                    let code = match condition {
-                        Condition::Equal => IntCC::Equal,
-                        Condition::UnsignedLess => IntCC::UnsignedLessThan,
-                        Condition::SignedLess => IntCC::SignedLessThan,
+                    let comparison_rhs = mixed(&mut builder, y, pivot);
+                    let condition = match condition {
+                        Condition::Equal if mask != u64::MAX => {
+                            let mask = builder.ins().iconst(types::I64, mask as i64);
+                            let left = builder.ins().band(x, mask);
+                            let right = builder.ins().band(comparison_rhs, mask);
+                            builder.ins().icmp(IntCC::Equal, left, right)
+                        }
+                        Condition::Equal => builder.ins().icmp(IntCC::Equal, x, comparison_rhs),
+                        Condition::UnsignedLess => {
+                            builder
+                                .ins()
+                                .icmp(IntCC::UnsignedLessThan, x, comparison_rhs)
+                        }
+                        Condition::SignedLess => {
+                            builder.ins().icmp(IntCC::SignedLessThan, x, comparison_rhs)
+                        }
                     };
-                    let condition = builder.ins().icmp(code, x, comparison_rhs);
-                    let rhs = operand(&mut builder, y, immediate);
-                    builder
-                        .ins()
-                        .brif(condition, then_block, &[], else_block, &[]);
-                    builder.switch_to_block(then_block);
-                    let then_value = emit_op(&mut builder, then_op, x, rhs);
-                    builder.ins().jump(merge, &[then_value.into()]);
-                    builder.switch_to_block(else_block);
-                    let else_value = emit_op(&mut builder, else_op, x, rhs);
-                    builder.ins().jump(merge, &[else_value.into()]);
-                    builder.switch_to_block(merge);
-                    x = builder.block_params(merge)[0];
+                    let rhs = live.operand(&mut builder, operand, immediate, y);
+                    if select {
+                        let then_value = emit_op(&mut builder, then_op, x, rhs);
+                        let else_value = emit_op(&mut builder, else_op, x, rhs);
+                        x = builder.ins().select(condition, then_value, else_value);
+                    } else {
+                        let then_block = builder.create_block();
+                        let else_block = builder.create_block();
+                        let merge = builder.create_block();
+                        builder.append_block_param(merge, types::I64);
+                        builder
+                            .ins()
+                            .brif(condition, then_block, &[], else_block, &[]);
+                        builder.switch_to_block(then_block);
+                        let then_value = emit_op(&mut builder, then_op, x, rhs);
+                        builder.ins().jump(merge, &[then_value.into()]);
+                        builder.switch_to_block(else_block);
+                        let else_value = emit_op(&mut builder, else_op, x, rhs);
+                        builder.ins().jump(merge, &[else_value.into()]);
+                        builder.switch_to_block(merge);
+                        x = builder.block_params(merge)[0];
+                    }
                 }
                 Step::Switch { ref cases, default } => {
                     let merge = builder.create_block();
@@ -136,12 +171,12 @@ fn generate_function(case: &Case, config: TargetFrontendConfig) -> Result<Functi
                     switch.emit(&mut builder, x, otherwise);
                     for (slot, &(_, op, immediate)) in blocks.iter().zip(cases) {
                         builder.switch_to_block(slot.expect("Each switch arm has a block"));
-                        let rhs = operand(&mut builder, y, immediate);
+                        let rhs = mixed(&mut builder, y, immediate);
                         let value = emit_op(&mut builder, op, x, rhs);
                         builder.ins().jump(merge, &[value.into()]);
                     }
                     builder.switch_to_block(otherwise);
-                    let rhs = operand(&mut builder, y, default.1);
+                    let rhs = mixed(&mut builder, y, default.1);
                     let value = emit_op(&mut builder, default.0, x, rhs);
                     builder.ins().jump(merge, &[value.into()]);
                     builder.switch_to_block(merge);
@@ -151,6 +186,7 @@ fn generate_function(case: &Case, config: TargetFrontendConfig) -> Result<Functi
                     limit,
                     op,
                     immediate,
+                    operand,
                 } => {
                     let header = builder.create_block();
                     let body = builder.create_block();
@@ -161,7 +197,7 @@ fn generate_function(case: &Case, config: TargetFrontendConfig) -> Result<Functi
                     let divisor = builder.ins().iconst(types::I64, i64::from(limit) + 1);
                     let count = builder.ins().urem(y, divisor);
                     let zero = builder.ins().iconst(types::I64, 0);
-                    let rhs = operand(&mut builder, y, immediate);
+                    let rhs = live.operand(&mut builder, operand, immediate, y);
                     builder.ins().jump(header, &[x.into(), zero.into()]);
                     builder.switch_to_block(header);
                     let accumulator = builder.block_params(header)[0];
@@ -181,6 +217,17 @@ fn generate_function(case: &Case, config: TargetFrontendConfig) -> Result<Functi
                     builder.switch_to_block(exit);
                     x = builder.block_params(exit)[0];
                 }
+                Step::Narrow {
+                    bits,
+                    signed,
+                    op,
+                    immediate,
+                    operand,
+                } => {
+                    let rhs = live.operand(&mut builder, operand, immediate, y);
+                    x = emit_narrow_op(&mut builder, op, bits, signed, x, rhs);
+                }
+                Step::Save { slot } => live.slots[slot] = x,
                 Step::Load { index } => {
                     let input = builder.block_params(entry)[2];
                     x = builder.ins().load(
@@ -197,15 +244,46 @@ fn generate_function(case: &Case, config: TargetFrontendConfig) -> Result<Functi
                         .store(MemFlagsData::trusted(), x, output, (index * 8) as i32);
                 }
             }
+            if observed {
+                let seven = builder.ins().iconst(types::I64, 7);
+                let rotated = builder.ins().rotl(checksum, seven);
+                checksum = builder.ins().bxor(rotated, x);
+            }
         }
         let shift = builder.ins().iconst(types::I64, 17);
         let rotated_y = builder.ins().rotl(y, shift);
-        let result = builder.ins().bxor(x, rotated_y);
+        let result = builder
+            .ins()
+            .bxor(if observed { checksum } else { x }, rotated_y);
         builder.ins().return_(&[result]);
         builder.seal_all_blocks();
         builder.finalize(config);
     }
     Ok(function)
+}
+
+/// The SSA values besides the accumulator that a schema 2 operand can read.
+struct LiveValues {
+    first: Value,
+    slots: [Value; SLOTS],
+}
+
+impl LiveValues {
+    fn operand(
+        &self,
+        builder: &mut FunctionBuilder<'_>,
+        operand: Operand,
+        immediate: u64,
+        y: Value,
+    ) -> Value {
+        match operand {
+            Operand::Mixed => mixed(builder, y, immediate),
+            Operand::Constant => builder.ins().iconst(types::I64, immediate as i64),
+            Operand::Input => y,
+            Operand::First => self.first,
+            Operand::Saved(slot) => self.slots[slot],
+        }
+    }
 }
 
 fn verify_native_function(
@@ -229,12 +307,25 @@ fn verify_native_function(
     result.map_err(|error| anyhow!("Invalid generated CLIF: {error}"))
 }
 
-fn operand(builder: &mut FunctionBuilder<'_>, y: Value, immediate: u64) -> Value {
+/// The schema 1 right operand `y ^ immediate`.
+fn mixed(builder: &mut FunctionBuilder<'_>, y: Value, immediate: u64) -> Value {
     let constant = builder.ins().iconst(types::I64, immediate as i64);
     builder.ins().bxor(y, constant)
 }
 
+/// An iconst for any integer type. The immediate of a narrow type holds only its low bits.
+fn narrow_constant(builder: &mut FunctionBuilder<'_>, ty: types::Type, value: i64) -> Value {
+    let bits = ty.bits();
+    let value = if bits >= 64 {
+        value
+    } else {
+        value & ((1_i64 << bits) - 1)
+    };
+    builder.ins().iconst(ty, value)
+}
+
 fn emit_op(builder: &mut FunctionBuilder<'_>, op: Op, x: Value, rhs: Value) -> Value {
+    let ty = builder.func.dfg.value_type(x);
     match op {
         Op::Add => builder.ins().iadd(x, rhs),
         Op::Sub => builder.ins().isub(x, rhs),
@@ -243,7 +334,7 @@ fn emit_op(builder: &mut FunctionBuilder<'_>, op: Op, x: Value, rhs: Value) -> V
         Op::And => builder.ins().band(x, rhs),
         Op::Or => builder.ins().bor(x, rhs),
         Op::Shl | Op::Shr | Op::SignedShr | Op::RotateLeft => {
-            let mask = builder.ins().iconst(types::I64, 63);
+            let mask = builder.ins().iconst(ty, i64::from(ty.bits()) - 1);
             let shift = builder.ins().band(rhs, mask);
             match op {
                 Op::Shl => builder.ins().ishl(x, shift),
@@ -253,6 +344,143 @@ fn emit_op(builder: &mut FunctionBuilder<'_>, op: Op, x: Value, rhs: Value) -> V
                 _ => unreachable!(),
             }
         }
+        Op::UnsignedDiv | Op::UnsignedRem | Op::SignedDiv | Op::SignedRem => {
+            // A guard selects divisor one, so no division traps. A second select keeps x.
+            let zero = builder.ins().iconst(ty, 0);
+            let one = builder.ins().iconst(ty, 1);
+            let mut guard = builder.ins().icmp(IntCC::Equal, rhs, zero);
+            if matches!(op, Op::SignedDiv | Op::SignedRem) {
+                let minimum = narrow_constant(builder, ty, i64::MIN >> (64 - ty.bits()));
+                let negative_one = narrow_constant(builder, ty, -1);
+                let at_minimum = builder.ins().icmp(IntCC::Equal, x, minimum);
+                let by_negative_one = builder.ins().icmp(IntCC::Equal, rhs, negative_one);
+                let overflow = builder.ins().band(at_minimum, by_negative_one);
+                guard = builder.ins().bor(guard, overflow);
+            }
+            let divisor = builder.ins().select(guard, one, rhs);
+            let value = match op {
+                Op::UnsignedDiv => builder.ins().udiv(x, divisor),
+                Op::UnsignedRem => builder.ins().urem(x, divisor),
+                Op::SignedDiv => builder.ins().sdiv(x, divisor),
+                _ => builder.ins().srem(x, divisor),
+            };
+            builder.ins().select(guard, x, value)
+        }
+        Op::UnsignedMin => builder.ins().umin(x, rhs),
+        Op::UnsignedMax => builder.ins().umax(x, rhs),
+        Op::SignedMin => builder.ins().smin(x, rhs),
+        Op::SignedMax => builder.ins().smax(x, rhs),
+        Op::LeadingZeros => builder.ins().clz(x),
+        Op::TrailingZeros => builder.ins().ctz(x),
+        Op::PopCount => builder.ins().popcnt(x),
+        // Cranelift has no byte swap for one byte, which byte swap leaves unchanged.
+        Op::ByteSwap if ty == types::I8 => x,
+        Op::ByteSwap => builder.ins().bswap(x),
+    }
+}
+
+/// Compute one 64-bit operation through i128 values, then keep the low word.
+///
+/// Division keeps its 64-bit lowering.
+fn emit_wide_op(builder: &mut FunctionBuilder<'_>, op: Op, x: Value, rhs: Value) -> Value {
+    let wide = |builder: &mut FunctionBuilder<'_>, value| builder.ins().uextend(types::I128, value);
+    let value = match op {
+        Op::Add | Op::Sub | Op::Mul | Op::Xor | Op::And | Op::Or | Op::UnsignedMin
+        | Op::UnsignedMax | Op::PopCount => {
+            let (x, rhs) = (wide(builder, x), wide(builder, rhs));
+            match op {
+                Op::UnsignedMin | Op::UnsignedMax => {
+                    let code = if op == Op::UnsignedMin {
+                        IntCC::UnsignedLessThan
+                    } else {
+                        IntCC::UnsignedGreaterThan
+                    };
+                    let keep = builder.ins().icmp(code, x, rhs);
+                    builder.ins().select(keep, x, rhs)
+                }
+                _ => emit_op(builder, op, x, rhs),
+            }
+        }
+        Op::SignedMin | Op::SignedMax => {
+            let x = builder.ins().sextend(types::I128, x);
+            let rhs = builder.ins().sextend(types::I128, rhs);
+            let code = if op == Op::SignedMin {
+                IntCC::SignedLessThan
+            } else {
+                IntCC::SignedGreaterThan
+            };
+            let keep = builder.ins().icmp(code, x, rhs);
+            builder.ins().select(keep, x, rhs)
+        }
+        Op::Shl | Op::Shr | Op::SignedShr | Op::RotateLeft => {
+            let mask = builder.ins().iconst(types::I64, 63);
+            let shift = builder.ins().band(rhs, mask);
+            let x = if op == Op::SignedShr {
+                builder.ins().sextend(types::I128, x)
+            } else {
+                wide(builder, x)
+            };
+            match op {
+                Op::Shl => builder.ins().ishl(x, shift),
+                Op::Shr => builder.ins().ushr(x, shift),
+                Op::SignedShr => builder.ins().sshr(x, shift),
+                _ => {
+                    // The high half of the 128-bit left shift returns the bits that a rotation wraps.
+                    let sixty_four = builder.ins().iconst(types::I64, 64);
+                    let back = builder.ins().isub(sixty_four, shift);
+                    let left = builder.ins().ishl(x, shift);
+                    let right = builder.ins().ushr(x, back);
+                    builder.ins().bor(left, right)
+                }
+            }
+        }
+        Op::LeadingZeros => {
+            let x = wide(builder, x);
+            let count = builder.ins().clz(x);
+            // Cranelift has no i128 constant, so the subtrahend extends an i64 constant.
+            let sixty_four = builder.ins().iconst(types::I64, 64);
+            let sixty_four = wide(builder, sixty_four);
+            builder.ins().isub(count, sixty_four)
+        }
+        Op::TrailingZeros => {
+            let x = wide(builder, x);
+            let one = builder.ins().iconst(types::I64, 1);
+            let sixty_four = builder.ins().iconst(types::I64, 64);
+            let one = wide(builder, one);
+            let bit = builder.ins().ishl(one, sixty_four);
+            let x = builder.ins().bor(x, bit);
+            builder.ins().ctz(x)
+        }
+        Op::ByteSwap => {
+            let x = wide(builder, x);
+            let swapped = builder.ins().bswap(x);
+            let sixty_four = builder.ins().iconst(types::I64, 64);
+            builder.ins().ushr(swapped, sixty_four)
+        }
+        Op::UnsignedDiv | Op::SignedDiv | Op::UnsignedRem | Op::SignedRem => {
+            return emit_op(builder, op, x, rhs);
+        }
+    };
+    builder.ins().ireduce(types::I64, value)
+}
+
+/// Apply one operation to iN values, then extend the result to i64.
+fn emit_narrow_op(
+    builder: &mut FunctionBuilder<'_>,
+    op: Op,
+    bits: u32,
+    signed: bool,
+    x: Value,
+    rhs: Value,
+) -> Value {
+    let ty = types::Type::int(bits as u16).expect("A narrow step selects 8, 16, or 32 bits");
+    let x = builder.ins().ireduce(ty, x);
+    let rhs = builder.ins().ireduce(ty, rhs);
+    let value = emit_op(builder, op, x, rhs);
+    if signed {
+        builder.ins().sextend(types::I64, value)
+    } else {
+        builder.ins().uextend(types::I64, value)
     }
 }
 
@@ -773,35 +1001,17 @@ mod tests {
                 [65, u64::MAX],
             ],
             steps: vec![
-                Step::Branch {
-                    condition: Condition::SignedLess,
-                    pivot: 0,
-                    then_op: Op::Add,
-                    else_op: Op::Sub,
-                    immediate: u64::MAX,
-                },
-                Step::Loop {
-                    limit: 32,
-                    op: Op::RotateLeft,
-                    immediate: 64,
-                },
-                Step::Branch {
-                    condition: Condition::UnsignedLess,
-                    pivot: u64::MAX,
-                    then_op: Op::SignedShr,
-                    else_op: Op::Shl,
-                    immediate: 65,
-                },
-                Step::Loop {
-                    limit: 0,
-                    op: Op::Mul,
-                    immediate: 1,
-                },
-                Step::Loop {
-                    limit: 3,
-                    op: Op::Add,
-                    immediate: u64::MAX,
-                },
+                Step::branch(Condition::SignedLess, 0, Op::Add, Op::Sub, u64::MAX),
+                Step::repeat(32, Op::RotateLeft, 64),
+                Step::branch(
+                    Condition::UnsignedLess,
+                    u64::MAX,
+                    Op::SignedShr,
+                    Op::Shl,
+                    65,
+                ),
+                Step::repeat(0, Op::Mul, 1),
+                Step::repeat(3, Op::Add, u64::MAX),
             ],
         };
         let expected = case.expected();
@@ -837,7 +1047,7 @@ mod tests {
                     [3, 64],
                     [3, 65],
                 ],
-                steps: vec![Step::Scalar { op, immediate: 0 }],
+                steps: vec![Step::scalar(op, 0)],
             };
             let expected = case.expected();
             for mode in MODES {
@@ -853,11 +1063,7 @@ mod tests {
     #[test]
     fn invalid_cases_fail_in_every_mode() {
         let mut case = generate(0, 3);
-        case.steps = vec![Step::Loop {
-            limit: u32::MAX,
-            op: Op::Add,
-            immediate: 0,
-        }];
+        case.steps = vec![Step::repeat(u32::MAX, Op::Add, 0)];
         for mode in MODES {
             assert!(run(&case, mode).is_err());
         }

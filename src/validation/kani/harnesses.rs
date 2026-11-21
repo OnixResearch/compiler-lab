@@ -4,7 +4,7 @@ mod operation_model;
 mod reference;
 mod step_model;
 
-use evaluator::{Condition, Step};
+use evaluator::{Condition, Live, Observation, Operand, Step};
 use integer::{apply, Op};
 
 #[kani::proof]
@@ -149,25 +149,18 @@ fn symbolic_step() -> Step {
     let kind: u8 = kani::any();
     kani::assume(kind < 4);
     match kind {
-        0 => Step::Scalar {
-            op: symbolic_operation(),
-            immediate: kani::any(),
-        },
-        1 => Step::Branch {
-            condition: symbolic_condition(),
-            pivot: kani::any(),
-            then_op: symbolic_operation(),
-            else_op: symbolic_operation(),
-            immediate: kani::any(),
-        },
+        0 => Step::scalar(symbolic_operation(), kani::any()),
+        1 => Step::branch(
+            symbolic_condition(),
+            kani::any(),
+            symbolic_operation(),
+            symbolic_operation(),
+            kani::any(),
+        ),
         2 => {
             let limit: u32 = kani::any();
             kani::assume(limit <= 4);
-            Step::Loop {
-                limit,
-                op: symbolic_operation(),
-                immediate: kani::any(),
-            }
+            Step::repeat(limit, symbolic_operation(), kani::any())
         }
         _ => symbolic_switch(),
     }
@@ -215,10 +208,10 @@ fn scalar_step() {
     let y: u64 = kani::any();
     let immediate: u64 = kani::any();
     let op = symbolic_operation();
-    let instruction = Step::Scalar { op, immediate };
+    let instruction = Step::scalar(op, immediate);
     let rhs = (u128::from(y) ^ u128::from(immediate)) as u64;
     assert!(
-        evaluator::step(&instruction, x, y) == reference::operation(op, x, rhs),
+        evaluator::step(&instruction, x, y, &Live::new(x)) == reference::operation(op, x, rhs),
         "scalar_step"
     );
 }
@@ -227,15 +220,16 @@ fn scalar_step() {
 fn branch_selection() {
     let x: u64 = kani::any();
     let y: u64 = kani::any();
-    let instruction = Step::Branch {
-        condition: symbolic_condition(),
-        pivot: kani::any(),
-        then_op: symbolic_operation(),
-        else_op: symbolic_operation(),
-        immediate: kani::any(),
-    };
+    let live = Live::new(x);
+    let instruction = Step::branch(
+        symbolic_condition(),
+        kani::any(),
+        symbolic_operation(),
+        symbolic_operation(),
+        kani::any(),
+    );
     assert!(
-        evaluator::step(&instruction, x, y) == reference::step(&instruction, x, y),
+        evaluator::step(&instruction, x, y, &live) == reference::step(&instruction, x, y, &live),
         "branch_selection"
     );
 }
@@ -245,9 +239,10 @@ fn branch_selection() {
 fn switch_selection() {
     let x: u64 = kani::any();
     let y: u64 = kani::any();
+    let live = Live::new(x);
     let instruction = symbolic_switch();
     assert!(
-        evaluator::step(&instruction, x, y) == reference::step(&instruction, x, y),
+        evaluator::step(&instruction, x, y, &live) == reference::step(&instruction, x, y, &live),
         "switch_selection"
     );
 }
@@ -257,15 +252,12 @@ fn switch_selection() {
 fn bounded_loop() {
     let x: u64 = kani::any();
     let y: u64 = kani::any();
+    let live = Live::new(x);
     let limit: u32 = kani::any();
     kani::assume(limit <= 4);
-    let instruction = Step::Loop {
-        limit,
-        op: symbolic_operation(),
-        immediate: kani::any(),
-    };
+    let instruction = Step::repeat(limit, symbolic_operation(), kani::any());
     assert!(
-        evaluator::step(&instruction, x, y) == reference::step(&instruction, x, y),
+        evaluator::step(&instruction, x, y, &live) == reference::step(&instruction, x, y, &live),
         "bounded_loop"
     );
 }
@@ -286,7 +278,8 @@ fn bounded_program() {
     ];
     let instructions = &instructions[..usize::from(length)];
     assert!(
-        evaluator::evaluate(instructions, x, y) == reference::evaluate(instructions, x, y),
+        evaluator::evaluate(instructions, Observation::Final, x, y)
+            == reference::evaluate(instructions, x, y),
         "bounded_program"
     );
 }
@@ -332,6 +325,7 @@ fn bounded_buffer_program() {
     let instructions = &instructions[..length];
     let actual = evaluator::evaluate_with_buffers(
         instructions,
+        Observation::Final,
         x,
         y,
         &input[..input_len],
@@ -363,16 +357,11 @@ fn signed_branch_counterexample_control() {
     let y: u64 = kani::any();
     let pivot: u64 = kani::any();
     let immediate: u64 = kani::any();
-    let instruction = Step::Branch {
-        condition: Condition::SignedLess,
-        pivot,
-        then_op: Op::Add,
-        else_op: Op::Sub,
-        immediate,
-    };
+    let instruction = Step::branch(Condition::SignedLess, pivot, Op::Add, Op::Sub, immediate);
     let incorrect_operation = if x < (y ^ pivot) { Op::Add } else { Op::Sub };
     assert!(
-        evaluator::step(&instruction, x, y) == apply(incorrect_operation, x, y ^ immediate),
+        evaluator::step(&instruction, x, y, &Live::new(x))
+            == apply(incorrect_operation, x, y ^ immediate),
         "signed_branch_counterexample_control"
     );
 }
@@ -382,14 +371,257 @@ fn loop_iteration_counterexample_control() {
     let x: u64 = kani::any();
     let y: u64 = kani::any();
     let immediate: u64 = kani::any();
-    let instruction = Step::Loop {
-        limit: 4,
-        op: Op::Add,
-        immediate,
-    };
+    let instruction = Step::repeat(4, Op::Add, immediate);
     assert!(
-        evaluator::step(&instruction, x, y)
+        evaluator::step(&instruction, x, y, &Live::new(x))
             == reference::loop_without_last(Op::Add, x, y, immediate, 4),
         "loop_iteration_counterexample_control"
+    );
+}
+
+fn symbolic_schema_2_operation() -> Op {
+    let operation: u8 = kani::any();
+    kani::assume(operation < 22);
+    Op::ALL[usize::from(operation)]
+}
+
+fn symbolic_operand() -> Operand {
+    let kind: u8 = kani::any();
+    kani::assume(kind < 5);
+    match kind {
+        0 => Operand::Mixed,
+        1 => Operand::Constant,
+        2 => Operand::Input,
+        3 => Operand::First,
+        _ => {
+            let slot: usize = kani::any();
+            kani::assume(slot < evaluator::SLOTS);
+            Operand::Saved(slot)
+        }
+    }
+}
+
+#[kani::proof]
+#[kani::stub(integer::division, operation_model::guarded_division)]
+fn unsigned_division_guards() {
+    let x: u64 = kani::any();
+    let rhs: u64 = kani::any();
+    let (quotient, remainder) = if rhs == 0 {
+        (x, x)
+    } else {
+        (integer::division(Op::UnsignedDiv, x, rhs), integer::division(Op::UnsignedRem, x, rhs))
+    };
+    assert!(
+        (apply(Op::UnsignedDiv, x, rhs), apply(Op::UnsignedRem, x, rhs)) == (quotient, remainder),
+        "unsigned_division_guards"
+    );
+}
+
+#[kani::proof]
+#[kani::stub(integer::division, operation_model::guarded_division)]
+fn signed_division_guards() {
+    let x: u64 = kani::any();
+    let rhs: u64 = kani::any();
+    let (quotient, remainder) = if rhs == 0 || (x == 1 << 63 && rhs == u64::MAX) {
+        (x, x)
+    } else {
+        (integer::division(Op::SignedDiv, x, rhs), integer::division(Op::SignedRem, x, rhs))
+    };
+    assert!(
+        (apply(Op::SignedDiv, x, rhs), apply(Op::SignedRem, x, rhs)) == (quotient, remainder),
+        "signed_division_guards"
+    );
+}
+
+#[kani::proof]
+fn minimum_maximum_order() {
+    let x: u64 = kani::any();
+    let rhs: u64 = kani::any();
+    let (low, high) = (apply(Op::UnsignedMin, x, rhs), apply(Op::UnsignedMax, x, rhs));
+    let (left, right) = (x as i64, rhs as i64);
+    let signed_low = apply(Op::SignedMin, x, rhs) as i64;
+    let signed_high = apply(Op::SignedMax, x, rhs) as i64;
+    assert!(
+        (low == x || low == rhs)
+            && low <= x
+            && low <= rhs
+            && (high == x || high == rhs)
+            && high >= x
+            && high >= rhs
+            && (signed_low == left || signed_low == right)
+            && signed_low <= left
+            && signed_low <= right
+            && (signed_high == left || signed_high == right)
+            && signed_high >= left
+            && signed_high >= right,
+        "minimum_maximum_order"
+    );
+}
+
+#[kani::proof]
+fn leading_trailing_zero_counts() {
+    let x: u64 = kani::any();
+    let rhs: u64 = kani::any();
+    let leading = apply(Op::LeadingZeros, x, rhs);
+    let trailing = apply(Op::TrailingZeros, x, rhs);
+    let wide = u128::from(x);
+    let leading_holds = if leading == 64 {
+        x == 0
+    } else {
+        leading < 64 && (wide >> (63 - leading)) & 1 == 1 && wide >> (64 - leading) == 0
+    };
+    let trailing_holds = if trailing == 64 {
+        x == 0
+    } else {
+        trailing < 64 && (wide >> trailing) & 1 == 1 && wide & ((1_u128 << trailing) - 1) == 0
+    };
+    assert!(leading_holds && trailing_holds, "leading_trailing_zero_counts");
+}
+
+#[kani::proof]
+fn population_count_bits() {
+    let x: u64 = kani::any();
+    let rhs: u64 = kani::any();
+    let mut count = 0_u64;
+    let mut bit = 0_u32;
+    while bit < 64 {
+        count += (x >> bit) & 1;
+        bit += 1;
+    }
+    assert!(apply(Op::PopCount, x, rhs) == count, "population_count_bits");
+}
+
+#[kani::proof]
+fn byte_swap_bytes() {
+    let x: u64 = kani::any();
+    let rhs: u64 = kani::any();
+    let swapped = apply(Op::ByteSwap, x, rhs);
+    let mut index = 0_u32;
+    while index < 8 {
+        assert!(
+            (swapped >> (8 * index)) & 0xff == (x >> (8 * (7 - index))) & 0xff,
+            "byte_swap_bytes"
+        );
+        index += 1;
+    }
+}
+
+#[kani::proof]
+#[kani::stub(integer::division, operation_model::guarded_division)]
+fn narrow_operation() {
+    let x: u64 = kani::any();
+    let rhs: u64 = kani::any();
+    let op = symbolic_schema_2_operation();
+    let signed: bool = kani::any();
+    let check = |bits| {
+        integer::apply_narrow(op, bits, signed, x, rhs)
+            == reference::narrow(op, bits, signed, x, rhs)
+    };
+    let width: u8 = kani::any();
+    kani::assume(width < 3);
+    // Keep the modulus and the shift mask constant in each proof branch.
+    let matches = match width {
+        0 => check(8),
+        1 => check(16),
+        _ => check(32),
+    };
+    assert!(matches, "narrow_operation");
+}
+
+#[kani::proof]
+#[kani::stub(integer::apply, operation_model::apply_pair)]
+fn operand_selection() {
+    let x: u64 = kani::any();
+    let y: u64 = kani::any();
+    let live = Live {
+        first: kani::any(),
+        slots: kani::any(),
+    };
+    let instruction = Step::Scalar {
+        op: symbolic_schema_2_operation(),
+        immediate: kani::any(),
+        operand: symbolic_operand(),
+        wide: kani::any(),
+    };
+    assert!(
+        evaluator::step(&instruction, x, y, &live) == reference::step(&instruction, x, y, &live),
+        "operand_selection"
+    );
+}
+
+#[kani::proof]
+#[kani::stub(integer::apply, operation_model::apply_pair)]
+fn masked_branch_selection() {
+    let x: u64 = kani::any();
+    let y: u64 = kani::any();
+    let live = Live {
+        first: kani::any(),
+        slots: kani::any(),
+    };
+    let condition = symbolic_condition();
+    let mask = if condition == Condition::Equal {
+        kani::any()
+    } else {
+        u64::MAX
+    };
+    let instruction = Step::Branch {
+        condition,
+        pivot: kani::any(),
+        then_op: symbolic_schema_2_operation(),
+        else_op: symbolic_schema_2_operation(),
+        immediate: kani::any(),
+        operand: symbolic_operand(),
+        mask,
+        select: kani::any(),
+    };
+    assert!(
+        evaluator::step(&instruction, x, y, &live) == reference::step(&instruction, x, y, &live),
+        "masked_branch_selection"
+    );
+}
+
+fn symbolic_observed_step() -> Step {
+    let kind: u8 = kani::any();
+    kani::assume(kind < 6);
+    match kind {
+        4 => {
+            let slot: usize = kani::any();
+            kani::assume(slot < evaluator::SLOTS);
+            Step::Save { slot }
+        }
+        5 => {
+            let width: u8 = kani::any();
+            kani::assume(width < 3);
+            Step::Narrow {
+                bits: integer::NARROW_BITS[usize::from(width)],
+                signed: kani::any(),
+                op: symbolic_schema_2_operation(),
+                immediate: kani::any(),
+                operand: symbolic_operand(),
+            }
+        }
+        _ => symbolic_step(),
+    }
+}
+
+#[kani::proof]
+#[kani::stub(evaluator::step, step_model::step)]
+#[kani::stub(reference::step, step_model::step)]
+fn observed_program() {
+    let x: u64 = kani::any();
+    let y: u64 = kani::any();
+    let length: u8 = kani::any();
+    kani::assume(length <= 4);
+    let instructions = [
+        symbolic_observed_step(),
+        symbolic_observed_step(),
+        symbolic_observed_step(),
+        symbolic_observed_step(),
+    ];
+    let instructions = &instructions[..usize::from(length)];
+    assert!(
+        evaluator::evaluate(instructions, Observation::EveryStep, x, y)
+            == reference::evaluate_observed(instructions, x, y),
+        "observed_program"
     );
 }
