@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name an absent spec source by its path.
 - Read a provenance tool refusal as one sentence.
 - Name the saved observations in an unsupported regression refusal.
 - Read an existing output path refusal as one sentence.

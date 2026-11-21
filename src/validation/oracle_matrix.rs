@@ -130,8 +130,16 @@ pub fn run(options: Options) -> Result<bool> {
     let cargo = tools::locate(None, &options.cargo).context("Locate Cargo")?;
     let rustup = tools::locate(None, "rustup").context("Locate rustup")?;
     let source_path = project.join(&options.source);
-    let source = fs::read_to_string(&source_path)
-        .with_context(|| format!("Read {}", source_path.display()))?;
+    let source = fs::read_to_string(&source_path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!("The spec source is absent at {}", source_path.display())
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The spec source is unreadable at {}",
+                source_path.display()
+            ))
+        }
+    })?;
     validate_vermilion(&vermilion)?;
     let expansion = expansion(&mut session, &project, &cargo)?;
     let sysroot = rust_sysroot(&mut session, &rustup, &options.rust_toolchain)?;
