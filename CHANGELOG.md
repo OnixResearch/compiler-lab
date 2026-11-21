@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a benchmark probe status as a sentence.
 - Name the path of a missing retained receipt.
 - Name both digests in a clif checker replay mismatch.
 - Name a hardware record that does not decode by its path.

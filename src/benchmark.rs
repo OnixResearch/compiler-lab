@@ -822,7 +822,7 @@ fn metadata(
     let revision = session.run("benchmark-revision", &mut revision)?;
     ensure!(
         revision.status == ProcessStatus::Success,
-        "The source commit probe failed with status: {}",
+        "The source commit probe ended with the {} status",
         revision.status.label()
     );
     let mut dirty = Command::new("git");
@@ -830,7 +830,7 @@ fn metadata(
     let dirty = session.run("benchmark-source-state", &mut dirty)?;
     ensure!(
         dirty.status == ProcessStatus::Success,
-        "The source state probe failed with status: {}",
+        "The source state probe ended with the {} status",
         dirty.status.label()
     );
     let mut platform = Command::new("uname");
@@ -838,7 +838,7 @@ fn metadata(
     let platform = session.run("benchmark-platform", &mut platform)?;
     ensure!(
         platform.status == ProcessStatus::Success,
-        "The host version probe failed with status: {}",
+        "The host version probe ended with the {} status",
         platform.status.label()
     );
     let cpu = if cfg!(target_os = "macos") {
@@ -852,7 +852,7 @@ fn metadata(
         let cpu = session.run("benchmark-cpu", &mut cpu)?;
         ensure!(
             cpu.status == ProcessStatus::Success,
-            "The CPU identity probe failed with status: {}",
+            "The CPU identity probe ended with the {} status",
             cpu.status.label()
         );
         cpu.stdout.trim().to_owned()
