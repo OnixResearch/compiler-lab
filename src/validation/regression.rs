@@ -532,6 +532,37 @@ fn valid_lab_report(case: &Case, config: &Value, report: &Value) -> bool {
     })
 }
 
+/// Name the saved observations, so an unsupported regression refusal is never bare.
+fn lab_missing_detail(saved: &serde_json::Value) -> String {
+    let mut labels: Vec<String> = Vec::new();
+    for observation in saved["observations"].as_array().into_iter().flatten() {
+        let outcome = observation["outcome"].as_str().unwrap_or("unknown");
+        let backend = observation["backend"].as_str().unwrap_or("an unnamed backend");
+        let label = format!("{outcome} on {backend}");
+        if !labels.contains(&label) {
+            labels.push(label);
+        }
+    }
+    let cause = "The bundle has no supported compiler failure";
+    match labels.len() {
+        0 => format!("{cause}, and its report holds no observations"),
+        1 => format!("{cause}, and its observation is {}", labels[0]),
+        _ => format!("{cause}, and its observations are {}", join_and(&labels)),
+    }
+}
+
+/// Join names with a final "and".
+fn join_and(names: &[String]) -> String {
+    match names {
+        [only] => only.clone(),
+        [first, second] => format!("{first} and {second}"),
+        _ => {
+            let (last, rest) = names.split_last().expect("a list holds a name");
+            format!("{} and {last}", rest.join(", "))
+        }
+    }
+}
+
 fn lab_failure(
     case: &Case,
     config: &Value,
@@ -1162,7 +1193,10 @@ pub fn run(options: Options) -> Result<bool> {
                     lab_args(failure["backend"].as_str().unwrap_or("")).is_some();
                 Some(predicate_from_lab(&session, &bundle, &case, &failure)?)
             } else {
-                original = json!({"outcome": Outcome::Unverified, "note": "The bundle has no supported compiler failure"});
+                original = json!({
+                    "outcome": Outcome::Unverified,
+                    "note": lab_missing_detail(&saved)
+                });
                 None
             }
         }
@@ -1314,6 +1348,29 @@ mod tests {
         status,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.into(),
         elapsed_ms: 1,}
     }
+    /// An unsupported regression refusal names the saved observations.
+    #[test]
+    fn an_unsupported_regression_names_the_saved_observations() {
+        let single = json!({"observations": [{"backend": "rustc-O0", "outcome": "timeout"}]});
+        assert_eq!(
+            lab_missing_detail(&single),
+            "The bundle has no supported compiler failure, and its observation is timeout on rustc-O0"
+        );
+        let repeated = json!({"observations": [
+            {"backend": "c-o0", "outcome": "mismatch"},
+            {"backend": "c-o2", "outcome": "mismatch"},
+            {"backend": "c-o2", "outcome": "mismatch"}
+        ]});
+        assert_eq!(
+            lab_missing_detail(&repeated),
+            "The bundle has no supported compiler failure, and its observations are mismatch on c-o0 and mismatch on c-o2"
+        );
+        assert_eq!(
+            lab_missing_detail(&json!({})),
+            "The bundle has no supported compiler failure, and its report holds no observations"
+        );
+    }
+
     #[test]
     fn timeout_and_syntax_errors_do_not_preserve_an_ice() {
         let diagnostic = "internal compiler error: selected defect";
