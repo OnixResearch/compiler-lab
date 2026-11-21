@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the source refusal when a snapshot capture gets a directory.
 - Name the snapshot file when a caller passes a directory.
 - Keep one cause line in a refused native command detail.
 - Name the input and the ABI state in an ABI stop.

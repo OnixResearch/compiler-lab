@@ -246,6 +246,11 @@ fn capture(
     producer: Producer,
     tools: CaptureTools<'_>,
 ) -> Result<bool> {
+    ensure!(
+        !source.is_dir(),
+        "The snapshot source path {} is a directory, and a capture needs one Rust source file",
+        source.display()
+    );
     let bytes = fs::read(source)
         .with_context(|| format!("Cannot read the snapshot source at {}", source.display()))?;
     ensure!(!bytes.is_empty(), "The snapshot source is empty");
