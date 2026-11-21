@@ -111,9 +111,20 @@ fn capture(session: &mut Session, options: &Options) -> Result<Value> {
         .verus_root
         .as_ref()
         .context("The Verus root is absent")?;
-    let verus_root = verus_root_path
-        .canonicalize()
-        .with_context(|| format!("The Verus root is absent at {}", verus_root_path.display()))?;
+    let verus_root = verus_root_path.canonicalize().map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            crate::process::AbsentInput {
+                subject: "The Verus root".to_owned(),
+                path: verus_root_path.display().to_string(),
+            }
+            .into()
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The Verus root is unreadable at {}",
+                verus_root_path.display()
+            ))
+        }
+    })?;
     let (verus_program, verus_identity) = verus_identity(&verus_root)?;
     let rustc = std::path::absolute(tools::locate(options.rustc.as_deref(), "rustc")?)?;
     let output = session.run(
