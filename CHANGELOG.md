@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a benchmark baseline before the measurement.
 - Name an ELF inventory that fails validation.
 - Name an ELF inventory that does not decode.
 - Name an absent ELF input without an OS tail.

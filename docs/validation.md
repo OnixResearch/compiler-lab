@@ -1289,6 +1289,7 @@ An absent retained binding names its path.
 An absent ELF input names its path without an OS tail.
 An ELF inventory that does not decode names its path.
 An ELF inventory that fails validation names its path.
+A benchmark baseline is read before the measurement.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

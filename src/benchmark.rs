@@ -1026,10 +1026,7 @@ fn check_invocation_cycles(sizes: &[u32], seeds: &[u64], invocations: u32) -> Re
 }
 
 pub fn run(options: Options) -> Result<bool> {
-    ensure!(
-        !options.sizes.is_empty(),
-        "The request names no case size"
-    );
+    ensure!(!options.sizes.is_empty(), "The request names no case size");
     ensure!(
         options.sizes.iter().all(|size| (3..=256u32).contains(size)),
         "The case size {} is outside 3 through 256",
@@ -1206,6 +1203,16 @@ pub fn run(options: Options) -> Result<bool> {
     session.check_storage()?;
     session.write("request.json", &configuration)?;
     let mut report = metadata(&mut session, configuration, &options)?;
+    if let Some(path) = &options.baseline
+        && let Err(error) = read_baseline(path)
+    {
+        // Read the baseline first, so a wrong path fails before the measurement.
+        report.outcome = Outcome::HarnessError;
+        report.detail = compiler_lab::validation::sentence(format!(
+            "Baseline comparison failed: {error:#}"
+        ));
+        return session.finish(&report, false);
+    }
     let result = campaign(&options, &codegen, &mut session, &mut report);
     if let Err(error) = result {
         report.outcome = Outcome::from_error(&error);
@@ -2457,14 +2464,22 @@ fn host_identity(host: &Host) -> String {
     )
 }
 
-fn compare(current: &Report, path: &Path) -> Result<Comparison> {
+/// Read a baseline report, and name an absent or malformed file.
+fn read_baseline(path: &Path) -> Result<(Report, String)> {
     // The length check runs before the read, so a huge baseline never enters memory.
     let length = fs::metadata(path)
-        .with_context(|| {
-            format!(
-                "Read the baseline report {}. Name its report.json file, not its directory",
-                path.display()
-            )
+        .map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                anyhow::anyhow!(
+                    "The baseline report is absent at {}. Name its report.json file, not its directory",
+                    path.display()
+                )
+            } else {
+                anyhow::Error::new(error).context(format!(
+                    "The baseline report is unreadable at {}. Name its report.json file, not its directory",
+                    path.display()
+                ))
+            }
         })?
         .len();
     ensure!(
@@ -2474,7 +2489,7 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
     );
     let bytes = fs::read(path).with_context(|| {
         format!(
-            "Read the baseline report {}. Name its report.json file, not its directory",
+            "The baseline report is unreadable at {}. Name its report.json file, not its directory",
             path.display()
         )
     })?;
@@ -2484,7 +2499,7 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
         path.display()
     );
     let baseline: Report = serde_json::from_slice(&bytes)
-        .with_context(|| format!("Decode the baseline report {}", path.display()))?;
+        .with_context(|| format!("The baseline report does not decode at {}", path.display()))?;
     ensure!(
         baseline.schema == SCHEMA,
         "The baseline schema at {} is {}, not {SCHEMA}",
@@ -2497,6 +2512,12 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
         path.display(),
         baseline.kind
     );
+    let baseline_blake3 = blake3::hash(&bytes).to_hex().to_string();
+    Ok((baseline, baseline_blake3))
+}
+
+fn compare(current: &Report, path: &Path) -> Result<Comparison> {
+    let (baseline, baseline_blake3) = read_baseline(path)?;
     let mut reasons = vec![];
     if baseline.host != current.host {
         reasons.push(format!(
@@ -2635,7 +2656,7 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
     }
     Ok(Comparison {
         baseline: path.to_owned(),
-        baseline_blake3: blake3::hash(&bytes).to_hex().to_string(),
+        baseline_blake3,
         baseline_commit: baseline.commit,
         compatible,
         reasons,
