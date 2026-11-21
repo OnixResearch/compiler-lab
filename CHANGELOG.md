@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the codegen file that an unavailable backend lacks.
 - Name the contract gap in an unsupported daemon run.
 - Name the cause when a daemon fail holds no process.
 - Name a daemon tool and its path when it is absent.

@@ -105,7 +105,7 @@ impl CodegenSelection {
         gcc: Option<&GccConfig>,
     ) -> Result<Self> {
         let tool = if gcc.is_some() { "cg-gcc" } else { "cg-clif" };
-        let backend = required_file(backend, tool)?;
+        let backend = required_file(backend, tool, "codegen backend")?;
         let sysroot = sysroot.canonicalize().map_err(|error| {
             unavailable(
                 tool,
@@ -154,7 +154,7 @@ impl CodegenSelection {
             .map(identity_at_path)
             .collect::<Result<Vec<_>>>()?;
         let library = gcc
-            .map(|config| required_file(&config.library, tool))
+            .map(|config| required_file(&config.library, tool, "GCC library"))
             .transpose()?;
         let library_directory = library
             .as_ref()
@@ -210,11 +210,11 @@ fn flag_path(path: &Path) -> Result<&str> {
     Ok(value)
 }
 
-fn required_file(path: &Path, tool: &str) -> Result<FileIdentity> {
+fn required_file(path: &Path, tool: &str, role: &str) -> Result<FileIdentity> {
     if !path.is_file() {
         return Err(unavailable(
             tool,
-            format!("No library file exists at {}", path.display()),
+            format!("No {role} file exists at {}", path.display()),
         )
         .into());
     }
