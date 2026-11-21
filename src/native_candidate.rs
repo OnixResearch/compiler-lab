@@ -391,16 +391,15 @@ pub fn run(options: Options) -> Result<bool> {
             );
         }
     }
+    let comparison_replay = options
+        .replay
+        .as_ref()
+        .is_some_and(|root| root.join("comparison-run.json").is_file());
     ensure!(
-        !options.feedback || options.comparison.is_some(),
+        !options.feedback || options.comparison.is_some() || comparison_replay,
         "The feedback flag needs a comparison export, so name it with --comparison"
     );
-    if options.comparison.is_some()
-        || options
-            .replay
-            .as_ref()
-            .is_some_and(|root| root.join("comparison-run.json").is_file())
-    {
+    if options.comparison.is_some() || comparison_replay {
         return comparison::run(options);
     }
     let case_source = match (&options.replay, &options.case) {

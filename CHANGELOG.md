@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Accept feedback on a comparison replay and name its record.
 - Name a file as the output parent.
 - Name an unusable output directory in every command.
 - Read the build-system setup refusal as two sentences.
