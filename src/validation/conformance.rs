@@ -1087,9 +1087,16 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
         .rust_checkout
         .as_ref()
         .context("Missing Rust checkout")?;
-    let checkout = requested
-        .canonicalize()
-        .with_context(|| format!("The Rust checkout {} is absent", requested.display()))?;
+    let checkout = requested.canonicalize().map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!("The Rust checkout is absent at {}", requested.display())
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The Rust checkout is unreadable at {}",
+                requested.display()
+            ))
+        }
+    })?;
     let revision = options
         .rust_revision
         .as_deref()

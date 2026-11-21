@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Drop the OS tail from an absent Rust checkout.
 - Name what a wrong Rust commit identity holds.
 - Name the compiletest setting that needs its mode.
 - Accept feedback on a comparison replay and name its record.
