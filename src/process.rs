@@ -27,6 +27,21 @@ impl std::fmt::Display for MissingProgram {
 
 impl std::error::Error for MissingProgram {}
 
+/// A retained input that is absent, with the sentence that names it.
+#[derive(Debug)]
+pub struct AbsentInput {
+    pub subject: String,
+    pub path: String,
+}
+
+impl std::fmt::Display for AbsentInput {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{} is absent at {}", self.subject, self.path)
+    }
+}
+
+impl std::error::Error for AbsentInput {}
+
 /// Each pipe retains at most this many bytes, plus a truncation notice.
 pub const OUTPUT_LIMIT: usize = 1024 * 1024;
 const TRUNCATION_NOTICE: &str = "\n[compiler-lab: output limit reached]\n";

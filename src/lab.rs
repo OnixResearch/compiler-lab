@@ -889,6 +889,9 @@ fn error_observation(backend: &str, error: anyhow::Error) -> Observation {
         || error
             .downcast_ref::<compiler_lab::process::MissingProgram>()
             .is_some()
+        || error
+            .downcast_ref::<compiler_lab::process::AbsentInput>()
+            .is_some()
         || error.chain().any(|source| {
             source
                 .downcast_ref::<std::io::Error>()

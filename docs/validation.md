@@ -1246,6 +1246,7 @@ A missing program refusal drops the OS tail.
 A feedback flag without a comparison export is a caller error.
 An absent candidate input names its path without an OS tail.
 An absent dataset case names its path without an OS tail.
+An absent revision sequence names its path without an OS tail.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

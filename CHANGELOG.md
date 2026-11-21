@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name an absent revision sequence without an OS tail.
 - Drop the OS tail from an absent dataset case.
 - Drop the OS tail from an absent candidate input.
 - Refuse a feedback flag without a comparison export.
