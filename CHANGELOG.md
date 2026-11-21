@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the raw producer receipt when it does not decode.
 - Name the retained report path when it does not decode.
 - Name the retained header field and both values.
 - Name the condition that stops a retained receipt.

@@ -615,7 +615,10 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
             .to_owned();
         let bytes = read_limited(&report_path, REPORT_LIMIT)?;
         let original: Report = serde_json::from_slice(&bytes).with_context(|| {
-            format!("The retained ELF report does not decode at {}", report_path.display())
+            format!(
+                "The retained ELF report does not decode at {}",
+                report_path.display()
+            )
         })?;
         validate_previous(&root, &original, &producer)?;
         let artifact = retain_bytes(session, Path::new("prior-report.json"), &bytes)?;
@@ -919,8 +922,7 @@ fn observe_input(
     let artifact = record_file(session, &relative_record, request.limits.max_output_bytes)?;
     add_receipt(report, artifact.clone())?;
     report.inputs[index].raw_producer = Some(artifact);
-    let worker: WorkerRecord =
-        serde_json::from_slice(&bytes).context("Decode the raw ELF producer observation.")?;
+    let worker = decode_worker(&bytes, &relative_record)?;
     ensure!(
         worker.schema == SCHEMA
             && worker.profile == PROFILE
@@ -1042,6 +1044,16 @@ fn validate_command(
         "The retained command locale differs from the bounded profile."
     );
     Ok(command)
+}
+
+/// Decode one raw producer record, naming the receipt when it does not decode.
+fn decode_worker(bytes: &[u8], path: &Path) -> Result<WorkerRecord> {
+    serde_json::from_slice(bytes).with_context(|| {
+        format!(
+            "The raw ELF producer observation does not decode at {}",
+            path.display()
+        )
+    })
 }
 
 fn validate_previous(root: &Path, report: &Report, producer: &Producer) -> Result<()> {
@@ -1436,4 +1448,23 @@ pub fn run_worker(request: &Path, out: &Path) -> Result<bool> {
         .open(path)?
         .write_all(&bytes)?;
     Ok(record.complete && record.outcome == Outcome::Pass)
+}
+
+/// A raw producer record that does not decode names its receipt.
+#[cfg(test)]
+mod decode_tests {
+    use super::*;
+
+    #[test]
+    fn a_raw_observation_that_does_not_decode_names_its_path() {
+        let error = decode_worker(b"{}", Path::new("workers/a/producer.json"))
+            .expect_err("The record is invalid");
+        let text = format!("{error:#}");
+        assert!(
+            text.starts_with(
+                "The raw ELF producer observation does not decode at workers/a/producer.json"
+            ),
+            "{text}"
+        );
+    }
 }
