@@ -672,8 +672,8 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         options
             .request
             .as_deref()
-            .map(|path| format!("Validate the ELF inventory at {}", path.display()))
-            .unwrap_or_else(|| "Validate the retained ELF inventory".to_owned())
+            .map(|path| format!("The ELF inventory at {} fails validation", path.display()))
+            .unwrap_or_else(|| "The retained ELF inventory fails validation".to_owned())
     })?;
     request
         .inputs
