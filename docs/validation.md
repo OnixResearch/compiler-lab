@@ -1307,6 +1307,7 @@ A producer tool path names the producer it needs.
 A producer option flag names its producer too.
 A non-default VIR stage needs the Verus producer.
 A checked CLIF profile names its flag and needs a CLIF lane.
+A MIR refusal names its source.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

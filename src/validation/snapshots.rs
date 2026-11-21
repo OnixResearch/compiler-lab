@@ -432,7 +432,10 @@ fn capture_mir(
     if !process_passed(&output) {
         let line = first_stderr(&output);
         let cause = line.strip_prefix("error: ").unwrap_or(&line);
-        let message = format!("The compiler did not produce MIR: {cause}");
+        let message = format!(
+            "The compiler did not produce MIR for {}: {cause}",
+            source.display()
+        );
         if super::mir::unsupported_diagnostic(&output.stderr) {
             return Err(UnsupportedCompiler(message).into());
         }
