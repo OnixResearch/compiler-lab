@@ -172,7 +172,7 @@ impl Report {
             stage: stage.to_owned(),
             outcome: Outcome::Unsupported,
             value: None,
-            source: "Not available in the pinned profile".to_owned(),
+            source: "The pinned profile does not name this metric.".to_owned(),
             detail: detail.into(),
         });
     }
@@ -774,7 +774,7 @@ pub fn run(mut options: Options) -> Result<bool> {
             outcome: Outcome::Pass,
             value: Some(netlist.cells),
             source: format!(
-                "Yosys `stat` after `synth -top {} -flatten`",
+                "The Yosys `stat` pass after `synth -top {} -flatten`.",
                 options.module
             ),
             detail: "Cell count after generic mapping. It is not mapped site use or silicon area."
@@ -787,7 +787,7 @@ pub fn run(mut options: Options) -> Result<bool> {
             outcome: Outcome::Pass,
             value: Some(netlist.wires),
             source: format!(
-                "Yosys `stat` after `synth -top {} -flatten`",
+                "The Yosys `stat` pass after `synth -top {} -flatten`.",
                 options.module
             ),
             detail: "Wire count after generic mapping.".to_owned(),

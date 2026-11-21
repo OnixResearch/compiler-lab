@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a synthesis measurement source as a sentence.
 - Read two dataset record fields as sentences.
 - Read the coverage scope as a sentence.
 - Read the revisions timer scope as a sentence.
