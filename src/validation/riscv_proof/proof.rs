@@ -130,9 +130,20 @@ pub fn error_outcome(error: &anyhow::Error) -> Outcome {
 }
 
 pub fn prepare(session: &mut Session, root: &Path) -> Result<PathBuf> {
-    let root = root
-        .canonicalize()
-        .with_context(|| format!("The Sail proof library is absent at {}", root.display()))?;
+    let root = root.canonicalize().map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            crate::process::AbsentInput {
+                subject: "The Sail proof library".to_owned(),
+                path: root.display().to_string(),
+            }
+            .into()
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The Sail proof library is unreadable at {}",
+                root.display()
+            ))
+        }
+    })?;
     if !root.starts_with("/nix/store") {
         return Err(SetupFailure(
             Outcome::Unavailable,
