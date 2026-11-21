@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a tool absence detail as a clause.
 - Name the stopped input in an ELF detail.
 - Read an unusable readelf observation as a clause.
 - Name the observed version in a readelf pin refusal.

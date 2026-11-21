@@ -123,8 +123,8 @@ fn absent_detail(tools: &[ToolReport]) -> Option<String> {
         .collect::<Vec<_>>();
     match absent.len() {
         0 => None,
-        1 => Some(format!("1 tool is absent: {}.", absent[0])),
-        count => Some(format!("{count} tools are absent: {}.", name_list(&absent))),
+        1 => Some(format!("The host lacks 1 tool: {}.", absent[0])),
+        count => Some(format!("The host lacks {count} tools: {}.", name_list(&absent))),
     }
 }
 
@@ -340,11 +340,11 @@ mod tests {
         let all_absent = vec![tool("charon", false), tool("lean", false)];
         assert_eq!(
             absent_detail(&all_absent).unwrap(),
-            "2 tools are absent: charon and lean."
+            "The host lacks 2 tools: charon and lean."
         );
         assert_eq!(
             absent_detail(&[tool("charon", false)]).unwrap(),
-            "1 tool is absent: charon."
+            "The host lacks 1 tool: charon."
         );
         let three = vec![
             tool("charon", false),
@@ -353,7 +353,7 @@ mod tests {
         ];
         assert_eq!(
             absent_detail(&three).unwrap(),
-            "3 tools are absent: charon, lean and verus."
+            "The host lacks 3 tools: charon, lean and verus."
         );
         assert_eq!(absent_detail(&[tool("z3", true)]), None);
         assert_eq!(absent_detail(&[]), None);
