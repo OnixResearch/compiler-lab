@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a real daemon failure before its documented skips.
 - Name the first failing fixture in a daemon report.
 - Name the source in a MIR refusal.
 - Name the flag in a checked profile refusal.

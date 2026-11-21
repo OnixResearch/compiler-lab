@@ -431,6 +431,28 @@ fn fixture_detail(results: &[SemanticResult], passed: bool, label: &str) -> Stri
     format!("The first failing {label} fixture is {failed}.")
 }
 
+/// A daemon detail names a real failure first, then the documented skips.
+fn daemon_detail(results: &[SemanticResult], failed: usize, unsupported: usize) -> String {
+    if let Some(result) = results
+        .iter()
+        .find(|result| !result.passed && result.candidate.outcome != Outcome::Unsupported)
+    {
+        return super::sentence(format!(
+            "The daemon fixture {} at O{} ended with {}",
+            result.fixture.name().replace('_', "-"),
+            result.optimization,
+            result.candidate.outcome.label()
+        ));
+    }
+    if failed > 0 && unsupported == failed {
+        return super::sentence(format!(
+            "The daemon mode does not support {unsupported} of {} runs, so they stay unsupported",
+            results.len()
+        ));
+    }
+    fixture_detail(results, failed == 0, "daemon")
+}
+
 fn llvm_reference(options: &Options, session: &mut Session) -> Result<Compiler> {
     Compiler::resolve(
         session,
@@ -1416,12 +1438,24 @@ fn run_daemon(options: &Options, session: &mut Session, request: Value) -> Resul
         .as_ref()
         .err()
         .map(|error| format!("{error:#}"))
-        .or_else(|| shutdown.as_ref().err().map(|error| format!("{error:#}")))
-        .or_else(|| Some(fixture_detail(&results, passed, "daemon")));
+        .or_else(|| shutdown.as_ref().err().map(|error| format!("{error:#}")));
+    let failed = results.iter().filter(|result| !result.passed).count();
+    let unsupported = results
+        .iter()
+        .filter(|result| !result.passed && result.candidate.outcome == Outcome::Unsupported)
+        .count();
+    let outcome = if passed {
+        Outcome::Pass
+    } else if failed > 0 && unsupported == failed {
+        Outcome::Unverified
+    } else {
+        Outcome::Fail
+    };
+    let detail = detail.or_else(|| Some(daemon_detail(&results, failed, unsupported)));
     session.finish(&json!({
         "schema": 1, "request": request, "daemon": kind, "daemon_codegen": options.daemon_codegen,
         "reference_toolchain": reference.toolchain, "results": results,
-        "outcome": builtin_outcome(passed), "detail": detail,
+        "outcome": outcome, "detail": detail,
         "error": attempt.err().map(|error| format!("{error:#}")),
         "shutdown_passed": shutdown.as_ref().is_ok_and(|passed| *passed),
         "shutdown_error": shutdown.err().map(|error| format!("{error:#}")), "passed": passed,
