@@ -299,8 +299,8 @@ fn a_passing_candidate_names_its_comparison_count() {
 fn exit_detail(output: &ProcessOutput) -> String {
     let message = output.stderr.trim();
     let exit = match output.exit_code {
-        Some(code) => format!("Command exit {code}"),
-        None => "Command ended without an exit code".to_owned(),
+        Some(code) => format!("The command exited with code {code}"),
+        None => "The command ended without an exit code".to_owned(),
     };
     if message.is_empty() {
         format!("{exit}, and it captured no message.")
