@@ -1315,6 +1315,7 @@ An absent daemon tool directory names its path.
 An absent daemon tool names itself and its path.
 A daemon fail names the cause when the record holds none.
 An unsupported daemon run names its contract gap.
+An unavailable codegen backend names the file it lacks.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
