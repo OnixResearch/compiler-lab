@@ -190,8 +190,18 @@ pub fn run(options: Options) -> Result<bool> {
     {
         let retained_request = retained.join("request.json");
         (
-            fs::read(&retained_request).with_context(|| {
-                format!("Cannot read the retained request {}", retained_request.display())
+            fs::read(&retained_request).map_err(|error| {
+                if error.kind() == std::io::ErrorKind::NotFound {
+                    anyhow::anyhow!(
+                        "The retained request is absent at {}",
+                        retained_request.display()
+                    )
+                } else {
+                    anyhow::Error::new(error).context(format!(
+                        "The retained request is unreadable at {}",
+                        retained_request.display()
+                    ))
+                }
             })?,
             retained_request,
             retained.clone(),

@@ -1283,6 +1283,7 @@ A compiletest setting names itself and the current mode.
 A missing compiletest input names its flag.
 A wrong Rust commit identity names what it holds.
 An absent Rust checkout names its path without an OS tail.
+An absent retained request names its path without an OS tail.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
