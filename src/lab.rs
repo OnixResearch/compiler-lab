@@ -2504,14 +2504,22 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
         "The replay bundle case.json is not a file at {}",
         case_path.display()
     );
-    let case_bytes = fs::read(&case_path).with_context(|| {
+    let case_bytes = fs::read(&case_path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!("The replay bundle needs case.json at {}", case_path.display())
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The replay bundle cannot read case.json at {}",
+                case_path.display()
+            ))
+        }
+    })?;
+    let case: Case = serde_json::from_slice(&case_bytes).with_context(|| {
         format!(
-            "The replay bundle needs case.json at {}",
+            "The case schema does not decode at {}",
             case_path.display()
         )
     })?;
-    let case: Case = serde_json::from_slice(&case_bytes)
-        .with_context(|| format!("Read the case schema at {}", case_path.display()))?;
     let config_path = bundle.join("config.json");
     ensure!(
         !config_path.exists() || config_path.is_file(),

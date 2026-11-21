@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a replay case refusal as a sentence with its path.
 - Name the raw producer receipt when it does not decode.
 - Name the retained report path when it does not decode.
 - Name the retained header field and both values.
