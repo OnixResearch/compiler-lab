@@ -1219,6 +1219,7 @@ A dataset deduplication note reads as a sentence.
 A lifecycle case detail names its event and stops.
 A revisions timer scope reads as a sentence.
 A coverage scope reads as a sentence.
+A dataset record names its language and assembly format.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

@@ -514,7 +514,7 @@ pub fn run(options: Options) -> Result<bool> {
             let compiler_input = case.to_clif()?;
             let record = json!({"schema": SCHEMA, "semantic_identity": id,
                 "structural_group": group, "structural_identity": group_hash, "split": split,
-                "source_language": "Canonical scalar and bounded-buffer Case rendered as Rust",
+                "source_language": "The source language is a canonical scalar or bounded-buffer case rendered as Rust.",
                 "prompt": {"source": source, "specification": spec, "entry": entry,
                     "abi": artifact.call_convention, "target": artifact.target,
                     "target_features": artifact.isa_flags},
@@ -528,7 +528,7 @@ pub fn run(options: Options) -> Result<bool> {
                     "assembly_sha256": digest(assembly.as_bytes()),
                     "bytes_sha256": digest(&artifact.bytes),
                     "specification_sha256": digest(&serde_json::to_vec(&spec)?)},
-                "assembly_format": "Exact finalized code and constants in assembler byte directives",
+                "assembly_format": "The assembly holds the exact finalized code and constants as assembler byte directives.",
                 "mnemonic_target": mnemonic.clone().unwrap_or_else(|| json!({
                     "status": "not_requested",
                     "reason": "Pass --mnemonic-target to add the experimental mnemonic view.",
