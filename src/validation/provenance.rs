@@ -286,8 +286,8 @@ fn records(
     mutation_target_dir: Option<&Path>,
 ) -> Result<bool> {
     let resolved = (|| -> Result<(std::path::PathBuf, std::path::PathBuf, String, String)> {
-        let verus = tools::locate(verus, "verus").context("Cannot locate the Verus tool")?;
-        let charon = tools::locate(charon, "charon").context("Cannot locate the Charon tool")?;
+        let verus = tools::locate(verus, "verus")?;
+        let charon = tools::locate(charon, "charon")?;
         let verus_version =
             snapshots::parse_verus_version("probed", &tools::version(session, "verus", &verus)?)?;
         let charon_version = tools::version(session, "charon", &charon)?;
@@ -471,8 +471,8 @@ fn attrib(
 ) -> Result<bool> {
     for (verus, charon) in [(before_verus, before_charon), (after_verus, after_charon)] {
         let probe = (|| -> Result<()> {
-            let verus = tools::locate(Some(verus), "verus").context("Cannot locate the Verus tool")?;
-            let charon = tools::locate(Some(charon), "charon").context("Cannot locate the Charon tool")?;
+            let verus = tools::locate(Some(verus), "verus")?;
+            let charon = tools::locate(Some(charon), "charon")?;
             tools::version(session, "verus", &verus)?;
             tools::version(session, "charon", &charon)?;
             Ok(())

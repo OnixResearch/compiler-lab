@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a provenance tool refusal as one sentence.
 - Name the saved observations in an unsupported regression refusal.
 - Read an existing output path refusal as one sentence.
 - Give a churn report a detail when its binaries are absent.
