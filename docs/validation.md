@@ -1287,6 +1287,7 @@ An absent retained request names its path without an OS tail.
 An absent pair module names its role and path.
 An absent retained binding names its path.
 An absent ELF input names its path without an OS tail.
+An ELF inventory that does not decode names its path.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
