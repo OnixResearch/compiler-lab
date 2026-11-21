@@ -732,7 +732,7 @@ fn load_replay(
     );
     ensure!(
         old.executable_blake3.as_deref() == Some(executable_blake3),
-        "The original compiler executable is {}, not {executable_blake3}",
+        "The original compiler executable is {}, and the current executable is {executable_blake3}",
         old.executable_blake3.as_deref().unwrap_or("absent")
     );
     let current_inputs = inputs();
