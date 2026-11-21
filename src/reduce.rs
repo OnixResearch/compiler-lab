@@ -1122,11 +1122,16 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
         "The reduction bundle case.json is not a file at {}",
         bundle.join("case.json").display()
     );
-    let case_bytes = fs::read(bundle.join("case.json")).with_context(|| {
-        format!(
-            "The reduction bundle needs case.json at {}",
-            bundle.join("case.json").display()
-        )
+    let case_path = bundle.join("case.json");
+    let case_bytes = fs::read(&case_path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!("The reduction bundle needs case.json at {}", case_path.display())
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The reduction bundle cannot read case.json at {}",
+                case_path.display()
+            ))
+        }
     })?;
     ensure!(
         !bundle.join("config.json").exists() || bundle.join("config.json").is_file(),
