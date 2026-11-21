@@ -265,17 +265,17 @@ fn validate_options(options: &Options) -> Result<()> {
             );
             ensure!(
                 options.rust_checkout.is_some(),
-                "Compiletest needs --rust-checkout"
+                "The compiletest mode needs --rust-checkout"
             );
             validate_revision(
                 options
                     .rust_revision
                     .as_deref()
-                    .context("Compiletest needs --rust-revision")?,
+                    .context("The compiletest mode needs --rust-revision")?,
             )?;
             ensure!(
                 !options.suite_filter.is_empty(),
-                "Compiletest needs at least one --suite-filter"
+                "The compiletest mode needs at least one --suite-filter"
             );
             for path in options.suite_filter.iter().chain(&options.exclude) {
                 validate_filter(path)?;
@@ -773,7 +773,12 @@ fn exact_execution_match(reference: &Execution, candidate: &Execution) -> bool {
 fn validate_revision(revision: &str) -> Result<()> {
     ensure!(
         revision.len() == 40 && revision.bytes().all(|byte| byte.is_ascii_hexdigit()),
-        "Use a full 40-character Rust commit identity"
+        "The Rust commit identity holds {}, and a pass needs 40 hexadecimal characters",
+        if revision.len() == 40 {
+            "a non-hexadecimal character".to_owned()
+        } else {
+            format!("{} characters", revision.len())
+        }
     );
     Ok(())
 }
