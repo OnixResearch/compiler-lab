@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep one cause line in a refused native command detail.
 - Name the input and the ABI state in an ABI stop.
 - Read a native candidate mismatch as a sentence.
 - Give a refused native command detail a subject and a verb.

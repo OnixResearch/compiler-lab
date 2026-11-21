@@ -318,7 +318,18 @@ fn abi_detail(case: &Case, stdout: &str) -> String {
 
 /// The exit state of a refused command, with a sentence when it captured no message.
 fn exit_detail(output: &ProcessOutput) -> String {
-    let message = output.stderr.trim();
+    let lines: Vec<&str> = output
+        .stderr
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    let message = lines
+        .iter()
+        .copied()
+        .find(|line| line.to_ascii_lowercase().contains("error"))
+        .or_else(|| lines.last().copied())
+        .unwrap_or_default()
+        .trim();
     let exit = match output.exit_code {
         Some(code) => format!("The command exited with code {code}"),
         None => "The command ended without an exit code".to_owned(),
