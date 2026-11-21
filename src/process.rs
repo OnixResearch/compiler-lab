@@ -7,6 +7,26 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
+/// A program that cannot start because its file is absent.
+///
+/// The type keeps the advice text and the `NotFound` meaning without an OS tail.
+#[derive(Debug)]
+pub struct MissingProgram {
+    pub command: String,
+}
+
+impl std::fmt::Display for MissingProgram {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "Cannot start the command {}. Add its program to PATH or name an explicit path",
+            self.command
+        )
+    }
+}
+
+impl std::error::Error for MissingProgram {}
+
 /// Each pipe retains at most this many bytes, plus a truncation notice.
 pub const OUTPUT_LIMIT: usize = 1024 * 1024;
 const TRUNCATION_NOTICE: &str = "\n[compiler-lab: output limit reached]\n";
@@ -605,9 +625,10 @@ mod unix {
         command.process_group(0);
         let child = command.spawn().map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
-                anyhow::Error::new(error).context(format!(
-                    "Cannot start the command {command:?}. Add its program to PATH or name an explicit path"
-                ))
+                MissingProgram {
+                    command: format!("{command:?}"),
+                }
+                .into()
             } else {
                 anyhow::Error::new(error).context(format!("Cannot start the command {command:?}"))
             }

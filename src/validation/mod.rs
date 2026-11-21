@@ -610,6 +610,9 @@ impl Outcome {
     pub fn from_error(error: &anyhow::Error) -> Self {
         if error.downcast_ref::<UnavailableTool>().is_some()
             || error
+                .downcast_ref::<crate::process::MissingProgram>()
+                .is_some()
+            || error
                 .downcast_ref::<std::io::Error>()
                 .is_some_and(|error| error.kind() == std::io::ErrorKind::NotFound)
         {
@@ -898,12 +901,20 @@ fn tool_output_detail(output: &ProcessOutput) -> String {
 /// A refused tool keeps a message, so the summary does not end with a colon.
 #[test]
 fn a_refused_tool_keeps_a_message() {
-    let output = |stdout: &str, stderr: &str| ProcessOutput{termination: crate::process::ProcessTermination::unknown(
-        crate::process::UnknownTermination::Unavailable,
-    ),
-    status: ProcessStatus::Failure,
-    exit_code: Some(1),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:stdout.to_owned(),stderr: stderr.to_owned(),
-    elapsed_ms: 0,};
+    let output = |stdout: &str, stderr: &str| ProcessOutput {
+        termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status: ProcessStatus::Failure,
+        exit_code: Some(1),
+        stdout_utf8: Some(true),
+        stderr_utf8: Some(true),
+        stdout_raw: None,
+        stderr_raw: None,
+        stdout: stdout.to_owned(),
+        stderr: stderr.to_owned(),
+        elapsed_ms: 0,
+    };
     assert_eq!(
         tool_output_detail(&output("", "\n")),
         "The tool exited unsuccessfully and captured no message"
@@ -999,8 +1010,8 @@ fn executable(path: &Path) -> bool {
 }
 
 pub fn hash_file(path: &Path) -> Result<String> {
-    let mut file =
-        File::open(path).with_context(|| format!("Cannot read the identity at {}", path.display()))?;
+    let mut file = File::open(path)
+        .with_context(|| format!("Cannot read the identity at {}", path.display()))?;
     let mut hash = blake3::Hasher::new();
     let mut buffer = [0_u8; 64 * 1024];
     loop {
@@ -1116,9 +1127,11 @@ mod tests {
                 &mut Command::new(directory.path().join("absent")),
             )
             .unwrap_err();
-        assert_eq!(
-            error.downcast_ref::<std::io::Error>().unwrap().kind(),
-            std::io::ErrorKind::NotFound
+        assert!(
+            error
+                .downcast_ref::<crate::process::MissingProgram>()
+                .is_some(),
+            "The error names the absent program"
         );
         let archive = directory.path().join("commands/000000-missing");
         let evidence: serde_json::Value =

@@ -1242,6 +1242,7 @@ A replay digest mismatch names both sides.
 A missing retained receipt names its path.
 A benchmark probe names its status word.
 A chicken dry-run line reads as a sentence.
+A missing program refusal drops the OS tail.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

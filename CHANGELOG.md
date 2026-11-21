@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Drop the OS tail from a missing program refusal.
 - Read the chicken dry-run line as a sentence.
 - Read a benchmark probe status as a sentence.
 - Name the path of a missing retained receipt.

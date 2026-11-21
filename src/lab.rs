@@ -766,7 +766,10 @@ pub fn reserve_directory(path: &Path) -> Result<()> {
         .filter(|parent| !parent.as_os_str().is_empty())
     {
         fs::create_dir_all(parent).with_context(|| {
-            format!("The output parent path is not usable at {}", parent.display())
+            format!(
+                "The output parent path is not usable at {}",
+                parent.display()
+            )
         })?;
     }
     fs::create_dir(path).map_err(|error| {
@@ -883,6 +886,9 @@ fn process_outcome(process: &ProcessOutput, build: bool) -> Outcome {
 
 fn error_observation(backend: &str, error: anyhow::Error) -> Observation {
     let unavailable = error.downcast_ref::<UnavailableTool>().is_some()
+        || error
+            .downcast_ref::<compiler_lab::process::MissingProgram>()
+            .is_some()
         || error.chain().any(|source| {
             source
                 .downcast_ref::<std::io::Error>()
@@ -2519,9 +2525,12 @@ pub fn replay(bundle: &Path, out: &Path) -> Result<bool> {
         .with_context(|| format!("Read the replay configuration at {}", config_path.display()))?;
     case.validate()
         .with_context(|| format!("Validate the case at {}", case_path.display()))?;
-    config
-        .validate()
-        .with_context(|| format!("Validate the replay configuration at {}", config_path.display()))?;
+    config.validate().with_context(|| {
+        format!(
+            "Validate the replay configuration at {}",
+            config_path.display()
+        )
+    })?;
     let previous = replay_compilations(bundle, &case, &config)?;
     reserve_directory(out)?;
     let out = fs::canonicalize(out)?;
@@ -4152,12 +4161,20 @@ exec cc -std=c11 "$0.bad.c" -o "$output""#,
             outcome,
             values,
             note: String::new(),
-            process: Some(ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
-                compiler_lab::process::UnknownTermination::Unavailable,
-            ),
-            status: ProcessStatus::Failure,
-            exit_code: exit,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.to_owned(),
-            elapsed_ms: 0,}),
+            process: Some(ProcessOutput {
+                termination: compiler_lab::process::ProcessTermination::unknown(
+                    compiler_lab::process::UnknownTermination::Unavailable,
+                ),
+                status: ProcessStatus::Failure,
+                exit_code: exit,
+                stdout_utf8: Some(true),
+                stderr_utf8: Some(true),
+                stdout_raw: None,
+                stderr_raw: None,
+                stdout: String::new(),
+                stderr: stderr.to_owned(),
+                elapsed_ms: 0,
+            }),
             compile_process: None,
             rust_run: None,
         }
