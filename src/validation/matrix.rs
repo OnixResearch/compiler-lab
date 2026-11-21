@@ -161,8 +161,7 @@ pub fn run(options: Options) -> Result<bool> {
         }
         Some(super::sentence(detail))
     } else if passed {
-        let checks = records.iter().map(|record| record.checks.len()).sum();
-        pass_detail(records.len(), checks)
+        pass_detail(&records)
     } else {
         None
     };
@@ -224,19 +223,31 @@ fn first_child_cause(root: &Path, records: &[BackendRecord]) -> Option<String> {
 }
 
 /// A matrix pass names its check and backend counts.
-fn pass_detail(backends: usize, checks: usize) -> Option<String> {
-    if checks == 0 {
+fn pass_detail(records: &[BackendRecord]) -> Option<String> {
+    let checks: Vec<&str> = records
+        .iter()
+        .flat_map(|record| record.checks.iter().map(|check| check.name))
+        .collect();
+    if checks.is_empty() {
         return None;
     }
-    let backend_phrase = if backends == 1 {
-        "the selected backend".to_owned()
+    let backends: Vec<&str> = records
+        .iter()
+        .map(|record| backend_name(record.backend))
+        .collect();
+    let sentence = if checks.len() == 1 && backends.len() == 1 {
+        format!("The {} check passed on the {} backend", checks[0], backends[0])
     } else {
-        format!("all {backends} selected backends")
-    };
-    let sentence = if checks == 1 {
-        format!("The selected check passed on {backend_phrase}")
-    } else {
-        format!("All {checks} selected checks passed on {backend_phrase}")
+        let noun = if backends.len() == 1 {
+            "backend"
+        } else {
+            "backends"
+        };
+        format!(
+            "Every one of the {} checks passed on the {} {noun}",
+            checks.len(),
+            super::tools::name_list(&backends)
+        )
     };
     Some(super::sentence(sentence))
 }
@@ -244,16 +255,52 @@ fn pass_detail(backends: usize, checks: usize) -> Option<String> {
 /// A matrix pass names its counts, and a zero selection names none.
 #[test]
 fn a_matrix_pass_names_its_counts() {
-    assert_eq!(pass_detail(0, 0), None);
-    let one = pass_detail(1, 1).expect("One check names itself");
-    assert!(one.starts_with("The selected check"), "{one}");
-    assert!(one.contains("the selected backend"), "{one}");
-    assert!(one.ends_with('.'), "{one}");
-    let one_of_many = pass_detail(3, 1).expect("One check names three backends");
-    assert!(one_of_many.contains("all 3 selected backends"), "{one_of_many}");
-    let many = pass_detail(2, 4).expect("Four checks name themselves");
-    assert!(many.contains("All 4 selected checks"), "{many}");
-    assert!(many.contains("2 selected backends"), "{many}");
+    assert_eq!(pass_detail(&[]), None);
+    let one = pass_detail(&[BackendRecord {
+        backend: Backend::Rustc,
+        passed: true,
+        checks: vec![CheckRecord {
+            name: "conformance",
+            outcome: Outcome::Pass,
+            passed: true,
+            elapsed_ms: 1,
+            report: PathBuf::new(),
+            error: None,
+        }],
+    }])
+    .expect("One check names itself");
+    assert_eq!(one, "The conformance check passed on the rustc backend.");
+    let two = pass_detail(&[
+        BackendRecord {
+            backend: Backend::Rustc,
+            passed: true,
+            checks: vec![CheckRecord {
+                name: "conformance",
+                outcome: Outcome::Pass,
+                passed: true,
+                elapsed_ms: 1,
+                report: PathBuf::new(),
+                error: None,
+            }],
+        },
+        BackendRecord {
+            backend: Backend::CgClif,
+            passed: true,
+            checks: vec![CheckRecord {
+                name: "revisions",
+                outcome: Outcome::Pass,
+                passed: true,
+                elapsed_ms: 1,
+                report: PathBuf::new(),
+                error: None,
+            }],
+        },
+    ])
+    .expect("Two checks name two backends");
+    assert_eq!(
+        two,
+        "Every one of the 2 checks passed on the rustc and cg-clif backends."
+    );
 }
 
 /// The checks that did not pass, as "backend/check" names.
