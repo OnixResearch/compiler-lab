@@ -679,11 +679,18 @@ fn source_predicate(session: &Session, options: &Options) -> Result<Predicate> {
         .source
         .as_ref()
         .context("Specify --bundle or --source")?;
-    let metadata = fs::symlink_metadata(source).with_context(|| {
-        format!(
-            "The standalone regression source is absent at {}",
-            source.display()
-        )
+    let metadata = fs::symlink_metadata(source).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!(
+                "The standalone regression source is absent at {}",
+                source.display()
+            )
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The standalone regression source is unreadable at {}",
+                source.display()
+            ))
+        }
     })?;
     ensure!(
         metadata.is_file() && !metadata.file_type().is_symlink(),
