@@ -1223,6 +1223,7 @@ A dataset record names its language and assembly format.
 A synthesis measurement source reads as a sentence.
 A readelf pin refusal names the observed version.
 An unusable readelf observation reads as a clause.
+A stopped ELF input names its locator.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

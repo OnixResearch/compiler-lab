@@ -806,7 +806,12 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         if remaining_work == 0 {
             return Err(FactError::exhausted("The inventory work allowance is exhausted.").into());
         }
-        observe_input(session, report, &request, index, remaining_work)?;
+        observe_input(session, report, &request, index, remaining_work).with_context(|| {
+            format!(
+                "The input {} stopped",
+                report.inputs[index].locator
+            )
+        })?;
         remaining_work = remaining_work
             .checked_sub(report.inputs[index].facts.as_ref().unwrap().work)
             .ok_or_else(|| FactError::exhausted("The inventory work allowance is exhausted."))?;
