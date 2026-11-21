@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the observed version in a readelf pin refusal.
 - Name the checks and backends in a matrix pass.
 - Read a synthesis measurement source as a sentence.
 - Read two dataset record fields as sentences.

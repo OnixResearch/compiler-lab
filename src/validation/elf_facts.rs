@@ -771,9 +771,14 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         request.limits.max_output_bytes,
     )?;
     let version = version_process.stdout.lines().next().unwrap_or("");
+    let observed = if version.trim().is_empty() {
+        "no version".to_owned()
+    } else {
+        format!("{version:?}")
+    };
     ensure!(
         version == "GNU readelf (GNU Binutils) 2.46",
-        "The independent parser needs pinned GNU readelf 2.46."
+        "The independent parser needs GNU readelf 2.46, and this binary reports {observed}."
     );
     let tool = IndependentTool {
         executable: readelf,
