@@ -1299,6 +1299,7 @@ A blocked Lean stage names its cause before the claim limit.
 A single corpus pass names its project.
 A corpus manifest refusal names its path in every form.
 A conformance detail prints a fixture name as the CLI spells it.
+An empty MIR capture names its source.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

@@ -405,7 +405,8 @@ fn capture_mir(
     let functions = parse_mir(&normalized)?;
     ensure!(
         !functions.is_empty(),
-        "The MIR output contains no functions"
+        "The MIR output holds no functions for {}",
+        source.display()
     );
     Ok(Snapshot {
         schema: SCHEMA,
