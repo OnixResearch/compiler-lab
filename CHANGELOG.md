@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the cause when a daemon fail holds no process.
 - Name a daemon tool and its path when it is absent.
 - Drop the OS tail from an absent daemon tool directory.
 - Refuse a non-default daemon codegen outside daemon mode.

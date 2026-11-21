@@ -442,12 +442,29 @@ fn daemon_detail(results: &[SemanticResult], failed: usize, unsupported: usize) 
         .iter()
         .find(|result| !result.passed && result.candidate.outcome != Outcome::Unsupported)
     {
-        return super::sentence(format!(
+        let base = format!(
             "The daemon fixture {} at O{} ended with {}",
             result.fixture.name().replace('_', "-"),
             result.optimization,
             result.candidate.outcome.label()
-        ));
+        );
+        let error = result
+            .candidate
+            .error
+            .as_deref()
+            .map(str::trim)
+            .filter(|error| !error.is_empty());
+        let note = match error {
+            Some(error) => Some(error.trim_end_matches('.').to_owned()),
+            None if result.candidate.compile.is_none() && result.candidate.execute.is_none() => {
+                Some("the daemon produced no compiler process".to_owned())
+            }
+            None => None,
+        };
+        return super::sentence(match note {
+            Some(note) => format!("{base}: {note}"),
+            None => base,
+        });
     }
     if failed > 0 && unsupported == failed {
         return super::sentence(format!(
