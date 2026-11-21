@@ -1312,6 +1312,7 @@ A daemon conformance report names its first failing fixture.
 A daemon run that only skips documented work stays unverified.
 A non-default daemon codegen needs daemon mode.
 An absent daemon tool directory names its path.
+An absent daemon tool names itself and its path.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

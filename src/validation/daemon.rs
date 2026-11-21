@@ -63,8 +63,13 @@ impl IsolatedDaemon {
         }
         let mut identities = Vec::new();
         for name in names {
-            let path = tools.join(name);
-            ensure!(path.is_file(), "Daemon tool is absent: {}", path.display());
+            let path = tools.join(&name);
+            ensure!(
+                path.is_file(),
+                "The daemon tool {} is absent at {}",
+                name,
+                path.display()
+            );
             identities.push((path.clone(), hash_file(&path)?));
         }
         let root = session.root.join(match kind {
