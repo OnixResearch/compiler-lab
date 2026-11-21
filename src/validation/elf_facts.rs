@@ -614,8 +614,9 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
             .context("The replay report has no directory.")?
             .to_owned();
         let bytes = read_limited(&report_path, REPORT_LIMIT)?;
-        let original: Report =
-            serde_json::from_slice(&bytes).context("Decode the retained ELF report.")?;
+        let original: Report = serde_json::from_slice(&bytes).with_context(|| {
+            format!("The retained ELF report does not decode at {}", report_path.display())
+        })?;
         validate_previous(&root, &original, &producer)?;
         let artifact = retain_bytes(session, Path::new("prior-report.json"), &bytes)?;
         add_receipt(report, artifact.clone())?;
