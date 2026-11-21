@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Omit the zero counts in a snapshot diff detail.
 - Name the snapshot that holds an unsupported schema.
 - Name the source in an empty MIR capture.
 - Print a conformance fixture name as the CLI spells it.

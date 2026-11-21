@@ -354,9 +354,24 @@ fn diff_detail(identical: bool, added: usize, removed: usize, changed: usize) ->
     if identical {
         return "The two snapshots agree on every function.".to_owned();
     }
-    super::sentence(format!(
-        "The snapshots differ: {added} added, {removed} removed, and {changed} changed."
-    ))
+    let parts = [
+        (added, "added"),
+        (removed, "removed"),
+        (changed, "changed"),
+    ]
+    .into_iter()
+    .filter(|(count, _)| *count > 0)
+    .map(|(count, label)| format!("{count} {label}"))
+    .collect::<Vec<_>>();
+    let joined = match parts.as_slice() {
+        [only] => only.clone(),
+        [first, second] => format!("{first} and {second}"),
+        _ => {
+            let (last, rest) = parts.split_last().expect("a diff names a change");
+            format!("{} and {last}", rest.join(", "))
+        }
+    };
+    super::sentence(format!("The snapshots differ: {joined}"))
 }
 
 /// A compiler that refuses the unstable flags cannot produce a snapshot.

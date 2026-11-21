@@ -1301,6 +1301,7 @@ A corpus manifest refusal names its path in every form.
 A conformance detail prints a fixture name as the CLI spells it.
 An empty MIR capture names its source.
 An unsupported snapshot schema names its file.
+A snapshot diff omits the zero counts.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
