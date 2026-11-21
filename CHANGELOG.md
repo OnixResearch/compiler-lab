@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Refuse a non-default daemon codegen outside daemon mode.
 - Name a real daemon failure before its documented skips.
 - Name the first failing fixture in a daemon report.
 - Name the source in a MIR refusal.

@@ -221,6 +221,11 @@ fn validate_options(options: &Options) -> Result<()> {
     if let Some(name) = repeated_fixture(&options.fixture) {
         anyhow::bail!("A fixed fixture name repeats: {name}");
     }
+    ensure!(
+        options.mode == Mode::Daemon || options.daemon_codegen == DaemonCodegen::Cranelift,
+        "The daemon codegen needs --mode daemon, and the mode is {}",
+        format!("{:?}", options.mode).to_lowercase()
+    );
     match options.mode {
         Mode::Builtin | Mode::Daemon => {
             let compiletest_only = [
