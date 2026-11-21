@@ -468,7 +468,7 @@ fn daemon_detail(results: &[SemanticResult], failed: usize, unsupported: usize) 
     }
     if failed > 0 && unsupported == failed {
         return super::sentence(format!(
-            "The daemon mode does not support {unsupported} of {} runs, so they stay unsupported",
+            "The daemon mode does not support {unsupported} of {} runs, because a Cranelift daemon has no O2 or unwind contract",
             results.len()
         ));
     }

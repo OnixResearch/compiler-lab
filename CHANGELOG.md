@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the contract gap in an unsupported daemon run.
 - Name the cause when a daemon fail holds no process.
 - Name a daemon tool and its path when it is absent.
 - Drop the OS tail from an absent daemon tool directory.
