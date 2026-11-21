@@ -1146,7 +1146,7 @@ fn decide(
     }
     let gaps = coverage_gaps(manifest, receipt);
     if policy.coverage == PolicyState::Required && !gaps.is_empty() {
-        reasons.extend(gaps.iter().map(|gap| format!("Coverage gap: {gap}")));
+        reasons.extend(gaps.iter().cloned());
     }
     reasons.extend(inventory_gaps(manifest, receipt, &required));
     if manifest.contract.required_behaviors.iter().any(|behavior| {

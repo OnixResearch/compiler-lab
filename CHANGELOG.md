@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a hardware coverage gap as its own sentence.
 - Create the capability output parents.
 - Keep a capability export output path new.
 - Name a dataset case that fails validation.
