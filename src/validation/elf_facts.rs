@@ -281,11 +281,7 @@ fn validate_request(request: &Request) -> Result<()> {
         "The reviewed query selection is empty."
     );
     for id in &request.queries {
-        ensure!(
-            ids.insert(id),
-            "The reviewed query {} repeats",
-            id
-        );
+        ensure!(ids.insert(id), "The reviewed query {} repeats", id);
         queries::definition(id)?;
     }
     Ok(())
@@ -647,9 +643,8 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
             retain_bytes(session, Path::new("original-inventory.json"), &bytes)?,
         )?;
         (
-            serde_json::from_slice(&bytes).with_context(|| {
-                format!("Decode the ELF inventory at {}", path.display())
-            })?,
+            serde_json::from_slice(&bytes)
+                .with_context(|| format!("Decode the ELF inventory at {}", path.display()))?,
             path.parent().unwrap_or(Path::new(".")).to_owned(),
         )
     };
@@ -806,12 +801,8 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         if remaining_work == 0 {
             return Err(FactError::exhausted("The inventory work allowance is exhausted.").into());
         }
-        observe_input(session, report, &request, index, remaining_work).with_context(|| {
-            format!(
-                "The input {} stopped",
-                report.inputs[index].locator
-            )
-        })?;
+        observe_input(session, report, &request, index, remaining_work)
+            .with_context(|| format!("The input {} stopped", report.inputs[index].locator))?;
         remaining_work = remaining_work
             .checked_sub(report.inputs[index].facts.as_ref().unwrap().work)
             .ok_or_else(|| FactError::exhausted("The inventory work allowance is exhausted."))?;
@@ -1057,13 +1048,23 @@ fn validate_previous(root: &Path, report: &Report, producer: &Producer) -> Resul
         report.schema == SCHEMA && report.profile == PROFILE && report.scope == SCOPE,
         "The retained ELF schema, profile, or scope differs."
     );
+    let cause = if !report.complete {
+        Some("the receipt is incomplete".to_owned())
+    } else if !report.passed {
+        Some("the receipt did not pass".to_owned())
+    } else if !report.inventory_complete {
+        Some("the receipt inventory is incomplete".to_owned())
+    } else if report.outcome != Outcome::Pass {
+        Some(format!("the receipt outcome is {}", report.outcome.label()))
+    } else if report.runtime_closure_complete {
+        Some("the runtime closure is complete, not open".to_owned())
+    } else {
+        None
+    };
     ensure!(
-        report.complete
-            && report.passed
-            && report.inventory_complete
-            && report.outcome == Outcome::Pass
-            && !report.runtime_closure_complete,
-        "The retained receipt is not complete diagnostic evidence."
+        cause.is_none(),
+        "The retained receipt is not complete diagnostic evidence: {}",
+        cause.unwrap_or_default()
     );
     ensure!(
         report.runtime_bindings.requested == "not-requested"

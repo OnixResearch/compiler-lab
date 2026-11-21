@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the condition that stops a retained receipt.
 - Name the native proof closure path.
 - Drop the OS tail from a reduction case refusal.
 - Drop the OS tail from a reduction report refusal.
