@@ -1739,8 +1739,9 @@ pub fn run(options: Options) -> Result<bool> {
             "The output path already exists at {}, so the command needs another path",
             out.display()
         );
-        fs::create_dir(out)
-            .with_context(|| format!("Create the output directory at {}", out.display()))?;
+        fs::create_dir_all(out).with_context(|| {
+            format!("The output directory is not usable at {}", out.display())
+        })?;
         let path = out.join("capabilities.json");
         fs::write(&path, &bytes)
             .with_context(|| format!("Write the capabilities file at {}", path.display()))?;

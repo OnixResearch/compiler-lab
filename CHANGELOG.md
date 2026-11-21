@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Create the capability output parents.
 - Keep a capability export output path new.
 - Name a dataset case that fails validation.
 - Name the remedy for a program that the host cannot execute.
