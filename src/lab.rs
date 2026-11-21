@@ -407,7 +407,7 @@ impl RunConfig {
         }
         ensure!(
             self.lane.includes_clif() || !self.clif_profiles.contains(&CompilationProfile::Checked),
-            "Checked compilation needs a CLIF lane"
+            "The --clif-profile checked value needs a CLIF lane"
         );
         ensure!(
             (1..=3_600_000).contains(&self.timeout_ms),

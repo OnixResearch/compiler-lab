@@ -718,7 +718,7 @@ fn validate_clif_profiles(lane: lab::Lane, profiles: &[engine::CompilationProfil
     );
     ensure!(
         lane.includes_clif() || profiles.iter().all(|profile| !profile.is_checked()),
-        "Checked compilation needs a CLIF lane"
+        "The --clif-profile checked value needs a CLIF lane"
     );
     Ok(())
 }
