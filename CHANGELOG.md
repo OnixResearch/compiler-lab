@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Refuse producer option flags under another producer.
 - Refuse a producer tool path that names another producer.
 - Quote the version text in a churn refusal.
 - Pin the snapshot diff count forms.

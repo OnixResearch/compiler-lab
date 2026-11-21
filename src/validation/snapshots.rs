@@ -261,6 +261,16 @@ fn capture(
         "The verus path needs --producer verus, and the producer is {:?}",
         producer
     );
+    ensure!(
+        tools.crate_name.is_none() || producer == Producer::Charon,
+        "The crate name needs --producer charon, and the producer is {:?}",
+        producer
+    );
+    ensure!(
+        !tools.vstd || producer == Producer::Verus,
+        "The vstd flag needs --producer verus, and the producer is {:?}",
+        producer
+    );
     let bytes = fs::read(source)
         .with_context(|| format!("Cannot read the snapshot source at {}", source.display()))?;
     ensure!(!bytes.is_empty(), "The snapshot source is empty");

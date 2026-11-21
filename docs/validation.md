@@ -1304,6 +1304,7 @@ An unsupported snapshot schema names its file.
 A snapshot diff omits the zero counts.
 A churn version refusal quotes the version text.
 A producer tool path names the producer it needs.
+A producer option flag names its producer too.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
