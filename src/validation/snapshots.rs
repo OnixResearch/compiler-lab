@@ -1062,6 +1062,15 @@ struct ChurnReport {
     unstable: Vec<String>,
 }
 
+/// Name each absent binary in one detail, so an unavailable report is never bare.
+fn absent_detail(errors: &[String]) -> String {
+    errors
+        .iter()
+        .map(|error| super::sentence(error.trim_end_matches('.').trim_end().to_owned()))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn churn(
     session: &mut Session,
     corpus: &Path,
@@ -1093,6 +1102,7 @@ fn churn(
                 &serde_json::json!({
                     "schema": SCHEMA,
                     "outcome": Outcome::Unavailable,
+                    "detail": absent_detail(&errors),
                     "errors": errors,
                 }),
                 false,
@@ -1165,6 +1175,7 @@ fn churn_verus(
                 &serde_json::json!({
                     "schema": SCHEMA,
                     "outcome": Outcome::Unavailable,
+                    "detail": absent_detail(&errors),
                     "errors": errors,
                 }),
                 false,
