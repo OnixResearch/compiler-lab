@@ -146,7 +146,7 @@ fn verdicts(
             session,
             "vermilion-differential",
             &format!(
-                "The differential script does not exist at {}",
+                "The differential script is absent at {}",
                 script.display()
             ),
         );

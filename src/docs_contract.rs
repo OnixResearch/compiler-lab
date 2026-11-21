@@ -5955,7 +5955,7 @@ mod tests {
         let errors = report["errors"].as_array().expect("The errors exist");
         assert!(
             errors.iter().any(|error| error.as_str().is_some_and(
-                |text| text.contains("The charon binary does not exist at /definitely/absent")
+                |text| text.contains("The charon binary is absent at /definitely/absent")
             )),
             "The error names the path"
         );

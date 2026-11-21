@@ -159,7 +159,7 @@ pub(crate) fn locate(explicit: Option<&Path>, name: &str) -> Result<PathBuf> {
                     path.display()
                 )
             } else {
-                format!("The {name} binary does not exist at {}", path.display())
+                format!("The {name} binary is absent at {}", path.display())
             }
         );
         return Ok(path.to_path_buf());

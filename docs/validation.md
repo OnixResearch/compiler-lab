@@ -1292,6 +1292,7 @@ An ELF inventory that fails validation names its path.
 A benchmark baseline is read before the measurement.
 An absent tool at an explicit path names the path once.
 An absent tool detail names an explicit path.
+A missing input reads as absent, not as a failed existence test.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

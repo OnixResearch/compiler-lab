@@ -1100,11 +1100,18 @@ pub fn run(options: Options) -> Result<bool> {
     let mut toolchain = options.common.toolchain.clone();
     let mut supported_standalone = true;
     let predicate = if let Some(bundle) = &options.bundle {
-        let bundle = fs::canonicalize(bundle).with_context(|| {
-            format!(
-                "The regression bundle does not exist at {}",
-                bundle.display()
-            )
+        let bundle = fs::canonicalize(bundle).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                anyhow::anyhow!(
+                    "The regression bundle is absent at {}",
+                    bundle.display()
+                )
+            } else {
+                anyhow::Error::new(error).context(format!(
+                    "The regression bundle is unreadable at {}",
+                    bundle.display()
+                ))
+            }
         })?;
         ensure!(
             !session.root.starts_with(&bundle),
