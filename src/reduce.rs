@@ -1167,25 +1167,25 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     })?;
     let case: Case = serde_json::from_slice(&case_bytes).with_context(|| {
         format!(
-            "Cannot read the case schema {}",
+            "The case schema does not decode at {}",
             bundle.join("case.json").display()
         )
     })?;
     let config: RunConfig = serde_json::from_slice(&config_bytes).with_context(|| {
         format!(
-            "Cannot read the configuration schema {}",
+            "The configuration schema does not decode at {}",
             bundle.join("config.json").display()
         )
     })?;
     let saved: CaseReport = serde_json::from_slice(&report_bytes).with_context(|| {
         format!(
-            "Cannot read the report schema {}",
+            "The report schema does not decode at {}",
             bundle.join("report.json").display()
         )
     })?;
     case.validate().with_context(|| {
         format!(
-            "Validate the case at {}",
+            "The case at {} fails validation",
             bundle.join("case.json").display()
         )
     })?;

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a reduction schema that does not decode.
 - Read a missing input as absent in three refusals.
 - Name an explicit path in the absent tool detail.
 - Name an absent explicit tool path once.

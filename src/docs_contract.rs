@@ -4444,7 +4444,8 @@ mod tests {
         assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            stderr.contains("Cannot read the report schema ") && stderr.contains("report.json: "),
+            stderr.contains("The report schema does not decode at ")
+                && stderr.contains("report.json: "),
             "The error names the file: {stderr}"
         );
     }
