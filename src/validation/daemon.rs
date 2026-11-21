@@ -40,9 +40,19 @@ pub struct IsolatedDaemon {
 
 impl IsolatedDaemon {
     pub fn create(session: &mut Session, kind: DaemonKind, tools: &Path) -> Result<Self> {
-        let tools = tools
-            .canonicalize()
-            .with_context(|| format!("Resolve daemon tool directory {}", tools.display()))?;
+        let tools = tools.canonicalize().map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                anyhow::anyhow!(
+                    "The daemon tool directory is absent at {}",
+                    tools.display()
+                )
+            } else {
+                anyhow::Error::new(error).context(format!(
+                    "The daemon tool directory is unreadable at {}",
+                    tools.display()
+                ))
+            }
+        })?;
         let mut names = vec![
             format!("cargo-{}", kind.name()),
             kind.name().to_owned(),

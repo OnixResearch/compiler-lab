@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Drop the OS tail from an absent daemon tool directory.
 - Refuse a non-default daemon codegen outside daemon mode.
 - Name a real daemon failure before its documented skips.
 - Name the first failing fixture in a daemon report.
