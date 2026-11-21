@@ -425,17 +425,34 @@ fn attach_proof(
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
-    let metadata = fs::metadata(path)
-        .with_context(|| format!("The RISC-V capture is absent at {}", path.display()))?;
+    let metadata = fs::metadata(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            crate::process::AbsentInput {
+                subject: "The RISC-V capture".to_owned(),
+                path: path.display().to_string(),
+            }
+            .into()
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The RISC-V capture is unreadable at {}",
+                path.display()
+            ))
+        }
+    })?;
     ensure!(
         metadata.len() <= 8 * 1024 * 1024,
-        "The capture input exceeds eight MiB: {}",
+        "The capture input exceeds eight MiB at {}",
         path.display()
     );
-    let bytes = fs::read(path)
-        .with_context(|| format!("Cannot read the RISC-V capture at {}", path.display()))?;
-    serde_json::from_slice(&bytes)
-        .with_context(|| format!("Decode the RISC-V capture {}", path.display()))
+    let bytes = fs::read(path).with_context(|| {
+        format!("The RISC-V capture is unreadable at {}", path.display())
+    })?;
+    serde_json::from_slice(&bytes).with_context(|| {
+        format!(
+            "The RISC-V capture does not decode at {}",
+            path.display()
+        )
+    })
 }
 
 fn sha256(bytes: &[u8]) -> String {

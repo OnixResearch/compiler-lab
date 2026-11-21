@@ -1271,6 +1271,7 @@ An absent Sail proof library names its path without an OS tail.
 An absent Verus root names its path without an OS tail.
 A retained file refusal names its path without an OS tail.
 A pinned binary refusal names its path without an OS tail.
+A RISC-V capture refusal names its path in every form.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

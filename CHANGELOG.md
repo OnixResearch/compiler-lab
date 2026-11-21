@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a RISC-V capture refusal in every form.
 - Name a pinned binary refusal by its path.
 - Drop the OS tail from a retained file refusal.
 - Drop the OS tail from an absent Verus root.
