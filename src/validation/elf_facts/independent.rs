@@ -35,7 +35,7 @@ const HEADER_FIELDS: [&str; 19] = [
 ];
 
 fn invalid(detail: &str) -> FactError {
-    FactError::invalid(format!("independent readelf observation: {detail}"))
+    FactError::invalid(format!("The independent readelf observation is unusable: {detail}"))
 }
 
 fn hex(value: &str) -> FactResult<u64> {
