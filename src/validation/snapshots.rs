@@ -1130,11 +1130,11 @@ fn churn(
     let after_version = super::tools::version(session, "charon-after", &after_binary)?;
     ensure!(
         supported_charon(&before_version),
-        "The before Charon version {before_version} is not supported"
+        "The before Charon version {before_version:?} is not supported"
     );
     ensure!(
         supported_charon(&after_version),
-        "The after Charon version {after_version} is not supported"
+        "The after Charon version {after_version:?} is not supported"
     );
     let before_hash = hash_file(&before_binary)?;
     let after_hash = hash_file(&after_binary)?;
@@ -1209,11 +1209,11 @@ fn churn_verus(
     )?;
     ensure!(
         before_version.starts_with("0."),
-        "The before Verus version {before_version} is not supported"
+        "The before Verus version {before_version:?} is not supported"
     );
     ensure!(
         after_version.starts_with("0."),
-        "The after Verus version {after_version} is not supported"
+        "The after Verus version {after_version:?} is not supported"
     );
     let before_hash = hash_file(&before_binary)?;
     let after_hash = hash_file(&after_binary)?;

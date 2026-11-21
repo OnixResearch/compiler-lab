@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Quote the version text in a churn refusal.
 - Pin the snapshot diff count forms.
 - Omit the zero counts in a snapshot diff detail.
 - Name the snapshot that holds an unsupported schema.
