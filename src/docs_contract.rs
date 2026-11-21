@@ -786,7 +786,7 @@ mod tests {
         );
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            stderr.contains("Cannot read the case file /definitely/absent"),
+            stderr.contains("The case file is absent at /definitely/absent"),
             "The error names the path: {stderr}"
         );
     }

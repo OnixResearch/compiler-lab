@@ -117,9 +117,14 @@ pub fn read_case(path: &Path) -> Result<Case> {
         use std::os::unix::fs::OpenOptionsExt;
         options.custom_flags(libc::O_NONBLOCK);
     }
-    let file = options
-        .open(path)
-        .with_context(|| format!("Cannot read the case file {}", path.display()))?;
+    let file = options.open(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!("The case file is absent at {}", path.display())
+        } else {
+            anyhow::Error::new(error)
+                .context(format!("The case file is unreadable at {}", path.display()))
+        }
+    })?;
     read_case_file(path, file)
 }
 
