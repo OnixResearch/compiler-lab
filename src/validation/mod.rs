@@ -268,7 +268,7 @@ impl CommonOptions {
                 )
             } else {
                 anyhow::Error::new(error).context(format!(
-                    "Create a new output directory at {}",
+                    "The output directory is not usable at {}",
                     self.out.display()
                 ))
             }

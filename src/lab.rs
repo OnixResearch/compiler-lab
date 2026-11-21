@@ -780,7 +780,7 @@ pub fn reserve_directory(path: &Path) -> Result<()> {
             )
         } else {
             anyhow::Error::new(error).context(format!(
-                "Create a new output directory at {}",
+                "The output directory is not usable at {}",
                 path.display()
             ))
         }
