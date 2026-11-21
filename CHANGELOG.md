@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Refuse a non-default VIR stage under another producer.
 - Refuse producer option flags under another producer.
 - Refuse a producer tool path that names another producer.
 - Quote the version text in a churn refusal.

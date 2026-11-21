@@ -271,6 +271,11 @@ fn capture(
         "The vstd flag needs --producer verus, and the producer is {:?}",
         producer
     );
+    ensure!(
+        tools.vir_stage == VirStage::Vir || producer == Producer::Verus,
+        "The vir stage needs --producer verus, and the producer is {:?}",
+        producer
+    );
     let bytes = fs::read(source)
         .with_context(|| format!("Cannot read the snapshot source at {}", source.display()))?;
     ensure!(!bytes.is_empty(), "The snapshot source is empty");
