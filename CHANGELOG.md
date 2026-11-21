@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read a native candidate mismatch as a sentence.
 - Give a refused native command detail a subject and a verb.
 - Name the unsupported observations in a reduction refusal.
 - Read a tool absence detail as a clause.

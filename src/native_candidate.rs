@@ -883,7 +883,7 @@ fn compare(case: &Case, stdout: &str, report: &mut Value) -> Result<()> {
             return Err(stop(
                 "mismatch",
                 format!(
-                    "Input {input:?}: expected return/output {expected:?}, actual return {} and output {:?}",
+                    "The input {input:?} returned {} and output {:?}, but the reference expects return/output {expected:?}",
                     values[1],
                     &values[3..]
                 ),

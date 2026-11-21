@@ -192,10 +192,28 @@ fn a_wrong_result_receives_no_kernel_measurement() {
 /// A stopped candidate ends its detail with one full stop.
 #[test]
 fn a_stopped_candidate_ends_its_detail() {
-    let error = stop("mismatch", "Input [0]: expected 1");
-    assert_eq!(format!("{error:#}"), "Input [0]: expected 1.");
-    let already = stop("mismatch", "Input [0]: expected 1.");
-    assert_eq!(format!("{already:#}"), "Input [0]: expected 1.");
-    let bracket = stop("mismatch", "Input [0]: expected [1, 2]");
-    assert_eq!(format!("{bracket:#}"), "Input [0]: expected [1, 2].");
+    let error = stop(
+        "mismatch",
+        "The input [0] returned 2, but the reference expects 1",
+    );
+    assert_eq!(
+        format!("{error:#}"),
+        "The input [0] returned 2, but the reference expects 1."
+    );
+    let already = stop(
+        "mismatch",
+        "The input [0] returned 2, but the reference expects 1.",
+    );
+    assert_eq!(
+        format!("{already:#}"),
+        "The input [0] returned 2, but the reference expects 1."
+    );
+    let bracket = stop(
+        "mismatch",
+        "The input [0] returned [2], but the reference expects [1, 2]",
+    );
+    assert_eq!(
+        format!("{bracket:#}"),
+        "The input [0] returned [2], but the reference expects [1, 2]."
+    );
 }
