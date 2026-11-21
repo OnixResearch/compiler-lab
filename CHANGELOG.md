@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Print a conformance fixture name as the CLI spells it.
 - Name a corpus manifest refusal in every form.
 - Name the corpus project in a single pass.
 - Name the cause before the Lean claim limit.

@@ -405,13 +405,27 @@ fn builtin_detail(results: &[SemanticResult], passed: bool) -> String {
         return format!(
             "Every one of the {} builtin fixture runs from {} met its exact expected output.",
             results.len(),
-            super::tools::name_list(&fixtures)
+            super::tools::name_list(
+                &fixtures
+                    .iter()
+                    .map(|fixture| fixture.replace('_', "-"))
+                    .collect::<Vec<_>>()
+                    .iter()
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+            )
         );
     }
     let failed = results
         .iter()
         .find(|result| !result.passed)
-        .map(|result| format!("{} at O{}", result.fixture.name(), result.optimization))
+        .map(|result| {
+            format!(
+                "{} at O{}",
+                result.fixture.name().replace('_', "-"),
+                result.optimization
+            )
+        })
         .unwrap_or_else(|| "no fixture ran".to_owned());
     format!("The first failing builtin fixture is {failed}.")
 }
