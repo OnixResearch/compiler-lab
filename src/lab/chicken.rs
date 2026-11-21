@@ -61,13 +61,11 @@ fn c_compiler_command(
         .arg(emitter::PROGRAM_FILE)
         .args(["-o", "program"]);
     match run_command(&mut command, timeout) {
-        Ok(process) => process
-            .stdout
-            .lines()
-            .find(|line| line.contains(" -c "))
-            .unwrap_or_default()
-            .to_owned(),
-        Err(error) => format!("unavailable: {error:#}"),
+        Ok(process) => match process.stdout.lines().find(|line| line.contains(" -c ")) {
+            Some(line) => format!("C compiler command: {line}"),
+            None => "The dry run printed no C compile line.".to_owned(),
+        },
+        Err(error) => format!("The C compiler dry run was unavailable: {error:#}"),
     }
 }
 
@@ -148,9 +146,7 @@ pub(super) fn run(
         } else {
             &c_compilers[1].1
         };
-        compiled
-            .note
-            .push_str(&format!("\nC compiler command: {c_compiler}"));
+        compiled.note.push_str(&format!("\n{c_compiler}"));
         let kept = directory.join(format!("{backend}-program.c"));
         if compiled.outcome == Outcome::Pass {
             match fs::symlink_metadata(&kept) {

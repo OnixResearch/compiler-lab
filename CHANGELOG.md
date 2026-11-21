@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Read the chicken dry-run line as a sentence.
 - Read a benchmark probe status as a sentence.
 - Name the path of a missing retained receipt.
 - Name both digests in a clif checker replay mismatch.
