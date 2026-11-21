@@ -3398,7 +3398,7 @@ mod tests {
         assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            stderr.contains("Invalid source corpus manifest at ")
+            stderr.contains("The source corpus manifest does not decode at ")
                 && stderr.contains("manifest.json: "),
             "The error names the file: {stderr}"
         );

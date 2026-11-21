@@ -454,8 +454,15 @@ fn digest(source: &str) -> String {
 
 fn load_manifest(path: Option<&Path>) -> Result<(Manifest, PathBuf)> {
     let (text, base) = if let Some(path) = path {
-        let metadata = fs::symlink_metadata(path).with_context(|| {
-            format!("The source corpus manifest is absent at {}", path.display())
+        let metadata = fs::symlink_metadata(path).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                anyhow::anyhow!("The source corpus manifest is absent at {}", path.display())
+            } else {
+                anyhow::Error::new(error).context(format!(
+                    "The source corpus manifest is unreadable at {}",
+                    path.display()
+                ))
+            }
         })?;
         ensure!(
             !metadata.file_type().is_symlink(),
@@ -469,14 +476,17 @@ fn load_manifest(path: Option<&Path>) -> Result<(Manifest, PathBuf)> {
         );
         (
             fs::read_to_string(path).with_context(|| {
-                format!("Cannot read the source corpus manifest {}", path.display())
+                format!(
+                    "The source corpus manifest is unreadable at {}",
+                    path.display()
+                )
             })?,
             path.parent()
                 .unwrap_or(Path::new("."))
                 .canonicalize()
                 .with_context(|| {
                     format!(
-                        "Cannot resolve the manifest directory for {}",
+                        "The manifest directory is not usable at {}",
                         path.display()
                     )
                 })?,
@@ -492,7 +502,7 @@ fn load_manifest(path: Option<&Path>) -> Result<(Manifest, PathBuf)> {
         |path| path.display().to_string(),
     );
     let manifest: Manifest = serde_json::from_str(&text)
-        .with_context(|| format!("Invalid source corpus manifest at {source}"))?;
+        .with_context(|| format!("The source corpus manifest does not decode at {source}"))?;
     ensure!(
         manifest.schema == 1,
         "The source corpus schema is {}, not 1",
