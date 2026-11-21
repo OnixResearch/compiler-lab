@@ -262,12 +262,25 @@ fn read_module(path: &Path, role: &str) -> Result<Vec<u8>> {
     let target = read_module(&target_path, "target")?;
     if let Some(retained) = &options.replay {
         let retained_binding = retained.join("binding.json");
-        let saved: Value = serde_json::from_slice(
-            &fs::read(&retained_binding).with_context(|| {
-                format!("Cannot read the retained binding {}", retained_binding.display())
-            })?,
-        )
-        .context("Parse the retained binding")?;
+        let binding_bytes = fs::read(&retained_binding).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                anyhow::anyhow!(
+                    "The retained binding is absent at {}",
+                    retained_binding.display()
+                )
+            } else {
+                anyhow::Error::new(error).context(format!(
+                    "The retained binding is unreadable at {}",
+                    retained_binding.display()
+                ))
+            }
+        })?;
+        let saved: Value = serde_json::from_slice(&binding_bytes).with_context(|| {
+            format!(
+                "The retained binding does not decode at {}",
+                retained_binding.display()
+            )
+        })?;
         let current = binding_sha256(&request, &source, &target)?;
         ensure!(
             saved["profile"] == PROFILE,
