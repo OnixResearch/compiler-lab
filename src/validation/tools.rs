@@ -119,12 +119,20 @@ fn absent_detail(tools: &[ToolReport]) -> Option<String> {
     let absent = tools
         .iter()
         .filter(|tool| !tool.available)
-        .map(|tool| tool.name.as_str())
+        .map(|tool| {
+            let explicit = tool.requested.contains('/') || tool.requested.starts_with('.');
+            if explicit {
+                format!("{} at {}", tool.name, tool.requested)
+            } else {
+                tool.name.clone()
+            }
+        })
         .collect::<Vec<_>>();
+    let names = absent.iter().map(String::as_str).collect::<Vec<_>>();
     match absent.len() {
         0 => None,
-        1 => Some(format!("The host lacks 1 tool: {}.", absent[0])),
-        count => Some(format!("The host lacks {count} tools: {}.", name_list(&absent))),
+        1 => Some(format!("The host lacks 1 tool: {}.", names[0])),
+        count => Some(format!("The host lacks {count} tools: {}.", name_list(&names))),
     }
 }
 
