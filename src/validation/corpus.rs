@@ -180,7 +180,7 @@ pub fn run(options: Options) -> Result<bool> {
     };
     let detail = error
         .or_else(|| failing_project_detail(&reports))
-        .or_else(|| passing_detail(reports.len()));
+        .or_else(|| passing_detail(&reports));
     session.finish(&serde_json::json!({
         "schema": 1,
         "request": {
@@ -203,14 +203,20 @@ pub fn run(options: Options) -> Result<bool> {
 }
 
 /// Name the project count that passed, so a pass is not bare.
-fn passing_detail(projects: usize) -> Option<String> {
-    if projects == 0 {
+fn passing_detail(reports: &[ProjectReport]) -> Option<String> {
+    let Some(first) = reports.first() else {
         return None;
+    };
+    if reports.len() == 1 {
+        return Some(format!(
+            "The corpus project {} passed.",
+            first.project.name
+        ));
     }
-    if projects == 1 {
-        return Some("The corpus project passed.".to_owned());
-    }
-    Some(format!("Every one of the {projects} corpus projects passed."))
+    Some(format!(
+        "Every one of the {} corpus projects passed.",
+        reports.len()
+    ))
 }
 
 /// Name the first project that did not pass, so a refusal is not bare.
