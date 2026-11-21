@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Drop the OS tail from a retained file refusal.
 - Drop the OS tail from an absent Verus root.
 - Drop the OS tail from an absent Sail proof library.
 - Name the claim count and contract in a hardware pass.

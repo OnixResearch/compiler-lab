@@ -717,11 +717,23 @@ fn write_bytes(session: &Session, relative: &str, bytes: &[u8]) -> Result<()> {
 }
 
 fn limited_read(path: &Path, limit: u64) -> Result<Vec<u8>> {
-    let metadata = fs::symlink_metadata(path)
-        .with_context(|| format!("The retained file is absent at {}", path.display()))?;
+    let metadata = fs::symlink_metadata(path).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            crate::process::AbsentInput {
+                subject: "The retained file".to_owned(),
+                path: path.display().to_string(),
+            }
+            .into()
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The retained file is unreadable at {}",
+                path.display()
+            ))
+        }
+    })?;
     ensure!(
         metadata.is_file() && !metadata.file_type().is_symlink() && metadata.len() <= limit,
-        "The retained file is not a bounded regular file: {}",
+        "The retained file is not a bounded regular file at {}",
         path.display()
     );
     fs::read(path).with_context(|| format!("Cannot read the retained file {}", path.display()))
