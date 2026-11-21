@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the claim count and contract in a hardware pass.
 - Read a hardware coverage gap as its own sentence.
 - Create the capability output parents.
 - Keep a capability export output path new.

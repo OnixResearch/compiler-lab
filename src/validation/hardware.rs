@@ -886,6 +886,18 @@ pub(crate) fn partition_label(state: PartitionState) -> &'static str {
 }
 
 /// A joined refusal reads as separate sentences.
+/// Name the claim count and the contract, so a pass names what it admits.
+fn satisfied_detail(required: usize, contract: &str) -> String {
+    match required {
+        1 => format!(
+            "The supplied receipt satisfies the required claim and binding on {contract}."
+        ),
+        count => format!(
+            "The supplied receipt satisfies every one of the {count} required claims and bindings on {contract}."
+        ),
+    }
+}
+
 fn reasons_detail(reasons: &[String]) -> String {
     let joined = reasons
         .iter()
@@ -1240,19 +1252,20 @@ fn decide(
         "replay_prerequisites": receipt.check.replay_prerequisites,
         "note": receipt.check.note,
     });
+    let satisfied = satisfied_detail(required.len(), &manifest.contract.id);
     let detail = if !reasons.is_empty() {
         reasons_detail(&reasons)
     } else if unused.is_empty() && unrequired.is_empty() {
-        "The supplied receipt satisfies every required claim and binding.".to_owned()
+        satisfied
     } else if unused.is_empty() {
         format!(
-            "The supplied receipt satisfies every required claim and binding. {}{}",
+            "{satisfied} {}{}",
             unrequired_detail(&unrequired),
             rejected_detail(&rejected_unrequired)
         )
     } else {
         format!(
-            "The supplied receipt satisfies every required claim and binding. {}{}",
+            "{satisfied} {}{}",
             claim_count_detail(
                 &unused,
                 "falls outside the contract",

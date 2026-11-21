@@ -1266,6 +1266,7 @@ A dataset case that fails validation names its file.
 A capability export keeps its output path new.
 A capability export creates its parent directories.
 A coverage gap reads as its own sentence.
+A hardware pass names its claim count and contract.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
