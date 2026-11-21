@@ -105,18 +105,32 @@ pub fn run(options: Options) -> Result<bool> {
         .spec_project
         .as_deref()
         .context("The matrix requires a spec project")?;
-    let project = project_path
-        .canonicalize()
-        .with_context(|| format!("The spec project is absent at {}", project_path.display()))?;
+    let project = project_path.canonicalize().map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!("The spec project is absent at {}", project_path.display())
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The spec project is unreadable at {}",
+                project_path.display()
+            ))
+        }
+    })?;
     let vermilion_path = options
         .vermilion_root
         .as_deref()
         .context("The matrix requires a Vermilion checkout")?;
-    let vermilion = vermilion_path.canonicalize().with_context(|| {
-        format!(
-            "The Vermilion checkout is absent at {}",
-            vermilion_path.display()
-        )
+    let vermilion = vermilion_path.canonicalize().map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!(
+                "The Vermilion checkout is absent at {}",
+                vermilion_path.display()
+            )
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The Vermilion checkout is unreadable at {}",
+                vermilion_path.display()
+            ))
+        }
     })?;
     session.write(
         "request.json",
