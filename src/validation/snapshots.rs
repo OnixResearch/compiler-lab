@@ -1348,8 +1348,9 @@ fn read_snapshot(path: &Path) -> Result<Snapshot> {
         .with_context(|| format!("Cannot parse the snapshot at {}", path.display()))?;
     ensure!(
         snapshot.schema == SCHEMA,
-        "The snapshot schema {} is not supported",
-        snapshot.schema
+        "The snapshot schema {} at {} is not supported",
+        snapshot.schema,
+        path.display()
     );
     Ok(snapshot)
 }
@@ -1523,7 +1524,8 @@ mod tests {
         let stable: anyhow::Error =
             UnsupportedCompiler("The compiler did not produce MIR: nightly only".to_owned()).into();
         assert!(stable.downcast_ref::<UnsupportedCompiler>().is_some());
-        let other: anyhow::Error = anyhow::anyhow!("The MIR output contains no functions");
+        let other: anyhow::Error =
+            anyhow::anyhow!("The MIR output holds no functions for source.rs");
         assert!(other.downcast_ref::<UnsupportedCompiler>().is_none());
         assert_eq!(
             stable.to_string(),

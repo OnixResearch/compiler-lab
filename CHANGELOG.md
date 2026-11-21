@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the snapshot that holds an unsupported schema.
 - Name the source in an empty MIR capture.
 - Print a conformance fixture name as the CLI spells it.
 - Name a corpus manifest refusal in every form.
