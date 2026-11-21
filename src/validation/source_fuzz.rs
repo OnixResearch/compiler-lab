@@ -1522,11 +1522,18 @@ fn replay(
     bundle: &Path,
     reduce_steps: u32,
 ) -> Result<bool> {
-    let root = bundle.canonicalize().with_context(|| {
-        format!(
-            "The source-fuzz bundle does not exist at {}",
-            bundle.display()
-        )
+    let root = bundle.canonicalize().map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!(
+                "The source-fuzz bundle is absent at {}",
+                bundle.display()
+            )
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The source-fuzz bundle is unreadable at {}",
+                bundle.display()
+            ))
+        }
     })?;
     let record = contained_file(&root, Path::new("trial.json")).with_context(|| {
         format!("Cannot read the source trial {}", root.join("trial.json").display())
