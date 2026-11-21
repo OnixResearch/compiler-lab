@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Drop the OS tail from an absent proof setup.
 - Drop the OS tail from an absent regression source.
 - Drop the OS tail from an absent oracle root.
 - Name an absent revision sequence without an OS tail.

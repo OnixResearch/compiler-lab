@@ -42,9 +42,20 @@ pub(super) struct Tools {
 }
 
 pub(super) fn prepare(root: &Path, session: &mut Session) -> Result<Tools> {
-    let root = root
-        .canonicalize()
-        .with_context(|| format!("The pinned proof setup is absent at {}", root.display()))?;
+    let root = root.canonicalize().map_err(|error| {
+        if error.kind() == std::io::ErrorKind::NotFound {
+            crate::process::AbsentInput {
+                subject: "The pinned proof setup".to_owned(),
+                path: root.display().to_string(),
+            }
+            .into()
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "The pinned proof setup is unreadable at {}",
+                root.display()
+            ))
+        }
+    })?;
     let setup: Setup = read_json(&root.join("setup.json"), 1024 * 1024)?;
     ensure!(
         setup.schema == 2 && !setup.proof_accepted,
