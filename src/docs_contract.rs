@@ -1644,7 +1644,7 @@ mod tests {
         assert_eq!(output.status.code(), Some(2), "The case is invalid");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            stderr.contains("Decode the case file") && stderr.contains("case.json"),
+            stderr.contains("The case file does not decode at ") && stderr.contains("case.json"),
             "The error names the file: {stderr}"
         );
     }

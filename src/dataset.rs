@@ -158,9 +158,9 @@ fn read_case_bytes(input: impl Read, capacity: usize) -> std::io::Result<Vec<u8>
 
 pub(crate) fn decode_case(path: &Path, bytes: &[u8]) -> Result<Case> {
     let case: Case = serde_json::from_slice(bytes)
-        .with_context(|| format!("Decode the case file {}", path.display()))?;
+        .with_context(|| format!("The case file does not decode at {}", path.display()))?;
     case.validate()
-        .with_context(|| format!("Validate the case file {}", path.display()))?;
+        .with_context(|| format!("The case file at {} fails validation", path.display()))?;
     Ok(case)
 }
 

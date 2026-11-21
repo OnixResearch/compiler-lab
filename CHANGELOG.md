@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a dataset case that fails validation.
 - Name the remedy for a program that the host cannot execute.
 - Align the validate summary with its subcommands.
 - Read a replay case refusal as a sentence with its path.
