@@ -1276,6 +1276,7 @@ A source corpus manifest refusal names its path in every form.
 An absent source-fuzz bundle names its path without an OS tail.
 An absent build-system setup names its path and its setup script.
 An unusable output directory names its path.
+A file as the output parent reads as its own sentence.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a file as the output parent.
 - Name an unusable output directory in every command.
 - Read the build-system setup refusal as two sentences.
 - Drop the OS tail from an absent source-fuzz bundle.

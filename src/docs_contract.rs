@@ -2104,7 +2104,8 @@ mod tests {
         assert_eq!(output.status.code(), Some(2), "The path is invalid");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            stderr.contains("The output parent path is not usable at") && stderr.contains("parent"),
+            stderr.contains("The output parent path is not a directory at")
+                && stderr.contains("parent"),
             "The error names the parent: {stderr}"
         );
     }

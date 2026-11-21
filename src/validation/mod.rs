@@ -253,6 +253,12 @@ impl CommonOptions {
             .parent()
             .filter(|path| !path.as_os_str().is_empty())
         {
+            if parent.is_file() {
+                anyhow::bail!(
+                    "The output parent path is not a directory at {}",
+                    parent.display()
+                );
+            }
             fs::create_dir_all(parent).with_context(|| {
                 format!(
                     "The output parent path is not usable at {}",
