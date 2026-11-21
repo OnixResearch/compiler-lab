@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name a hardware record that does not decode by its path.
 - Name an absent spec source by its path.
 - Read a provenance tool refusal as one sentence.
 - Name the saved observations in an unsupported regression refusal.

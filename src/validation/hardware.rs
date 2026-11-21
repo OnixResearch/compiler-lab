@@ -501,8 +501,10 @@ fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> {
         "The hardware record is not a file at {}",
         path.display()
     );
-    let raw = fs::read(path).with_context(|| format!("Read {}", path.display()))?;
-    serde_json::from_slice(&raw).with_context(|| format!("Decode {}", path.display()))
+    let raw = fs::read(path)
+        .with_context(|| format!("The hardware record is unreadable at {}", path.display()))?;
+    serde_json::from_slice(&raw)
+        .with_context(|| format!("The hardware record does not decode at {}", path.display()))
 }
 
 fn hex_digest(value: &str) -> bool {
