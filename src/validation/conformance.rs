@@ -382,7 +382,7 @@ fn run_builtin(options: &Options, session: &mut Session, request: Value) -> Resu
     session.finish(
         &json!({ "schema": 1, "request": request, "results": results,
         "source_failures": exports, "outcome": builtin_outcome(passed),
-        "detail": builtin_detail(&results, passed), "passed": passed }),
+        "detail": fixture_detail(&results, passed, "builtin"), "passed": passed }),
         passed,
     )
 }
@@ -393,7 +393,7 @@ fn builtin_outcome(passed: bool) -> Outcome {
 }
 
 /// The builtin detail names the fixtures that ran or the first fixture that failed.
-fn builtin_detail(results: &[SemanticResult], passed: bool) -> String {
+fn fixture_detail(results: &[SemanticResult], passed: bool, label: &str) -> String {
     if passed {
         let mut fixtures: Vec<&str> = Vec::new();
         for result in results {
@@ -403,8 +403,9 @@ fn builtin_detail(results: &[SemanticResult], passed: bool) -> String {
             }
         }
         return format!(
-            "Every one of the {} builtin fixture runs from {} met its exact expected output.",
+            "Every one of the {} {} fixture runs from {} met its exact expected output.",
             results.len(),
+            label,
             super::tools::name_list(
                 &fixtures
                     .iter()
@@ -427,7 +428,7 @@ fn builtin_detail(results: &[SemanticResult], passed: bool) -> String {
             )
         })
         .unwrap_or_else(|| "no fixture ran".to_owned());
-    format!("The first failing builtin fixture is {failed}.")
+    format!("The first failing {label} fixture is {failed}.")
 }
 
 fn llvm_reference(options: &Options, session: &mut Session) -> Result<Compiler> {
@@ -1415,7 +1416,8 @@ fn run_daemon(options: &Options, session: &mut Session, request: Value) -> Resul
         .as_ref()
         .err()
         .map(|error| format!("{error:#}"))
-        .or_else(|| shutdown.as_ref().err().map(|error| format!("{error:#}")));
+        .or_else(|| shutdown.as_ref().err().map(|error| format!("{error:#}")))
+        .or_else(|| Some(fixture_detail(&results, passed, "daemon")));
     session.finish(&json!({
         "schema": 1, "request": request, "daemon": kind, "daemon_codegen": options.daemon_codegen,
         "reference_toolchain": reference.toolchain, "results": results,
@@ -1613,8 +1615,12 @@ mod tests {
         assert_eq!(builtin_outcome(true), Outcome::Pass);
         assert_eq!(builtin_outcome(false), Outcome::Fail);
         assert_eq!(
-            builtin_detail(&[], false),
+            fixture_detail(&[], false, "builtin"),
             "The first failing builtin fixture is no fixture ran."
+        );
+        assert_eq!(
+            fixture_detail(&[], false, "daemon"),
+            "The first failing daemon fixture is no fixture ran."
         );
     }
 

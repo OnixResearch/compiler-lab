@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name the first failing fixture in a daemon report.
 - Name the source in a MIR refusal.
 - Name the flag in a checked profile refusal.
 - Refuse a non-default VIR stage under another producer.
