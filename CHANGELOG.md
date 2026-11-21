@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Name an absent explicit tool path once.
 - Read a benchmark baseline before the measurement.
 - Name an ELF inventory that fails validation.
 - Name an ELF inventory that does not decode.

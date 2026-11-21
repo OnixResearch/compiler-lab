@@ -945,7 +945,7 @@ pub fn find_tool(name: &str) -> Result<PathBuf> {
         if executable(&path) {
             return Ok(path);
         }
-        format!("No executable exists at {}", path.display())
+        "That path holds no executable".to_owned()
     } else {
         for directory in tool_directories() {
             let candidate = directory.join(name);
