@@ -1045,8 +1045,19 @@ fn validate_command(
 
 fn validate_previous(root: &Path, report: &Report, producer: &Producer) -> Result<()> {
     ensure!(
-        report.schema == SCHEMA && report.profile == PROFILE && report.scope == SCOPE,
-        "The retained ELF schema, profile, or scope differs."
+        report.schema == SCHEMA,
+        "The retained ELF schema is {}, not {SCHEMA}",
+        report.schema
+    );
+    ensure!(
+        report.profile == PROFILE,
+        "The retained ELF profile is {}, not {PROFILE}",
+        report.profile
+    );
+    ensure!(
+        report.scope == SCOPE,
+        "The retained ELF scope is {}, not {SCOPE}",
+        report.scope
     );
     let cause = if !report.complete {
         Some("the receipt is incomplete".to_owned())

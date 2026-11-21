@@ -1256,6 +1256,7 @@ A reduction bundle without its report does the same.
 A reduction bundle without its case does the same.
 An absent native proof closure names its path.
 An incomplete retained receipt names the condition that failed.
+An altered retained header names the field and both values.
 An equivalence detail keeps its stage in the record.
 A blocked translation lane reads as two sentences.
 The report keeps boundary simulation, equivalence, and witness replay observations separate.
