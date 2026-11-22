@@ -798,6 +798,7 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
             let mut build = bazel(setup, request, &work, false)?;
             build
                 .arg("build")
+                .arg("--nobuild")
                 .arg(format!(
                     "--repository_cache={}",
                     cache.join("repository-cache").display()
@@ -810,6 +811,7 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
             let mut frozen = bazel(setup, request, &work, false)?;
             frozen
                 .arg("build")
+                .arg("--nobuild")
                 .arg(format!(
                     "--repository_cache={}",
                     cache.join("repository-cache").display()
