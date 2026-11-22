@@ -313,7 +313,7 @@ Retain every output directory, including slower and failed runs.
 ```sh
 ./target/debug/compiler-lab validate incremental \
   --toolchain nightly-2026-11-14 --frontend-jobs 1,2,4,8 \
-  --edits 3 --out runs/incremental
+  --edits 3 --prepared-dependency --out runs/incremental
 ```
 
 The command creates one project per frontend job count.
@@ -330,13 +330,27 @@ An edit that skips the rebuild fails the arm.
 Every arm uses a fresh project and target directory.
 The toolchain, job count, edits, and source digest stay in `identity.json`.
 The command runs one crate and comment-only edits.
-It does not show prepared-dependency or whole-workspace behavior.
+It does not show whole-workspace behavior.
 A pass is not a general incremental speedup claim.
 
-Add `--prepared-dependency` to prepare a path dependency.
+The command prepares a path dependency.
 The cold build compiles the dependency and the case.
 The edit builds recompile the case and report the dependency as fresh.
 The arm fails if the dependency compiles again after an edit.
+
+One prepared-dependency pilot on this host with `nightly-2026-11-14` produced:
+
+| Frontend jobs | Cold ms | Edit median ms | Edit CPU ratio (mean) | Edit unit peak MiB | No-edit ms | Flag observed |
+| ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 608 | 245 | 0.98 | 76.8 | 110 | yes |
+| 2 | 269 | 239 | 1.00 | 81.1 | 111 | yes |
+| 4 | 269 | 240 | 0.99 | 82.2 | 242 | yes |
+| 8 | 547 | 458 | 0.84 | 83.9 | 222 | yes |
+
+The eight-job arm was slower in this pilot.
+The table is one run, not a statistical claim.
+The edit peak is rustc's per-unit value, not process-tree RSS.
+The command keeps every sample in `runs/incremental/report.json`.
 
 The report records per-unit Cargo durations and peak memory.
 Cargo writes the data through `--timings` and `-Z mem-stats`.
