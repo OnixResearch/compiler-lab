@@ -18,7 +18,6 @@ use std::{
     process::Command,
 };
 
-const MIRI_FLAGS: &str = "-Zmiri-seed=0";
 const DETECTOR_ERROR_EXIT_CODE: i32 = 1;
 const ASAN_OPTIONS: &str = "halt_on_error=1:abort_on_error=0:detect_leaks=0:exitcode=1";
 const PROGRAM_FLAGS: [&str; 2] = ["-Cdebug-assertions=yes", "-Coverflow-checks=yes"];
@@ -45,6 +44,9 @@ pub struct Options {
     /// Use a prepared Miri sysroot without changes to its contents.
     #[arg(long)]
     pub miri_sysroot: Option<PathBuf>,
+    /// Select the Miri scheduling seed.
+    #[arg(long, default_value_t = 0)]
+    pub miri_seed: u64,
     #[arg(long)]
     pub candidate_toolchain: Option<String>,
     /// Import a schema-1 JSON manifest with explicit validity contracts.
@@ -168,6 +170,7 @@ pub fn run(options: Options) -> Result<bool> {
             "detector_toolchain": options.detector_toolchain,
             "detector_error_exit_code": DETECTOR_ERROR_EXIT_CODE,
             "miri_sysroot": options.miri_sysroot,
+            "miri_seed": options.miri_seed,
             "case_manifest": options.case_manifest,
             "timeout_ms": options.common.timeout_ms,
             "max_storage_mib": options.common.max_storage_mib,
@@ -503,7 +506,7 @@ fn prepare_detector(
     identity.cargo_miri_blake3 = Some(hash_file(&cargo_miri)?);
     identity.miri = Some(miri);
     identity.cargo_miri = Some(cargo_miri);
-    identity.flags = vec![MIRI_FLAGS.to_owned()];
+    identity.flags = vec![format!("-Zmiri-seed={}", options.miri_seed)];
     let supplied_sysroot = options
         .miri_sysroot
         .clone()
@@ -629,7 +632,7 @@ fn miri_command(session: &Session, identity: &DetectorIdentity) -> Result<Comman
         identity.sysroot.as_ref().context("Missing Miri sysroot")?,
     );
     command
-        .env("MIRIFLAGS", MIRI_FLAGS)
+        .env("MIRIFLAGS", identity.flags.join(" "))
         .env("CARGO_PROFILE_DEV_DEBUG_ASSERTIONS", "true")
         .env("CARGO_PROFILE_DEV_OVERFLOW_CHECKS", "true")
         .env("CARGO_NET_OFFLINE", "true")

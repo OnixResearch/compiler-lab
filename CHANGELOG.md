@@ -32,6 +32,7 @@
 - Record the Veil re-pin temporal verdicts, the remaining ProofWidgets compile error, and the unchanged 55 trusted SMT goals.
 - Use the pinned Miri toolchain and a fixed system PATH in the memory detector.
 - Keep the native Rust build Cargo home inside the session.
+- Add a Miri seed option to the memory detector.
 - Fail the default-off Veil lane when a verdict, control, or panic differs from its expectation.
 - Add schema 2 operand kinds, save slots, narrow 8, 16, and 32-bit steps, masked equality, and select and wide hints.
 - Add guarded division and remainder, minimum, maximum, bit counts, and byte swap to schema 2.
