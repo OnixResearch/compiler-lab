@@ -17,7 +17,8 @@
   },
   "commands": [
     "cargo verus verify --lib",
-    "cargo verus verify --bin mutex_example"
+    "cargo verus verify --bin mutex_example",
+    "cargo verus verify --bin repair_example"
   ],
   "outcomes": {
     "library": {
@@ -32,13 +33,21 @@
       "errors": 0,
       "property": "temporal liveness"
     },
-    "cache_and_repair": "not translated"
+    "cache_and_repair": "not translated",
+    "repair_liveness": {
+      "status": "pass",
+      "verified": 2,
+      "errors": 0,
+      "property": "EventuallyDecides",
+      "source": "validation/tla-verus/RepairLiveness.rs",
+      "abstraction": "Any non-complete successor is allowed; the actual RepairAcceptance.Next is a subset."
+    }
   },
   "outcome": "partial",
   "limitations": [
     "The pilot uses the public Verus-TLA embedding and its mutex example.",
-    "The cache and repair TLA+ models are not translated to Verus.",
-    "The Dive arm checks those models separately.",
+    "The cache model is not translated to Verus.",
+    "The repair proof uses the phase skeleton as a relaxation of the actual transition relation.",
     "The Verus release and vstd are pinned to the same commit.",
     "The default lanes stay unchanged."
   ]

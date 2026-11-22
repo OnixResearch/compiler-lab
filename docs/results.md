@@ -650,8 +650,12 @@ Verus `0.2026.11.02.8bf68ee` and vstd `8bf68ee` are pinned together.
 The library check reports 2159 vstd obligations and 141 library obligations, with zero errors.
 The `mutex_example` check reports two verified obligations and zero errors.
 That example proves a temporal liveness property.
-The cache and repair TLA+ models are not translated to Verus.
-The Dive arm checks those models separately.
+The [repair liveness](../validation/tla-verus/RepairLiveness.rs) check reports two verified obligations and zero errors.
+It proves `EventuallyDecides` for the repair acceptance phase skeleton.
+The skeleton relaxes the transition relation to any non-complete successor.
+The actual `RepairAcceptance.Next` is a subset of that relation.
+The cache model is not translated to Verus.
+The Dive arm checks the full cache and repair models separately.
 The [receipt](../validation/tla-verus/receipt.json) records the pins, commands, and counts.
 The default lanes stay unchanged.
 This record tracks [#264](https://github.com/brittonr/compiler-lab/issues/264).
@@ -667,7 +671,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Driver builds solar; its ELF check refuses the Mach-O host binary |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | Nightly bundle installs; iddqd test target finds no entry points |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR and checkfree controls pass; decision INCONCLUSIVE |
-| [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Verus-TLA mutex liveness verifies; cache/repair not translated |
+| [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Mutex and repair liveness verify; cache not translated |
 | [#271](https://github.com/brittonr/compiler-lab/issues/271) | rules_rs adapter | Adapter added; manual build passes; fetch blocked by @llvm |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
 | [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Stock and faster demo match; faster trusted base differs |
