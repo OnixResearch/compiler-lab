@@ -59,6 +59,7 @@
 - Check allocator shrink content and live bytes in the 1.100 corpus.
 - Add the default-off Elixir process-types check.
 - Build the machine-code reading fixture and record its gate.
+- Add the buildlog reference model and its controls.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.

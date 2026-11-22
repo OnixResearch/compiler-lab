@@ -493,6 +493,31 @@ F2 capacity is out of scope.
 Serving measurements stay in [Inference Lab #56](https://github.com/OnixResearch/inference-lab/issues/56).
 This record tracks [#270](https://github.com/brittonr/compiler-lab/issues/270).
 
+### buildlog reference model
+
+The upstream buildlog artifact is not published.
+The issue permits an explicitly named tiny reference model.
+[`validation/buildlog/reference.py`](../validation/buildlog/reference.py)
+evaluates facts in strata: tool support, cross eligibility, unique selection,
+package versions, probes, and a cache key.
+The host generator is C. It emits a target C program.
+Zig compiles the target for `wasm32-wasi`, and Wasmtime runs it.
+The target output and the host reference output are `buildlog:42`.
+The [receipt](../validation/buildlog/receipt.json) records the commands,
+timings, facts, derivation, and controls.
+
+The controls refuse two eligible tools, two package versions, a stale Zig
+probe, and a non-cross host-target inversion.
+A substituted target source fails the source hash and the output check.
+A missing generated source fails the target compile.
+A repeated request is a cache hit. A stale probe is a miss.
+A size preference changes the cache key and the flags.
+The model does not claim CMake or Meson parity.
+The fixture has no such configuration.
+The target is Wasm, not a native cross target.
+The default lanes stay unchanged.
+This record tracks [#258](https://github.com/brittonr/compiler-lab/issues/258).
+
 ### Artifacts awaiting tools
 
 The following issues keep their pins in the issue text.
@@ -508,7 +533,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
 | [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Coq 9.1.1 present; no CompCert or faster-compcert pin |
 | [#257](https://github.com/brittonr/compiler-lab/issues/257) | DeCompCert validator | Coq 9.1.1 present; no CompCert or DeCompCert pin |
-| [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | No buildlog tool |
+| [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | Upstream artifact unpublished; tiny reference model passes |
 | [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |
 | [#247](https://github.com/brittonr/compiler-lab/issues/247) | RTL reconstruction | No FPGA netlist or model |
 | [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri present; no herd7 or GenMC |
