@@ -499,7 +499,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | --- | --- | --- |
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | No public release observed |
 | [#268](https://github.com/brittonr/compiler-lab/issues/268) | Kamot one-sort proofs | Lean 4.35 pass. Haskell toolchain gate. |
-| [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | No Solar or Coq toolchain |
+| [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
 | [#265](https://github.com/brittonr/compiler-lab/issues/265) | `rustc_codegen_jvm` | No JVM codegen toolchain |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria toolchain |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | No Goose toolchain |
@@ -522,6 +522,18 @@ The Haskell suite is unsupported.
 The artifact names GHC 9.12.1, the host has 9.10.3, and `dune` is absent.
 The authors' timing, prefetching, and unmechanised limits stay their claims.
 This record tracks [#268](https://github.com/brittonr/compiler-lab/issues/268).
+
+### Solar certified-translation receipt
+
+The [receipt](../validation/solar/receipt.json) pins solar `21f005d` and the solidity-lean driver `334d1d9`.
+The driver pin file names `334d1d9`; the open PR head is `b0196e9`.
+The host has Lean 4.35, Rust 1.99.0, and no `solc`.
+The host has no solidity-lean mathlib cache.
+The certify driver did not build.
+The receipt records unsupported for the kernel statuses and negative controls.
+
+The author's `CERTIFIED` labels, packed-encoding limits, lakefile limits, and timings are not gates.
+This record tracks [#267](https://github.com/brittonr/compiler-lab/issues/267).
 
 ## Unavailable model evaluations
 

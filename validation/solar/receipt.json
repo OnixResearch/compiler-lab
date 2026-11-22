@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "5c1e685e392d2ec44c4e1177ba3dd7d61187be5b",
+  "pins": {
+    "solar": "21f005df98eadd1b786f8bfaaabd3fd2c593ab8e",
+    "solidity_lean_driver": "334d1d924f8f6c29ac827fd81d1cc739721b479a",
+    "solidity_lean_pr_head": "b0196e9293fd5ed0c8fb9ff04cc21947f169b70d",
+    "driver": "tools/certify",
+    "driver_pin_file": "tools/certify/solidity-lean.rev"
+  },
+  "toolchains": {
+    "lean": {
+      "version": "4.35.0",
+      "toolchain": "leanprover/lean4:v4.35.0",
+      "commit": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+      "lake": "5.0.0-src+eb6cafb",
+      "path": "/Users/brittonr/git/compiler-lab/.tools/veil-issue276/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake"
+    },
+    "rust": {
+      "rustc": "1.99.0",
+      "cargo": "1.99.0"
+    },
+    "solc": null,
+    "mathlib_cache": false
+  },
+  "outcomes": {
+    "certify_driver": {
+      "status": "unsupported",
+      "reason": "The host has no solc and no solidity-lean mathlib cache. The driver build stays outside the recorded resource bound."
+    },
+    "kernel_statuses": "not-run",
+    "bytecode_identity": "not-run",
+    "negative_controls": "not-run"
+  },
+  "claims": [
+    "The author reports a CERTIFIED label only when one statement proves behavioral equivalence, termination, the user spec, and a gas bound over the run bytecode.",
+    "The author reports kernel audits that refuse sorry, native_decide, bv_decide, ofReduceBool, axioms, and externs.",
+    "The author reports negative checks for stale or substituted bytecode, a wrong postcondition, a wrong gas bound, and a sorry proof.",
+    "The author states packed encodings and contracts outside the pinned lakefile remain outside the certified subset.",
+    "The author's timing tables and CERTIFIED printouts are not lab acceptance gates."
+  ],
+  "limitations": [
+    "The lab did not build the solar driver or the solidity-lean library.",
+    "The lab did not run the kernel statuses, bytecode identity checks, or negative controls.",
+    "The open PR head and the driver's solidity-lean.rev pin differ; the receipt records the driver pin."
+  ]
+}
