@@ -234,6 +234,20 @@ On that witness, Clang 19.1.7 at `-O2` differs from its `-O0` control and from C
 [`nix/known-clang-control.py`](../nix/known-clang-control.py) retains the source, commands, and results.
 This witness depends on inlining across functions. It is not a seed that the wrapping case generator can produce.
 
+For a local campaign with generated cases, set `CLANG19` and `CLANG20` to the paths of those two Clang drivers.
+
+```sh
+python3 nix/known-clang-control.py --affected "$CLANG19" --fixed "$CLANG20" \
+  --runtime-cases 64 --seed 1 --out runs/clang-inline-control
+```
+
+Each case selects one bit from the XOR of two runtime inputs.
+The `noinline` entry point calls a helper that Clang can inline.
+The output directory retains each case's source, input pairs, and compiler results.
+The `runtime_family` report counts detections separately from the fixed witness.
+Both controls must match the reference, and at least one generated case must detect the defect.
+The ordinary C lane does not change.
+
 ## Understand CI coverage
 
 | Workflow | Scope |

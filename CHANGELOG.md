@@ -18,6 +18,7 @@
 - Add the nightly campaign workflow and its rotating-seed driver.
 - Add planted Cranelift bug controls that record the cases to detection.
 - Check one fixed LLVM wrong-code witness under affected and fixed Clang releases.
+- Add a generated runtime C control family for LLVM #124387. Count its detections separately from the fixed witness.
 - Run protocol and documentation checks on every pull request.
 - Name the codegen file that an unavailable backend lacks.
 - Name the contract gap in an unsupported daemon run.
