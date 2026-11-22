@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "issue": 271,
+  "bazel": "9.3.1",
+  "rules_rs": {
+    "version": "0.2.4",
+    "revision": "31551f214972aee5a0dc88a9dc129e6146235618",
+    "archive_sha256": "01a2382f84742b7dbdcc4ca12750b073cd1e568e6e896b361f81bda33ac492df"
+  },
+  "probes": [
+    {
+      "name": "default-toolchain",
+      "outcome": "pass",
+      "detail": "A trivial rust_binary built with the rules_rs default Rust 1.100.0 toolchain."
+    },
+    {
+      "name": "lab-toolchain",
+      "outcome": "blocked",
+      "detail": "The patched rust_toolchain requires process_wrapper. Adding it creates a cycle because the wrapper builds with the same lab toolchain."
+    }
+  ],
+  "adapter_added": false,
+  "limitations": [
+    "The bazel-rules-rs adapter is not added.",
+    "The existing bazel and rules_rust arm stays unchanged.",
+    "Bazel 9.3.1 runs on the macOS host.",
+    "The lab toolchain needs a process-wrapper bootstrap.",
+    "The default rules_rs toolchain is not the lab compiler under test.",
+    "The default lanes stay unchanged."
+  ]
+}

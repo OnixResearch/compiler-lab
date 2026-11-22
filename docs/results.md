@@ -607,7 +607,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria pin or opam; iddqd and dune present |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR and checkfree controls pass; decision INCONCLUSIVE |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | No TLA-Verus artifact; Dive checker runs; no Verus proof |
-| [#271](https://github.com/brittonr/compiler-lab/issues/271) | rules_rs adapter | rules_rs v0.2.4 pin known; Bazel 9.3.1 setup absent |
+| [#271](https://github.com/brittonr/compiler-lab/issues/271) | rules_rs adapter | Bazel 9.3.1 and default rules_rs build; lab toolchain needs a process wrapper |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
 | [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | No public faster-compcert source; Rocq 9.1.1 and OCaml 5.4.1 present |
 | [#257](https://github.com/brittonr/compiler-lab/issues/257) | DeCompCert validator | Artifact anonymized; no public source or checker pin |
