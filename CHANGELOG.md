@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an incremental edit comparison across nightly frontend job counts.
+- Record cold, edit, and no-edit builds with flag evidence.
 - Add `--frontend-jobs` to the Rust benchmark runner for a nightly toolchain.
 - Record the frontend job count and the rustc invocation in the benchmark evidence.
 - Add the opt-in llvm-mca block estimate with modeled and observed columns.

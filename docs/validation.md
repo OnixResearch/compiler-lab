@@ -38,6 +38,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [`semantic-coverage`](#semantic-trace-and-input-witnesses) | Budgeted input-witness search and retained semantic traces |
 | [`self-profile`](benchmarking.md#attach-rustc-self-profiles) | Retained rustc self-profiles and exclusive query summaries |
 | [`mca`](#assembly-cost-estimates) | One retained block with modeled cycles and a separate observed process time |
+| [`incremental`](benchmarking.md#compare-nightly-incremental-edits) | Repeated small-edit rebuilds across frontend job counts |
 | `matrix` | Selected checks across rustc, cg-clif, and cg-gcc |
 | `snapshots` | Function-level MIR, LLBC, and VIR snapshots |
 | `tools` | Tool identities without translation |

@@ -960,6 +960,23 @@ const PROFILES: &[ProfileFact] = &[
         restrictions: &["The campaign compiles only. Programs do not execute."],
     },
     ProfileFact {
+        id: "incremental",
+        purpose: "Measure repeated small-edit incremental builds across frontend job counts.",
+        tools: &[],
+        prerequisites: &[
+            "A nightly compiler with --jobs-frontend.",
+            "A generated case and a clean project per arm.",
+            "Cargo incremental enabled in the dev profile.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &["A stable compiler", "A repeated job count"],
+        restrictions: &[
+            "The timing covers one crate and comment-only edits.",
+            "The no-edit control must stay fresh.",
+            "A pass is not a whole-workspace speedup claim.",
+        ],
+    },
+    ProfileFact {
         id: "mca",
         purpose: "Record llvm-mca estimates for one retained assembly block.",
         tools: &[],

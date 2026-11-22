@@ -13,6 +13,7 @@ pub mod ecosystem;
 pub mod elf_facts;
 pub mod guard_memory;
 pub mod hardware;
+pub mod incremental;
 pub mod isolation;
 pub mod kani;
 pub mod lean_recheck;
@@ -171,6 +172,8 @@ pub enum Checks {
     RelaxLive(relax_live::Options),
     /// Validate versioned hardware contracts and supplied evidence receipts.
     Hardware(hardware::Options),
+    /// Measure repeated small-edit incremental builds across frontend job counts.
+    Incremental(incremental::Options),
     /// Compile and execute an explicit target through a named runner.
     Target(target::Options),
 }
@@ -224,6 +227,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Relax(options) => relax::run(options),
         Checks::RelaxLive(options) => relax_live::run(options),
         Checks::Hardware(options) => hardware::run(options),
+        Checks::Incremental(options) => incremental::run(options),
         Checks::Target(options) => target::run(options),
     }
 }

@@ -16,6 +16,7 @@ Run all commands from the repository root and select a new output directory for 
 - [Read reports](#read-reports)
 - [Compare a baseline](#compare-a-baseline)
 - [Compare nightly frontend jobs](#compare-nightly-frontend-jobs)
+- [Compare nightly incremental edits](#compare-nightly-incremental-edits)
 - [CI and measurement limits](#ci-and-measurement-limits)
 
 ## Check the measurement path
@@ -306,6 +307,31 @@ The observed p50 values are not a speedup claim.
 Run every arm on the same host and nightly.
 Keep Cargo jobs, features, source, and codegen settings constant.
 Retain every output directory, including slower and failed runs.
+
+## Compare nightly incremental edits
+
+```sh
+./target/debug/compiler-lab validate incremental \
+  --toolchain nightly-2026-11-14 --frontend-jobs 1,2,4,8 \
+  --edits 3 --out runs/incremental
+```
+
+The command creates one project per frontend job count.
+It builds the generated case once to create the incremental cache.
+It appends one comment per edit and rebuilds.
+A no-edit build follows the edits.
+
+The report records the cold build, each edit build, and the no-edit control.
+It records whether Cargo recompiled the crate, the source digest, and the output match.
+It records whether the build output names `--jobs-frontend=N`.
+The no-edit control must not recompile.
+An edit that skips the rebuild fails the arm.
+
+Every arm uses a fresh project and target directory.
+The toolchain, job count, edits, and source digest stay in `identity.json`.
+The command runs one crate and comment-only edits.
+It does not show prepared-dependency or whole-workspace behavior.
+A pass is not a general incremental speedup claim.
 
 ## CI and measurement limits
 

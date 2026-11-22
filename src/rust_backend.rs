@@ -191,6 +191,7 @@ pub struct RustRunner {
     storage_budget: Option<StorageBudget>,
     codegen: CodegenConfig,
     frontend_jobs: Option<u32>,
+    incremental: bool,
     clif_selection: Option<CodegenSelection>,
     gcc_selection: Option<CodegenSelection>,
 }
@@ -288,6 +289,7 @@ impl RustRunner {
             storage_budget: None,
             codegen: CodegenConfig::default(),
             frontend_jobs: None,
+            incremental: false,
             clif_selection: None,
             gcc_selection: None,
         })
@@ -304,6 +306,10 @@ impl RustRunner {
 
     pub fn set_frontend_jobs(&mut self, jobs: Option<u32>) {
         self.frontend_jobs = jobs;
+    }
+
+    pub fn set_incremental(&mut self, incremental: bool) {
+        self.incremental = incremental;
     }
 
     pub fn cleanup_targets(&mut self) -> Result<Vec<PathBuf>> {
@@ -752,7 +758,10 @@ impl RustRunner {
             .env("RUSTC_WORKSPACE_WRAPPER", "")
             .env("CARGO_ENCODED_RUSTFLAGS", encoded)
             .env("CARGO_TARGET_DIR", workspace.join("target"))
-            .env("CARGO_INCREMENTAL", "0")
+            .env(
+                "CARGO_INCREMENTAL",
+                if self.incremental { "1" } else { "0" },
+            )
             // The probe only executes the binary, so debug info would inflate the storage use.
             .env("CARGO_PROFILE_DEV_DEBUG", "0")
             .env("CARGO_TERM_COLOR", "never");
