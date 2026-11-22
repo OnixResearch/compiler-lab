@@ -53,6 +53,8 @@
 - Record the Solar solc patch gate.
 - Record the clean workspace frontend check.
 - Document the clean workspace frontend check.
+- Add the default-off Dive TLA+ cross-check.
+- Retain the repair and concurrent TLA+ transcriptions.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.

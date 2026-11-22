@@ -2777,6 +2777,48 @@ Limitations:
 - The lane does not replace Stateright and does not change any trust,
   verdict, or replay semantics above.
 
+### Dive 0.1.0 cross-check
+
+Dive is a Rust TLA+ checker without a JVM or Lean dependency.
+It is a second opt-in arm beside Veil, and it does not replace Stateright.
+The hand transcriptions live in [`validation/tla`](../validation/tla).
+The runner is [`validation/tla/run.py`](../validation/tla/run.py).
+
+```sh
+python3 validation/tla/run.py --dive .tools/dive/target/release/dive
+```
+
+The arm pins Dive 0.1.0 at
+`94cbbed9ae02ad3d30bbe2191bd2619a839b8795`.
+The binary is a source build.
+The macOS link removes the mimalloc global allocator, because that object needs
+a GCC emulated-TLS symbol.
+The runner records the build note and fails on a count or verdict mismatch.
+Each configuration keeps the Stateright action names, invariants, and bounds.
+The repair specification assumes weak fairness of `Reject`.
+The concurrent specification assumes weak fairness of `Next`, which covers
+every actor.
+
+| Model and bounds | Stateright and Veil | Dive | Verdict |
+| --- | ---: | ---: | --- |
+| Repair acceptance | 1280 | 1280 | pass, both |
+| Repair acceptance, unsafe control | 1675 | 1675 | pass, both |
+| Concurrent BuildCache, two actors and two keys | 7628 | 7628 | pass, both |
+| Concurrent BuildCache, two actors and three keys | 35549 | 35549 | pass, both |
+| Concurrent BuildCache, three actors and two keys | 270354 | 270354 | pass, both |
+| Concurrent BuildCache, unsealed control, no invariant | 10296 | 10296 | pass, both |
+
+The unsafe repair control fails each safety clause when checked alone.
+Dive stops at depth 2, after `init` and `Accept`, for all five clauses.
+The unsealed control with the four safety clauses stops at depth 6, and
+`UnsealedEntryNotPublished` fails.
+The [receipt](../validation/tla/receipt.json) records each command, count,
+verdict, depth, and the pinned tool revision.
+
+The cache decision model is not translated in this arm.
+A Dive verdict is a bounded model-check result, not a Verus proof.
+The default lanes stay unchanged.
+
 ## Compare JSON Schema-generated Rust with an independent validator
 
 ```sh
