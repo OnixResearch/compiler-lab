@@ -438,6 +438,27 @@ The authors' unnamed TCPU is not a silent equivalent.
 Held-out and search-set splits are declared before outcomes.
 The 1/64 SPLASH-2 sizes are limitations.
 
+### Elixir process-types prototype
+
+The [paper](https://arxiv.org/abs/2611.26563) and the pinned [prototype](https://github.com/castagnag/elixir-process-types/tree/2cda5f21a99f5d6f92004be6da0d498c36fb6add) check actor process types.
+The claims and timing figures are the authors'.
+The prototype is pinned at `2cda5f21a99f5d6f92004be6da0d498c36fb6add`.
+It uses Apache 2.0.
+It names Elixir 1.20.4 as its required series.
+
+The vendored type work is pinned at `3db494d4039b5786e92167cc18368aa4ba36733f`.
+The online playground is not a lab dependency.
+The default lab has no Elixir lane.
+
+The host has no Elixir 1.20.4 series compiler.
+The build did not start.
+The accepted and rejected example arms are unsupported.
+A no-run report is the complete first arm.
+
+A future arm needs the pinned Elixir series, the prototype at the pin, and the two frozen examples.
+The prototype and the vendored work stay out of the default path.
+This record tracks [#272](https://github.com/brittonr/compiler-lab/issues/272).
+
 ## Unavailable model evaluations
 
 Some model evaluations need a named model or harness that the lab cannot call.
