@@ -28,6 +28,8 @@
 - Add a generated compile-failure control.
 - Add `oneOf`, `anyOf`, default, and absent-versus-null JSON Schema fixtures.
 - Record known round-trip mismatches separately.
+- Add an `x-rust-type` allowlist and a denied external-type control.
+- Record the typify and jsonschema lockfile pins.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
 - Add a frozen-linear guided scorer with fixed weights.

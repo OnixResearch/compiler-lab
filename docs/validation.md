@@ -2778,21 +2778,25 @@ Limitations:
 ./target/debug/compiler-lab validate json-schema --out runs/json-schema
 ```
 
-The lane generates Rust with typify 0.10.1 for eight draft-07 schemas and three controls.
-It checks 30 instances with the independent jsonschema crate.
+The lane generates Rust with typify 0.10.1 for nine draft-07 schemas and four controls.
+It checks 32 instances with the independent jsonschema crate.
 The schemas cover bounds, required and additional properties, enums, consts, and nullable fields.
-They also cover recursion, Rust keywords, overlapping `oneOf` and `anyOf`, defaults, and absent versus null fields.
+They also cover recursion, Rust keywords, overlapping `oneOf` and `anyOf`, defaults, absent versus null fields, and one external type.
 The valid instances must round-trip, and the invalid instances must be rejected by both.
 The below-minimum record instance and the const status instance are the expected typify limits.
 The overlapping `oneOf` instance is a known mismatch.
 The default fixture records an inserted default as a round-trip mismatch.
 The absent fixture records a null field omitted on serialization as a round-trip mismatch.
+The external schema uses `x-rust-type` with an allowlist of `std@1.0.0`.
+It round-trips a `PathBuf`.
+The external-denied control names `serde_json` and records an expected generation rejection.
 The collision schema records an expected generation rejection for a Rust name collision.
 The false schema records an expected generation rejection.
 The compile-failure control checks that a planted generated build fails.
 
 The report records each schema, generated Rust, toolchain, generator, oracle, and per-instance result.
-The lane is bounded to eight generated schemas, 30 instances, and three controls.
+It also records the typify and jsonschema lockfile pins and the lockfile digest.
+The lane is bounded to nine generated schemas, 32 instances, and four controls.
 Repeated runs reproduce the generated digests and classifications.
 It does not establish full JSON Schema compliance or an API wire contract.
 

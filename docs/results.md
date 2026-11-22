@@ -662,8 +662,12 @@ The compile-failure control checks a planted generated build failure.
 A further extension adds `oneOf`, `anyOf`, default, and absent-versus-null schemas.
 The overlapping `oneOf` instance is a known mismatch.
 The default and absent fixtures record known round-trip mismatches.
+An external-type schema uses the `x-rust-type` allowlist for `std@1.0.0`.
+A `PathBuf` instance round-trips through that type.
+The external-denied control names `serde_json` and records an expected rejection.
+The report records the typify and jsonschema lockfile pins and the lockfile digest.
 Repeated runs reproduce the generated digests and classifications.
-The extended lane uses eight generated schemas, 30 instances, and three controls.
+The extended lane uses nine generated schemas, 32 instances, and four controls.
 
 The generator and oracle stay separate.
 The default lanes stay unchanged.

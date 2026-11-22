@@ -1,14 +1,16 @@
 use super::{CommonOptions, Outcome, Session, Toolchain};
 use crate::process::{ProcessOutput, ProcessStatus};
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use clap::Args;
 use serde::Serialize;
 use serde_json::Value;
 use std::{fs, path::PathBuf, process::Command};
-use typify::{TypeSpace, TypeSpaceSettings};
+use typify::{CrateVers, TypeSpace, TypeSpaceSettings};
 
 const SCHEMA: u32 = 1;
 const PROFILE: &str = "json-schema-v1";
+const LOCKFILE: &str = include_str!("../../Cargo.lock");
+const ALLOWED_EXTERNAL_CRATES: [(&str, &str); 1] = [("std", "1.0.0")];
 const TRUST: &str = concat!(
     "The lab generated Rust with typify and checked instances with the independent jsonschema crate. ",
     "The schema, generator, and oracle stay trusted. ",
@@ -110,6 +112,43 @@ const ABSENT_SCHEMA: &str = r#"{
     "note": {"type": ["string", "null"]}
   },
   "required": [],
+  "additionalProperties": false
+}"#;
+const EXTERNAL_SCHEMA: &str = r##"{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ExternalRecord",
+  "type": "object",
+  "properties": {
+    "path": {"$ref": "#/$defs/Path"}
+  },
+  "required": ["path"],
+  "additionalProperties": false,
+  "$defs": {
+    "Path": {
+      "type": "string",
+      "x-rust-type": {
+        "crate": "std",
+        "version": "1.0.0",
+        "path": "std::path::PathBuf"
+      }
+    }
+  }
+}"##;
+const DENIED_SCHEMA: &str = r#"{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DeniedRecord",
+  "type": "object",
+  "properties": {
+    "value": {
+      "type": "string",
+      "x-rust-type": {
+        "crate": "serde_json",
+        "version": "1.0.0",
+        "path": "serde_json::Value"
+      }
+    }
+  },
+  "required": ["value"],
   "additionalProperties": false
 }"#;
 const FALSE_SCHEMA: &str = "false";
@@ -279,7 +318,19 @@ const ABSENT_CASES: [CaseSpec; 4] = [
         expected: "invalid",
     },
 ];
-const FIXTURES: [FixtureSpec; 11] = [
+const EXTERNAL_CASES: [CaseSpec; 2] = [
+    CaseSpec {
+        label: "valid",
+        instance: r#"{"path":"/tmp/x"}"#,
+        expected: "valid",
+    },
+    CaseSpec {
+        label: "wrong-type",
+        instance: r#"{"path":5}"#,
+        expected: "invalid",
+    },
+];
+const FIXTURES: [FixtureSpec; 13] = [
     FixtureSpec {
         name: "record",
         schema: JSON_SCHEMA,
@@ -327,6 +378,18 @@ const FIXTURES: [FixtureSpec; 11] = [
         schema: ABSENT_SCHEMA,
         cases: &ABSENT_CASES,
         expectation: Expectation::Agreement,
+    },
+    FixtureSpec {
+        name: "external",
+        schema: EXTERNAL_SCHEMA,
+        cases: &EXTERNAL_CASES,
+        expectation: Expectation::Agreement,
+    },
+    FixtureSpec {
+        name: "external-denied",
+        schema: DENIED_SCHEMA,
+        cases: &[],
+        expectation: Expectation::GenerationRejected,
     },
     FixtureSpec {
         name: "collision",
@@ -410,6 +473,25 @@ struct FixtureReport {
     passed: bool,
 }
 
+#[derive(Debug, Serialize, Clone)]
+struct PackagePin {
+    name: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    checksum: Option<String>,
+}
+
+struct LockIdentity {
+    generator: String,
+    oracle: String,
+    generator_pin: PackagePin,
+    oracle_pin: PackagePin,
+    lockfile_blake3: String,
+}
+
 #[derive(Debug, Serialize)]
 struct Report {
     schema: u32,
@@ -419,6 +501,9 @@ struct Report {
     root_name: String,
     generator: String,
     oracle: String,
+    generator_pin: PackagePin,
+    oracle_pin: PackagePin,
+    lockfile_blake3: String,
     toolchain: Option<Toolchain>,
     cargo_build: Option<ProcessOutput>,
     generated_rust: String,
@@ -432,7 +517,8 @@ struct Report {
 
 pub fn run(options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
-    let report = match execute(&mut session, &options) {
+    let lock = lock_identity();
+    let report = match execute(&mut session, &options, &lock) {
         Ok(report) => report,
         Err(error) => Report {
             schema: SCHEMA,
@@ -440,8 +526,11 @@ pub fn run(options: Options) -> Result<bool> {
             trust: TRUST,
             schema_json: Value::Null,
             root_name: String::new(),
-            generator: "typify 0.10.1".to_owned(),
-            oracle: "jsonschema 0.33".to_owned(),
+            generator: lock.generator.clone(),
+            oracle: lock.oracle.clone(),
+            generator_pin: lock.generator_pin.clone(),
+            oracle_pin: lock.oracle_pin.clone(),
+            lockfile_blake3: lock.lockfile_blake3.clone(),
             toolchain: None,
             cargo_build: None,
             generated_rust: String::new(),
@@ -458,7 +547,15 @@ pub fn run(options: Options) -> Result<bool> {
     session.finish(&report, report.passed)
 }
 
-fn execute(session: &mut Session, options: &Options) -> Result<Report> {
+fn execute(session: &mut Session, options: &Options, lock: &LockIdentity) -> Result<Report> {
+    ensure!(
+        lock.generator_pin.version.is_some(),
+        "Cargo.lock does not pin typify"
+    );
+    ensure!(
+        lock.oracle_pin.version.is_some(),
+        "Cargo.lock does not pin jsonschema"
+    );
     let toolchain = Toolchain::resolve(session, &options.common.toolchain)?;
     let mut fixtures = Vec::new();
     for fixture in &FIXTURES {
@@ -608,7 +705,7 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
     let total_cases: usize = fixtures.iter().map(|fixture| fixture.cases.len()).sum();
     let detail = if passed {
         format!(
-            "The generated Rust matched the oracle on {total_cases} instances across eight generated schemas. The collision, false-schema, and compile-failure controls behaved as declared."
+            "The generated Rust matched the oracle on {total_cases} instances across nine generated schemas. The collision, false-schema, external-denied, and compile-failure controls behaved as declared."
         )
     } else {
         "The generated Rust did not match the declared fixture expectations.".to_owned()
@@ -619,8 +716,11 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
         trust: TRUST,
         schema_json: record.schema_json.clone(),
         root_name: record.root_name.clone().unwrap_or_default(),
-        generator: "typify 0.10.1".to_owned(),
-        oracle: "jsonschema 0.33".to_owned(),
+        generator: lock.generator.clone(),
+        oracle: lock.oracle.clone(),
+        generator_pin: lock.generator_pin.clone(),
+        oracle_pin: lock.oracle_pin.clone(),
+        lockfile_blake3: lock.lockfile_blake3.clone(),
         toolchain: Some(toolchain),
         cargo_build: record.cargo_build.clone(),
         generated_rust: record.generated_rust.clone().unwrap_or_default(),
@@ -642,8 +742,15 @@ fn root_name(schema_json: &Value) -> Result<String> {
 }
 
 fn generate(schema_json: &Value, root_name: &str) -> Result<String> {
+    check_external_crates(schema_json)?;
     let schema: schemars::schema::RootSchema = serde_json::from_value(schema_json.clone())?;
-    let mut space = TypeSpace::new(&TypeSpaceSettings::default());
+    let mut settings = TypeSpaceSettings::default();
+    for (name, version) in ALLOWED_EXTERNAL_CRATES {
+        let version = CrateVers::parse(version)
+            .with_context(|| format!("Cannot parse the pinned {name} version {version}"))?;
+        settings.with_crate(name, version, None);
+    }
+    let mut space = TypeSpace::new(&settings);
     space.add_root_schema(schema)?;
     let mut code = space.to_stream()?.to_string();
     code.push_str(&format!(
@@ -652,13 +759,94 @@ fn generate(schema_json: &Value, root_name: &str) -> Result<String> {
     Ok(code)
 }
 
+fn check_external_crates(schema_json: &Value) -> Result<()> {
+    let mut crates = Vec::new();
+    collect_external_crates(schema_json, &mut crates);
+    for name in crates {
+        ensure!(
+            ALLOWED_EXTERNAL_CRATES
+                .iter()
+                .any(|(allowed, _)| *allowed == name),
+            "The x-rust-type crate {name} is not in the allowlist"
+        );
+    }
+    Ok(())
+}
+
+fn collect_external_crates(value: &Value, crates: &mut Vec<String>) {
+    match value {
+        Value::Object(map) => {
+            if let Some(extension) = map.get("x-rust-type").and_then(Value::as_object)
+                && let Some(name) = extension.get("crate").and_then(Value::as_str)
+            {
+                crates.push(name.to_owned());
+            }
+            for child in map.values() {
+                collect_external_crates(child, crates);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect_external_crates(item, crates);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn lock_identity() -> LockIdentity {
+    let lock: Option<toml::Value> = toml::from_str(LOCKFILE).ok();
+    let generator_pin = package_pin(lock.as_ref(), "typify");
+    let oracle_pin = package_pin(lock.as_ref(), "jsonschema");
+    LockIdentity {
+        generator: pin_label(&generator_pin),
+        oracle: pin_label(&oracle_pin),
+        generator_pin,
+        oracle_pin,
+        lockfile_blake3: blake3::hash(LOCKFILE.as_bytes()).to_hex().to_string(),
+    }
+}
+
+fn pin_label(pin: &PackagePin) -> String {
+    match &pin.version {
+        Some(version) => format!("{} {version}", pin.name),
+        None => format!("{} unpinned", pin.name),
+    }
+}
+
+fn package_pin(lock: Option<&toml::Value>, name: &'static str) -> PackagePin {
+    let package = lock
+        .and_then(|lock| lock.get("package"))
+        .and_then(toml::Value::as_array)
+        .and_then(|packages| {
+            packages
+                .iter()
+                .find(|package| package.get("name").and_then(toml::Value::as_str) == Some(name))
+        });
+    PackagePin {
+        name,
+        version: package
+            .and_then(|package| package.get("version"))
+            .and_then(toml::Value::as_str)
+            .map(str::to_owned),
+        source: package
+            .and_then(|package| package.get("source"))
+            .and_then(toml::Value::as_str)
+            .map(str::to_owned),
+        checksum: package
+            .and_then(|package| package.get("checksum"))
+            .and_then(toml::Value::as_str)
+            .map(str::to_owned),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn the_corpus_covers_eight_schemas_and_three_controls() {
-        assert_eq!(FIXTURES.len(), 11);
+    fn the_corpus_covers_nine_schemas_and_four_controls() {
+        assert_eq!(FIXTURES.len(), 13);
         assert_eq!(FIXTURES[0].cases.len(), 5);
         assert_eq!(FIXTURES[1].cases.len(), 4);
         assert_eq!(FIXTURES[2].cases.len(), 3);
@@ -667,9 +855,11 @@ mod tests {
         assert_eq!(FIXTURES[5].cases.len(), 4);
         assert_eq!(FIXTURES[6].cases.len(), 3);
         assert_eq!(FIXTURES[7].cases.len(), 4);
-        assert_eq!(FIXTURES[8].expectation, Expectation::GenerationRejected);
+        assert_eq!(FIXTURES[8].cases.len(), 2);
         assert_eq!(FIXTURES[9].expectation, Expectation::GenerationRejected);
-        assert_eq!(FIXTURES[10].expectation, Expectation::CompileFailure);
+        assert_eq!(FIXTURES[10].expectation, Expectation::GenerationRejected);
+        assert_eq!(FIXTURES[11].expectation, Expectation::GenerationRejected);
+        assert_eq!(FIXTURES[12].expectation, Expectation::CompileFailure);
         assert_eq!(FIXTURES[0].cases[1].expected, "known-mismatch");
         assert!(FIXTURES[0].cases[1].instance.contains("\"a\":2"));
         assert_eq!(FIXTURES[6].cases[1].expected, "known-roundtrip-mismatch");
@@ -690,9 +880,28 @@ mod tests {
         assert!(ANY_SCHEMA.contains("\"anyOf\""));
         assert!(DEFAULT_SCHEMA.contains("\"default\": 3"));
         assert!(ABSENT_SCHEMA.contains("\"null\""));
+        assert!(EXTERNAL_SCHEMA.contains("\"x-rust-type\""));
+        assert!(EXTERNAL_SCHEMA.contains("\"std::path::PathBuf\""));
+        assert!(DENIED_SCHEMA.contains("\"serde_json\""));
         assert!(STATUS_SCHEMA.contains("\"enum\""));
         assert!(STATUS_SCHEMA.contains("\"const\""));
         assert!(STATUS_SCHEMA.contains("\"null\""));
         assert_eq!(FALSE_SCHEMA, "false");
+    }
+
+    #[test]
+    fn the_external_allowlist_accepts_std_and_rejects_other_crates() {
+        let allowed: Value = serde_json::from_str(EXTERNAL_SCHEMA).unwrap();
+        assert!(check_external_crates(&allowed).is_ok());
+        let denied: Value = serde_json::from_str(DENIED_SCHEMA).unwrap();
+        assert!(check_external_crates(&denied).is_err());
+    }
+
+    #[test]
+    fn the_lockfile_pins_the_generator_and_oracle() {
+        let lock = lock_identity();
+        assert_eq!(lock.generator_pin.version.as_deref(), Some("0.10.1"));
+        assert_eq!(lock.oracle_pin.version.as_deref(), Some("0.33.0"));
+        assert!(!lock.lockfile_blake3.is_empty());
     }
 }
