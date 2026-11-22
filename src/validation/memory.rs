@@ -147,6 +147,8 @@ struct SeedCell {
     outcome: Outcome,
     #[serde(skip_serializing_if = "Option::is_none")]
     note: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    replay: Option<PathBuf>,
     detector_execution: Option<ProcessOutput>,
 }
 
@@ -1288,6 +1290,61 @@ fn screen_case(
                             );
                             let outcome =
                                 detector_outcome(&execution, *provenance == MiriProvenance::Strict);
+                            let replay = if validity == Validity::DetectorRejected
+                                || matches!(
+                                    outcome,
+                                    Outcome::Fail | Outcome::Timeout | Outcome::StorageLimit
+                                ) {
+                                let path =
+                                    replay_path(index, &target.triple, *seed, *model, *provenance);
+                                session.write(
+                                    &path,
+                                    &serde_json::json!({
+                                        "schema": 1,
+                                        "area": "memory",
+                                        "case": &case.name,
+                                        "origin": &case.origin,
+                                        "source": &case.source,
+                                        "source_blake3": &case.source_blake3,
+                                        "miri_manifest": &case.miri_manifest,
+                                        "validity_contract": &case.validity_contract,
+                                        "expected_stdout": &case.expected_stdout,
+                                        "expected_by_target": &case.expected_by_target,
+                                        "invalid_control": case.invalid_control,
+                                        "target": &target.triple,
+                                        "target_host": target.host,
+                                        "seed": *seed,
+                                        "borrow_model": *model,
+                                        "provenance": *provenance,
+                                        "flags": &flags,
+                                        "validity": validity,
+                                        "outcome": outcome,
+                                        "detector": detector,
+                                        "command": {
+                                            "program": &detector.toolchain.cargo,
+                                            "toolchain": &detector.toolchain.name,
+                                            "arguments": [
+                                                "miri", "run", "--offline", "--quiet",
+                                                "--target", &target.triple,
+                                                "--manifest-path",
+                                                directory.join("Cargo.toml").display().to_string(),
+                                            ],
+                                            "directory": &session.root,
+                                            "env": {
+                                                "MIRI_SYSROOT": &target.sysroot,
+                                                "MIRI": &detector.miri,
+                                                "MIRIFLAGS": &flags,
+                                                "CARGO_HOME": session.root.join("cargo-home"),
+                                                "COMPILER_LAB_MIRI_SEED": *seed,
+                                            },
+                                        },
+                                        "execution": &execution,
+                                    }),
+                                )?;
+                                Some(PathBuf::from(path))
+                            } else {
+                                None
+                            };
                             cells.push(SeedCell {
                                 target: target.triple.clone(),
                                 target_host: target.host,
@@ -1299,6 +1356,7 @@ fn screen_case(
                                 validity,
                                 outcome,
                                 note: None,
+                                replay,
                                 detector_execution: Some(execution.clone()),
                             });
                             if target.host
@@ -1465,6 +1523,7 @@ fn unexecuted_cell(
         validity: Validity::Unknown,
         outcome: Outcome::Unsupported,
         note: Some(note),
+        replay: None,
         detector_execution: None,
     }
 }
@@ -1488,6 +1547,7 @@ fn unattempted_cell(
         validity: Validity::Unknown,
         outcome: Outcome::Unverified,
         note: Some(note),
+        replay: None,
         detector_execution: None,
     }
 }
@@ -1519,6 +1579,26 @@ fn fill_unattempted(
             }
         }
     }
+}
+
+fn replay_path(
+    index: usize,
+    target: &str,
+    seed: u64,
+    model: MiriBorrowModel,
+    provenance: MiriProvenance,
+) -> String {
+    let target: String = target
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || character == '-' || character == '_' {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("replay/{index:04}-{target}-seed-{seed}-{model:?}-{provenance:?}.json")
 }
 
 fn target_expectation<'a>(case: &'a CaseReport, target: &str) -> Option<&'a str> {
@@ -2157,6 +2237,27 @@ mod tests {
                 .get("wasm32-unknown-unknown")
                 .map(String::as_str),
             Some("32:little\n")
+        );
+    }
+
+    #[test]
+    fn replay_paths_stay_inside_the_run() {
+        let path = replay_path(
+            3,
+            "../../host target",
+            9,
+            MiriBorrowModel::TreeBorrows,
+            MiriProvenance::Strict,
+        );
+        assert!(path.starts_with("replay/"));
+        assert!(!path.contains(".."));
+        assert!(path.contains("seed-9"));
+        assert!(path.contains("TreeBorrows"));
+        assert!(path.contains("Strict"));
+        assert!(
+            Path::new(&path)
+                .components()
+                .all(|component| matches!(component, std::path::Component::Normal(_)))
         );
     }
 

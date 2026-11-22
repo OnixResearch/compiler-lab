@@ -591,6 +591,8 @@ A completed cell names its state `completed`.
 An unsupported target or missing expectation names its state `unsupported`.
 A timeout or storage stop names later cells `unattempted`.
 The stop detail names the case where the matrix stopped.
+A rejected or stopped cell retains a replay descriptor under `replay/`.
+The descriptor names the source, contract, target, seed, model, provenance, flags, detector identity, and process result.
 A prepared sysroot must hold `lib/rustlib/<triple>/lib` for a target.
 A missing target library makes each of its cells `unsupported`.
 An explicitly requested target must pass its compatibility cell.
