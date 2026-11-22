@@ -30,6 +30,9 @@ pub struct Options {
     /// Select fixed semantic fixtures. The default selects all fixtures.
     #[arg(long, value_enum)]
     pub fixture: Vec<Fixture>,
+    /// Run the opt-in Rust 1.100 release corpus in builtin mode.
+    #[arg(long, conflicts_with = "fixture")]
+    pub release: bool,
     /// Use a clean Rust checkout for the upstream bootstrap harness.
     #[arg(long)]
     pub rust_checkout: Option<PathBuf>,
@@ -86,6 +89,27 @@ pub enum Fixture {
     ConstantsStaticsCtfe,
     CrossCrateGenerics,
     DropUnwind,
+    #[value(name = "never-type-2021")]
+    #[serde(rename = "never-type-2021")]
+    NeverType2021,
+    #[value(name = "never-type-2018")]
+    #[serde(rename = "never-type-2018")]
+    NeverType2018,
+    #[value(name = "never-type-2024")]
+    #[serde(rename = "never-type-2024")]
+    NeverType2024,
+    #[value(name = "never-type-compile-fail")]
+    #[serde(rename = "never-type-compile-fail")]
+    NeverTypeCompileFail,
+    #[value(name = "allocator-api")]
+    #[serde(rename = "allocator-api")]
+    AllocatorApi,
+    #[value(name = "drop-guard")]
+    #[serde(rename = "drop-guard")]
+    DropGuard,
+    #[value(name = "drop-guard-unwind")]
+    #[serde(rename = "drop-guard-unwind")]
+    DropGuardUnwind,
 }
 
 impl Fixture {
@@ -102,6 +126,17 @@ impl Fixture {
         Self::DropUnwind,
     ];
 
+    /// The opt-in Rust 1.100 corpus. It does not join the default run.
+    const RELEASE: [Self; 7] = [
+        Self::NeverType2021,
+        Self::NeverType2018,
+        Self::NeverType2024,
+        Self::NeverTypeCompileFail,
+        Self::AllocatorApi,
+        Self::DropGuard,
+        Self::DropGuardUnwind,
+    ];
+
     fn name(self) -> &'static str {
         match self {
             Self::Aggregates => "aggregates",
@@ -114,6 +149,13 @@ impl Fixture {
             Self::ConstantsStaticsCtfe => "constants_statics_ctfe",
             Self::CrossCrateGenerics => "cross_crate_generics",
             Self::DropUnwind => "drop_unwind",
+            Self::NeverType2021 => "never_type_2021",
+            Self::NeverType2018 => "never_type_2018",
+            Self::NeverType2024 => "never_type_2024",
+            Self::NeverTypeCompileFail => "never_type_compile_fail",
+            Self::AllocatorApi => "allocator_api",
+            Self::DropGuard => "drop_guard",
+            Self::DropGuardUnwind => "drop_guard_unwind",
         }
     }
 
@@ -133,6 +175,15 @@ impl Fixture {
                 include_str!("conformance_fixtures/cross_crate_generics.rs")
             }
             Self::DropUnwind => include_str!("conformance_fixtures/drop_unwind.rs"),
+            Self::NeverType2021 => include_str!("conformance_fixtures/never_type_2021.rs"),
+            Self::NeverType2018 => include_str!("conformance_fixtures/never_type_2018.rs"),
+            Self::NeverType2024 => include_str!("conformance_fixtures/never_type_2024.rs"),
+            Self::NeverTypeCompileFail => {
+                include_str!("conformance_fixtures/never_type_compile_fail.rs")
+            }
+            Self::AllocatorApi => include_str!("conformance_fixtures/allocator_api.rs"),
+            Self::DropGuard => include_str!("conformance_fixtures/drop_guard.rs"),
+            Self::DropGuardUnwind => include_str!("conformance_fixtures/drop_guard_unwind.rs"),
         }
     }
 
@@ -148,12 +199,56 @@ impl Fixture {
             Self::ConstantsStaticsCtfe => "constants-statics-ctfe:9:36:61:static\n",
             Self::CrossCrateGenerics => "cross-crate-generics:40:14:11:3\n",
             Self::DropUnwind => "drop-unwind:inner,outer\n",
+            Self::NeverType2021 => "never-type-2021:7:seven\n",
+            Self::NeverType2018 => "never-type-2018:11\n",
+            Self::NeverType2024 => "never-type-2024:13\n",
+            Self::NeverTypeCompileFail => "",
+            Self::AllocatorApi => {
+                "allocator:len=3:aligned=true:zero=true:mid_ok=true\n\
+                 allocator:balanced=true:positive=true\n"
+            }
+            Self::DropGuard => "drop-guard:cleanups=2:taken=21:dismissed=7:early=5\n",
+            Self::DropGuardUnwind => "drop-guard-unwind:caught=true:cleanups=9\n",
         }
     }
 
     fn requires_unwind(self) -> bool {
-        self == Self::DropUnwind
+        matches!(self, Self::DropUnwind | Self::DropGuardUnwind)
     }
+
+    fn edition(self) -> u16 {
+        match self {
+            Self::NeverType2018 => 2018,
+            Self::NeverType2024 => 2024,
+            _ => 2021,
+        }
+    }
+
+    fn minimum_release(self) -> Option<&'static str> {
+        match self {
+            Self::NeverType2021
+            | Self::NeverType2018
+            | Self::NeverType2024
+            | Self::NeverTypeCompileFail
+            | Self::AllocatorApi
+            | Self::DropGuard
+            | Self::DropGuardUnwind => Some("1.100.0"),
+            _ => None,
+        }
+    }
+
+    fn expectation(self) -> Expectation {
+        match self {
+            Self::NeverTypeCompileFail => Expectation::CompileFail { code: "E0308" },
+            _ => Expectation::Run,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Expectation {
+    Run,
+    CompileFail { code: &'static str },
 }
 
 #[derive(Debug, Serialize)]
@@ -185,6 +280,12 @@ struct SemanticResult {
     source_blake3: String,
     auxiliary_source_blake3: Option<String>,
     requires_unwind: bool,
+    edition: u16,
+    expectation: &'static str,
+    diagnostic_code: Option<&'static str>,
+    minimum_release: Option<&'static str>,
+    reference_release: Option<String>,
+    candidate_release: Option<String>,
     expected_stdout: &'static str,
     expected_stderr: &'static str,
     reference: Execution,
@@ -201,6 +302,7 @@ pub fn run(options: Options) -> Result<bool> {
         "backend": options.compiler.backend, "gcc_backend": options.compiler.gcc_backend,
         "gcc_sysroot": options.compiler.gcc_sysroot, "gcc_library": options.compiler.gcc_library,
         "fixtures": options.fixture, "rust_checkout": options.rust_checkout,
+        "release": options.release,
         "rust_revision": options.rust_revision, "suite_filters": options.suite_filter,
         "exclusions": options.exclude, "python": options.python,
         "llvm_filecheck": options.llvm_filecheck, "llvm_config": options.llvm_config,
@@ -221,6 +323,10 @@ fn validate_options(options: &Options) -> Result<()> {
     if let Some(name) = repeated_fixture(&options.fixture) {
         anyhow::bail!("A fixed fixture name repeats: {name}");
     }
+    ensure!(
+        !options.release || options.mode == Mode::Builtin,
+        "The release corpus needs --mode builtin"
+    );
     ensure!(
         options.mode == Mode::Daemon || options.daemon_codegen == DaemonCodegen::Cranelift,
         "The daemon codegen needs --mode daemon, and the mode is {}",
@@ -327,6 +433,8 @@ fn run_builtin(options: &Options, session: &mut Session, request: Value) -> Resu
     )?;
     let fixtures = selected_fixtures(options);
     let sources = materialize_sources(session, &fixtures)?;
+    let reference_release = release(&reference.toolchain.version);
+    let candidate_release = release(&candidate.toolchain.version);
     let mut results = Vec::new();
     let mut exports = Vec::new();
     for fixture in fixtures {
@@ -380,21 +488,30 @@ fn run_builtin(options: &Options, session: &mut Session, request: Value) -> Resu
                 source.clone(),
                 reference_run,
                 candidate_run,
+                reference_release.clone(),
+                candidate_release.clone(),
             ));
         }
     }
     let passed = !results.is_empty() && results.iter().all(|result| result.passed);
+    let unsupported = !results.is_empty()
+        && results.iter().all(|result| {
+            result.reference.outcome == Outcome::Unsupported
+                && result.candidate.outcome == Outcome::Unsupported
+        });
+    let outcome = if passed {
+        Outcome::Pass
+    } else if unsupported {
+        Outcome::Unsupported
+    } else {
+        Outcome::Fail
+    };
     session.finish(
         &json!({ "schema": 1, "request": request, "results": results,
-        "source_failures": exports, "outcome": builtin_outcome(passed),
+        "source_failures": exports, "outcome": outcome,
         "detail": fixture_detail(&results, passed, "builtin"), "passed": passed }),
         passed,
     )
-}
-
-/// The builtin outcome follows the fixture results.
-fn builtin_outcome(passed: bool) -> Outcome {
-    if passed { Outcome::Pass } else { Outcome::Fail }
 }
 
 /// The builtin detail names the fixtures that ran or the first fixture that failed.
@@ -408,7 +525,7 @@ fn fixture_detail(results: &[SemanticResult], passed: bool, label: &str) -> Stri
             }
         }
         return format!(
-            "Every one of the {} {} fixture runs from {} met its exact expected output.",
+            "Every one of the {} {} fixture runs from {} met its expected result.",
             results.len(),
             label,
             super::tools::name_list(
@@ -420,6 +537,17 @@ fn fixture_detail(results: &[SemanticResult], passed: bool, label: &str) -> Stri
                     .map(String::as_str)
                     .collect::<Vec<_>>()
             )
+        );
+    }
+    if !results.is_empty()
+        && results.iter().all(|result| {
+            result.reference.outcome == Outcome::Unsupported
+                && result.candidate.outcome == Outcome::Unsupported
+        })
+    {
+        return format!(
+            "Every one of the {} {label} fixture runs needs a newer compiler.",
+            results.len()
         );
     }
     let failed = results
@@ -490,10 +618,12 @@ fn llvm_reference(options: &Options, session: &mut Session) -> Result<Compiler> 
 
 /// One run per fixture, so a repeated request runs nothing twice.
 fn selected_fixtures(options: &Options) -> Vec<Fixture> {
-    let mut fixtures = if options.fixture.is_empty() {
-        Fixture::ALL.to_vec()
-    } else {
+    let mut fixtures = if !options.fixture.is_empty() {
         options.fixture.clone()
+    } else if options.release {
+        Fixture::RELEASE.to_vec()
+    } else {
+        Fixture::ALL.to_vec()
     };
     let mut seen = std::collections::BTreeSet::new();
     fixtures.retain(|fixture| seen.insert(fixture.name()));
@@ -532,10 +662,16 @@ fn semantic_result(
     source: PathBuf,
     reference: Execution,
     candidate: Execution,
+    reference_release: Option<String>,
+    candidate_release: Option<String>,
 ) -> SemanticResult {
     let exact_match = exact_execution_match(&reference, &candidate);
     let passed =
         reference.outcome == Outcome::Pass && candidate.outcome == Outcome::Pass && exact_match;
+    let (expectation, diagnostic_code) = match fixture.expectation() {
+        Expectation::Run => ("run", None),
+        Expectation::CompileFail { code } => ("compile-fail", Some(code)),
+    };
     SemanticResult {
         fixture,
         optimization,
@@ -553,6 +689,12 @@ fn semantic_result(
                 .to_string()
         }),
         requires_unwind: fixture.requires_unwind(),
+        edition: fixture.edition(),
+        expectation,
+        diagnostic_code,
+        minimum_release: fixture.minimum_release(),
+        reference_release,
+        candidate_release,
         expected_stdout: fixture.expected_stdout(),
         expected_stderr: "",
         reference,
@@ -570,6 +712,24 @@ fn execute_fixture(
     optimization: u8,
     role: &str,
 ) -> Execution {
+    if let Some(minimum) = fixture.minimum_release() {
+        let observed = release(&compiler.toolchain.version);
+        let supported = observed
+            .as_deref()
+            .is_some_and(|observed| release_at_least(observed, minimum));
+        if !supported {
+            let mut result = Execution::empty(Outcome::Unsupported);
+            result.error = Some(match observed {
+                Some(observed) => format!(
+                    "The fixture needs rustc {minimum} or newer, and the selected compiler is {observed}."
+                ),
+                None => format!(
+                    "The fixture needs rustc {minimum} or newer, and the compiler release does not decode."
+                ),
+            });
+            return result;
+        }
+    }
     if fixture.requires_unwind() && !compiler.panic_unwind() {
         let mut result = Execution::empty(Outcome::Unsupported);
         result.error = Some("This backend does not support the necessary unwind behavior".into());
@@ -586,12 +746,14 @@ fn execute_fixture(
             "-Cpanic=abort"
         };
         let mut command = compiler.command(optimization)?;
-        command.arg("--edition=2021").arg(panic);
+        command
+            .arg(format!("--edition={}", fixture.edition()))
+            .arg(panic);
         if fixture == Fixture::CrossCrateGenerics {
             let library = directory.join("libgeneric_aux.rlib");
             let mut auxiliary = compiler.command(optimization)?;
             auxiliary
-                .arg("--edition=2021")
+                .arg(format!("--edition={}", fixture.edition()))
                 .arg(panic)
                 .arg("--crate-type=rlib")
                 .arg("--crate-name=generic_aux")
@@ -612,11 +774,26 @@ fn execute_fixture(
         let binary = directory.join("fixture");
         command.arg(source).arg("-o").arg(&binary);
         let output = session.run(&format!("{label}-compile"), &mut command)?;
-        result.outcome = Outcome::from_process(&output);
-        let success = process_passed(&output);
+        let compiled = process_passed(&output);
+        let stderr = output.stderr.clone();
+        let process_outcome = Outcome::from_process(&output);
         result.compile = Some(output);
-        if !success {
-            return Ok(());
+        match fixture.expectation() {
+            Expectation::Run => {
+                result.outcome = process_outcome;
+                if !compiled {
+                    return Ok(());
+                }
+            }
+            Expectation::CompileFail { code } => {
+                let matched = !compiled && stderr.contains(&format!("error[{code}]"));
+                result.outcome = if matched {
+                    Outcome::Pass
+                } else {
+                    Outcome::Fail
+                };
+                return Ok(());
+            }
         }
         let output = session.run(&format!("{label}-execute"), &mut Command::new(&binary))?;
         result.outcome = semantic_outcome(&output, fixture.expected_stdout());
@@ -726,7 +903,7 @@ fn export_fixture_failure(
                 .map(str::to_owned)
         })
         .collect::<Result<_>>()?;
-    rustc_args.push("--edition=2021".into());
+    rustc_args.push(format!("--edition={}", fixture.edition()));
     rustc_args.push(
         if fixture.requires_unwind() {
             "-Cpanic=unwind"
@@ -825,8 +1002,35 @@ fn exact_execution_match(reference: &Execution, candidate: &Execution) -> bool {
                 && reference.stdout == candidate.stdout
                 && reference.stderr == candidate.stderr
         }
+        (None, None) => {
+            reference.outcome == Outcome::Pass && candidate.outcome == Outcome::Pass
+        }
         _ => false,
     }
+}
+
+/// Read the release line from `rustc -vV`.
+fn release(version: &str) -> Option<String> {
+    version
+        .lines()
+        .find_map(|line| line.strip_prefix("release: "))
+        .map(str::to_owned)
+}
+
+/// Compare a release line with a minimum semantic version.
+fn release_at_least(observed: &str, minimum: &str) -> bool {
+    match (release_parts(observed), release_parts(minimum)) {
+        (Some(observed), Some(minimum)) => observed >= minimum,
+        _ => false,
+    }
+}
+
+fn release_parts(value: &str) -> Option<(u64, u64, u64)> {
+    let mut parts = value.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    let patch = parts.next()?.split('-').next()?.parse().ok()?;
+    Some((major, minor, patch))
 }
 
 fn validate_revision(revision: &str) -> Result<()> {
@@ -1401,6 +1605,7 @@ fn run_daemon(options: &Options, session: &mut Session, request: Value) -> Resul
     };
     let fixtures = selected_fixtures(options);
     let sources = materialize_sources(session, &fixtures)?;
+    let reference_release = release(&reference.toolchain.version);
     let daemon = IsolatedDaemon::create(session, kind, &options.daemon_tools)?;
     let mut results = Vec::new();
     let workspaces = session.root.join("daemon-workspaces");
@@ -1446,6 +1651,8 @@ fn run_daemon(options: &Options, session: &mut Session, request: Value) -> Resul
                     source.clone(),
                     reference_run,
                     candidate,
+                    reference_release.clone(),
+                    reference_release.clone(),
                 ));
             }
         }
@@ -1668,8 +1875,6 @@ mod tests {
     /// The builtin outcome and its empty-run refusal.
     #[test]
     fn a_builtin_pass_names_its_fixtures() {
-        assert_eq!(builtin_outcome(true), Outcome::Pass);
-        assert_eq!(builtin_outcome(false), Outcome::Fail);
         assert_eq!(
             fixture_detail(&[], false, "builtin"),
             "The first failing builtin fixture is no fixture ran."
@@ -1677,6 +1882,19 @@ mod tests {
         assert_eq!(
             fixture_detail(&[], false, "daemon"),
             "The first failing daemon fixture is no fixture ran."
+        );
+    }
+
+    /// The version gate compares semantic release numbers.
+    #[test]
+    fn a_release_gate_compares_semantic_versions() {
+        assert!(release_at_least("1.100.0", "1.100.0"));
+        assert!(release_at_least("1.101.0", "1.100.0"));
+        assert!(!release_at_least("1.99.0", "1.100.0"));
+        assert!(!release_at_least("nightly", "1.100.0"));
+        assert_eq!(
+            release("release: 1.100.0\nhost: aarch64"),
+            Some("1.100.0".to_owned())
         );
     }
 
@@ -1811,6 +2029,7 @@ mod tests {
             },
             mode: Mode::Compiletest,
             fixture: Vec::new(),
+            release: false,
             rust_checkout: Some(checkout),
             rust_revision: Some("0000000000000000000000000000000000000000".into()),
             suite_filter: vec![PathBuf::from("tests/ui/example.rs")],

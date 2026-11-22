@@ -213,6 +213,34 @@ Without `--fixture`, the command runs all ten fixtures at both levels.
   --fixture aggregates --fixture cross-crate-generics --out runs/validation-conformance
 ```
 
+#### Rust release corpus
+
+The opt-in release corpus covers the Rust 1.100 stable surface.
+It needs `--mode builtin` and a compiler at 1.100.0 or newer.
+
+```sh
+./target/debug/compiler-lab validate conformance --release \
+  --toolchain 1.100.0 --out runs/validation-rust-1-100
+```
+
+`--release` selects seven fixtures.
+They cover `Result<T, !>`, `Infallible`, editions 2018, 2021, and 2024, a compile-fail `!` case, the stable `Allocator` trait, and `DropGuard`.
+The compile-fail case expects `E0308`.
+The allocator fixture checks alignment, zero-sized allocation, content preservation, and balanced deallocation.
+It does not assert an exact allocation count or capacity growth.
+The guard fixture checks normal cleanup, early return, dismissal, and panic unwinding.
+
+Each result binds the edition, the expectation, the diagnostic code, the minimum release, and both compiler releases.
+A compiler below 1.100.0 receives `unsupported` for every fixture, and the whole run reports `unsupported`.
+The default run still uses the ten original fixtures, so the pinned 1.99.0 toolchain is unchanged.
+`--release` cannot combine with `--fixture`, and it cannot run in daemon or compiletest mode.
+The corpus runs the host target only.
+The session retains the rustc and Cargo digests, the sysroot, and every command.
+
+The repository does not use these APIs.
+The only allocator reference is the external spacewasm allocator.
+The lane does not move the pinned Rust, MSRV, Verus, Charon, Aeneas, or firmware toolchains.
+
 `--mode daemon` uses a persistent server.
 That mode holds no proven O2 or unwind contract. It reports `unsupported` for those rows.
 `--mode compiletest` uses the upstream bootstrap harness and upstream expectations.

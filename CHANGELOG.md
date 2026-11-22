@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add the opt-in Rust 1.100 release corpus with seven version-gated fixtures.
+- Report `unsupported` below Rust 1.100.0 and keep the default 1.99.0 corpus unchanged.
 - Add the guarded-memory profile. It interprets guarded and hoisted artifacts over a finite cache model.
 - Add a replayable secret-dependent cache witness, transformation checks, and seven controls.
 - Add case schema 2. Its result folds the accumulator after every step into a checksum.

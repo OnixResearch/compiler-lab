@@ -539,6 +539,7 @@ fn execute_check(
             compiler: compiler.clone(),
             mode: super::conformance::Mode::Builtin,
             fixture: fixtures.to_vec(),
+            release: false,
             rust_checkout: None,
             rust_revision: None,
             suite_filter: Vec::new(),
