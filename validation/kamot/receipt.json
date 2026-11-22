@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "artifact": {
+    "record": "10.5281/zenodo.24193629",
+    "version": "v1",
+    "file": "kamot-artifact.zip",
+    "md5": "260182e4ca8d838ac19bc37691720476",
+    "sha256": "ef025bfbc08f6ed6cd275c2b44e3432f8ecf50dab094280f8b4d3cad0de42d16",
+    "bytes": 3986812,
+    "license": "MIT"
+  },
+  "compiler_lab_revision": "cdd6b9c5861f18d48855d3876bff267a4a0da942",
+  "toolchains": {
+    "lean": {
+      "toolchain": "leanprover/lean4:v4.35.0",
+      "version": "Lean 4.35.0",
+      "commit": "eb6cafb7290e8bd5f2937522d8d804f58f02bafc",
+      "lake": "Lake 5.0.0-src+eb6cafb",
+      "path": "/Users/brittonr/git/compiler-lab/.tools/veil-issue276/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake"
+    },
+    "ghc": {
+      "host": "9.10.3",
+      "declared": "9.12.1",
+      "runghc": "/nix/store/9ykfwdg0frscqp2v0ff8r7ljvjmmzgln-ghc-9.10.3/bin/runghc"
+    },
+    "ocaml": {
+      "host": "5.4.1",
+      "dune": null
+    }
+  },
+  "outcomes": {
+    "lean_one_sort": {
+      "status": "pass",
+      "jobs": 25,
+      "elapsed_ms": 8140,
+      "sorry": false,
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ],
+      "theorems_printed": [
+        "b_move_bound_cert",
+        "b_trail_sum_cert",
+        "b_completeness_run",
+        "gen_b_move_bound_cert",
+        "gen_b_root_entry_bound",
+        "gen_b_completeness_run",
+        "INavigation.lift",
+        "selfEdge_iff",
+        "entry_fixpoint"
+      ]
+    },
+    "lean_infinite_counterexample": {
+      "status": "pass",
+      "theorems_printed": [
+        "b_moves_unbounded",
+        "gen_b_moves_unbounded"
+      ]
+    },
+    "haskell_typecheck": {
+      "status": "unsupported",
+      "reason": "The artifact names GHC 9.12.1, the host has 9.10.3, and the harness needs dune."
+    },
+    "haskell_checkers": {
+      "status": "unsupported",
+      "reason": "The artifact harness needs dune, which is absent."
+    },
+    "run_checks": {
+      "status": "not-run",
+      "reason": "The script builds the OCaml compiler first and needs dune."
+    }
+  },
+  "claims": [
+    "The authors report 19 datatype models and 81 generated families.",
+    "The authors report 201 generated-Haskell trace or value comparisons on nine families.",
+    "The authors report prefetching and timing results.",
+    "The authors state families, container lowering, infinite-input bounds, and the printed-Haskell link remain unmechanised."
+  ],
+  "limitations": [
+    "The lab ran only the Lean 4.35 mechanisation target.",
+    "The lab did not run the OCaml compiler, Haskell typecheck, or artifact checkers.",
+    "The authors' timing and prefetching claims are not acceptance gates."
+  ]
+}

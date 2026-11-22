@@ -493,12 +493,12 @@ This record tracks [#270](https://github.com/brittonr/compiler-lab/issues/270).
 ### Artifacts awaiting tools
 
 The following issues keep their pins in the issue text.
-The lab has not run their arms because the named tool or release is absent.
+The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 
 | Issue | Artifact | Gate |
 | --- | --- | --- |
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | No public release observed |
-| [#268](https://github.com/brittonr/compiler-lab/issues/268) | Kamot one-sort proofs | No pinned Lean toolchain |
+| [#268](https://github.com/brittonr/compiler-lab/issues/268) | Kamot one-sort proofs | Lean 4.35 pass. Haskell toolchain gate. |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | No Solar or Coq toolchain |
 | [#265](https://github.com/brittonr/compiler-lab/issues/265) | `rustc_codegen_jvm` | No JVM codegen toolchain |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria toolchain |
@@ -509,6 +509,19 @@ These gates stay separate from the record of completed runs.
 A later tool install does not turn a no-run entry into a result.
 The issue text keeps the exact pins, contracts, and acceptance criteria.
 The default lanes stay unchanged.
+
+### Kamot artifact replay
+
+The [Zenodo v1 record](https://doi.org/10.5281/zenodo.24193629) and the [receipt](../validation/kamot/receipt.json) pin the artifact and the toolchains.
+The zip MD5 is `260182e4ca8d838ac19bc37691720476` and the SHA-256 is `ef025bfbc08f6ed6cd275c2b44e3432f8ecf50dab094280f8b4d3cad0de42d16`.
+The Lean 4.35 mechanisation built in 8.1 s with 25 jobs and no `sorry`.
+The standard axioms are `propext`, `Classical.choice`, and `Quot.sound`.
+The receipt names compiler-lab `cdd6b9c`.
+
+The Haskell suite is unsupported.
+The artifact names GHC 9.12.1, the host has 9.10.3, and `dune` is absent.
+The authors' timing, prefetching, and unmechanised limits stay their claims.
+This record tracks [#268](https://github.com/brittonr/compiler-lab/issues/268).
 
 ## Unavailable model evaluations
 
