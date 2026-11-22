@@ -549,10 +549,10 @@ This record tracks [#257](https://github.com/brittonr/compiler-lab/issues/257).
 
 ### Rust atomics litmus observations
 
-The opt-in arm runs four Rust atomics fixtures with native rustc and Miri.
+The opt-in arm runs four Rust atomics fixtures.
 The fixtures are message passing, store buffering, load buffering, and a
 data-race control.
-Native runs 2000 trials per fixture.
+Stable rustc, nightly LLVM, and Cranelift run 2000 trials per fixture.
 Miri runs three seeds per fixture.
 Herd7 is a source build at 7.58+1, revision `1ae5954`.
 The build used OCaml 5.4.1, dune 3.21.1, and menhir 20260203.
@@ -562,22 +562,32 @@ It reads C11 transcriptions of the same patterns and the data-race control.
 The [receipt](../validation/litmus/receipt.json) records the tools, hashes,
 counts, seeds, commands, and error tails.
 
-| Fixture | Native outcomes | Miri seeds | Herd7 |
+| Fixture | Stable rustc | Nightly LLVM | Cranelift |
 | --- | --- | --- | --- |
-| Message passing | `42` x 2000 | `42` x 3 | `Never` |
-| Store buffering | `01` x 1613, `10` x 373, `00` x 14 | `00` x 3 | `Sometimes` |
-| Load buffering | `01` x 1590, `10` x 401, `00` x 9 | `01`, `00`, `00` | `Sometimes` |
-| Data-race control | completed x 2000 | failed x 3 | `Never`, `*undef*` |
+| Message passing | `42` x 2000 | `42` x 2000 | `42` x 2000 |
+| Store buffering | `01` x 1659, `10` x 322, `00` x 18, `11` x 1 | `01` x 1525, `10` x 466, `00` x 8, `11` x 1 | `01` x 1616, `10` x 366, `11` x 18 |
+| Load buffering | `01` x 1654, `10` x 335, `00` x 11 | `01` x 1566, `10` x 428, `00` x 6 | `01` x 1568, `10` x 375, `00` x 57 |
+| Data-race control | completed x 2000 | completed x 2000 | completed x 2000 |
 
+| Fixture | Miri seeds | Herd7 |
+| --- | --- | --- |
+| Message passing | `42` x 3 | `Never` |
+| Store buffering | `00` x 3 | `Sometimes` |
+| Load buffering | `01`, `00`, `00` | `Sometimes` |
+| Data-race control | failed x 3 | `Never`, `*undef*` |
+
+The store-buffering `11` outcome appeared in all three compiled arms.
+Herd7 admits the `11` outcome, so it is not an anomaly.
 Miri completed the three atomics fixtures without a data race.
 Miri rejected the data-race control on all three seeds.
 Herd7 reported the message-passing forbidden outcome as `Never`.
 It reported the store and load buffering outcomes as `Sometimes`.
 It flagged the data-race control as undefined.
 Herd7 checks a C11 transcription, not the compiled Rust atomics.
-GenMC and Cranelift remain absent.
+Cranelift is a codegen backend, not a model checker.
+GenMC remains absent.
 The lane is partial.
-The native counts are host samples, not a weak-memory proof.
+The compiled-arm counts are host samples, not a weak-memory proof.
 The default lanes stay unchanged.
 This record tracks [#263](https://github.com/brittonr/compiler-lab/issues/263).
 
@@ -600,7 +610,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | Upstream artifact unpublished; tiny reference model passes |
 | [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |
 | [#247](https://github.com/brittonr/compiler-lab/issues/247) | RTL reconstruction | No FPGA netlist or model |
-| [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri, native, and herd7; no GenMC or Cranelift |
+| [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri, herd7, rustc, and Cranelift; no GenMC |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | Clang BPF present; no bpftool, llvmbpf, ubpf, or AOT runner |
 

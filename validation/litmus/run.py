@@ -18,6 +18,8 @@ FIXTURES = ["message_passing", "store_buffering", "load_buffering", "data_race"]
 NATIVE_TRIALS = 2000
 MIRI_SEEDS = [0, 1, 2]
 MIRI_TOOLCHAIN = "nightly-2026-10-19"
+CRANELIFT_TOOLCHAIN = "nightly-2026-10-19"
+NIGHTLY_TOOLCHAIN = "nightly-2026-10-19"
 HERD7_TESTS = {
     "message_passing": "MP.litmus",
     "store_buffering": "SB.litmus",
@@ -173,6 +175,47 @@ def main():
                 "miri": miri,
             }
         )
+    cranelift_dir = out / "cranelift"
+    cranelift_dir.mkdir()
+    nightly_dir = out / "nightly"
+    nightly_dir.mkdir()
+    for record in records:
+        source = fixtures / f"{record['name']}.rs"
+        binary = cranelift_dir / record["name"]
+        build = run(
+            [
+                rustc,
+                f"+{CRANELIFT_TOOLCHAIN}",
+                "-Zcodegen-backend=cranelift",
+                "-O",
+                "--edition",
+                "2021",
+                str(source),
+                "-o",
+                str(binary),
+            ]
+        )
+        record["cranelift"] = {"build": build, "outcomes": None}
+        if build["exit_code"] == 0:
+            record["cranelift"]["outcomes"] = native_outcomes(binary, NATIVE_TRIALS)
+        nightly_binary = nightly_dir / record["name"]
+        nightly_build = run(
+            [
+                rustc,
+                f"+{NIGHTLY_TOOLCHAIN}",
+                "-O",
+                "--edition",
+                "2021",
+                str(source),
+                "-o",
+                str(nightly_binary),
+            ]
+        )
+        record["nightly_llvm"] = {"build": nightly_build, "outcomes": None}
+        if nightly_build["exit_code"] == 0:
+            record["nightly_llvm"]["outcomes"] = native_outcomes(
+                nightly_binary, NATIVE_TRIALS
+            )
     herd7_path = str(args.herd7) if args.herd7 else command("herd7")
     herd7_libdir = args.herd7_libdir
     if herd7_path and herd7_libdir is None:
@@ -190,12 +233,24 @@ def main():
                 Path(__file__).resolve().parent / "herd7",
             )
     genmc = command("genmc")
-    cranelift = command("rustc-codegen-cranelift")
+    cranelift_version = run([rustc, f"+{CRANELIFT_TOOLCHAIN}", "--version"])["stdout"].strip()
+    nightly_version = run([rustc, f"+{NIGHTLY_TOOLCHAIN}", "--version"])["stdout"].strip()
     race = next(record for record in records if record["name"] == "data_race")
+    store_buffering = next(record for record in records if record["name"] == "store_buffering")
     race_miri_failed = all(run["exit_code"] not in (0, None) for run in race["miri"])
     race_native_ok = (
         race["native"]["outcomes"] is not None and race["native"]["outcomes"]["failures"] == 0
     )
+    race_cranelift_ok = (
+        race["cranelift"]["outcomes"] is not None
+        and race["cranelift"]["outcomes"]["failures"] == 0
+    )
+    race_nightly_ok = (
+        race["nightly_llvm"]["outcomes"] is not None
+        and race["nightly_llvm"]["outcomes"]["failures"] == 0
+    )
+    cranelift_11 = (store_buffering["cranelift"]["outcomes"] or {}).get("outcomes", {}).get("11", 0)
+    nightly_11 = (store_buffering["nightly_llvm"]["outcomes"] or {}).get("outcomes", {}).get("11", 0)
     race_herd7_flagged = herd7_records.get("data_race", {}).get("flag_undef", False)
     receipt = {
         "schema": 1,
@@ -211,15 +266,26 @@ def main():
             "herd7_version": herd7_version,
             "herd7_libdir": str(herd7_libdir) if herd7_libdir else None,
             "genmc": genmc,
-            "cranelift": cranelift,
+            "cranelift": f"rustc +{CRANELIFT_TOOLCHAIN} -Zcodegen-backend=cranelift",
+            "cranelift_version": cranelift_version,
+            "nightly_llvm_version": nightly_version,
         },
         "fixtures": records,
+        "anomalies": {
+            "store_buffering_11": {
+                "cranelift": cranelift_11,
+                "nightly_llvm": nightly_11,
+                "reported": cranelift_11 > 0 and nightly_11 == 0,
+            }
+        },
         "herd7": {
             "fixtures": herd7_records,
             "data_race_flagged": race_herd7_flagged,
         },
         "controls": {
             "data_race_native_completed": race_native_ok,
+            "data_race_cranelift_completed": race_cranelift_ok,
+            "data_race_nightly_llvm_completed": race_nightly_ok,
             "data_race_miri_failed": race_miri_failed,
             "data_race_herd7_flagged": race_herd7_flagged,
         },
@@ -227,9 +293,9 @@ def main():
         "limitations": [
             "Miri interprets MIR and does not execute compiled atomics.",
             "Herd7 checks a C11 transcription, not the compiled Rust atomics.",
-            "Native runs sample one host and one rustc release.",
+            "Native, Cranelift, and nightly LLVM runs sample one host.",
             "GenMC is absent, so the model-checker comparison is incomplete.",
-            "Cranelift is absent, so the second codegen arm did not run.",
+            "The store-buffering 11 outcome is a finding for review, not a confirmed compiler bug.",
             "The litmus outcomes are observations, not a weak-memory proof.",
             "The default lanes stay unchanged.",
         ],
@@ -237,11 +303,17 @@ def main():
     (out / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
     for record in records:
         native = record["native"]["outcomes"]
-        print(f"{record['name']}: native={native} miri={[r['exit_code'] for r in record['miri']]}")
+        cranelift = record["cranelift"]["outcomes"]
+        nightly = record["nightly_llvm"]["outcomes"]
+        print(
+            f"{record['name']}: native={native} cranelift={cranelift} "
+            f"nightly={nightly} miri={[r['exit_code'] for r in record['miri']]}"
+        )
     print(f"herd7: {[(name, record['verdict']) for name, record in herd7_records.items()]}")
+    print(f"anomalies: {receipt['anomalies']}")
     print(f"controls: {receipt['controls']}")
     print(f"outcome: {receipt['outcome']}")
-    return 0 if race_miri_failed and (not herd7_records or race_herd7_flagged) else 1
+    return 0 if race_miri_failed and race_cranelift_ok and (not herd7_records or race_herd7_flagged) else 1
 
 
 if __name__ == "__main__":
