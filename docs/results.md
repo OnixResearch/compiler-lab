@@ -547,6 +547,32 @@ The [receipt](../validation/decompcert/receipt.json) records the missing pins
 and checks.
 This record tracks [#257](https://github.com/brittonr/compiler-lab/issues/257).
 
+### Rust atomics litmus observations
+
+The opt-in arm runs four Rust atomics fixtures with native rustc and Miri.
+The fixtures are message passing, store buffering, load buffering, and a
+data-race control.
+Native runs 2000 trials per fixture.
+Miri runs three seeds per fixture.
+Message passing returned 42 for every native trial and Miri seed.
+The [receipt](../validation/litmus/receipt.json) records the tools, hashes,
+counts, seeds, and error tails.
+
+| Fixture | Native outcomes | Miri seeds |
+| --- | --- | --- |
+| Message passing | `42` x 2000 | `42` x 3 |
+| Store buffering | `01` x 1639, `10` x 349, `00` x 12 | `00` x 3 |
+| Load buffering | `01` x 1601, `10` x 385, `00` x 14 | `01`, `00`, `00` |
+| Data-race control | completed x 2000 | failed x 3 |
+
+Miri completed the three atomics fixtures without a data race.
+Miri rejected the data-race control on all three seeds.
+Herd7, GenMC, and Cranelift are absent.
+No model-checker verdict exists.
+The native counts are host samples, not a weak-memory proof.
+The default lanes stay unchanged.
+This record tracks [#263](https://github.com/brittonr/compiler-lab/issues/263).
+
 ### Artifacts awaiting tools
 
 The following issues keep their pins in the issue text.
@@ -566,7 +592,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | Upstream artifact unpublished; tiny reference model passes |
 | [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |
 | [#247](https://github.com/brittonr/compiler-lab/issues/247) | RTL reconstruction | No FPGA netlist or model |
-| [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri present; no herd7 or GenMC |
+| [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri and native observations; no herd7, GenMC, or Cranelift |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | Clang BPF present; no bpftool, llvmbpf, ubpf, or AOT runner |
 

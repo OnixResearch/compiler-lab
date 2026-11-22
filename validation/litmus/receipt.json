@@ -1,0 +1,255 @@
+{
+  "schema": 1,
+  "issue": 263,
+  "host": {
+    "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+    "machine": "arm64"
+  },
+  "tools": {
+    "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+    "cargo": "cargo 1.99.0 (5f94df478 2026-08-27)",
+    "miri": "miri 0.1.0 (b6eeb93c99 2026-10-18)",
+    "miri_toolchain": "nightly-2026-10-19",
+    "miri_sysroot": "/Users/brittonr/git/compiler-lab/.tools/miri-sysroot",
+    "herd7": null,
+    "genmc": null,
+    "cranelift": null
+  },
+  "fixtures": [
+    {
+      "name": "message_passing",
+      "source": "message_passing.rs",
+      "source_sha256": "b17fe1c7baa6ab47e08e48c389e2c03bac6f7d18934ca38b48579bec4dd97321",
+      "native": {
+        "build": {
+          "command": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc -O --edition 2021 /Users/brittonr/git/compiler-lab/validation/litmus/fixtures/message_passing.rs -o /Users/brittonr/git/compiler-lab/runs/litmus-2/native/message_passing",
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "elapsed_ms": 425.263
+        },
+        "outcomes": {
+          "trials": 2000,
+          "outcomes": {
+            "42": 2000
+          },
+          "failures": 0
+        }
+      },
+      "miri": [
+        {
+          "seed": 0,
+          "exit_code": 0,
+          "stdout": "42",
+          "stderr_tail": [
+            "Compiling litmus_message_passing v0.1.0 (/Users/brittonr/git/compiler-lab/runs/litmus-2/miri/message_passing)",
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.38s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_message_passing`"
+          ],
+          "elapsed_ms": 1086.243
+        },
+        {
+          "seed": 1,
+          "exit_code": 0,
+          "stdout": "42",
+          "stderr_tail": [
+            "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.26s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_message_passing`"
+          ],
+          "elapsed_ms": 679.228
+        },
+        {
+          "seed": 2,
+          "exit_code": 0,
+          "stdout": "42",
+          "stderr_tail": [
+            "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.53s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_message_passing`"
+          ],
+          "elapsed_ms": 1111.221
+        }
+      ]
+    },
+    {
+      "name": "store_buffering",
+      "source": "store_buffering.rs",
+      "source_sha256": "1377a3824b4157ab716baaad0a62c2184335d4388bd9ec0d08da1820bb346dd1",
+      "native": {
+        "build": {
+          "command": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc -O --edition 2021 /Users/brittonr/git/compiler-lab/validation/litmus/fixtures/store_buffering.rs -o /Users/brittonr/git/compiler-lab/runs/litmus-2/native/store_buffering",
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "elapsed_ms": 477.382
+        },
+        "outcomes": {
+          "trials": 2000,
+          "outcomes": {
+            "01": 1639,
+            "10": 349,
+            "00": 12
+          },
+          "failures": 0
+        }
+      },
+      "miri": [
+        {
+          "seed": 0,
+          "exit_code": 0,
+          "stdout": "00",
+          "stderr_tail": [
+            "Compiling litmus_store_buffering v0.1.0 (/Users/brittonr/git/compiler-lab/runs/litmus-2/miri/store_buffering)",
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.38s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_store_buffering`"
+          ],
+          "elapsed_ms": 815.176
+        },
+        {
+          "seed": 1,
+          "exit_code": 0,
+          "stdout": "00",
+          "stderr_tail": [
+            "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.28s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_store_buffering`"
+          ],
+          "elapsed_ms": 716.204
+        },
+        {
+          "seed": 2,
+          "exit_code": 0,
+          "stdout": "00",
+          "stderr_tail": [
+            "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.33s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_store_buffering`"
+          ],
+          "elapsed_ms": 840.928
+        }
+      ]
+    },
+    {
+      "name": "load_buffering",
+      "source": "load_buffering.rs",
+      "source_sha256": "ccb76362099f3f23f78816ff4ca25e5f8b8df23c49d31506d11ac49707d2c097",
+      "native": {
+        "build": {
+          "command": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc -O --edition 2021 /Users/brittonr/git/compiler-lab/validation/litmus/fixtures/load_buffering.rs -o /Users/brittonr/git/compiler-lab/runs/litmus-2/native/load_buffering",
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "elapsed_ms": 238.614
+        },
+        "outcomes": {
+          "trials": 2000,
+          "outcomes": {
+            "10": 385,
+            "01": 1601,
+            "00": 14
+          },
+          "failures": 0
+        }
+      },
+      "miri": [
+        {
+          "seed": 0,
+          "exit_code": 0,
+          "stdout": "01",
+          "stderr_tail": [
+            "Compiling litmus_load_buffering v0.1.0 (/Users/brittonr/git/compiler-lab/runs/litmus-2/miri/load_buffering)",
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.34s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_load_buffering`"
+          ],
+          "elapsed_ms": 751.047
+        },
+        {
+          "seed": 1,
+          "exit_code": 0,
+          "stdout": "00",
+          "stderr_tail": [
+            "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.27s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_load_buffering`"
+          ],
+          "elapsed_ms": 692.73
+        },
+        {
+          "seed": 2,
+          "exit_code": 0,
+          "stdout": "00",
+          "stderr_tail": [
+            "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.26s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_load_buffering`"
+          ],
+          "elapsed_ms": 682.122
+        }
+      ]
+    },
+    {
+      "name": "data_race",
+      "source": "data_race.rs",
+      "source_sha256": "f1167c55f647c8aefee24cd2f94d98c138a651ee2a2159ddbfd278c1291f20e0",
+      "native": {
+        "build": {
+          "command": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc -O --edition 2021 /Users/brittonr/git/compiler-lab/validation/litmus/fixtures/data_race.rs -o /Users/brittonr/git/compiler-lab/runs/litmus-2/native/data_race",
+          "exit_code": 0,
+          "stdout": "",
+          "stderr": "",
+          "elapsed_ms": 202.241
+        },
+        "outcomes": {
+          "trials": 2000,
+          "outcomes": {
+            "data-race-control": 2000
+          },
+          "failures": 0
+        }
+      },
+      "miri": [
+        {
+          "seed": 0,
+          "exit_code": 1,
+          "stdout": "",
+          "stderr_tail": [
+            "note: some details are omitted, run with `MIRIFLAGS=-Zmiri-backtrace=full` for a verbose backtrace",
+            "",
+            "error: aborting due to 1 previous error"
+          ],
+          "elapsed_ms": 731.996
+        },
+        {
+          "seed": 1,
+          "exit_code": 1,
+          "stdout": "",
+          "stderr_tail": [
+            "note: some details are omitted, run with `MIRIFLAGS=-Zmiri-backtrace=full` for a verbose backtrace",
+            "",
+            "error: aborting due to 1 previous error"
+          ],
+          "elapsed_ms": 646.134
+        },
+        {
+          "seed": 2,
+          "exit_code": 1,
+          "stdout": "",
+          "stderr_tail": [
+            "note: some details are omitted, run with `MIRIFLAGS=-Zmiri-backtrace=full` for a verbose backtrace",
+            "",
+            "error: aborting due to 1 previous error"
+          ],
+          "elapsed_ms": 652.526
+        }
+      ]
+    }
+  ],
+  "controls": {
+    "data_race_native_completed": true,
+    "data_race_miri_failed": true
+  },
+  "outcome": "partial",
+  "limitations": [
+    "Miri interprets MIR and does not execute compiled atomics.",
+    "Native runs sample one host and one rustc release.",
+    "Herd7 and GenMC are absent, so no model-checker verdict exists.",
+    "Cranelift is absent, so the second codegen arm did not run.",
+    "The litmus outcomes are observations, not a weak-memory proof.",
+    "The default lanes stay unchanged."
+  ]
+}
