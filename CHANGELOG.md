@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add `--replay` for retained debugger bundles without a debugger process.
+- Revalidate debugger source, executable, driver, commands, and decoded records.
 - Add a guided `--policy` choice with round-robin and novelty-per-cost modes.
 - Retain the eligible set, action, parent, reason, and observation digest per trial.
 - Record phase timing, queue high-water, search counts, and a continuation decision.

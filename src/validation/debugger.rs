@@ -57,9 +57,12 @@ pub struct Options {
     /// Select the executable target. The default is the compiler host.
     #[arg(long)]
     pub target: Option<String>,
+    /// Replay retained debugger evidence without a debugger process.
+    #[arg(long, conflicts_with_all = ["debugger", "target"])]
+    pub replay: Option<PathBuf>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct Identity {
     executable: PathBuf,
     blake3: String,
@@ -135,7 +138,7 @@ struct DecodedResult {
     inferior_stderr: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Check {
     name: String,
     passed: bool,
@@ -143,7 +146,7 @@ struct Check {
     observed: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct Fixture {
     source: PathBuf,
     source_blake3: String,
@@ -152,13 +155,21 @@ struct Fixture {
     breakpoint_lines: [u32; 2],
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct FileIdentity {
     path: PathBuf,
     blake3: String,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Replay {
+    source: String,
+    identities_match: bool,
+    checks_match: bool,
+    original_outcome: Outcome,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
 struct Report {
     schema: u32,
     request: serde_json::Value,
@@ -172,10 +183,16 @@ struct Report {
     decoded: Option<DecodedResult>,
     checks: Vec<Check>,
     detail: Option<String>,
+    #[serde(default)]
+    replay: Option<Replay>,
 }
 
 pub fn run(options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
+    if let Some(source) = &options.replay {
+        let report = replay(&mut session, source)?;
+        return session.finish(&report, report.passed);
+    }
     let root = session
         .root
         .canonicalize()
@@ -216,6 +233,7 @@ pub fn run(options: Options) -> Result<bool> {
         decoded: None,
         checks: Vec::new(),
         detail: None,
+        replay: None,
     };
     match execute(&options, &mut session, &mut report) {
         Ok(outcome) => report.outcome = outcome,
@@ -226,6 +244,100 @@ pub fn run(options: Options) -> Result<bool> {
     }
     report.passed = report.outcome == Outcome::Pass;
     session.finish(&report, report.passed)
+}
+
+/// Revalidate a retained debugger bundle without a debugger process.
+fn replay(_session: &mut Session, source: &Path) -> Result<Report> {
+    let retained: Report = serde_json::from_slice(
+        &fs::read(source.join("report.json"))
+            .with_context(|| format!("Read the retained report at {}", source.display()))?,
+    )
+    .context("The retained debugger report does not decode")?;
+    ensure!(
+        retained.schema == SCHEMA,
+        "The retained report schema is not {SCHEMA}"
+    );
+    let fixture = &retained.fixture;
+    let mut identities_match = fs::read(&fixture.source)
+        .ok()
+        .is_some_and(|bytes| blake3::hash(&bytes).to_hex().to_string() == fixture.source_blake3);
+    identities_match &= fixture.executable_sha256.as_ref().is_some_and(|expected| {
+        file_digest(&fixture.executable).ok().as_deref() == Some(expected.as_str())
+    });
+    if let Some(debugger) = &retained.debugger {
+        identities_match &= hash_file(&debugger.executable).ok().as_deref()
+            == Some(debugger.blake3.as_str());
+    } else {
+        identities_match = false;
+    }
+    for identity in [retained.driver.as_ref(), retained.commands.as_ref()]
+        .into_iter()
+        .flatten()
+    {
+        identities_match &=
+            hash_file(&identity.path).ok().as_deref() == Some(identity.blake3.as_str());
+    }
+    let result_path = fixture
+        .source
+        .parent()
+        .context("The retained fixture has no parent")?
+        .join("lldb_result.json");
+    let raw_decoded: Option<DecodedResult> = fs::read(&result_path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok());
+    identities_match &= serde_json::to_value(&raw_decoded).ok()
+        == serde_json::to_value(&retained.decoded).ok();
+    let checks = if retained.checks.is_empty() {
+        Vec::new()
+    } else {
+        let decoded = retained
+            .decoded
+            .as_ref()
+            .context("The retained report has checks without a decoded record")?;
+        validate(
+            decoded,
+            &fixture.source,
+            &fixture.breakpoint_lines,
+            retained.target.as_deref().unwrap_or(""),
+            &fixture.executable,
+            fixture.executable_sha256.as_deref().unwrap_or(""),
+        )
+    };
+    let checks_match = retained.checks.is_empty() || checks == retained.checks;
+    let outcome = if identities_match && checks_match {
+        retained.outcome
+    } else {
+        Outcome::HarnessError
+    };
+    let passed = retained.passed && identities_match && checks_match;
+    Ok(Report {
+        schema: SCHEMA,
+        request: retained.request.clone(),
+        outcome,
+        passed,
+        debugger: retained.debugger.clone(),
+        driver: retained.driver.clone(),
+        commands: retained.commands.clone(),
+        target: retained.target.clone(),
+        fixture: retained.fixture.clone(),
+        decoded: retained.decoded.clone(),
+        checks,
+        detail: Some(if passed {
+            "The retained debugger bundle matches its recorded identities and checks.".to_owned()
+        } else if !identities_match {
+            "The retained debugger bundle does not match its recorded identities.".to_owned()
+        } else if !checks_match {
+            "The retained debugger bundle does not match its recorded checks.".to_owned()
+        } else {
+            "The retained debugger result was not a pass.".to_owned()
+        }),
+        replay: Some(Replay {
+            source: source.display().to_string(),
+            identities_match,
+            checks_match,
+            original_outcome: retained.outcome,
+        }),
+    })
 }
 
 /// Name a failed command, its status, exit state, and first stderr line.

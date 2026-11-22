@@ -433,6 +433,13 @@ A Rust `darwin` target without a version accepts LLDB `darwin` or `macosx` versi
 For Linux only, `pc` and `unknown` vendor spellings are equivalent.
 Malformed triples, unknown architectures or operating systems, and target mismatches cannot pass.
 
+`--replay <dir>` revalidates a retained debugger bundle without a debugger process.
+It reads the retained report, fixture source, executable, driver, commands, and decoded record.
+It checks their recorded digests and re-runs the normalized checks.
+A changed source, executable, tool, driver, command file, or decoded record reports `harness_error`.
+The replay keeps the original outcome, so an unavailable inspection stays `unavailable`.
+This replay does not supply live debugger, GDB, rr, or isolation qualification.
+
 ### Source mutations
 
 ```sh
