@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "88a609f0109dc26c9780884104b64102df9efaa6",
+  "host": {
+    "os": "Darwin",
+    "arch": "arm64",
+    "sqlite3": "3.51.2",
+    "rust": "1.99.0"
+  },
+  "generator": {
+    "name": "lab SQL-to-Rust analogue",
+    "present": false
+  },
+  "outcomes": {
+    "lane": {
+      "status": "unsupported",
+      "reason": "The host has sqlite3 3.51.2, but no SQL-to-Rust generator. The lane did not start."
+    },
+    "sql_subset": "not-run",
+    "sqlite_oracle": "not-run",
+    "generated_rust": "not-run"
+  },
+  "claims": [
+    "The proposed lab analogue generates Rust from a small SQL subset.",
+    "SQLite is the independent execution oracle.",
+    "No Nitro access is assumed."
+  ],
+  "limitations": [
+    "The lab did not parse a SQL query or generate Rust.",
+    "The lab did not run the SQLite oracle or compare results.",
+    "The default lanes stay unchanged."
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "88a609f0109dc26c9780884104b64102df9efaa6",
+  "host": {
+    "os": "Darwin",
+    "arch": "arm64",
+    "clang": "21.1.8"
+  },
+  "tools": {
+    "llvm_link": false,
+    "opt": false,
+    "llc": false,
+    "llvm_config": false
+  },
+  "outcomes": {
+    "lane": {
+      "status": "unsupported",
+      "reason": "The host has Clang 21.1.8, but no llvm-link, opt, llc, or llvm-config. The lane did not start."
+    },
+    "hermetic_build": "not-run",
+    "artifact_reproduction": "not-run"
+  },
+  "claims": [
+    "The proposed lane reproduces one LLVM toolchain build and compares retained artifacts.",
+    "Clang alone does not supply the linked LLVM tools."
+  ],
+  "limitations": [
+    "The lab did not build an LLVM toolchain.",
+    "The lab did not compare two hermetic builds.",
+    "The default lanes stay unchanged."
+  ]
+}
