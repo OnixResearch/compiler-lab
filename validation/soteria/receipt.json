@@ -1,42 +1,29 @@
 {
   "schema": 1,
-  "compiler_lab_revision": "6a76e07832ed8030bea152c25a15ea99d682006b",
+  "issue": 252,
+  "tool": {
+    "name": "cargo-soteria",
+    "version": "0.2.1",
+    "source": "https://github.com/sunshowers/cargo-soteria",
+    "revision": "ccc525591ab91af9fee8728db9074903ae0a6e20"
+  },
   "iddqd": {
-    "url": "https://github.com/oxidecomputer/iddqd",
-    "commit": "a794b0a57d18ca3ef5cc261cfbcb6b970301acb4",
-    "harness": "crates/iddqd/tests/soteria/id_ord_map.rs",
-    "sequence_depth": 3,
-    "tri_hash_map_depth": 2
+    "source": "https://github.com/oxidecomputer/iddqd",
+    "revision": "a794b0a57d18ca3ef5cc261cfbcb6b970301acb4",
+    "harness": "crates/iddqd/tests/soteria"
   },
-  "soteria": {
-    "installed": false,
-    "repository": null
+  "setup": {
+    "command": "cargo soteria setup",
+    "exit_code": 1,
+    "error": "GitHub API returned 404 Not Found for release 'nightly' on soteria-tools/soteria."
   },
-  "host": {
-    "ocaml": "5.4.1",
-    "rust": "1.99.0",
-    "opam": false,
-    "dune": "3.21.1 (nixpkgs#dune_3)"
-  },
-  "outcomes": {
-    "lane": {
-      "status": "unsupported",
-      "reason": "The host has no Soteria source or opam installation. The issue names no Soteria repository pin. Dune 3.21.1 and OCaml 5.4.1 are available."
-    },
-    "positive_case": "not-run",
-    "negative_controls": "not-run"
-  },
-  "claims": [
-    "The upstream article reports structural invariants and symbolic checks for iddqd.",
-    "The ordered-map harness keeps the real B-tree, comparator, lifetime extension, and index cells.",
-    "The harness skips Drop with mem::forget and relies on ignoring leaks.",
-    "The lawless hasher does not simulate panics.",
-    "The article's experience with other tools is not a lab result."
-  ],
+  "outcome": "blocked",
+  "analysis_ran": false,
   "limitations": [
-    "The lab did not run a Soteria command or build the verifier.",
-    "The lab did not produce a positive case, a negative control, a counterexample, or a bounded cost comparison.",
-    "The issue names no Soteria repository pin, so the lab did not choose one.",
-    "The single-leaf bound, lawful Hash arm, and omitted Drop coverage stay the upstream limits."
+    "The public cargo-soteria subcommand installs.",
+    "The prebuilt Soteria bundle release is absent.",
+    "No ordered-map obligation was evaluated.",
+    "The iddqd pin and harness stay out of the default path.",
+    "The default lanes stay unchanged."
   ]
 }

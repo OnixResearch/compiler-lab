@@ -627,6 +627,17 @@ A matching digest is not a proof of the trusted definitions.
 The default lanes stay unchanged.
 This record tracks [#259](https://github.com/brittonr/compiler-lab/issues/259).
 
+### Soteria bundle gate
+
+The public `cargo-soteria` 0.2.1 installs from `sunshowers/cargo-soteria`.
+The iddqd harness is pinned at `a794b0a`.
+`cargo soteria setup` requests the nightly release from `soteria-tools/soteria`.
+The GitHub API returns 404 for that release.
+No ordered-map obligation was evaluated.
+The [receipt](../validation/soteria/receipt.json) records the tool revision,
+the iddqd pin, and the setup error.
+This record tracks [#252](https://github.com/brittonr/compiler-lab/issues/252).
+
 ### Artifacts awaiting tools
 
 The following issues keep their pins in the issue text.
@@ -636,7 +647,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | --- | --- | --- |
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README and assets only at `3e83208`; no release or license |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Driver builds solar; its ELF check refuses the Mach-O host binary |
-| [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria pin or opam; iddqd and dune present |
+| [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | cargo-soteria installs; nightly bundle release returns 404 |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR and checkfree controls pass; decision INCONCLUSIVE |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | No TLA-Verus artifact; Dive checker runs; no Verus proof |
 | [#271](https://github.com/brittonr/compiler-lab/issues/271) | rules_rs adapter | Adapter added; manual build passes; fetch blocked by @llvm |
