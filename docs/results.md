@@ -671,6 +671,14 @@ No replay ran.
 The [receipt](../validation/tensorlean/receipt.json) records the gate.
 This record tracks [#269](https://github.com/brittonr/compiler-lab/issues/269).
 
+### K framework gate
+
+No K framework binary or package is available.
+No executable semantics or proof kit was pinned.
+No HumanEval-style task was attempted.
+The [receipt](../validation/kframework/receipt.json) records the gate.
+This record tracks [#260](https://github.com/brittonr/compiler-lab/issues/260).
+
 ### Artifacts awaiting tools
 
 The following issues keep their pins in the issue text.
@@ -684,7 +692,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR and checkfree controls pass; decision INCONCLUSIVE |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Mutex, repair, and cache projection liveness verify |
 | [#271](https://github.com/brittonr/compiler-lab/issues/271) | rules_rs adapter | Adapter added; manual build passes; fetch blocked by @llvm |
-| [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
+| [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework; gate recorded |
 | [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Stock and faster demo match; faster trusted base differs |
 | [#257](https://github.com/brittonr/compiler-lab/issues/257) | DeCompCert validator | Artifact anonymized; no public source or checker pin |
 | [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | Upstream artifact unpublished; tiny reference model passes |
