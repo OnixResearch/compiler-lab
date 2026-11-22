@@ -504,6 +504,12 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria, opam, or dune; iddqd pinned |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Go 1.26.4 and Rocq 9.1.1 present; Goose lane not added |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; no Verus or TLA+ checker |
+| [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
+| [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Coq 9.1.1 present; no CompCert or faster-compcert pin |
+| [#257](https://github.com/brittonr/compiler-lab/issues/257) | DeCompCert validator | Coq 9.1.1 present; no CompCert or DeCompCert pin |
+| [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | No buildlog tool |
+| [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |
+| [#247](https://github.com/brittonr/compiler-lab/issues/247) | RTL reconstruction | No FPGA netlist or model |
 | [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri present; no herd7 or GenMC |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | Clang BPF present; no bpftool, llvmbpf, ubpf, or AOT runner |
