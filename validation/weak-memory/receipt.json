@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "262d9fe59c842d542cb0a0456f6d1e4544cd141d",
+  "host": {
+    "os": "Darwin",
+    "arch": "arm64",
+    "ocaml": "5.4.1",
+    "clang": "21.1.8"
+  },
+  "tools": {
+    "miri": {
+      "present": true,
+      "toolchain": "nightly-2026-11-14",
+      "sysroot": ".tools/miri-sysroot"
+    },
+    "herd7": false,
+    "genmc": false,
+    "dune": false
+  },
+  "outcomes": {
+    "lane": {
+      "status": "unsupported",
+      "reason": "The host has Miri, but no herd7 or GenMC. The lane did not start."
+    },
+    "litmus_corpus": "not-run",
+    "cross_checker_comparison": "not-run"
+  },
+  "claims": [
+    "The proposed lane compares herd7, GenMC, and Miri on compiled atomics.",
+    "The host Miri seed matrix is a separate lane."
+  ],
+  "limitations": [
+    "The lab did not build herd7 or GenMC.",
+    "The lab did not compile or run a litmus test.",
+    "The default lanes stay unchanged."
+  ]
+}
