@@ -503,6 +503,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#265](https://github.com/brittonr/compiler-lab/issues/265) | `rustc_codegen_jvm` | JVM 21 present. Backend nightly lock. |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria toolchain |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | No Goose toolchain |
+| [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | No interpreter, llvmbpf, or AOT toolchain |
 
 These gates stay separate from the record of completed runs.
@@ -558,6 +559,18 @@ The replay did not start.
 The authors' 149-instance totals and timings stay their claims.
 The issue stays blocked on missing artifacts; #143, #217, and #230 stay unchanged.
 This record tracks [#269](https://github.com/brittonr/compiler-lab/issues/269).
+
+### Matrix spacing capability gate
+
+The [receipt](../validation/matrix-spacing/receipt.json) records the host and the absent backends.
+The host has an Apple M4 GPU and no TPU, CUDA device, or P150 worker.
+The experiment did not run.
+The receipt records the capability limit.
+
+The authors' 25.9% and 26.4% figures and the NEX model results stay their claims.
+The power-shaping reference does not verify the speedup.
+The issue stays blocked on a qualified backend; #89, #203, and #229 stay separate.
+This record tracks [#254](https://github.com/brittonr/compiler-lab/issues/254).
 
 ## Unavailable model evaluations
 

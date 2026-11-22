@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "634967bddb85f83097819f770297871f38a55606",
+  "host": {
+    "os": "Darwin",
+    "arch": "arm64",
+    "cpu": "Apple M4",
+    "gpu": "Apple M4, 10 cores",
+    "tpu": false,
+    "cuda": false,
+    "p150": false,
+    "nvidia_smi": null
+  },
+  "experiment": "matrix-kernel operation spacing",
+  "outcomes": {
+    "qualified_backend": {
+      "status": "unsupported",
+      "reason": "The host has an Apple M4 GPU and no TPU, CUDA device, or P150 worker. The issue excludes an unqualified local transfer."
+    },
+    "experiment": "not-run"
+  },
+  "claims": [
+    "The author reports a 25.9% speedup over a greedy issue-when-ready scheduler and 26.4% over vanilla Pallas.",
+    "The NEX Elbrus experiment measures a scheduling model without live-hardware validation.",
+    "The Google power-shaping reference supports investigating activity timing but does not verify the speedup."
+  ],
+  "limitations": [
+    "The lab did not run a kernel or a schedule sweep.",
+    "The lab did not measure isolated latency, sustained throughput, power, or throttling.",
+    "The authors' figures are not acceptance gates."
+  ]
+}

@@ -48,6 +48,7 @@
 - Record the Solar certified-translation receipt and its no-cache gate.
 - Record the JVM codegen backend receipt and its nightly lock.
 - Record the TensorLean release gate and its README-only pin.
+- Record the matrix spacing capability gate.
 - Add a Miri seed option to the memory detector.
 - Record one memory detector cell per Miri seed, and use seed 0 for native comparison.
 - Fail the default-off Veil lane when a verdict, control, or panic differs from its expectation.
