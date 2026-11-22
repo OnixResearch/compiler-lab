@@ -450,13 +450,16 @@ The vendored type work is pinned at `3db494d4039b5786e92167cc18368aa4ba36733f`.
 The online playground is not a lab dependency.
 The default lab has no Elixir lane.
 
-The host has no Elixir 1.20.4 compiler.
-The build did not start.
-The accepted and rejected example arms are unsupported.
-A no-run report is the complete first arm.
+The host built Elixir 1.20.4 from source with Erlang/OTP 28.
+The prototype test suite passes 239 tests and excludes one slow test.
+`examples/server_decorated.exs` is accepted.
+`examples/server_errors.exs` is rejected with errors on lines 55 through 58.
+The [receipt](../validation/elixir_process_types/receipt.json) records the pins,
+commands, outputs, and observed results.
 
-A future arm needs Elixir 1.20.4, the prototype at the pin, and the two frozen examples.
 The prototype and the vendored work stay out of the default path.
+The dependency fetch reports security advisories for the prototype dependencies.
+The arm checks types only and never runs the program.
 This record tracks [#272](https://github.com/brittonr/compiler-lab/issues/272).
 
 ### Physlib and CSLib Lean builds
@@ -501,7 +504,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | solc 0.8.33 vs pinned 0.8.35; no mathlib cache |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria pin or opam; iddqd and dune present |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR and checkfree controls pass; decision INCONCLUSIVE |
-| [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; no Verus or TLA+ checker |
+| [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; Dive checker runs; no Verus proof |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
 | [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Coq 9.1.1 present; no CompCert or faster-compcert pin |
 | [#257](https://github.com/brittonr/compiler-lab/issues/257) | DeCompCert validator | Coq 9.1.1 present; no CompCert or DeCompCert pin |
