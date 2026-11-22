@@ -222,7 +222,7 @@ impl Fixture {
             Self::NeverTypeFallback => "",
             Self::NeverTypeAnnotation => "annotation:ok\n",
             Self::AllocatorApi => {
-                "allocator:len=4:aligned=true:zero=true:mid_ok=true:grow_ok=true:refused=true\n\
+                "allocator:len=4:aligned=true:zero=true:mid_ok=true:grow_ok=true:shrink_ok=true:refused=true\n\
                  allocator:balanced=true:positive=true:live_zero=true:peak_positive=true\n"
             }
             Self::DropGuard => {

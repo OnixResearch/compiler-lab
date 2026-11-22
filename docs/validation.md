@@ -237,7 +237,7 @@ The compile-fail case expects `E0308`.
 The fallback case calls a trait method on a diverging inference variable.
 It expects `E0599`.
 The annotation case fixes the type to `()` and runs.
-The allocator fixture checks alignment, zero-sized allocation, a forced grow, content preservation, and balanced deallocation.
+The allocator fixture checks alignment, zero-sized allocation, a forced grow, a shrink, content preservation, and balanced deallocation.
 It uses a refusing allocator to check fallible allocation failure.
 It tracks live and peak bytes without an exact allocation count or capacity.
 The guard fixture checks normal cleanup, early return, dismissal, and panic unwinding.

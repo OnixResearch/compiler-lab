@@ -64,8 +64,18 @@ fn main() {
         let mid_ok = counter.live.get() > 0;
         values.push(4);
         let grow_ok = values.as_slice() == [1u64, 2, 3, 4];
+        let shrink = {
+            let mut shrunk = Vec::with_capacity_in(8, &counter);
+            shrunk.extend([10u64, 20, 30, 40]);
+            let before = counter.live.get();
+            shrunk.shrink_to_fit();
+            let after = counter.live.get();
+            shrunk.capacity() == shrunk.len()
+                && shrunk.as_slice() == [10u64, 20, 30, 40]
+                && after < before
+        };
         println!(
-            "allocator:len={}:aligned={aligned}:zero={zero}:mid_ok={mid_ok}:grow_ok={grow_ok}:refused={refused}",
+            "allocator:len={}:aligned={aligned}:zero={zero}:mid_ok={mid_ok}:grow_ok={grow_ok}:shrink_ok={shrink}:refused={refused}",
             values.len()
         );
     }
