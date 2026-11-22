@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "profile": "guard-memory-v1",
+  "line_size": 32,
+  "line_count": 4,
+  "initial": [null, null, null, null],
+  "sequence": [0, 1, 8, 9, 10, 11],
+  "variants": [
+    {
+      "name": "low",
+      "data": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "probe": [100, 101, 102, 103, 104, 105, 106, 107]
+    },
+    {
+      "name": "high",
+      "data": [0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 5, 5, 5, 5],
+      "probe": [200, 201, 202, 203, 204, 205, 206, 207]
+    }
+  ]
+}

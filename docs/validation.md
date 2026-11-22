@@ -22,6 +22,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `build-system` | Optional builders versus Cargo. See [build systems](build-systems.md). |
 | `debugger` | LLDB breakpoints, values, and frames |
 | `source-fuzz` | Compile-only source mutations |
+| [`guard-memory`](#guarded-memory-observations) | Guarded-load hoisting with a finite cache observer and replayable witness |
 | [`clif-checker`](#checked-native-clif-compilation) | Native allocation checks, spill/reload work, damaged-allocation controls, and retained replay |
 | [`elf-facts`](#bounded-elf-facts) | Retained ELF parsing, reviewed queries, independent header checks, and replay without loader execution |
 | `memory` | Miri or AddressSanitizer before native comparison |
@@ -2167,6 +2168,47 @@ Region coverage and semantic coverage stay separately labelled in `guided.json`.
 A pass is a witness and coverage claim with an explicit trust boundary.
 It is not an unreachability proof.
 It is not a Lean or HOL kernel proof.
+
+### Guarded memory observations
+
+```sh
+./target/debug/compiler-lab validate guard-memory --out runs/validation-guard-memory
+```
+
+The profile is `guard-memory-v1`.
+It interprets three retained artifacts over a declared finite domain.
+The artifacts are a guarded source, a hoisted faulty candidate, and a repaired candidate.
+The command writes the model and each artifact into `artifacts` before it decodes them.
+Thus the interpreter consumes retained bytes, not an in-memory construction.
+The replay command reads the retained identity and artifacts, and it checks every digest first.
+
+The model has four cache lines, a 32-byte line, and no initial tag.
+The public probe sequence is 0, 1, and 8 through 11.
+The guard accepts an index below 8.
+The two secret variants place the data words at probe index 0 and probe index 5.
+Those offsets map to cache lines 0 and 1.
+
+The finite interpreter keeps final values and cache events separate.
+The leak domain is the guard-false part of the sequence.
+The source and repaired artifacts must keep the same event sequence across secret variants there.
+The faulty artifact must expose a different event sequence, and the report retains the first witness.
+The witness names the public index, both variants, and both events.
+
+The transformation checker binds each source load to a candidate load with the same array, index register, and guard.
+It rejects a dropped guard, a changed guard policy, and a guarded load before its requirement.
+A pure arithmetic hoist is a positive control.
+
+The command also runs negative controls.
+They cover wrong guard polarity, a dropped dependency, and an omitted probe load.
+They also cover a public data array, a changed initial cache, a changed line mapping, and a stale digest.
+A changed model or artifact digest is incomparable or a harness error.
+An oversized domain is `unsupported`.
+A deadline stop is `timeout`.
+
+The report binds the artifacts, the transformation, the model, the observer, the checker, the bounds, the domain, the property checks, and the witness.
+
+A pass is a finite regression result.
+It is not a compiler defect, a CPU cache observation, a speculation model, or a proof about untested inputs.
 
 ### Checked process traces
 

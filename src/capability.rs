@@ -960,6 +960,24 @@ const PROFILES: &[ProfileFact] = &[
         restrictions: &["The campaign compiles only. Programs do not execute."],
     },
     ProfileFact {
+        id: "guard-memory",
+        purpose: "Check guarded-load hoisting against a frozen finite cache observer.",
+        tools: &[],
+        prerequisites: &[
+            "The embedded guard-memory-v1 artifacts or supplied artifacts.",
+            "A cache model with a guard-false probe sequence.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &[
+            "A public data or probe array",
+            "A domain above --max-states",
+        ],
+        restrictions: &[
+            "A pass is a finite regression result, not a compiler or hardware claim.",
+            "A changed model or artifact digest is incomparable.",
+        ],
+    },
+    ProfileFact {
         id: "matrix",
         purpose: "Run selected checks for several Rust backends.",
         tools: &["rustup"],

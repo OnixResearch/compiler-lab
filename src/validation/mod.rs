@@ -11,6 +11,7 @@ pub mod daemon;
 pub mod debugger;
 pub mod ecosystem;
 pub mod elf_facts;
+pub mod guard_memory;
 pub mod hardware;
 pub mod isolation;
 pub mod kani;
@@ -92,6 +93,8 @@ pub enum Checks {
     Debugger(debugger::Options),
     /// Export bounded ELF facts and fixed queries over explicit retained inputs.
     ElfFacts(elf_facts::Options),
+    /// Check guarded-load hoisting against a frozen cache observation model.
+    GuardMemory(guard_memory::Options),
     /// Compile mutations of an explicit Rust source corpus.
     SourceFuzz(source_fuzz::Options),
     /// Run selected checks for several Rust backends.
@@ -178,6 +181,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Debugger(options) => debugger::run(options),
         Checks::SourceFuzz(options) => source_fuzz::run(options),
         Checks::ElfFacts(options) => elf_facts::run(options),
+        Checks::GuardMemory(options) => guard_memory::run(options),
         Checks::Matrix(options) => matrix::run(options),
         Checks::Pipeline(options) => pipeline::run(options),
         Checks::Snapshots(options) => snapshots::run(options),

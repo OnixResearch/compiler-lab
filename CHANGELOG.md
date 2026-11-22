@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add the guarded-memory profile. It interprets guarded and hoisted artifacts over a finite cache model.
+- Add a replayable secret-dependent cache witness, transformation checks, and seven controls.
 - Add case schema 2. Its result folds the accumulator after every step into a checksum.
 - Re-pin the Veil lane to `578ec0b`, pin Lasso at `7451546`, and record every dependency revision.
 - Record the Veil re-pin temporal verdicts, the remaining ProofWidgets compile error, and the unchanged 55 trusted SMT goals.
