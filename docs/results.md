@@ -500,7 +500,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | No public release observed |
 | [#268](https://github.com/brittonr/compiler-lab/issues/268) | Kamot one-sort proofs | Lean 4.35 pass. Haskell toolchain gate. |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
-| [#265](https://github.com/brittonr/compiler-lab/issues/265) | `rustc_codegen_jvm` | No JVM codegen toolchain |
+| [#265](https://github.com/brittonr/compiler-lab/issues/265) | `rustc_codegen_jvm` | JVM 21 present. Backend nightly lock. |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria toolchain |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | No Goose toolchain |
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | No interpreter, llvmbpf, or AOT toolchain |
@@ -534,6 +534,18 @@ The receipt records unsupported for the kernel statuses and negative controls.
 
 The author's `CERTIFIED` labels, packed-encoding limits, lakefile limits, and timings are not gates.
 This record tracks [#267](https://github.com/brittonr/compiler-lab/issues/267).
+
+### JVM codegen backend receipt
+
+The [receipt](../validation/jvm/receipt.json) pins `rustc_codegen_jvm` at `67e89c1` under MIT.
+The backend pins `nightly-2026-10-23` and `rustc-dev`.
+The host has Java 21.0.11 and Rust 1.99.0.
+The backend nightly is not installed; the lab nightly is `nightly-2026-11-14`.
+The lane did not build, and no classfile comparison ran.
+The receipt records the version lock as the gate.
+
+The faster-compile claim stays the author's.
+This record tracks [#265](https://github.com/brittonr/compiler-lab/issues/265).
 
 ## Unavailable model evaluations
 

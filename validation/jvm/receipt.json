@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "9694b65492182ffcbd864128127926c4901731b7",
+  "backend": {
+    "url": "https://github.com/IntegralPilot/rustc_codegen_jvm",
+    "commit": "67e89c1b1e6ace5837da7d0a818ecde0c0660638",
+    "license": "MIT",
+    "toolchain": "nightly-2026-10-23",
+    "components": [
+      "rustc-dev",
+      "rust-src",
+      "llvm-tools-preview",
+      "rustfmt"
+    ],
+    "installed": false
+  },
+  "host": {
+    "java": "21.0.11",
+    "java_home": "/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11",
+    "javac": "/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11/bin/javac",
+    "rustc": "1.99.0",
+    "lab_nightly": "nightly-2026-11-14"
+  },
+  "outcomes": {
+    "lane": {
+      "status": "unsupported",
+      "reason": "The backend pins nightly-2026-10-23 with rustc-dev. The host has nightly-2026-11-14. The backend build and a same-toolchain native comparison stay unrun."
+    },
+    "classfile_comparison": "not-run"
+  },
+  "claims": [
+    "The repository compiles Rust to JVM bytecode.",
+    "The bookmark claims a faster-compile target.",
+    "The author's speed claim is unverified and is not a lab result."
+  ],
+  "limitations": [
+    "The lab did not install nightly-2026-10-23 or build the backend.",
+    "The lab did not produce JVM classfiles or compare them with the native Rust reference.",
+    "The existing Java lane and default lanes stay unchanged."
+  ]
+}
