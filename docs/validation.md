@@ -2813,7 +2813,9 @@ The lane compiles three fixed C cases with the host clang and the pinned clang.
 It uses the same C flags for both drivers.
 The flags fix the optimization level, the stack protector, and the frame-pointer policy.
 The lane writes normalized LLVM IR and an executable for each case.
-It compares the normalized IR bytes and the run output.
+It runs `opt -O2` and `llc -filetype=obj` on both IR files.
+It compares the normalized IR bytes, the object bytes, and the run output.
+A missing object keeps the case `unverified`.
 It records both clang versions and the `opt`, `llc`, and `llvm-link` identities.
 The executable digests stay in the report without an equality claim.
 A differing case stays `unverified` and keeps both artifacts.

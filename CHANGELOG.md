@@ -33,7 +33,8 @@
 - Add a host-versus-pinned LLVM IR reproducibility lane.
 - Record clang, opt, llc, and llvm-link identities.
 - Compare normalized IR and run output for three C cases.
-- Record the hermetic LLVM pass and the prior gate in the receipt.
+- Run `opt` and `llc` on both IR files and compare object bytes.
+- Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
 - Add a frozen-linear guided scorer with fixed weights.

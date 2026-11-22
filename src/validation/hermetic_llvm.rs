@@ -128,6 +128,9 @@ struct CaseReport {
     host_ir_blake3: Option<String>,
     hermetic_ir_blake3: Option<String>,
     ir_equal: bool,
+    host_object: Option<Artifact>,
+    hermetic_object: Option<Artifact>,
+    object_equal: bool,
     host_artifact: Option<Artifact>,
     hermetic_artifact: Option<Artifact>,
     host_execution: Option<ProcessOutput>,
@@ -252,6 +255,28 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
         let host_ir = read_ir(&host_ir_path, &session.root);
         let hermetic_ir = read_ir(&hermetic_ir_path, &session.root);
         let ir_equal = host_ir.is_some() && host_ir == hermetic_ir;
+        let host_object = if ir_equal {
+            optimize_and_assemble(session, name, "host", &opt, &llc, &host_ir_path, &directory)?
+        } else {
+            None
+        };
+        let hermetic_object = if ir_equal {
+            optimize_and_assemble(
+                session,
+                name,
+                "hermetic",
+                &opt,
+                &llc,
+                &hermetic_ir_path,
+                &directory,
+            )?
+        } else {
+            None
+        };
+        let object_equal = match (&host_object, &hermetic_object) {
+            (Some(host), Some(hermetic)) => host.blake3 == hermetic.blake3,
+            _ => false,
+        };
         let host_artifact = record_artifact(&host_binary).ok();
         let hermetic_artifact = record_artifact(&hermetic_binary).ok();
         let host_execution = host_artifact
@@ -276,7 +301,7 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
             && process_passed(&hermetic_compile)
             && process_passed(&host_build)
             && process_passed(&hermetic_build);
-        let outcome = if compiled && ir_equal && output_equal {
+        let outcome = if compiled && ir_equal && object_equal && output_equal {
             Outcome::Pass
         } else if !process_passed(&host_compile) {
             Outcome::from_process(&host_compile)
@@ -302,6 +327,9 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
                 .as_ref()
                 .map(|ir| blake3::hash(ir.as_bytes()).to_hex().to_string()),
             ir_equal,
+            host_object,
+            hermetic_object,
+            object_equal,
             host_artifact,
             hermetic_artifact,
             host_execution,
@@ -321,7 +349,7 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
     };
     let detail = if passed {
         Some(
-            "Both clang drivers produced identical normalized IR and run output for three C cases. This checks build reproducibility, not compiler correctness."
+            "Both clang drivers produced identical normalized IR, object bytes, and run output for three C cases. This checks build reproducibility, not compiler correctness."
                 .to_owned(),
         )
     } else if let Some(case) = cases.iter().find(|case| case.outcome != Outcome::Pass) {
@@ -390,6 +418,40 @@ fn compile(
     }
     command.arg("-o").arg(output).arg(source);
     session.run(label, &mut command)
+}
+
+fn optimize_and_assemble(
+    session: &mut Session,
+    case: &str,
+    label: &str,
+    opt: &Path,
+    llc: &Path,
+    input: &Path,
+    directory: &Path,
+) -> Result<Option<Artifact>> {
+    let optimized = directory.join(format!("{label}.opt.ll"));
+    let object = directory.join(format!("{label}.o"));
+    let mut command = Command::new(opt);
+    command
+        .args(["-O2", "-S"])
+        .arg(input)
+        .arg("-o")
+        .arg(&optimized);
+    let output = session.run(&format!("hermetic-llvm-{case}-{label}-opt"), &mut command)?;
+    if !process_passed(&output) {
+        return Ok(None);
+    }
+    let mut command = Command::new(llc);
+    command
+        .args(["-filetype=obj"])
+        .arg(&optimized)
+        .arg("-o")
+        .arg(&object);
+    let output = session.run(&format!("hermetic-llvm-{case}-{label}-llc"), &mut command)?;
+    if !process_passed(&output) {
+        return Ok(None);
+    }
+    record_artifact(&object).map(Some)
 }
 
 fn read_ir(path: &Path, root: &Path) -> Option<String> {

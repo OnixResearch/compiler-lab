@@ -1,6 +1,7 @@
 {
   "schema": 1,
-  "compiler_lab_revision": "ad6952387ebbddf381fe010b99a9cdbadb80f19b",
+  "compiler_lab_revision": "55acaebc86c762684870b981db93b04f5cce9daf",
+  "working_tree_change": "hermetic-llvm object pipeline",
   "lane": "hermetic-llvm",
   "host": {
     "os": "Darwin",
@@ -58,6 +59,14 @@
       "host_ir_blake3": "26862beacedf64d9d63c115a45a9276715b50189318b99acff3c882e0f00fb3e",
       "hermetic_ir_blake3": "26862beacedf64d9d63c115a45a9276715b50189318b99acff3c882e0f00fb3e",
       "ir_equal": true,
+      "host_object": {
+        "blake3": "f09642bdb157d47c3c0112078851ee036678f7a7f860296838296f5e072ac616",
+        "bytes": 752
+      },
+      "hermetic_object": {
+        "blake3": "f09642bdb157d47c3c0112078851ee036678f7a7f860296838296f5e072ac616",
+        "bytes": 752
+      },
       "host_executable": {
         "blake3": "330fdf863358db8b499dd224215d000e6ddb61eb43f702f9e202010e4c816e3a",
         "bytes": 33432
@@ -74,6 +83,14 @@
       "host_ir_blake3": "ed123b575603fe2f218f13366c2cc5e00e5990be64487faf00b4a56e52d737ae",
       "hermetic_ir_blake3": "ed123b575603fe2f218f13366c2cc5e00e5990be64487faf00b4a56e52d737ae",
       "ir_equal": true,
+      "host_object": {
+        "blake3": "33831cd096e74d57ac6b3748bce3762976d595f36c8e0889f687e17ff5f6bb74",
+        "bytes": 760
+      },
+      "hermetic_object": {
+        "blake3": "33831cd096e74d57ac6b3748bce3762976d595f36c8e0889f687e17ff5f6bb74",
+        "bytes": 760
+      },
       "host_executable": {
         "blake3": "09f997d443f52be564e2247fd1b964b61abac58d2847af56baf9e6667ddad732",
         "bytes": 33432
@@ -90,6 +107,14 @@
       "host_ir_blake3": "6c83c3643266646fc04e024f03e69828edc954981d13fc16c1fc0d529cc50854",
       "hermetic_ir_blake3": "6c83c3643266646fc04e024f03e69828edc954981d13fc16c1fc0d529cc50854",
       "ir_equal": true,
+      "host_object": {
+        "blake3": "0130dc482c1f9ab959277767a0cb9bccb8d60c4a9ae0cdfc61a21870c23e4a93",
+        "bytes": 760
+      },
+      "hermetic_object": {
+        "blake3": "0130dc482c1f9ab959277767a0cb9bccb8d60c4a9ae0cdfc61a21870c23e4a93",
+        "bytes": 760
+      },
       "host_executable": {
         "blake3": "ab4d984107d0d4e9c56d8d314cdbe5e65bceb09462f7309e4909c7aee38411e0",
         "bytes": 33432
@@ -104,9 +129,10 @@
   "outcomes": {
     "lane": {
       "status": "pass",
-      "reason": "Three C cases produced identical normalized IR and identical run output."
+      "reason": "Three C cases produced identical normalized IR, identical object bytes, and identical run output."
     },
-    "artifact_reproduction": "ir-identical-run-output-identical",
+    "artifact_reproduction": "ir-object-and-run-output-identical",
+    "object_bytes": "identical",
     "executable_bytes": "retained-different"
   },
   "prior_gate": {
@@ -120,15 +146,16 @@
   },
   "claims": [
     "The same three C sources produce identical normalized LLVM IR under the host clang and the pinned clang.",
+    "The pinned opt and llc produce identical object bytes from both IR files.",
     "Both executables produce the same stdout for every case.",
     "The two clang drivers name version 21.1.8.",
     "The pinned opt, llc, and llvm-link name version 21.1.8."
   ],
   "limitations": [
     "This run covers one macOS arm64 host.",
-    "The lane does not run opt, llc, or llvm-link. It records their identities.",
+    "The lane does not link the objects.",
     "The executable bytes differ and do not establish byte-for-byte reproducibility.",
     "The lane does not build Bazel or a Bazel hermetic toolchain.",
-    "Identical IR and output are build reproducibility evidence, not compiler correctness."
+    "Identical IR, objects, and output are build reproducibility evidence, not compiler correctness."
   ]
 }
