@@ -2703,6 +2703,7 @@ against TLC, and this lane does not check it.
 
 #### Issue 276 re-pin measurement
 
+The [receipt](../validation/veil/re-pin-276.json) records the pins, per-check results, gate, and the unsupported `#updr` outcome.
 The issue 52 lane used Veil `57447722e7f25f06c75cff8735d10d41697afc14`.
 Issue 276 reruns the same models at Veil
 `578ec0b77a0936cb502e15bdb468047211abd6b9` and Lasso
