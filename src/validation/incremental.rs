@@ -45,6 +45,13 @@ pub struct Options {
 }
 
 #[derive(Debug, Clone, Serialize)]
+struct UnitTiming {
+    name: String,
+    duration_ms: u64,
+    peak_memory_bytes: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
 struct BuildSample {
     label: String,
     elapsed_ms: u64,
@@ -54,6 +61,7 @@ struct BuildSample {
     output_match: bool,
     flag_observed: bool,
     source_blake3: String,
+    units: Option<Vec<UnitTiming>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -240,7 +248,12 @@ fn run_arm(
     runner.set_storage_budget(session.budget.clone());
     runner.set_frontend_jobs(Some(jobs));
     runner.set_incremental(true);
+    runner.set_timings(true);
     let source = project.join("src/main.rs");
+    let target = root
+        .join("rust-workspaces")
+        .join(format!("project-rustc-o{}", options.optimization))
+        .join("target");
     let cold = runner.run_project(
         &manifest,
         BINARY,
@@ -248,7 +261,7 @@ fn run_arm(
         options.optimization,
         &[],
     )?;
-    let cold_sample = sample("cold", &cold, &source, None, jobs)?;
+    let cold_sample = sample("cold", &cold, &source, None, jobs, &target)?;
     let expected = cold
         .execution
         .as_ref()
@@ -264,7 +277,14 @@ fn run_arm(
             options.optimization,
             &[],
         )?;
-        let mut sample = sample(&format!("edit-{edit}"), &run, &source, Some(&expected), jobs)?;
+        let mut sample = sample(
+            &format!("edit-{edit}"),
+            &run,
+            &source,
+            Some(&expected),
+            jobs,
+            &target,
+        )?;
         sample.source_blake3 = hash;
         edits.push(sample);
     }
@@ -275,14 +295,25 @@ fn run_arm(
         options.optimization,
         &[],
     )?;
-    let no_edit = sample("no-edit", &no_edit, &source, Some(&expected), jobs)?;
+    let no_edit = sample("no-edit", &no_edit, &source, Some(&expected), jobs, &target)?;
     let flag_observed = cold_sample.flag_observed
         || edits.iter().any(|sample| sample.flag_observed)
         || no_edit.flag_observed;
     let median_edit_ms = median(&edits.iter().map(|sample| sample.elapsed_ms).collect::<Vec<_>>());
-    let cold_ok = cold_sample.status == ProcessStatus::Success && cold_sample.recompiled;
+    let cold_ok = cold_sample.status == ProcessStatus::Success
+        && cold_sample.recompiled
+        && cold_sample
+            .units
+            .as_ref()
+            .is_some_and(|units| !units.is_empty());
     let edits_ok = edits.iter().all(|sample| {
-        sample.status == ProcessStatus::Success && sample.recompiled && sample.output_match
+        sample.status == ProcessStatus::Success
+            && sample.recompiled
+            && sample.output_match
+            && sample
+                .units
+                .as_ref()
+                .is_some_and(|units| !units.is_empty())
     });
     let no_edit_ok =
         no_edit.status == ProcessStatus::Success && !no_edit.recompiled && no_edit.output_match;
@@ -292,9 +323,9 @@ fn run_arm(
             && !no_edit.dependency_compiled);
     let passed = cold_ok && edits_ok && no_edit_ok && flag_observed && dependency_ok;
     let detail = if !cold_ok {
-        "The cold build did not recompile successfully.".to_owned()
+        "The cold build did not recompile with per-unit timings.".to_owned()
     } else if !edits_ok {
-        "An edit build failed, skipped the rebuild, or changed the output.".to_owned()
+        "An edit build failed, skipped the rebuild, or lost its per-unit timings.".to_owned()
     } else if !no_edit_ok {
         "The no-edit control changed the output or recompiled.".to_owned()
     } else if !dependency_ok {
@@ -331,6 +362,7 @@ fn sample(
     source: &Path,
     expected: Option<&str>,
     jobs: u32,
+    target: &Path,
 ) -> Result<BuildSample> {
     let recompiled = run.build.stderr.contains("Compiling incremental-case");
     let dependency_compiled = run.build.stderr.contains("Compiling helper");
@@ -356,7 +388,49 @@ fn sample(
         output_match,
         flag_observed,
         source_blake3: blake3::hash(&bytes).to_hex().to_string(),
+        units: unit_timings(target),
     })
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct UnitData {
+    name: String,
+    duration: f64,
+    #[serde(default)]
+    peak_memory: Option<u64>,
+}
+
+/// Read the newest Cargo timing HTML and its embedded unit array.
+fn unit_timings(target: &Path) -> Option<Vec<UnitTiming>> {
+    let directory = target.join("cargo-timings");
+    let mut files: Vec<PathBuf> = fs::read_dir(directory)
+        .ok()?
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| {
+                    name.starts_with("cargo-timing-") && name.ends_with(".html")
+                })
+        })
+        .collect();
+    files.sort();
+    let text = fs::read_to_string(files.last()?).ok()?;
+    let start = text.find("const UNIT_DATA = ")? + "const UNIT_DATA = ".len();
+    let rest = &text[start..];
+    let end = rest.find("\n];")?;
+    let units: Vec<UnitData> = serde_json::from_str(&rest[..end + 2]).ok()?;
+    Some(
+        units
+            .into_iter()
+            .map(|unit| UnitTiming {
+                name: unit.name,
+                duration_ms: (unit.duration * 1000.0).round() as u64,
+                peak_memory_bytes: unit.peak_memory,
+            })
+            .collect(),
+    )
 }
 
 fn median(values: &[u64]) -> u64 {
@@ -447,6 +521,29 @@ mod tests {
     fn a_prepared_source_calls_the_helper() {
         let source = prepared_source("fn main() {}");
         assert!(source.contains("helper::marker"));
+    }
+
+    #[test]
+    fn cargo_unit_data_decodes() {
+        let target = std::env::temp_dir().join(format!(
+            "incremental-timings-{}-{}",
+            std::process::id(),
+            "cargo_unit_data_decodes"
+        ));
+        let directory = target.join("cargo-timings");
+        let _ = fs::remove_dir_all(&target);
+        fs::create_dir_all(&directory).expect("The timing directory exists");
+        fs::write(
+            directory.join("cargo-timing-1.html"),
+            "<script>\nconst UNIT_DATA = [\n  {\"name\":\"helper\",\"duration\":0.17,\"peak_memory\":42}\n];\n</script>\n",
+        )
+        .expect("The timing report writes");
+        let units = unit_timings(&target).expect("The unit data decodes");
+        assert_eq!(units.len(), 1);
+        assert_eq!(units[0].name, "helper");
+        assert_eq!(units[0].duration_ms, 170);
+        assert_eq!(units[0].peak_memory_bytes, Some(42));
+        fs::remove_dir_all(&target).ok();
     }
 
     #[test]

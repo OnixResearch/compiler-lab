@@ -338,6 +338,13 @@ The cold build compiles the dependency and the case.
 The edit builds recompile the case and report the dependency as fresh.
 The arm fails if the dependency compiles again after an edit.
 
+The report records per-unit Cargo durations and peak memory.
+Cargo writes the data through `--timings` and `-Z mem-stats`.
+The cold prepared build lists the helper and case units.
+The edit builds list the case unit.
+The per-unit peak memory is rustc's reported peak for that unit.
+It is not a process-tree RSS measurement.
+
 ## CI and measurement limits
 
 The [benchmark workflow](../.github/workflows/benchmarks.yml) runs weekly and accepts manual requests.

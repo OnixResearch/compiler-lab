@@ -192,6 +192,7 @@ pub struct RustRunner {
     codegen: CodegenConfig,
     frontend_jobs: Option<u32>,
     incremental: bool,
+    timings: bool,
     clif_selection: Option<CodegenSelection>,
     gcc_selection: Option<CodegenSelection>,
 }
@@ -290,6 +291,7 @@ impl RustRunner {
             codegen: CodegenConfig::default(),
             frontend_jobs: None,
             incremental: false,
+            timings: false,
             clif_selection: None,
             gcc_selection: None,
         })
@@ -310,6 +312,10 @@ impl RustRunner {
 
     pub fn set_incremental(&mut self, incremental: bool) {
         self.incremental = incremental;
+    }
+
+    pub fn set_timings(&mut self, timings: bool) {
+        self.timings = timings;
     }
 
     pub fn cleanup_targets(&mut self) -> Result<Vec<PathBuf>> {
@@ -577,6 +583,9 @@ impl RustRunner {
         if self.frontend_jobs.is_some() || selection.is_some() {
             build_command.arg("-vv");
         }
+        if self.timings {
+            build_command.arg("--timings");
+        }
         if let Some(selection) = selection {
             selection.configure(&mut build_command, &codegen_flags);
             save_json(&archive.join("codegen-selection.json"), selection)?;
@@ -750,6 +759,9 @@ impl RustRunner {
         command
             .current_dir(workspace)
             .arg(format!("+{}", self.toolchain));
+        if self.timings {
+            command.args(["-Z", "mem-stats"]);
+        }
         let encoded = encoded_rustflags(opt_level, self.frontend_jobs);
         command
             .env("RUSTUP_TOOLCHAIN", &self.toolchain)

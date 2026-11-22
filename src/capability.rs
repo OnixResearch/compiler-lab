@@ -975,6 +975,7 @@ const PROFILES: &[ProfileFact] = &[
             "The timing covers one crate and comment-only edits.",
             "The no-edit control must stay fresh.",
             "The prepared dependency must compile once.",
+            "Per-unit peak memory is not process-tree RSS.",
             "A pass is not a whole-workspace speedup claim.",
         ],
     },
