@@ -26,6 +26,10 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [`clif-checker`](#checked-native-clif-compilation) | Native allocation checks, spill/reload work, damaged-allocation controls, and retained replay |
 | [`elf-facts`](#bounded-elf-facts) | Retained ELF parsing, reviewed queries, independent header checks, and replay without loader execution |
 | `memory` | Miri or AddressSanitizer before native comparison |
+| [`json-schema`](#compare-json-schema-generated-rust-with-an-independent-validator) | typify output checked with an independent schema validator |
+| [`sql-rust`](#compare-generated-sql-query-rust-with-sqlite) | Generated query Rust compared with SQLite |
+| [`hermetic-llvm`](#compare-a-host-and-pinned-llvm-toolchain) | Host and pinned clang IR, object, link, and output comparison |
+| [`jvm`](#compare-native-rust-with-the-jvm-codegen-backend) | Native Rust and JVM backend conformance fixtures |
 | `target` | Compile-only, native, Wasmtime, emulator, or SSH evidence |
 | [`relibc`](#relibc) | Host-libc and static relibc comparisons with concrete C checks. |
 | [`relax`](#relax-scalar-comparisons) | Scalar cases under the pinned Relax host, compared with the evaluator and rustc |
