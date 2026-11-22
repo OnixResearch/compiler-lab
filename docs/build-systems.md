@@ -95,8 +95,8 @@ The in-tree `src/rust` bootstrap is a utility crate, not a second executable.
 
 The proposed `rules_rs` 0.2.4 pin is commit `31551f214972aee5a0dc88a9dc129e6146235618` and release archive SHA-256 `01a2382f84742b7dbdcc4ca12750b073cd1e568e6e896b361f81bda33ac492df`.
 The host built Bazel 9.3.1 and a trivial rules_rs binary with the default toolchain.
-The lab Rust 1.99.0 toolchain stopped because the patched rule needs a process wrapper.
-Adding that wrapper creates a dependency cycle with the same lab toolchain.
+The lab Rust 1.99.0 toolchain built the same probe with a prebuilt process wrapper.
+The wrapper comes from the default toolchain and stays a distinct bootstrap tool.
 The [probe record](../validation/build_system/rules-rs-probe.json) keeps both results.
 The default-off `bazel-rules-rs` arm is not added.
 The existing `bazel`/`rules_rust` arm stays unchanged.

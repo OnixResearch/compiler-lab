@@ -15,17 +15,22 @@
     },
     {
       "name": "lab-toolchain",
-      "outcome": "blocked",
-      "detail": "The patched rust_toolchain requires process_wrapper. Adding it creates a cycle because the wrapper builds with the same lab toolchain."
+      "outcome": "pass",
+      "detail": "The lab Rust 1.99.0 toolchain built the probe with a prebuilt process wrapper from the rules_rs default toolchain."
     }
   ],
+  "process_wrapper": {
+    "source": "rules_rs default toolchain",
+    "role": "bootstrap tool",
+    "shared_with": "lab Rust 1.99.0 toolchain"
+  },
   "adapter_added": false,
   "limitations": [
     "The bazel-rules-rs adapter is not added.",
     "The existing bazel and rules_rust arm stays unchanged.",
     "Bazel 9.3.1 runs on the macOS host.",
-    "The lab toolchain needs a process-wrapper bootstrap.",
-    "The default rules_rs toolchain is not the lab compiler under test.",
+    "The process wrapper is a bootstrap tool, not the lab compiler.",
+    "The probe uses one trivial crate, not the full corpus.",
     "The default lanes stay unchanged."
   ]
 }
