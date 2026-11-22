@@ -33,26 +33,43 @@
       "binary_sha256": "c8609723a560aa71e55f6f213697aca606d23da33b9392cdb6cdd75450a5b336"
     }
   },
+  "csr": {
+    "seed": 7,
+    "bump": 1,
+    "rounds": 100000000,
+    "expected_total": 30900000000,
+    "edges": 12,
+    "matched_output": true,
+    "sources": [
+      "validation/goose/csr/csr.c",
+      "validation/goose/csr/csr.rs",
+      "validation/goose/csr/csr.goose"
+    ],
+    "timing_status": "not-comparable",
+    "timing_reason": "The C and Rust builds folded the static traversal. The Goose build ran the loop. The control detects the compiled-away candidates."
+  },
   "outcomes": {
     "lane": {
       "status": "partial",
-      "reason": "The pinned Goose compiler builds and runs the tour sample in-process and as a native C build. The CSR fixture, matched candidates, checked-index arms, and checkfree controls stay unrun."
+      "reason": "The pinned Goose compiler builds and runs the tour sample in-process and as a native C build. The CSR probe matches output, but its static loop folds in C and Rust. The checked-index arms and checkfree controls stay unrun."
     },
-    "csr_fixture": "not-run",
+    "csr_fixture": "partial",
     "checkfree_control": "not-run"
   },
   "claims": [
     "The pinned Goose compiler builds with CMake 4.1.2 and clang 21.1.8.",
     "The tour sample runs in-process and builds a native executable.",
+    "The CSR probe matches `30900000000:12` for C, Rust, and Goose at seed 7.",
+    "The C and Rust builds fold the static traversal, so the probe does not qualify a scheduler.",
     "The Perbase post reports Rust with Seqair at 7.16 seconds and Goose at 5.88 seconds.",
     "The author's later cohort reports Goose 5.15 seconds and Rust 5.24 seconds with overlapping ranges.",
     "Goose checkfree requires a compiler proof that checks are eliminated.",
     "The author's figures and the checkfree design are not lab results."
   ],
   "limitations": [
-    "The lab did not add a Goose source backend or benchmark candidate.",
-    "The lab did not run the CSR fixture or compare matched Rust, C, and Goose layouts.",
+    "The lab did not run a runtime-input CSR fixture or compare matched Rust, C, and Goose layouts.",
     "The lab did not test ordinary checked indices or checkfree controls.",
+    "The static CSR loop folds in C and Rust, so its timing is not comparable.",
     "The lab did not compare code size, memory, or runtime.",
     "The author's timing figures stay their claims."
   ]
