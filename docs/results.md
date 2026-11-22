@@ -502,7 +502,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
 | [#265](https://github.com/brittonr/compiler-lab/issues/265) | `rustc_codegen_jvm` | JVM 21 present. Backend nightly lock. |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria toolchain |
-| [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | No Goose toolchain |
+| [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Go 1.26.4 and Rocq 9.1.1 present; Goose lane not added |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | No interpreter, llvmbpf, or AOT toolchain |
 
@@ -571,6 +571,18 @@ The authors' 25.9% and 26.4% figures and the NEX model results stay their claims
 The power-shaping reference does not verify the speedup.
 The issue stays blocked on a qualified backend; #89, #203, and #229 stay separate.
 This record tracks [#254](https://github.com/brittonr/compiler-lab/issues/254).
+
+### Goose comparison gate
+
+The [receipt](../validation/goose/receipt.json) pins Goose at `a5ab89f` under Apache 2.0.
+The host has Go 1.26.4, Rocq 9.1.1, Clang 21.1.8, and GCC.
+The Goose source backend and benchmark candidate are not added.
+No CSR fixture, matched-layout run, or `checkfree` diagnostic was produced.
+The receipt records the missing lane, not a missing toolchain.
+
+The authors' 7.16-second, 5.88-second, and 5.15-versus-5.24 figures stay their claims.
+The default lanes stay unchanged.
+This record tracks [#255](https://github.com/brittonr/compiler-lab/issues/255).
 
 ## Unavailable model evaluations
 

@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "0cbb57af2acee71367ee6f8ee175c787547785f3",
+  "goose": {
+    "url": "https://github.com/aardappel/goose",
+    "commit": "a5ab89f33c2730fa54895386c77fb801cac369a6",
+    "license": "Apache-2.0",
+    "built": false
+  },
+  "host": {
+    "go": "1.26.4",
+    "rocq": "9.1.1",
+    "clang": "21.1.8",
+    "gcc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc"
+  },
+  "outcomes": {
+    "lane": {
+      "status": "unsupported",
+      "reason": "The Goose source backend and benchmark candidate are absent. The toolchain host is present; the lab has no CSR fixture, matched-layout run, or checkfree diagnostic."
+    },
+    "csr_fixture": "not-run",
+    "checkfree_control": "not-run"
+  },
+  "claims": [
+    "The Perbase post reports Rust with Seqair at 7.16 seconds and Goose at 5.88 seconds.",
+    "The author's later cohort reports Goose 5.15 seconds and Rust 5.24 seconds with overlapping ranges.",
+    "Goose checkfree requires a compiler proof that checks are eliminated.",
+    "The author's figures and the checkfree design are not lab results."
+  ],
+  "limitations": [
+    "The lab did not build the Goose compiler.",
+    "The lab did not add a Goose source backend or benchmark candidate.",
+    "The lab did not compare layouts, checked indices, code size, memory, or runtime."
+  ]
+}
