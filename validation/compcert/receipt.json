@@ -82,5 +82,86 @@
       "x86/TargetPrinter.ml"
     ],
     "timing_claim": "not measured"
+  },
+  "benchmark": {
+    "source": "validation/compcert/benchmark.json",
+    "method": "five sequential trials per compiler on one host; not interleaved",
+    "fib": {
+      "stock": {
+        "samples_ms": [
+          25.639,
+          23.798,
+          24.877,
+          25.06,
+          23.87
+        ],
+        "median_ms": 24.877,
+        "stdout": "fib(35) = 14930352\n",
+        "unique_outputs": 1
+      },
+      "fast": {
+        "samples_ms": [
+          17.717,
+          17.631,
+          16.783,
+          16.869,
+          16.394
+        ],
+        "median_ms": 16.869,
+        "stdout": "fib(35) = 14930352\n",
+        "unique_outputs": 1
+      },
+      "gcc": {
+        "samples_ms": [
+          18.916,
+          19.492,
+          19.003,
+          18.978,
+          19.272
+        ],
+        "median_ms": 19.003,
+        "stdout": "fib(35) = 14930352\n",
+        "unique_outputs": 1
+      }
+    },
+    "nbody": {
+      "stock": {
+        "samples_ms": [
+          80.788,
+          81.014,
+          80.745,
+          80.781,
+          80.165
+        ],
+        "median_ms": 80.781,
+        "stdout": "-0.169075164\n-0.169026286\n",
+        "unique_outputs": 1
+      },
+      "fast": {
+        "samples_ms": [
+          80.352,
+          80.619,
+          114.229,
+          147.357,
+          148.373
+        ],
+        "median_ms": 114.229,
+        "stdout": "-0.169075164\n-0.169026286\n",
+        "unique_outputs": 1
+      },
+      "gcc": {
+        "samples_ms": [
+          130.182,
+          127.283,
+          126.913,
+          128.4,
+          128.261
+        ],
+        "median_ms": 128.261,
+        "stdout": "-0.169075164\n-0.169026286\n",
+        "unique_outputs": 1
+      }
+    },
+    "stdout_match": true
   }
 }

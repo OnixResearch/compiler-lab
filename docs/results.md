@@ -612,7 +612,16 @@ It built for `aarch64-macos` and printed the same `45`.
 The [faster diff](../validation/compcert/faster-diff.json) names three trusted files:
 `common/Memory.v`, `x86/Asm.v`, and `x86/TargetPrinter.ml`.
 The trusted base therefore differs from stock CompCert.
-The demo match is not a performance result, and no timing claim is made.
+The stock, faster, and gcc outputs match on `fib 35` and `nbody 2000000`.
+Five sequential trials gave these medians:
+
+| Program | Stock CompCert | Faster CompCert | gcc -O2 |
+| --- | ---: | ---: | ---: |
+| `fib 35` | 24.9 ms | 16.9 ms | 19.0 ms |
+| `nbody 2000000` | 80.8 ms | 114.2 ms | 128.3 ms |
+
+The nbody samples vary, and the trials are not interleaved.
+The timings are host samples, not a speed claim.
 The guard is default off.
 A matching digest is not a proof of the trusted definitions.
 The default lanes stay unchanged.
