@@ -654,7 +654,9 @@ The [repair liveness](../validation/tla-verus/RepairLiveness.rs) check reports t
 It proves `EventuallyDecides` for the repair acceptance phase skeleton.
 The skeleton relaxes the transition relation to any non-complete successor.
 The actual `RepairAcceptance.Next` is a subset of that relation.
-The cache model is not translated to Verus.
+The [cache liveness](../validation/tla-verus/CacheLiveness.rs) check reports six verified obligations and zero errors.
+It proves `EventuallyReports` for the cache phase, request, and restart projection.
+The full cache fields project onto that state.
 The Dive arm checks the full cache and repair models separately.
 The [receipt](../validation/tla-verus/receipt.json) records the pins, commands, and counts.
 The default lanes stay unchanged.
@@ -671,7 +673,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Driver builds solar; its ELF check refuses the Mach-O host binary |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | Nightly bundle installs; iddqd test target finds no entry points |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR and checkfree controls pass; decision INCONCLUSIVE |
-| [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Mutex and repair liveness verify; cache not translated |
+| [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Mutex, repair, and cache projection liveness verify |
 | [#271](https://github.com/brittonr/compiler-lab/issues/271) | rules_rs adapter | Adapter added; manual build passes; fetch blocked by @llvm |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
 | [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Stock and faster demo match; faster trusted base differs |
