@@ -13,6 +13,7 @@ pub mod ecosystem;
 pub mod elf_facts;
 pub mod guard_memory;
 pub mod hardware;
+pub mod hermetic_llvm;
 pub mod incremental;
 pub mod isolation;
 pub mod json_schema;
@@ -183,6 +184,8 @@ pub enum Checks {
     SqlRust(sql_rust::Options),
     /// Compare generated Rust deserialization with an independent JSON Schema validator.
     JsonSchema(json_schema::Options),
+    /// Compare host and pinned LLVM toolchains on the same C cases.
+    HermeticLlvm(hermetic_llvm::Options),
     /// Compile and execute an explicit target through a named runner.
     Target(target::Options),
 }
@@ -240,6 +243,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Incremental(options) => incremental::run(options),
         Checks::SqlRust(options) => sql_rust::run(options),
         Checks::JsonSchema(options) => json_schema::run(options),
+        Checks::HermeticLlvm(options) => hermetic_llvm::run(options),
         Checks::Target(options) => target::run(options),
     }
 }

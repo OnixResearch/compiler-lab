@@ -30,6 +30,9 @@
 - Record known round-trip mismatches separately.
 - Add an `x-rust-type` allowlist and a denied external-type control.
 - Record the typify and jsonschema lockfile pins.
+- Add a host-versus-pinned LLVM IR reproducibility lane.
+- Record clang, opt, llc, and llvm-link identities.
+- Compare normalized IR and run output for three C cases.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
 - Add a frozen-linear guided scorer with fixed weights.

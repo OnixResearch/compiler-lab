@@ -2800,6 +2800,25 @@ The lane is bounded to nine generated schemas, 32 instances, and four controls.
 Repeated runs reproduce the generated digests and classifications.
 It does not establish full JSON Schema compliance or an API wire contract.
 
+## Compare a host and pinned LLVM toolchain
+
+```sh
+./target/debug/compiler-lab validate hermetic-llvm \
+  --hermetic-root /path/to/llvm \
+  --hermetic-clang /path/to/clang \
+  --out runs/hermetic-llvm
+```
+
+The lane compiles three fixed C cases with the host clang and the pinned clang.
+It uses the same C flags for both drivers.
+The flags fix the optimization level, the stack protector, and the frame-pointer policy.
+The lane writes normalized LLVM IR and an executable for each case.
+It compares the normalized IR bytes and the run output.
+It records both clang versions and the `opt`, `llc`, and `llvm-link` identities.
+A differing case stays `unverified` and keeps both artifacts.
+A missing root or tool reports `unsupported`.
+The lane checks build reproducibility, not compiler correctness.
+
 ## Compare generated SQL query Rust with SQLite
 
 The `sql-rust` check uses one fixed table, query, and row set.
