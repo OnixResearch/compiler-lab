@@ -499,7 +499,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | --- | --- | --- |
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README-only at `fbab339`; no release |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
-| [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria, opam, or dune; iddqd pinned |
+| [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria pin or opam; iddqd and dune present |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Go 1.26.4 and Rocq 9.1.1 present; Goose lane not added |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; no Verus or TLA+ checker |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
@@ -601,8 +601,8 @@ This record tracks [#255](https://github.com/brittonr/compiler-lab/issues/255).
 ### Soteria bounded-invariant gate
 
 The [receipt](../validation/soteria/receipt.json) pins iddqd at `a794b0`.
-The host has OCaml 5.4.1 and Rust 1.99.0.
-The host has no Soteria, opam, or dune.
+The host has OCaml 5.4.1, Rust 1.99.0, and dune 3.21.1.
+The host has no Soteria source or opam installation.
 The issue names no Soteria repository pin.
 The lane did not start.
 

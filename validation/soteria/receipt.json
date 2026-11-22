@@ -16,12 +16,12 @@
     "ocaml": "5.4.1",
     "rust": "1.99.0",
     "opam": false,
-    "dune": false
+    "dune": "3.21.1 (nixpkgs#dune_3)"
   },
   "outcomes": {
     "lane": {
       "status": "unsupported",
-      "reason": "The host has no Soteria, opam, or dune. The issue names no Soteria repository pin."
+      "reason": "The host has no Soteria source or opam installation. The issue names no Soteria repository pin. Dune 3.21.1 and OCaml 5.4.1 are available."
     },
     "positive_case": "not-run",
     "negative_controls": "not-run"
@@ -36,6 +36,7 @@
   "limitations": [
     "The lab did not run a Soteria command or build the verifier.",
     "The lab did not produce a positive case, a negative control, a counterexample, or a bounded cost comparison.",
+    "The issue names no Soteria repository pin, so the lab did not choose one.",
     "The single-leaf bound, lawful Hash arm, and omitted Drop coverage stay the upstream limits."
   ]
 }
