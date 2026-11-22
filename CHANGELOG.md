@@ -45,6 +45,7 @@
 - Build the pinned Goose compiler and run the tour sample.
 - Retain a Goose CSR probe and its folding control.
 - Add a runtime-input Goose CSR comparison.
+- Add Goose checkfree positive and negative controls.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.

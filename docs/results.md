@@ -500,7 +500,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README-only at `fbab339`; no release |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria pin or opam; iddqd and dune present |
-| [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; runtime CSR probe passes; checkfree not run |
+| [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; runtime CSR and checkfree controls pass |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; no Verus or TLA+ checker |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
 | [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Coq 9.1.1 present; no CompCert or faster-compcert pin |
@@ -604,7 +604,10 @@ Five interleaved trials give these descriptive medians:
 | Goose | 438 | 1.56 | 110528 |
 
 The runtime-input result is one bounded traversal on one host.
-The checked-index and `checkfree` arms stay unrun.
+The checkfree kernel uses `u32 upto targets` offsets and asserts `start <= end`.
+It compiles and prints `297`.
+The same kernel with plain `u32` arrays is rejected with a bounds-check diagnostic.
+The matched-index variants and adversarial graphs stay unrun.
 The Goose source backend is not added.
 
 The authors' 7.16-second, 5.88-second, and 5.15-versus-5.24 figures stay their claims.

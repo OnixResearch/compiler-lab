@@ -78,13 +78,27 @@
     "decision": "inconclusive",
     "decision_reason": "One bounded static input traversal. The checked-index arms, checkfree controls, and adversarial graphs stay unrun."
   },
+  "checkfree": {
+    "good": {
+      "source": "validation/goose/csr/checkfree_good.goose",
+      "status": "pass",
+      "stdout": "297\n",
+      "indices": "offsets are u32 upto targets and the kernel asserts start <= end"
+    },
+    "bad": {
+      "source": "validation/goose/csr/checkfree_bad.goose",
+      "status": "rejected",
+      "exit_code": 1,
+      "diagnostic": "checkfree fn traversal keeps a bounds check: slice targets[start..end]: nothing shows the lower bound <= the upper bound"
+    }
+  },
   "outcomes": {
     "lane": {
       "status": "partial",
-      "reason": "The pinned Goose compiler builds and runs the tour sample. The runtime-input CSR probe matches output for C, Rust, and Goose. The checked-index arms and checkfree controls stay unrun."
+      "reason": "The pinned Goose compiler builds and runs the tour sample. The runtime-input CSR and checkfree controls pass. The matched-index variants and adversarial graphs stay unrun."
     },
     "csr_fixture": "pass-output",
-    "checkfree_control": "not-run"
+    "checkfree_control": "pass"
   },
   "claims": [
     "The pinned Goose compiler builds with CMake 4.1.2 and clang 21.1.8.",
@@ -94,6 +108,8 @@
     "The runtime-input CSR probe matches `29700000000:12` for C, Rust, and Goose.",
     "The five-trial medians are 365 ms for C, 387 ms for Rust, and 438 ms for Goose.",
     "The runtime-input comparison is one bounded traversal, not a general speed claim.",
+    "A checkfree kernel with `u32 upto targets` offsets compiles and prints 297.",
+    "The same kernel with plain u32 arrays is rejected with a bounds-check diagnostic.",
     "The Perbase post reports Rust with Seqair at 7.16 seconds and Goose at 5.88 seconds.",
     "The author's later cohort reports Goose 5.15 seconds and Rust 5.24 seconds with overlapping ranges.",
     "Goose checkfree requires a compiler proof that checks are eliminated.",
@@ -101,7 +117,7 @@
   ],
   "limitations": [
     "The runtime-input comparison uses one fixed graph and one host.",
-    "The lab did not test ordinary checked indices or checkfree controls.",
+    "The checkfree controls use one fixed graph and two kernels.",
     "The static CSR loop folds in C and Rust, so its timing is not comparable.",
     "The runtime-input medians exclude the first cold trial from each arm.",
     "The binary sizes include different runtime and linking choices.",
