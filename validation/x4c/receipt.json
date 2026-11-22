@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "issue": 251,
+  "tool": "x4c",
+  "checks": {
+    "binary": false,
+    "p4_source": false,
+    "rust_output": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No x4c binary is available.",
+    "No frozen P4 source was selected.",
+    "No P4-to-Rust output ran.",
+    "The default lanes stay unchanged."
+  ]
+}

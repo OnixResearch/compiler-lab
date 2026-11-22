@@ -680,6 +680,14 @@ No HumanEval-style task was attempted.
 The [receipt](../validation/kframework/receipt.json) records the gate.
 This record tracks [#260](https://github.com/brittonr/compiler-lab/issues/260).
 
+### x4c P4-to-Rust gate
+
+No x4c binary is available.
+No frozen P4 source was selected.
+No P4-to-Rust output ran.
+The [receipt](../validation/x4c/receipt.json) records the gate.
+This record tracks [#251](https://github.com/brittonr/compiler-lab/issues/251).
+
 ### Artifacts awaiting tools
 
 The following issues keep their pins in the issue text.
@@ -697,7 +705,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Stock and faster demo match; faster trusted base differs |
 | [#257](https://github.com/brittonr/compiler-lab/issues/257) | DeCompCert validator | Artifact anonymized; no public source or checker pin |
 | [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | Upstream artifact unpublished; tiny reference model passes |
-| [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |
+| [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c; gate recorded |
 | [#247](https://github.com/brittonr/compiler-lab/issues/247) | RTL reconstruction | No FPGA netlist or model |
 | [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri, herd7, rustc, and Cranelift; GenMC build blocked |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
