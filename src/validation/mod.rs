@@ -51,6 +51,7 @@ pub mod rtl_synthesis;
 pub mod self_profile;
 pub mod semantic;
 pub mod snapshots;
+pub mod sql_rust;
 pub mod source_fuzz;
 pub mod statement_audit;
 pub mod target;
@@ -177,6 +178,8 @@ pub enum Checks {
     Hardware(hardware::Options),
     /// Measure repeated small-edit incremental builds across frontend job counts.
     Incremental(incremental::Options),
+    /// Compare generated Rust query rows with SQLite.
+    SqlRust(sql_rust::Options),
     /// Compile and execute an explicit target through a named runner.
     Target(target::Options),
 }
@@ -232,6 +235,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::RelaxLive(options) => relax_live::run(options),
         Checks::Hardware(options) => hardware::run(options),
         Checks::Incremental(options) => incremental::run(options),
+        Checks::SqlRust(options) => sql_rust::run(options),
         Checks::Target(options) => target::run(options),
     }
 }

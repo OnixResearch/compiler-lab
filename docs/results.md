@@ -511,7 +511,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |
 | [#247](https://github.com/brittonr/compiler-lab/issues/247) | RTL reconstruction | No FPGA netlist or model |
 | [#250](https://github.com/brittonr/compiler-lab/issues/250) | JSON Schema-to-Rust | typify 0.10.1 available; no independent validator |
-| [#262](https://github.com/brittonr/compiler-lab/issues/262) | SQL-to-Rust | sqlite3 3.51.2 present; no generator |
+| [#262](https://github.com/brittonr/compiler-lab/issues/262) | SQL-to-Rust | sqlite3 3.51.2; bounded lane passes |
 | [#261](https://github.com/brittonr/compiler-lab/issues/261) | Hermetic LLVM | Clang 21.1.8 present; no llvm-link, opt, llc, or llvm-config |
 | [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri present; no herd7 or GenMC |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
@@ -658,10 +658,10 @@ This record tracks [#250](https://github.com/brittonr/compiler-lab/issues/250).
 
 ### SQL-to-Rust gate
 
-The [receipt](../validation/sql-rust/receipt.json) records the host and the missing generator.
-The host has sqlite3 3.51.2 and Rust 1.99.0.
-The host has no SQL-to-Rust generator.
-The lane did not start.
+The [receipt](../validation/sql-rust/receipt.json) records the bounded lane and the SQLite oracle.
+The normal run returned `1|5`, `2|3`, and `4|9` from both the generated Rust and SQLite.
+The negative control dropped the predicate, and the mismatch was detected.
+The lane uses one table, one fixed query, and four rows.
 
 The SQLite oracle stays independent of the generator.
 The default lanes stay unchanged.

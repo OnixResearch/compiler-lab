@@ -2719,6 +2719,23 @@ Limitations:
 - The lane does not replace Stateright and does not change any trust,
   verdict, or replay semantics above.
 
+## Compare generated SQL query Rust with SQLite
+
+The `sql-rust` check uses one fixed table, query, and row set.
+
+```sh
+./target/debug/compiler-lab validate sql-rust --out runs/sql-rust
+```
+
+The check writes a Rust program for `SELECT id, value FROM items WHERE value >= 3 ORDER BY id`.
+It compiles and runs the generated Rust and runs the same query through `sqlite3`.
+The normal run must match both row sets.
+`--negative-control` drops the predicate, and the check passes only when the rows differ.
+
+The report records the query, rows, toolchain, SQLite version, generated Rust, both processes, and both row sets.
+The lane is bounded to one table, one query, and four rows.
+It does not establish a general SQL-to-Rust compiler or an API wire contract.
+
 ### Caller-supplied LLVM pairs
 
 `validate llvm-pair` reads one versioned pair request and binds both LLVM modules.
