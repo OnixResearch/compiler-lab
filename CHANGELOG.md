@@ -52,6 +52,7 @@
 - Record the Goose CSR replay command and unattributed mechanism.
 - Record the Solar solc patch gate.
 - Record the clean workspace frontend check.
+- Document the clean workspace frontend check.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.

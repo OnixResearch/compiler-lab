@@ -309,6 +309,20 @@ Run every arm on the same host and nightly.
 Keep Cargo jobs, features, source, and codegen settings constant.
 Retain every output directory, including slower and failed runs.
 
+## Check a clean workspace under frontend job counts
+
+```sh
+python3 validation/frontend-jobs/workspace.py \
+  --trials 3 --members 16 --jobs 1,2,4,8 \
+  --out runs/workspace-jobs.json
+```
+
+The script writes a synthetic 16-member Cargo workspace.
+Each trial uses a fresh target directory and the requested job count.
+It records wall time, exit code, and whether the build names the flag.
+The [workspace receipt](../validation/frontend-jobs/workspace-receipt.json) records one run.
+The workspace is small and synthetic, so the times stay descriptive.
+
 ## Compare nightly incremental edits
 
 ```sh
