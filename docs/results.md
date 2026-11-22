@@ -585,7 +585,11 @@ It reported the store and load buffering outcomes as `Sometimes`.
 It flagged the data-race control as undefined.
 Herd7 checks a C11 transcription, not the compiled Rust atomics.
 Cranelift is a codegen backend, not a model checker.
-GenMC remains absent.
+The GenMC source clone at `fab5bba` reached CMake.
+The Nix LLVM 21.1.8 output has no `LLVMConfig.cmake`.
+The host has no Docker runtime.
+The GenMC arm is blocked.
+The [gate record](../validation/litmus/genmc.json) records the missing package.
 The lane is partial.
 The compiled-arm counts are host samples, not a weak-memory proof.
 The default lanes stay unchanged.
@@ -610,7 +614,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | Upstream artifact unpublished; tiny reference model passes |
 | [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |
 | [#247](https://github.com/brittonr/compiler-lab/issues/247) | RTL reconstruction | No FPGA netlist or model |
-| [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri, herd7, rustc, and Cranelift; no GenMC |
+| [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri, herd7, rustc, and Cranelift; GenMC build blocked |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | Clang BPF present; no bpftool, llvmbpf, ubpf, or AOT runner |
 
