@@ -518,6 +518,24 @@ The target is Wasm, not a native cross target.
 The default lanes stay unchanged.
 This record tracks [#258](https://github.com/brittonr/compiler-lab/issues/258).
 
+### Solar certification no-go
+
+The lab attempted the pinned Solar draft pair.
+Solar `21f005df98eadd1b786f8bfaaabd3fd2c593ab8e` built in 1m 37s.
+The solidity-lean checkout is at
+`334d1d924f8f6c29ac827fd81d1cc739721b479a`, the revision named by the driver pin.
+The toolchain is Lean 4.35.0 and Mathlib `56a0058`.
+The driver stopped at its solar identity check.
+The host binary is Mach-O, and the driver requires ELF.
+No contract compile, Lean kernel check, `CERTIFIED` line, `CHECKED` line, or
+negative control ran.
+The Mathlib cache was downloaded but not used.
+A Linux host is required for this driver.
+The [receipt](../validation/solar/receipt.json) records the pins, command,
+host, and error.
+The authors' packed-encoding and lakefile limits remain their claims.
+This record tracks [#267](https://github.com/brittonr/compiler-lab/issues/267).
+
 ### Artifacts awaiting tools
 
 The following issues keep their pins in the issue text.
@@ -526,7 +544,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | Issue | Artifact | Gate |
 | --- | --- | --- |
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README-only at `fbab339`; no release |
-| [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | solc 0.8.33 vs pinned 0.8.35; no mathlib cache |
+| [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Driver builds solar; its ELF check refuses the Mach-O host binary |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria pin or opam; iddqd and dune present |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR and checkfree controls pass; decision INCONCLUSIVE |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; Dive checker runs; no Verus proof |
