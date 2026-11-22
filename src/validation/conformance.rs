@@ -101,6 +101,12 @@ pub enum Fixture {
     #[value(name = "never-type-compile-fail")]
     #[serde(rename = "never-type-compile-fail")]
     NeverTypeCompileFail,
+    #[value(name = "never-type-fallback")]
+    #[serde(rename = "never-type-fallback")]
+    NeverTypeFallback,
+    #[value(name = "never-type-annotation")]
+    #[serde(rename = "never-type-annotation")]
+    NeverTypeAnnotation,
     #[value(name = "allocator-api")]
     #[serde(rename = "allocator-api")]
     AllocatorApi,
@@ -127,11 +133,13 @@ impl Fixture {
     ];
 
     /// The opt-in Rust 1.100 corpus. It does not join the default run.
-    const RELEASE: [Self; 7] = [
+    const RELEASE: [Self; 9] = [
         Self::NeverType2021,
         Self::NeverType2018,
         Self::NeverType2024,
         Self::NeverTypeCompileFail,
+        Self::NeverTypeFallback,
+        Self::NeverTypeAnnotation,
         Self::AllocatorApi,
         Self::DropGuard,
         Self::DropGuardUnwind,
@@ -153,6 +161,8 @@ impl Fixture {
             Self::NeverType2018 => "never_type_2018",
             Self::NeverType2024 => "never_type_2024",
             Self::NeverTypeCompileFail => "never_type_compile_fail",
+            Self::NeverTypeFallback => "never_type_fallback",
+            Self::NeverTypeAnnotation => "never_type_annotation",
             Self::AllocatorApi => "allocator_api",
             Self::DropGuard => "drop_guard",
             Self::DropGuardUnwind => "drop_guard_unwind",
@@ -181,6 +191,12 @@ impl Fixture {
             Self::NeverTypeCompileFail => {
                 include_str!("conformance_fixtures/never_type_compile_fail.rs")
             }
+            Self::NeverTypeFallback => {
+                include_str!("conformance_fixtures/never_type_fallback.rs")
+            }
+            Self::NeverTypeAnnotation => {
+                include_str!("conformance_fixtures/never_type_annotation.rs")
+            }
             Self::AllocatorApi => include_str!("conformance_fixtures/allocator_api.rs"),
             Self::DropGuard => include_str!("conformance_fixtures/drop_guard.rs"),
             Self::DropGuardUnwind => include_str!("conformance_fixtures/drop_guard_unwind.rs"),
@@ -203,6 +219,8 @@ impl Fixture {
             Self::NeverType2018 => "never-type-2018:11\n",
             Self::NeverType2024 => "never-type-2024:13\n",
             Self::NeverTypeCompileFail => "",
+            Self::NeverTypeFallback => "",
+            Self::NeverTypeAnnotation => "annotation:ok\n",
             Self::AllocatorApi => {
                 "allocator:len=4:aligned=true:zero=true:mid_ok=true:grow_ok=true:refused=true\n\
                  allocator:balanced=true:positive=true:live_zero=true:peak_positive=true\n"
@@ -221,7 +239,7 @@ impl Fixture {
     fn edition(self) -> u16 {
         match self {
             Self::NeverType2018 => 2018,
-            Self::NeverType2024 => 2024,
+            Self::NeverType2024 | Self::NeverTypeAnnotation => 2024,
             _ => 2021,
         }
     }
@@ -232,6 +250,8 @@ impl Fixture {
             | Self::NeverType2018
             | Self::NeverType2024
             | Self::NeverTypeCompileFail
+            | Self::NeverTypeFallback
+            | Self::NeverTypeAnnotation
             | Self::AllocatorApi
             | Self::DropGuard
             | Self::DropGuardUnwind => Some("1.100.0"),
@@ -242,6 +262,7 @@ impl Fixture {
     fn expectation(self) -> Expectation {
         match self {
             Self::NeverTypeCompileFail => Expectation::CompileFail { code: "E0308" },
+            Self::NeverTypeFallback => Expectation::CompileFail { code: "E0599" },
             _ => Expectation::Run,
         }
     }

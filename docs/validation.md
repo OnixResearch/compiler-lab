@@ -227,9 +227,12 @@ It needs `--mode builtin` and a compiler at 1.100.0 or newer.
   --toolchain 1.100.0 --out runs/validation-rust-1-100
 ```
 
-`--release` selects seven fixtures.
-They cover `Result<T, !>`, `Infallible`, editions 2018, 2021, and 2024, a compile-fail `!` case, the stable `Allocator` trait, and `DropGuard`.
+`--release` selects nine fixtures.
+They cover `Result<T, !>`, `Infallible`, editions 2018, 2021, and 2024, a compile-fail `!` case, the never-type fallback pair, the stable `Allocator` trait, and `DropGuard`.
 The compile-fail case expects `E0308`.
+The fallback case calls a trait method on a diverging inference variable.
+It expects `E0599`.
+The annotation case fixes the type to `()` and runs.
 The allocator fixture checks alignment, zero-sized allocation, a forced grow, content preservation, and balanced deallocation.
 It uses a refusing allocator to check fallible allocation failure.
 It tracks live and peak bytes without an exact allocation count or capacity.

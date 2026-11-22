@@ -21,6 +21,7 @@
 - Record pointer width, endianness, and data layout per Miri target.
 - Add fallible allocation and owned cleanup checks to the Rust 1.100 corpus.
 - Track live and peak allocator bytes in the allocator fixture.
+- Add the never-type fallback and annotation pair to the 1.100 corpus.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
 - Add a frozen-linear guided scorer with fixed weights.
