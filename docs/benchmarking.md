@@ -15,6 +15,7 @@ Run all commands from the repository root and select a new output directory for 
 - [Compare repeated Wasm workloads](#compare-repeated-wasm-workloads)
 - [Read reports](#read-reports)
 - [Compare a baseline](#compare-a-baseline)
+- [Compare nightly frontend jobs](#compare-nightly-frontend-jobs)
 - [CI and measurement limits](#ci-and-measurement-limits)
 
 ## Check the measurement path
@@ -275,6 +276,36 @@ Such a comparison stops with exit `1` and names the differing setting.
 The report detail and `comparison.reasons` both name it.
 The `outcome` field uses `compared`, `new_workload`, `missing_current_workload`, `different_workload`, `non_success`, or `incompatible_run`.
 New, missing, failed, and changed workloads remain explicit.
+
+## Compare nightly frontend jobs
+
+The Rust runner accepts `--frontend-jobs N` only with a nightly toolchain.
+It forwards `-Zunstable-options --jobs-frontend=N` through `CARGO_ENCODED_RUSTFLAGS`.
+The default adds no flag.
+
+```sh
+for jobs in 1 2 4 8; do
+  ./target/debug/compiler-lab benchmark \
+    --lane rust --group compilers --sizes 24 --seeds 1 \
+    --warmup 1 --samples 2 --iterations 10 --cache cold \
+    --toolchain nightly-2026-11-14 --frontend-jobs "$jobs" \
+    --out "runs/frontend-jobs-$jobs"
+done
+```
+
+The report keeps the toolchain, `frontend_jobs`, and the ordinary compiler timings.
+The command archive keeps the exact `CARGO_ENCODED_RUSTFLAGS` value.
+The `-vv` build output names the rustc invocation with `--jobs-frontend=N`.
+The configuration comparison treats a changed job count as incomparable.
+
+The pilot uses one seed and one size.
+It does not show whole-workspace or incremental behavior.
+A single large crate can differ from a workspace.
+The observed p50 values are not a speedup claim.
+
+Run every arm on the same host and nightly.
+Keep Cargo jobs, features, source, and codegen settings constant.
+Retain every output directory, including slower and failed runs.
 
 ## CI and measurement limits
 

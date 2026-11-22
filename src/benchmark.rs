@@ -115,6 +115,9 @@ pub struct Options {
     cache: Vec<Cache>,
     #[arg(long, value_enum)]
     rust_backend: Vec<RustCandidate>,
+    /// Forward a nightly frontend job count to every rustc invocation.
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..=64))]
+    frontend_jobs: Option<u32>,
     #[command(flatten)]
     codegen: crate::CodegenOptions,
     #[arg(long, default_value = "cc")]
@@ -259,6 +262,8 @@ struct WorkerRequest {
     limits: StorageLimits,
     warmup: u32,
     samples: u32,
+    #[serde(default)]
+    frontend_jobs: Option<u32>,
     #[serde(default)]
     repeated_workload: Option<RepeatedWorkload>,
 }
@@ -1064,6 +1069,16 @@ pub fn run(options: Options) -> Result<bool> {
         !options.compiler_matrix || options.lane.includes_c() || options.lane.includes_cpp(),
         "The compiler matrix needs a C or C++ lane"
     );
+    if options.frontend_jobs.is_some() {
+        ensure!(
+            options.lane.includes_rust(),
+            "Frontend jobs need the Rust lane"
+        );
+        ensure!(
+            options.common.toolchain.starts_with("nightly"),
+            "Frontend jobs need a nightly toolchain"
+        );
+    }
     ensure!(
         options.lane.includes_rust()
             || (options.rust_backend.is_empty() && options.common.toolchain == "1.99.0"),
@@ -1183,6 +1198,7 @@ pub fn run(options: Options) -> Result<bool> {
         "clif_compilation_timer": "Checked compilation includes checker and evidence capture. Ordinary compilation does not capture evidence.",
         "clif_evidence_timer": "Evidence validation, persistence, and other sample work outside compilation and execution",
         "rust_backends": options.rust_backend, "codegen": codegen,
+        "frontend_jobs": options.frontend_jobs,
         "c_compiler": options.c_compiler, "toolchain": options.common.toolchain,
         "cpp_compiler": options.cpp_compiler, "zig_compiler": options.zig_compiler,
         "go_compiler": options.go_compiler, "javac": options.javac,
@@ -1476,6 +1492,7 @@ fn campaign(
                             kotlin_compiler: options.kotlin_compiler.clone(),
                             java: options.java.clone(),
                             timeout_ms: options.common.timeout_ms,
+                            frontend_jobs: options.frontend_jobs,
                             limits: StorageLimits {
                                 max_bytes: options
                                     .common
@@ -1848,6 +1865,7 @@ fn prepare_worker<'a>(
             )?;
             runner.set_storage_budget(budget.clone());
             runner.set_codegen_config(request.codegen.clone());
+            runner.set_frontend_jobs(request.frontend_jobs);
             Ok(State::Rust(rust_runner.insert(runner)))
         }
         Target::C { .. } => {
@@ -2566,6 +2584,7 @@ fn compare(current: &Report, path: &Path) -> Result<Comparison> {
         "ocaml_compiler",
         "haskell_compiler",
         "rust_backends",
+        "frontend_jobs",
         "wasm_invocations",
         "wasm_instance_policy",
     ] {

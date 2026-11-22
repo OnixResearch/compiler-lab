@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add `--frontend-jobs` to the Rust benchmark runner for a nightly toolchain.
+- Record the frontend job count and the rustc invocation in the benchmark evidence.
 - Add the opt-in llvm-mca block estimate with modeled and observed columns.
 - Reject branch blocks, unlisted models, stale blocks, and changed analyzer output.
 - Add the opt-in self-profile attachment with raw profiles and exclusive query summaries.

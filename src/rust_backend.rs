@@ -190,8 +190,20 @@ pub struct RustRunner {
     prepared_projects: BTreeSet<PathBuf>,
     storage_budget: Option<StorageBudget>,
     codegen: CodegenConfig,
+    frontend_jobs: Option<u32>,
     clif_selection: Option<CodegenSelection>,
     gcc_selection: Option<CodegenSelection>,
+}
+
+fn encoded_rustflags(opt_level: u8, frontend_jobs: Option<u32>) -> String {
+    let mut encoded = format!("-Copt-level={opt_level}");
+    if let Some(jobs) = frontend_jobs {
+        encoded.push('\x1f');
+        encoded.push_str("-Zunstable-options");
+        encoded.push('\x1f');
+        encoded.push_str(&format!("--jobs-frontend={jobs}"));
+    }
+    encoded
 }
 
 impl RustRunner {
@@ -275,6 +287,7 @@ impl RustRunner {
             prepared_projects: BTreeSet::new(),
             storage_budget: None,
             codegen: CodegenConfig::default(),
+            frontend_jobs: None,
             clif_selection: None,
             gcc_selection: None,
         })
@@ -287,6 +300,10 @@ impl RustRunner {
     pub fn set_codegen_config(&mut self, config: CodegenConfig) {
         self.codegen = config;
         self.gcc_selection = None;
+    }
+
+    pub fn set_frontend_jobs(&mut self, jobs: Option<u32>) {
+        self.frontend_jobs = jobs;
     }
 
     pub fn cleanup_targets(&mut self) -> Result<Vec<PathBuf>> {
@@ -551,9 +568,11 @@ impl RustRunner {
         if locked {
             build_command.args(["--locked", "--offline"]);
         }
+        if self.frontend_jobs.is_some() || selection.is_some() {
+            build_command.arg("-vv");
+        }
         if let Some(selection) = selection {
             selection.configure(&mut build_command, &codegen_flags);
-            build_command.arg("-vv");
             save_json(&archive.join("codegen-selection.json"), selection)?;
             save_json(&archive.join("rustflags.json"), &codegen_flags)?;
             let environment: Vec<_> = build_command
@@ -725,15 +744,13 @@ impl RustRunner {
         command
             .current_dir(workspace)
             .arg(format!("+{}", self.toolchain));
+        let encoded = encoded_rustflags(opt_level, self.frontend_jobs);
         command
             .env("RUSTUP_TOOLCHAIN", &self.toolchain)
             .env("RUSTC", &self.rustc)
             .env("RUSTC_WRAPPER", "")
             .env("RUSTC_WORKSPACE_WRAPPER", "")
-            .env(
-                "CARGO_ENCODED_RUSTFLAGS",
-                format!("-Copt-level={opt_level}"),
-            )
+            .env("CARGO_ENCODED_RUSTFLAGS", encoded)
             .env("CARGO_TARGET_DIR", workspace.join("target"))
             .env("CARGO_INCREMENTAL", "0")
             // The probe only executes the binary, so debug info would inflate the storage use.
@@ -1187,6 +1204,15 @@ mod tests {
         status: ProcessStatus::Success,
         exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.to_owned(),
         elapsed_ms: 1,}
+    }
+
+    #[test]
+    fn frontend_jobs_forward_the_documented_flag() {
+        assert_eq!(encoded_rustflags(2, None), "-Copt-level=2");
+        assert_eq!(
+            encoded_rustflags(2, Some(4)),
+            "-Copt-level=2\u{1f}-Zunstable-options\u{1f}--jobs-frontend=4"
+        );
     }
 
     #[test]
