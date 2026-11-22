@@ -213,6 +213,44 @@ Distributions include minimum, p50, p90, p99, maximum, and mean latency per work
 Failed or incomplete workloads receive no successful latency distribution.
 Inspect outcomes before you compare numeric results.
 
+## Attach rustc self-profiles
+
+The `self-profile` attachment records rustc query costs for one generated case.
+It needs the pinned nightly and a pinned Measureme reader.
+
+```sh
+./target/debug/compiler-lab validate self-profile \
+  --reader .tools/measureme-12.0.3/bin/summarize \
+  --seed 1 --size 24 --optimization 2 \
+  --out runs/self-profile
+```
+
+The command compiles the case twice at one optimization level.
+The metadata cell emits no binary.
+The link cell emits and runs a binary.
+
+Each cell records an uninstrumented compile and a separate diagnostic compile.
+The diagnostic compile uses `-Zself-profile` and an explicit event profile.
+The command discovers the profile files, retains them, and runs the pinned reader.
+The reader summary uses exclusive query self time.
+The command does not sum inclusive time or call it wall time.
+
+The link cell compares the uninstrumented and profiled program outputs.
+The comparison reports entry and self-time deltas and the top labels that appear only in the link cell.
+A changed program output fails the attachment.
+The raw profiles, summaries, reader hash, toolchain identity, and commands stay in the output directory.
+
+`--replay` verifies the retained case, source, profiles, summaries, reader, and toolchain.
+It runs the reader again on each retained profile.
+A changed profile, summary, or reader reports a failure.
+A stable compiler or a missing reader reports `unsupported`.
+A timeout or storage stop stays distinct.
+
+The attachment is a diagnostic compilation-cost view.
+It does not replace the scored benchmark row, qualify stable codegen, or prove a speedup.
+The source pins the nightly `nightly-2026-10-19` and the reader `measureme-12.0.3`.
+Only the host target is qualified.
+
 ## Compare a baseline
 
 After the baseline run, repeat the same settings with a new output directory:

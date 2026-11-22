@@ -45,6 +45,7 @@ pub mod rtl_equivalence;
 pub mod rtl_protocol;
 pub mod rtl_source;
 pub mod rtl_synthesis;
+pub mod self_profile;
 pub mod semantic;
 pub mod snapshots;
 pub mod source_fuzz;
@@ -135,6 +136,8 @@ pub enum Checks {
     RtlComparison(rtl_comparison::Options),
     /// Search for concrete inputs that execute each program location.
     SemanticCoverage(semantic::Options),
+    /// Attach retained rustc self-profiles to a generated case.
+    SelfProfile(self_profile::Options),
     /// Check exact Core Wasm bytes with the pinned WasmCert model.
     WasmProof(wasm_proof::Options),
     /// Admit caller-supplied LLVM IR pairs under one versioned relation.
@@ -200,6 +203,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::RtlSynthesis(options) => rtl_synthesis::run(options),
         Checks::RtlComparison(options) => rtl_comparison::run(options),
         Checks::SemanticCoverage(options) => semantic::run(options),
+        Checks::SelfProfile(options) => self_profile::run(options),
         Checks::WasmProof(options) => wasm_proof::run(options),
         Checks::LlvmPair(options) => llvm_pair::run(options),
         Checks::Mm0Certificate(options) => mm0_certificate::run(options),

@@ -960,6 +960,23 @@ const PROFILES: &[ProfileFact] = &[
         restrictions: &["The campaign compiles only. Programs do not execute."],
     },
     ProfileFact {
+        id: "self-profile",
+        purpose: "Attach retained rustc self-profiles to a generated case.",
+        tools: &[],
+        prerequisites: &[
+            "A nightly compiler with -Zself-profile.",
+            "A pinned Measureme summarize executable.",
+            "A generated case from 3 through 256 operations.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &["A stable compiler", "A missing pinned reader"],
+        restrictions: &[
+            "The diagnostic compile is not the scored benchmark row.",
+            "Self time is exclusive time from the reader.",
+            "A changed profile, summary, reader, or toolchain is incomparable.",
+        ],
+    },
+    ProfileFact {
         id: "guard-memory",
         purpose: "Check guarded-load hoisting against a frozen finite cache observer.",
         tools: &[],

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add the opt-in self-profile attachment with raw profiles and exclusive query summaries.
+- Verify the pinned reader, toolchain, profiles, and summaries on replay.
 - Add the opt-in Rust 1.100 release corpus with seven version-gated fixtures.
 - Report `unsupported` below Rust 1.100.0 and keep the default 1.99.0 corpus unchanged.
 - Add the guarded-memory profile. It interprets guarded and hoisted artifacts over a finite cache model.

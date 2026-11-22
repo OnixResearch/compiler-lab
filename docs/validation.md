@@ -36,6 +36,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [`rtl-synthesis`](#synthesized-netlist-measurements) | Generic Yosys synthesis, retained-netlist simulation, and SAT equivalence |
 | [`rtl-comparison`](#synthesis-comparison-under-one-key) | Admitted synthesis measurements ranked under one comparability key |
 | [`semantic-coverage`](#semantic-trace-and-input-witnesses) | Budgeted input-witness search and retained semantic traces |
+| [`self-profile`](benchmarking.md#attach-rustc-self-profiles) | Retained rustc self-profiles and exclusive query summaries |
 | `matrix` | Selected checks across rustc, cg-clif, and cg-gcc |
 | `snapshots` | Function-level MIR, LLBC, and VIR snapshots |
 | `tools` | Tool identities without translation |
