@@ -715,6 +715,22 @@ The p50 ranges overlap, and the two-job repeat is slower.
 The pilot supports no speedup claim.
 It does not cover a whole workspace or the incremental lane.
 The default pins and comparison rules stay unchanged.
+
+The [incremental receipt](../validation/frontend-jobs/incremental-receipt.json) records two runs with three edits.
+
+| Jobs | First edit mean (ms) | Repeat edit mean (ms) |
+|---:|---:|---:|
+| 1 | 243 | 240 |
+| 2 | 405 | 407 |
+| 4 | 489 | 482 |
+| 8 | 247 | 248 |
+
+Every edit rebuilds the case and keeps the expected output.
+The no-edit control stays fresh.
+The build output names the requested frontend job count.
+The four-job cold arm is slower in both runs.
+The edit timings are non-monotonic.
+The results stay separate from the benchmark pilot.
 This record tracks [#256](https://github.com/brittonr/compiler-lab/issues/256).
 
 ## Unavailable model evaluations

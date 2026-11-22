@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "eab56f4a73e478dadbb0679b30ba9a880bd0643b",
+  "issue": 256,
+  "lane": "incremental",
+  "toolchain": {
+    "name": "nightly-2026-11-14",
+    "release": "1.102.0-nightly",
+    "commit_hash": "5f4effd579500175af844241eb179e756190f1e7",
+    "host": "aarch64-apple-darwin"
+  },
+  "configuration": {
+    "frontend_jobs": [1, 2, 4, 8],
+    "edits": 3,
+    "prepared_dependency": true,
+    "flag": "-Zunstable-options --jobs-frontend=N"
+  },
+  "cohorts": [
+    {
+      "run": "first",
+      "frontend_jobs": 1,
+      "cold_ms": 281,
+      "edit_mean_ms": 243.33333333333334,
+      "no_edit_ms": 108,
+      "cold_peak_rss_bytes": 201342976,
+      "edit_mean_rss_bytes": 177973930.66666666
+    },
+    {
+      "run": "first",
+      "frontend_jobs": 2,
+      "cold_ms": 276,
+      "edit_mean_ms": 405.3333333333333,
+      "no_edit_ms": 221,
+      "cold_peak_rss_bytes": 204423168,
+      "edit_mean_rss_bytes": 182605141.33333334
+    },
+    {
+      "run": "first",
+      "frontend_jobs": 4,
+      "cold_ms": 567,
+      "edit_mean_ms": 488.6666666666667,
+      "no_edit_ms": 172,
+      "cold_peak_rss_bytes": 212041728,
+      "edit_mean_rss_bytes": 184915285.33333334
+    },
+    {
+      "run": "first",
+      "frontend_jobs": 8,
+      "cold_ms": 278,
+      "edit_mean_ms": 247,
+      "no_edit_ms": 123,
+      "cold_peak_rss_bytes": 210518016,
+      "edit_mean_rss_bytes": 186056704
+    },
+    {
+      "run": "repeat",
+      "frontend_jobs": 1,
+      "cold_ms": 280,
+      "edit_mean_ms": 240.33333333333334,
+      "no_edit_ms": 112
+    },
+    {
+      "run": "repeat",
+      "frontend_jobs": 2,
+      "cold_ms": 280,
+      "edit_mean_ms": 406.6666666666667,
+      "no_edit_ms": 217
+    },
+    {
+      "run": "repeat",
+      "frontend_jobs": 4,
+      "cold_ms": 565,
+      "edit_mean_ms": 482.3333333333333,
+      "no_edit_ms": 218
+    },
+    {
+      "run": "repeat",
+      "frontend_jobs": 8,
+      "cold_ms": 281,
+      "edit_mean_ms": 248,
+      "no_edit_ms": 124
+    }
+  ],
+  "outcomes": {
+    "lane": {
+      "status": "pass",
+      "reason": "Every arm rebuilt after each edit, kept the output, and left the no-edit control fresh. The build output named the requested frontend job count."
+    },
+    "flag_forwarded": true,
+    "edits_rebuilt": true,
+    "no_edit_recompiled": false,
+    "reproducibility": "overlapping-cold-and-edit-ranges"
+  },
+  "claims": [
+    "The cold build and every edit build name the requested frontend job count.",
+    "Every edit rebuilds the case and keeps the expected output.",
+    "The no-edit control does not rebuild the case.",
+    "The cold and edit ranges overlap across the two runs.",
+    "The four-job cold arm is slower in both runs.",
+    "The edit timings are non-monotonic in the job count.",
+    "The pilot supports no speedup claim."
+  ],
+  "limitations": [
+    "The pilot uses one host, one generated case, and one prepared dependency.",
+    "The case is not a whole workspace.",
+    "Wall-clock timing is noisy. The no-edit control varies across runs.",
+    "The pilot does not qualify a production incremental build.",
+    "The default pin and backend behavior stay unchanged."
+  ]
+}

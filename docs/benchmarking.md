@@ -329,6 +329,7 @@ The no-edit control must not recompile.
 An edit that skips the rebuild fails the arm.
 
 Every arm uses a fresh project and target directory.
+The [incremental receipt](../validation/frontend-jobs/incremental-receipt.json) records two runs with three edits.
 The toolchain, job count, edits, and source digest stay in `identity.json`.
 The command runs one crate and comment-only edits.
 It does not show whole-workspace behavior.
