@@ -765,6 +765,7 @@ impl RustRunner {
         let encoded = encoded_rustflags(opt_level, self.frontend_jobs);
         command
             .env("RUSTUP_TOOLCHAIN", &self.toolchain)
+            .env("CARGO_HOME", self.root.join("cargo-home"))
             .env("RUSTC", &self.rustc)
             .env("RUSTC_WRAPPER", "")
             .env("RUSTC_WORKSPACE_WRAPPER", "")
