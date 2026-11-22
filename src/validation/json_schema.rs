@@ -71,6 +71,47 @@ const COLLISION_SCHEMA: &str = r#"{
   "required": ["foo-bar", "foo_bar"],
   "additionalProperties": false
 }"#;
+const CHOICE_SCHEMA: &str = r#"{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ChoiceRecord",
+  "type": "object",
+  "properties": {
+    "value": {"oneOf": [{"type": "integer"}, {"type": "number", "minimum": 0}]}
+  },
+  "required": ["value"],
+  "additionalProperties": false
+}"#;
+const ANY_SCHEMA: &str = r#"{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AnyRecord",
+  "type": "object",
+  "properties": {
+    "value": {"anyOf": [{"type": "integer"}, {"type": "number", "minimum": 0}]}
+  },
+  "required": ["value"],
+  "additionalProperties": false
+}"#;
+const DEFAULT_SCHEMA: &str = r#"{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DefaultRecord",
+  "type": "object",
+  "properties": {
+    "name": {"type": "string"},
+    "count": {"type": "integer", "default": 3}
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}"#;
+const ABSENT_SCHEMA: &str = r#"{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AbsentRecord",
+  "type": "object",
+  "properties": {
+    "note": {"type": ["string", "null"]}
+  },
+  "required": [],
+  "additionalProperties": false
+}"#;
 const FALSE_SCHEMA: &str = "false";
 const RECORD_CASES: [CaseSpec; 5] = [
     CaseSpec {
@@ -155,7 +196,90 @@ const KEYWORD_CASES: [CaseSpec; 3] = [
         expected: "invalid",
     },
 ];
-const FIXTURES: [FixtureSpec; 7] = [
+const CHOICE_CASES: [CaseSpec; 4] = [
+    CaseSpec {
+        label: "positive-number",
+        instance: r#"{"value":3.5}"#,
+        expected: "valid",
+    },
+    CaseSpec {
+        label: "integer-overlap",
+        instance: r#"{"value":3}"#,
+        expected: "known-mismatch",
+    },
+    CaseSpec {
+        label: "negative-integer",
+        instance: r#"{"value":-1}"#,
+        expected: "valid",
+    },
+    CaseSpec {
+        label: "string",
+        instance: r#"{"value":"x"}"#,
+        expected: "invalid",
+    },
+];
+const ANY_CASES: [CaseSpec; 4] = [
+    CaseSpec {
+        label: "integer",
+        instance: r#"{"value":3}"#,
+        expected: "valid",
+    },
+    CaseSpec {
+        label: "positive-number",
+        instance: r#"{"value":3.5}"#,
+        expected: "valid",
+    },
+    CaseSpec {
+        label: "negative-integer",
+        instance: r#"{"value":-1}"#,
+        expected: "valid",
+    },
+    CaseSpec {
+        label: "string",
+        instance: r#"{"value":"x"}"#,
+        expected: "invalid",
+    },
+];
+const DEFAULT_CASES: [CaseSpec; 3] = [
+    CaseSpec {
+        label: "present",
+        instance: r#"{"name":"x","count":4}"#,
+        expected: "valid",
+    },
+    CaseSpec {
+        label: "absent",
+        instance: r#"{"name":"x"}"#,
+        expected: "known-roundtrip-mismatch",
+    },
+    CaseSpec {
+        label: "wrong-type",
+        instance: r#"{"name":"x","count":"4"}"#,
+        expected: "invalid",
+    },
+];
+const ABSENT_CASES: [CaseSpec; 4] = [
+    CaseSpec {
+        label: "null",
+        instance: r#"{"note":null}"#,
+        expected: "known-roundtrip-mismatch",
+    },
+    CaseSpec {
+        label: "absent",
+        instance: r#"{}"#,
+        expected: "valid",
+    },
+    CaseSpec {
+        label: "present",
+        instance: r#"{"note":"x"}"#,
+        expected: "valid",
+    },
+    CaseSpec {
+        label: "number",
+        instance: r#"{"note":5}"#,
+        expected: "invalid",
+    },
+];
+const FIXTURES: [FixtureSpec; 11] = [
     FixtureSpec {
         name: "record",
         schema: JSON_SCHEMA,
@@ -178,6 +302,30 @@ const FIXTURES: [FixtureSpec; 7] = [
         name: "keywords",
         schema: KEYWORD_SCHEMA,
         cases: &KEYWORD_CASES,
+        expectation: Expectation::Agreement,
+    },
+    FixtureSpec {
+        name: "choice",
+        schema: CHOICE_SCHEMA,
+        cases: &CHOICE_CASES,
+        expectation: Expectation::Agreement,
+    },
+    FixtureSpec {
+        name: "any",
+        schema: ANY_SCHEMA,
+        cases: &ANY_CASES,
+        expectation: Expectation::Agreement,
+    },
+    FixtureSpec {
+        name: "default",
+        schema: DEFAULT_SCHEMA,
+        cases: &DEFAULT_CASES,
+        expectation: Expectation::Agreement,
+    },
+    FixtureSpec {
+        name: "absent",
+        schema: ABSENT_SCHEMA,
+        cases: &ABSENT_CASES,
         expectation: Expectation::Agreement,
     },
     FixtureSpec {
@@ -409,6 +557,9 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
                 let agreement = match case.expected {
                     "valid" => oracle_valid && generated_accepted && round_trip == Some(true),
                     "known-mismatch" => !oracle_valid && generated_accepted,
+                    "known-roundtrip-mismatch" => {
+                        oracle_valid && generated_accepted && round_trip == Some(false)
+                    }
                     _ => !oracle_valid && !generated_accepted,
                 };
                 cases.push(CaseReport {
@@ -445,17 +596,19 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
     let outcome = if passed {
         Outcome::Pass
     } else {
-        fixtures
-            .iter()
-            .find(|fixture| !fixture.passed)
-            .and_then(|fixture| fixture.cargo_build.as_ref())
-            .map(Outcome::from_process)
-            .unwrap_or(Outcome::Unverified)
+        match fixtures.iter().find(|fixture| !fixture.passed) {
+            Some(fixture) if !fixture.compiled => fixture
+                .cargo_build
+                .as_ref()
+                .map(Outcome::from_process)
+                .unwrap_or(Outcome::Unverified),
+            _ => Outcome::Unverified,
+        }
     };
     let total_cases: usize = fixtures.iter().map(|fixture| fixture.cases.len()).sum();
     let detail = if passed {
         format!(
-            "The generated Rust matched the oracle on {total_cases} instances across four generated schemas. The collision, false-schema, and compile-failure controls behaved as declared."
+            "The generated Rust matched the oracle on {total_cases} instances across eight generated schemas. The collision, false-schema, and compile-failure controls behaved as declared."
         )
     } else {
         "The generated Rust did not match the declared fixture expectations.".to_owned()
@@ -504,17 +657,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_corpus_covers_four_schemas_and_three_controls() {
-        assert_eq!(FIXTURES.len(), 7);
+    fn the_corpus_covers_eight_schemas_and_three_controls() {
+        assert_eq!(FIXTURES.len(), 11);
         assert_eq!(FIXTURES[0].cases.len(), 5);
         assert_eq!(FIXTURES[1].cases.len(), 4);
         assert_eq!(FIXTURES[2].cases.len(), 3);
         assert_eq!(FIXTURES[3].cases.len(), 3);
-        assert_eq!(FIXTURES[4].expectation, Expectation::GenerationRejected);
-        assert_eq!(FIXTURES[5].expectation, Expectation::GenerationRejected);
-        assert_eq!(FIXTURES[6].expectation, Expectation::CompileFailure);
+        assert_eq!(FIXTURES[4].cases.len(), 4);
+        assert_eq!(FIXTURES[5].cases.len(), 4);
+        assert_eq!(FIXTURES[6].cases.len(), 3);
+        assert_eq!(FIXTURES[7].cases.len(), 4);
+        assert_eq!(FIXTURES[8].expectation, Expectation::GenerationRejected);
+        assert_eq!(FIXTURES[9].expectation, Expectation::GenerationRejected);
+        assert_eq!(FIXTURES[10].expectation, Expectation::CompileFailure);
         assert_eq!(FIXTURES[0].cases[1].expected, "known-mismatch");
         assert!(FIXTURES[0].cases[1].instance.contains("\"a\":2"));
+        assert_eq!(FIXTURES[6].cases[1].expected, "known-roundtrip-mismatch");
+        assert_eq!(FIXTURES[7].cases[0].expected, "known-roundtrip-mismatch");
     }
 
     #[test]
@@ -527,6 +686,10 @@ mod tests {
         assert!(!KEYWORD_SCHEMA.contains("\"foo_bar\""));
         assert!(COLLISION_SCHEMA.contains("\"foo-bar\""));
         assert!(COLLISION_SCHEMA.contains("\"foo_bar\""));
+        assert!(CHOICE_SCHEMA.contains("\"oneOf\""));
+        assert!(ANY_SCHEMA.contains("\"anyOf\""));
+        assert!(DEFAULT_SCHEMA.contains("\"default\": 3"));
+        assert!(ABSENT_SCHEMA.contains("\"null\""));
         assert!(STATUS_SCHEMA.contains("\"enum\""));
         assert!(STATUS_SCHEMA.contains("\"const\""));
         assert!(STATUS_SCHEMA.contains("\"null\""));

@@ -659,7 +659,11 @@ The enum and nullable instances are rejected by both.
 The const instance is the second expected typify limit.
 The collision and false-schema controls record generation rejection.
 The compile-failure control checks a planted generated build failure.
-The extended lane uses four generated schemas, 15 instances, and three controls.
+A further extension adds `oneOf`, `anyOf`, default, and absent-versus-null schemas.
+The overlapping `oneOf` instance is a known mismatch.
+The default and absent fixtures record known round-trip mismatches.
+Repeated runs reproduce the generated digests and classifications.
+The extended lane uses eight generated schemas, 30 instances, and three controls.
 
 The generator and oracle stay separate.
 The default lanes stay unchanged.
