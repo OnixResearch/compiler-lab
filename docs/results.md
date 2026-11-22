@@ -662,6 +662,15 @@ The [receipt](../validation/tla-verus/receipt.json) records the pins, commands, 
 The default lanes stay unchanged.
 This record tracks [#264](https://github.com/brittonr/compiler-lab/issues/264).
 
+### TensorLean upstream gate
+
+The pinned TensorLean tree at `fbab339` contains `README.md` and `assets`.
+The current head at `3e83208` has the same shape.
+No release, paper, PTX semantics, specifications, or Lean proofs are public.
+No replay ran.
+The [receipt](../validation/tensorlean/receipt.json) records the gate.
+This record tracks [#269](https://github.com/brittonr/compiler-lab/issues/269).
+
 ### Artifacts awaiting tools
 
 The following issues keep their pins in the issue text.
@@ -669,7 +678,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 
 | Issue | Artifact | Gate |
 | --- | --- | --- |
-| [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README and assets only at `3e83208`; no release or license |
+| [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | Pinned tree has README and assets only; no release, paper, or proofs |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Driver builds solar; its ELF check refuses the Mach-O host binary |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | Nightly bundle installs; iddqd test target finds no entry points |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR and checkfree controls pass; decision INCONCLUSIVE |

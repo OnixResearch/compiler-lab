@@ -1,43 +1,22 @@
 {
   "schema": 1,
-  "compiler_lab_revision": "a171193f5fe192a56b9105cf44f76dc7ee2167b8",
-  "repository": {
-    "url": "https://github.com/TensorLean/TensorLean",
-    "pinned": "fbab339b7d5ad1563aee82f9ed2d82f0adc76df3",
-    "head": "3e83208f3b11fa96ca9e2097e2f1bd524b0c60c2",
-    "license": null,
-    "pushed_at": "2026-11-22T01:19:14Z",
-    "pinned_tree": [
-      "README.md",
-      "assets/tensorlean-banner-dark.png",
-      "assets/tensorlean-banner.png"
-    ],
-    "head_tree": [
-      "README.md",
-      "assets/tensorlean-banner-dark.png",
-      "assets/tensorlean-banner.png"
-    ]
-  },
-  "host": {
-    "lean": "4.35.0",
-    "gpu_replay": "not-run"
-  },
-  "outcomes": {
-    "release": {
-      "status": "unsupported",
-      "reason": "The pinned and current trees hold only a README and assets. The paper, PTX semantics, specifications, and proofs are absent."
-    },
-    "replay": "not-run"
-  },
-  "claims": [
-    "The authors report 149 open-source kernel instances verified on PTX.",
-    "The authors report 83 proved-correct instances and 66 with reported bugs.",
-    "The authors report a median verification time of about 10 minutes and 50 minutes for the largest instance.",
-    "The stated trusted base includes tensor-core rounding, kernel specifications, a PTX parser, and the Lean kernel."
-  ],
+  "issue": 269,
+  "repository": "https://github.com/TensorLean/TensorLean",
+  "pinned_revision": "fbab339b7d5ad1563aee82f9ed2d82f0adc76df3",
+  "observed_head": "3e83208f3b11fa96ca9e2097e2f1bd524b0c60c2",
+  "contents": ["README.md", "assets"],
+  "releases": 0,
+  "license": null,
+  "paper": false,
+  "ptx_semantics": false,
+  "specifications": false,
+  "lean_proofs": false,
+  "outcome": "blocked",
+  "replay_ran": false,
   "limitations": [
-    "The lab did not replay a proved-correct case or a reported-bug case.",
-    "The lab did not check the trusted-base inventory or a Lean toolchain against a release.",
-    "The announcement README is not an executable proof artifact."
+    "The pinned tree has only a README and assets.",
+    "No replayable TensorLean release is public.",
+    "No Lean proof or GPU kernel ran.",
+    "The default lanes stay unchanged."
   ]
 }
