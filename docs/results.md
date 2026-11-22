@@ -504,7 +504,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria, opam, or dune; iddqd pinned |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Go 1.26.4 and Rocq 9.1.1 present; Goose lane not added |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
-| [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | No interpreter, llvmbpf, or AOT toolchain |
+| [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | Clang BPF present; no bpftool, llvmbpf, ubpf, or AOT runner |
 
 These gates stay separate from the record of completed runs.
 A later tool install does not turn a no-run entry into a result.
@@ -596,6 +596,19 @@ The receipt records the missing verifier.
 The ordered-map harness keeps its single-leaf, callback, and omitted-Drop limits.
 The default lanes stay unchanged.
 This record tracks [#252](https://github.com/brittonr/compiler-lab/issues/252).
+
+### eBPF lane gate
+
+The [receipt](../validation/ebpf/receipt.json) records the host and the missing runtimes.
+The host has Clang 21.1.8 with BPF targets and LLVM objdump.
+The host has no bpftool, llvmbpf, ubpf, llc, or AOT runner.
+The host is Darwin arm64.
+The lanes did not start.
+
+The receipt records the missing runtime.
+The exact-byte and proof-localized diagnostic claims stay unverified.
+The default lanes stay unchanged.
+This record tracks [#249](https://github.com/brittonr/compiler-lab/issues/249) and [#248](https://github.com/brittonr/compiler-lab/issues/248).
 
 ## Unavailable model evaluations
 
