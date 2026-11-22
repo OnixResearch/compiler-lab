@@ -39,6 +39,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [`self-profile`](benchmarking.md#attach-rustc-self-profiles) | Retained rustc self-profiles and exclusive query summaries |
 | [`mca`](#assembly-cost-estimates) | One retained block with modeled cycles and a separate observed process time |
 | [`incremental`](benchmarking.md#compare-nightly-incremental-edits) | Repeated small-edit rebuilds across frontend job counts |
+| [`process-net`](#process-networks) | Two processes, ordered channels, capacity deadlock, and a compiled net |
 | `matrix` | Selected checks across rustc, cg-clif, and cg-gcc |
 | `snapshots` | Function-level MIR, LLBC, and VIR snapshots |
 | `tools` | Tool identities without translation |
@@ -988,6 +989,32 @@ Replay reads the retained request and refuses changed RTL, harness, contract, or
 The retained `defect-matrix.json` links each negative control to its obligation and evidence kind.
 A later handoff defect stays hidden below its observable bound.
 The corrected companion holds the same obligations at the small and large initialization configurations.
+
+### Process networks
+
+```sh
+./target/debug/compiler-lab validate process-net --out runs/validation-process-net
+```
+
+The first profile has two deterministic processes and two ordered channels.
+Each process sends two tokens, then receives two.
+The command runs the unbounded reference, capacity one, and capacity two.
+It compiles each program into the `process-net-rules-v1` vocabulary.
+
+The reference and the net engine explore the same finite state space.
+The unbounded and capacity-two runs must complete with equal ordered outputs and events.
+The capacity-one run must deadlock at phases 1 and 1, with one token in each channel.
+The report retains the program, the net, the deadlock state, and the event trace.
+
+Controls cover swapped FIFO order, a dropped token, a duplicated token, an off-by-one capacity, a premature completion, and a spurious wakeup.
+The distinct and repeated payload cases both run.
+`--replay` verifies the retained program and net identities and reproduces the observations.
+A state limit reports `unsupported`.
+A changed net fails the replay.
+
+The profile covers one finite fixture.
+It is not a general process-to-net translation proof or a concurrency proof.
+A deadlock witness covers the declared bounds only.
 
 ### Pinned Fursoy FIFO qualification
 

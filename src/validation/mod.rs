@@ -28,6 +28,7 @@ pub mod mm0_certificate;
 pub mod optimization_pilot;
 pub mod oracle_matrix;
 pub mod pipeline;
+pub mod process_net;
 pub mod provenance;
 pub mod regression;
 pub mod relax;
@@ -106,6 +107,8 @@ pub enum Checks {
     Mca(mca::Options),
     /// Compare the Charon and Eurydice pipeline with rustc.
     Pipeline(pipeline::Options),
+    /// Check a finite process network against a compiled net and bounded channels.
+    ProcessNet(process_net::Options),
     /// Capture or compare versioned MIR snapshots.
     Snapshots(snapshots::Options),
     /// Record identities for the external compiler and proof tools.
@@ -194,6 +197,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Matrix(options) => matrix::run(options),
         Checks::Mca(options) => mca::run(options),
         Checks::Pipeline(options) => pipeline::run(options),
+        Checks::ProcessNet(options) => process_net::run(options),
         Checks::Snapshots(options) => snapshots::run(options),
         Checks::Tools(options) => tools::run(options),
         Checks::Ecosystem(options) => ecosystem::run(options),

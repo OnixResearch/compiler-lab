@@ -960,6 +960,22 @@ const PROFILES: &[ProfileFact] = &[
         restrictions: &["The campaign compiles only. Programs do not execute."],
     },
     ProfileFact {
+        id: "process-net",
+        purpose: "Check a finite process network against a compiled net and bounded channels.",
+        tools: &[],
+        prerequisites: &[
+            "The embedded two-process, two-channel program or a retained program.",
+            "A state limit for the finite search.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &["A state search above --max-states"],
+        restrictions: &[
+            "The first fixture covers two processes and capacity one or two.",
+            "The result is not a general translation theorem.",
+            "A deadlock witness is a finite reachable state.",
+        ],
+    },
+    ProfileFact {
         id: "incremental",
         purpose: "Measure repeated small-edit incremental builds across frontend job counts.",
         tools: &[],
