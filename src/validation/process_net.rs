@@ -13,6 +13,7 @@ use serde_json::Value;
 use std::collections::{BTreeSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 const SCHEMA: u32 = 1;
 const PROFILE: &str = "process-net-v1";
@@ -165,6 +166,9 @@ struct Exploration {
     deadlock: Option<Route>,
     states: usize,
     transitions: usize,
+    queue_high_water: usize,
+    sends: usize,
+    receives: usize,
     limit_hit: bool,
 }
 
@@ -180,6 +184,33 @@ struct RunReport {
     events: Vec<Event>,
     deadlock_state: Option<State>,
     detail: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct CaseTiming {
+    construction_us: u64,
+    search_us: u64,
+    readback_us: u64,
+    total_us: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct CaseThroughput {
+    reference_states: usize,
+    net_states: usize,
+    reference_transitions: usize,
+    net_transitions: usize,
+    queue_high_water: usize,
+    sends: usize,
+    receives: usize,
+    states_per_second: f64,
+    transitions_per_second: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct Continuation {
+    decision: &'static str,
+    rationale: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -206,6 +237,8 @@ struct CaseReport {
     capacity_one: RunReport,
     capacity_two: RunReport,
     controls: Vec<ControlRecord>,
+    timing: CaseTiming,
+    throughput: Option<CaseThroughput>,
     passed: bool,
     detail: String,
 }
@@ -249,6 +282,7 @@ struct Report {
     detail: String,
     max_states: u64,
     cases: Vec<CaseReport>,
+    continuation: Continuation,
     replay: Option<ReplayReport>,
 }
 
@@ -257,6 +291,8 @@ struct CaseRun {
     capacity_one: RunReport,
     capacity_two: RunReport,
     controls: Vec<ControlRecord>,
+    timing: CaseTiming,
+    throughput: Option<CaseThroughput>,
     passed: bool,
     detail: String,
     net: Net,
@@ -279,6 +315,10 @@ pub fn run(options: Options) -> Result<bool> {
             detail: super::sentence(format!("The process-net check failed: {error:#}")),
             max_states: options.max_states,
             cases: Vec::new(),
+            continuation: Continuation {
+                decision: "stop",
+                rationale: "The process-net check did not complete.".to_owned(),
+            },
             replay: None,
         },
     };
@@ -320,6 +360,8 @@ fn fresh(session: &mut Session, options: &Options) -> Result<Report> {
             capacity_one: run.capacity_one,
             capacity_two: run.capacity_two,
             controls: run.controls,
+            timing: run.timing,
+            throughput: run.throughput,
             passed: run.passed,
             detail: run.detail,
         });
@@ -354,27 +396,44 @@ fn fresh(session: &mut Session, options: &Options) -> Result<Report> {
         detail,
         max_states: options.max_states,
         cases,
+        continuation: if passed {
+            Continuation {
+                decision: "continue",
+                rationale: "The first fixture keeps the net observations equal to the reference. More finite streaming fixtures are justified.".to_owned(),
+            }
+        } else {
+            Continuation {
+                decision: "stop",
+                rationale: "The first fixture did not meet its conformance gate.".to_owned(),
+            }
+        },
         replay: None,
     })
 }
 
 fn evaluate_case(program: &Program, max_states: u64) -> Result<CaseRun> {
+    let start = Instant::now();
+    let construction = Instant::now();
     let net = compile(program);
     validate_net(&net)?;
-    let reference = explore(max_states, |state| reference_steps(program, state));
-    let net_unbounded = explore(max_states, |state| net_steps(&net, state));
     let cap1 = with_capacity(program, 1);
     let cap1_net = compile(&cap1);
-    let reference_one = explore(max_states, |state| reference_steps(&cap1, state));
-    let net_one = explore(max_states, |state| net_steps(&cap1_net, state));
     let cap2 = with_capacity(program, 2);
     let cap2_net = compile(&cap2);
+    let construction_us = construction.elapsed().as_micros() as u64;
+    let search = Instant::now();
+    let reference = explore(max_states, |state| reference_steps(program, state));
+    let net_unbounded = explore(max_states, |state| net_steps(&net, state));
+    let reference_one = explore(max_states, |state| reference_steps(&cap1, state));
+    let net_one = explore(max_states, |state| net_steps(&cap1_net, state));
     let reference_two = explore(max_states, |state| reference_steps(&cap2, state));
     let net_two = explore(max_states, |state| net_steps(&cap2_net, state));
+    let controls = controls(program, &reference, &reference_one);
+    let search_us = search.elapsed().as_micros() as u64;
+    let readback = Instant::now();
     let unbounded = run_report(&reference, &net_unbounded, program);
     let capacity_one = run_report(&reference_one, &net_one, &cap1);
     let capacity_two = run_report(&reference_two, &net_two, &cap2);
-    let controls = controls(program, &reference, &reference_one);
     let unbounded_match = reference.completion.is_some()
         && net_unbounded.completion.is_some()
         && reference.completion.as_ref().map(|path| &path.state.outputs)
@@ -401,6 +460,50 @@ fn evaluate_case(program: &Program, max_states: u64) -> Result<CaseRun> {
         || reference_two.limit_hit
         || net_two.limit_hit;
     let passed = unbounded_match && one_match && two_match && controls_ok && !limit;
+    let throughput = if unbounded_match && two_match {
+        let reference_states = reference.states + reference_two.states;
+        let net_states = net_unbounded.states + net_two.states;
+        let reference_transitions = reference.transitions + reference_two.transitions;
+        let net_transitions = net_unbounded.transitions + net_two.transitions;
+        let queue_high_water = [
+            reference.queue_high_water,
+            net_unbounded.queue_high_water,
+            reference_two.queue_high_water,
+            net_two.queue_high_water,
+        ]
+        .into_iter()
+        .max()
+        .unwrap_or(0);
+        let sends = reference.sends + net_unbounded.sends + reference_two.sends + net_two.sends;
+        let receives =
+            reference.receives + net_unbounded.receives + reference_two.receives + net_two.receives;
+        let seconds = search_us as f64 / 1_000_000.0;
+        let total_states = (reference_states + net_states) as f64;
+        let total_transitions = (reference_transitions + net_transitions) as f64;
+        Some(CaseThroughput {
+            reference_states,
+            net_states,
+            reference_transitions,
+            net_transitions,
+            queue_high_water,
+            sends,
+            receives,
+            states_per_second: if seconds > 0.0 {
+                total_states / seconds
+            } else {
+                0.0
+            },
+            transitions_per_second: if seconds > 0.0 {
+                total_transitions / seconds
+            } else {
+                0.0
+            },
+        })
+    } else {
+        None
+    };
+    let readback_us = readback.elapsed().as_micros() as u64;
+    let total_us = start.elapsed().as_micros() as u64;
     let detail = if limit {
         "The finite search hit the state limit.".to_owned()
     } else if !unbounded_match {
@@ -419,6 +522,13 @@ fn evaluate_case(program: &Program, max_states: u64) -> Result<CaseRun> {
         capacity_one,
         capacity_two,
         controls,
+        timing: CaseTiming {
+            construction_us,
+            search_us,
+            readback_us,
+            total_us,
+        },
+        throughput,
         passed,
         detail,
         net,
@@ -721,6 +831,13 @@ where
         }
         let next = steps(&state);
         result.transitions += next.len();
+        for step in &next {
+            result.queue_high_water = result.queue_high_water.max(step.event.queue_len);
+            match step.event.kind {
+                EventKind::Send => result.sends += 1,
+                EventKind::Receive => result.receives += 1,
+            }
+        }
         if next.is_empty() && result.deadlock.is_none() {
             result.deadlock = Some(Route {
                 state: state.clone(),
@@ -1022,6 +1139,17 @@ fn replay(_session: &mut Session, _options: &Options, source: &Path) -> Result<R
         },
         max_states: identity.max_states,
         cases: Vec::new(),
+        continuation: if passed {
+            Continuation {
+                decision: "continue",
+                rationale: "The replay reproduces the first finite streaming fixture.".to_owned(),
+            }
+        } else {
+            Continuation {
+                decision: "stop",
+                rationale: "The replay did not reproduce the first fixture.".to_owned(),
+            }
+        },
         replay: Some(ReplayReport {
             source: source.display().to_string(),
             identities_match: all_match,
@@ -1077,6 +1205,15 @@ mod tests {
             reference.completion.expect("The reference completes").state.outputs,
             net.completion.expect("The net completes").state.outputs
         );
+    }
+
+    #[test]
+    fn the_exploration_counts_sends_and_queue_depth() {
+        let program = program();
+        let run = explore(4096, |state| reference_steps(&program, state));
+        assert!(run.sends > 0);
+        assert!(run.receives > 0);
+        assert!(run.queue_high_water >= 1);
     }
 
     #[test]

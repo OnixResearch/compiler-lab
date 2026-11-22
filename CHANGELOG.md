@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Record phase timing, queue high-water, search counts, and a continuation decision.
 - Add the process-net profile with capacity deadlock and net replay.
 - Check swapped, dropped, duplicated, off-by-one, premature, and spurious controls.
 - Record per-unit Cargo durations and peak memory in the incremental report.

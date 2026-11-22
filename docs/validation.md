@@ -1012,6 +1012,11 @@ The distinct and repeated payload cases both run.
 A state limit reports `unsupported`.
 A changed net fails the replay.
 
+The report records construction, search, readback, and total phase timing.
+It records explored states, transitions, send and receive counts, and the queue high-water mark.
+Search rates appear only for completed matched workloads.
+A continuation decision records whether more finite streaming fixtures are justified.
+
 The profile covers one finite fixture.
 It is not a general process-to-net translation proof or a concurrency proof.
 A deadlock witness covers the declared bounds only.
