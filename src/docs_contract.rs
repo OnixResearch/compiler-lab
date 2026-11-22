@@ -2350,6 +2350,50 @@ mod tests {
         );
     }
 
+    /// Every reproducer that the defect record cites stays in the repository.
+    #[test]
+    fn the_upstream_defect_record_keeps_its_reproducers() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let text = std::fs::read_to_string(root.join("docs/upstream-defects.md"))
+            .expect("The defect record reads");
+        for link in [
+            "https://github.com/souffle-lang/souffle/issues/2601",
+            "https://github.com/souffle-lang/souffle/pull/2602",
+            "https://github.com/llvm/llvm-project/issues/124387",
+        ] {
+            assert!(text.contains(link), "The record links {link}");
+        }
+        let prefix = "tests/fixtures/upstream-defects/";
+        let mut cited = 0;
+        for line in text.lines() {
+            let mut rest = line;
+            while let Some(start) = rest.find(prefix) {
+                rest = &rest[start..];
+                let end = rest
+                    .find(|character: char| {
+                        !(character.is_ascii_alphanumeric() || "._-/".contains(character))
+                    })
+                    .unwrap_or(rest.len());
+                let path = &rest[..end];
+                assert!(
+                    root.join(path).exists(),
+                    "The record cites a missing reproducer: {path}"
+                );
+                cited += 1;
+                rest = &rest[end..];
+            }
+        }
+        assert!(
+            cited >= 2,
+            "The record cites its reproducer and its expected rows"
+        );
+        let expected = std::fs::read_to_string(
+            root.join("tests/fixtures/upstream-defects/souffle-2601.expected.csv"),
+        )
+        .expect("The expected rows read");
+        assert_eq!(expected.trim(), "1", "The record keeps the expected row");
+    }
+
     /// The benchmark guide states its sample bounds.
     #[test]
     fn the_benchmark_guide_states_its_sample_bounds() {

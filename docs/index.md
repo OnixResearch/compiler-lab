@@ -78,6 +78,7 @@ Each guide states its own prerequisites and trust boundary.
 - [`flake.nix`](../flake.nix), [`flake.lock`](../flake.lock), [`devenv.nix`](../devenv.nix), and [`devenv.lock`](../devenv.lock): pinned environments and checks.
 - [`src/validation/`](../src/validation/): validation adapters, proof manifests, and external tool pins.
 - [`tests/fixtures/`](../tests/fixtures/): tracked fixtures, control inputs, and corpus manifests.
+- [`docs/upstream-defects.md`](upstream-defects.md): defects found in other tools, with reduced reproducers, issue links, and statuses.
 - [`CONTRIBUTING.md`](../CONTRIBUTING.md): contribution and review requirements.
 - [`CHANGELOG.md`](../CHANGELOG.md): project history.
 

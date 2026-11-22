@@ -1,0 +1,7 @@
+// Soufflé 2.5 drops the row for this rule. See docs/upstream-defects.md.
+// The two zero literals have the same inferred type, but their AST nodes differ.
+
+.decl hit(value: unsigned)
+.output hit
+
+hit(1u) :- rhs = (0u), rhs = 0.
