@@ -346,7 +346,7 @@ The per-unit peak memory is rustc's reported peak for that unit.
 It is not a process-tree RSS measurement.
 Each sample also records child user and system CPU milliseconds.
 The report records their ratio to the build wall time.
-The ratio is a coarse process-tree estimate, not a core-level utilization measurement.
+The ratio is a coarse process-tree estimate, not a core-level measure.
 
 ## CI and measurement limits
 
