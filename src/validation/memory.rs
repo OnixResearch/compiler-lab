@@ -126,10 +126,19 @@ enum Verdict {
     ReferenceInvalid,
     CandidateDefect,
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum CellState {
+    Completed,
+    Unsupported,
+    Unattempted,
+}
+
 #[derive(Serialize)]
 struct SeedCell {
     target: String,
     target_host: bool,
+    state: CellState,
     seed: u64,
     borrow_model: MiriBorrowModel,
     provenance: MiriProvenance,
@@ -381,6 +390,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     }
     let detector = prepare_detector(options, session, report)?;
     report.detector = Some(detector.clone());
+    let mut stopped: Option<(String, Outcome)> = None;
     for (index, case) in report.cases.iter_mut().enumerate() {
         screen_case(
             session,
@@ -392,8 +402,8 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             &options.miri_provenances,
         )?;
         if matches!(case.outcome, Outcome::Timeout | Outcome::StorageLimit) {
-            report.outcome = case.outcome;
-            return Ok(());
+            stopped = Some((case.name.clone(), case.outcome));
+            break;
         }
         if case
             .detector_execution
@@ -409,6 +419,25 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             ));
             return Ok(());
         }
+    }
+    if let Some((name, outcome)) = stopped {
+        for case in &mut report.cases {
+            if case.seed_cells.is_empty() {
+                fill_unattempted(
+                    case,
+                    &detector,
+                    &options.miri_seeds,
+                    &options.miri_borrow_models,
+                    &options.miri_provenances,
+                    &name,
+                );
+            }
+        }
+        report.outcome = outcome;
+        report.detail = Some(format!(
+            "The memory matrix stopped at {name}. The remaining cells are unattempted."
+        ));
+        return Ok(());
     }
     let control_passed = report
         .cases
@@ -1183,7 +1212,8 @@ fn screen_case(
         DetectorMode::Miri => {
             let mut cells = Vec::new();
             let mut compatibility: Option<(String, ProcessOutput)> = None;
-            for target in &detector.targets {
+            let mut stop: Option<(Outcome, ProcessOutput)> = None;
+            'matrix: for target in &detector.targets {
                 for seed in seeds {
                     for model in models {
                         for provenance in provenances {
@@ -1261,6 +1291,7 @@ fn screen_case(
                             cells.push(SeedCell {
                                 target: target.triple.clone(),
                                 target_host: target.host,
+                                state: CellState::Completed,
                                 seed: *seed,
                                 borrow_model: *model,
                                 provenance: *provenance,
@@ -1277,9 +1308,48 @@ fn screen_case(
                             {
                                 compatibility = Some((target.triple.clone(), execution.clone()));
                             }
+                            if matches!(outcome, Outcome::Timeout | Outcome::StorageLimit) {
+                                stop = Some((outcome, execution));
+                                break 'matrix;
+                            }
                         }
                     }
                 }
+            }
+            if let Some((outcome, execution)) = stop {
+                for target in &detector.targets {
+                    for seed in seeds {
+                        for model in models {
+                            for provenance in provenances {
+                                let recorded = cells.iter().any(|cell| {
+                                    cell.target == target.triple
+                                        && cell.seed == *seed
+                                        && cell.borrow_model == *model
+                                        && cell.provenance == *provenance
+                                });
+                                if !recorded {
+                                    cells.push(unattempted_cell(
+                                        target,
+                                        *seed,
+                                        *model,
+                                        *provenance,
+                                        miri_flags(*seed, *model, *provenance),
+                                        format!(
+                                            "The matrix stopped at {}. This cell is unattempted.",
+                                            case.name
+                                        ),
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+                case.seed_cells = cells;
+                case.outcome = outcome;
+                case.validity = Validity::Unknown;
+                case.verdict = Verdict::Unverified;
+                case.detector_execution = Some(execution);
+                return Ok(());
             }
             case.seed_cells = cells;
             compatibility.context("The Miri compatibility cell is absent")?
@@ -1387,6 +1457,7 @@ fn unexecuted_cell(
     SeedCell {
         target: target.triple.clone(),
         target_host: target.host,
+        state: CellState::Unsupported,
         seed,
         borrow_model,
         provenance,
@@ -1395,6 +1466,58 @@ fn unexecuted_cell(
         outcome: Outcome::Unsupported,
         note: Some(note),
         detector_execution: None,
+    }
+}
+
+fn unattempted_cell(
+    target: &DetectorTarget,
+    seed: u64,
+    borrow_model: MiriBorrowModel,
+    provenance: MiriProvenance,
+    flags: String,
+    note: String,
+) -> SeedCell {
+    SeedCell {
+        target: target.triple.clone(),
+        target_host: target.host,
+        state: CellState::Unattempted,
+        seed,
+        borrow_model,
+        provenance,
+        flags,
+        validity: Validity::Unknown,
+        outcome: Outcome::Unverified,
+        note: Some(note),
+        detector_execution: None,
+    }
+}
+
+fn fill_unattempted(
+    case: &mut CaseReport,
+    detector: &DetectorIdentity,
+    seeds: &[u64],
+    models: &[MiriBorrowModel],
+    provenances: &[MiriProvenance],
+    stop: &str,
+) {
+    if detector.mode != DetectorMode::Miri {
+        return;
+    }
+    for target in &detector.targets {
+        for seed in seeds {
+            for model in models {
+                for provenance in provenances {
+                    case.seed_cells.push(unattempted_cell(
+                        target,
+                        *seed,
+                        *model,
+                        *provenance,
+                        miri_flags(*seed, *model, *provenance),
+                        format!("The matrix stopped at {stop}. This cell is unattempted."),
+                    ));
+                }
+            }
+        }
     }
 }
 
@@ -2035,6 +2158,28 @@ mod tests {
                 .map(String::as_str),
             Some("32:little\n")
         );
+    }
+
+    #[test]
+    fn unattempted_cells_do_not_claim_detector_evidence() {
+        let target = DetectorTarget {
+            triple: "aarch64-apple-darwin".to_owned(),
+            host: true,
+            sysroot: PathBuf::from("/tmp/sysroot"),
+            libraries: true,
+            setup: None,
+        };
+        let cell = unattempted_cell(
+            &target,
+            3,
+            MiriBorrowModel::Default,
+            MiriProvenance::Permissive,
+            miri_flags(3, MiriBorrowModel::Default, MiriProvenance::Permissive),
+            "The matrix stopped at case.".to_owned(),
+        );
+        assert_eq!(cell.state, CellState::Unattempted);
+        assert_eq!(cell.outcome, Outcome::Unverified);
+        assert!(cell.detector_execution.is_none());
     }
 
     #[test]

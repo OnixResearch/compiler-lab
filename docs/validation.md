@@ -587,6 +587,10 @@ The seed list must include 0.
 The lane runs each case under every target, seed, model, and provenance.
 Each case report holds one cell for each combination.
 A cell names its target, seed, model, provenance, validity, outcome, and optional note.
+A completed cell names its state `completed`.
+An unsupported target or missing expectation names its state `unsupported`.
+A timeout or storage stop names later cells `unattempted`.
+The stop detail names the case where the matrix stopped.
 A prepared sysroot must hold `lib/rustlib/<triple>/lib` for a target.
 A missing target library makes each of its cells `unsupported`.
 An explicitly requested target must pass its compatibility cell.
@@ -612,6 +616,8 @@ Seed 0 takes the safe path. A nonzero seed can take the unsafe path.
 The lane records that rejection as a seed difference.
 The report detail names the failing seed.
 Each Miri command passes `COMPILER_LAB_MIRI_SEED` with the current seed.
+A timeout or storage stop ends further detector and native case work.
+The report keeps completed cells and records later cells as `unattempted`.
 `detector.targets` records each triple, host flag, sysroot path, library availability, and setup output.
 
 A failed sysroot setup names the first error line and points at the recorded target entry.
