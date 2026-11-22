@@ -606,6 +606,9 @@ Five interleaved trials give these descriptive medians:
 Five paired trials give overlapping ranges on both graphs.
 The frozen criterion returns INCONCLUSIVE.
 The Goose medians are about 1.23 times the best native median.
+No power or throttle counters were sampled.
+The timing difference stays unattributed.
+Replay with `python3 validation/goose/csr/run.py --goose <path> --trials 5`.
 The runtime-input result is one bounded traversal on one host.
 The checkfree kernel uses `u32 upto targets` offsets and asserts `start <= end`.
 It compiles and prints `297`.

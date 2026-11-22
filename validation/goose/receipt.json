@@ -134,10 +134,24 @@
       "diagnostic": "checkfree fn traversal keeps a bounds check: slice targets[start..end]: nothing shows the lower bound <= the upper bound"
     }
   },
+  "mechanism": {
+    "status": "unattributed",
+    "reason": "No power or throttle counters were sampled. The timing difference stays unattributed to throttling.",
+    "counters": []
+  },
+  "replay": {
+    "goose": ".tools/goose-source/build/goose",
+    "command": "python3 validation/goose/csr/run.py --goose .tools/goose-source/build/goose --trials 5 --out runs/goose-csr.json",
+    "inputs": [
+      "validation/goose/csr/csr_input.txt",
+      "validation/goose/csr/csr_wrong.txt",
+      "validation/goose/csr/csr_invalid.txt"
+    ]
+  },
   "outcomes": {
     "lane": {
       "status": "partial",
-      "reason": "The pinned Goose compiler builds. The CSR harness passes the valid graph, the wrong-output control, the checked-index arm, and the checkfree controls. The paired decision criteria stay unrun."
+      "reason": "The pinned Goose compiler builds. The CSR harness passes the valid graph, the wrong-output control, the checked-index arm, and the checkfree controls. The paired decision is INCONCLUSIVE, and the mechanism stays unattributed."
     },
     "csr_fixture": "pass-harness",
     "checkfree_control": "pass"
@@ -157,6 +171,7 @@
     "A target 9 aborts at construction with an out-of-bounds diagnostic.",
     "Five paired trials give overlapping ranges on both graphs.",
     "The frozen criterion returns INCONCLUSIVE, and the Goose medians are about 1.23 times the best native median.",
+    "No power or throttle counters were sampled, so the timing difference stays unattributed.",
     "The Perbase post reports Rust with Seqair at 7.16 seconds and Goose at 5.88 seconds.",
     "The author's later cohort reports Goose 5.15 seconds and Rust 5.24 seconds with overlapping ranges.",
     "Goose checkfree requires a compiler proof that checks are eliminated.",
@@ -165,7 +180,7 @@
   "limitations": [
     "The runtime-input comparison uses two fixed graphs and one host.",
     "The paired ranges overlap, so the decision stays INCONCLUSIVE.",
-    "The lab did not collect power or throttle counters.",
+    "No power or throttle counters were sampled, so the mechanism stays unattributed.",
     "The checked-index arm uses one fixed node table and one invalid input.",
     "The checkfree controls use one fixed graph and two kernels.",
     "The static CSR loop folds in C and Rust, so its timing is not comparable.",
