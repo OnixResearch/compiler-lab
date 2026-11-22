@@ -8,6 +8,10 @@
 - Require a recorded expected line for a non-host target.
 - Add the `target_layout` pointer-width and endianness fixture.
 - Read `target_expected_stdout` from memory case manifests.
+- Add provenance and alias-model controls to the memory lane.
+- Classify a strict provenance cast rejection as detector evidence.
+- Require `default` and `permissive` in the memory matrix lists.
+- Keep a memory model difference unverified after the native comparison.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
 - Add a frozen-linear guided scorer with fixed weights.

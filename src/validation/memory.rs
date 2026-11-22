@@ -288,8 +288,20 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         "The Miri borrow-model list is empty"
     );
     ensure!(
+        options
+            .miri_borrow_models
+            .contains(&MiriBorrowModel::Default),
+        "The Miri borrow-model list must include default"
+    );
+    ensure!(
         !options.miri_provenances.is_empty(),
         "The Miri provenance list is empty"
+    );
+    ensure!(
+        options
+            .miri_provenances
+            .contains(&MiriProvenance::Permissive),
+        "The Miri provenance list must include permissive"
     );
     validate_targets(&options.miri_targets)?;
     if options.detector == DetectorMode::Address {
@@ -546,6 +558,17 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         && let Some(case) = report
             .cases
             .iter()
+            .find(|case| case.verdict == Verdict::ModelDifference)
+    {
+        report.detail = Some(format!(
+            "The memory detector recorded a model difference for {}. The finite matrix is execution screening.",
+            case.name
+        ));
+    }
+    if report.outcome == Outcome::Unverified
+        && let Some(case) = report
+            .cases
+            .iter()
             .find(|case| case.outcome != Outcome::Pass)
         && let Some(output) = &case.detector_execution
         && (output.stdout_utf8 != Some(true) || output.stderr_utf8 != Some(true))
@@ -712,10 +735,8 @@ fn prepare_detector(
             )?;
             setup.args(["miri", "setup", "--target", &target.triple]);
             setup.env("MIRI_LIB_SRC", &library);
-            let output = session.run(
-                &format!("memory-miri-setup-{}", target.triple),
-                &mut setup,
-            )?;
+            let output =
+                session.run(&format!("memory-miri-setup-{}", target.triple), &mut setup)?;
             let succeeded = process_passed(&output);
             let outcome = Outcome::from_process(&output);
             let failure = first_error_line(&output.stderr).map(str::to_owned);
@@ -757,9 +778,7 @@ fn requested_targets(configured: &[String], host: &str) -> Vec<String> {
 
 fn validate_targets(configured: &[String]) -> Result<()> {
     ensure!(
-        configured
-            .iter()
-            .all(|target| !target.trim().is_empty()),
+        configured.iter().all(|target| !target.trim().is_empty()),
         "The Miri target list contains an empty triple"
     );
     ensure!(
@@ -829,6 +848,8 @@ fn miri_flags(seed: u64, model: MiriBorrowModel, provenance: MiriProvenance) -> 
     }
     if provenance == MiriProvenance::Strict {
         flags.push_str(" -Zmiri-strict-provenance");
+    } else {
+        flags.push_str(" -Zmiri-permissive-provenance");
     }
     flags
 }
@@ -1151,11 +1172,7 @@ fn screen_case(
                         for provenance in provenances {
                             let flags = miri_flags(*seed, *model, *provenance);
                             if !target.libraries {
-                                let note = match target
-                                    .setup
-                                    .as_ref()
-                                    .map(Outcome::from_process)
-                                {
+                                let note = match target.setup.as_ref().map(Outcome::from_process) {
                                     Some(outcome) if outcome != Outcome::Pass => format!(
                                         "The Miri sysroot setup for {} ended with {outcome:?}.",
                                         target.triple
@@ -1215,18 +1232,15 @@ fn screen_case(
                                 ),
                                 &mut command,
                             )?;
-                            let validity = detector_validity(
+                            let validity = detector_validity_with_provenance(
                                 detector.mode,
+                                *provenance == MiriProvenance::Strict,
                                 &execution,
                                 expected,
                                 case.invalid_control,
                             );
-                            let mut outcome = Outcome::from_process(&execution);
-                            if outcome == Outcome::Fail
-                                && execution.stderr.contains("unsupported operation")
-                            {
-                                outcome = Outcome::Unsupported;
-                            }
+                            let outcome =
+                                detector_outcome(&execution, *provenance == MiriProvenance::Strict);
                             cells.push(SeedCell {
                                 target: target.triple.clone(),
                                 target_host: target.host,
@@ -1291,16 +1305,8 @@ fn screen_case(
     let expected = target_expectation(case, &compatibility_target)
         .unwrap_or_default()
         .to_owned();
-    case.validity = detector_validity(
-        detector.mode,
-        &execution,
-        &expected,
-        case.invalid_control,
-    );
-    case.outcome = Outcome::from_process(&execution);
-    if case.outcome == Outcome::Fail && execution.stderr.contains("unsupported operation") {
-        case.outcome = Outcome::Unsupported;
-    }
+    case.validity = detector_validity(detector.mode, &execution, &expected, case.invalid_control);
+    case.outcome = detector_outcome(&execution, false);
     case.detector_execution = Some(execution);
     verify_inputs(case)?;
     verify_detector_identity(detector, case.outcome).inspect_err(|_| invalidate_identity(case))?;
@@ -1399,6 +1405,16 @@ fn detector_validity(
     expected: &str,
     invalid: bool,
 ) -> Validity {
+    detector_validity_with_provenance(mode, false, output, expected, invalid)
+}
+
+fn detector_validity_with_provenance(
+    mode: DetectorMode,
+    strict_provenance: bool,
+    output: &ProcessOutput,
+    expected: &str,
+    invalid: bool,
+) -> Validity {
     if !detector_output_complete(output) {
         return Validity::Unknown;
     }
@@ -1413,7 +1429,10 @@ fn detector_validity(
         return Validity::Unknown;
     }
     let diagnostic = match mode {
-        DetectorMode::Miri => output.stderr.contains("error: Undefined Behavior"),
+        DetectorMode::Miri => {
+            output.stderr.contains("error: Undefined Behavior")
+                || (strict_provenance && provenance_rejection(&output.stderr))
+        }
         DetectorMode::Address => {
             output.stderr.contains("ERROR: AddressSanitizer:")
                 && output.stderr.contains("heap-buffer-overflow")
@@ -1424,6 +1443,23 @@ fn detector_validity(
     } else {
         Validity::Unknown
     }
+}
+
+fn provenance_rejection(stderr: &str) -> bool {
+    stderr.contains("error: unsupported operation")
+        && stderr.contains("integer-to-pointer casts")
+        && stderr.contains("strict-provenance")
+}
+
+fn detector_outcome(output: &ProcessOutput, strict_provenance: bool) -> Outcome {
+    let mut outcome = Outcome::from_process(output);
+    if outcome == Outcome::Fail
+        && output.stderr.contains("unsupported operation")
+        && !(strict_provenance && provenance_rejection(&output.stderr))
+    {
+        outcome = Outcome::Unsupported;
+    }
+    outcome
 }
 fn exact_result(output: &ProcessOutput, expected: &str) -> bool {
     process_passed(output) && output.stdout_matches(expected) && output.stderr_matches("")
@@ -1562,6 +1598,10 @@ fn compare_native(
         case.verdict = Verdict::Unverified;
         return Ok(());
     }
+    if candidate_ok && case.verdict == Verdict::ModelDifference {
+        case.outcome = Outcome::Unverified;
+        return Ok(());
+    }
     case.verdict = native_verdict(case.validity, true, candidate_ok);
     case.compiler_defect = case.verdict == Verdict::CandidateDefect;
     case.outcome = if candidate_ok {
@@ -1695,6 +1735,24 @@ fn builtin_cases() -> Vec<Case> {
             include_str!("memory_fixtures/destructor_move.rs"),
             "2:1:2\n",
             "Each Item has one owner. Moves do not invoke Drop. Explicit drops append IDs 1 and 2 exactly once. RefCell borrows do not overlap.",
+        ),
+        (
+            "provenance_safe",
+            include_str!("memory_fixtures/provenance_safe.rs"),
+            "13\n",
+            "Pointer offsets stay in bounds. map_addr preserves provenance. The case passes under permissive and strict provenance.",
+        ),
+        (
+            "provenance_int_to_pointer",
+            include_str!("memory_fixtures/provenance_int_to_pointer.rs"),
+            "4096\n",
+            "Permissive provenance accepts the integer-to-pointer cast. Strict provenance rejects the cast. The strict rejection is a provenance control, not a compiler defect.",
+        ),
+        (
+            "alias_model_write",
+            include_str!("memory_fixtures/alias_model_write.rs"),
+            "1:2\n",
+            "The second raw write follows a shared reborrow. Stacked Borrows accepts it. Tree Borrows rejects it. The rejection is a model difference, not a compiler defect.",
         ),
     ];
     let mut cases: Vec<_> = fixtures
@@ -1893,7 +1951,10 @@ mod tests {
             Some("42\n")
         );
         let mut by_target = BTreeMap::new();
-        by_target.insert("wasm32-unknown-unknown".to_owned(), "32:little\n".to_owned());
+        by_target.insert(
+            "wasm32-unknown-unknown".to_owned(),
+            "32:little\n".to_owned(),
+        );
         assert_eq!(
             recorded_expectation(&by_target, "", "wasm32-unknown-unknown"),
             Some("32:little\n")
@@ -1908,7 +1969,9 @@ mod tests {
     fn the_target_layout_fixture_names_width_and_endian() {
         let expectations = layout_expectations();
         assert_eq!(
-            expectations.get("wasm32-unknown-unknown").map(String::as_str),
+            expectations
+                .get("wasm32-unknown-unknown")
+                .map(String::as_str),
             Some("32:little\n")
         );
         assert_eq!(
@@ -1918,9 +1981,7 @@ mod tests {
             Some("64:big\n")
         );
         assert_eq!(
-            expectations
-                .get("aarch64-apple-darwin")
-                .map(String::as_str),
+            expectations.get("aarch64-apple-darwin").map(String::as_str),
             Some("64:little\n")
         );
     }
@@ -1944,6 +2005,30 @@ mod tests {
                 .map(String::as_str),
             Some("32:little\n")
         );
+    }
+
+    #[test]
+    fn strict_provenance_rejects_only_the_int_to_pointer_cast() {
+        let rejected = output(
+            ProcessStatus::Failure,
+            "error: unsupported operation: integer-to-pointer casts and `ptr::with_exposed_provenance` are not supported with `-Zmiri-strict-provenance`",
+        );
+        assert_eq!(
+            detector_validity_with_provenance(DetectorMode::Miri, true, &rejected, "4096\n", false,),
+            Validity::DetectorRejected
+        );
+        assert_eq!(
+            detector_validity_with_provenance(
+                DetectorMode::Miri,
+                false,
+                &rejected,
+                "4096\n",
+                false,
+            ),
+            Validity::Unknown
+        );
+        assert_eq!(detector_outcome(&rejected, true), Outcome::Fail);
+        assert_eq!(detector_outcome(&rejected, false), Outcome::Unsupported);
     }
 
     #[test]
@@ -2197,14 +2282,14 @@ mod tests {
                 compiler_defect: false,
             };
             let result = screen_case(
-            &mut session,
-            &detector,
-            0,
-            &mut case,
-            &[0],
-            &[MiriBorrowModel::Default],
-            &[MiriProvenance::Permissive],
-        );
+                &mut session,
+                &detector,
+                0,
+                &mut case,
+                &[0],
+                &[MiriBorrowModel::Default],
+                &[MiriProvenance::Permissive],
+            );
             assert!(
                 result.is_err(),
                 "Changed detector bytes reached execution: {action}"

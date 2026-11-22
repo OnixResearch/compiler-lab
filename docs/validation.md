@@ -577,6 +577,8 @@ Miri defaults to `nightly-2026-10-19`.
 `--miri-seeds` selects the Miri scheduling seeds, and the default is 0.
 `--miri-borrow-models` selects `default` or `tree-borrows`.
 `--miri-provenances` selects `permissive` or `strict`.
+The borrow-model list must include `default`.
+The provenance list must include `permissive`.
 `--miri-targets` adds Miri target triples after the detector host target.
 The host target stays first, because the native comparison needs it.
 The compatibility cell is the host target, seed 0, the default model, and permissive provenance.
@@ -596,6 +598,14 @@ An empty expected map uses `expected_stdout` for every target.
 The native comparison uses the host compatibility cell.
 A non-host result never enters native equality checks.
 A model or provenance rejection is a model difference, not a compiler defect.
+The case stays unverified, and the report cannot pass.
+`provenance_safe` passes under both provenance policies.
+`provenance_int_to_pointer` casts an integer to a pointer.
+Permissive provenance accepts the cast. Strict provenance rejects it as an unsupported operation.
+The lane records that rejection as a provenance model difference.
+`alias_model_write` writes through a raw pointer after a shared reborrow.
+Stacked Borrows accepts the write. Tree Borrows rejects it.
+The lane records that rejection as a model difference.
 `detector.targets` records each triple, host flag, sysroot path, library availability, and setup output.
 
 A failed sysroot setup names the first error line and points at the recorded target entry.
