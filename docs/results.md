@@ -490,6 +490,26 @@ F2 capacity is out of scope.
 Serving measurements stay in [Inference Lab #56](https://github.com/OnixResearch/inference-lab/issues/56).
 This record tracks [#270](https://github.com/brittonr/compiler-lab/issues/270).
 
+### Artifacts awaiting tools
+
+The following issues keep their pins in the issue text.
+The lab has not run their arms because the named tool or release is absent.
+
+| Issue | Artifact | Gate |
+| --- | --- | --- |
+| [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | No public release observed |
+| [#268](https://github.com/brittonr/compiler-lab/issues/268) | Kamot one-sort proofs | No pinned Lean toolchain |
+| [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | No Solar or Coq toolchain |
+| [#265](https://github.com/brittonr/compiler-lab/issues/265) | `rustc_codegen_jvm` | No JVM codegen toolchain |
+| [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria toolchain |
+| [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | No Goose toolchain |
+| [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | No interpreter, llvmbpf, or AOT toolchain |
+
+These gates stay separate from the record of completed runs.
+A later tool install does not turn a no-run entry into a result.
+The issue text keeps the exact pins, contracts, and acceptance criteria.
+The default lanes stay unchanged.
+
 ## Unavailable model evaluations
 
 Some model evaluations need a named model or harness that the lab cannot call.
