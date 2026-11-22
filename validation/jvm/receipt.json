@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "compiler_lab_revision": "ec127c7edb9707ee618766733046a102adb18402",
+  "compiler_lab_revision": "320386efc2463a7d60768e4c7fedbdd7a80f12be",
   "backend": {
     "url": "https://github.com/IntegralPilot/rustc_codegen_jvm",
     "commit": "67e89c1b1e6ace5837da7d0a818ecde0c0660638",
@@ -36,36 +36,93 @@
       "native_stdout": "aggregate:7:65:12:2.5\n",
       "jvm_stdout": "aggregate:7:65:12:2.5\n",
       "match": true
+    },
+    {
+      "name": "enums",
+      "native_stdout": "enums:3:12:34:41\n",
+      "jvm_stdout": "enums:3:12:34:41\n",
+      "match": true
+    },
+    {
+      "name": "generics",
+      "native_stdout": "generics:40:14:5\n",
+      "jvm_stdout": "generics:40:14:5\n",
+      "match": true
+    },
+    {
+      "name": "trait_objects",
+      "native_stdout": "trait-objects:20:56:11\n",
+      "jvm_stdout": "trait-objects:20:56:11\n",
+      "match": true
+    },
+    {
+      "name": "closures",
+      "native_stdout": "closures:8:12:closure:16\n",
+      "jvm_stdout": "closures:8:12:closure:16\n",
+      "match": true
+    },
+    {
+      "name": "function_pointers",
+      "native_stdout": "function-pointers:13:42:1:1\n",
+      "jvm_stdout": "function-pointers:13:42:1:1\n",
+      "match": true
+    },
+    {
+      "name": "partial_moves_drop",
+      "native_stdout": "partial-moves-drop:first,last,second\n",
+      "jvm_stdout": "partial-moves-drop:first,last,second\n",
+      "match": true
+    },
+    {
+      "name": "constants_statics_ctfe",
+      "native_stdout": "constants-statics-ctfe:9:36:61:static\n",
+      "jvm_stdout": "constants-statics-ctfe:9:36:61:static\n",
+      "match": true
+    },
+    {
+      "name": "cross_crate_generics",
+      "native_stdout": "cross-crate-generics:40:14:11:3\n",
+      "jvm_stdout": "cross-crate-generics:40:14:11:3\n",
+      "match": true,
+      "project": "two-crate path dependency"
+    },
+    {
+      "name": "drop_unwind",
+      "native_stdout": "drop-unwind:inner,outer\n",
+      "jvm_stdout": "drop-unwind:inner,outer\n",
+      "match": true
     }
   ],
   "jar": {
     "path": "/tmp/jvm-hello/target/jvm-unknown-jvm/debug/jvm-hello.jar",
     "sha256": "27956689b156ca79b4b95fe45d57a188a791803d9c0f45e21d1b275146ccfc06",
-    "class_files": 14198
+    "class_files": 14198,
+    "note": "This jar is the aggregate-fixture project. The corpus used throwaway projects."
   },
   "outcomes": {
     "lane": {
       "status": "partial",
-      "reason": "The backend builds and matches the native aggregate fixture. The full integer corpus and lab lane integration stay unrun."
+      "reason": "All ten default conformance fixtures match native output. A default-off benchmark lane is not added."
     },
     "backend_build": "pass",
     "classfile_comparison": {
-      "status": "partial",
-      "matched_cases": 2,
-      "reason": "Two cases match the native output. The retained jar has 14,198 class files."
+      "status": "pass",
+      "matched_cases": 11,
+      "reason": "Hello world and all ten default fixtures match the native outputs."
     }
   },
   "claims": [
     "The backend builds with nightly-2026-10-23 and its rustc-dev components.",
-    "The hello-world program runs on the JVM backend.",
-    "The aggregate conformance fixture prints the same output on native and JVM paths.",
+    "Hello world runs on the JVM backend.",
+    "All ten default conformance fixtures print the same output on native and JVM paths.",
+    "The cross-crate fixture runs through a two-crate path dependency.",
     "The bookmark claims a faster-compile target.",
     "The author's speed claim is unverified and is not a lab result."
   ],
   "limitations": [
-    "The lab did not run the full integer corpus through the JVM backend.",
-    "The lab did not add a default-off JVM lane to the Rust benchmark runner.",
+    "The lab did not add a default-off JVM runner lane.",
     "The classfile bytes were not compared with a second JVM backend or a Java reference.",
+    "The corpus projects are throwaway and their jars are not retained.",
     "The existing Java lane and default lanes stay unchanged.",
     "The faster-compile claim stays the author's."
   ]

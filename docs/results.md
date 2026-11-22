@@ -550,11 +550,12 @@ This record tracks [#267](https://github.com/brittonr/compiler-lab/issues/267).
 The [receipt](../validation/jvm/receipt.json) pins `rustc_codegen_jvm` at `67e89c1` under MIT.
 The backend pins `nightly-2026-10-23` and `rustc-dev`.
 The host installed that nightly and built the backend.
-The hello-world program and the aggregate conformance fixture print the same output on native and JVM.
-The retained jar has 14,198 class files.
+The hello-world program and all ten default conformance fixtures print the same output on native and JVM.
+The cross-crate fixture runs through a two-crate path dependency.
+The retained aggregate jar has 14,198 class files.
 The backend dylib has digest `b39aa0e41b7c587cbf88a5c10f5d0978720415a91935638842bc650fe4558b6f`.
-The full integer corpus and a default-off JVM lane stay unrun.
-The receipt records a partial result, not a full differential lane.
+The corpus projects are throwaway, and a default-off runner lane stays unrun.
+The receipt records the matching corpus, not a full differential runner.
 
 The faster-compile claim stays the author's.
 This record tracks [#265](https://github.com/brittonr/compiler-lab/issues/265).

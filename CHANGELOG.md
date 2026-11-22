@@ -40,6 +40,7 @@
 - Commit the Veil re-pin receipt and its gate result.
 - Build the pinned Physlib and CSLib Lean libraries.
 - Build the JVM backend and match two native cases.
+- Run all ten conformance fixtures on the JVM backend.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
