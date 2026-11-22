@@ -28,11 +28,29 @@
   },
   "campaign": {
     "outcome": "blocked",
-    "reason": "The host Nix daemon is untrusted, and the rules_rs @llvm archive blocks the target fetch on macOS."
+    "reason": "The host Nix daemon is untrusted, and the rules_rs @llvm archive blocks the target fetch on macOS.",
+    "linux_prefetch": {
+      "host": "aspen1",
+      "target": "x86_64-unknown-linux-gnu",
+      "outcome": "harness_error",
+      "report_sha256": "ed89f7da548829c5d854504477a182fd0a1acaffab6759f74d8f035e21352d84",
+      "passing_stages": [
+        "cold",
+        "warm",
+        "application-edit",
+        "dependency-edit",
+        "lock-change",
+        "feature-selection"
+      ],
+      "failing_stage": "compile-failure",
+      "failure": "A corpus build script runs past the stage timeout and survives it."
+    }
   },
   "limitations": [
     "The manual target build passes, but the full cold and warm campaign did not run.",
     "The host Nix daemon is not trusted for sandbox and cache policy checks.",
+    "The Linux prefetch passes six corpus stages.",
+    "The compile-failure stage leaves a build script past the timeout.",
     "The rules_rs arm is default off.",
     "The existing bazel and rules_rust arm stays unchanged.",
     "No Skymetal or bazel-rs executable is pinned.",

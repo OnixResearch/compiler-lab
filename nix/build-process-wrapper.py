@@ -72,16 +72,38 @@ def main():
             [cargo, "--version"], capture_output=True, text=True
         ).stdout.strip()
         build = subprocess.run(
-            [cargo, "build", "--release", "--manifest-path", str(crate / "Cargo.toml")],
+            [
+                cargo,
+                "build",
+                "--release",
+                "--message-format=json",
+                "--manifest-path",
+                str(crate / "Cargo.toml"),
+            ],
             capture_output=True,
             text=True,
         )
         if build.returncode != 0:
-            print(build.stdout)
             print(build.stderr)
             return 1
-        binary = crate / "target" / "release" / "process_wrapper"
-        if not binary.is_file():
+        binary = None
+        for line in build.stdout.splitlines():
+            try:
+                message = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if message.get("reason") != "compiler-artifact":
+                continue
+            target = message.get("target") or {}
+            if target.get("name") != "process_wrapper":
+                continue
+            if "bin" not in (target.get("kind") or []):
+                continue
+            executable = message.get("executable")
+            if executable:
+                binary = Path(executable)
+        if binary is None or not binary.is_file():
+            print(build.stderr)
             raise SystemExit("Cargo did not produce the process wrapper")
         shutil.copyfile(binary, out)
         out.chmod(0o755)

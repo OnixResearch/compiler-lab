@@ -483,7 +483,9 @@ fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Res
     let identity = corpus::tree_identity(&request.source)?;
     let result = match request.adapter {
         Adapter::Mantle => mantle::prefetch(session, setup, request),
-        Adapter::Buck2 | Adapter::Bazel => buck_bazel::prefetch(session, setup, request),
+        Adapter::Buck2 | Adapter::Bazel | Adapter::BazelRulesRs => {
+            buck_bazel::prefetch(session, setup, request)
+        }
         _ => nix::prefetch(session, setup, request),
     };
     ensure!(
@@ -497,7 +499,9 @@ fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Result
     let identity = corpus::tree_identity(&request.source)?;
     let result = match request.adapter {
         Adapter::Mantle => mantle::build(session, setup, request),
-        Adapter::Buck2 | Adapter::Bazel => buck_bazel::build(session, setup, request),
+        Adapter::Buck2 | Adapter::Bazel | Adapter::BazelRulesRs => {
+            buck_bazel::build(session, setup, request)
+        }
         _ => nix::build(session, setup, request),
     };
     ensure!(

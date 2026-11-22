@@ -63,6 +63,37 @@
 - Record the Solar certification platform NO-GO.
 - Record the DeCompCert upstream gate.
 - Refresh the external artifact gates.
+- Add the Rust atomics litmus observations.
+- Add the herd7 C11 arm to the litmus lane.
+- Add the Cranelift and nightly litmus controls.
+- Record the GenMC build gate.
+- Record the rules_rs toolchain probe.
+- Record the rules_rs lab-toolchain pass.
+- Build the rules_rs process wrapper with Cargo.
+- Add the default-off rules_rs Bazel adapter.
+- Add the CompCert trusted-base guard.
+- Record the rules_rs vendor gate.
+- Build stock CompCert and match gcc on the demo.
+- Record the faster CompCert trusted-base diff.
+- Time the stock and faster CompCert benchmarks.
+- Record the Soteria bundle gate.
+- Record the Soteria entry-point gate.
+- Record the Soteria cfg probe.
+- Verify the Verus-TLA mutex liveness example.
+- Verify the repair liveness skeleton with Verus-TLA.
+- Verify the cache liveness projection with Verus-TLA.
+- Record the TensorLean upstream gate.
+- Record the K framework gate.
+- Record the Frostbite artifact gate.
+- Record the x4c gate.
+- Record the RTL reconstruction gate.
+- Record the eBPF runner gate.
+- Record the matrix spacing gate.
+- Record the FPGA inference gate.
+- Fetch only the rules_rs target labels.
+- Route the rules_rs arm to the native builder.
+- Find the process wrapper binary from the cargo artifact.
+- Record the Linux rules_rs prefetch result.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
