@@ -61,7 +61,7 @@ def setup(args, root):
         sources[name] = path
         identities[name] = json.dumps({"rev": pin["rev"], "narHash": data["hash"]}, sort_keys=True)
     q = json.dumps
-    native = bool(set(args.adapters) & {"buck2", "bazel"})
+    native = bool(set(args.adapters) & {"buck2", "bazel", "bazel-rules-rs"})
     buck = "buck2" in args.adapters
     optional = {}
     if native:

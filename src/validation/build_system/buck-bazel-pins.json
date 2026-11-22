@@ -41,5 +41,11 @@
     "https://github.com/facebookincubator/reindeer/blob/f5f72fb48cdad0a3814d26fca0930144e658cf0b/docs/MANUAL.md",
     "https://bazelbuild.github.io/rules_rust/crate_universe_bzlmod.html",
     "https://bazel.build/reference/command-line-reference"
-  ]
+  ],
+  "rules_rs": {
+    "version": "0.2.4",
+    "revision": "31551f214972aee5a0dc88a9dc129e6146235618",
+    "archive_sha256": "01a2382f84742b7dbdcc4ca12750b073cd1e568e6e896b361f81bda33ac492df",
+    "archive_url": "https://github.com/hermeticbuild/rules_rs/releases/download/v0.2.4/rules_rs-v0.2.4.tar.gz"
+  }
 }

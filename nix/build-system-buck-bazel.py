@@ -156,7 +156,7 @@ def buck2_release_binding(metadata, pin, asset_name, asset_digest):
 
 
 def setup(args, root):
-    selected = set(args.adapters) & {"buck2", "bazel"}
+    selected = set(args.adapters) & {"buck2", "bazel", "bazel-rules-rs"}
     result = {"sources": {}, "tools": {}, "identities": {}}
     if not selected:
         return result
@@ -315,18 +315,29 @@ def setup(args, root):
         result["tools"].update({"buck2": str(binary / "buck2"), "reindeer": str(bootstrap / "bin/reindeer")})
         result["sources"]["buck2-prelude"] = str(prelude)
         result["identities"].update({"buck2": version, "buck2-prelude": pin["prelude"], "reindeer": reindeer["revision"], "reindeer-bootstrap-compiler": identity})
-    if "bazel" in selected:
+    if "bazel" in selected or "bazel-rules-rs" in selected:
         pin = pins["bazel"]
         system = "darwin" if "apple" in host else "linux"
         architecture = "arm64" if host.startswith("aarch64") else "x86_64"
         asset = f"{system}-{architecture}"
         download(f"https://github.com/bazelbuild/bazel/releases/download/{pin['version']}/bazel-{pin['version']}-{asset}", binary / "bazel", pin["assets"][asset])
         (binary / "bazel").chmod(0o755)
-        rules = pins["rules_rust"]
-        download(f"https://github.com/bazelbuild/rules_rust/releases/download/{rules['version']}/cargo-bazel-{host}", binary / "cargo-bazel", rules["cargo_bazel"][host])
-        (binary / "cargo-bazel").chmod(0o755)
-        result["tools"].update({"bazel": str(binary / "bazel"), "cargo-bazel": str(binary / "cargo-bazel")})
-        result["identities"].update({"bazel": pin["version"], "rules-rust": rules["version"], "cargo-bazel": rules["cargo_bazel"][host]})
+        result["tools"]["bazel"] = str(binary / "bazel")
+        result["identities"]["bazel"] = pin["version"]
+        if "bazel" in selected:
+            rules = pins["rules_rust"]
+            download(f"https://github.com/bazelbuild/rules_rust/releases/download/{rules['version']}/cargo-bazel-{host}", binary / "cargo-bazel", rules["cargo_bazel"][host])
+            (binary / "cargo-bazel").chmod(0o755)
+            result["tools"]["cargo-bazel"] = str(binary / "cargo-bazel")
+            result["identities"].update({"rules-rust": rules["version"], "cargo-bazel": rules["cargo_bazel"][host]})
+        if "bazel-rules-rs" in selected:
+            builder = Path(__file__).with_name("build-process-wrapper.py")
+            wrapper = binary / "process-wrapper"
+            subprocess.run([python, str(builder), "--out", str(wrapper), "--cargo", str(cargo)], check=True)
+            result["tools"]["process-wrapper"] = str(wrapper)
+            result["identities"]["rules-rs"] = pins["rules_rs"]["version"]
+            result["identities"]["rules-rs-revision"] = pins["rules_rs"]["revision"]
+            result["identities"]["process-wrapper-sha256"] = hashlib.sha256(wrapper.read_bytes()).hexdigest()
     return result
 
 
@@ -377,8 +388,11 @@ def generate(setup_path, request_path, metadata_path, work_path):
     target = request["target"]
     host = configuration["identities"]["buck-bazel-host"]
     features = {n["id"]: n["features"] for n in metadata["resolve"]["nodes"]}
-    if request["adapter"] == "bazel":
-        generate_bazel(root, original, packages, features, request, compiler, host, pins)
+    if request["adapter"] in {"bazel", "bazel-rules-rs"}:
+        generate_bazel(
+            root, original, packages, features, request, compiler, host, pins,
+            rules_rs=request["adapter"] == "bazel-rules-rs", configuration=configuration,
+        )
     elif request["adapter"] == "buck2":
         native_packages = json.loads(Path(metadata_path).with_name("cargo-native-packages.json").read_text())
         generate_buck(root, original, packages, metadata, request, configuration, compiler, pins, native_packages)
@@ -387,7 +401,7 @@ def generate(setup_path, request_path, metadata_path, work_path):
     put(root, "lab-generation.json", json.dumps({"schema": 1, "target": target, "profile": request["profile"], "features": request["features"], "members": sorted(members)}, indent=2))
 
 
-def generate_bazel(root, original, packages, features, request, compiler, host, pins):
+def generate_bazel(root, original, packages, features, request, compiler, host, pins, rules_rs=False, configuration=None):
     manifests = []
     binary_labels = []
     test_labels = []
@@ -454,24 +468,67 @@ def generate_bazel(root, original, packages, features, request, compiler, host, 
     codegen = f"lib/rustlib/{host}/codegen-backends"
     if any(path.is_file() for path in (compiler / codegen).rglob("*")):
         compiler_patterns.append(codegen + "/**")
+    wrapper = ', process_wrapper = "@//:process_wrapper"' if rules_rs else ""
     put(root, "rust-toolchain.BUILD.bazel", f'''load("@rules_rust//rust:rust_toolchain.bzl", "rust_toolchain")
 load("@rules_rust//rust:rust_stdlib_filegroup.bzl", "rust_stdlib_filegroup")
 package(default_visibility = ["//visibility:public"])
 exports_files(["bin/rustc", "bin/rustdoc", "bin/cargo", "BUILD.bazel"])
 filegroup(name = "compiler_lib", srcs = glob({quoted(compiler_patterns)}))
 rust_stdlib_filegroup(name = "stdlib", srcs = glob(["lib/rustlib/{request['target']}/lib/**"]))
-rust_toolchain(name = "rust", rustc = "bin/rustc", rust_doc = "bin/rustdoc", cargo = "bin/cargo", rustc_lib = ":compiler_lib", rust_std = ":stdlib", exec_triple = "{host}", target_triple = "{request['target']}", binary_ext = "", staticlib_ext = ".a", dylib_ext = "{'.dylib' if 'apple' in host else '.so'}", stdlib_linkflags = [])
+rust_toolchain(name = "rust", rustc = "bin/rustc", rust_doc = "bin/rustdoc", cargo = "bin/cargo", rustc_lib = ":compiler_lib", rust_std = ":stdlib", exec_triple = "{host}", target_triple = "{request['target']}", binary_ext = "", staticlib_ext = ".a", dylib_ext = "{'.dylib' if 'apple' in host else '.so'}", stdlib_linkflags = []{wrapper})
 toolchain(name = "registered", toolchain = ":rust", toolchain_type = "@rules_rust//rust:toolchain_type")
 ''')
     root_build = root / "BUILD.bazel"
     if not any(Path(p["manifest_path"]).parent == original for p in packages):
-        put(root, "BUILD.bazel", 'exports_files(["Cargo.toml", "Cargo.lock", "cargo-bazel-lock.json", "rust-toolchain.BUILD.bazel"])\n')
+        extra = "" if rules_rs else ', "cargo-bazel-lock.json"'
+        put(root, "BUILD.bazel", f'exports_files(["Cargo.toml", "Cargo.lock"{extra}, "rust-toolchain.BUILD.bazel"])\n')
     else:
         with root_build.open("a") as output:
-            output.write('\nexports_files(["Cargo.lock", "cargo-bazel-lock.json", "rust-toolchain.BUILD.bazel"])\n')
-    if not (root / "cargo-bazel-lock.json").exists():
+            extra = "" if rules_rs else ', "cargo-bazel-lock.json"'
+            output.write(f'\nexports_files(["Cargo.lock"{extra}, "rust-toolchain.BUILD.bazel"])\n')
+    if rules_rs:
+        shutil.copyfile(configuration["tools"]["process-wrapper"], root / "process_wrapper_bin")
+        (root / "process_wrapper_bin").chmod(0o755)
+        with (root / "BUILD.bazel").open("a") as output:
+            output.write('\nfilegroup(name = "process_wrapper", srcs = ["process_wrapper_bin"], visibility = ["//visibility:public"])\n')
+    if not rules_rs and not (root / "cargo-bazel-lock.json").exists():
         put(root, "cargo-bazel-lock.json", "")
-    put(root, "MODULE.bazel", f'''module(name = "compiler_lab_validation")
+    if rules_rs:
+        for build_file in root.rglob("BUILD.bazel"):
+            text = build_file.read_text()
+            text = re.sub(r"aliases\([^)]*\)", "aliases()", text)
+            text = re.sub(
+                r"proc_macro_deps = all_crate_deps\((?:proc_macro|proc_macro_dev|build_proc_macro) = True\)",
+                "proc_macro_deps = []",
+                text,
+            )
+            text = re.sub(
+                r"all_crate_deps\(([^)]*)\)",
+                lambda match: "all_crate_deps(" + (match.group(1) + ", " if match.group(1) else "") + "cargo_only = True)",
+                text,
+            )
+            if 'rust_library(name = "lib"' in text and build_file.parent != root:
+                package_name = build_file.parent.name
+                text += f'\nalias(name = "{package_name}", actual = ":lib", visibility = ["//visibility:public"])\n'
+            build_file.write_text(text)
+    if rules_rs:
+        pin = pins["rules_rs"]
+        integrity = base64.b64encode(bytes.fromhex(pin["archive_sha256"])).decode()
+        triples = sorted({request["target"], host})
+        put(root, "MODULE.bazel", f'''module(name = "compiler_lab_validation")
+bazel_dep(name = "rules_rs", version = "{pin['version']}")
+archive_override(module_name = "rules_rs", urls = [{quoted(pin['archive_url'])}], integrity = "sha256-{integrity}", strip_prefix = "rules_rs-{pin['version']}")
+rules_rust = use_extension("@rules_rs//rs:rules_rust.bzl", "rules_rust")
+use_repo(rules_rust, "rules_rust")
+new_local_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:local.bzl", "new_local_repository")
+new_local_repository(name = "lab_rust", path = {quoted(str(compiler))}, build_file = "//:rust-toolchain.BUILD.bazel")
+register_toolchains("@lab_rust//:registered")
+crate = use_extension("@rules_rs//rs:extensions.bzl", "crate")
+crate.from_cargo(name = "crates", cargo_lock = "//:Cargo.lock", cargo_toml = "//:Cargo.toml", platform_triples = {quoted(triples)})
+use_repo(crate, "crates")
+''')
+    else:
+        put(root, "MODULE.bazel", f'''module(name = "compiler_lab_validation")
 bazel_dep(name = "rules_rust", version = "{pins['rules_rust']['version']}")
 archive_override(module_name = "rules_rust", urls = ["https://github.com/bazelbuild/rules_rust/releases/download/{pins['rules_rust']['version']}/rules_rust-{pins['rules_rust']['version']}.tar.gz"], integrity = "sha256-{base64.b64encode(bytes.fromhex(pins['rules_rust']['archive_sha256'])).decode()}")
 new_local_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:local.bzl", "new_local_repository")

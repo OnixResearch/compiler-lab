@@ -11,7 +11,7 @@ import shutil
 import subprocess
 import sys
 
-ADAPTERS = ["mantle", "crane", "crate2nix", "naersk", "nixpkgs", "buck2", "bazel"]
+ADAPTERS = ["mantle", "crane", "crate2nix", "naersk", "nixpkgs", "buck2", "bazel", "bazel-rules-rs"]
 
 
 def load_fragment(name):
@@ -89,7 +89,7 @@ def main():
     record["identities"]["compiler-under-test-sha256"] = hashlib.sha256(rustc.read_bytes()).hexdigest()
     for name in ["mantle", "buck-bazel"]:
         selected = name == "mantle" and "mantle" in args.adapters
-        selected = selected or name == "buck-bazel" and any(adapter in args.adapters for adapter in ["buck2", "bazel"])
+        selected = selected or name == "buck-bazel" and any(adapter in args.adapters for adapter in ["buck2", "bazel", "bazel-rules-rs"])
         if selected:
             merge(record, load_fragment(f"build-system-{name}.py").setup(args, root))
     rustup = shutil.which("rustup")
@@ -103,7 +103,7 @@ def main():
     subprocess.run([rustup, "toolchain", "link", "compiler-lab-build", str(compiler)], env=environment, check=True)
     record["tools"]["rustup"] = str(Path(rustup).resolve())
     record["identities"]["rustup-version"] = subprocess.run([rustup, "--version"], text=True, capture_output=True, check=True).stdout
-    if any(adapter in args.adapters for adapter in ["buck2", "bazel"]):
+    if any(adapter in args.adapters for adapter in ["buck2", "bazel", "bazel-rules-rs"]):
         paths = [str(compiler / "bin")]
         for name in [
             "buck-bazel-runtime-env", "buck-bazel-shell", "buck-bazel-cc",

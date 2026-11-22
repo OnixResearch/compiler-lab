@@ -12,6 +12,10 @@ use std::process::Command;
 
 const PINS: &str = include_str!("buck-bazel-pins.json");
 
+fn bazel_family(adapter: Adapter) -> bool {
+    matches!(adapter, Adapter::Bazel | Adapter::BazelRulesRs)
+}
+
 #[derive(Deserialize)]
 struct Targets {
     build: Vec<String>,
@@ -712,6 +716,8 @@ fn preserve_generated(work: &Path, evidence: &Path) -> Result<()> {
                     "reindeer.toml",
                     "MODULE.bazel",
                     "MODULE.bazel.lock",
+                    "process_wrapper_bin",
+                    "process_wrapper.BUILD.bazel",
                     "Cargo.toml",
                     "Cargo.lock",
                     "cargo-bazel-lock.json",
@@ -743,7 +749,7 @@ fn preserve_generated(work: &Path, evidence: &Path) -> Result<()> {
 
 pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Result<()> {
     ensure!(
-        matches!(request.adapter, Adapter::Buck2 | Adapter::Bazel),
+        matches!(request.adapter, Adapter::Buck2 | Adapter::Bazel | Adapter::BazelRulesRs),
         "The adapter is not Buck2 or Bazel"
     );
     ensure!(
@@ -781,7 +787,7 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
                 "Reindeer binary/library target binding",
             )?;
         }
-        Adapter::Bazel => {
+        Adapter::Bazel | Adapter::BazelRulesRs => {
             let mut vendor = bazel(setup, request, &work, false)?;
             vendor
                 .arg("vendor")
@@ -810,10 +816,12 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
                 work.join("MODULE.bazel.lock").is_file(),
                 "Bazel did not preserve its module lockfile"
             );
-            ensure!(
-                !fs::read(work.join("cargo-bazel-lock.json"))?.is_empty(),
-                "Crate Universe did not generate its lockfile"
-            );
+            if request.adapter == Adapter::Bazel {
+                ensure!(
+                    !fs::read(work.join("cargo-bazel-lock.json"))?.is_empty(),
+                    "Crate Universe did not generate its lockfile"
+                );
+            }
         }
         _ => unreachable!(),
     }
@@ -831,8 +839,11 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
         request.offline,
         "Native validation must disable network access"
     );
-    if !matches!(request.adapter, Adapter::Buck2 | Adapter::Bazel) {
-        bail!("The adapter is not Buck2 or Bazel");
+    if !matches!(
+        request.adapter,
+        Adapter::Buck2 | Adapter::Bazel | Adapter::BazelRulesRs
+    ) {
+        bail!("The adapter is not Buck2, Bazel, or rules_rs");
     }
     if request.target != setup.target
         || !matches!(request.profile.as_str(), "dev" | "debug" | "release")
@@ -983,9 +994,16 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
                 return failed_request(request, &output, "generation", json!({}));
             }
         }
-        Adapter::Bazel => {
-            for name in ["MODULE.bazel.lock", "cargo-bazel-lock.json"] {
-                fs::copy(cache.join("project").join(name), work.join(name))?;
+        Adapter::Bazel | Adapter::BazelRulesRs => {
+            fs::copy(
+                cache.join("project").join("MODULE.bazel.lock"),
+                work.join("MODULE.bazel.lock"),
+            )?;
+            if request.adapter == Adapter::Bazel {
+                fs::copy(
+                    cache.join("project").join("cargo-bazel-lock.json"),
+                    work.join("cargo-bazel-lock.json"),
+                )?;
             }
             copy_tree(&cache.join("vendor"), &request.state.join("bazel-vendor"))?;
         }
@@ -1040,6 +1058,32 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
                     }),
                 )?;
             }
+            Adapter::BazelRulesRs => {
+                let path = work.join("Cargo.lock");
+                let mut stale: toml::Value = toml::from_str(&fs::read_to_string(&path)?)?;
+                let packages = stale["package"]
+                    .as_array_mut()
+                    .context("The Cargo lockfile has no package list")?;
+                let package = packages
+                    .iter_mut()
+                    .find(|package| package["name"].as_str() == Some("itoa"))
+                    .context("The Cargo lockfile does not select itoa")?;
+                let original = package["checksum"]
+                    .as_str()
+                    .context("The itoa checksum is absent")?
+                    .to_owned();
+                let invalid = "0".repeat(64);
+                ensure!(original != invalid, "The itoa checksum is already stale");
+                package["checksum"] = toml::Value::String(invalid.clone());
+                fs::write(&path, toml::to_string(&stale)?)?;
+                write_json(
+                    &work.join("lab-stale-generation.json"),
+                    &json!({
+                        "schema": 1, "file": path, "field": "checksum", "original": original,
+                        "stale": invalid, "diagnostic_marker": "checksum"
+                    }),
+                )?;
+            }
             _ => unreachable!(),
         }
     }
@@ -1065,7 +1109,7 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
                 json!({"toolchain": "toolchains//:remote_test_execution", "profiles": {},
                        "default_profile": null, "default_run_as_bundle": false})
             } else { Value::Null },
-            "bazel_execution": if request.adapter == Adapter::Bazel {
+            "bazel_execution": if bazel_family(request.adapter) {
                 json!({
                     "target_action_environment": {"PATH": native_runtime_path(setup)?},
                     "exec_action_environment": {"PATH": native_runtime_path(setup)?},
@@ -1085,7 +1129,7 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
     );
     match request.adapter {
         Adapter::Buck2 => build_buck(session, setup, request, &work, &targets),
-        Adapter::Bazel => build_bazel(session, setup, request, &work, &cache, &targets),
+        Adapter::Bazel | Adapter::BazelRulesRs => build_bazel(session, setup, request, &work, &cache, &targets),
         _ => unreachable!(),
     }
 }

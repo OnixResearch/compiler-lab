@@ -14,6 +14,7 @@ pub enum Adapter {
     Nixpkgs,
     Buck2,
     Bazel,
+    BazelRulesRs,
 }
 
 impl Adapter {
@@ -26,6 +27,7 @@ impl Adapter {
             Self::Nixpkgs => "nixpkgs",
             Self::Buck2 => "buck2",
             Self::Bazel => "bazel",
+            Self::BazelRulesRs => "bazel-rules-rs",
         }
     }
 }

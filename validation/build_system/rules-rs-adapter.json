@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 271,
+  "adapter": "bazel-rules-rs",
+  "bazel": "9.3.1",
+  "rules_rs": {
+    "version": "0.2.4",
+    "revision": "31551f214972aee5a0dc88a9dc129e6146235618",
+    "archive_sha256": "01a2382f84742b7dbdcc4ca12750b073cd1e568e6e896b361f81bda33ac492df"
+  },
+  "rust": "1.99.0",
+  "target": "aarch64-apple-darwin",
+  "process_wrapper_sha256": "284ed657e960110da18595dccbf3005ae011fd3441a6667f1794a062df3fc53c",
+  "targets": ["//consumer:bin_corpus_consumer", "//answer:lib"],
+  "product": {
+    "path": "bazel-bin/consumer/bin_corpus_consumer",
+    "sha256": "bd77558a9835096c00da78c4c3023e0c6d0217f1f9451581b41574c621febd15",
+    "stdout": "42\n",
+    "exit_code": 0
+  },
+  "generated": {
+    "cargo_bazel_lock": false,
+    "process_wrapper": true,
+    "module": "rules_rs"
+  },
+  "campaign": {
+    "outcome": "blocked",
+    "reason": "Nix validation needs a trusted local daemon connection."
+  },
+  "limitations": [
+    "The manual target build passes, but the full cold and warm campaign did not run.",
+    "The host Nix daemon is not trusted for sandbox and cache policy checks.",
+    "The rules_rs arm is default off.",
+    "The existing bazel and rules_rust arm stays unchanged.",
+    "No Skymetal or bazel-rs executable is pinned."
+  ]
+}

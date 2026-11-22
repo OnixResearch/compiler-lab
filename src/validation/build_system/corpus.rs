@@ -30,6 +30,7 @@ pub fn preserve_revision(session: &Session, root: &Path, revision: &Revision) ->
     for path in [
         "answer/src/lib.rs",
         "consumer/src/main.rs",
+        "consumer/src/output.rs",
         "consumer/build.rs",
     ] {
         sources.insert(path.into(), fs::read_to_string(root.join(path))?);
@@ -155,7 +156,8 @@ pub fn materialize(root: &Path, revision: &Revision) -> Result<()> {
     )?;
     let app_edit = !matches!(revision.name, "cold" | "warm");
     let app = format!(
-        r#"fn value() -> u32 {{
+        r#"mod output;
+fn value() -> u32 {{
     corpus_answer::answer() + {} + if cfg!(feature = "extra") {{ 100 }} else {{ 0 }}
         + env!("LAB_BUILD_VALUE").parse::<u32>().unwrap()
 }}
@@ -181,6 +183,11 @@ mod tests {{
         }
     );
     put(root, "consumer/src/main.rs", app)?;
+    put(
+        root,
+        "consumer/src/output.rs",
+        "pub fn line(args: core::fmt::Arguments<'_>) {\n    println!(\"{}\", args);\n}\n",
+    )?;
     let script = if revision.control == Some("timeout") {
         "fn main() { eprintln!(\"compiler-lab:timeout-control-entered\"); std::thread::sleep(std::time::Duration::from_secs(3600)); println!(\"cargo:rustc-env=LAB_BUILD_VALUE=0\"); }\n"
     } else {

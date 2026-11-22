@@ -20,6 +20,7 @@ The default shell and compiler lanes stay unchanged.
 | `nixpkgs` | `buildRustPackage` with `cargoLock` and `cargoHash` | Vendored dependencies and complete package builds |
 | `buck2` | Pinned Buck2, prelude, toolchain, private daemon | Native library, binary, and test targets |
 | `bazel` | Pinned Bazel, `rules_rust`, toolchain, private output state | Native build and test targets with Build Event Protocol records |
+| `bazel-rules-rs` | Pinned Bazel, `rules_rs`, lab toolchain, Cargo-built wrapper | The same targets without a Bazel-specific Cargo lockfile |
 
 ## Setup and phases
 
@@ -100,7 +101,11 @@ The wrapper comes from the default toolchain and stays a distinct bootstrap tool
 The [wrapper builder](../nix/build-process-wrapper.py) also builds it with Cargo from the pinned rules_rust archive.
 The lab toolchain accepts that Cargo-built wrapper.
 The [probe record](../validation/build_system/rules-rs-probe.json) keeps both results.
-The default-off `bazel-rules-rs` arm is not added.
+The default-off `bazel-rules-rs` arm is added.
+It removes `cargo-bazel-lock.json`, adds a package alias for workspace path dependencies, and uses `cargo_only` crate deps.
+A manual corpus target build printed `42`.
+The [adapter record](../validation/build_system/rules-rs-adapter.json) keeps the command and product hash.
+The full campaign needs a trusted Nix daemon.
 The existing `bazel`/`rules_rust` arm stays unchanged.
 No Skymetal or `bazel-rs` executable pin is added.
 
@@ -108,7 +113,7 @@ Prepare native tools, then prefetch and validate with distinct outputs:
 
 ```sh
 nix develop .#build-system --command python3 nix/setup-build-system.py \
-  --adapter buck2 --adapter bazel --root .tools/build-system-native
+  --adapter buck2 --adapter bazel --adapter bazel-rules-rs --root .tools/build-system-native
 nix develop --command ./target/debug/compiler-lab validate build-system \
   --setup .tools/build-system-native/setup.json --adapter buck2,bazel --phase prefetch \
   --timeout-ms 600000 --max-storage-mib 32768 --min-free-mib 1024 \
