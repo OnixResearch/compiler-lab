@@ -129,7 +129,7 @@ impl BundleRoot {
         let actual = hash_file(&path)?;
         ensure!(
             actual == expected,
-            "The retained file {} holds {}, not {}",
+            "The retained file {} digest {} does not match the recorded digest {}",
             path.display(),
             actual,
             expected

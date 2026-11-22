@@ -249,7 +249,7 @@ pub fn run(options: Options) -> Result<bool> {
             );
             ensure!(
                 digest == request.case_sha256,
-                "The retained case program holds {}, not {}",
+                "The retained case program digest {} does not match the recorded {}",
                 digest,
                 request.case_sha256
             );

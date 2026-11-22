@@ -220,7 +220,7 @@ fn request_for(root: &BundleRoot) -> Result<Request> {
     let actual = binding(&request)?;
     ensure!(
         actual == request.binding_sha256,
-        "The retained source closure holds {}, not {}",
+        "The source closure digest {} does not match the retained binding {}",
         actual,
         request.binding_sha256
     );
@@ -658,7 +658,7 @@ pub fn run(mut options: Options) -> Result<bool> {
     if let Some(expected) = &options.expect_binding_sha256 {
         ensure!(
             expected == &request.binding_sha256,
-            "The source closure holds {}, not the expected {expected}",
+            "The source closure digest {} does not match the expected binding {expected}",
             request.binding_sha256
         );
     }
