@@ -63,6 +63,17 @@ Each generated case selects one bit from two runtime inputs.
 A `noinline` entry calls a helper that Clang can inline.
 The fix clears a `range` attribute that no longer holds after the operand changes.
 
+### Coverage in the generated lanes
+
+The C and C++ emitters call one helper per operation for case schema 2.
+Each call crosses a function boundary that the optimizer inlines.
+This shape closes the function-boundary gap.
+Before this change, both lanes kept every operation inside one function.
+The shape does not make the lanes detect this defect.
+The generated arithmetic uses wrapping `uint64_t` values, and the affected optimizer needs a stale signed range fact.
+Fifty generated cases at size 24 showed no mismatch on Clang 19.1.7.
+The control family keeps the detection claim.
+
 ## Deliberate faults
 
 [`nix/planted-bugs.json`](../nix/planted-bugs.json) holds two injected Cranelift rules.

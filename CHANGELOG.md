@@ -19,7 +19,7 @@
 - Add planted Cranelift bug controls that record the cases to detection.
 - Check one fixed LLVM wrong-code witness under affected and fixed Clang releases.
 - Add a generated runtime C control family for LLVM #124387. Count its detections separately from the fixed witness.
-- Record defects in other tools with a reduced reproducer, an issue link, and a status.
+- Call one helper per operation in generated C and C++ for case schema 2, so the optimizer crosses a function boundary.
 - Run protocol and documentation checks on every pull request.
 - Name the codegen file that an unavailable backend lacks.
 - Name the contract gap in an unsupported daemon run.

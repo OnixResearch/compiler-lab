@@ -431,6 +431,46 @@ static int signed_less64(uint64_t left, uint64_t right) {\n\
         if observed {
             source.push_str(C_OBSERVED_HELPERS);
         }
+        // Schema 2 crosses one function boundary per operation.
+        // Each helper keeps its call site until the optimizer inlines it.
+        let mut helpers: Vec<Op> = Vec::new();
+        if observed {
+            for step in &self.steps {
+                let mut used = Vec::new();
+                match *step {
+                    Step::Scalar { op, .. } | Step::Loop { op, .. } => used.push(op),
+                    Step::Branch {
+                        then_op, else_op, ..
+                    } => used.extend([then_op, else_op]),
+                    Step::Switch { ref cases, default } => {
+                        used.extend(cases.iter().map(|&(_, op, _)| op));
+                        used.push(default.0);
+                    }
+                    _ => {}
+                }
+                for op in used {
+                    if !helpers.contains(&op) {
+                        helpers.push(op);
+                    }
+                }
+            }
+            for &op in &helpers {
+                writeln!(
+                    source,
+                    "uint64_t {}(uint64_t left, uint64_t right) {{ return {}; }}\n",
+                    c_helper(op),
+                    c_op(op, "left", "right")
+                )
+                .unwrap();
+            }
+        }
+        let apply = |op: Op, left: &str, right: &str| {
+            if observed {
+                format!("{}({left}, {right})", c_helper(op))
+            } else {
+                c_op(op, left, right)
+            }
+        };
         source.push_str("static LAB_NOINLINE uint64_t generated(uint64_t x, uint64_t y");
         if let Some(buffers) = &self.buffers {
             source.push_str(", const uint64_t *input, uint64_t *output");
@@ -455,7 +495,7 @@ static int signed_less64(uint64_t left, uint64_t right) {\n\
                     operand,
                     ..
                 } => {
-                    writeln!(source, "    x = {};", c_op(op, "x", &c_operand(operand, immediate)))
+                    writeln!(source, "    x = {};", apply(op, "x", &c_operand(operand, immediate)))
                         .unwrap();
                 }
                 Step::Branch {
@@ -479,7 +519,8 @@ static int signed_less64(uint64_t left, uint64_t right) {\n\
                             format!("signed_less64(x, y ^ UINT64_C({pivot}))")
                         }
                     };
-                    let (then_value, else_value) = (c_op(then_op, "x", &rhs), c_op(else_op, "x", &rhs));
+                    let (then_value, else_value) =
+                        (apply(then_op, "x", &rhs), apply(else_op, "x", &rhs));
                     if select {
                         writeln!(
                             source,
@@ -500,14 +541,14 @@ static int signed_less64(uint64_t left, uint64_t right) {\n\
                         writeln!(
                             source,
                             "    case UINT64_C({label}): x = {}; break;",
-                            c_op(op, "x", &format!("y ^ UINT64_C({immediate})"))
+                            apply(op, "x", &format!("y ^ UINT64_C({immediate})"))
                         )
                         .unwrap();
                     }
                     writeln!(
                         source,
                         "    default: x = {}; break;\n    }}",
-                        c_op(default.0, "x", &format!("y ^ UINT64_C({})", default.1))
+                        apply(default.0, "x", &format!("y ^ UINT64_C({})", default.1))
                     )
                     .unwrap();
                 }
@@ -526,7 +567,7 @@ static int signed_less64(uint64_t left, uint64_t right) {\n\
                     writeln!(
                         source,
                         "        x = {};",
-                        c_op(op, "x", &format!("{} ^ index", c_operand(operand, immediate)))
+                        apply(op, "x", &format!("{} ^ index", c_operand(operand, immediate)))
                     )
                     .unwrap();
                     source.push_str("    }\n");
@@ -851,6 +892,36 @@ fn c_op(op: Op, x: &str, rhs: &str) -> String {
         Op::TrailingZeros => format!("trailing_zeros64({x})"),
         Op::PopCount => format!("pop_count64({x})"),
         Op::ByteSwap => format!("byte_swap64({x})"),
+    }
+}
+
+/// The C family helper that applies one operation.
+///
+/// The helper has external linkage, so the compiler sees a call before inlining.
+fn c_helper(op: Op) -> &'static str {
+    match op {
+        Op::Add => "lab_add",
+        Op::Sub => "lab_sub",
+        Op::Mul => "lab_mul",
+        Op::Xor => "lab_xor",
+        Op::And => "lab_and",
+        Op::Or => "lab_or",
+        Op::Shl => "lab_shl",
+        Op::Shr => "lab_shr",
+        Op::SignedShr => "lab_signed_shr",
+        Op::RotateLeft => "lab_rotate_left",
+        Op::UnsignedDiv => "lab_unsigned_div",
+        Op::UnsignedRem => "lab_unsigned_rem",
+        Op::SignedDiv => "lab_signed_div",
+        Op::SignedRem => "lab_signed_rem",
+        Op::UnsignedMin => "lab_unsigned_min",
+        Op::UnsignedMax => "lab_unsigned_max",
+        Op::SignedMin => "lab_signed_min",
+        Op::SignedMax => "lab_signed_max",
+        Op::LeadingZeros => "lab_leading_zeros",
+        Op::TrailingZeros => "lab_trailing_zeros",
+        Op::PopCount => "lab_pop_count",
+        Op::ByteSwap => "lab_byte_swap",
     }
 }
 

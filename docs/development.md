@@ -246,7 +246,8 @@ The `noinline` entry point calls a helper that Clang can inline.
 The output directory retains each case's source, input pairs, and compiler results.
 The `runtime_family` report counts detections separately from the fixed witness.
 Both controls must match the reference, and at least one generated case must detect the defect.
-The ordinary C lane does not change.
+Each schema 2 case calls one helper per operation, so the C and C++ lanes cross a function boundary that the optimizer inlines.
+The generated arithmetic stays unsigned, so the lanes do not reproduce this signed-range defect.
 
 ## Understand CI coverage
 
