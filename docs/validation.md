@@ -599,6 +599,8 @@ Optimization alone must not change `cfg(debug_assertions)` or overflow behavior.
 Reports retain the flags in `request.program_flags`.
 ASan also records the flags in `detector.flags`.
 Miri uses explicit Cargo development-profile settings.
+The detector command uses the pinned toolchain bin and fixed system tool directories on PATH.
+It does not inherit the ambient PATH or CARGO_HOME.
 Source-failure exports retain the flags for fresh replay.
 
 Valid-case acceptance needs the exact expected stdout and empty stderr.

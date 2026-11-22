@@ -598,25 +598,26 @@ fn clean_environment(command: &mut Command) {
         command.env_remove(variable);
     }
 }
+fn detector_tool_path(rustc: &Path) -> Result<std::ffi::OsString> {
+    let mut directories = vec![rustc
+        .parent()
+        .context("The detector compiler has no parent directory")?
+        .to_path_buf()];
+    for directory in ["/usr/bin", "/bin", "/usr/sbin", "/sbin"] {
+        let directory = Path::new(directory);
+        if directory.is_dir() {
+            directories.push(directory.to_path_buf());
+        }
+    }
+    std::env::join_paths(directories).context("Construct the detector tool PATH")
+}
+
 fn miri_command(session: &Session, identity: &DetectorIdentity) -> Result<Command> {
     let mut command = identity.toolchain.cargo_command();
     clean_environment(&mut command);
-    let mut paths = vec![identity.toolchain.sysroot.join("bin")];
-    if let Some(path) = std::env::var_os("PATH") {
-        paths.extend(std::env::split_paths(&path));
-    }
-    // Cargo honors PATH order when PATH explicitly contains CARGO_HOME/bin.
-    let cargo_home = std::env::var_os("CARGO_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cargo")));
-    if let Some(home) = cargo_home {
-        let binaries = home.join("bin");
-        if !paths.contains(&binaries) {
-            paths.push(binaries);
-        }
-    }
-    command.env("PATH", std::env::join_paths(paths)?);
+    command.env("PATH", detector_tool_path(&identity.toolchain.rustc)?);
     command
+        .env("CARGO_HOME", session.root.join("cargo-home"))
         .env("CARGO", &identity.toolchain.cargo)
         .env("RUSTC", &identity.toolchain.rustc);
     command.env(
