@@ -57,6 +57,7 @@
 - Retain the repair and concurrent TLA+ transcriptions.
 - Extend the Dive arm to the cache decision model.
 - Check allocator shrink content and live bytes in the 1.100 corpus.
+- Add the default-off Elixir process-types check.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.

@@ -2829,6 +2829,38 @@ Dive 0.1.0.
 A Dive verdict is a bounded model-check result, not a Verus proof.
 The default lanes stay unchanged.
 
+### Elixir process-types prototype
+
+The opt-in arm checks the pinned prototype for arXiv 2611.26563.
+It needs an Elixir 1.20.4 compiler and the pinned prototype under `.tools`.
+It does not join any default command.
+
+```sh
+nix shell nixpkgs#beamPackages.erlang -c python3 \
+  validation/elixir_process_types/run.py \
+  --elixir .tools/elixir-1.20.4/bin/elixir \
+  --prototype .tools/elixir-process-types
+```
+
+The runner checks the prototype revision, the Elixir series, the test suite,
+one accepted example, and one rejected example.
+The test suite passes 239 tests and excludes one slow test.
+`examples/server_decorated.exs` is accepted.
+`examples/server_errors.exs` is rejected with errors on lines 55 through 58.
+The [receipt](../validation/elixir_process_types/receipt.json) records the
+pins, commands, outputs, and observed results.
+
+The prototype is pinned at
+`2cda5f21a99f5d6f92004be6da0d498c36fb6add` (version 0.2.0, Apache-2.0).
+Its vendored type representation is pinned at
+`3db494d4039b5786e92167cc18368aa4ba36733f`.
+The host built Elixir 1.20.4 from source with Erlang/OTP 28.
+The runner uses no playground and no author timing target.
+The dependency fetch reports security advisories for the prototype
+dependencies.
+The arm checks types only and never runs the program.
+The default lanes stay unchanged.
+
 ## Compare JSON Schema-generated Rust with an independent validator
 
 ```sh
