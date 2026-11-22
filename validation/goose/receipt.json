@@ -76,7 +76,16 @@
       "Goose": 110528
     },
     "decision": "inconclusive",
-    "decision_reason": "One bounded static input traversal. The checked-index arms, checkfree controls, and adversarial graphs stay unrun."
+    "decision_reason": "One bounded graph family with valid and wrong inputs. The matched-index variants and adversarial graphs stay unrun."
+  },
+  "harness": {
+    "command": "python3 validation/goose/csr/run.py --goose .tools/goose-source/build/goose",
+    "status": "pass",
+    "valid_output": "29700000000:12",
+    "wrong_output": "33000000000:12",
+    "checkfree_good_exit_code": 0,
+    "checkfree_bad_exit_code": 1,
+    "checkfree_bad_diagnostic": true
   },
   "checkfree": {
     "good": {
@@ -95,9 +104,9 @@
   "outcomes": {
     "lane": {
       "status": "partial",
-      "reason": "The pinned Goose compiler builds and runs the tour sample. The runtime-input CSR and checkfree controls pass. The matched-index variants and adversarial graphs stay unrun."
+      "reason": "The pinned Goose compiler builds and runs the tour sample. The CSR harness passes the valid graph, the wrong-output control, and the checkfree controls. The matched-index variants and adversarial graphs stay unrun."
     },
-    "csr_fixture": "pass-output",
+    "csr_fixture": "pass-harness",
     "checkfree_control": "pass"
   },
   "claims": [
@@ -110,6 +119,7 @@
     "The runtime-input comparison is one bounded traversal, not a general speed claim.",
     "A checkfree kernel with `u32 upto targets` offsets compiles and prints 297.",
     "The same kernel with plain u32 arrays is rejected with a bounds-check diagnostic.",
+    "The CSR harness passes the valid graph, a wrong-output control, and both checkfree controls.",
     "The Perbase post reports Rust with Seqair at 7.16 seconds and Goose at 5.88 seconds.",
     "The author's later cohort reports Goose 5.15 seconds and Rust 5.24 seconds with overlapping ranges.",
     "Goose checkfree requires a compiler proof that checks are eliminated.",

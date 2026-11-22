@@ -500,7 +500,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README-only at `fbab339`; no release |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria pin or opam; iddqd and dune present |
-| [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; runtime CSR and checkfree controls pass |
+| [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR harness and checkfree controls pass |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; no Verus or TLA+ checker |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
 | [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Coq 9.1.1 present; no CompCert or faster-compcert pin |
@@ -607,6 +607,9 @@ The runtime-input result is one bounded traversal on one host.
 The checkfree kernel uses `u32 upto targets` offsets and asserts `start <= end`.
 It compiles and prints `297`.
 The same kernel with plain `u32` arrays is rejected with a bounds-check diagnostic.
+The harness compiles the three runtime sources and checks a valid graph and a wrong-output graph.
+It also runs both checkfree controls.
+The command `python3 validation/goose/csr/run.py --goose <path>` passes.
 The matched-index variants and adversarial graphs stay unrun.
 The Goose source backend is not added.
 
