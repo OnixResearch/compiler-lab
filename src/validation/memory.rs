@@ -44,9 +44,9 @@ pub struct Options {
     /// Use a prepared Miri sysroot without changes to its contents.
     #[arg(long)]
     pub miri_sysroot: Option<PathBuf>,
-    /// Select the Miri scheduling seed.
-    #[arg(long, default_value_t = 0)]
-    pub miri_seed: u64,
+    /// Select the Miri scheduling seeds. The list must include 0.
+    #[arg(long, value_delimiter = ',', default_value = "0")]
+    pub miri_seeds: Vec<u64>,
     #[arg(long)]
     pub candidate_toolchain: Option<String>,
     /// Import a schema-1 JSON manifest with explicit validity contracts.
@@ -95,6 +95,15 @@ enum Verdict {
     CandidateDefect,
 }
 #[derive(Serialize)]
+struct SeedCell {
+    seed: u64,
+    flags: String,
+    validity: Validity,
+    outcome: Outcome,
+    detector_execution: ProcessOutput,
+}
+
+#[derive(Serialize)]
 struct CaseReport {
     name: String,
     origin: String,
@@ -108,6 +117,7 @@ struct CaseReport {
     validity: Validity,
     detector_compile: Option<ProcessOutput>,
     detector_execution: Option<ProcessOutput>,
+    seed_cells: Vec<SeedCell>,
     reference_compile: Option<ProcessOutput>,
     reference_execution: Option<ProcessOutput>,
     candidate_compile: Option<ProcessOutput>,
@@ -170,7 +180,7 @@ pub fn run(options: Options) -> Result<bool> {
             "detector_toolchain": options.detector_toolchain,
             "detector_error_exit_code": DETECTOR_ERROR_EXIT_CODE,
             "miri_sysroot": options.miri_sysroot,
-            "miri_seed": options.miri_seed,
+            "miri_seeds": options.miri_seeds,
             "case_manifest": options.case_manifest,
             "timeout_ms": options.common.timeout_ms,
             "max_storage_mib": options.common.max_storage_mib,
@@ -216,6 +226,20 @@ fn pass_detail(cases: usize) -> Option<String> {
 }
 
 fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Result<()> {
+    ensure!(
+        !options.miri_seeds.is_empty(),
+        "The Miri seed list is empty"
+    );
+    ensure!(
+        options.miri_seeds.contains(&0),
+        "The Miri seed list must include 0"
+    );
+    if options.detector == DetectorMode::Address {
+        ensure!(
+            options.miri_seeds.len() == 1 && options.miri_seeds[0] == 0,
+            "Miri seeds apply only to the Miri detector"
+        );
+    }
     fs::create_dir(session.root.join("tmp"))?;
     let mut cases = builtin_cases();
     if let Some(manifest) = &options.case_manifest {
@@ -261,6 +285,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             expected_stdout: case.expected.clone(),
             expected_stderr: String::new(),
             invalid_control: case.invalid_control,
+            seed_cells: Vec::new(),
             validity: Validity::Unknown,
             detector_compile: None,
             detector_execution: None,
@@ -279,7 +304,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     let detector = prepare_detector(options, session, report)?;
     report.detector = Some(detector.clone());
     for (index, case) in report.cases.iter_mut().enumerate() {
-        screen_case(session, &detector, index, case)?;
+        screen_case(session, &detector, index, case, &options.miri_seeds)?;
         if matches!(case.outcome, Outcome::Timeout | Outcome::StorageLimit) {
             report.outcome = case.outcome;
             return Ok(());
@@ -506,7 +531,7 @@ fn prepare_detector(
     identity.cargo_miri_blake3 = Some(hash_file(&cargo_miri)?);
     identity.miri = Some(miri);
     identity.cargo_miri = Some(cargo_miri);
-    identity.flags = vec![format!("-Zmiri-seed={}", options.miri_seed)];
+    identity.flags = vec![format!("-Zmiri-seed={}", options.miri_seeds[0])];
     let supplied_sysroot = options
         .miri_sysroot
         .clone()
@@ -543,7 +568,7 @@ fn prepare_detector(
             return Err(missing("The pinned Miri toolchain needs rust-src"));
         }
         verify_detector_identity(&identity, Outcome::Pass)?;
-        let mut setup = miri_command(session, &identity)?;
+        let mut setup = miri_command(session, &identity, 0)?;
         setup.args(["miri", "setup", "--target", &identity.toolchain.host]);
         setup.env("MIRI_LIB_SRC", library);
         let output = session.run("memory-miri-setup", &mut setup)?;
@@ -602,10 +627,12 @@ fn clean_environment(command: &mut Command) {
     }
 }
 fn detector_tool_path(rustc: &Path) -> Result<std::ffi::OsString> {
-    let mut directories = vec![rustc
-        .parent()
-        .context("The detector compiler has no parent directory")?
-        .to_path_buf()];
+    let mut directories = vec![
+        rustc
+            .parent()
+            .context("The detector compiler has no parent directory")?
+            .to_path_buf(),
+    ];
     for directory in ["/usr/bin", "/bin", "/usr/sbin", "/sbin"] {
         let directory = Path::new(directory);
         if directory.is_dir() {
@@ -615,7 +642,7 @@ fn detector_tool_path(rustc: &Path) -> Result<std::ffi::OsString> {
     std::env::join_paths(directories).context("Construct the detector tool PATH")
 }
 
-fn miri_command(session: &Session, identity: &DetectorIdentity) -> Result<Command> {
+fn miri_command(session: &Session, identity: &DetectorIdentity, seed: u64) -> Result<Command> {
     let mut command = identity.toolchain.cargo_command();
     clean_environment(&mut command);
     command.env("PATH", detector_tool_path(&identity.toolchain.rustc)?);
@@ -632,7 +659,7 @@ fn miri_command(session: &Session, identity: &DetectorIdentity) -> Result<Comman
         identity.sysroot.as_ref().context("Missing Miri sysroot")?,
     );
     command
-        .env("MIRIFLAGS", identity.flags.join(" "))
+        .env("MIRIFLAGS", format!("-Zmiri-seed={seed}"))
         .env("CARGO_PROFILE_DEV_DEBUG_ASSERTIONS", "true")
         .env("CARGO_PROFILE_DEV_OVERFLOW_CHECKS", "true")
         .env("CARGO_NET_OFFLINE", "true")
@@ -911,6 +938,7 @@ fn screen_case(
     detector: &DetectorIdentity,
     index: usize,
     case: &mut CaseReport,
+    seeds: &[u64],
 ) -> Result<()> {
     verify_inputs(case)?;
     verify_detector_identity(detector, case.outcome).inspect_err(|_| invalidate_identity(case))?;
@@ -918,19 +946,45 @@ fn screen_case(
     let directory = case.source.parent().unwrap().parent().unwrap();
     let execution = match detector.mode {
         DetectorMode::Miri => {
-            let mut command = miri_command(session, detector)?;
-            command.args([
-                "miri",
-                "run",
-                "--offline",
-                "--quiet",
-                "--target",
-                &detector.toolchain.host,
-            ]);
-            command
-                .arg("--manifest-path")
-                .arg(directory.join("Cargo.toml"));
-            session.run(&label, &mut command)?
+            let mut cells = Vec::new();
+            let mut seed_zero = None;
+            for seed in seeds {
+                let mut command = miri_command(session, detector, *seed)?;
+                command.args([
+                    "miri",
+                    "run",
+                    "--offline",
+                    "--quiet",
+                    "--target",
+                    &detector.toolchain.host,
+                ]);
+                command
+                    .arg("--manifest-path")
+                    .arg(directory.join("Cargo.toml"));
+                let execution = session.run(&format!("{label}-seed-{seed}"), &mut command)?;
+                let validity = detector_validity(
+                    detector.mode,
+                    &execution,
+                    &case.expected_stdout,
+                    case.invalid_control,
+                );
+                let mut outcome = Outcome::from_process(&execution);
+                if outcome == Outcome::Fail && execution.stderr.contains("unsupported operation") {
+                    outcome = Outcome::Unsupported;
+                }
+                cells.push(SeedCell {
+                    seed: *seed,
+                    flags: format!("-Zmiri-seed={seed}"),
+                    validity,
+                    outcome,
+                    detector_execution: execution.clone(),
+                });
+                if *seed == 0 {
+                    seed_zero = Some(execution.clone());
+                }
+            }
+            case.seed_cells = cells;
+            seed_zero.context("The Miri seed list must include 0")?
         }
         DetectorMode::Address => {
             let binary = directory.join("address-screen");
@@ -999,6 +1053,19 @@ fn screen_case(
         case.outcome = Outcome::Unverified;
     } else if matches!(case.outcome, Outcome::Pass | Outcome::Fail) {
         case.outcome = Outcome::Unverified;
+    }
+    if detector.mode == DetectorMode::Miri {
+        for cell in case.seed_cells.iter().filter(|cell| cell.seed != 0) {
+            if case.invalid_control && cell.validity != Validity::DetectorRejected {
+                case.verdict = Verdict::DetectorControlFailed;
+                if cell.outcome == Outcome::Pass {
+                    case.outcome = Outcome::Unverified;
+                }
+            } else if !case.invalid_control && cell.validity == Validity::DetectorRejected {
+                case.verdict = Verdict::ValidCaseRejected;
+                case.outcome = Outcome::Unverified;
+            }
+        }
     }
     Ok(())
 }
@@ -1669,6 +1736,7 @@ mod tests {
                 expected_stdout: "42\n".to_owned(),
                 expected_stderr: String::new(),
                 invalid_control: false,
+                seed_cells: Vec::new(),
                 validity: Validity::Unknown,
                 detector_compile: None,
                 detector_execution: None,
@@ -1683,7 +1751,7 @@ mod tests {
                 verdict: Verdict::Unverified,
                 compiler_defect: false,
             };
-            let result = screen_case(&mut session, &detector, 0, &mut case);
+            let result = screen_case(&mut session, &detector, 0, &mut case, &[0]);
             assert!(
                 result.is_err(),
                 "Changed detector bytes reached execution: {action}"
@@ -1766,6 +1834,7 @@ mod tests {
                     expected_stdout: "34\n".to_owned(),
                     expected_stderr: String::new(),
                     invalid_control: false,
+                    seed_cells: Vec::new(),
                     validity: Validity::DetectorAccepted,
                     detector_compile: None,
                     detector_execution: None,
@@ -2056,6 +2125,7 @@ mod tests {
             expected_stdout: "true:true\n".to_owned(),
             expected_stderr: String::new(),
             invalid_control: false,
+            seed_cells: Vec::new(),
             validity: Validity::DetectorAccepted,
             detector_compile: None,
             detector_execution: None,
@@ -2180,6 +2250,7 @@ mod tests {
                 expected_stdout: "34\n".to_owned(),
                 expected_stderr: String::new(),
                 invalid_control: false,
+                seed_cells: Vec::new(),
                 validity: Validity::DetectorAccepted,
                 detector_compile: None,
                 detector_execution: None,
@@ -2371,6 +2442,7 @@ mod tests {
             expected_stdout: String::new(),
             expected_stderr: String::new(),
             invalid_control: false,
+            seed_cells: Vec::new(),
             validity: Validity::DetectorAccepted,
             detector_compile: None,
             detector_execution: Some(success.clone()),

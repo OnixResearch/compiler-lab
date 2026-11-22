@@ -574,7 +574,11 @@ nix develop .#validation --command ./target/debug/compiler-lab validate memory \
 Miri defaults to `nightly-2026-10-19`.
 `--detector address` selects AddressSanitizer.
 `--miri-sysroot` uses a prepared sysroot without changes.
-`--miri-seed` selects the Miri scheduling seed, and the default is 0.
+`--miri-seeds` selects the Miri scheduling seeds, and the default is 0.
+The list must include 0.
+The lane runs each case under every listed seed.
+Each case report holds one seed cell per run.
+The native comparison uses the seed-0 result.
 
 A failed sysroot setup names the first error line and points at the recorded process output.
 An unpinned detector toolchain refuses with a dated example.
