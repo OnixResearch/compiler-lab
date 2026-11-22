@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "status": "unsupported",
-  "reason": "The host has no Lean v4.36.0 or v4.37.0-rc1 toolchain.",
-  "command": null,
-  "wall_time_ms": null,
+  "status": "pass",
+  "reason": "Both pinned libraries build with their declared Lean toolchains.",
+  "command": "lake build <target> in each pinned checkout",
+  "wall_time_ms": 2759320,
   "libraries": [
     {
       "name": "Physlib",
@@ -13,7 +13,11 @@
       "lean_revision": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
       "mathlib": "v4.36.0",
       "mathlib_revision": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
-      "target": "Physlib"
+      "target": "Physlib",
+      "lake_manifest_sha256": "ac0b49b342a1356e67cd7f4c4a1ea5938bfc6ca8026ba2cce86170100e5962f0",
+      "lean_toolchain_sha256": "9387b82b68652509fde6b2b4c61210a71fcc4b68b65d02f025414e000d47b567",
+      "jobs": 9785,
+      "elapsed_ms": 1899710
     },
     {
       "name": "CSLib",
@@ -23,16 +27,21 @@
       "lean_revision": "0b77e12952ad39077d80d8bd6b66d601f225c321",
       "mathlib": "v4.37.0-rc1",
       "mathlib_revision": "31ce06eaadf4a200c0e1407c5f10953cf606b8f8",
-      "target": "Cslib"
+      "target": "Cslib",
+      "lake_manifest_sha256": "f8dae0425a152a30a2bff92300374e438e43f0cf37f053b51c72bd03caa3847a",
+      "lean_toolchain_sha256": "f11739c25d1640e2b3fda8a98af6d64e97d7b2b1c99840535587a9079b3afee7",
+      "jobs": 6833,
+      "elapsed_ms": 859610
     }
   ],
   "outcomes": {
-    "Physlib": "unsupported",
-    "CSLib": "unsupported"
+    "Physlib": "pass",
+    "CSLib": "pass"
   },
   "notes": [
     "A passing build is not proof admission of any theorem.",
     "The two libraries do not share a Lean toolchain.",
-    "The arms stay opt-in and out of default lanes."
+    "The arms stay opt-in and out of default lanes.",
+    "The measured Lean releases match the manifest pins."
   ]
 }

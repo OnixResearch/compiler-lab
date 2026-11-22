@@ -464,14 +464,14 @@ This record tracks [#272](https://github.com/brittonr/compiler-lab/issues/272).
 Two pinned Lean libraries need separate toolchains.
 The [Lean library manifest](../validation/lean-libraries/manifest.json) pins Physlib at `56430c6` with Lean `v4.36.0` and Mathlib `v4.36.0`.
 The same manifest pins CSLib at `7c95c37` with Lean `v4.37.0-rc1` and Mathlib `v4.37.0-rc1`.
-The host has no Lean `v4.36.0` or `v4.37.0-rc1` toolchain.
-Both first arms are unsupported.
-The no-run report keeps the pins and the gate reason.
-
-A Physlib arm needs the pinned Lean `v4.36.0` and the `Physlib` target.
-A CSLib arm needs the pinned Lean `v4.37.0-rc1` and the `Cslib` target.
+The host installed both Lean toolchains through elan.
+Physlib built its `Physlib` target with 9785 jobs in 31.7 minutes.
+CSLib built its `Cslib` target with 6833 jobs in 14.3 minutes.
+Both builds use the pinned Mathlib revisions and the pinned toolchains.
+The manifest records the lockfile and toolchain digests, job counts, and wall times.
 A passing build is not proof admission of any theorem.
 The two builds do not share a toolchain.
+The arms stay opt-in and out of default lanes.
 This record tracks [#274](https://github.com/brittonr/compiler-lab/issues/274) and [#273](https://github.com/brittonr/compiler-lab/issues/273).
 
 ### Ternary LLM FPGA write-up
