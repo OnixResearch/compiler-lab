@@ -50,6 +50,7 @@
 - Add a `u32 in nodes` CSR arm and invalid-index control.
 - Record paired CSR trials and the inconclusive decision.
 - Record the Goose CSR replay command and unattributed mechanism.
+- Record the Solar solc patch gate.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "compiler_lab_revision": "5c1e685e392d2ec44c4e1177ba3dd7d61187be5b",
+  "compiler_lab_revision": "386098b1a2033f530106df57e2ed980527e7850c",
   "pins": {
     "solar": "21f005df98eadd1b786f8bfaaabd3fd2c593ab8e",
     "solidity_lean_driver": "334d1d924f8f6c29ac827fd81d1cc739721b479a",
@@ -20,13 +20,17 @@
       "rustc": "1.99.0",
       "cargo": "1.99.0"
     },
-    "solc": null,
+    "solc": {
+      "version": "0.8.33",
+      "path": "/nix/store/yrf95iq85n2yqph449by9s9ninzsfggl-solc-0.8.33",
+      "required": "0.8.35"
+    },
     "mathlib_cache": false
   },
   "outcomes": {
     "certify_driver": {
       "status": "unsupported",
-      "reason": "The host has no solc and no solidity-lean mathlib cache. The driver build stays outside the recorded resource bound."
+      "reason": "The host has solc 0.8.33, but solidity-lean pins solc 0.8.35. The host has no solidity-lean mathlib cache. The driver build stays outside the recorded resource bound."
     },
     "kernel_statuses": "not-run",
     "bytecode_identity": "not-run",
@@ -40,6 +44,7 @@
     "The author's timing tables and CERTIFIED printouts are not lab acceptance gates."
   ],
   "limitations": [
+    "The available solc patch release does not match the pin.",
     "The lab did not build the solar driver or the solidity-lean library.",
     "The lab did not run the kernel statuses, bytecode identity checks, or negative controls.",
     "The open PR head and the driver's solidity-lean.rev pin differ; the receipt records the driver pin."

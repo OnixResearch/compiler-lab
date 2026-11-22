@@ -498,7 +498,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | Issue | Artifact | Gate |
 | --- | --- | --- |
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README-only at `fbab339`; no release |
-| [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
+| [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | solc 0.8.33 vs pinned 0.8.35; no mathlib cache |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria pin or opam; iddqd and dune present |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR and checkfree controls pass; decision INCONCLUSIVE |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; no Verus or TLA+ checker |
@@ -537,7 +537,8 @@ This record tracks [#268](https://github.com/brittonr/compiler-lab/issues/268).
 
 The [receipt](../validation/solar/receipt.json) pins solar `21f005d` and the solidity-lean driver `334d1d9`.
 The driver pin file names `334d1d9`; the open PR head is `b0196e9`.
-The host has Lean 4.35, Rust 1.99.0, and no `solc`.
+The host has Lean 4.35, Rust 1.99.0, and solc 0.8.33.
+The solidity-lean pin names solc 0.8.35.
 The host has no solidity-lean mathlib cache.
 The certify driver did not build.
 The receipt records unsupported for the kernel statuses and negative controls.
