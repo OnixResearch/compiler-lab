@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "c0855b23ce84ea62269d0e71cddd01eaee9a90a4",
+  "host": {
+    "java": "21.0.11",
+    "rust": "1.99.0"
+  },
+  "tools": {
+    "verus": false,
+    "tlc": false,
+    "tla2tools": false
+  },
+  "outcomes": {
+    "pilot": {
+      "status": "unsupported",
+      "reason": "The host has Java 21, but no Verus verifier or TLA+ checker. The bounded pilot did not start."
+    },
+    "protocol_models": "not-run",
+    "temporal_properties": "not-run"
+  },
+  "claims": [
+    "The proposed pilot proves temporal properties of protocol specifications with TLA-Verus.",
+    "The host has Verus proof artifacts but not the verifier or a TLA+ checker."
+  ],
+  "limitations": [
+    "The lab did not run a Verus proof or a TLA+ model check.",
+    "The lab did not pin a protocol model or a bounded state space.",
+    "The default lanes stay unchanged."
+  ]
+}

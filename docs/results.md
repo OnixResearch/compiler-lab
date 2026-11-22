@@ -503,6 +503,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#265](https://github.com/brittonr/compiler-lab/issues/265) | `rustc_codegen_jvm` | JVM 21 present. Backend nightly lock. |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria, opam, or dune; iddqd pinned |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Go 1.26.4 and Rocq 9.1.1 present; Goose lane not added |
+| [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; no Verus or TLA+ checker |
 | [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri present; no herd7 or GenMC |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | Clang BPF present; no bpftool, llvmbpf, ubpf, or AOT runner |
@@ -622,6 +623,17 @@ The receipt records the missing checkers.
 The Miri seed matrix remains a separate lane.
 The default lanes stay unchanged.
 This record tracks [#263](https://github.com/brittonr/compiler-lab/issues/263).
+
+### TLA-Verus pilot gate
+
+The [receipt](../validation/tla-verus/receipt.json) records the host and the missing tools.
+The host has Java 21.0.11 and Rust 1.99.0.
+The host has no Verus verifier or TLA+ checker.
+The pilot did not start.
+
+The receipt records the missing tools.
+The default lanes stay unchanged.
+This record tracks [#264](https://github.com/brittonr/compiler-lab/issues/264).
 
 ## Unavailable model evaluations
 
