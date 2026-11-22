@@ -11,7 +11,9 @@
     "miri": "miri 0.1.0 (b6eeb93c99 2026-10-18)",
     "miri_toolchain": "nightly-2026-10-19",
     "miri_sysroot": "/Users/brittonr/git/compiler-lab/.tools/miri-sysroot",
-    "herd7": null,
+    "herd7": ".tools/herdtools7/_build/install/default/bin/herd7",
+    "herd7_version": "7.58+1, Rev: 1ae595498c7af7d9d2f00e29aea328b36663104c",
+    "herd7_libdir": ".tools/herdtools7/_build/install/default/share/herdtools7/herd",
     "genmc": null,
     "cranelift": null
   },
@@ -22,11 +24,11 @@
       "source_sha256": "b17fe1c7baa6ab47e08e48c389e2c03bac6f7d18934ca38b48579bec4dd97321",
       "native": {
         "build": {
-          "command": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc -O --edition 2021 /Users/brittonr/git/compiler-lab/validation/litmus/fixtures/message_passing.rs -o /Users/brittonr/git/compiler-lab/runs/litmus-2/native/message_passing",
+          "command": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc -O --edition 2021 /Users/brittonr/git/compiler-lab/validation/litmus/fixtures/message_passing.rs -o /Users/brittonr/git/compiler-lab/runs/litmus-3/native/message_passing",
           "exit_code": 0,
           "stdout": "",
           "stderr": "",
-          "elapsed_ms": 425.263
+          "elapsed_ms": 835.636
         },
         "outcomes": {
           "trials": 2000,
@@ -42,11 +44,11 @@
           "exit_code": 0,
           "stdout": "42",
           "stderr_tail": [
-            "Compiling litmus_message_passing v0.1.0 (/Users/brittonr/git/compiler-lab/runs/litmus-2/miri/message_passing)",
+            "Compiling litmus_message_passing v0.1.0 (/Users/brittonr/git/compiler-lab/runs/litmus-3/miri/message_passing)",
             "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.38s",
-            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_message_passing`"
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-3/miri-target/miri/aarch64-apple-darwin/debug/litmus_message_passing`"
           ],
-          "elapsed_ms": 1086.243
+          "elapsed_ms": 1194.733
         },
         {
           "seed": 1,
@@ -54,19 +56,19 @@
           "stdout": "42",
           "stderr_tail": [
             "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.26s",
-            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_message_passing`"
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-3/miri-target/miri/aarch64-apple-darwin/debug/litmus_message_passing`"
           ],
-          "elapsed_ms": 679.228
+          "elapsed_ms": 663.909
         },
         {
           "seed": 2,
           "exit_code": 0,
           "stdout": "42",
           "stderr_tail": [
-            "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.53s",
-            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_message_passing`"
+            "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.26s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-3/miri-target/miri/aarch64-apple-darwin/debug/litmus_message_passing`"
           ],
-          "elapsed_ms": 1111.221
+          "elapsed_ms": 665.83
         }
       ]
     },
@@ -76,18 +78,18 @@
       "source_sha256": "1377a3824b4157ab716baaad0a62c2184335d4388bd9ec0d08da1820bb346dd1",
       "native": {
         "build": {
-          "command": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc -O --edition 2021 /Users/brittonr/git/compiler-lab/validation/litmus/fixtures/store_buffering.rs -o /Users/brittonr/git/compiler-lab/runs/litmus-2/native/store_buffering",
+          "command": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc -O --edition 2021 /Users/brittonr/git/compiler-lab/validation/litmus/fixtures/store_buffering.rs -o /Users/brittonr/git/compiler-lab/runs/litmus-3/native/store_buffering",
           "exit_code": 0,
           "stdout": "",
           "stderr": "",
-          "elapsed_ms": 477.382
+          "elapsed_ms": 232.375
         },
         "outcomes": {
           "trials": 2000,
           "outcomes": {
-            "01": 1639,
-            "10": 349,
-            "00": 12
+            "01": 1613,
+            "10": 373,
+            "00": 14
           },
           "failures": 0
         }
@@ -98,31 +100,31 @@
           "exit_code": 0,
           "stdout": "00",
           "stderr_tail": [
-            "Compiling litmus_store_buffering v0.1.0 (/Users/brittonr/git/compiler-lab/runs/litmus-2/miri/store_buffering)",
-            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.38s",
-            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_store_buffering`"
+            "Compiling litmus_store_buffering v0.1.0 (/Users/brittonr/git/compiler-lab/runs/litmus-3/miri/store_buffering)",
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.35s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-3/miri-target/miri/aarch64-apple-darwin/debug/litmus_store_buffering`"
           ],
-          "elapsed_ms": 815.176
+          "elapsed_ms": 757.773
         },
         {
           "seed": 1,
           "exit_code": 0,
           "stdout": "00",
           "stderr_tail": [
-            "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.28s",
-            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_store_buffering`"
+            "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.26s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-3/miri-target/miri/aarch64-apple-darwin/debug/litmus_store_buffering`"
           ],
-          "elapsed_ms": 716.204
+          "elapsed_ms": 679.415
         },
         {
           "seed": 2,
           "exit_code": 0,
           "stdout": "00",
           "stderr_tail": [
-            "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.33s",
-            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_store_buffering`"
+            "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.27s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-3/miri-target/miri/aarch64-apple-darwin/debug/litmus_store_buffering`"
           ],
-          "elapsed_ms": 840.928
+          "elapsed_ms": 682.049
         }
       ]
     },
@@ -132,18 +134,18 @@
       "source_sha256": "ccb76362099f3f23f78816ff4ca25e5f8b8df23c49d31506d11ac49707d2c097",
       "native": {
         "build": {
-          "command": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc -O --edition 2021 /Users/brittonr/git/compiler-lab/validation/litmus/fixtures/load_buffering.rs -o /Users/brittonr/git/compiler-lab/runs/litmus-2/native/load_buffering",
+          "command": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc -O --edition 2021 /Users/brittonr/git/compiler-lab/validation/litmus/fixtures/load_buffering.rs -o /Users/brittonr/git/compiler-lab/runs/litmus-3/native/load_buffering",
           "exit_code": 0,
           "stdout": "",
           "stderr": "",
-          "elapsed_ms": 238.614
+          "elapsed_ms": 228.086
         },
         "outcomes": {
           "trials": 2000,
           "outcomes": {
-            "10": 385,
-            "01": 1601,
-            "00": 14
+            "01": 1590,
+            "10": 401,
+            "00": 9
           },
           "failures": 0
         }
@@ -154,11 +156,11 @@
           "exit_code": 0,
           "stdout": "01",
           "stderr_tail": [
-            "Compiling litmus_load_buffering v0.1.0 (/Users/brittonr/git/compiler-lab/runs/litmus-2/miri/load_buffering)",
-            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.34s",
-            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_load_buffering`"
+            "Compiling litmus_load_buffering v0.1.0 (/Users/brittonr/git/compiler-lab/runs/litmus-3/miri/load_buffering)",
+            "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.33s",
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-3/miri-target/miri/aarch64-apple-darwin/debug/litmus_load_buffering`"
           ],
-          "elapsed_ms": 751.047
+          "elapsed_ms": 743.785
         },
         {
           "seed": 1,
@@ -166,9 +168,9 @@
           "stdout": "00",
           "stderr_tail": [
             "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.27s",
-            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_load_buffering`"
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-3/miri-target/miri/aarch64-apple-darwin/debug/litmus_load_buffering`"
           ],
-          "elapsed_ms": 692.73
+          "elapsed_ms": 690.24
         },
         {
           "seed": 2,
@@ -176,9 +178,9 @@
           "stdout": "00",
           "stderr_tail": [
             "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.26s",
-            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-2/miri-target/miri/aarch64-apple-darwin/debug/litmus_load_buffering`"
+            "     Running `/nix/store/wspmjb3xr04yjqwnj9lfpn7zbxd0k5rn-rust-minimal-1.101.0-nightly-2026-10-19/bin/.cargo-miri-wrapped runner /Users/brittonr/git/compiler-lab/runs/litmus-3/miri-target/miri/aarch64-apple-darwin/debug/litmus_load_buffering`"
           ],
-          "elapsed_ms": 682.122
+          "elapsed_ms": 687.145
         }
       ]
     },
@@ -188,11 +190,11 @@
       "source_sha256": "f1167c55f647c8aefee24cd2f94d98c138a651ee2a2159ddbfd278c1291f20e0",
       "native": {
         "build": {
-          "command": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc -O --edition 2021 /Users/brittonr/git/compiler-lab/validation/litmus/fixtures/data_race.rs -o /Users/brittonr/git/compiler-lab/runs/litmus-2/native/data_race",
+          "command": "/nix/store/v3r8r9l3qmxm9sb4gsnnrhz4xcz82fl2-rustup-1.29.0/bin/rustc -O --edition 2021 /Users/brittonr/git/compiler-lab/validation/litmus/fixtures/data_race.rs -o /Users/brittonr/git/compiler-lab/runs/litmus-3/native/data_race",
           "exit_code": 0,
           "stdout": "",
           "stderr": "",
-          "elapsed_ms": 202.241
+          "elapsed_ms": 200.221
         },
         "outcomes": {
           "trials": 2000,
@@ -212,7 +214,7 @@
             "",
             "error: aborting due to 1 previous error"
           ],
-          "elapsed_ms": 731.996
+          "elapsed_ms": 1428.342
         },
         {
           "seed": 1,
@@ -223,7 +225,7 @@
             "",
             "error: aborting due to 1 previous error"
           ],
-          "elapsed_ms": 646.134
+          "elapsed_ms": 1011.667
         },
         {
           "seed": 2,
@@ -234,20 +236,91 @@
             "",
             "error: aborting due to 1 previous error"
           ],
-          "elapsed_ms": 652.526
+          "elapsed_ms": 647.268
         }
       ]
     }
   ],
+  "herd7": {
+    "fixtures": {
+      "message_passing": {
+        "file": "MP.litmus",
+        "command": ".tools/herdtools7/_build/install/default/bin/herd7 -set-libdir .tools/herdtools7/_build/install/default/share/herdtools7/herd -c11 /Users/brittonr/git/compiler-lab/validation/litmus/herd7/MP.litmus",
+        "exit_code": 0,
+        "verdict": "Never",
+        "flag_undef": false,
+        "stdout_tail": [
+          "Witnesses",
+          "Positive: 0 Negative: 3",
+          "Condition exists (1:r0=1 /\\ 1:r1=0)",
+          "Observation MP Never 0 3",
+          "Time MP 0.00",
+          "Hash=717aa4ff45fbba53cfda981e73a58bce"
+        ],
+        "elapsed_ms": 8.567
+      },
+      "store_buffering": {
+        "file": "SB.litmus",
+        "command": ".tools/herdtools7/_build/install/default/bin/herd7 -set-libdir .tools/herdtools7/_build/install/default/share/herdtools7/herd -c11 /Users/brittonr/git/compiler-lab/validation/litmus/herd7/SB.litmus",
+        "exit_code": 0,
+        "verdict": "Sometimes",
+        "flag_undef": false,
+        "stdout_tail": [
+          "Witnesses",
+          "Positive: 1 Negative: 3",
+          "Condition exists (0:r0=0 /\\ 1:r0=0)",
+          "Observation SB Sometimes 1 3",
+          "Time SB 0.00",
+          "Hash=48141694c67215cf5e477519ff60fe0b"
+        ],
+        "elapsed_ms": 8.259
+      },
+      "load_buffering": {
+        "file": "LB.litmus",
+        "command": ".tools/herdtools7/_build/install/default/bin/herd7 -set-libdir .tools/herdtools7/_build/install/default/share/herdtools7/herd -c11 /Users/brittonr/git/compiler-lab/validation/litmus/herd7/LB.litmus",
+        "exit_code": 0,
+        "verdict": "Sometimes",
+        "flag_undef": false,
+        "stdout_tail": [
+          "Witnesses",
+          "Positive: 1 Negative: 3",
+          "Condition exists (0:r0=1 /\\ 1:r0=1)",
+          "Observation LB Sometimes 1 3",
+          "Time LB 0.00",
+          "Hash=cc68482769530f7ada1315c215055c4f"
+        ],
+        "elapsed_ms": 8.128
+      },
+      "data_race": {
+        "file": "DR.litmus",
+        "command": ".tools/herdtools7/_build/install/default/bin/herd7 -set-libdir .tools/herdtools7/_build/install/default/share/herdtools7/herd -c11 /Users/brittonr/git/compiler-lab/validation/litmus/herd7/DR.litmus",
+        "exit_code": 0,
+        "verdict": "Never",
+        "flag_undef": true,
+        "stdout_tail": [
+          "Positive: 0 Negative: 1",
+          "Flag *undef*",
+          "Condition exists (1:r0=1)",
+          "Observation DR Never 0 1",
+          "Time DR 0.00",
+          "Hash=65f5a9735b1b8665db97a1ba8137100d"
+        ],
+        "elapsed_ms": 7.809
+      }
+    },
+    "data_race_flagged": true
+  },
   "controls": {
     "data_race_native_completed": true,
-    "data_race_miri_failed": true
+    "data_race_miri_failed": true,
+    "data_race_herd7_flagged": true
   },
   "outcome": "partial",
   "limitations": [
     "Miri interprets MIR and does not execute compiled atomics.",
+    "Herd7 checks a C11 transcription, not the compiled Rust atomics.",
     "Native runs sample one host and one rustc release.",
-    "Herd7 and GenMC are absent, so no model-checker verdict exists.",
+    "GenMC is absent, so the model-checker comparison is incomplete.",
     "Cranelift is absent, so the second codegen arm did not run.",
     "The litmus outcomes are observations, not a weak-memory proof.",
     "The default lanes stay unchanged."

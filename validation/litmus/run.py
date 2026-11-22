@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,12 @@ FIXTURES = ["message_passing", "store_buffering", "load_buffering", "data_race"]
 NATIVE_TRIALS = 2000
 MIRI_SEEDS = [0, 1, 2]
 MIRI_TOOLCHAIN = "nightly-2026-10-19"
+HERD7_TESTS = {
+    "message_passing": "MP.litmus",
+    "store_buffering": "SB.litmus",
+    "load_buffering": "LB.litmus",
+    "data_race": "DR.litmus",
+}
 
 
 def digest(path):
@@ -99,9 +106,32 @@ def miri_runs(out, name, source, sysroot):
     return runs
 
 
+def herd7_runs(herd7, libdir, tests):
+    results = {}
+    for name, filename in HERD7_TESTS.items():
+        result = run(
+            [herd7, "-set-libdir", str(libdir), "-c11", str(tests / filename)],
+            timeout=120,
+        )
+        text = result["stdout"] + result["stderr"]
+        observation = re.search(r"Observation\s+(\S+)\s+(\S+)", text)
+        results[name] = {
+            "file": filename,
+            "command": result["command"],
+            "exit_code": result["exit_code"],
+            "verdict": observation.group(2) if observation else None,
+            "flag_undef": "*undef*" in text,
+            "stdout_tail": text.strip().splitlines()[-6:],
+            "elapsed_ms": result["elapsed_ms"],
+        }
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--herd7", type=Path)
+    parser.add_argument("--herd7-libdir", type=Path)
     parser.add_argument(
         "--miri-sysroot",
         type=Path,
@@ -143,7 +173,22 @@ def main():
                 "miri": miri,
             }
         )
-    herd7 = command("herd7")
+    herd7_path = str(args.herd7) if args.herd7 else command("herd7")
+    herd7_libdir = args.herd7_libdir
+    if herd7_path and herd7_libdir is None:
+        candidate = Path(herd7_path).resolve().parents[1] / "share/herdtools7/herd"
+        if candidate.is_dir():
+            herd7_libdir = candidate
+    herd7_version = None
+    herd7_records = {}
+    if herd7_path:
+        herd7_version = run([herd7_path, "-version"])["stdout"].strip()
+        if herd7_libdir is not None and Path(herd7_libdir).is_dir():
+            herd7_records = herd7_runs(
+                herd7_path,
+                herd7_libdir,
+                Path(__file__).resolve().parent / "herd7",
+            )
     genmc = command("genmc")
     cranelift = command("rustc-codegen-cranelift")
     race = next(record for record in records if record["name"] == "data_race")
@@ -151,6 +196,7 @@ def main():
     race_native_ok = (
         race["native"]["outcomes"] is not None and race["native"]["outcomes"]["failures"] == 0
     )
+    race_herd7_flagged = herd7_records.get("data_race", {}).get("flag_undef", False)
     receipt = {
         "schema": 1,
         "issue": 263,
@@ -161,20 +207,28 @@ def main():
             "miri": miri_version["stdout"].strip(),
             "miri_toolchain": MIRI_TOOLCHAIN,
             "miri_sysroot": str(args.miri_sysroot),
-            "herd7": herd7,
+            "herd7": herd7_path,
+            "herd7_version": herd7_version,
+            "herd7_libdir": str(herd7_libdir) if herd7_libdir else None,
             "genmc": genmc,
             "cranelift": cranelift,
         },
         "fixtures": records,
+        "herd7": {
+            "fixtures": herd7_records,
+            "data_race_flagged": race_herd7_flagged,
+        },
         "controls": {
             "data_race_native_completed": race_native_ok,
             "data_race_miri_failed": race_miri_failed,
+            "data_race_herd7_flagged": race_herd7_flagged,
         },
-        "outcome": "partial" if herd7 is None or genmc is None else "observed",
+        "outcome": "partial",
         "limitations": [
             "Miri interprets MIR and does not execute compiled atomics.",
+            "Herd7 checks a C11 transcription, not the compiled Rust atomics.",
             "Native runs sample one host and one rustc release.",
-            "Herd7 and GenMC are absent, so no model-checker verdict exists.",
+            "GenMC is absent, so the model-checker comparison is incomplete.",
             "Cranelift is absent, so the second codegen arm did not run.",
             "The litmus outcomes are observations, not a weak-memory proof.",
             "The default lanes stay unchanged.",
@@ -184,9 +238,10 @@ def main():
     for record in records:
         native = record["native"]["outcomes"]
         print(f"{record['name']}: native={native} miri={[r['exit_code'] for r in record['miri']]}")
+    print(f"herd7: {[(name, record['verdict']) for name, record in herd7_records.items()]}")
     print(f"controls: {receipt['controls']}")
     print(f"outcome: {receipt['outcome']}")
-    return 0 if receipt["controls"]["data_race_miri_failed"] else 1
+    return 0 if race_miri_failed and (not herd7_records or race_herd7_flagged) else 1
 
 
 if __name__ == "__main__":

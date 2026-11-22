@@ -554,21 +554,29 @@ The fixtures are message passing, store buffering, load buffering, and a
 data-race control.
 Native runs 2000 trials per fixture.
 Miri runs three seeds per fixture.
-Message passing returned 42 for every native trial and Miri seed.
+Herd7 is a source build at 7.58+1, revision `1ae5954`.
+The build used OCaml 5.4.1, dune 3.21.1, and menhir 20260203.
+The full `make all` target fails on `mcat2config` because the `logs` library is absent.
+The herd7 binary uses the local libdir.
+It reads C11 transcriptions of the same patterns and the data-race control.
 The [receipt](../validation/litmus/receipt.json) records the tools, hashes,
-counts, seeds, and error tails.
+counts, seeds, commands, and error tails.
 
-| Fixture | Native outcomes | Miri seeds |
-| --- | --- | --- |
-| Message passing | `42` x 2000 | `42` x 3 |
-| Store buffering | `01` x 1639, `10` x 349, `00` x 12 | `00` x 3 |
-| Load buffering | `01` x 1601, `10` x 385, `00` x 14 | `01`, `00`, `00` |
-| Data-race control | completed x 2000 | failed x 3 |
+| Fixture | Native outcomes | Miri seeds | Herd7 |
+| --- | --- | --- | --- |
+| Message passing | `42` x 2000 | `42` x 3 | `Never` |
+| Store buffering | `01` x 1613, `10` x 373, `00` x 14 | `00` x 3 | `Sometimes` |
+| Load buffering | `01` x 1590, `10` x 401, `00` x 9 | `01`, `00`, `00` | `Sometimes` |
+| Data-race control | completed x 2000 | failed x 3 | `Never`, `*undef*` |
 
 Miri completed the three atomics fixtures without a data race.
 Miri rejected the data-race control on all three seeds.
-Herd7, GenMC, and Cranelift are absent.
-No model-checker verdict exists.
+Herd7 reported the message-passing forbidden outcome as `Never`.
+It reported the store and load buffering outcomes as `Sometimes`.
+It flagged the data-race control as undefined.
+Herd7 checks a C11 transcription, not the compiled Rust atomics.
+GenMC and Cranelift remain absent.
+The lane is partial.
 The native counts are host samples, not a weak-memory proof.
 The default lanes stay unchanged.
 This record tracks [#263](https://github.com/brittonr/compiler-lab/issues/263).
@@ -592,7 +600,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | Upstream artifact unpublished; tiny reference model passes |
 | [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |
 | [#247](https://github.com/brittonr/compiler-lab/issues/247) | RTL reconstruction | No FPGA netlist or model |
-| [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri and native observations; no herd7, GenMC, or Cranelift |
+| [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri, native, and herd7; no GenMC or Cranelift |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | Clang BPF present; no bpftool, llvmbpf, ubpf, or AOT runner |
 
