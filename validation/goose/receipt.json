@@ -1,35 +1,59 @@
 {
   "schema": 1,
-  "compiler_lab_revision": "0cbb57af2acee71367ee6f8ee175c787547785f3",
+  "compiler_lab_revision": "e8907b66e006480bc0c629b9a6e82da29a42fd15",
   "goose": {
     "url": "https://github.com/aardappel/goose",
     "commit": "a5ab89f33c2730fa54895386c77fb801cac369a6",
     "license": "Apache-2.0",
-    "built": false
+    "built": true,
+    "version": "goose v2026.4-64-ga5ab89f (runtime 41e336e5d1ee)",
+    "binary": "/Users/brittonr/git/compiler-lab/.tools/goose-source/build/goose",
+    "binary_sha256": "dc5e4a3e42a3473c0d4286c4c23b5746a2e3302c39450fa9e485f172b0931ce9",
+    "build": {
+      "system": "CMake 4.1.2 and Ninja 1.13.2",
+      "compiler": "clang 21.1.8",
+      "builtin_libs": false
+    }
   },
   "host": {
     "go": "1.26.4",
     "rocq": "9.1.1",
     "clang": "21.1.8",
-    "gcc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc"
+    "gcc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc",
+    "cmake": "4.1.2",
+    "ninja": "1.13.2"
+  },
+  "sample": {
+    "source": "samples/01_tour.goose",
+    "command": "./build/goose run samples/01_tour.goose",
+    "stdout_blake3": "884fee23ddb2ec4e79a2fae5d2fab27ada0c58add3827a969cdcb0a500234ccf",
+    "stdout_lines": 16,
+    "native_build": {
+      "command": "./build/goose build samples/01_tour.goose -o /tmp/goose-tour",
+      "binary_sha256": "c8609723a560aa71e55f6f213697aca606d23da33b9392cdb6cdd75450a5b336"
+    }
   },
   "outcomes": {
     "lane": {
-      "status": "unsupported",
-      "reason": "The Goose source backend and benchmark candidate are absent. The toolchain host is present; the lab has no CSR fixture, matched-layout run, or checkfree diagnostic."
+      "status": "partial",
+      "reason": "The pinned Goose compiler builds and runs the tour sample in-process and as a native C build. The CSR fixture, matched candidates, checked-index arms, and checkfree controls stay unrun."
     },
     "csr_fixture": "not-run",
     "checkfree_control": "not-run"
   },
   "claims": [
+    "The pinned Goose compiler builds with CMake 4.1.2 and clang 21.1.8.",
+    "The tour sample runs in-process and builds a native executable.",
     "The Perbase post reports Rust with Seqair at 7.16 seconds and Goose at 5.88 seconds.",
     "The author's later cohort reports Goose 5.15 seconds and Rust 5.24 seconds with overlapping ranges.",
     "Goose checkfree requires a compiler proof that checks are eliminated.",
     "The author's figures and the checkfree design are not lab results."
   ],
   "limitations": [
-    "The lab did not build the Goose compiler.",
     "The lab did not add a Goose source backend or benchmark candidate.",
-    "The lab did not compare layouts, checked indices, code size, memory, or runtime."
+    "The lab did not run the CSR fixture or compare matched Rust, C, and Goose layouts.",
+    "The lab did not test ordinary checked indices or checkfree controls.",
+    "The lab did not compare code size, memory, or runtime.",
+    "The author's timing figures stay their claims."
   ]
 }

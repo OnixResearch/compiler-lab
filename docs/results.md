@@ -500,7 +500,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README-only at `fbab339`; no release |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria pin or opam; iddqd and dune present |
-| [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Go 1.26.4 and Rocq 9.1.1 present; Goose lane not added |
+| [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Goose compiler built; CSR lane not added |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; no Verus or TLA+ checker |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
 | [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Coq 9.1.1 present; no CompCert or faster-compcert pin |
@@ -589,10 +589,11 @@ This record tracks [#254](https://github.com/brittonr/compiler-lab/issues/254).
 ### Goose comparison gate
 
 The [receipt](../validation/goose/receipt.json) pins Goose at `a5ab89f` under Apache 2.0.
-The host has Go 1.26.4, Rocq 9.1.1, Clang 21.1.8, and GCC.
-The Goose source backend and benchmark candidate are not added.
-No CSR fixture, matched-layout run, or `checkfree` diagnostic was produced.
-The receipt records the missing lane, not a missing toolchain.
+The host has Go 1.26.4, Rocq 9.1.1, Clang 21.1.8, GCC, CMake 4.1.2, and Ninja.
+The pinned Goose compiler builds with CMake and Clang.
+The tour sample runs in-process and builds a native executable.
+The Goose source backend, CSR fixture, matched-layout run, and `checkfree` controls are not added.
+The receipt records the compiler build and sample, not the full comparison.
 
 The authors' 7.16-second, 5.88-second, and 5.15-versus-5.24 figures stay their claims.
 The default lanes stay unchanged.

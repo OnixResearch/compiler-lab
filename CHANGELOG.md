@@ -42,6 +42,7 @@
 - Build the JVM backend and match two native cases.
 - Run all ten conformance fixtures on the JVM backend.
 - Add a default-off JVM comparison lane.
+- Build the pinned Goose compiler and run the tour sample.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
