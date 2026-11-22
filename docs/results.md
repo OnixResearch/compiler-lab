@@ -748,6 +748,20 @@ The pilot supports no speedup claim.
 It does not cover a whole workspace or the incremental lane.
 The default pins and comparison rules stay unchanged.
 
+The [workspace receipt](../validation/frontend-jobs/workspace-receipt.json) records a clean workspace check.
+It uses 16 synthesized members and a fresh target directory per trial.
+
+| Jobs | Median (ms) |
+|---:|---:|
+| 1 | 309 |
+| 2 | 271 |
+| 4 | 271 |
+| 8 | 274 |
+
+Every build names the requested frontend flag.
+The result is descriptive and supports no general speedup claim.
+The workspace is synthetic and small.
+
 The [incremental receipt](../validation/frontend-jobs/incremental-receipt.json) records two runs with three edits.
 
 | Jobs | First edit mean (ms) | Repeat edit mean (ms) |
