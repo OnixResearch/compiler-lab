@@ -333,6 +333,11 @@ The command runs one crate and comment-only edits.
 It does not show prepared-dependency or whole-workspace behavior.
 A pass is not a general incremental speedup claim.
 
+Add `--prepared-dependency` to prepare a path dependency.
+The cold build compiles the dependency and the case.
+The edit builds recompile the case and report the dependency as fresh.
+The arm fails if the dependency compiles again after an edit.
+
 ## CI and measurement limits
 
 The [benchmark workflow](../.github/workflows/benchmarks.yml) runs weekly and accepts manual requests.

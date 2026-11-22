@@ -39,6 +39,9 @@ pub struct Options {
     pub size: u32,
     #[arg(long, default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..=2))]
     pub optimization: u8,
+    /// Prepare a path dependency once and reuse it across the edit builds.
+    #[arg(long)]
+    pub prepared_dependency: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -47,6 +50,7 @@ struct BuildSample {
     elapsed_ms: u64,
     status: ProcessStatus,
     recompiled: bool,
+    dependency_compiled: bool,
     output_match: bool,
     flag_observed: bool,
     source_blake3: String,
@@ -55,6 +59,7 @@ struct BuildSample {
 #[derive(Debug, Clone, Serialize)]
 struct ArmRecord {
     frontend_jobs: u32,
+    prepared_dependency: bool,
     cold: BuildSample,
     edits: Vec<BuildSample>,
     no_edit: BuildSample,
@@ -141,7 +146,11 @@ fn validate(options: &Options) -> Result<()> {
 fn fresh(session: &mut Session, options: &Options) -> Result<Report> {
     let toolchain = Toolchain::resolve(session, &options.common.toolchain)?;
     let case = generate(options.seed, options.size as usize);
-    let source_text = case.to_rust();
+    let source_text = if options.prepared_dependency {
+        prepared_source(&case.to_rust())
+    } else {
+        case.to_rust()
+    };
     let case_record = CaseRecord {
         seed: options.seed,
         size: options.size,
@@ -191,6 +200,7 @@ fn fresh(session: &mut Session, options: &Options) -> Result<Report> {
             "case": case_record,
             "frontend_jobs": options.frontend_jobs,
             "edits": options.edits,
+            "prepared_dependency": options.prepared_dependency,
         }),
     )?;
     Ok(Report {
@@ -215,7 +225,13 @@ fn run_arm(
 ) -> Result<ArmRecord> {
     let root = session.root.join(format!("frontend-{jobs}"));
     let project = root.join("project");
-    let manifest = write_project(&project, source_text, options.optimization, &toolchain.name)?;
+    let manifest = write_project(
+        &project,
+        source_text,
+        options.optimization,
+        &toolchain.name,
+        options.prepared_dependency,
+    )?;
     let mut runner = RustRunner::new(
         &root,
         &toolchain.name,
@@ -270,13 +286,19 @@ fn run_arm(
     });
     let no_edit_ok =
         no_edit.status == ProcessStatus::Success && !no_edit.recompiled && no_edit.output_match;
-    let passed = cold_ok && edits_ok && no_edit_ok && flag_observed;
+    let dependency_ok = !options.prepared_dependency
+        || (cold_sample.dependency_compiled
+            && edits.iter().all(|sample| !sample.dependency_compiled)
+            && !no_edit.dependency_compiled);
+    let passed = cold_ok && edits_ok && no_edit_ok && flag_observed && dependency_ok;
     let detail = if !cold_ok {
         "The cold build did not recompile successfully.".to_owned()
     } else if !edits_ok {
         "An edit build failed, skipped the rebuild, or changed the output.".to_owned()
     } else if !no_edit_ok {
         "The no-edit control changed the output or recompiled.".to_owned()
+    } else if !dependency_ok {
+        "The prepared dependency was not built once or was rebuilt after an edit.".to_owned()
     } else if !flag_observed {
         format!("The build output does not name the --jobs-frontend={jobs} flag.")
     } else {
@@ -284,6 +306,7 @@ fn run_arm(
     };
     Ok(ArmRecord {
         frontend_jobs: jobs,
+        prepared_dependency: options.prepared_dependency,
         cold: cold_sample,
         edits,
         no_edit,
@@ -310,6 +333,7 @@ fn sample(
     jobs: u32,
 ) -> Result<BuildSample> {
     let recompiled = run.build.stderr.contains("Compiling incremental-case");
+    let dependency_compiled = run.build.stderr.contains("Compiling helper");
     let flag_observed = run
         .build
         .stderr
@@ -328,6 +352,7 @@ fn sample(
         elapsed_ms: run.build.elapsed_ms,
         status: run.build.status.clone(),
         recompiled,
+        dependency_compiled,
         output_match,
         flag_observed,
         source_blake3: blake3::hash(&bytes).to_hex().to_string(),
@@ -356,28 +381,54 @@ fn append_edit(source: &Path, edit: u32) -> Result<String> {
     Ok(blake3::hash(text.as_bytes()).to_hex().to_string())
 }
 
+fn prepared_source(source: &str) -> String {
+    format!(
+        "{source}\n#[unsafe(no_mangle)]\npub extern \"C\" fn case_marker() -> u64 {{ helper::marker() }}\n"
+    )
+}
+
 fn write_project(
     project: &Path,
     source: &str,
     optimization: u8,
     toolchain: &str,
+    prepared: bool,
 ) -> Result<PathBuf> {
     fs::create_dir_all(project.join("src"))?;
+    let dependency = if prepared {
+        "\n[dependencies]\nhelper = { path = \"../helper\" }\n"
+    } else {
+        ""
+    };
     fs::write(
         project.join("Cargo.toml"),
         format!(
-            "[package]\nname = \"incremental-case\"\nversion = \"0.0.0\"\nedition = \"2024\"\npublish = false\n\n[workspace]\n\n[profile.dev]\nopt-level = {optimization}\ndebug = 0\nincremental = true\ncodegen-units = 1\noverflow-checks = false\n"
+            "[package]\nname = \"incremental-case\"\nversion = \"0.0.0\"\nedition = \"2024\"\npublish = false\n{dependency}\n[workspace]\n\n[profile.dev]\nopt-level = {optimization}\ndebug = 0\nincremental = true\ncodegen-units = 1\noverflow-checks = false\n"
         ),
     )?;
-    fs::write(
-        project.join("Cargo.lock"),
-        "version = 4\n\n[[package]]\nname = \"incremental-case\"\nversion = \"0.0.0\"\n",
-    )?;
+    let lock = if prepared {
+        "version = 4\n\n[[package]]\nname = \"helper\"\nversion = \"0.0.0\"\n\n[[package]]\nname = \"incremental-case\"\nversion = \"0.0.0\"\ndependencies = [\n \"helper\",\n]\n"
+    } else {
+        "version = 4\n\n[[package]]\nname = \"incremental-case\"\nversion = \"0.0.0\"\n"
+    };
+    fs::write(project.join("Cargo.lock"), lock)?;
     fs::write(project.join("src/main.rs"), source)?;
     fs::write(
         project.join("rust-toolchain.toml"),
         format!("[toolchain]\nchannel = \"{toolchain}\"\n"),
     )?;
+    if prepared {
+        let helper = project
+            .parent()
+            .context("The project directory has no parent")?
+            .join("helper");
+        fs::create_dir_all(helper.join("src"))?;
+        fs::write(
+            helper.join("Cargo.toml"),
+            "[package]\nname = \"helper\"\nversion = \"0.0.0\"\nedition = \"2024\"\npublish = false\n",
+        )?;
+        fs::write(helper.join("src/lib.rs"), "pub fn marker() -> u64 { 42 }\n")?;
+    }
     Ok(project.join("Cargo.toml"))
 }
 
@@ -390,6 +441,12 @@ mod tests {
         assert_eq!(median(&[5]), 5);
         assert_eq!(median(&[9, 1, 5]), 5);
         assert_eq!(median(&[1, 2, 8, 9]), 5);
+    }
+
+    #[test]
+    fn a_prepared_source_calls_the_helper() {
+        let source = prepared_source("fn main() {}");
+        assert!(source.contains("helper::marker"));
     }
 
     #[test]

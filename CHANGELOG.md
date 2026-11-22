@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add a prepared path dependency arm to the incremental comparison.
 - Add an incremental edit comparison across nightly frontend job counts.
 - Record cold, edit, and no-edit builds with flag evidence.
 - Add `--frontend-jobs` to the Rust benchmark runner for a nightly toolchain.
