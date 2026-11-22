@@ -2778,16 +2778,17 @@ Limitations:
 ./target/debug/compiler-lab validate json-schema --out runs/json-schema
 ```
 
-The lane generates Rust with typify 0.10.1 for two draft-07 schemas.
-It checks nine instances with the independent jsonschema crate.
-The valid instance must round-trip, and the additional, type, and required instances must be rejected by both.
-The below-minimum record instance is checked separately: the oracle rejects it, and the generated type accepts it under typify's documented numeric-bound limit.
-The status schema covers an enum, a const, and a nullable property.
-Its enum and nullable instances must be rejected by both.
-Its const instance is the second expected typify limit.
+The lane generates Rust with typify 0.10.1 for four draft-07 schemas and three controls.
+It checks 15 instances with the independent jsonschema crate.
+The schemas cover bounds, required and additional properties, enums, consts, nullable fields, recursion, and Rust keywords.
+The valid instances must round-trip, and the invalid instances must be rejected by both.
+The below-minimum record instance and the const status instance are the expected typify limits.
+The collision schema records an expected generation rejection for a Rust name collision.
+The false schema records an expected generation rejection.
+The compile-failure control checks that a planted generated build fails.
 
 The report records each schema, generated Rust, toolchain, generator, oracle, and per-instance result.
-The lane is bounded to two schemas and nine instances.
+The lane is bounded to four generated schemas, 15 instances, and three controls.
 It does not establish full JSON Schema compliance or an API wire contract.
 
 ## Compare generated SQL query Rust with SQLite

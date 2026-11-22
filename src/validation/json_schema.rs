@@ -37,6 +37,41 @@ const STATUS_SCHEMA: &str = r#"{
   "required": ["status", "code", "note"],
   "additionalProperties": false
 }"#;
+const TREE_SCHEMA: &str = r##"{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Tree",
+  "type": "object",
+  "properties": {
+    "value": {"type": "integer"},
+    "children": {"type": "array", "items": {"$ref": "#"}}
+  },
+  "required": ["value", "children"],
+  "additionalProperties": false
+}"##;
+const KEYWORD_SCHEMA: &str = r#"{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "KeywordRecord",
+  "type": "object",
+  "properties": {
+    "type": {"type": "string"},
+    "match": {"type": "integer"},
+    "foo-bar": {"type": "string"}
+  },
+  "required": ["type", "match", "foo-bar"],
+  "additionalProperties": false
+}"#;
+const COLLISION_SCHEMA: &str = r#"{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CollisionRecord",
+  "type": "object",
+  "properties": {
+    "foo-bar": {"type": "string"},
+    "foo_bar": {"type": "string"}
+  },
+  "required": ["foo-bar", "foo_bar"],
+  "additionalProperties": false
+}"#;
+const FALSE_SCHEMA: &str = "false";
 const RECORD_CASES: [CaseSpec; 5] = [
     CaseSpec {
         label: "valid",
@@ -86,16 +121,82 @@ const STATUS_CASES: [CaseSpec; 4] = [
         expected: "invalid",
     },
 ];
-const FIXTURES: [FixtureSpec; 2] = [
+const TREE_CASES: [CaseSpec; 3] = [
+    CaseSpec {
+        label: "valid",
+        instance: r#"{"value":1,"children":[{"value":2,"children":[]}]}"#,
+        expected: "valid",
+    },
+    CaseSpec {
+        label: "bad-child",
+        instance: r#"{"value":1,"children":[{"value":"x","children":[]}]}"#,
+        expected: "invalid",
+    },
+    CaseSpec {
+        label: "missing-child",
+        instance: r#"{"value":1}"#,
+        expected: "invalid",
+    },
+];
+const KEYWORD_CASES: [CaseSpec; 3] = [
+    CaseSpec {
+        label: "valid",
+        instance: r#"{"type":"x","match":1,"foo-bar":"a"}"#,
+        expected: "valid",
+    },
+    CaseSpec {
+        label: "missing",
+        instance: r#"{"type":"x","match":1}"#,
+        expected: "invalid",
+    },
+    CaseSpec {
+        label: "type",
+        instance: r#"{"type":"x","match":"1","foo-bar":"a"}"#,
+        expected: "invalid",
+    },
+];
+const FIXTURES: [FixtureSpec; 7] = [
     FixtureSpec {
         name: "record",
         schema: JSON_SCHEMA,
         cases: &RECORD_CASES,
+        expectation: Expectation::Agreement,
     },
     FixtureSpec {
         name: "status",
         schema: STATUS_SCHEMA,
         cases: &STATUS_CASES,
+        expectation: Expectation::Agreement,
+    },
+    FixtureSpec {
+        name: "tree",
+        schema: TREE_SCHEMA,
+        cases: &TREE_CASES,
+        expectation: Expectation::Agreement,
+    },
+    FixtureSpec {
+        name: "keywords",
+        schema: KEYWORD_SCHEMA,
+        cases: &KEYWORD_CASES,
+        expectation: Expectation::Agreement,
+    },
+    FixtureSpec {
+        name: "collision",
+        schema: COLLISION_SCHEMA,
+        cases: &[],
+        expectation: Expectation::GenerationRejected,
+    },
+    FixtureSpec {
+        name: "false",
+        schema: FALSE_SCHEMA,
+        cases: &[],
+        expectation: Expectation::GenerationRejected,
+    },
+    FixtureSpec {
+        name: "compile-control",
+        schema: JSON_SCHEMA,
+        cases: &[],
+        expectation: Expectation::CompileFailure,
     },
 ];
 const GENERATED_MANIFEST: &str = r#"[package]
@@ -120,10 +221,18 @@ struct CaseSpec {
     expected: &'static str,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Expectation {
+    Agreement,
+    GenerationRejected,
+    CompileFailure,
+}
+
 struct FixtureSpec {
     name: &'static str,
     schema: &'static str,
     cases: &'static [CaseSpec],
+    expectation: Expectation,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -141,10 +250,13 @@ struct CaseReport {
 #[derive(Debug, Serialize, Clone)]
 struct FixtureReport {
     name: &'static str,
+    expectation: &'static str,
     schema_json: Value,
-    root_name: String,
-    generated_rust: String,
-    generated_rust_blake3: String,
+    root_name: Option<String>,
+    generated_rust: Option<String>,
+    generated_rust_blake3: Option<String>,
+    generation_error: Option<String>,
+    compiled: bool,
     cargo_build: Option<ProcessOutput>,
     cases: Vec<CaseReport>,
     passed: bool,
@@ -204,18 +316,73 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
     for fixture in &FIXTURES {
         let schema_json: Value = serde_json::from_str(fixture.schema)
             .with_context(|| format!("Cannot parse the {} schema", fixture.name))?;
-        let root_name = root_name(&schema_json)?;
-        let generated_rust = generate(&schema_json, &root_name)?;
+        let generated = root_name(&schema_json)
+            .and_then(|root_name| generate(&schema_json, &root_name).map(|code| (root_name, code)));
+        let (root_name, generated_rust, generation_error) = match generated {
+            Ok((root_name, generated_rust)) => (Some(root_name), Some(generated_rust), None),
+            Err(error) => (
+                None,
+                None,
+                Some(super::sentence(format!(
+                    "The {} schema did not generate Rust: {error:#}",
+                    fixture.name
+                ))),
+            ),
+        };
+        if fixture.expectation == Expectation::GenerationRejected {
+            let rejected = generation_error.is_some();
+            fixtures.push(FixtureReport {
+                name: fixture.name,
+                expectation: "generation-rejection",
+                schema_json,
+                root_name,
+                generated_rust,
+                generated_rust_blake3: None,
+                generation_error,
+                compiled: false,
+                cargo_build: None,
+                cases: Vec::new(),
+                passed: rejected,
+            });
+            continue;
+        }
+        let generated_rust = generated_rust.with_context(|| {
+            format!(
+                "The {} schema needs generated Rust: {}",
+                fixture.name,
+                generation_error.as_deref().unwrap_or("unknown cause")
+            )
+        })?;
         let generated_rust_blake3 = blake3::hash(generated_rust.as_bytes()).to_hex().to_string();
+        let mut code = generated_rust.clone();
+        if fixture.expectation == Expectation::CompileFailure {
+            code.push_str("\nfn planted_control() -> u8 {\n    \"not a u8\"\n}\n");
+        }
         let project = session.root.join(format!("generated-{}", fixture.name));
         fs::create_dir_all(project.join("src"))?;
         fs::write(project.join("Cargo.toml"), GENERATED_MANIFEST)?;
-        fs::write(project.join("src/main.rs"), &generated_rust)?;
+        fs::write(project.join("src/main.rs"), &code)?;
         let mut build = toolchain.cargo_command();
         build.current_dir(&project).args(["build", "--quiet"]);
         let build_output =
             session.run(&format!("json-schema-{}-cargo", fixture.name), &mut build)?;
         let compiled = build_output.status == ProcessStatus::Success;
+        if fixture.expectation == Expectation::CompileFailure {
+            fixtures.push(FixtureReport {
+                name: fixture.name,
+                expectation: "compile-failure",
+                schema_json,
+                root_name,
+                generated_rust: Some(generated_rust),
+                generated_rust_blake3: Some(generated_rust_blake3),
+                generation_error: None,
+                compiled,
+                cargo_build: Some(build_output),
+                cases: Vec::new(),
+                passed: !compiled,
+            });
+            continue;
+        }
         let binary: PathBuf = project.join("target/debug/generated");
         let validator = jsonschema::validator_for(&schema_json)?;
         let mut cases = Vec::new();
@@ -259,10 +426,13 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
         let passed = compiled && cases.iter().all(|case| case.agreement);
         fixtures.push(FixtureReport {
             name: fixture.name,
+            expectation: "agreement",
             schema_json,
             root_name,
-            generated_rust,
-            generated_rust_blake3,
+            generated_rust: Some(generated_rust),
+            generated_rust_blake3: Some(generated_rust_blake3),
+            generation_error: None,
+            compiled,
             cargo_build: Some(build_output),
             cases,
             passed,
@@ -285,24 +455,23 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
     let total_cases: usize = fixtures.iter().map(|fixture| fixture.cases.len()).sum();
     let detail = if passed {
         format!(
-            "The generated Rust matched the oracle on {total_cases} instances across {} schemas. The expected typify numeric-bound mismatch remains recorded.",
-            fixtures.len()
+            "The generated Rust matched the oracle on {total_cases} instances across four generated schemas. The collision, false-schema, and compile-failure controls behaved as declared."
         )
     } else {
-        "The generated Rust did not match the recorded oracle expectations.".to_owned()
+        "The generated Rust did not match the declared fixture expectations.".to_owned()
     };
     Ok(Report {
         schema: SCHEMA,
         profile: PROFILE,
         trust: TRUST,
         schema_json: record.schema_json.clone(),
-        root_name: record.root_name.clone(),
+        root_name: record.root_name.clone().unwrap_or_default(),
         generator: "typify 0.10.1".to_owned(),
         oracle: "jsonschema 0.33".to_owned(),
         toolchain: Some(toolchain),
         cargo_build: record.cargo_build.clone(),
-        generated_rust: record.generated_rust.clone(),
-        generated_rust_blake3: record.generated_rust_blake3.clone(),
+        generated_rust: record.generated_rust.clone().unwrap_or_default(),
+        generated_rust_blake3: record.generated_rust_blake3.clone().unwrap_or_default(),
         cases: record.cases.clone(),
         fixtures,
         outcome,
@@ -335,30 +504,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_corpus_covers_two_schemas_and_their_cases() {
-        assert_eq!(FIXTURES.len(), 2);
+    fn the_corpus_covers_four_schemas_and_three_controls() {
+        assert_eq!(FIXTURES.len(), 7);
         assert_eq!(FIXTURES[0].cases.len(), 5);
         assert_eq!(FIXTURES[1].cases.len(), 4);
-        assert_eq!(FIXTURES[0].cases[0].expected, "valid");
+        assert_eq!(FIXTURES[2].cases.len(), 3);
+        assert_eq!(FIXTURES[3].cases.len(), 3);
+        assert_eq!(FIXTURES[4].expectation, Expectation::GenerationRejected);
+        assert_eq!(FIXTURES[5].expectation, Expectation::GenerationRejected);
+        assert_eq!(FIXTURES[6].expectation, Expectation::CompileFailure);
         assert_eq!(FIXTURES[0].cases[1].expected, "known-mismatch");
         assert!(FIXTURES[0].cases[1].instance.contains("\"a\":2"));
-        assert_eq!(
-            FIXTURES[0]
-                .cases
-                .iter()
-                .filter(|case| case.expected == "invalid")
-                .count(),
-            3
-        );
     }
 
     #[test]
-    fn the_schemas_have_the_record_bound_and_the_status_features() {
+    fn the_schemas_cover_bounds_recursion_keywords_and_rejection() {
         assert!(JSON_SCHEMA.contains("\"minimum\": 3"));
         assert!(JSON_SCHEMA.contains("\"additionalProperties\": false"));
-        assert!(JSON_SCHEMA.contains("\"required\": [\"a\"]"));
+        assert!(TREE_SCHEMA.contains("\"$ref\": \"#\""));
+        assert!(KEYWORD_SCHEMA.contains("\"type\""));
+        assert!(KEYWORD_SCHEMA.contains("\"foo-bar\""));
+        assert!(!KEYWORD_SCHEMA.contains("\"foo_bar\""));
+        assert!(COLLISION_SCHEMA.contains("\"foo-bar\""));
+        assert!(COLLISION_SCHEMA.contains("\"foo_bar\""));
         assert!(STATUS_SCHEMA.contains("\"enum\""));
         assert!(STATUS_SCHEMA.contains("\"const\""));
         assert!(STATUS_SCHEMA.contains("\"null\""));
+        assert_eq!(FALSE_SCHEMA, "false");
     }
 }
