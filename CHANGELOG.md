@@ -18,6 +18,7 @@
 - Record completed, unsupported, and unattempted Miri cell states.
 - Mark later cells unattempted after a timeout or storage stop.
 - Retain a replay descriptor for each failing memory cell.
+- Record pointer width, endianness, and data layout per Miri target.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
 - Add a frozen-linear guided scorer with fixed weights.

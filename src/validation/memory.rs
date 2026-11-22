@@ -187,11 +187,22 @@ struct ArtifactIdentity {
 }
 
 #[derive(Clone, Serialize)]
+struct TargetLayout {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pointer_width: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    endian: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    data_layout: Option<String>,
+}
+
+#[derive(Clone, Serialize)]
 struct DetectorTarget {
     triple: String,
     host: bool,
     sysroot: PathBuf,
     libraries: bool,
+    layout: TargetLayout,
     #[serde(skip_serializing_if = "Option::is_none")]
     setup: Option<ProcessOutput>,
 }
@@ -735,24 +746,25 @@ fn prepare_detector(
         .clone()
         .unwrap_or_else(|| session.root.join("miri-sysroot"));
     let requested = requested_targets(&options.miri_targets, &identity.toolchain.host);
-    identity.targets = requested
-        .into_iter()
-        .map(|triple| {
-            let host = triple == identity.toolchain.host;
-            let libraries = base_sysroot
-                .join("lib/rustlib")
-                .join(&triple)
-                .join("lib")
-                .is_dir();
-            DetectorTarget {
-                triple,
-                host,
-                sysroot: base_sysroot.clone(),
-                libraries,
-                setup: None,
-            }
-        })
-        .collect();
+    let mut targets = Vec::new();
+    for triple in requested {
+        let host = triple == identity.toolchain.host;
+        let libraries = base_sysroot
+            .join("lib/rustlib")
+            .join(&triple)
+            .join("lib")
+            .is_dir();
+        let layout = target_layout(session, &identity.toolchain, &triple)?;
+        targets.push(DetectorTarget {
+            triple,
+            host,
+            sysroot: base_sysroot.clone(),
+            libraries,
+            layout,
+            setup: None,
+        });
+    }
+    identity.targets = targets;
     report.detector = Some(identity.clone());
     if prepared.is_some() {
         if !identity
@@ -840,6 +852,52 @@ fn validate_targets(configured: &[String]) -> Result<()> {
     );
     Ok(())
 }
+
+fn target_layout(
+    session: &mut Session,
+    toolchain: &Toolchain,
+    target: &str,
+) -> Result<TargetLayout> {
+    let mut cfg = toolchain.rustc_command();
+    clean_environment(&mut cfg);
+    cfg.args(["--print", "cfg", "--target", target]);
+    let cfg_output = session.run(&format!("memory-target-cfg-{target}"), &mut cfg)?;
+    let mut spec = toolchain.rustc_command();
+    clean_environment(&mut spec);
+    spec.args([
+        "-Z",
+        "unstable-options",
+        "--print",
+        "target-spec-json",
+        "--target",
+        target,
+    ]);
+    let spec_output = session.run(&format!("memory-target-spec-{target}"), &mut spec)?;
+    Ok(parse_target_layout(&cfg_output.stdout, &spec_output.stdout))
+}
+
+fn parse_target_layout(cfg: &str, spec: &str) -> TargetLayout {
+    let mut layout = TargetLayout {
+        pointer_width: None,
+        endian: None,
+        data_layout: None,
+    };
+    for line in cfg.lines() {
+        if let Some(value) = line.strip_prefix("target_pointer_width=\"") {
+            layout.pointer_width = value.strip_suffix('"').map(str::to_owned);
+        } else if let Some(value) = line.strip_prefix("target_endian=\"") {
+            layout.endian = value.strip_suffix('"').map(str::to_owned);
+        }
+    }
+    if let Ok(spec) = serde_json::from_str::<serde_json::Value>(spec) {
+        layout.data_layout = spec
+            .get("data-layout")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned);
+    }
+    layout
+}
+
 fn address_target_supported(target: &str) -> bool {
     matches!(
         target,
@@ -2241,6 +2299,17 @@ mod tests {
     }
 
     #[test]
+    fn target_layout_names_width_endian_and_data_layout() {
+        let layout = parse_target_layout(
+            "target_endian=\"big\"\ntarget_pointer_width=\"64\"\n",
+            r#"{"data-layout":"E-m:e-i64:64-n32:64"}"#,
+        );
+        assert_eq!(layout.pointer_width.as_deref(), Some("64"));
+        assert_eq!(layout.endian.as_deref(), Some("big"));
+        assert_eq!(layout.data_layout.as_deref(), Some("E-m:e-i64:64-n32:64"));
+    }
+
+    #[test]
     fn replay_paths_stay_inside_the_run() {
         let path = replay_path(
             3,
@@ -2268,6 +2337,11 @@ mod tests {
             host: true,
             sysroot: PathBuf::from("/tmp/sysroot"),
             libraries: true,
+            layout: TargetLayout {
+                pointer_width: Some("64".to_owned()),
+                endian: Some("little".to_owned()),
+                data_layout: None,
+            },
             setup: None,
         };
         let cell = unattempted_cell(

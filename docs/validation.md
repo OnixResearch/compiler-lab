@@ -594,6 +594,11 @@ The stop detail names the case where the matrix stopped.
 A rejected or stopped cell retains a replay descriptor under `replay/`.
 The descriptor names the source, contract, target, seed, model, provenance, flags, detector identity, and process result.
 A prepared sysroot must hold `lib/rustlib/<triple>/lib` for a target.
+Set `MIRI_SYSROOT` and run `cargo miri setup` for the host.
+Run `cargo miri setup --target <triple>` for each cross target.
+For example, a s390x run records pointer width `64` and endian `big`.
+`target_layout` prints `64:big` on that target.
+The native comparison still runs on the host cell only.
 A missing target library makes each of its cells `unsupported`.
 An explicitly requested target must pass its compatibility cell.
 Otherwise the report cannot pass.
@@ -620,7 +625,8 @@ The report detail names the failing seed.
 Each Miri command passes `COMPILER_LAB_MIRI_SEED` with the current seed.
 A timeout or storage stop ends further detector and native case work.
 The report keeps completed cells and records later cells as `unattempted`.
-`detector.targets` records each triple, host flag, sysroot path, library availability, and setup output.
+`detector.targets` records each triple, host flag, sysroot path, library availability, target layout, and setup output.
+The target layout names the pointer width, endianness, and LLVM data layout.
 
 A failed sysroot setup names the first error line and points at the recorded target entry.
 An unpinned detector toolchain refuses with a dated example.
