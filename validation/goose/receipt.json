@@ -48,12 +48,42 @@
     "timing_status": "not-comparable",
     "timing_reason": "The C and Rust builds folded the static traversal. The Goose build ran the loop. The control detects the compiled-away candidates."
   },
+  "csr_runtime": {
+    "input": "validation/goose/csr/csr_input.txt",
+    "rounds": 100000000,
+    "expected_total": 29700000000,
+    "edges": 12,
+    "matched_output": true,
+    "sources": [
+      "validation/goose/csr/csr_runtime.c",
+      "validation/goose/csr/csr_runtime.rs",
+      "validation/goose/csr/csr_runtime.goose"
+    ],
+    "trials": 5,
+    "median_ms": {
+      "C": 364.533,
+      "Rust": 387.425,
+      "Goose": 438.337
+    },
+    "peak_rss_bytes": {
+      "C": 1458176,
+      "Rust": 1687552,
+      "Goose": 1638400
+    },
+    "binary_bytes": {
+      "C": 33840,
+      "Rust": 555264,
+      "Goose": 110528
+    },
+    "decision": "inconclusive",
+    "decision_reason": "One bounded static input traversal. The checked-index arms, checkfree controls, and adversarial graphs stay unrun."
+  },
   "outcomes": {
     "lane": {
       "status": "partial",
-      "reason": "The pinned Goose compiler builds and runs the tour sample in-process and as a native C build. The CSR probe matches output, but its static loop folds in C and Rust. The checked-index arms and checkfree controls stay unrun."
+      "reason": "The pinned Goose compiler builds and runs the tour sample. The runtime-input CSR probe matches output for C, Rust, and Goose. The checked-index arms and checkfree controls stay unrun."
     },
-    "csr_fixture": "partial",
+    "csr_fixture": "pass-output",
     "checkfree_control": "not-run"
   },
   "claims": [
@@ -61,16 +91,20 @@
     "The tour sample runs in-process and builds a native executable.",
     "The CSR probe matches `30900000000:12` for C, Rust, and Goose at seed 7.",
     "The C and Rust builds fold the static traversal, so the probe does not qualify a scheduler.",
+    "The runtime-input CSR probe matches `29700000000:12` for C, Rust, and Goose.",
+    "The five-trial medians are 365 ms for C, 387 ms for Rust, and 438 ms for Goose.",
+    "The runtime-input comparison is one bounded traversal, not a general speed claim.",
     "The Perbase post reports Rust with Seqair at 7.16 seconds and Goose at 5.88 seconds.",
     "The author's later cohort reports Goose 5.15 seconds and Rust 5.24 seconds with overlapping ranges.",
     "Goose checkfree requires a compiler proof that checks are eliminated.",
     "The author's figures and the checkfree design are not lab results."
   ],
   "limitations": [
-    "The lab did not run a runtime-input CSR fixture or compare matched Rust, C, and Goose layouts.",
+    "The runtime-input comparison uses one fixed graph and one host.",
     "The lab did not test ordinary checked indices or checkfree controls.",
     "The static CSR loop folds in C and Rust, so its timing is not comparable.",
-    "The lab did not compare code size, memory, or runtime.",
+    "The runtime-input medians exclude the first cold trial from each arm.",
+    "The binary sizes include different runtime and linking choices.",
     "The author's timing figures stay their claims."
   ]
 }

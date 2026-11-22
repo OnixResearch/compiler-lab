@@ -500,7 +500,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README-only at `fbab339`; no release |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria pin or opam; iddqd and dune present |
-| [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Goose compiler built; CSR probe folds in C and Rust |
+| [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; runtime CSR probe passes; checkfree not run |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; no Verus or TLA+ checker |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
 | [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Coq 9.1.1 present; no CompCert or faster-compcert pin |
@@ -594,8 +594,18 @@ The pinned Goose compiler builds with CMake and Clang.
 The tour sample runs in-process and builds a native executable.
 A retained CSR probe at seed 7 matches `30900000000:12` for C, Rust, and Goose.
 The C and Rust builds fold the static traversal, so the timing does not compare schedulers.
-The probe keeps the three sources.
-The Goose source backend, checked-index arms, and `checkfree` controls are not added.
+The runtime-input probe reads `csr_input.txt` and matches `29700000000:12`.
+Five interleaved trials give these descriptive medians:
+
+| Implementation | Median (ms) | Peak RSS (MiB) | Binary (bytes) |
+| --- | ---: | ---: | ---: |
+| C | 365 | 1.39 | 33840 |
+| Rust | 387 | 1.61 | 555264 |
+| Goose | 438 | 1.56 | 110528 |
+
+The runtime-input result is one bounded traversal on one host.
+The checked-index and `checkfree` arms stay unrun.
+The Goose source backend is not added.
 
 The authors' 7.16-second, 5.88-second, and 5.15-versus-5.24 figures stay their claims.
 The default lanes stay unchanged.
