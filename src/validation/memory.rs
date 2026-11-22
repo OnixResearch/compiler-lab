@@ -122,6 +122,7 @@ enum Verdict {
     DetectorControlFailed,
     ValidCaseRejected,
     ModelDifference,
+    SeedDifference,
     ReferenceInvalid,
     CandidateDefect,
 }
@@ -554,16 +555,32 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     if report.outcome == Outcome::Pass {
         report.detail = pass_detail(report.cases.len());
     }
-    if report.outcome == Outcome::Unverified
-        && let Some(case) = report
+    if report.outcome == Outcome::Unverified {
+        if let Some(case) = report
             .cases
             .iter()
             .find(|case| case.verdict == Verdict::ModelDifference)
-    {
-        report.detail = Some(format!(
-            "The memory detector recorded a model difference for {}. The finite matrix is execution screening.",
-            case.name
-        ));
+        {
+            report.detail = Some(format!(
+                "The memory detector recorded a model difference for {}. The finite matrix is execution screening.",
+                case.name
+            ));
+        } else if let Some((case, cell)) = report.cases.iter().find_map(|case| {
+            case.seed_cells
+                .iter()
+                .find(|cell| {
+                    cell.seed != 0
+                        && cell.validity == Validity::DetectorRejected
+                        && cell.borrow_model == MiriBorrowModel::Default
+                        && cell.provenance == MiriProvenance::Permissive
+                })
+                .map(|cell| (case, cell))
+        }) {
+            report.detail = Some(format!(
+                "The memory detector recorded a seed difference for {} at seed {}. Replay that seed. The finite matrix is execution screening.",
+                case.name, cell.seed
+            ));
+        }
     }
     if report.outcome == Outcome::Unverified
         && let Some(case) = report
@@ -842,7 +859,7 @@ fn detector_tool_path(rustc: &Path) -> Result<std::ffi::OsString> {
 }
 
 fn miri_flags(seed: u64, model: MiriBorrowModel, provenance: MiriProvenance) -> String {
-    let mut flags = format!("-Zmiri-seed={seed}");
+    let mut flags = format!("-Zmiri-seed={seed} -Zmiri-env-set=COMPILER_LAB_MIRI_SEED={seed}");
     if model == MiriBorrowModel::TreeBorrows {
         flags.push_str(" -Zmiri-tree-borrows");
     }
@@ -1348,6 +1365,8 @@ fn screen_case(
                     || cell.provenance != MiriProvenance::Permissive
                 {
                     case.verdict = Verdict::ModelDifference;
+                } else if cell.seed != 0 {
+                    case.verdict = Verdict::SeedDifference;
                 } else {
                     case.verdict = Verdict::ValidCaseRejected;
                 }
@@ -1598,7 +1617,12 @@ fn compare_native(
         case.verdict = Verdict::Unverified;
         return Ok(());
     }
-    if candidate_ok && case.verdict == Verdict::ModelDifference {
+    if candidate_ok
+        && matches!(
+            case.verdict,
+            Verdict::ModelDifference | Verdict::SeedDifference
+        )
+    {
         case.outcome = Outcome::Unverified;
         return Ok(());
     }
@@ -1753,6 +1777,12 @@ fn builtin_cases() -> Vec<Case> {
             include_str!("memory_fixtures/alias_model_write.rs"),
             "1:2\n",
             "The second raw write follows a shared reborrow. Stacked Borrows accepts it. Tree Borrows rejects it. The rejection is a model difference, not a compiler defect.",
+        ),
+        (
+            "seed_address_control",
+            include_str!("memory_fixtures/seed_address_control.rs"),
+            "safe\n",
+            "Seed 0 takes the safe path. A nonzero seed branches on one allocation address bit. The unsafe path reads past the allocation. The rejection is a seed difference, not a compiler defect.",
         ),
     ];
     let mut cases: Vec<_> = fixtures
@@ -2005,6 +2035,14 @@ mod tests {
                 .map(String::as_str),
             Some("32:little\n")
         );
+    }
+
+    #[test]
+    fn miri_flags_name_the_seed_for_replay() {
+        let flags = miri_flags(7, MiriBorrowModel::Default, MiriProvenance::Permissive);
+        assert!(flags.contains("-Zmiri-seed=7"));
+        assert!(flags.contains("-Zmiri-env-set=COMPILER_LAB_MIRI_SEED=7"));
+        assert!(flags.contains("-Zmiri-permissive-provenance"));
     }
 
     #[test]

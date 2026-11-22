@@ -12,6 +12,9 @@
 - Classify a strict provenance cast rejection as detector evidence.
 - Require `default` and `permissive` in the memory matrix lists.
 - Keep a memory model difference unverified after the native comparison.
+- Add the `seed_address_control` allocation-sensitive control.
+- Record a seed difference and name the failing seed.
+- Pass `COMPILER_LAB_MIRI_SEED` on every Miri run.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
 - Add a frozen-linear guided scorer with fixed weights.

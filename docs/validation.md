@@ -598,6 +598,7 @@ An empty expected map uses `expected_stdout` for every target.
 The native comparison uses the host compatibility cell.
 A non-host result never enters native equality checks.
 A model or provenance rejection is a model difference, not a compiler defect.
+A nonzero seed rejection is a seed difference, not a compiler defect.
 The case stays unverified, and the report cannot pass.
 `provenance_safe` passes under both provenance policies.
 `provenance_int_to_pointer` casts an integer to a pointer.
@@ -606,6 +607,11 @@ The lane records that rejection as a provenance model difference.
 `alias_model_write` writes through a raw pointer after a shared reborrow.
 Stacked Borrows accepts the write. Tree Borrows rejects it.
 The lane records that rejection as a model difference.
+`seed_address_control` branches on one allocation address bit.
+Seed 0 takes the safe path. A nonzero seed can take the unsafe path.
+The lane records that rejection as a seed difference.
+The report detail names the failing seed.
+Each Miri command passes `COMPILER_LAB_MIRI_SEED` with the current seed.
 `detector.targets` records each triple, host flag, sysroot path, library availability, and setup output.
 
 A failed sysroot setup names the first error line and points at the recorded target entry.
