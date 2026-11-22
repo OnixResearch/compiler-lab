@@ -960,6 +960,23 @@ const PROFILES: &[ProfileFact] = &[
         restrictions: &["The campaign compiles only. Programs do not execute."],
     },
     ProfileFact {
+        id: "mca",
+        purpose: "Record llvm-mca estimates for one retained assembly block.",
+        tools: &[],
+        prerequisites: &[
+            "A pinned llvm-mca 21.1.8 executable.",
+            "The aarch64-apple-darwin triple and a listed CPU model.",
+            "A Rust source with a no_mangle straight-line function.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &["A branch or call in the block", "An unlisted CPU model"],
+        restrictions: &[
+            "The estimate covers one block under one CPU model.",
+            "The return instruction ignores program counter updates.",
+            "The estimate is not observed runtime or a semantic admission.",
+        ],
+    },
+    ProfileFact {
         id: "self-profile",
         purpose: "Attach retained rustc self-profiles to a generated case.",
         tools: &[],

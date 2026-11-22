@@ -472,6 +472,7 @@ fn run_cell(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn compile(
     session: &mut Session,
     toolchain: &Toolchain,

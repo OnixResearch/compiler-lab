@@ -20,6 +20,7 @@ pub mod lifecycle;
 pub mod llvm_pair;
 pub mod llvm_translation;
 pub mod matrix;
+pub mod mca;
 pub mod memory;
 pub mod mir;
 pub mod mm0_certificate;
@@ -100,6 +101,8 @@ pub enum Checks {
     SourceFuzz(source_fuzz::Options),
     /// Run selected checks for several Rust backends.
     Matrix(matrix::Options),
+    /// Record llvm-mca estimates for one retained assembly block.
+    Mca(mca::Options),
     /// Compare the Charon and Eurydice pipeline with rustc.
     Pipeline(pipeline::Options),
     /// Capture or compare versioned MIR snapshots.
@@ -186,6 +189,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::ElfFacts(options) => elf_facts::run(options),
         Checks::GuardMemory(options) => guard_memory::run(options),
         Checks::Matrix(options) => matrix::run(options),
+        Checks::Mca(options) => mca::run(options),
         Checks::Pipeline(options) => pipeline::run(options),
         Checks::Snapshots(options) => snapshots::run(options),
         Checks::Tools(options) => tools::run(options),

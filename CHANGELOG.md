@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add the opt-in llvm-mca block estimate with modeled and observed columns.
+- Reject branch blocks, unlisted models, stale blocks, and changed analyzer output.
 - Add the opt-in self-profile attachment with raw profiles and exclusive query summaries.
 - Verify the pinned reader, toolchain, profiles, and summaries on replay.
 - Add the opt-in Rust 1.100 release corpus with seven version-gated fixtures.

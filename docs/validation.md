@@ -37,6 +37,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [`rtl-comparison`](#synthesis-comparison-under-one-key) | Admitted synthesis measurements ranked under one comparability key |
 | [`semantic-coverage`](#semantic-trace-and-input-witnesses) | Budgeted input-witness search and retained semantic traces |
 | [`self-profile`](benchmarking.md#attach-rustc-self-profiles) | Retained rustc self-profiles and exclusive query summaries |
+| [`mca`](#assembly-cost-estimates) | One retained block with modeled cycles and a separate observed process time |
 | `matrix` | Selected checks across rustc, cg-clif, and cg-gcc |
 | `snapshots` | Function-level MIR, LLBC, and VIR snapshots |
 | `tools` | Tool identities without translation |
@@ -2197,6 +2198,41 @@ Region coverage and semantic coverage stay separately labelled in `guided.json`.
 A pass is a witness and coverage claim with an explicit trust boundary.
 It is not an unreachability proof.
 It is not a Lean or HOL kernel proof.
+
+### Assembly cost estimates
+
+```sh
+./target/debug/compiler-lab validate mca \
+  --llvm-mca /nix/store/3kng3lq3x887gb3f3ml6c95yqndp1igh-llvm-21.1.8/bin/llvm-mca \
+  --model apple-m4 --out runs/validation-mca
+```
+
+The profile is `llvm-mca-v1`.
+It compiles one retained Rust source at O2 and O3.
+It extracts the `analyze` function from each assembly file.
+The extractor keeps instructions and drops assembler directives.
+It rejects a branch or call in the block.
+It records the block range and the parent assembly digest.
+
+The analyzer runs under one declared triple, CPU model, and iteration count.
+The report records modeled iterations, instructions, total cycles, total micro-ops, dispatch width, micro-ops per cycle, IPC, and block reciprocal throughput.
+Missing values stay null.
+The return instruction is retained and its ignored program-counter updates are recorded.
+The estimate covers one block, not the process.
+
+Each candidate also compiles and runs a separate binary.
+The observed process time is a separate column.
+The comparison requires both modeled estimates and matching observed outputs.
+A favorable estimate cannot override a semantic mismatch.
+
+`--replay` verifies the source, assembly, blocks, analyzer output, tool hash, model, triple, and iteration count.
+It reruns the analyzer on each retained block.
+A changed block or output fails the replay.
+An unlisted model or missing tool reports `unsupported`.
+
+The model is `apple-m4` on `aarch64-apple-darwin`.
+The tool is llvm-mca 21.1.8.
+Only one straight-line block profile is qualified.
 
 ### Guarded memory observations
 
