@@ -606,7 +606,12 @@ ASan also records the flags in `detector.flags`.
 Miri uses explicit Cargo development-profile settings.
 The detector command uses the pinned toolchain bin and fixed system tool directories on PATH.
 It does not inherit the ambient PATH or CARGO_HOME.
+
 The native reference and candidate builds use a Cargo home inside the session.
+The native reference and candidate builds use `LINKER` as the rustc linker.
+`LINKER` defaults to the `cc` found on the configured PATH.
+An absolute `LINKER` pins the linker when the PATH is not trusted.
+The toolchain report records the C compiler, linker, and tool paths.
 Source-failure exports retain the flags for fresh replay.
 
 Valid-case acceptance needs the exact expected stdout and empty stderr.

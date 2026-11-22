@@ -1048,6 +1048,12 @@ mod tests {
             version: "rustc 1.99.0 test-only".into(),
             rustc_blake3: hash_file(path).unwrap(),
             cargo_blake3: hash_file(path).unwrap(),
+            cc: std::path::PathBuf::from("/usr/bin/cc"),
+            linker: std::path::PathBuf::from("/usr/bin/cc"),
+            tool_paths: vec![
+                std::path::PathBuf::from("/usr/bin"),
+                std::path::PathBuf::from("/bin"),
+            ],
         }
     }
 

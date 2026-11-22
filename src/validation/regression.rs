@@ -1605,6 +1605,12 @@ mod tests {
             version: "controlled-child".into(),
             rustc_blake3: "controlled-compiler".into(),
             cargo_blake3: "controlled-cargo".into(),
+            cc: std::path::PathBuf::from("/usr/bin/cc"),
+            linker: std::path::PathBuf::from("/usr/bin/cc"),
+            tool_paths: vec![
+                std::path::PathBuf::from("/usr/bin"),
+                std::path::PathBuf::from("/bin"),
+            ],
         };
         let original = json!({
             "schema": 2,

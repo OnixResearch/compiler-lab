@@ -183,8 +183,12 @@ pub struct RustRunner {
     toolchain: String,
     timeout: Duration,
     path: OsString,
+    run_path: OsString,
     cargo: PathBuf,
     rustc: PathBuf,
+    cc: PathBuf,
+    linker: PathBuf,
+    cxx: Option<PathBuf>,
     host: String,
     sequence: u64,
     prepared_projects: BTreeSet<PathBuf>,
@@ -197,8 +201,10 @@ pub struct RustRunner {
     gcc_selection: Option<CodegenSelection>,
 }
 
-fn encoded_rustflags(opt_level: u8, frontend_jobs: Option<u32>) -> String {
+fn encoded_rustflags(opt_level: u8, frontend_jobs: Option<u32>, linker: &Path) -> String {
     let mut encoded = format!("-Copt-level={opt_level}");
+    encoded.push('\x1f');
+    encoded.push_str(&format!("-Clinker={}", linker.display()));
     if let Some(jobs) = frontend_jobs {
         encoded.push('\x1f');
         encoded.push_str("-Zunstable-options");
@@ -277,13 +283,21 @@ impl RustRunner {
             !host.is_empty() && !host.contains(['/', '\\']),
             "invalid rustc host target"
         );
+        let cc = c_compiler("CC", "cc", &path)?;
+        let linker = c_compiler("LINKER", "cc", &path)?;
+        let cxx = cxx_compiler(&path)?;
+        let run_path = runner_tool_path(&rustc, &cc, &linker, cxx.as_deref())?;
         Ok(Self {
             root,
             toolchain: toolchain.to_owned(),
             timeout,
             path,
+            run_path,
             cargo,
             rustc,
+            cc,
+            linker,
+            cxx,
             host,
             sequence: 0,
             prepared_projects: BTreeSet::new(),
@@ -711,7 +725,7 @@ impl RustRunner {
         }
         let execution = if build.status == ProcessStatus::Success && execute {
             let mut command = Command::new(&executable);
-            clean_environment(&mut command, &self.path);
+            clean_environment(&mut command, &self.run_path);
             command.current_dir(source_root).args(arguments);
             evidence.push_str(&format!("Execution command: {}\n", describe(&command)));
             let output = match self.command(&mut command, self.timeout) {
@@ -755,18 +769,19 @@ impl RustRunner {
 
     fn cargo_command(&self, workspace: &Path, backend: RustBackend, opt_level: u8) -> Command {
         let mut command = Command::new(&self.cargo);
-        clean_environment(&mut command, &self.path);
+        clean_environment(&mut command, &self.run_path);
         command
             .current_dir(workspace)
             .arg(format!("+{}", self.toolchain));
         if self.timings {
             command.args(["-Z", "mem-stats"]);
         }
-        let encoded = encoded_rustflags(opt_level, self.frontend_jobs);
+        let encoded = encoded_rustflags(opt_level, self.frontend_jobs, &self.linker);
         command
             .env("RUSTUP_TOOLCHAIN", &self.toolchain)
             .env("CARGO_HOME", self.root.join("cargo-home"))
             .env("RUSTC", &self.rustc)
+            .env("CC", &self.cc)
             .env("RUSTC_WRAPPER", "")
             .env("RUSTC_WORKSPACE_WRAPPER", "")
             .env("CARGO_ENCODED_RUSTFLAGS", encoded)
@@ -778,6 +793,9 @@ impl RustRunner {
             // The probe only executes the binary, so debug info would inflate the storage use.
             .env("CARGO_PROFILE_DEV_DEBUG", "0")
             .env("CARGO_TERM_COLOR", "never");
+        if let Some(cxx) = &self.cxx {
+            command.env("CXX", cxx);
+        }
         if matches!(backend, RustBackend::RaJit | RustBackend::Rustd) {
             command.arg(backend.name());
             let prefix = if backend == RustBackend::RaJit {
@@ -801,7 +819,7 @@ impl RustRunner {
         let evidence = self.root.join(format!("{}-sysroot.json", backend.name()));
         if !cached {
             let mut command = Command::new(&self.rustc);
-            clean_environment(&mut command, &self.path);
+            clean_environment(&mut command, &self.run_path);
             command.args(["--print", "sysroot"]);
             fs::write(archive.join("sysroot-command.txt"), describe(&command))?;
             let output = self.command(&mut command, self.timeout)?;
@@ -1112,6 +1130,78 @@ fn tool_path() -> Result<OsString> {
     std::env::join_paths(paths).context("cannot construct tool PATH")
 }
 
+fn c_compiler(variable: &str, fallback: &str, path: &OsStr) -> Result<PathBuf> {
+    let named = std::env::var_os(variable).filter(|value| !value.is_empty());
+    let candidate = named
+        .as_deref()
+        .map(Path::new)
+        .unwrap_or_else(|| Path::new(fallback));
+    if candidate.is_absolute() {
+        ensure!(
+            is_executable(candidate),
+            "The {variable} tool is not executable: {}",
+            candidate.display()
+        );
+        return Ok(candidate.to_path_buf());
+    }
+    if candidate.components().count() > 1 {
+        let absolute = std::path::absolute(candidate)?;
+        ensure!(
+            is_executable(&absolute),
+            "The {variable} tool is not executable: {}",
+            absolute.display()
+        );
+        return Ok(absolute);
+    }
+    executable(
+        candidate
+            .to_str()
+            .with_context(|| format!("The {variable} tool path is not UTF-8"))?,
+        path,
+    )
+}
+
+fn cxx_compiler(path: &OsStr) -> Result<Option<PathBuf>> {
+    if std::env::var_os("CXX").is_none() {
+        return Ok(None);
+    }
+    c_compiler("CXX", "c++", path).map(Some)
+}
+
+fn runner_tool_path(
+    rustc: &Path,
+    cc: &Path,
+    linker: &Path,
+    cxx: Option<&Path>,
+) -> Result<OsString> {
+    let mut directories: Vec<PathBuf> = vec![
+        rustc
+            .parent()
+            .context("The pinned compiler has no parent directory")?
+            .to_path_buf(),
+        cc.parent()
+            .context("The selected C compiler has no parent directory")?
+            .to_path_buf(),
+        linker
+            .parent()
+            .context("The selected linker has no parent directory")?
+            .to_path_buf(),
+    ];
+    if let Some(cxx) = cxx
+        && let Some(parent) = cxx.parent()
+    {
+        directories.push(parent.to_path_buf());
+    }
+    for directory in ["/usr/bin", "/bin", "/usr/sbin", "/sbin"] {
+        let directory = Path::new(directory);
+        if directory.is_dir() {
+            directories.push(directory.to_path_buf());
+        }
+    }
+    directories.dedup();
+    std::env::join_paths(directories).context("cannot construct pinned tool PATH")
+}
+
 fn executable(name: &str, path: &OsStr) -> Result<PathBuf> {
     for directory in std::env::split_paths(path) {
         let candidate = directory.join(name);
@@ -1230,10 +1320,13 @@ mod tests {
 
     #[test]
     fn frontend_jobs_forward_the_documented_flag() {
-        assert_eq!(encoded_rustflags(2, None), "-Copt-level=2");
         assert_eq!(
-            encoded_rustflags(2, Some(4)),
-            "-Copt-level=2\u{1f}-Zunstable-options\u{1f}--jobs-frontend=4"
+            encoded_rustflags(2, None, Path::new("/usr/bin/cc")),
+            "-Copt-level=2\u{1f}-Clinker=/usr/bin/cc"
+        );
+        assert_eq!(
+            encoded_rustflags(2, Some(4), Path::new("/usr/bin/cc")),
+            "-Copt-level=2\u{1f}-Clinker=/usr/bin/cc\u{1f}-Zunstable-options\u{1f}--jobs-frontend=4"
         );
     }
 

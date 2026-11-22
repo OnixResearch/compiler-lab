@@ -671,6 +671,12 @@ pub struct Toolchain {
     pub version: String,
     pub rustc_blake3: String,
     pub cargo_blake3: String,
+    #[serde(default)]
+    pub cc: PathBuf,
+    #[serde(default)]
+    pub linker: PathBuf,
+    #[serde(default)]
+    pub tool_paths: Vec<PathBuf>,
 }
 
 impl Toolchain {
@@ -712,6 +718,9 @@ impl Toolchain {
         let sysroot = PathBuf::from(output.stdout.trim())
             .canonicalize()
             .context("Resolve the compiler sysroot")?;
+        let cc = resolve_c_compiler()?;
+        let linker = resolve_linker()?;
+        let tool_paths = toolchain_paths(&rustc, &cc, &linker)?;
         let selected = Self {
             name: name.to_owned(),
             rustc_blake3: hash_file(&rustc)?,
@@ -721,6 +730,9 @@ impl Toolchain {
             sysroot,
             host,
             version,
+            cc,
+            linker,
+            tool_paths,
         };
         session.write("toolchain.json", &selected)?;
         Ok(selected)
@@ -729,16 +741,30 @@ impl Toolchain {
     pub fn rustc_command(&self) -> Command {
         let mut command = Command::new(&self.rustc);
         clean_environment(&mut command);
-        command.env("RUSTUP_TOOLCHAIN", &self.name);
+        if let Ok(path) = std::env::join_paths(&self.tool_paths) {
+            command.env("PATH", path);
+        }
+        command
+            .env("RUSTUP_TOOLCHAIN", &self.name)
+            .env("CC", &self.cc)
+            .arg(format!("-Clinker={}", self.linker.display()));
         command
     }
 
     pub fn cargo_command(&self) -> Command {
         let mut command = Command::new(&self.cargo);
         clean_environment(&mut command);
+        if let Ok(path) = std::env::join_paths(&self.tool_paths) {
+            command.env("PATH", path);
+        }
         command
             .env("RUSTUP_TOOLCHAIN", &self.name)
             .env("RUSTC", &self.rustc)
+            .env("CC", &self.cc)
+            .env(
+                "CARGO_ENCODED_RUSTFLAGS",
+                format!("-Clinker={}", self.linker.display()),
+            )
             .env("CARGO_TERM_COLOR", "never");
         command
     }
@@ -956,6 +982,66 @@ fn a_refused_tool_keeps_a_message() {
         "first\nsecond"
     );
     assert_eq!(tool_output_detail(&output("only\n", " ")), "only");
+}
+
+fn resolve_c_compiler() -> Result<PathBuf> {
+    resolve_named_tool("CC", "cc")
+}
+
+fn resolve_linker() -> Result<PathBuf> {
+    resolve_named_tool("LINKER", "cc")
+}
+
+fn resolve_named_tool(variable: &str, fallback: &str) -> Result<PathBuf> {
+    let Some(value) = std::env::var_os(variable).filter(|value| !value.is_empty()) else {
+        return find_tool(fallback);
+    };
+    let path = PathBuf::from(value);
+    if path.is_absolute() {
+        ensure!(
+            executable(&path),
+            "The {variable} tool is not executable: {}",
+            path.display()
+        );
+        return Ok(path);
+    }
+    if path.components().count() > 1 {
+        let path = std::path::absolute(path)?;
+        ensure!(
+            executable(&path),
+            "The {variable} tool is not executable: {}",
+            path.display()
+        );
+        return Ok(path);
+    }
+    find_tool(
+        path.to_str()
+            .with_context(|| format!("The {variable} tool path is not UTF-8"))?,
+    )
+}
+
+fn toolchain_paths(rustc: &Path, cc: &Path, linker: &Path) -> Result<Vec<PathBuf>> {
+    let mut paths = vec![
+        rustc
+            .parent()
+            .context("The pinned compiler has no parent directory")?
+            .to_path_buf(),
+        cc.parent()
+            .context("The selected C compiler has no parent directory")?
+            .to_path_buf(),
+        linker
+            .parent()
+            .context("The selected linker has no parent directory")?
+            .to_path_buf(),
+    ];
+    for directory in ["/usr/bin", "/bin", "/usr/sbin", "/sbin"] {
+        let directory = Path::new(directory);
+        if directory.is_dir() {
+            paths.push(directory.to_path_buf());
+        }
+    }
+    paths.dedup();
+    Ok(paths)
 }
 
 pub fn find_tool(name: &str) -> Result<PathBuf> {

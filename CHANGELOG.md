@@ -32,6 +32,8 @@
 - Record the Veil re-pin temporal verdicts, the remaining ProofWidgets compile error, and the unchanged 55 trusted SMT goals.
 - Use the pinned Miri toolchain and a fixed system PATH in the memory detector.
 - Keep the native Rust build Cargo home inside the session.
+- Record the C compiler, Rust linker, and tool paths in the toolchain identity.
+- Pin native Rust builds to `LINKER`, and keep `CC` for C build scripts.
 - Add a Miri seed option to the memory detector.
 - Record one memory detector cell per Miri seed, and use seed 0 for native comparison.
 - Fail the default-off Veil lane when a verdict, control, or panic differs from its expectation.

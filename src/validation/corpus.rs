@@ -1274,6 +1274,12 @@ mod tests {
                 version: "metadata-control".into(),
                 rustc_blake3: hash_file(&cargo)?,
                 cargo_blake3: hash_file(&cargo)?,
+                cc: std::path::PathBuf::from("/usr/bin/cc"),
+                linker: std::path::PathBuf::from("/usr/bin/cc"),
+                tool_paths: vec![
+                    std::path::PathBuf::from("/usr/bin"),
+                    std::path::PathBuf::from("/bin"),
+                ],
             },
             backend: Backend::Rustc,
             selection: None,

@@ -1985,6 +1985,12 @@ mod tests {
                 version: "legacy-version".into(),
                 rustc_blake3: "legacy-compiler".into(),
                 cargo_blake3: "legacy-cargo".into(),
+                cc: std::path::PathBuf::from("/usr/bin/cc"),
+                linker: std::path::PathBuf::from("/usr/bin/cc"),
+                tool_paths: vec![
+                    std::path::PathBuf::from("/usr/bin"),
+                    std::path::PathBuf::from("/bin"),
+                ],
             },
             backend: Backend::Rustc,
             selection: None,
