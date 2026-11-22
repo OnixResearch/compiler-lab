@@ -73,12 +73,27 @@ def compile_all(goose, goose_root, work):
     if result.returncode != 0:
         return None, f"Goose compile failed: {result.stderr.strip()}"
     tools["goose"] = work / "csr-goose"
+    result = run(
+        [
+            str(goose),
+            "build",
+            str(ROOT / "csr_checked.goose"),
+            "-o",
+            str(work / "csr-checked"),
+        ],
+        cwd=goose_root,
+    )
+    if result.returncode != 0:
+        return None, f"checked-index compile failed: {result.stderr.strip()}"
+    tools["checked"] = work / "csr-checked"
     return tools, None
 
 
 def run_inputs(tools, inputs):
     results = {}
     for name, binary in tools.items():
+        if name == "checked":
+            continue
         results[name] = {}
         for label, path in inputs.items():
             result = run([str(binary), str(path)])
@@ -88,6 +103,18 @@ def run_inputs(tools, inputs):
                 "stderr": result.stderr.strip(),
             }
     return results
+
+
+def checked_index(binary):
+    valid = run([str(binary), str(ROOT / "csr_input.txt")])
+    invalid = run([str(binary), str(ROOT / "csr_invalid.txt")])
+    return {
+        "valid_stdout": first_two(valid.stdout),
+        "valid_exit_code": valid.returncode,
+        "invalid_exit_code": invalid.returncode,
+        "invalid_stdout": invalid.stdout.strip(),
+        "invalid_stderr": invalid.stderr.strip(),
+    }
 
 
 def checkfree(goose, goose_root):
@@ -133,11 +160,17 @@ def main():
                 failures.append("checkfree good kernel did not compile")
             if check["bad_exit_code"] == 0 or not check["bad_diagnostic"]:
                 failures.append("checkfree bad kernel did not trigger the diagnostic")
+            checked = checked_index(tools["checked"])
+            if checked["valid_stdout"] != "351" or checked["valid_exit_code"] != 0:
+                failures.append("checked-index kernel did not print 351")
+            if checked["invalid_exit_code"] == 0 or "out of bounds" not in checked["invalid_stderr"]:
+                failures.append("invalid node index did not abort")
             summary = {
                 "status": "pass" if not failures else "fail",
                 "expected_valid": VALID,
                 "expected_wrong": WRONG,
                 "results": results,
+                "checked_index": checked,
                 "checkfree": check,
                 "failures": failures,
             }

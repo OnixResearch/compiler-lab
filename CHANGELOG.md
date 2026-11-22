@@ -47,6 +47,7 @@
 - Add a runtime-input Goose CSR comparison.
 - Add Goose checkfree positive and negative controls.
 - Add a Goose CSR comparison harness.
+- Add a `u32 in nodes` CSR arm and invalid-index control.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.

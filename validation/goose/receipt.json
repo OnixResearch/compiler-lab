@@ -85,7 +85,17 @@
     "wrong_output": "33000000000:12",
     "checkfree_good_exit_code": 0,
     "checkfree_bad_exit_code": 1,
-    "checkfree_bad_diagnostic": true
+    "checkfree_bad_diagnostic": true,
+    "checked_valid_output": "351",
+    "checked_invalid_exit_code": 1,
+    "checked_invalid_diagnostic": "index 9 out of bounds (length 6)"
+  },
+  "checked_index": {
+    "source": "validation/goose/csr/csr_checked.goose",
+    "valid_output": "351",
+    "invalid_input": "validation/goose/csr/csr_invalid.txt",
+    "invalid_exit_code": 1,
+    "invalid_diagnostic": "index 9 out of bounds (length 6)"
   },
   "checkfree": {
     "good": {
@@ -104,7 +114,7 @@
   "outcomes": {
     "lane": {
       "status": "partial",
-      "reason": "The pinned Goose compiler builds and runs the tour sample. The CSR harness passes the valid graph, the wrong-output control, and the checkfree controls. The matched-index variants and adversarial graphs stay unrun."
+      "reason": "The pinned Goose compiler builds. The CSR harness passes the valid graph, the wrong-output control, the checked-index arm, and the checkfree controls. The paired decision criteria stay unrun."
     },
     "csr_fixture": "pass-harness",
     "checkfree_control": "pass"
@@ -120,6 +130,8 @@
     "A checkfree kernel with `u32 upto targets` offsets compiles and prints 297.",
     "The same kernel with plain u32 arrays is rejected with a bounds-check diagnostic.",
     "The CSR harness passes the valid graph, a wrong-output control, and both checkfree controls.",
+    "A `u32 in nodes` kernel validates each target during construction, compiles checkfree, and prints 351.",
+    "A target 9 aborts at construction with an out-of-bounds diagnostic.",
     "The Perbase post reports Rust with Seqair at 7.16 seconds and Goose at 5.88 seconds.",
     "The author's later cohort reports Goose 5.15 seconds and Rust 5.24 seconds with overlapping ranges.",
     "Goose checkfree requires a compiler proof that checks are eliminated.",
@@ -127,6 +139,7 @@
   ],
   "limitations": [
     "The runtime-input comparison uses one fixed graph and one host.",
+    "The checked-index arm uses one fixed node table and one invalid input.",
     "The checkfree controls use one fixed graph and two kernels.",
     "The static CSR loop folds in C and Rust, so its timing is not comparable.",
     "The runtime-input medians exclude the first cold trial from each arm.",
