@@ -34,6 +34,7 @@
 - Keep the native Rust build Cargo home inside the session.
 - Record the C compiler, Rust linker, and tool paths in the toolchain identity.
 - Pin native Rust builds to `LINKER`, and keep `CC` for C build scripts.
+- Record Frostbite and its Vine-to-ISA target as unavailable until a public artifact can be pinned.
 - Add a Miri seed option to the memory detector.
 - Record one memory detector cell per Miri seed, and use seed 0 for native comparison.
 - Fail the default-off Veil lane when a verdict, control, or panic differs from its expectation.

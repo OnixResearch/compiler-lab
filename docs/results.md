@@ -17,6 +17,7 @@ Keep the complete output directory when a result needs reproduction.
 - [Triage a failure](#triage-a-failure).
 - [Validation and proof reports](#validation-and-proof-reports).
 - [Native feedback and score reports](#native-feedback-and-score-reports).
+- [Unavailable external targets](#unavailable-external-targets).
 - [Share evidence](#share-evidence).
 
 ## Campaign reports
@@ -403,6 +404,38 @@ Proof admission needs the exact checker gates, artifact identities, assumptions,
 A zero process exit, cached success marker, fingerprint, or matching output cannot replace those gates.
 `unknown`, `unsupported`, `unavailable`, incomplete evidence, and resource stops do not establish a proof.
 See [compiler validation](validation.md), [formal verification](formal-verification.md), and [proof workflows](proof-workflows.md).
+
+## Unavailable external targets
+
+Some requested compiler or hardware targets have no public artifact to pin.
+The lab records them as unavailable.
+A blog post or a performance claim is not a compiler result.
+
+### Frostbite and Vine-to-ISA
+
+The [Frostbite announcement](https://architectlabs.com/blog/frostbite) claims a new interaction-net ISA and CPU.
+Its ISA, simulator, RTL, and FPGA playground were not public at review time.
+The target stays unavailable until a public artifact has a content identity.
+This record tracks [#266](https://github.com/brittonr/compiler-lab/issues/266).
+
+| Item | Status |
+| --- | --- |
+| ISA and CPU | Unavailable. No public RTL or simulator. |
+| Compiler | Unavailable. No public Frostbite compiler output. |
+| Vine source | Pinned in [#171](https://github.com/brittonr/compiler-lab/issues/171) for graph transformations. |
+| Performance claims | Unverified. Not pass or fail criteria. |
+| Tensix experiment | Not a Tensix inet reducer. #180 stays independent. |
+
+A future run needs a pinned ISA or simulator, a retained Vine or Ivy source, the Frostbite compiler output, and an independent software-net or IVM reference.
+The run checks a frozen, terminating subset.
+A mismatch is a finding with a replay bundle, not a default result.
+
+The campaign stays opt-in.
+It does not change a default backend, #171, #180, or Noble #140.
+If a performance comparison runs, it declares the baseline machine, process, area, frequency, energy method, and workload sizes.
+The authors' unnamed TCPU is not a silent equivalent.
+Held-out and search-set splits are declared before outcomes.
+The 1/64 SPLASH-2 sizes are limitations.
 
 ## Share evidence
 
