@@ -575,10 +575,15 @@ Miri defaults to `nightly-2026-10-19`.
 `--detector address` selects AddressSanitizer.
 `--miri-sysroot` uses a prepared sysroot without changes.
 `--miri-seeds` selects the Miri scheduling seeds, and the default is 0.
-The list must include 0.
-The lane runs each case under every listed seed.
-Each case report holds one seed cell per run.
-The native comparison uses the seed-0 result.
+`--miri-borrow-models` selects `default` or `tree-borrows`.
+`--miri-provenances` selects `permissive` or `strict`.
+The compatibility cell is seed 0, the default model, and permissive provenance.
+The seed list must include 0.
+
+The lane runs each case under every seed, model, and provenance.
+Each case report holds one cell per run.
+The native comparison uses the compatibility cell.
+A model or provenance rejection is a model difference, not a compiler defect.
 
 A failed sysroot setup names the first error line and points at the recorded process output.
 An unpinned detector toolchain refuses with a dated example.
