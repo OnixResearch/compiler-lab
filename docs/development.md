@@ -210,6 +210,10 @@ python3 nix/campaign.py --lanes clif,rust,c,cpp --sizes 24,96,256 --cases 200 \
 
 Linux runs the full C-family matrix. macOS uses its default C and C++ drivers because TinyCC is not in its development shell.
 
+The sweep job runs five cases at size 24 in the remaining sixteen lanes.
+It leaves out Lean, because that lane needs a toolchain which the development shell does not pin.
+A missing tool fails the sweep, so the nightly never reports a silent pass.
+
 `report.json` records cases per hour, each failing seed, and its failure bundle.
 It also records the generator metrics of the profile.
 `summary.md` holds the same facts as a table.
@@ -259,7 +263,7 @@ The generated arithmetic stays unsigned, so the lanes do not reproduce this sign
 | [Assembly proofs](../.github/workflows/assembly-proof.yml) | Finalized AArch64 artifacts and checker controls |
 | [Statement audits](../.github/workflows/statement-audit.yml) | Isolated formal statement comparisons and pilot controls |
 | [Documentation checks](../.github/workflows/docs.yml) | Links, anchors, shell blocks, and the CLI contract tests after a documentation change. |
-| [Nightly campaign](../.github/workflows/campaign.yml) | Rotating-seed campaigns over four lanes and three sizes. A failure opens or updates a `triage` issue. A weekly job runs the planted-bug controls. |
+| [Nightly campaign](../.github/workflows/campaign.yml) | Rotating-seed campaigns over four lanes and three sizes, a five-case sweep of the other sixteen lanes, and the planted-bug and historical-compiler controls. A failure opens or updates a `triage` issue. |
 
 Lint workflow edits with `nix run nixpkgs#actionlint -- .github/workflows/*.yml`.
 That run also lints the embedded shell blocks with ShellCheck.

@@ -16,6 +16,7 @@
 - Refuse case schema 2 in the assembly, RISC-V, Verus, and Wasm proof lanes.
 - Add Kani bounds for the schema 2 operations, operands, masked branches, narrow steps, and the checksum.
 - Add the nightly campaign workflow and its rotating-seed driver.
+- Sweep the sixteen remaining lanes in the nightly campaign.
 - Add planted Cranelift bug controls that record the cases to detection.
 - Check one fixed LLVM wrong-code witness under affected and fixed Clang releases.
 - Add a generated runtime C control family for LLVM #124387. Count its detections separately from the fixed witness.
