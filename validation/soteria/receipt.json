@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "6a76e07832ed8030bea152c25a15ea99d682006b",
+  "iddqd": {
+    "url": "https://github.com/oxidecomputer/iddqd",
+    "commit": "a794b0a57d18ca3ef5cc261cfbcb6b970301acb4",
+    "harness": "crates/iddqd/tests/soteria/id_ord_map.rs",
+    "sequence_depth": 3,
+    "tri_hash_map_depth": 2
+  },
+  "soteria": {
+    "installed": false,
+    "repository": null
+  },
+  "host": {
+    "ocaml": "5.4.1",
+    "rust": "1.99.0",
+    "opam": false,
+    "dune": false
+  },
+  "outcomes": {
+    "lane": {
+      "status": "unsupported",
+      "reason": "The host has no Soteria, opam, or dune. The issue names no Soteria repository pin."
+    },
+    "positive_case": "not-run",
+    "negative_controls": "not-run"
+  },
+  "claims": [
+    "The upstream article reports structural invariants and symbolic checks for iddqd.",
+    "The ordered-map harness keeps the real B-tree, comparator, lifetime extension, and index cells.",
+    "The harness skips Drop with mem::forget and relies on ignoring leaks.",
+    "The lawless hasher does not simulate panics.",
+    "The article's experience with other tools is not a lab result."
+  ],
+  "limitations": [
+    "The lab did not run a Soteria command or build the verifier.",
+    "The lab did not produce a positive case, a negative control, a counterexample, or a bounded cost comparison.",
+    "The single-leaf bound, lawful Hash arm, and omitted Drop coverage stay the upstream limits."
+  ]
+}

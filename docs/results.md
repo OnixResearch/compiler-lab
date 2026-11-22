@@ -501,7 +501,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#268](https://github.com/brittonr/compiler-lab/issues/268) | Kamot one-sort proofs | Lean 4.35 pass. Haskell toolchain gate. |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
 | [#265](https://github.com/brittonr/compiler-lab/issues/265) | `rustc_codegen_jvm` | JVM 21 present. Backend nightly lock. |
-| [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria toolchain |
+| [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria, opam, or dune; iddqd pinned |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Go 1.26.4 and Rocq 9.1.1 present; Goose lane not added |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | No interpreter, llvmbpf, or AOT toolchain |
@@ -583,6 +583,19 @@ The receipt records the missing lane, not a missing toolchain.
 The authors' 7.16-second, 5.88-second, and 5.15-versus-5.24 figures stay their claims.
 The default lanes stay unchanged.
 This record tracks [#255](https://github.com/brittonr/compiler-lab/issues/255).
+
+### Soteria bounded-invariant gate
+
+The [receipt](../validation/soteria/receipt.json) pins iddqd at `a794b0`.
+The host has OCaml 5.4.1 and Rust 1.99.0.
+The host has no Soteria, opam, or dune.
+The issue names no Soteria repository pin.
+The lane did not start.
+
+The receipt records the missing verifier.
+The ordered-map harness keeps its single-leaf, callback, and omitted-Drop limits.
+The default lanes stay unchanged.
+This record tracks [#252](https://github.com/brittonr/compiler-lab/issues/252).
 
 ## Unavailable model evaluations
 
