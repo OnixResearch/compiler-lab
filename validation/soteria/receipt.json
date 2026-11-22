@@ -26,7 +26,8 @@
     "The iddqd test-target ULLBC compile found no Soteria entry points.",
     "No ordered-map obligation was evaluated.",
     "The iddqd pin and harness stay out of the default path.",
-    "The default lanes stay unchanged."
+    "The default lanes stay unchanged.",
+    "Removing the cfg gate did not expose any entry point."
   ],
   "bundle": {
     "repository": "https://github.com/N1ark/soteria",
@@ -43,5 +44,11 @@
     "exit_code": 105,
     "library_ullbc": "pass",
     "test_target_ullbc": "fail: No entry points found"
+  },
+  "probe": {
+    "change": "Removed #![cfg(soteria)] from tests/soteria/main.rs in a copy.",
+    "command": "scripts/soteria-rust exec crates/iddqd --test soteria --filter ::id_ord_map::lawful_roundtrip$",
+    "exit_code": 2,
+    "result": "No entry points found"
   }
 }

@@ -636,6 +636,7 @@ The host rewrote the bundle's Homebrew GMP path to the Nix GMP.
 The iddqd harness is pinned at `a794b0a`.
 The nextest Soteria profile built the library ULLBC.
 The test-target ULLBC failed with `No entry points found`.
+Removing the `cfg(soteria)` gate in a copy did not change that result.
 No ordered-map obligation was evaluated.
 The [receipt](../validation/soteria/receipt.json) records the bundle, patch,
 command, and failure.
