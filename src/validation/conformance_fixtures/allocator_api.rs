@@ -5,6 +5,8 @@ use std::ptr::NonNull;
 struct Counting {
     allocations: Cell<usize>,
     deallocations: Cell<usize>,
+    live: Cell<usize>,
+    peak: Cell<usize>,
 }
 
 unsafe impl Allocator for Counting {
@@ -15,6 +17,9 @@ unsafe impl Allocator for Counting {
         let result = Global.allocate(layout);
         if result.is_ok() {
             self.allocations.set(self.allocations.get() + 1);
+            let live = self.live.get() + layout.size();
+            self.live.set(live);
+            self.peak.set(self.peak.get().max(live));
         }
         result
     }
@@ -24,24 +29,51 @@ unsafe impl Allocator for Counting {
             return;
         }
         self.deallocations.set(self.deallocations.get() + 1);
+        self.live.set(self.live.get() - layout.size());
         unsafe { Global.deallocate(pointer, layout) }
     }
+}
+
+struct Refusing;
+
+unsafe impl Allocator for Refusing {
+    fn allocate(&self, _layout: Layout) -> Result<NonNull<[u8]>, AllocError> {
+        Err(AllocError)
+    }
+
+    unsafe fn deallocate(&self, _pointer: NonNull<u8>, _layout: Layout) {}
 }
 
 fn main() {
     let counter = Counting {
         allocations: Cell::new(0),
         deallocations: Cell::new(0),
+        live: Cell::new(0),
+        peak: Cell::new(0),
     };
+    let refused = Refusing
+        .allocate(Layout::from_size_align(16, 8).expect("The layout is valid"))
+        .is_err();
     {
         let mut values = Vec::with_capacity_in(3, &counter);
         values.extend([1u64, 2, 3]);
         let aligned = values.as_ptr() as usize % std::mem::align_of::<u64>() == 0;
-        let zero = counter.allocate(Layout::from_size_align(0, 8).expect("The layout is valid")).is_ok();
-        let mid_ok = counter.deallocations.get() <= counter.allocations.get();
-        println!("allocator:len={}:aligned={aligned}:zero={zero}:mid_ok={mid_ok}", values.len());
+        let zero = counter
+            .allocate(Layout::from_size_align(0, 8).expect("The layout is valid"))
+            .is_ok();
+        let mid_ok = counter.live.get() > 0;
+        values.push(4);
+        let grow_ok = values.as_slice() == [1u64, 2, 3, 4];
+        println!(
+            "allocator:len={}:aligned={aligned}:zero={zero}:mid_ok={mid_ok}:grow_ok={grow_ok}:refused={refused}",
+            values.len()
+        );
     }
     let balanced = counter.allocations.get() == counter.deallocations.get();
     let positive = counter.allocations.get() > 0;
-    println!("allocator:balanced={balanced}:positive={positive}");
+    let live_zero = counter.live.get() == 0;
+    let peak_positive = counter.peak.get() > 0;
+    println!(
+        "allocator:balanced={balanced}:positive={positive}:live_zero={live_zero}:peak_positive={peak_positive}"
+    );
 }

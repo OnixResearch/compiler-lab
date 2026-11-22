@@ -204,10 +204,12 @@ impl Fixture {
             Self::NeverType2024 => "never-type-2024:13\n",
             Self::NeverTypeCompileFail => "",
             Self::AllocatorApi => {
-                "allocator:len=3:aligned=true:zero=true:mid_ok=true\n\
-                 allocator:balanced=true:positive=true\n"
+                "allocator:len=4:aligned=true:zero=true:mid_ok=true:grow_ok=true:refused=true\n\
+                 allocator:balanced=true:positive=true:live_zero=true:peak_positive=true\n"
             }
-            Self::DropGuard => "drop-guard:cleanups=2:taken=21:dismissed=7:early=5\n",
+            Self::DropGuard => {
+                "drop-guard:cleanups=2:taken=21:dismissed=7:early=5:captured=1:1:2\n"
+            }
             Self::DropGuardUnwind => "drop-guard-unwind:caught=true:cleanups=9\n",
         }
     }

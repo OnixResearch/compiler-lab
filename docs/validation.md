@@ -230,9 +230,11 @@ It needs `--mode builtin` and a compiler at 1.100.0 or newer.
 `--release` selects seven fixtures.
 They cover `Result<T, !>`, `Infallible`, editions 2018, 2021, and 2024, a compile-fail `!` case, the stable `Allocator` trait, and `DropGuard`.
 The compile-fail case expects `E0308`.
-The allocator fixture checks alignment, zero-sized allocation, content preservation, and balanced deallocation.
-It does not assert an exact allocation count or capacity growth.
+The allocator fixture checks alignment, zero-sized allocation, a forced grow, content preservation, and balanced deallocation.
+It uses a refusing allocator to check fallible allocation failure.
+It tracks live and peak bytes without an exact allocation count or capacity.
 The guard fixture checks normal cleanup, early return, dismissal, and panic unwinding.
+It also checks owned capture on scope exit and dismissal without a cleanup call.
 
 Each result binds the edition, the expectation, the diagnostic code, the minimum release, and both compiler releases.
 A compiler below 1.100.0 receives `unsupported` for every fixture, and the whole run reports `unsupported`.
