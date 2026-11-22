@@ -604,6 +604,9 @@ The stock checkout at `2685140` records aggregate
 `3b00c3ee33ab61d9ab2f45b3d2432353488c0747131f320852d54f5e4ccd691f`.
 The [receipt](../validation/compcert/receipt.json) records every file hash.
 A mutated `common/Memory.v` changes the digest and names the changed file.
+The stock compiler built with `./configure aarch64-macos` and `make -j4` in 145 s.
+The [demo](../validation/compcert/demo.c) prints `45` under stock CompCert and gcc -O2.
+The CompCert object links against `runtime/libcompcert.a`.
 The guard is default off.
 No public faster-compcert source or pin exists, so the faster comparison is
 blocked.
@@ -625,7 +628,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | No TLA-Verus artifact; Dive checker runs; no Verus proof |
 | [#271](https://github.com/brittonr/compiler-lab/issues/271) | rules_rs adapter | Adapter added; manual build passes; fetch blocked by @llvm |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
-| [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Stock trusted-base digest recorded; no public faster-compcert source |
+| [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Stock trusted base and demo match; no public faster source |
 | [#257](https://github.com/brittonr/compiler-lab/issues/257) | DeCompCert validator | Artifact anonymized; no public source or checker pin |
 | [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | Upstream artifact unpublished; tiny reference model passes |
 | [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |

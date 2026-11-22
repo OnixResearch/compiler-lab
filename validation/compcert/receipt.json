@@ -38,6 +38,27 @@
     "The stock trusted base is recorded, not a proof of its definitions.",
     "No faster-compcert source or pin is public.",
     "A matching digest does not establish compiler correctness.",
-    "The default lanes stay unchanged."
-  ]
+    "The default lanes stay unchanged.",
+    "The faster-compcert source remains unavailable."
+  ],
+  "stock": {
+    "checkout": "2685140bf72c959446981fb99b5e44a8975021bc",
+    "configure": "./configure aarch64-macos",
+    "build": {
+      "command": "make -j4",
+      "elapsed_seconds": 145
+    },
+    "compiler": {
+      "ccomp_version": "The CompCert C verified compiler, version 3.18"
+    },
+    "demo": {
+      "source": "validation/compcert/demo.c",
+      "compcert_compile": "./ccomp -O2 -c demo.c -o demo.o",
+      "compcert_link": "cc demo.o runtime/libcompcert.a -o demo-ccomp",
+      "gcc_compile": "cc -O2 demo.c -o demo-gcc",
+      "compcert_stdout": "45\n",
+      "gcc_stdout": "45\n",
+      "match": true
+    }
+  }
 }
