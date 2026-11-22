@@ -486,6 +486,7 @@ The [placeholder repo](https://github.com/ankitvgupta/fpga-inference) has no com
 The Verilog and C++ sources, the bit-exact contract, and a pinned reference are unavailable.
 The artifact gate stops the admission arm.
 The lab did not run Verilog, C++, or FPGA admission.
+The [receipt](../validation/fpga_inference/receipt.json) records the gate.
 
 A future arm needs the sources, the contract, a pinned reference, and the tool versions.
 It would use the existing hardware evidence profiles and the Verilog lane.

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "issue": 270,
+  "post": "https://ankitg.me/blog/vibecoding-inference-chip/",
+  "repository": "https://github.com/ankitvgupta/fpga-inference",
+  "checks": {
+    "commits": false,
+    "default_tree": false,
+    "license": false,
+    "verilog": false,
+    "cpp": false,
+    "bit_exact_contract": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "The placeholder repository has no commits or license.",
+    "No Verilog or C++ source is public.",
+    "No bit-exact contract or pinned reference is public.",
+    "No hardware admission ran.",
+    "The default lanes stay unchanged."
+  ]
+}
