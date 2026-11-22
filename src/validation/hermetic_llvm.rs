@@ -131,6 +131,9 @@ struct CaseReport {
     host_object: Option<Artifact>,
     hermetic_object: Option<Artifact>,
     object_equal: bool,
+    host_linked: Option<Artifact>,
+    hermetic_linked: Option<Artifact>,
+    linked_equal: bool,
     host_artifact: Option<Artifact>,
     hermetic_artifact: Option<Artifact>,
     host_execution: Option<ProcessOutput>,
@@ -277,16 +280,42 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
             (Some(host), Some(hermetic)) => host.blake3 == hermetic.blake3,
             _ => false,
         };
+        let host_linked = match &host_object {
+            Some(object) => link(
+                session,
+                name,
+                "host",
+                &hermetic_clang,
+                &object.path,
+                &directory.join("host-link").join("linked"),
+            )?,
+            None => None,
+        };
+        let hermetic_linked = match &hermetic_object {
+            Some(object) => link(
+                session,
+                name,
+                "hermetic",
+                &hermetic_clang,
+                &object.path,
+                &directory.join("hermetic-link").join("linked"),
+            )?,
+            None => None,
+        };
+        let linked_equal = match (&host_linked, &hermetic_linked) {
+            (Some(host), Some(hermetic)) => host.blake3 == hermetic.blake3,
+            _ => false,
+        };
         let host_artifact = record_artifact(&host_binary).ok();
         let hermetic_artifact = record_artifact(&hermetic_binary).ok();
-        let host_execution = host_artifact
+        let host_execution = host_linked
             .as_ref()
             .map(|artifact| {
                 let mut command = Command::new(&artifact.path);
                 session.run(&format!("hermetic-llvm-{name}-host-run"), &mut command)
             })
             .transpose()?;
-        let hermetic_execution = hermetic_artifact
+        let hermetic_execution = hermetic_linked
             .as_ref()
             .map(|artifact| {
                 let mut command = Command::new(&artifact.path);
@@ -301,7 +330,7 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
             && process_passed(&hermetic_compile)
             && process_passed(&host_build)
             && process_passed(&hermetic_build);
-        let outcome = if compiled && ir_equal && object_equal && output_equal {
+        let outcome = if compiled && ir_equal && object_equal && linked_equal && output_equal {
             Outcome::Pass
         } else if !process_passed(&host_compile) {
             Outcome::from_process(&host_compile)
@@ -330,6 +359,9 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
             host_object,
             hermetic_object,
             object_equal,
+            host_linked,
+            hermetic_linked,
+            linked_equal,
             host_artifact,
             hermetic_artifact,
             host_execution,
@@ -349,7 +381,7 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
     };
     let detail = if passed {
         Some(
-            "Both clang drivers produced identical normalized IR, object bytes, and run output for three C cases. This checks build reproducibility, not compiler correctness."
+            "Both clang drivers produced identical normalized IR, object bytes, linked bytes, and run output for three C cases. This checks build reproducibility, not compiler correctness."
                 .to_owned(),
         )
     } else if let Some(case) = cases.iter().find(|case| case.outcome != Outcome::Pass) {
@@ -452,6 +484,30 @@ fn optimize_and_assemble(
         return Ok(None);
     }
     record_artifact(&object).map(Some)
+}
+
+fn link(
+    session: &mut Session,
+    case: &str,
+    label: &str,
+    clang: &Path,
+    object: &Path,
+    destination: &Path,
+) -> Result<Option<Artifact>> {
+    let mut command = Command::new(clang);
+    if let Some(parent) = destination.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    command
+        .arg("-Wl,-no_uuid")
+        .arg(object)
+        .arg("-o")
+        .arg(destination);
+    let output = session.run(&format!("hermetic-llvm-{case}-{label}-link"), &mut command)?;
+    if !process_passed(&output) {
+        return Ok(None);
+    }
+    record_artifact(destination).map(Some)
 }
 
 fn read_ir(path: &Path, root: &Path) -> Option<String> {
