@@ -510,14 +510,12 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | No buildlog tool |
 | [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |
 | [#247](https://github.com/brittonr/compiler-lab/issues/247) | RTL reconstruction | No FPGA netlist or model |
-| [#250](https://github.com/brittonr/compiler-lab/issues/250) | JSON Schema-to-Rust | typify 0.10.1 + jsonschema 0.33; lane passes |
-| [#262](https://github.com/brittonr/compiler-lab/issues/262) | SQL-to-Rust | sqlite3 3.51.2; bounded lane passes |
-| [#261](https://github.com/brittonr/compiler-lab/issues/261) | Hermetic LLVM | Clang 21.1.8 present; no llvm-link, opt, llc, or llvm-config |
 | [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri present; no herd7 or GenMC |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | Clang BPF present; no bpftool, llvmbpf, ubpf, or AOT runner |
 
 These gates stay separate from the record of completed runs.
+The completed JSON Schema, SQL-to-Rust, and hermetic LLVM lanes have separate sections.
 A later tool install does not turn a no-run entry into a result.
 The issue text keeps the exact pins, contracts, and acceptance criteria.
 The default lanes stay unchanged.
