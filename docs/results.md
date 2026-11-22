@@ -498,7 +498,6 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | Issue | Artifact | Gate |
 | --- | --- | --- |
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README-only at `fbab339`; no release |
-| [#268](https://github.com/brittonr/compiler-lab/issues/268) | Kamot one-sort proofs | Lean 4.35 pass. Haskell toolchain gate. |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
 | [#265](https://github.com/brittonr/compiler-lab/issues/265) | `rustc_codegen_jvm` | JVM 21 present. Backend nightly lock. |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria, opam, or dune; iddqd pinned |
@@ -515,7 +514,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | Clang BPF present; no bpftool, llvmbpf, ubpf, or AOT runner |
 
 These gates stay separate from the record of completed runs.
-The completed JSON Schema, SQL-to-Rust, and hermetic LLVM lanes have separate sections.
+The completed JSON Schema, SQL-to-Rust, hermetic LLVM, and Kamot checks have separate sections.
 A later tool install does not turn a no-run entry into a result.
 The issue text keeps the exact pins, contracts, and acceptance criteria.
 The default lanes stay unchanged.
@@ -524,12 +523,14 @@ The default lanes stay unchanged.
 
 The [Zenodo v1 record](https://doi.org/10.5281/zenodo.24193629) and the [receipt](../validation/kamot/receipt.json) pin the artifact and the toolchains.
 The zip MD5 is `260182e4ca8d838ac19bc37691720476` and the SHA-256 is `ef025bfbc08f6ed6cd275c2b44e3432f8ecf50dab094280f8b4d3cad0de42d16`.
-The Lean 4.35 mechanisation built in 8.1 s with 25 jobs and no `sorry`.
+The Lean 4.35 mechanisation rebuilt in 7.3 s with 25 jobs and no `sorry`.
 The standard axioms are `propext`, `Classical.choice`, and `Quot.sound`.
-The receipt names compiler-lab `cdd6b9c`.
+The receipt names compiler-lab `6afeb3f`.
 
-The Haskell suite is unsupported.
-The artifact names GHC 9.12.1, the host has 9.10.3, and `dune` is absent.
+The quick artifact suite passes 28 checks and skips five benchmark steps.
+The OCaml compiler builds with dune 3.21.1, and GHC 9.12.3 typechecks the generated Haskell.
+The artifact declares GHC 9.12.1. The measured patch release is newer.
+The external Cabal baselines and the timing steps did not run.
 The authors' timing, prefetching, and unmechanised limits stay their claims.
 This record tracks [#268](https://github.com/brittonr/compiler-lab/issues/268).
 
