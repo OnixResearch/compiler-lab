@@ -787,7 +787,45 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
                 "Reindeer binary/library target binding",
             )?;
         }
-        Adapter::Bazel | Adapter::BazelRulesRs => {
+        Adapter::BazelRulesRs => {
+            let targets: Targets = serde_json::from_slice(&fs::read(work.join("lab-targets.json"))?)?;
+            let labels: BTreeSet<String> = targets
+                .build
+                .into_iter()
+                .chain(targets.test)
+                .chain(targets.binary)
+                .collect();
+            let mut build = bazel(setup, request, &work, false)?;
+            build
+                .arg("build")
+                .arg(format!(
+                    "--repository_cache={}",
+                    cache.join("repository-cache").display()
+                ))
+                .args(&labels);
+            successful(
+                &session.run("bazel-rules-rs-fetch", &mut build)?,
+                "rules_rs dependency fetch",
+            )?;
+            let mut frozen = bazel(setup, request, &work, false)?;
+            frozen
+                .arg("build")
+                .arg(format!(
+                    "--repository_cache={}",
+                    cache.join("repository-cache").display()
+                ))
+                .arg("--lockfile_mode=error")
+                .args(&labels);
+            successful(
+                &session.run("bazel-rules-rs-freeze-module-lock", &mut frozen)?,
+                "rules_rs module lock",
+            )?;
+            ensure!(
+                work.join("MODULE.bazel.lock").is_file(),
+                "rules_rs did not preserve its module lockfile"
+            );
+        }
+        Adapter::Bazel => {
             let mut vendor = bazel(setup, request, &work, false)?;
             vendor
                 .arg("vendor")
@@ -816,12 +854,10 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
                 work.join("MODULE.bazel.lock").is_file(),
                 "Bazel did not preserve its module lockfile"
             );
-            if request.adapter == Adapter::Bazel {
-                ensure!(
-                    !fs::read(work.join("cargo-bazel-lock.json"))?.is_empty(),
-                    "Crate Universe did not generate its lockfile"
-                );
-            }
+            ensure!(
+                !fs::read(work.join("cargo-bazel-lock.json"))?.is_empty(),
+                "Crate Universe did not generate its lockfile"
+            );
         }
         _ => unreachable!(),
     }
@@ -1004,8 +1040,10 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
                     cache.join("project").join("cargo-bazel-lock.json"),
                     work.join("cargo-bazel-lock.json"),
                 )?;
+                copy_tree(&cache.join("vendor"), &request.state.join("bazel-vendor"))?;
+            } else {
+                fs::create_dir_all(request.state.join("bazel-vendor"))?;
             }
-            copy_tree(&cache.join("vendor"), &request.state.join("bazel-vendor"))?;
         }
         _ => unreachable!(),
     }

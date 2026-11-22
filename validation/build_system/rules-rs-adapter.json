@@ -28,7 +28,7 @@
   },
   "campaign": {
     "outcome": "blocked",
-    "reason": "The host Nix daemon is untrusted, and bazel vendor fails on the rules_rs @llvm archive on macOS."
+    "reason": "The host Nix daemon is untrusted, and the rules_rs @llvm archive blocks the target fetch on macOS."
   },
   "limitations": [
     "The manual target build passes, but the full cold and warm campaign did not run.",
@@ -36,11 +36,11 @@
     "The rules_rs arm is default off.",
     "The existing bazel and rules_rust arm stays unchanged.",
     "No Skymetal or bazel-rs executable is pinned.",
-    "The macOS vendor step fails in the rules_rs @llvm archive."
+    "The macOS target fetch fails in the rules_rs @llvm archive."
   ],
   "vendor": {
     "outcome": "fail",
-    "command": "bazel vendor --repository_cache=... //consumer:bin_corpus_consumer //answer:lib",
-    "error": "@llvm//tools:llvm-ar select keys; third-party/boost-math extraction fails on macOS"
+    "command": "bazel build --repository_cache=... //consumer:bin_corpus_consumer //answer:lib",
+    "error": "@llvm//tools:llvm-ar select keys; the macOS SDK repository is absent"
   }
 }
