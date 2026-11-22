@@ -510,6 +510,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | No buildlog tool |
 | [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |
 | [#247](https://github.com/brittonr/compiler-lab/issues/247) | RTL reconstruction | No FPGA netlist or model |
+| [#250](https://github.com/brittonr/compiler-lab/issues/250) | JSON Schema-to-Rust | typify 0.10.1 available; no independent validator |
 | [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri present; no herd7 or GenMC |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | Clang BPF present; no bpftool, llvmbpf, ubpf, or AOT runner |
@@ -640,6 +641,18 @@ The pilot did not start.
 The receipt records the missing tools.
 The default lanes stay unchanged.
 This record tracks [#264](https://github.com/brittonr/compiler-lab/issues/264).
+
+### JSON Schema generation gate
+
+The [receipt](../validation/json-schema/receipt.json) records the host and the missing oracle.
+The host has Python 3.13.13, Rust 1.99.0, and the typify 0.10.1 crate.
+The host has no independent JSON Schema instance validator.
+The lane did not start.
+
+The receipt records the missing oracle.
+The generator and oracle stay separate.
+The default lanes stay unchanged.
+This record tracks [#250](https://github.com/brittonr/compiler-lab/issues/250).
 
 ## Unavailable model evaluations
 

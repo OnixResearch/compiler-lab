@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "d683865c4ce96dc0a15ee505332916fdfe7d59ea",
+  "host": {
+    "python": "3.13.13",
+    "rust": "1.99.0"
+  },
+  "generator": {
+    "name": "typify",
+    "version": "0.10.1",
+    "available": true,
+    "installed": false
+  },
+  "oracle": {
+    "jsonschema": false,
+    "independent": null
+  },
+  "outcomes": {
+    "lane": {
+      "status": "unsupported",
+      "reason": "The host has typify 0.10.1 available, but no independent JSON Schema instance validator. The lane did not start."
+    },
+    "schema_acceptance": "not-run",
+    "generated_deserialization": "not-run",
+    "round_trip": "not-run"
+  },
+  "claims": [
+    "The proposed lane keeps schema acceptance, generated deserialization, and round-trip preservation separate.",
+    "The independent oracle must not call the generator.",
+    "A finite draft-07 corpus and a negative bound control are proposed."
+  ],
+  "limitations": [
+    "The lab did not generate Rust from a schema.",
+    "The lab did not compile or run the generated type.",
+    "The lab did not run the independent oracle or the negative bound control."
+  ]
+}
