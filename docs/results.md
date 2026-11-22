@@ -500,7 +500,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README-only at `fbab339`; no release |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria pin or opam; iddqd and dune present |
-| [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR, checked-index, and checkfree controls pass |
+| [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR and checkfree controls pass; decision INCONCLUSIVE |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; no Verus or TLA+ checker |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
 | [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Coq 9.1.1 present; no CompCert or faster-compcert pin |
@@ -599,10 +599,13 @@ Five interleaved trials give these descriptive medians:
 
 | Implementation | Median (ms) | Peak RSS (MiB) | Binary (bytes) |
 | --- | ---: | ---: | ---: |
-| C | 365 | 1.39 | 33840 |
-| Rust | 387 | 1.61 | 555264 |
-| Goose | 438 | 1.56 | 110528 |
+| C | 358 | 1.39 | 33840 |
+| Rust | 360 | 1.61 | 555264 |
+| Goose | 444 | 1.56 | 110528 |
 
+Five paired trials give overlapping ranges on both graphs.
+The frozen criterion returns INCONCLUSIVE.
+The Goose medians are about 1.23 times the best native median.
 The runtime-input result is one bounded traversal on one host.
 The checkfree kernel uses `u32 upto targets` offsets and asserts `start <= end`.
 It compiles and prints `297`.

@@ -61,9 +61,23 @@
     ],
     "trials": 5,
     "median_ms": {
-      "C": 364.533,
-      "Rust": 387.425,
-      "Goose": 438.337
+      "C": 358.39,
+      "Rust": 360.352959,
+      "Goose": 443.556
+    },
+    "ranges_ms": {
+      "valid": {
+        "goose_min": 439.169,
+        "goose_max": 798.596,
+        "other_min": 357.185,
+        "other_max": 704.191
+      },
+      "wrong": {
+        "goose_min": 432.8,
+        "goose_max": 817.216,
+        "other_min": 354.922,
+        "other_max": 1043.215
+      }
     },
     "peak_rss_bytes": {
       "C": 1458176,
@@ -75,8 +89,9 @@
       "Rust": 555264,
       "Goose": 110528
     },
-    "decision": "inconclusive",
-    "decision_reason": "One bounded graph family with valid and wrong inputs. The matched-index variants and adversarial graphs stay unrun."
+    "decision": "INCONCLUSIVE",
+    "decision_reason": "The five-trial ranges overlap on both graphs. The Goose medians are about 1.23 times the best native median.",
+    "criterion": "GO if every Goose trial is faster than every C and Rust trial on both graphs. NO-GO if every Goose trial is slower than every C and Rust trial on both. INCONCLUSIVE otherwise."
   },
   "harness": {
     "command": "python3 validation/goose/csr/run.py --goose .tools/goose-source/build/goose",
@@ -88,7 +103,15 @@
     "checkfree_bad_diagnostic": true,
     "checked_valid_output": "351",
     "checked_invalid_exit_code": 1,
-    "checked_invalid_diagnostic": "index 9 out of bounds (length 6)"
+    "checked_invalid_diagnostic": "index 9 out of bounds (length 6)",
+    "trials": 5,
+    "medians_ms": {
+      "C": 358.39,
+      "Rust": 360.352959,
+      "Goose": 443.556
+    },
+    "decision": "INCONCLUSIVE",
+    "criterion": "GO if every Goose trial is faster than every C and Rust trial on both graphs. NO-GO if every Goose trial is slower than every C and Rust trial on both. INCONCLUSIVE otherwise."
   },
   "checked_index": {
     "source": "validation/goose/csr/csr_checked.goose",
@@ -132,13 +155,17 @@
     "The CSR harness passes the valid graph, a wrong-output control, and both checkfree controls.",
     "A `u32 in nodes` kernel validates each target during construction, compiles checkfree, and prints 351.",
     "A target 9 aborts at construction with an out-of-bounds diagnostic.",
+    "Five paired trials give overlapping ranges on both graphs.",
+    "The frozen criterion returns INCONCLUSIVE, and the Goose medians are about 1.23 times the best native median.",
     "The Perbase post reports Rust with Seqair at 7.16 seconds and Goose at 5.88 seconds.",
     "The author's later cohort reports Goose 5.15 seconds and Rust 5.24 seconds with overlapping ranges.",
     "Goose checkfree requires a compiler proof that checks are eliminated.",
     "The author's figures and the checkfree design are not lab results."
   ],
   "limitations": [
-    "The runtime-input comparison uses one fixed graph and one host.",
+    "The runtime-input comparison uses two fixed graphs and one host.",
+    "The paired ranges overlap, so the decision stays INCONCLUSIVE.",
+    "The lab did not collect power or throttle counters.",
     "The checked-index arm uses one fixed node table and one invalid input.",
     "The checkfree controls use one fixed graph and two kernels.",
     "The static CSR loop folds in C and Rust, so its timing is not comparable.",
