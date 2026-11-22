@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "issue": 254,
+  "checks": {
+    "tpu_backend": false,
+    "cuda_backend": false,
+    "p150_backend": false,
+    "kernel": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No qualified TPU, CUDA, or P150 backend is available.",
+    "No frozen matrix kernel ran.",
+    "No spacing or interleaving schedule ran.",
+    "The default lanes stay unchanged."
+  ]
+}
