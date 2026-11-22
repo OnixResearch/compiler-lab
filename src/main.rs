@@ -126,6 +126,9 @@ enum Commands {
         max_reduction_evaluations: u32,
         #[command(flatten)]
         semantics: GuidedSemanticsOptions,
+        /// Select the retained-parent policy.
+        #[arg(long, value_enum, default_value_t = guided::Policy::RoundRobin)]
+        policy: guided::Policy,
         #[arg(long, default_value = "Cargo.toml")]
         manifest_path: PathBuf,
         #[arg(long)]
@@ -795,6 +798,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             timeout_ms,
             max_reduction_evaluations,
             semantics,
+            policy,
             manifest_path,
             out,
             storage,
@@ -817,6 +821,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                     cache,
                     semantic_budget: semantics.budget,
                     retention: semantics.retention,
+                    policy,
                 },
             )
         }

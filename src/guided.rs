@@ -48,6 +48,18 @@ impl Retention {
     }
 }
 
+/// Parent-selection policy for guided campaigns.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
+#[serde(rename_all = "kebab-case")]
+#[value(rename_all = "kebab-case")]
+pub enum Policy {
+    /// Keep the current round-robin parent choice.
+    #[default]
+    RoundRobin,
+    /// Choose the retained parent with the highest novelty per second.
+    NoveltyPerCost,
+}
+
 #[derive(Serialize)]
 pub struct Settings {
     pub cases: u32,
@@ -61,6 +73,7 @@ pub struct Settings {
     /// Witness-search budget for the semantic-trace profile. Zero turns it off.
     pub semantic_budget: u32,
     pub retention: Retention,
+    pub policy: Policy,
 }
 
 #[derive(Serialize)]
@@ -90,6 +103,34 @@ struct SemanticPolicy {
 struct CorpusCase {
     index: u32,
     case: Case,
+    new_regions: usize,
+    new_targets: usize,
+    total_ns: u64,
+}
+
+#[derive(Serialize)]
+struct Decision {
+    trial: u32,
+    action: &'static str,
+    parent: Option<u32>,
+    reason: &'static str,
+    observation_blake3: String,
+}
+
+#[derive(Serialize)]
+struct DecisionLog {
+    schema: u32,
+    policy: Policy,
+    feature_version: &'static str,
+    policy_blake3: String,
+    decisions: Vec<Decision>,
+}
+
+struct Choice {
+    action: &'static str,
+    parent: Option<u32>,
+    reason: &'static str,
+    observation_blake3: String,
 }
 
 #[derive(Serialize)]
@@ -139,6 +180,8 @@ struct Report {
     results: Vec<Trial>,
     build_cache: Option<CacheReport>,
     preparation: Option<PreparationTiming>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    decisions: Option<PathBuf>,
     timing: CampaignTiming,
 }
 
@@ -252,6 +295,75 @@ fn report_detail(report: &Report) -> Option<String> {
 
 fn elapsed_ns(started: Instant) -> u64 {
     started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
+}
+
+fn choose_parent(policy: Policy, trial: u32, seed: u64, corpus: &[CorpusCase]) -> Result<Choice> {
+    let eligible: Vec<serde_json::Value> = corpus
+        .iter()
+        .map(|parent| {
+            serde_json::json!({
+                "parent": parent.index,
+                "new_regions": parent.new_regions,
+                "new_targets": parent.new_targets,
+                "total_ns": parent.total_ns,
+            })
+        })
+        .collect();
+    let observation = serde_json::json!({
+        "schema": 1,
+        "feature_version": "guided-parent-v1",
+        "policy": policy,
+        "trial": trial,
+        "seed": seed,
+        "exploration_every": 4,
+        "eligible": eligible,
+    });
+    let observation_blake3 =
+        blake3::hash(&serde_json::to_vec(&observation)?).to_hex().to_string();
+    if trial.is_multiple_of(4) {
+        return Ok(Choice {
+            action: "fresh",
+            parent: None,
+            reason: "exploration",
+            observation_blake3,
+        });
+    }
+    if corpus.is_empty() {
+        return Ok(Choice {
+            action: "fresh",
+            parent: None,
+            reason: "empty-corpus",
+            observation_blake3,
+        });
+    }
+    let parent = match policy {
+        Policy::RoundRobin => corpus[(trial.saturating_sub(1) as usize) % corpus.len()].index,
+        Policy::NoveltyPerCost => corpus
+            .iter()
+            .max_by(|left, right| {
+                score(left)
+                    .total_cmp(&score(right))
+                    .then(right.index.cmp(&left.index))
+            })
+            .map(|parent| parent.index)
+            .context("The corpus is empty")?,
+    };
+    ensure!(
+        corpus.iter().any(|candidate| candidate.index == parent),
+        "The policy chose a parent outside the corpus"
+    );
+    Ok(Choice {
+        action: "mutate",
+        parent: Some(parent),
+        reason: "eligible-parent",
+        observation_blake3,
+    })
+}
+
+fn score(parent: &CorpusCase) -> f64 {
+    let novelty = (parent.new_regions + parent.new_targets) as f64;
+    let seconds = (parent.total_ns.max(1) as f64) / 1_000_000_000.0;
+    novelty / seconds
 }
 
 fn copy_bundle(source: &Path, destination: &Path) -> Result<()> {
@@ -384,6 +496,15 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         results: Vec::with_capacity(settings.cases as usize),
         ..Default::default()
     };
+    let mut decisions = Vec::<Decision>::new();
+    let policy_blake3 = blake3::hash(
+        &serde_json::to_vec(&serde_json::json!({
+            "policy": settings.policy,
+            "feature_version": "guided-parent-v1",
+        }))?,
+    )
+    .to_hex()
+    .to_string();
     lab::write_json(&out.join("guided.json"), &report)?;
     let campaign = (|| -> Result<()> {
         budget.check()?;
@@ -403,15 +524,32 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             let trial_started = Instant::now();
             let generation_started = Instant::now();
             let seed = settings.seed.wrapping_add(u64::from(index));
-            let (case, parent) = if index % 4 != 0 && !corpus.is_empty() {
-                let parent = &corpus[(index as usize - 1) % corpus.len()];
-                (case::mutate(&parent.case, seed)?, Some(parent.index))
-            } else {
-                (
+            let Choice {
+                action,
+                parent,
+                reason,
+                observation_blake3,
+            } = choose_parent(settings.policy, index, settings.seed, &corpus)?;
+            let (case, parent) = match parent {
+                Some(parent) => {
+                    let entry = corpus
+                        .iter()
+                        .find(|entry| entry.index == parent)
+                        .context("The chosen parent is absent from the corpus")?;
+                    (case::mutate(&entry.case, seed)?, Some(parent))
+                }
+                None => (
                     case::generate_with_profile(seed, settings.size, settings.generation),
                     None,
-                )
+                ),
             };
+            decisions.push(Decision {
+                trial: index,
+                action,
+                parent,
+                reason,
+                observation_blake3,
+            });
             let name = format!("case-{index:06}");
             let trial = out.join("trials").join(&name);
             fs::create_dir(&trial)?;
@@ -632,12 +770,19 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             }
             record.total_region_entries = coverage.count();
             record.total_semantic_targets = semantic_coverage.len();
+            record.timing.total_ns = elapsed_ns(trial_started);
             if record.retained {
                 if corpus.is_empty() {
                     report.baseline_region_entries = record.new_region_entries;
                     report.baseline_semantic_targets = record.new_semantic_targets;
                 }
-                corpus.push(CorpusCase { index, case });
+                corpus.push(CorpusCase {
+                    index,
+                    case,
+                    new_regions: record.new_region_entries,
+                    new_targets: record.new_semantic_targets,
+                    total_ns: record.timing.total_ns,
+                });
             }
             let status = if report.storage_limited {
                 "storage limit"
@@ -672,7 +817,6 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             report.covered_region_entries = coverage.count();
             report.covered_semantic_targets = semantic_coverage.len();
             report.corpus_size = corpus.len();
-            record.timing.total_ns = elapsed_ns(trial_started);
             report.timing.record(&record.timing);
             report.results.push(record);
             report.storage_usage = Some(budget.usage()?);
@@ -699,6 +843,17 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             crate::output::error_line(format_args!("{error:#}"));
         }
     }
+    lab::write_json(
+        &out.join("decisions.json"),
+        &DecisionLog {
+            schema: 1,
+            policy: settings.policy,
+            feature_version: "guided-parent-v1",
+            policy_blake3,
+            decisions,
+        },
+    )?;
+    report.decisions = Some(out.join("decisions.json"));
     report.complete =
         report.completed_cases == report.requested_cases && report.stop_reason.is_none();
     report.passed = report.complete
@@ -738,6 +893,61 @@ fn first_non_pass(outcomes: impl IntoIterator<Item = lab::Outcome>) -> Option<&'
         .into_iter()
         .find(|outcome| *outcome != lab::Outcome::Pass)
         .map(|outcome| outcome.label())
+}
+
+#[test]
+fn the_round_robin_policy_keeps_the_previous_choice() {
+    let corpus = policy_corpus();
+    assert_eq!(
+        choose_parent(Policy::RoundRobin, 1, 1, &corpus)
+            .expect("The policy chooses a parent")
+            .parent,
+        Some(10)
+    );
+    assert_eq!(
+        choose_parent(Policy::RoundRobin, 2, 1, &corpus)
+            .expect("The policy chooses a parent")
+            .parent,
+        Some(20)
+    );
+}
+
+#[test]
+fn the_novelty_policy_chooses_the_higher_score() {
+    let corpus = policy_corpus();
+    let choice = choose_parent(Policy::NoveltyPerCost, 1, 1, &corpus)
+        .expect("The policy chooses a parent");
+    assert_eq!(choice.parent, Some(20));
+}
+
+#[test]
+fn exploration_trials_choose_a_fresh_case() {
+    let corpus = policy_corpus();
+    let choice = choose_parent(Policy::NoveltyPerCost, 4, 1, &corpus)
+        .expect("The policy chooses a fresh case");
+    assert_eq!(choice.action, "fresh");
+    assert_eq!(choice.parent, None);
+}
+
+#[cfg(test)]
+fn policy_corpus() -> Vec<CorpusCase> {
+    let source = case::generate(1, 8);
+    vec![
+        CorpusCase {
+            index: 10,
+            case: source.clone(),
+            new_regions: 1,
+            new_targets: 0,
+            total_ns: 1_000_000,
+        },
+        CorpusCase {
+            index: 20,
+            case: source,
+            new_regions: 3,
+            new_targets: 0,
+            total_ns: 1_000_000,
+        },
+    ]
 }
 
 #[test]
@@ -797,6 +1007,7 @@ mod tests {
                 },
                 semantic_budget: 0,
                 retention: Retention::Semantic,
+                policy: Policy::RoundRobin,
             },
         );
         assert!(result.is_err());
@@ -837,6 +1048,7 @@ mod tests {
                         },
                         semantic_budget,
                         retention,
+                        policy: Policy::RoundRobin,
                     },
                 )
                 .unwrap(),

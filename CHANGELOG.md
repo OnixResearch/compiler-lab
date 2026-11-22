@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a guided `--policy` choice with round-robin and novelty-per-cost modes.
+- Retain the eligible set, action, parent, reason, and observation digest per trial.
 - Record phase timing, queue high-water, search counts, and a continuation decision.
 - Add the process-net profile with capacity deadlock and net replay.
 - Check swapped, dropped, duplicated, off-by-one, premature, and spurious controls.

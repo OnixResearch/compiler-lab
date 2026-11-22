@@ -12,6 +12,7 @@ Run commands from the repository root after the [development build](getting-star
 - [Prepare coverage tools](#prepare-coverage-tools)
 - [Export a fixed campaign](#export-a-fixed-campaign)
 - [Run a guided campaign](#run-a-guided-campaign)
+- [Select corpus parents](#select-corpus-parents)
 - [Interpret live feedback](#interpret-live-feedback)
 - [Reuse instrumented builds](#reuse-instrumented-builds)
 - [Read campaign costs](#read-campaign-costs)
@@ -97,6 +98,7 @@ It does not accept arbitrary Rust or CLIF source.
 | Artifact | Purpose |
 | --- | --- |
 | `guided.json` | Schema 6 trial records, parentage, gains, acceptance results, costs, and storage state. |
+| `decisions.json` | Eligible parent sets, chosen actions, reasons, and policy and observation digests. |
 | `corpus/` | Successful replay bundles that meet the selected retention criterion. |
 | `trials/` | Temporary trial work. A completed campaign leaves those trials in `corpus/` or `failures/` |
 | `failures/` | Failed cases and supported automatic reductions under `reduced/` |
@@ -111,6 +113,20 @@ Successful trials discard temporary feedback after useful replay bundles remain 
 Supported failures trigger automatic [reduction](workflows.md#reduce-a-failed-case).
 The campaign still returns failure after a successful reduction.
 See [storage controls](workflows.md#control-run-storage) before large campaigns.
+
+## Select corpus parents
+
+The guided campaign accepts `--policy round-robin` or `--policy novelty-per-cost`.
+The default keeps the round-robin parent order.
+The novelty policy scores each retained parent by new compiler-region or semantic entries per second.
+Every fourth trial still generates a fresh case.
+The campaign writes `decisions.json` with the eligible set, action, parent, reason, and observation digest.
+
+The policy cannot change budgets, seeds, retention, or failure predicates.
+It cannot choose a parent outside the current corpus.
+An empty corpus or an exploration trial chooses a fresh case.
+The novelty policy is a deterministic fixture, not a trained model.
+A held-out evaluation remains separate work.
 
 ## Interpret live feedback
 
