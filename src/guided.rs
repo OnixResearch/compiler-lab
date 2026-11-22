@@ -58,9 +58,12 @@ pub enum Policy {
     RoundRobin,
     /// Choose the retained parent with the highest novelty per second.
     NoveltyPerCost,
+    /// Choose the retained parent with a fixed linear novelty and cost score.
+    FrozenLinear,
 }
 
-const FEATURE_VERSION: &str = "guided-parent-v2";
+const FEATURE_VERSION: &str = "guided-parent-v3";
+const FROZEN_WEIGHTS: [f64; 3] = [0.7, 0.3, 0.0001];
 
 #[derive(Serialize)]
 pub struct Settings {
@@ -335,9 +338,21 @@ fn policy_blake3(policy: Policy) -> Result<String> {
     Ok(blake3::hash(&serde_json::to_vec(&serde_json::json!({
         "policy": policy,
         "feature_version": FEATURE_VERSION,
+        "parameters": policy_parameters(policy),
     }))?)
     .to_hex()
     .to_string())
+}
+
+fn policy_parameters(policy: Policy) -> serde_json::Value {
+    match policy {
+        Policy::FrozenLinear => serde_json::json!({
+            "novelty": FROZEN_WEIGHTS[0],
+            "target": FROZEN_WEIGHTS[1],
+            "cost_ms": FROZEN_WEIGHTS[2],
+        }),
+        _ => serde_json::Value::Null,
+    }
 }
 
 fn choose_parent(policy: Policy, trial: u32, seed: u64, corpus: &[CorpusCase]) -> Result<Choice> {
@@ -360,11 +375,11 @@ fn choose_parent(policy: Policy, trial: u32, seed: u64, corpus: &[CorpusCase]) -
     }
     let parent = match policy {
         Policy::RoundRobin => corpus[(trial.saturating_sub(1) as usize) % corpus.len()].index,
-        Policy::NoveltyPerCost => corpus
+        Policy::NoveltyPerCost | Policy::FrozenLinear => corpus
             .iter()
             .max_by(|left, right| {
-                score(left)
-                    .total_cmp(&score(right))
+                score(policy, left)
+                    .total_cmp(&score(policy, right))
                     .then(right.index.cmp(&left.index))
             })
             .map(|parent| parent.index)
@@ -422,10 +437,21 @@ fn replay_decision(
     })
 }
 
-fn score(parent: &CorpusCase) -> f64 {
+fn score(policy: Policy, parent: &CorpusCase) -> f64 {
     let novelty = (parent.new_regions + parent.new_targets) as f64;
-    let seconds = (parent.total_ns.max(1) as f64) / 1_000_000_000.0;
-    novelty / seconds
+    match policy {
+        Policy::RoundRobin => 0.0,
+        Policy::NoveltyPerCost => {
+            let seconds = (parent.total_ns.max(1) as f64) / 1_000_000_000.0;
+            novelty / seconds
+        }
+        Policy::FrozenLinear => {
+            let cost_ms = (parent.total_ns as f64) / 1_000_000.0;
+            FROZEN_WEIGHTS[0] * parent.new_regions as f64
+                + FROZEN_WEIGHTS[1] * parent.new_targets as f64
+                - FROZEN_WEIGHTS[2] * cost_ms
+        }
+    }
 }
 
 fn copy_bundle(source: &Path, destination: &Path) -> Result<()> {
@@ -1007,6 +1033,44 @@ fn exploration_trials_choose_a_fresh_case() {
         .expect("The policy chooses a fresh case");
     assert_eq!(choice.action, "fresh");
     assert_eq!(choice.parent, None);
+}
+
+#[test]
+fn the_frozen_scorer_uses_its_declared_weights() {
+    let corpus = frozen_policy_corpus();
+    assert_eq!(
+        choose_parent(Policy::FrozenLinear, 1, 1, &corpus)
+            .expect("The frozen scorer chooses a parent")
+            .parent,
+        Some(20)
+    );
+    assert_eq!(
+        choose_parent(Policy::NoveltyPerCost, 1, 1, &corpus)
+            .expect("The novelty scorer chooses a parent")
+            .parent,
+        Some(10)
+    );
+}
+
+#[cfg(test)]
+fn frozen_policy_corpus() -> Vec<CorpusCase> {
+    let source = case::generate(1, 8);
+    vec![
+        CorpusCase {
+            index: 10,
+            case: source.clone(),
+            new_regions: 1,
+            new_targets: 0,
+            total_ns: 1_000_000,
+        },
+        CorpusCase {
+            index: 20,
+            case: source,
+            new_regions: 2,
+            new_targets: 0,
+            total_ns: 1_000_000_000,
+        },
+    ]
 }
 
 #[test]

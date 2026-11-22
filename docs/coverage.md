@@ -116,9 +116,10 @@ See [storage controls](workflows.md#control-run-storage) before large campaigns.
 
 ## Select corpus parents
 
-The guided campaign accepts `--policy round-robin` or `--policy novelty-per-cost`.
+The guided campaign accepts `--policy round-robin`, `--policy novelty-per-cost`, or `--policy frozen-linear`.
 The default keeps the round-robin parent order.
 The novelty policy scores each retained parent by new compiler-region or semantic entries per second.
+The frozen-linear policy uses fixed novelty, target, and cost weights.
 Every fourth trial still generates a fresh case.
 The campaign writes `decisions.json` with the eligible set, action, parent, reason, and observation digest.
 
@@ -126,6 +127,7 @@ The policy cannot change budgets, seeds, retention, or failure predicates.
 It cannot choose a parent outside the current corpus.
 An empty corpus or an exploration trial chooses a fresh case.
 The novelty policy is a deterministic fixture, not a trained model.
+The policy digest binds the frozen weights.
 A held-out evaluation remains separate work.
 
 `--replay-decisions <path>` reruns the campaign from a retained `decisions.json`.
@@ -133,7 +135,7 @@ The replay uses the recorded policy and actions.
 It checks each action against the stable eligible set and observation digest.
 A missing trial, changed action, stale parent, or changed corpus stops the replay.
 The observation hash uses novelty features, not run timing.
-The feature version is `guided-parent-v2`.
+The feature version is `guided-parent-v3`.
 
 ## Interpret live feedback
 
