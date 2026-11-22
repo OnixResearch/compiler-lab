@@ -2682,6 +2682,11 @@ The state count stays 635, and the control still fails.
 Lasso's soundness, completeness, and TLC comparison remain the authors' claims.
 This lane does not measure them.
 
+The setup command checks each expected pass and control violation.
+An unexpected exit code, a missing verdict, or a changed trusted-goal count fails the command.
+A native panic after a verdict also fails the command, and the evidence stays in place.
+The issue 276 evidence records the concurrent panic as the only gate failure.
+
 The proof commands run in `RepairAcceptanceProof.lean`.
 `#check_invariants` proves the five safety clauses inductive under the safe
 acceptance configuration, with 55 SMT goals trusted.

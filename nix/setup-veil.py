@@ -45,6 +45,19 @@ CHECKS = [
 ]
 MODELS = ROOT / "validation/veil"
 TRUSTED_GOALS = re.compile(r"Trusting SMT solver for (\d+) goals")
+EXPECTED = {
+    "RepairAcceptance": "pass",
+    "RepairAcceptanceUnsafe": "violation",
+    "RepairAcceptanceUnsafeCount": "pass",
+    "RepairAcceptanceProof": "proof",
+    "CacheDecisionRun": "pass",
+    "CacheDecisionStale": "violation",
+    "CacheDecisionStaleCount": "pass",
+    "ConcurrentBuildCacheRun": "pass",
+    "ConcurrentBuildCacheUnsealed": "violation",
+    "ConcurrentBuildCacheUnsealedCount": "pass",
+}
+EXPECTED_SMT_GOALS = 55
 
 
 class Stop(RuntimeError):
@@ -247,6 +260,7 @@ def check(tree, lake, env, name, evidence):
         "stdout": output,
         "temporal_check": "#temporal_check" in text,
         "panic_after_verdict": panic_after_verdict(output),
+        "violated": "Violation:" in output,
         "trusted_smt_goals": int(trusted.group(1)) if trusted else None,
         "source": str(source),
         "source_sha256": sha256(source),
@@ -261,6 +275,42 @@ def dependency_revisions(packages):
         package = packages[name]
         revisions[name] = {"url": dependency_url(package), "revision": package.get("rev")}
     return revisions
+
+
+def check_failures(reports):
+    """Return every result that differs from the pinned lane expectation."""
+    failures = []
+    for name, expectation in EXPECTED.items():
+        report = reports[name]
+        if report["panic_after_verdict"]:
+            failures.append(f"{name}: a native panic followed the verdict")
+            continue
+        if expectation == "pass":
+            if report["exit_code"] != 0:
+                failures.append(
+                    f"{name}: expected a pass, observed exit {report['exit_code']}"
+                )
+            elif (
+                "No violation" not in report["stdout"]
+                and "No liveness violation" not in report["stdout"]
+            ):
+                failures.append(f"{name}: expected a no-violation verdict")
+        elif expectation == "violation":
+            if report["exit_code"] == 0:
+                failures.append(f"{name}: expected a violation, observed exit 0")
+            elif not report["violated"]:
+                failures.append(f"{name}: expected a violation verdict")
+        elif expectation == "proof":
+            if report["exit_code"] != 0:
+                failures.append(
+                    f"{name}: expected a proof pass, observed exit {report['exit_code']}"
+                )
+            if report["trusted_smt_goals"] != EXPECTED_SMT_GOALS:
+                failures.append(
+                    f"{name}: expected {EXPECTED_SMT_GOALS} trusted SMT goals, "
+                    f"observed {report['trusted_smt_goals']}"
+                )
+    return failures
 
 
 def main():
@@ -301,8 +351,10 @@ def main():
         "dependencies": dependency_revisions(packages),
         "checks": {},
     }
+    reports = {}
     for name in CHECKS:
         report = check(tree, lake, env, name, evidence)
+        reports[name] = report
         identity["checks"][name] = {
             "exit_code": report["exit_code"],
             "elapsed_ms": report["elapsed_ms"],
@@ -310,10 +362,16 @@ def main():
             "peak_rss_kib": report["peak_rss_kib"],
             "temporal_check": report["temporal_check"],
             "panic_after_verdict": report["panic_after_verdict"],
+            "violated": report["violated"],
             "trusted_smt_goals": report["trusted_smt_goals"],
             "source_sha256": report["source_sha256"],
         }
     (evidence / "identity.json").write_text(json.dumps(identity, indent=2) + "\n")
+    failures = check_failures(reports)
+    gate = {"passed": not failures, "failures": failures}
+    (evidence / "gate.json").write_text(json.dumps(gate, indent=2) + "\n")
+    if failures:
+        raise Stop("The default-off Veil gate failed:\n" + "\n".join(failures))
     print(json.dumps(identity["checks"], indent=1))
 
 
