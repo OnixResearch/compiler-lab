@@ -43,6 +43,7 @@
 - Record the Physlib and CSLib Lean builds as unsupported for lack of their pinned toolchains.
 - Record the ternary LLM FPGA write-up as an unavailable artifact gate.
 - Record the tool-gated issues in the unavailable-target table.
+- Log Project Skymetal and the pending rules_rs arm.
 - Add a Miri seed option to the memory detector.
 - Record one memory detector cell per Miri seed, and use seed 0 for native comparison.
 - Fail the default-off Veil lane when a verdict, control, or panic differs from its expectation.

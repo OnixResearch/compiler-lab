@@ -89,6 +89,15 @@ Bazel uses declared Bash and utility runtimes for actions and tests.
 Neither adapter falls back to the host PATH.
 Buck2, Bazel, and Mantle workspace test runtimes include pinned Nixpkgs Git.
 
+Project Skymetal ports Bazel to Rust in-tree.
+The Java Bazel 9.3.1 binary stays the Bazel under test.
+The in-tree `src/rust` bootstrap is a utility crate, not a second executable.
+
+The proposed `rules_rs` 0.2.4 pin is commit `31551f214972aee5a0dc88a9dc129e6146235618` and release archive SHA-256 `01a2382f84742b7dbdcc4ca12750b073cd1e568e6e896b361f81bda33ac492df`.
+The default-off `bazel-rules-rs` arm is not added.
+The existing `bazel`/`rules_rust` arm stays unchanged.
+No Skymetal or `bazel-rs` executable pin is added.
+
 Prepare native tools, then prefetch and validate with distinct outputs:
 
 ```sh
