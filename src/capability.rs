@@ -1414,6 +1414,60 @@ const PROFILES: &[ProfileFact] = &[
         ],
     },
     ProfileFact {
+        id: "json-schema",
+        purpose: "Compare generated Rust deserialization with an independent JSON Schema validator.",
+        tools: &[],
+        prerequisites: &[
+            "The typify and jsonschema crates pinned in Cargo.lock.",
+            "A Rust toolchain and a temporary Cargo project.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &["Full JSON Schema compliance"],
+        restrictions: &[
+            "The corpus is finite and recorded.",
+            "A known typify limit stays recorded as a mismatch.",
+        ],
+    },
+    ProfileFact {
+        id: "sql-rust",
+        purpose: "Compare generated query Rust rows with SQLite.",
+        tools: &[],
+        prerequisites: &["A SQLite command and a Rust toolchain.", "One fixed table and query."],
+        host_constraints: &[],
+        unsupported_case_features: &["Arbitrary SQL"],
+        restrictions: &["Injected SQL starts a new comparison."],
+    },
+    ProfileFact {
+        id: "hermetic-llvm",
+        purpose: "Compare host and pinned clang IR, objects, links, and output on three C cases.",
+        tools: &["clang"],
+        prerequisites: &[
+            "A pinned LLVM root with opt, llc, and llvm-link.",
+            "A raw clang driver for the pinned toolchain.",
+        ],
+        host_constraints: &[],
+        unsupported_case_features: &["Bazel hermetic builds"],
+        restrictions: &[
+            "The lane checks build reproducibility, not compiler correctness.",
+            "Executable bytes stay recorded without an equality claim.",
+        ],
+    },
+    ProfileFact {
+        id: "jvm",
+        purpose: "Compare the native Rust reference with the pinned JVM codegen backend.",
+        tools: &["java", "cargo"],
+        prerequisites: &[
+            "A built rustc_codegen_jvm checkout and cargo-jvm.",
+            "The backend nightly with rustc-dev.",
+        ],
+        host_constraints: &["A completed cargo jvm setup."],
+        unsupported_case_features: &["Unsupported backend features"],
+        restrictions: &[
+            "The lane stays default-off.",
+            "A mismatch marks the case unverified.",
+        ],
+    },
+    ProfileFact {
         id: "target",
         purpose: "Compile and execute an explicit target through a named runner.",
         tools: &["cc", "ssh", "scp"],
