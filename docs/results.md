@@ -651,6 +651,11 @@ The valid instance round-tripped through the generated Rust.
 The below-minimum instance was rejected by the oracle and accepted by the generated type, the expected typify numeric-bound limit.
 The additional, type, and required instances were rejected by both.
 The lane uses one draft-07 schema and five instances.
+A later extension adds a second schema and four instances.
+The status schema covers an enum, a const, and a nullable property.
+The enum and nullable instances are rejected by both.
+The const instance is the second expected typify limit.
+The extended lane uses two schemas and nine instances.
 
 The generator and oracle stay separate.
 The default lanes stay unchanged.
