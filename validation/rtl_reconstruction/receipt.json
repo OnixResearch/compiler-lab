@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "issue": 247,
+  "checks": {
+    "netlist": false,
+    "bitstream": false,
+    "model": false,
+    "reference_rtl": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No FPGA netlist or bitstream is available.",
+    "No admitted model or harness is available.",
+    "No reconstruction ran.",
+    "The default lanes stay unchanged."
+  ]
+}
