@@ -2405,13 +2405,18 @@ It is a second checker built on separate foundations, not a replacement.
 The lane is opt-in, and the report keeps Stateright as the trusted checker.
 
 ```sh
-python3 nix/setup-veil.py --evidence runs/veil-protocol-cross-check
+python3 nix/setup-veil.py --evidence runs/veil-repin-issue276
 ```
 
 The setup command pins `verse-lab/veil` at
-`57447722e7f25f06c75cff8735d10d41697afc14`, and it pins Lean 4.35.0.
-It fails closed when the checkout revision, `lean-toolchain`, or Lake manifest
-drift from the pins.
+`578ec0b77a0936cb502e15bdb468047211abd6b9`, and it pins Lean 4.35.0.
+It reads `lake-manifest.json` and fails closed when the checkout revision,
+`lean-toolchain`, Lasso URL, or Lasso revision drifts.
+The same manifest pins Lasso at
+`74515461312c16e466a0fbd1f0debc1acae564ad` (Apache-2.0).
+Veil consumes that revision in its `#temporal_check` path.
+The receipt records every dependency revision.
+The issue 52 evidence keeps its old pin and its separate output directory.
 The models live in [`validation/veil`](../validation/veil).
 Each Veil action is named after one Stateright `Action` variant, and the
 guards, the ranks, and the bounds follow the Stateright model.
@@ -2468,7 +2473,7 @@ reports all five clauses after the same `init`, `accept` steps.
 The other controls change one configuration value each, and both checkers
 reject the result.
 
-Wall time and peak memory on this host:
+Wall time and peak memory at the issue 52 pin:
 
 | Checker | Work | Wall time | Peak memory |
 | --- | --- | ---: | ---: |
@@ -2483,6 +2488,53 @@ numbers do not include a Rust build.
 The 2 to 20 times speed claim in the Veil 2.0 announcement is about Veil
 against TLC, and this lane does not check it.
 
+#### Issue 276 re-pin measurement
+
+The issue 52 lane used Veil `57447722e7f25f06c75cff8735d10d41697afc14`.
+Issue 276 reruns the same models at Veil
+`578ec0b77a0936cb502e15bdb468047211abd6b9` and Lasso
+`74515461312c16e466a0fbd1f0debc1acae564ad`.
+The models, bounds, and trust settings do not change.
+
+| Check | Verdict | Exit | Wall time | Peak memory |
+| --- | --- | ---: | ---: | ---: |
+| `RepairAcceptance` | no liveness violation, 1 property, 1280 product states | 0 | 18.7 s | 1314 MiB |
+| `CacheDecisionRun` | no liveness violation, 1 property, 583 product states | 0 | 15.6 s | 1368 MiB |
+| `ConcurrentBuildCacheRun` | no liveness violation, 1 property, 7628 product states | 1 | 31.4 s | 1527 MiB |
+| `RepairAcceptanceProof` | five safety clauses pass | 0 | 10.3 s | 1443 MiB |
+
+The three concurrent safety checks explored 7628, 35549, and 270354 states.
+The cache safety checks explored 583 and 548 states.
+The repair safety check explored 1280 states.
+Every count matches the issue 52 table.
+The control runs keep their expected refusals and counts: 1675, 635, and 10296.
+
+| Measurement | Issue 52 pin | Issue 276 pin |
+| --- | --- | --- |
+| Repair temporal check | verdict retained with a nonzero exit after a panic | pass, exit 0, no panic |
+| Cache temporal check | verdict retained with a nonzero exit after a panic | pass, exit 0, no panic |
+| Concurrent temporal check | not recorded separately | verdict retained, panic and compile error, exit 1 |
+| Repair trusted SMT goals | 55 | 55 |
+| Distinct-state counts | table above | same counts |
+
+The concurrent temporal check prints its liveness verdict.
+Its background native compile then panics.
+The compiler also reports that `main` may not access
+`instToJsonUnit_proofWidgets`, which ProofWidgets marks as `meta`.
+The receipt keeps the verdict, the panic marker, and exit code 1.
+This result is a native-compile residual, not a counterexample.
+
+The repair and cache temporal checks do not panic at this pin.
+The issue 52 panic after the verdict does not recur for those two checks.
+
+The stale cache control names two clauses at this pin:
+`SuccessfulResultMatchesInputs` and `SuccessRequiresBuildOrValidReuse`.
+The issue 52 note named the first clause.
+The state count stays 635, and the control still fails.
+
+Lasso's soundness, completeness, and TLC comparison remain the authors' claims.
+This lane does not measure them.
+
 The proof commands run in `RepairAcceptanceProof.lean`.
 `#check_invariants` proves the five safety clauses inductive under the safe
 acceptance configuration, with 55 SMT goals trusted.
@@ -2491,9 +2543,12 @@ That result is unsupported, not a counterexample.
 
 Limitations:
 
-- Veil's background native compile of a temporal check panics after it prints
-  the verdict, so the lane records a nonzero exit code for that check.
+- At the issue 276 pin, the concurrent temporal check exits 1 after its verdict.
+  Its background native compile panics, and the generated `main` reaches a
+  `meta` declaration from ProofWidgets.
   The verdict line stays in the report.
+- The issue 52 pin recorded a panic after the temporal verdict.
+  That panic does not occur for the repair and cache checks at the issue 276 pin.
 - The models are hand translations. Agreement is evidence for the selected
   bounds, not a proof about Veil or Stateright.
 - The lane does not replace Stateright and does not change any trust,

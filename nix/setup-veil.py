@@ -4,7 +4,11 @@
 Run: python3 nix/setup-veil.py
 The command uses local execution and public downloads only.
 The command keeps every toolchain inside the output directory.
-The command fails closed when the pinned revision or the Lean toolchain drifts.
+The command fails closed when the pinned revision, the Lean toolchain, or the
+pinned Lasso dependency drifts.
+
+This is the issue 276 re-pin of the issue 52 lane. The two lanes use separate
+output directories, so the issue 52 evidence stays unchanged.
 """
 
 import argparse
@@ -12,6 +16,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import resource
 import shutil
 import subprocess
@@ -19,10 +24,13 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parent.parent
-VEIL = "57447722e7f25f06c75cff8735d10d41697afc14"
+VEIL = "578ec0b77a0936cb502e15bdb468047211abd6b9"
 VEIL_URL = "https://github.com/verse-lab/veil"
+LASSO = "74515461312c16e466a0fbd1f0debc1acae564ad"
+LASSO_URL = "https://github.com/verse-lab/Lasso"
 LEAN = "leanprover/lean4:v4.35.0"
 TOOLCHAIN = "lean-toolchain"
+MANIFEST = "lake-manifest.json"
 CHECKS = [
     "RepairAcceptance",
     "RepairAcceptanceUnsafe",
@@ -36,10 +44,29 @@ CHECKS = [
     "ConcurrentBuildCacheUnsealedCount",
 ]
 MODELS = ROOT / "validation/veil"
+TRUSTED_GOALS = re.compile(r"Trusting SMT solver for (\d+) goals")
 
 
 class Stop(RuntimeError):
     pass
+
+
+def rss_kib(value):
+    """RUSAGE_CHILDREN reports bytes on Darwin and KiB elsewhere."""
+    return value // 1024 if sys.platform == "darwin" else value
+
+
+def panic_after_verdict(output):
+    """A native-compile panic matters only after the checker prints a verdict."""
+    verdict = max(
+        output.rfind("No violation"),
+        output.rfind("No liveness violation"),
+        output.rfind("Violation:"),
+    )
+    if verdict < 0:
+        return False
+    tail = output[verdict:]
+    return "PANIC at" in tail or "panicked at" in tail
 
 
 def run(args, cwd, env, capture=True):
@@ -83,6 +110,24 @@ def source_tree(state):
     return tree
 
 
+def manifest_packages(tree):
+    manifest = tree / MANIFEST
+    if not manifest.is_file():
+        raise Stop(f"The pinned Veil source has no {MANIFEST} file")
+    try:
+        data = json.loads(manifest.read_text())
+    except json.JSONDecodeError as error:
+        raise Stop(f"The pinned Veil {MANIFEST} does not decode: {error}") from error
+    packages = data.get("packages")
+    if not isinstance(packages, list):
+        raise Stop(f"The pinned Veil {MANIFEST} has no package list")
+    return {package.get("name"): package for package in packages}
+
+
+def dependency_url(package):
+    return str(package.get("url", "")).removesuffix(".git")
+
+
 def verify_pins(tree, env):
     head, _, _ = checked(["git", "rev-parse", "HEAD"], tree, env)
     head = head.strip()
@@ -94,7 +139,17 @@ def verify_pins(tree, env):
     pinned = toolchain.read_text().strip()
     if pinned != LEAN:
         raise Stop(f"Lean toolchain drift: expected {LEAN}, found {pinned}")
-    return head, pinned
+    packages = manifest_packages(tree)
+    lasso = packages.get("Lasso")
+    if lasso is None:
+        raise Stop("The pinned Veil source does not consume Lasso")
+    url = dependency_url(lasso)
+    if url != LASSO_URL:
+        raise Stop(f"Lasso URL drift: expected {LASSO_URL}, found {url}")
+    revision = lasso.get("rev")
+    if revision != LASSO:
+        raise Stop(f"Lasso revision drift: expected {LASSO}, found {revision}")
+    return head, pinned, packages
 
 
 def setup_lean(state, env):
@@ -174,19 +229,25 @@ def peak_memory(command, cwd, env):
 
 def check(tree, lake, env, name, evidence):
     source = tree / "Check" / f"{name}.lean"
+    text = source.read_text()
     lib = cvc5_dynlib(tree)
     command = [lake, "env", "lean", f"--load-dynlib={lib}", f"Check/{name}.lean"]
     peak = peak_memory(command, tree, env)
     result, elapsed, maxrss = run(command, tree, env)
+    output = result.stdout or ""
+    trusted = TRUSTED_GOALS.search(output)
     report = {
-        "schema": 1,
+        "schema": 3,
         "check": name,
         "command": [str(arg) for arg in command],
         "exit_code": result.returncode,
         "elapsed_ms": elapsed,
-        "max_rss_kib": maxrss,
+        "max_rss_kib": rss_kib(maxrss),
         "peak_rss_kib": peak,
-        "stdout": result.stdout,
+        "stdout": output,
+        "temporal_check": "#temporal_check" in text,
+        "panic_after_verdict": panic_after_verdict(output),
+        "trusted_smt_goals": int(trusted.group(1)) if trusted else None,
         "source": str(source),
         "source_sha256": sha256(source),
     }
@@ -194,10 +255,18 @@ def check(tree, lake, env, name, evidence):
     return report
 
 
+def dependency_revisions(packages):
+    revisions = {}
+    for name in sorted(packages):
+        package = packages[name]
+        revisions[name] = {"url": dependency_url(package), "revision": package.get("rev")}
+    return revisions
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, default=ROOT / ".tools/veil-issue52")
-    parser.add_argument("--evidence", type=Path, default=ROOT / "runs/veil-repair-acceptance")
+    parser.add_argument("--out", type=Path, default=ROOT / ".tools/veil-issue276")
+    parser.add_argument("--evidence", type=Path, default=ROOT / "runs/veil-repin-issue276")
     args = parser.parse_args()
     state = args.out.resolve()
     state.mkdir(parents=True, exist_ok=True)
@@ -207,7 +276,7 @@ def main():
     env["MATHLIB_NO_CACHE_ON_UPDATE"] = "1"
     tree = source_tree(state)
     try:
-        head, toolchain = verify_pins(tree, env)
+        head, toolchain, packages = verify_pins(tree, env)
     except Stop as error:
         (evidence / "failure.json").write_text(json.dumps({"error": str(error)}, indent=2) + "\n")
         raise
@@ -219,14 +288,17 @@ def main():
         raise
     copy_checks(tree)
     identity = {
-        "schema": 1,
+        "schema": 3,
         "veil_revision": head,
         "veil_url": VEIL_URL,
+        "lasso_revision": LASSO,
+        "lasso_url": LASSO_URL,
         "lean_toolchain": toolchain,
         "lake": str(lake),
-        "lake_manifest_sha256": sha256(tree / "lake-manifest.json"),
-        "lean_toolchain_file_sha256": sha256(tree / TOOLCHAIN),
+        "lake_manifest_sha256": sha256(tree / MANIFEST),
+        "lake_toolchain_file_sha256": sha256(tree / TOOLCHAIN),
         "cvc5_library_sha256": sha256(cvc5_dynlib(tree)),
+        "dependencies": dependency_revisions(packages),
         "checks": {},
     }
     for name in CHECKS:
@@ -236,6 +308,9 @@ def main():
             "elapsed_ms": report["elapsed_ms"],
             "max_rss_kib": report["max_rss_kib"],
             "peak_rss_kib": report["peak_rss_kib"],
+            "temporal_check": report["temporal_check"],
+            "panic_after_verdict": report["panic_after_verdict"],
+            "trusted_smt_goals": report["trusted_smt_goals"],
             "source_sha256": report["source_sha256"],
         }
     (evidence / "identity.json").write_text(json.dumps(identity, indent=2) + "\n")
