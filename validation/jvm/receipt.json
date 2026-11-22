@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "compiler_lab_revision": "9694b65492182ffcbd864128127926c4901731b7",
+  "compiler_lab_revision": "ec127c7edb9707ee618766733046a102adb18402",
   "backend": {
     "url": "https://github.com/IntegralPilot/rustc_codegen_jvm",
     "commit": "67e89c1b1e6ace5837da7d0a818ecde0c0660638",
@@ -12,30 +12,61 @@
       "llvm-tools-preview",
       "rustfmt"
     ],
-    "installed": false
+    "installed": true,
+    "dylib": "/Users/brittonr/git/compiler-lab/.tools/jvm-backend/target/release/librustc_codegen_jvm.dylib",
+    "dylib_sha256": "b39aa0e41b7c587cbf88a5c10f5d0978720415a91935638842bc650fe4558b6f"
   },
   "host": {
     "java": "21.0.11",
     "java_home": "/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11",
     "javac": "/nix/store/8031y49b5bpbi1m4jwyp3rh4ag4zbzmy-zulu-ca-jdk-21.0.11/bin/javac",
-    "rustc": "1.99.0",
+    "rustc": "1.101.0-nightly",
+    "rustc_commit": "7189d39d9ce936881b8132c6addeaf3e295cd455",
     "lab_nightly": "nightly-2026-11-14"
+  },
+  "cases": [
+    {
+      "name": "hello_world",
+      "native_stdout": "Hello, world!\n",
+      "jvm_stdout": "Hello, world!\n",
+      "match": true
+    },
+    {
+      "name": "aggregates",
+      "native_stdout": "aggregate:7:65:12:2.5\n",
+      "jvm_stdout": "aggregate:7:65:12:2.5\n",
+      "match": true
+    }
+  ],
+  "jar": {
+    "path": "/tmp/jvm-hello/target/jvm-unknown-jvm/debug/jvm-hello.jar",
+    "sha256": "27956689b156ca79b4b95fe45d57a188a791803d9c0f45e21d1b275146ccfc06",
+    "class_files": 14198
   },
   "outcomes": {
     "lane": {
-      "status": "unsupported",
-      "reason": "The backend pins nightly-2026-10-23 with rustc-dev. The host has nightly-2026-11-14. The backend build and a same-toolchain native comparison stay unrun."
+      "status": "partial",
+      "reason": "The backend builds and matches the native aggregate fixture. The full integer corpus and lab lane integration stay unrun."
     },
-    "classfile_comparison": "not-run"
+    "backend_build": "pass",
+    "classfile_comparison": {
+      "status": "partial",
+      "matched_cases": 2,
+      "reason": "Two cases match the native output. The retained jar has 14,198 class files."
+    }
   },
   "claims": [
-    "The repository compiles Rust to JVM bytecode.",
+    "The backend builds with nightly-2026-10-23 and its rustc-dev components.",
+    "The hello-world program runs on the JVM backend.",
+    "The aggregate conformance fixture prints the same output on native and JVM paths.",
     "The bookmark claims a faster-compile target.",
     "The author's speed claim is unverified and is not a lab result."
   ],
   "limitations": [
-    "The lab did not install nightly-2026-10-23 or build the backend.",
-    "The lab did not produce JVM classfiles or compare them with the native Rust reference.",
-    "The existing Java lane and default lanes stay unchanged."
+    "The lab did not run the full integer corpus through the JVM backend.",
+    "The lab did not add a default-off JVM lane to the Rust benchmark runner.",
+    "The classfile bytes were not compared with a second JVM backend or a Java reference.",
+    "The existing Java lane and default lanes stay unchanged.",
+    "The faster-compile claim stays the author's."
   ]
 }

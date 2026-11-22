@@ -499,7 +499,6 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | --- | --- | --- |
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README-only at `fbab339`; no release |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
-| [#265](https://github.com/brittonr/compiler-lab/issues/265) | `rustc_codegen_jvm` | JVM 21 present. Backend nightly lock. |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria, opam, or dune; iddqd pinned |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Go 1.26.4 and Rocq 9.1.1 present; Goose lane not added |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; no Verus or TLA+ checker |
@@ -514,7 +513,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | Clang BPF present; no bpftool, llvmbpf, ubpf, or AOT runner |
 
 These gates stay separate from the record of completed runs.
-The completed JSON Schema, SQL-to-Rust, hermetic LLVM, and Kamot checks have separate sections.
+The completed JSON Schema, SQL-to-Rust, hermetic LLVM, Kamot, and JVM backend checks have separate sections.
 A later tool install does not turn a no-run entry into a result.
 The issue text keeps the exact pins, contracts, and acceptance criteria.
 The default lanes stay unchanged.
@@ -550,10 +549,12 @@ This record tracks [#267](https://github.com/brittonr/compiler-lab/issues/267).
 
 The [receipt](../validation/jvm/receipt.json) pins `rustc_codegen_jvm` at `67e89c1` under MIT.
 The backend pins `nightly-2026-10-23` and `rustc-dev`.
-The host has Java 21.0.11 and Rust 1.99.0.
-The backend nightly is not installed; the lab nightly is `nightly-2026-11-14`.
-The lane did not build, and no classfile comparison ran.
-The receipt records the version lock as the gate.
+The host installed that nightly and built the backend.
+The hello-world program and the aggregate conformance fixture print the same output on native and JVM.
+The retained jar has 14,198 class files.
+The backend dylib has digest `b39aa0e41b7c587cbf88a5c10f5d0978720415a91935638842bc650fe4558b6f`.
+The full integer corpus and a default-off JVM lane stay unrun.
+The receipt records a partial result, not a full differential lane.
 
 The faster-compile claim stays the author's.
 This record tracks [#265](https://github.com/brittonr/compiler-lab/issues/265).
