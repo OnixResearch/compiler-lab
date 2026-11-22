@@ -5,7 +5,8 @@
     "name": "cargo-soteria",
     "version": "0.2.1",
     "source": "https://github.com/sunshowers/cargo-soteria",
-    "revision": "ccc525591ab91af9fee8728db9074903ae0a6e20"
+    "revision": "ccc525591ab91af9fee8728db9074903ae0a6e20",
+    "owner_patch": "REPO_OWNER changed from soteria-tools to N1ark"
   },
   "iddqd": {
     "source": "https://github.com/oxidecomputer/iddqd",
@@ -14,16 +15,33 @@
   },
   "setup": {
     "command": "cargo soteria setup",
-    "exit_code": 1,
-    "error": "GitHub API returned 404 Not Found for release 'nightly' on soteria-tools/soteria."
+    "exit_code": 0,
+    "note": "The bundle installed after the owner patch."
   },
-  "outcome": "blocked",
+  "outcome": "incompatible",
   "analysis_ran": false,
   "limitations": [
-    "The public cargo-soteria subcommand installs.",
-    "The prebuilt Soteria bundle release is absent.",
+    "The public nightly bundle installs.",
+    "The library ULLBC compile passed.",
+    "The iddqd test-target ULLBC compile found no Soteria entry points.",
     "No ordered-map obligation was evaluated.",
     "The iddqd pin and harness stay out of the default path.",
     "The default lanes stay unchanged."
-  ]
+  ],
+  "bundle": {
+    "repository": "https://github.com/N1ark/soteria",
+    "release": "nightly",
+    "published": "2026-10-02T08:19:09Z",
+    "asset": "soteria-rust-macos-arm64.zip",
+    "asset_sha256": "d8452b27c27ab7c2e584149b6eb7f97e94a0058745de887d1e718ffab81ce578",
+    "installed": "/Users/brittonr/.soteria/0.2.1",
+    "gmp_patch": "install_name_tool rewrote the Homebrew GMP path to the Nix GMP"
+  },
+  "run": {
+    "command": "cargo nextest run -p iddqd-soteria-runner --profile soteria --run-ignored all -E 'binary_id(iddqd-soteria-runner::runner)'",
+    "environment": "CC=/usr/bin/clang; CXX=/usr/bin/clang++; CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER=/usr/bin/clang",
+    "exit_code": 105,
+    "library_ullbc": "pass",
+    "test_target_ullbc": "fail: No entry points found"
+  }
 }
