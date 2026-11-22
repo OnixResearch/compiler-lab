@@ -64,6 +64,7 @@ struct BuildSample {
     cpu_user_ms: u64,
     cpu_sys_ms: u64,
     cpu_ratio: f64,
+    peak_group_rss_bytes: Option<u64>,
     units: Option<Vec<UnitTiming>>,
 }
 
@@ -410,6 +411,7 @@ fn sample(
         cpu_user_ms,
         cpu_sys_ms,
         cpu_ratio: cpu_ratio(cpu_user_ms, cpu_sys_ms, run.build.elapsed_ms),
+        peak_group_rss_bytes: run.build.peak_group_rss_bytes,
         units: unit_timings(target),
     })
 }

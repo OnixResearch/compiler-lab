@@ -1125,7 +1125,7 @@ mod tests {
 
     #[test]
     fn native_failures_and_timeouts_remain_distinct() {
-        let mut output = ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        let mut output = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
             crate::process::UnknownTermination::Unavailable,
         ),
         status: ProcessStatus::Failure,

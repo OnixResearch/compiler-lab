@@ -1790,7 +1790,7 @@ mod tests {
     }
 
     fn rejected(stderr: &str, exit_code: Option<i32>) -> ProcessOutput {
-        ProcessOutput{status: ProcessStatus::Failure,
+        ProcessOutput{peak_group_rss_bytes: None, status: ProcessStatus::Failure,
         exit_code,
         termination: exit_code.map_or_else(
             || {

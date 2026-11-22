@@ -236,7 +236,7 @@ pub(crate) fn passing_checks() -> Vec<PanicCheck> {
         .into_iter()
         .map(|scenario| {
             let expected = scenario.expected();
-            let execution = ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
+            let execution = ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
                 compiler_lab::process::UnknownTermination::Unavailable,
             ),
             status: if expected.exit_code == 0 {

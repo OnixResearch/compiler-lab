@@ -1714,7 +1714,7 @@ mod admission_tests {
 
     #[test]
     fn truncated_process_evidence_cannot_authorize_admission() {
-        let mut process = crate::process::ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        let mut process = crate::process::ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
             crate::process::UnknownTermination::Unavailable,
         ),
         status: crate::process::ProcessStatus::Success,

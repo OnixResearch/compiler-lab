@@ -1188,7 +1188,7 @@ fn a_compiletest_report_names_its_worst_outcome() {
 /// A dirty checkout names its first porcelain line.
 #[test]
 fn a_dirty_checkout_names_its_first_change() {
-    let dirty = ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+    let dirty = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
         crate::process::UnknownTermination::Unavailable,
     ),
     status: super::ProcessStatus::Success,
@@ -1198,7 +1198,7 @@ fn a_dirty_checkout_names_its_first_change() {
         dirty_checkout_detail(&dirty),
         "The pinned Rust checkout must be clean: ?? untracked.txt"
     );
-    let quiet = ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+    let quiet = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
         crate::process::UnknownTermination::Unavailable,
     ),
     status: super::ProcessStatus::Success,
@@ -1222,7 +1222,7 @@ fn a_mismatch_names_both_revisions() {
 /// A failed identity command names its own error line.
 #[test]
 fn a_failed_identity_command_names_its_error_line() {
-    let failed = ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+    let failed = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
         crate::process::UnknownTermination::Unavailable,
     ),
     status: super::ProcessStatus::Failure,
@@ -1232,7 +1232,7 @@ fn a_failed_identity_command_names_its_error_line() {
         identity_error(&failed),
         "The checkout identity command failed: fatal: not a git repository (or any of the parent directories): .git"
     );
-    let quiet = ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+    let quiet = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
         crate::process::UnknownTermination::Unavailable,
     ),
     status: super::ProcessStatus::Failure,
@@ -1899,7 +1899,7 @@ mod tests {
     }
 
     fn process(stdout: &str) -> ProcessOutput {
-        ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
             crate::process::UnknownTermination::Unavailable,
         ),
         status: ProcessStatus::Success,

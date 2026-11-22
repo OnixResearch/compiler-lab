@@ -357,10 +357,26 @@ Cargo writes the data through `--timings` and `-Z mem-stats`.
 The cold prepared build lists the helper and case units.
 The edit builds list the case unit.
 The per-unit peak memory is rustc's reported peak for that unit.
-It is not a process-tree RSS measurement.
+It is not a process-tree measurement.
+The process runner samples the process group every 10 ms.
+It records the group peak RSS in the process output.
+The sampler adds `ps` child CPU time to the accounting.
 Each sample also records child user and system CPU milliseconds.
 The report records their ratio to the build wall time.
 The ratio is a coarse process-tree estimate, not a core-level measure.
+
+The edit group peaks below come from a separate sampled run:
+
+| Frontend jobs | Edit group peak MiB |
+| ---: | ---: |
+| 1 | 168.0 |
+| 2 | 173.7 |
+| 4 | 179.2 |
+| 8 | 176.9 |
+
+The clean timing table and the sampled group table come from separate runs.
+The sampler's `ps` processes inflate child CPU accounting.
+Use the clean timing table for timing.
 
 ## CI and measurement limits
 

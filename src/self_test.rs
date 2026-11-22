@@ -832,13 +832,13 @@ mod tests {
             1,
             PathBuf::new(),
             RustRun {
-                build: ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
+                build: ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
                     compiler_lab::process::UnknownTermination::Unavailable,
                 ),
                 status: ProcessStatus::Success,
                 exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
                 elapsed_ms: 0,},
-                execution: Some(ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
+                execution: Some(ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
                     compiler_lab::process::UnknownTermination::Unavailable,
                 ),
                 exit_code: Some(if status == ProcessStatus::Success {
@@ -1137,13 +1137,13 @@ mod tests {
                 .stdout
                 .replace("drop:middle\n", "");
             for status in [ProcessStatus::Success, ProcessStatus::Failure] {
-                let build = ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
+                let build = ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
                     compiler_lab::process::UnknownTermination::Unavailable,
                 ),
                 status: ProcessStatus::Success,
                 exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
                 elapsed_ms: 0,};
-                let execution = ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
+                let execution = ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
                     compiler_lab::process::UnknownTermination::Unavailable,
                 ),
                 exit_code: Some(if status == ProcessStatus::Success {
@@ -1192,7 +1192,7 @@ mod tests {
             backend: RustBackend::Rustc,
             opt_level: 0,
         };
-        let output = ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
+        let output = ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
             compiler_lab::process::UnknownTermination::Unavailable,
         ),
         status: ProcessStatus::Success,

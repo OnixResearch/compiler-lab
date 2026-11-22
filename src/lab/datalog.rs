@@ -180,7 +180,7 @@ pub(super) fn run(
         Probe::Failed(text) => Some((
             Outcome::Unavailable,
             "The Souffle engine did not start.",
-            Some(ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
+            Some(ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
                 compiler_lab::process::UnknownTermination::NotStarted,
             ),
             status: ProcessStatus::Failure,

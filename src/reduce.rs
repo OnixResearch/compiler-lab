@@ -1497,6 +1497,7 @@ mod tests {
                 stderr_raw: None,
                 stdout: serde_json::to_string(&values).unwrap(),
                 stderr: String::new(),
+                peak_group_rss_bytes: None,
                 elapsed_ms: 0,
             }),
             compile_process: None,
@@ -1925,6 +1926,7 @@ mod tests {
                     stderr_raw: None,
                     stdout: String::new(),
                     stderr: String::new(),
+                    peak_group_rss_bytes: None,
                     elapsed_ms: 0,
                 },
                 execution: Some(output),
@@ -2113,6 +2115,7 @@ mod tests {
             stderr_raw: None,
             stdout: String::new(),
             stderr: String::new(),
+            peak_group_rss_bytes: None,
             elapsed_ms: 0,
         });
         observation

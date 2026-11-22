@@ -971,6 +971,7 @@ fn a_refused_tool_keeps_a_message() {
         stderr_raw: None,
         stdout: stdout.to_owned(),
         stderr: stderr.to_owned(),
+        peak_group_rss_bytes: None,
         elapsed_ms: 0,
     };
     assert_eq!(

@@ -176,7 +176,7 @@ mod tests {
             outcome: Outcome::Pass,
             values: None,
             note: String::new(),
-            process: Some(ProcessOutput{termination: compiler_lab::process::ProcessTermination::unknown(
+            process: Some(ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
                 compiler_lab::process::UnknownTermination::Unavailable,
             ),
             status: ProcessStatus::Success,

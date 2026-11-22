@@ -495,6 +495,7 @@ fn records(session: &Session) -> Vec<ScenarioRecord> {
             stderr_utf8: Some(true),
             stdout_raw: None,
             stderr_raw: None,
+            peak_group_rss_bytes: None,
             elapsed_ms: 5,
         };
         assemble(

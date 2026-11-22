@@ -707,7 +707,7 @@ mod tests {
             let archive = self.directory.path().join(format!("command-{index}"));
             fs::create_dir(&archive).unwrap();
             fs::write(archive.join("command.json"), "{}").unwrap();
-            let output = ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+            let output = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
                 crate::process::UnknownTermination::Unavailable,
             ),
             status: if success {

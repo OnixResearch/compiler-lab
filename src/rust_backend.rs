@@ -735,7 +735,7 @@ impl RustRunner {
                     fs::write(archive.join("error.txt"), format!("{error:#}"))?;
                     return Err(error);
                 }
-                Err(error) => ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+                Err(error) => ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
                     crate::process::UnknownTermination::NotStarted,
                 ),
                 status: ProcessStatus::Failure,
@@ -1310,7 +1310,7 @@ mod tests {
     use super::*;
 
     fn build(stderr: &str) -> ProcessOutput {
-        ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
             crate::process::UnknownTermination::Unavailable,
         ),
         status: ProcessStatus::Success,

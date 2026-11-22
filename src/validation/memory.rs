@@ -1498,6 +1498,7 @@ mod tests {
             stderr_utf8: Some(true),
             stdout_raw: None,
             stderr_raw: None,
+            peak_group_rss_bytes: None,
             elapsed_ms: 1,
         }
     }

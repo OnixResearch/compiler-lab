@@ -1347,7 +1347,7 @@ pub fn run(options: Options) -> Result<bool> {
 mod tests {
     use super::*;
     fn output(status: ProcessStatus, stderr: &str) -> ProcessOutput {
-        ProcessOutput{exit_code: Some(if status == ProcessStatus::Success {
+        ProcessOutput{peak_group_rss_bytes: None, exit_code: Some(if status == ProcessStatus::Success {
             0
         } else {
             101

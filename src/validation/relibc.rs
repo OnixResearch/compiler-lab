@@ -1111,7 +1111,7 @@ mod tests {
         stdout: &str,
         stderr: &str,
     ) -> ProcessOutput {
-        ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
             crate::process::UnknownTermination::Unavailable,
         ),
         status,

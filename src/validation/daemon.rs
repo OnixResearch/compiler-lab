@@ -348,7 +348,7 @@ mod tests {
 
     #[test]
     fn cargo_success_does_not_prove_daemon_compilation() {
-        let mut output = ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        let mut output = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
             crate::process::UnknownTermination::Unavailable,
         ),
         status: ProcessStatus::Success,

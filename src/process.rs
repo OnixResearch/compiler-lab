@@ -5,6 +5,10 @@ use std::borrow::Cow;
 use std::fs::File;
 use std::path::Path;
 use std::process::Command;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, AtomicU64, Ordering},
+};
 use std::time::Duration;
 
 /// A program that cannot start because its file is absent.
@@ -225,6 +229,76 @@ impl<'de> Deserialize<'de> for ProcessTermination {
     }
 }
 
+struct GroupRssSampler {
+    stop: Arc<AtomicBool>,
+    peak: Arc<AtomicU64>,
+    handle: Option<std::thread::JoinHandle<()>>,
+}
+
+impl GroupRssSampler {
+    fn start(group: libc::pid_t) -> Self {
+        let stop = Arc::new(AtomicBool::new(false));
+        let peak = Arc::new(AtomicU64::new(0));
+        let thread_stop = Arc::clone(&stop);
+        let thread_peak = Arc::clone(&peak);
+        let handle = std::thread::spawn(move || {
+            while !thread_stop.load(Ordering::Relaxed) {
+                if let Some(rss) = process_group_rss(group) {
+                    thread_peak.fetch_max(rss, Ordering::Relaxed);
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        Self {
+            stop,
+            peak,
+            handle: Some(handle),
+        }
+    }
+
+    fn finish(mut self) -> Option<u64> {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+        let peak = self.peak.load(Ordering::Relaxed);
+        (peak > 0).then_some(peak)
+    }
+}
+
+impl Drop for GroupRssSampler {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+fn process_group_rss(group: libc::pid_t) -> Option<u64> {
+    let output = Command::new("ps")
+        .args(["-axo", "pid=,pgid=,rss="])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let mut total = 0_u64;
+    let mut matched = false;
+    for line in text.lines() {
+        let mut fields = line.split_whitespace();
+        let _pid = fields.next()?.parse::<u32>().ok()?;
+        let pgid = fields.next()?.parse::<u32>().ok()?;
+        let rss = fields.next()?.parse::<u64>().ok()?;
+        if pgid == group as u32 {
+            total = total.saturating_add(rss.saturating_mul(1024));
+            matched = true;
+        }
+    }
+    matched.then_some(total)
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct ProcessOutput {
     pub status: ProcessStatus,
@@ -240,6 +314,8 @@ pub struct ProcessOutput {
     pub stdout_raw: Option<Vec<u8>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stderr_raw: Option<Vec<u8>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub peak_group_rss_bytes: Option<u64>,
     pub elapsed_ms: u64,
 }
 
@@ -288,6 +364,8 @@ impl<'de> Deserialize<'de> for ProcessOutput {
             stderr_utf8: Option<bool>,
             stdout_raw: Option<Vec<u8>>,
             stderr_raw: Option<Vec<u8>>,
+            #[serde(default)]
+            peak_group_rss_bytes: Option<u64>,
             elapsed_ms: u64,
         }
         let record = Record::deserialize(deserializer)?;
@@ -335,6 +413,7 @@ impl<'de> Deserialize<'de> for ProcessOutput {
             stderr_utf8: record.stderr_utf8,
             stdout_raw: record.stdout_raw,
             stderr_raw: record.stderr_raw,
+            peak_group_rss_bytes: record.peak_group_rss_bytes,
             elapsed_ms: record.elapsed_ms,
         })
     }
@@ -660,6 +739,7 @@ mod unix {
                 stderr_utf8: None,
                 stdout_raw: None,
                 stderr_raw: None,
+                peak_group_rss_bytes: None,
                 elapsed_ms: start.elapsed().as_millis().min(u64::MAX as u128) as u64,
             });
         }
@@ -691,6 +771,7 @@ mod unix {
             }
         })?;
         let group = child.id() as libc::pid_t;
+        let rss = GroupRssSampler::start(group);
         let mut process = ProcessGroup {
             child,
             group,
@@ -806,6 +887,8 @@ mod unix {
             }
             stderr.push_str(&format!("[compiler-lab: {cause}]\n"));
         }
+        let elapsed_ms = start.elapsed().as_millis().min(u64::MAX as u128) as u64;
+        let peak_group_rss_bytes = rss.finish();
         let output = ProcessOutput {
             status: if storage_limit.is_some() {
                 ProcessStatus::StorageLimit
@@ -824,7 +907,8 @@ mod unix {
             stderr_utf8,
             stdout_raw,
             stderr_raw,
-            elapsed_ms: start.elapsed().as_millis().min(u64::MAX as u128) as u64,
+            peak_group_rss_bytes,
+            elapsed_ms,
         };
         process.sink.emit(|| ProcessEvent::ResultSelected {
             status: output.status.clone(),

@@ -1026,7 +1026,7 @@ mod tests {
     /// The cause reaches the top level beside external_detail.
     #[test]
     fn a_report_mirrors_its_cause_at_the_top_level() {
-        let process = crate::process::ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        let process = crate::process::ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
             crate::process::UnknownTermination::Unavailable,
         ),
         status: crate::process::ProcessStatus::Failure,
@@ -1052,7 +1052,7 @@ mod tests {
 
     #[test]
     fn external_detail_prefers_the_task_error() {
-        let output = crate::process::ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        let output = crate::process::ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
             crate::process::UnknownTermination::Unavailable,
         ),
         status: crate::process::ProcessStatus::Success,

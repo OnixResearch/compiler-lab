@@ -1416,7 +1416,7 @@ mod tests {
                 "original",
                 "candidate",
                 "test",
-                Ok(ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+                Ok(ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
                     crate::process::UnknownTermination::Unavailable,
                 ),
                 status: ProcessStatus::Failure,

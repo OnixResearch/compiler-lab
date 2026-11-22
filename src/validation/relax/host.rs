@@ -851,7 +851,7 @@ mod tests {
         let stderr = "\nthread 'main' (160001) panicked at /x/jit.rs:4873:17:\nmakepad run: MAKEPAD_RUN_NO_CODEGEN is supported on arm64 Apple targets only\n";
         let run = parse_test("", stderr, "compiler-lab-relax ");
         assert!(run.host_panic.unwrap().contains("supported on arm64"));
-        let output = ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        let output = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
             crate::process::UnknownTermination::Unavailable,
         ),
         status: crate::process::ProcessStatus::Failure,

@@ -243,7 +243,7 @@ fn masked_amount(value: &str, body: &[&str], depth: u8) -> bool {
 mod tests {
     use super::*;
     fn output(text: &str) -> ProcessOutput {
-        ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
             crate::process::UnknownTermination::Unavailable,
         ),
         status: ProcessStatus::Success,

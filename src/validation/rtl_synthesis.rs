@@ -927,7 +927,7 @@ mod tests {
     #[test]
     fn a_synthesis_failure_keeps_its_cause() {
         fn output(status: ProcessStatus, stderr: &str) -> ProcessOutput {
-            ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+            ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
                 crate::process::UnknownTermination::Unavailable,
             ),
             status,

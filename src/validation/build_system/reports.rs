@@ -391,7 +391,7 @@ exit 7"#,
                 super::super::super::Outcome::StorageLimit,
             ),
         ] {
-            let process = crate::process::ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+            let process = crate::process::ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
                 crate::process::UnknownTermination::Unavailable,
             ),
             status,
@@ -420,7 +420,7 @@ exit 7"#,
 
     #[test]
     fn stale_products_fail_the_expected_output_check() {
-        let mut output = crate::process::ProcessOutput{termination: crate::process::ProcessTermination::unknown(
+        let mut output = crate::process::ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
             crate::process::UnknownTermination::Unavailable,
         ),
         status: crate::process::ProcessStatus::Success,

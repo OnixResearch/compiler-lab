@@ -806,7 +806,7 @@ fn subject_mutations_change_the_endpoint_terms() {
 }
 
 fn process(status: ProcessStatus, code: Option<i32>, stderr: &str) -> ProcessOutput {
-    ProcessOutput{status,
+    ProcessOutput{peak_group_rss_bytes: None, status,
     exit_code: code,
     termination: code.map_or(
         ProcessTermination::unknown(UnknownTermination::Unavailable),
