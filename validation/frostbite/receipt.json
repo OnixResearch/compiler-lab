@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "issue": 266,
+  "announcement": "https://architectlabs.com/blog/frostbite",
+  "checks": {
+    "compiler": false,
+    "isa": false,
+    "simulator": false,
+    "rtl": false,
+    "license": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No public Frostbite compiler output is available.",
+    "No public ISA or simulator is available.",
+    "No RTL, FPGA image, or license is available.",
+    "No performance comparison ran.",
+    "The default lanes stay unchanged."
+  ]
+}

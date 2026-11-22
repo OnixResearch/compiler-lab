@@ -417,6 +417,7 @@ A blog post or a performance claim is not a compiler result.
 The [Frostbite announcement](https://architectlabs.com/blog/frostbite) claims a new interaction-net ISA and CPU.
 Its ISA, simulator, RTL, and FPGA playground were not public at review time.
 The target stays unavailable until a public artifact has a content identity.
+The [receipt](../validation/frostbite/receipt.json) records the artifact gate.
 This record tracks [#266](https://github.com/brittonr/compiler-lab/issues/266).
 
 | Item | Status |
