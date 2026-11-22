@@ -38,6 +38,7 @@
 - Sample process-group peak RSS during commands and record it in incremental samples.
 - Enable the process-group sampler only for the incremental lane.
 - Record Frostbite and its Vine-to-ISA target as unavailable until a public artifact can be pinned.
+- Record the Xenos no-tools machine-code claims and the unavailable Sol gate.
 - Add a Miri seed option to the memory detector.
 - Record one memory detector cell per Miri seed, and use seed 0 for native comparison.
 - Fail the default-off Veil lane when a verdict, control, or panic differs from its expectation.

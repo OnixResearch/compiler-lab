@@ -18,6 +18,7 @@ Keep the complete output directory when a result needs reproduction.
 - [Validation and proof reports](#validation-and-proof-reports).
 - [Native feedback and score reports](#native-feedback-and-score-reports).
 - [Unavailable external targets](#unavailable-external-targets).
+- [Unavailable model evaluations](#unavailable-model-evaluations).
 - [Share evidence](#share-evidence).
 
 ## Campaign reports
@@ -436,6 +437,36 @@ If a performance comparison runs, it declares the baseline machine, process, are
 The authors' unnamed TCPU is not a silent equivalent.
 Held-out and search-set splits are declared before outcomes.
 The 1/64 SPLASH-2 sizes are limitations.
+
+## Unavailable model evaluations
+
+Some model evaluations need a named model or harness that the lab cannot call.
+The record keeps the pins and the gate reason.
+A missing model is unsupported, not a negative result.
+
+### Xenos and Giannopoulos no-tools machine-code claims
+
+The [post](https://x.com/AcousimHss/status/2124149496338862090) and [article](https://sgiannopoulos.github.io/blog/machine-code-programming/) claim that GPT-6.1 Sol, through Codex CLI 0.166.0 with tools removed, described and patched x86-64 ELF files.
+The claims are the authors'.
+They report same-length byte patches and three working ELF64 programs.
+The site repo is pinned at `22dc86b4b31529fd082b1cd8c5c4b591edd8c0f8`.
+It declares no license.
+The logs and verification repos were private at filing.
+
+The authors' 67,392-byte `ministat` and 2.4 tokens per byte are their figures.
+The lab does not vendor the unlicensed benign artifacts.
+The authors' malware sample stays out of scope.
+
+The named model and harness were not available.
+The Sol arm stops at that gate.
+No stand-in was named in advance.
+The lab did not call a model, build a prompt, or run model-produced bytes.
+A no-run report is the current state.
+
+The future reading arm needs the named model and harness, a small lab-built x86-64 word-count ELF, the compiler command, and a pre-registered fact list.
+The future writing arm also needs hidden tests and an admitted isolated `qemu-x86_64` or `native-candidate` profile.
+Host execution of model bytes stays out of scope.
+This record tracks [#275](https://github.com/brittonr/compiler-lab/issues/275).
 
 ## Share evidence
 
