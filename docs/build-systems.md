@@ -97,6 +97,8 @@ The proposed `rules_rs` 0.2.4 pin is commit `31551f214972aee5a0dc88a9dc129e61462
 The host built Bazel 9.3.1 and a trivial rules_rs binary with the default toolchain.
 The lab Rust 1.99.0 toolchain built the same probe with a prebuilt process wrapper.
 The wrapper comes from the default toolchain and stays a distinct bootstrap tool.
+The [wrapper builder](../nix/build-process-wrapper.py) also builds it with Cargo from the pinned rules_rust archive.
+The lab toolchain accepts that Cargo-built wrapper.
 The [probe record](../validation/build_system/rules-rs-probe.json) keeps both results.
 The default-off `bazel-rules-rs` arm is not added.
 The existing `bazel`/`rules_rust` arm stays unchanged.

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "kind": "rules-rs-process-wrapper",
+  "source": "https://github.com/hermeticbuild/rules_rust/releases/download/source-0ff2996ca9267312baab2c2c16040561a8a649bb/rules_rust-0ff2996ca9267312baab2c2c16040561a8a649bb.tar.gz",
+  "source_sha256": "439e4522c27ea15297ae3653bd001a1f66138c83eaff75f5aa863f9523c748ba",
+  "cargo": "cargo 1.99.0 (5f94df478 2026-08-27)",
+  "cargo_build": {
+    "exit_code": 0,
+    "stderr_tail": [
+      "   Compiling tinyjson v2.5.1",
+      "   Compiling process_wrapper v0.0.0 (/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/process-wrapper-s3rxvne5/crate)",
+      "    Finished `release` profile [optimized] target(s) in 3.05s"
+    ]
+  },
+  "binary": "/private/tmp/process-wrapper-lab",
+  "binary_sha256": "284ed657e960110da18595dccbf3005ae011fd3441a6667f1794a062df3fc53c",
+  "source_files": [
+    "flags.rs",
+    "main.rs",
+    "options.rs",
+    "output.rs",
+    "rustc.rs",
+    "util.rs"
+  ]
+}

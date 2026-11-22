@@ -16,13 +16,17 @@
     {
       "name": "lab-toolchain",
       "outcome": "pass",
-      "detail": "The lab Rust 1.99.0 toolchain built the probe with a prebuilt process wrapper from the rules_rs default toolchain."
+      "detail": "The lab Rust 1.99.0 toolchain built the probe with a process wrapper built by Cargo from the pinned rules_rust archive."
     }
   ],
   "process_wrapper": {
     "source": "rules_rs default toolchain",
     "role": "bootstrap tool",
-    "shared_with": "lab Rust 1.99.0 toolchain"
+    "shared_with": "lab Rust 1.99.0 toolchain",
+    "builder": "nix/build-process-wrapper.py",
+    "cargo": "1.99.0",
+    "binary_sha256": "284ed657e960110da18595dccbf3005ae011fd3441a6667f1794a062df3fc53c",
+    "source_sha256": "439e4522c27ea15297ae3653bd001a1f66138c83eaff75f5aa863f9523c748ba"
   },
   "adapter_added": false,
   "limitations": [
