@@ -12,6 +12,7 @@
 - Record phase timing, queue high-water, search counts, and a continuation decision.
 - Add the process-net profile with capacity deadlock and net replay.
 - Check swapped, dropped, duplicated, off-by-one, premature, and spurious controls.
+- Record child CPU time and its ratio in the incremental report.
 - Record per-unit Cargo durations and peak memory in the incremental report.
 - Add a prepared path dependency arm to the incremental comparison.
 - Add an incremental edit comparison across nightly frontend job counts.

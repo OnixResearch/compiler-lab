@@ -344,6 +344,9 @@ The cold prepared build lists the helper and case units.
 The edit builds list the case unit.
 The per-unit peak memory is rustc's reported peak for that unit.
 It is not a process-tree RSS measurement.
+Each sample also records child user and system CPU milliseconds.
+The report records their ratio to the build wall time.
+The ratio is a coarse process-tree estimate, not a core-level utilization measurement.
 
 ## CI and measurement limits
 

@@ -61,6 +61,9 @@ struct BuildSample {
     output_match: bool,
     flag_observed: bool,
     source_blake3: String,
+    cpu_user_ms: u64,
+    cpu_sys_ms: u64,
+    cpu_ratio: f64,
     units: Option<Vec<UnitTiming>>,
 }
 
@@ -254,6 +257,7 @@ fn run_arm(
         .join("rust-workspaces")
         .join(format!("project-rustc-o{}", options.optimization))
         .join("target");
+    let usage = child_cpu_ms();
     let cold = runner.run_project(
         &manifest,
         BINARY,
@@ -261,7 +265,7 @@ fn run_arm(
         options.optimization,
         &[],
     )?;
-    let cold_sample = sample("cold", &cold, &source, None, jobs, &target)?;
+    let cold_sample = sample("cold", &cold, &source, None, jobs, &target, usage)?;
     let expected = cold
         .execution
         .as_ref()
@@ -270,6 +274,7 @@ fn run_arm(
     let mut edits = Vec::new();
     for edit in 1..=options.edits {
         let hash = append_edit(&source, edit)?;
+        let usage = child_cpu_ms();
         let run = runner.run_project(
             &manifest,
             BINARY,
@@ -284,10 +289,12 @@ fn run_arm(
             Some(&expected),
             jobs,
             &target,
+            usage,
         )?;
         sample.source_blake3 = hash;
         edits.push(sample);
     }
+    let usage = child_cpu_ms();
     let no_edit = runner.run_project(
         &manifest,
         BINARY,
@@ -295,7 +302,15 @@ fn run_arm(
         options.optimization,
         &[],
     )?;
-    let no_edit = sample("no-edit", &no_edit, &source, Some(&expected), jobs, &target)?;
+    let no_edit = sample(
+        "no-edit",
+        &no_edit,
+        &source,
+        Some(&expected),
+        jobs,
+        &target,
+        usage,
+    )?;
     let flag_observed = cold_sample.flag_observed
         || edits.iter().any(|sample| sample.flag_observed)
         || no_edit.flag_observed;
@@ -363,6 +378,7 @@ fn sample(
     expected: Option<&str>,
     jobs: u32,
     target: &Path,
+    usage: (u64, u64),
 ) -> Result<BuildSample> {
     let recompiled = run.build.stderr.contains("Compiling incremental-case");
     let dependency_compiled = run.build.stderr.contains("Compiling helper");
@@ -379,6 +395,9 @@ fn sample(
         _ => false,
     };
     let bytes = fs::read(source).with_context(|| format!("Read the source at {}", source.display()))?;
+    let after = child_cpu_ms();
+    let cpu_user_ms = after.0.saturating_sub(usage.0);
+    let cpu_sys_ms = after.1.saturating_sub(usage.1);
     Ok(BuildSample {
         label: label.to_owned(),
         elapsed_ms: run.build.elapsed_ms,
@@ -388,8 +407,30 @@ fn sample(
         output_match,
         flag_observed,
         source_blake3: blake3::hash(&bytes).to_hex().to_string(),
+        cpu_user_ms,
+        cpu_sys_ms,
+        cpu_ratio: cpu_ratio(cpu_user_ms, cpu_sys_ms, run.build.elapsed_ms),
         units: unit_timings(target),
     })
+}
+
+fn child_cpu_ms() -> (u64, u64) {
+    let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
+    let result = unsafe { libc::getrusage(libc::RUSAGE_CHILDREN, &mut usage) };
+    if result != 0 {
+        return (0, 0);
+    }
+    let user = usage.ru_utime.tv_sec as u64 * 1000 + usage.ru_utime.tv_usec as u64 / 1000;
+    let system = usage.ru_stime.tv_sec as u64 * 1000 + usage.ru_stime.tv_usec as u64 / 1000;
+    (user, system)
+}
+
+fn cpu_ratio(user_ms: u64, sys_ms: u64, elapsed_ms: u64) -> f64 {
+    if elapsed_ms == 0 {
+        0.0
+    } else {
+        (user_ms + sys_ms) as f64 / elapsed_ms as f64
+    }
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -509,6 +550,12 @@ fn write_project(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_cpu_ratio_sums_user_and_system_time() {
+        assert_eq!(cpu_ratio(60, 40, 100), 1.0);
+        assert_eq!(cpu_ratio(0, 0, 0), 0.0);
+    }
 
     #[test]
     fn the_median_uses_the_middle_sample() {
