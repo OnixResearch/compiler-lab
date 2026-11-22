@@ -801,14 +801,19 @@ The authors' 67,392-byte `ministat` and 2.4 tokens per byte are their figures.
 The lab does not vendor the unlicensed benign artifacts.
 The authors' malware sample stays out of scope.
 
-The named model and harness were not available.
-The Sol arm stops at that gate.
+The Codex CLI is version 0.167.0, not the named 0.166.0.
+The named model and harness gate stops the Sol arm.
 No stand-in was named in advance.
-The lab did not call a model, build a prompt, or run model-produced bytes.
-A no-run report is the current state.
-
-The future reading arm needs the named model and harness, a small lab-built x86-64 word-count ELF, the compiler command, and a pre-registered fact list.
-The future writing arm also needs hidden tests and an admitted isolated `qemu-x86_64` or `native-candidate` profile.
+The lab did not call a model or build a prompt for the reading arm.
+The lab built a 1368-byte x86-64 ELF word-count program with Zig 0.14.1.
+The source, ELF, compiler command, hashes, and pre-registered facts are in
+[`validation/machine_code`](../validation/machine_code).
+The [receipt](../validation/machine_code/receipt.json) records the gate, the
+artifact, and the fact list.
+The ELF was not executed because no x86-64 Linux runner is available.
+The future reading arm needs the named model and a no-tools harness.
+The future writing arm also needs hidden tests and an admitted isolated
+`qemu-x86_64` or `native-candidate` profile.
 Host execution of model bytes stays out of scope.
 This record tracks [#275](https://github.com/brittonr/compiler-lab/issues/275).
 
