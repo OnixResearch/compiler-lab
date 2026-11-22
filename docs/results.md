@@ -536,6 +536,17 @@ host, and error.
 The authors' packed-encoding and lakefile limits remain their claims.
 This record tracks [#267](https://github.com/brittonr/compiler-lab/issues/267).
 
+### DeCompCert upstream gate
+
+The DeCompCert paper's data-availability statement names an anonymized artifact.
+The statement gives no URL, tag, or commit.
+Rocq 9.1.1 and OCaml 5.4.1 are present.
+No CompCert or DeCompCert source is present.
+No function, binary, or proof run started.
+The [receipt](../validation/decompcert/receipt.json) records the missing pins
+and checks.
+This record tracks [#257](https://github.com/brittonr/compiler-lab/issues/257).
+
 ### Artifacts awaiting tools
 
 The following issues keep their pins in the issue text.
@@ -550,7 +561,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; Dive checker runs; no Verus proof |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
 | [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Coq 9.1.1 present; no CompCert or faster-compcert pin |
-| [#257](https://github.com/brittonr/compiler-lab/issues/257) | DeCompCert validator | Coq 9.1.1 present; no CompCert or DeCompCert pin |
+| [#257](https://github.com/brittonr/compiler-lab/issues/257) | DeCompCert validator | Artifact anonymized; no public source or checker pin |
 | [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | Upstream artifact unpublished; tiny reference model passes |
 | [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |
 | [#247](https://github.com/brittonr/compiler-lab/issues/247) | RTL reconstruction | No FPGA netlist or model |

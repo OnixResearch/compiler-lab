@@ -61,6 +61,7 @@
 - Build the machine-code reading fixture and record its gate.
 - Add the buildlog reference model and its controls.
 - Record the Solar certification platform NO-GO.
+- Record the DeCompCert upstream gate.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.

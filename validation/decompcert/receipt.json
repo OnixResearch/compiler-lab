@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "issue": 257,
+  "outcome": "blocked",
+  "reason": "The DeCompCert artifact is anonymized and has no public source, revision, or checker pin.",
+  "paper": "https://arxiv.org/abs/2611.18055",
+  "data_availability": "An anonymized artifact contains the source code, mechanized proofs, untrusted reconstruction analyses, experiment outputs, paper tables, and correspondence scripts. No URL or revision is published.",
+  "tools": {
+    "rocq": "9.1.1",
+    "ocaml": "5.4.1",
+    "compcert": null,
+    "decompcert": null,
+    "menhir": null
+  },
+  "checks": {
+    "source_pin": false,
+    "checker": false,
+    "function": false,
+    "verifier": false,
+    "replay": false
+  },
+  "limitations": [
+    "No DeCompCert source or checker was available.",
+    "No CompCert-generated AArch64 function was recovered.",
+    "No Rocq verifier ran.",
+    "No recompiled or sampled behavior was compared.",
+    "The default lanes stay unchanged."
+  ]
+}
