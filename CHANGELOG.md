@@ -1,7 +1,13 @@
 # Changelog
 
 ## Unreleased
-
+- Add `--miri-targets` to the memory lane and keep the host target first.
+- Prepare and record one Miri sysroot target per selected triple.
+- Record target, validity, outcome, and note in every Miri seed cell.
+- Keep native memory comparison on the host compatibility cell.
+- Require a recorded expected line for a non-host target.
+- Add the `target_layout` pointer-width and endianness fixture.
+- Read `target_expected_stdout` from memory case manifests.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
 - Add a frozen-linear guided scorer with fixed weights.

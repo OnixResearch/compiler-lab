@@ -577,15 +577,28 @@ Miri defaults to `nightly-2026-10-19`.
 `--miri-seeds` selects the Miri scheduling seeds, and the default is 0.
 `--miri-borrow-models` selects `default` or `tree-borrows`.
 `--miri-provenances` selects `permissive` or `strict`.
-The compatibility cell is seed 0, the default model, and permissive provenance.
+`--miri-targets` adds Miri target triples after the detector host target.
+The host target stays first, because the native comparison needs it.
+The compatibility cell is the host target, seed 0, the default model, and permissive provenance.
 The seed list must include 0.
 
-The lane runs each case under every seed, model, and provenance.
-Each case report holds one cell per run.
-The native comparison uses the compatibility cell.
+The lane runs each case under every target, seed, model, and provenance.
+Each case report holds one cell for each combination.
+A cell names its target, seed, model, provenance, validity, outcome, and optional note.
+A prepared sysroot must hold `lib/rustlib/<triple>/lib` for a target.
+A missing target library makes each of its cells `unsupported`.
+An explicitly requested target must pass its compatibility cell.
+Otherwise the report cannot pass.
+Each non-host target needs a recorded expected line.
+The `target_layout` fixture prints pointer width and endianness.
+An imported case can set `target_expected_stdout` for each triple.
+An empty expected map uses `expected_stdout` for every target.
+The native comparison uses the host compatibility cell.
+A non-host result never enters native equality checks.
 A model or provenance rejection is a model difference, not a compiler defect.
+`detector.targets` records each triple, host flag, sysroot path, library availability, and setup output.
 
-A failed sysroot setup names the first error line and points at the recorded process output.
+A failed sysroot setup names the first error line and points at the recorded target entry.
 An unpinned detector toolchain refuses with a dated example.
 
 `--case-manifest` imports sources with explicit validity contracts.

@@ -12,6 +12,7 @@ use anyhow::{Context, Result, ensure};
 use clap::{Args, ValueEnum};
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::Read,
     path::{Path, PathBuf},
@@ -22,6 +23,7 @@ const DETECTOR_ERROR_EXIT_CODE: i32 = 1;
 const ASAN_OPTIONS: &str = "halt_on_error=1:abort_on_error=0:detect_leaks=0:exitcode=1";
 const PROGRAM_FLAGS: [&str; 2] = ["-Cdebug-assertions=yes", "-Coverflow-checks=yes"];
 const INPUT_LIMIT: u64 = 1024 * 1024;
+const MAX_MIRI_TARGETS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -69,6 +71,9 @@ pub struct Options {
     /// Select the Miri provenance policies.
     #[arg(long, value_delimiter = ',', default_value = "permissive")]
     pub miri_provenances: Vec<MiriProvenance>,
+    /// Select the Miri target triples. The default is the detector host target.
+    #[arg(long, value_delimiter = ',')]
+    pub miri_targets: Vec<String>,
     #[arg(long)]
     pub candidate_toolchain: Option<String>,
     /// Import a schema-1 JSON manifest with explicit validity contracts.
@@ -88,6 +93,8 @@ struct ImportedCase {
     name: String,
     source: PathBuf,
     expected_stdout: String,
+    #[serde(default)]
+    target_expected_stdout: BTreeMap<String, String>,
     validity_contract: Option<String>,
 }
 struct Case {
@@ -96,6 +103,7 @@ struct Case {
     origin: String,
     contract: String,
     expected: String,
+    target_expected: BTreeMap<String, String>,
     invalid_control: bool,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -119,13 +127,17 @@ enum Verdict {
 }
 #[derive(Serialize)]
 struct SeedCell {
+    target: String,
+    target_host: bool,
     seed: u64,
     borrow_model: MiriBorrowModel,
     provenance: MiriProvenance,
     flags: String,
     validity: Validity,
     outcome: Outcome,
-    detector_execution: ProcessOutput,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    note: Option<String>,
+    detector_execution: Option<ProcessOutput>,
 }
 
 #[derive(Serialize)]
@@ -138,6 +150,7 @@ struct CaseReport {
     validity_contract: String,
     expected_stdout: String,
     expected_stderr: String,
+    expected_by_target: BTreeMap<String, String>,
     invalid_control: bool,
     validity: Validity,
     detector_compile: Option<ProcessOutput>,
@@ -162,6 +175,16 @@ struct ArtifactIdentity {
 }
 
 #[derive(Clone, Serialize)]
+struct DetectorTarget {
+    triple: String,
+    host: bool,
+    sysroot: PathBuf,
+    libraries: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    setup: Option<ProcessOutput>,
+}
+
+#[derive(Clone, Serialize)]
 struct DetectorIdentity {
     mode: DetectorMode,
     toolchain: Toolchain,
@@ -169,7 +192,7 @@ struct DetectorIdentity {
     miri_blake3: Option<String>,
     cargo_miri: Option<PathBuf>,
     cargo_miri_blake3: Option<String>,
-    sysroot: Option<PathBuf>,
+    targets: Vec<DetectorTarget>,
     flags: Vec<String>,
     runtime_options: Option<String>,
 }
@@ -182,7 +205,6 @@ struct Report {
     detector: Option<DetectorIdentity>,
     reference: Option<Toolchain>,
     candidate: Option<Toolchain>,
-    detector_setup: Option<ProcessOutput>,
     cases: Vec<CaseReport>,
     outcome: Outcome,
     error: Option<String>,
@@ -208,6 +230,7 @@ pub fn run(options: Options) -> Result<bool> {
             "miri_seeds": options.miri_seeds,
             "miri_borrow_models": options.miri_borrow_models,
             "miri_provenances": options.miri_provenances,
+            "miri_targets": options.miri_targets,
             "case_manifest": options.case_manifest,
             "timeout_ms": options.common.timeout_ms,
             "max_storage_mib": options.common.max_storage_mib,
@@ -219,7 +242,6 @@ pub fn run(options: Options) -> Result<bool> {
         detector: None,
         reference: None,
         candidate: None,
-        detector_setup: None,
         cases: Vec::new(),
         outcome: Outcome::Unverified,
         error: None,
@@ -269,6 +291,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         !options.miri_provenances.is_empty(),
         "The Miri provenance list is empty"
     );
+    validate_targets(&options.miri_targets)?;
     if options.detector == DetectorMode::Address {
         ensure!(
             options.miri_seeds.len() == 1
@@ -276,7 +299,8 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
                 && options.miri_borrow_models.len() == 1
                 && options.miri_borrow_models[0] == MiriBorrowModel::Default
                 && options.miri_provenances.len() == 1
-                && options.miri_provenances[0] == MiriProvenance::Permissive,
+                && options.miri_provenances[0] == MiriProvenance::Permissive
+                && options.miri_targets.is_empty(),
             "Miri matrix options apply only to the Miri detector"
         );
     }
@@ -324,6 +348,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             validity_contract: case.contract.clone(),
             expected_stdout: case.expected.clone(),
             expected_stderr: String::new(),
+            expected_by_target: case.target_expected.clone(),
             invalid_control: case.invalid_control,
             seed_cells: Vec::new(),
             validity: Validity::Unknown,
@@ -398,6 +423,45 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         }
         return Ok(());
     }
+    if !options.miri_targets.is_empty()
+        && let Some((case, cell)) = report.cases.iter().find_map(|case| {
+            options.miri_targets.iter().find_map(|triple| {
+                case.seed_cells
+                    .iter()
+                    .find(|cell| {
+                        &cell.target == triple
+                            && cell.seed == 0
+                            && cell.borrow_model == MiriBorrowModel::Default
+                            && cell.provenance == MiriProvenance::Permissive
+                    })
+                    .filter(|cell| {
+                        if case.invalid_control {
+                            cell.validity != Validity::DetectorRejected
+                        } else {
+                            cell.validity != Validity::DetectorAccepted
+                        }
+                    })
+                    .map(|cell| (case, cell))
+            })
+        })
+    {
+        report.outcome = match cell.outcome {
+            Outcome::Timeout | Outcome::StorageLimit | Outcome::Unsupported => cell.outcome,
+            _ => Outcome::Unverified,
+        };
+        let cause = cell.note.clone().unwrap_or_else(|| match cell.validity {
+            Validity::Unknown => "The target cell has unknown validity.".to_owned(),
+            Validity::DetectorAccepted => {
+                "The target cell accepted a case that must fail.".to_owned()
+            }
+            Validity::DetectorRejected => "The target cell rejected a valid case.".to_owned(),
+        });
+        report.detail = Some(format!(
+            "The requested Miri target {} did not pass for {}. {cause}",
+            cell.target, case.name
+        ));
+        return Ok(());
+    }
     let reference = Toolchain::resolve(session, &options.common.toolchain)?;
     report.reference = Some(reference.clone());
     let candidate = Compiler::resolve(
@@ -419,7 +483,7 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
     let detector_evidence = serde_json::json!({
         "identity": detector,
         "program_flags": PROGRAM_FLAGS,
-        "setup": report.detector_setup,
+        "setup": detector.targets,
         "control": report.cases.iter().find(|case| case.invalid_control)
     });
     for (index, case) in report.cases.iter_mut().enumerate() {
@@ -542,7 +606,7 @@ fn prepare_detector(
         miri_blake3: None,
         cargo_miri: None,
         cargo_miri_blake3: None,
-        sysroot: None,
+        targets: Vec::new(),
         flags: Vec::new(),
         runtime_options: None,
     };
@@ -596,18 +660,34 @@ fn prepare_detector(
             })
         })
         .transpose()?;
-    identity.sysroot = Some(
-        prepared
-            .clone()
-            .unwrap_or_else(|| session.root.join("miri-sysroot")),
-    );
+    let base_sysroot = prepared
+        .clone()
+        .unwrap_or_else(|| session.root.join("miri-sysroot"));
+    let requested = requested_targets(&options.miri_targets, &identity.toolchain.host);
+    identity.targets = requested
+        .into_iter()
+        .map(|triple| {
+            let host = triple == identity.toolchain.host;
+            let libraries = base_sysroot
+                .join("lib/rustlib")
+                .join(&triple)
+                .join("lib")
+                .is_dir();
+            DetectorTarget {
+                triple,
+                host,
+                sysroot: base_sysroot.clone(),
+                libraries,
+                setup: None,
+            }
+        })
+        .collect();
     report.detector = Some(identity.clone());
-    if let Some(sysroot) = prepared {
-        if !sysroot
-            .join("lib/rustlib")
-            .join(&identity.toolchain.host)
-            .join("lib")
-            .is_dir()
+    if prepared.is_some() {
+        if !identity
+            .targets
+            .iter()
+            .any(|target| target.host && target.libraries)
         {
             return Err(missing("The prepared Miri sysroot has no host libraries"));
         }
@@ -619,37 +699,79 @@ fn prepare_detector(
         if !library.is_dir() {
             return Err(missing("The pinned Miri toolchain needs rust-src"));
         }
-        verify_detector_identity(&identity, Outcome::Pass)?;
-        let mut setup = miri_command(
-            session,
-            &identity,
-            0,
-            MiriBorrowModel::Default,
-            MiriProvenance::Permissive,
-        )?;
-        setup.args(["miri", "setup", "--target", &identity.toolchain.host]);
-        setup.env("MIRI_LIB_SRC", library);
-        let output = session.run("memory-miri-setup", &mut setup)?;
-        let succeeded = process_passed(&output);
-        let outcome = Outcome::from_process(&output);
-        let failure = first_error_line(&output.stderr).map(str::to_owned);
-        report.detector_setup = Some(output);
-        if !succeeded {
-            report.outcome = if outcome == Outcome::Fail {
-                Outcome::Unavailable
-            } else {
-                outcome
-            };
-            return Err(missing(match failure {
-                Some(line) => {
-                    format!("Miri sysroot setup failed: {line}. Inspect detector_setup.stderr")
-                }
-                None => "Miri sysroot setup failed. Inspect detector_setup.stderr".to_owned(),
-            }));
+        for index in 0..identity.targets.len() {
+            verify_detector_identity(&identity, Outcome::Pass)?;
+            let target = identity.targets[index].clone();
+            let mut setup = miri_command(
+                session,
+                &identity,
+                &target.sysroot,
+                0,
+                MiriBorrowModel::Default,
+                MiriProvenance::Permissive,
+            )?;
+            setup.args(["miri", "setup", "--target", &target.triple]);
+            setup.env("MIRI_LIB_SRC", &library);
+            let output = session.run(
+                &format!("memory-miri-setup-{}", target.triple),
+                &mut setup,
+            )?;
+            let succeeded = process_passed(&output);
+            let outcome = Outcome::from_process(&output);
+            let failure = first_error_line(&output.stderr).map(str::to_owned);
+            identity.targets[index].libraries = succeeded;
+            identity.targets[index].setup = Some(output);
+            if !succeeded && target.host {
+                report.detector = Some(identity.clone());
+                report.outcome = if outcome == Outcome::Fail {
+                    Outcome::Unavailable
+                } else {
+                    outcome
+                };
+                return Err(missing(match failure {
+                    Some(line) => format!(
+                        "Miri sysroot setup failed for {}: {line}. Inspect detector.targets.",
+                        target.triple
+                    ),
+                    None => format!(
+                        "Miri sysroot setup failed for {}. Inspect detector.targets.",
+                        target.triple
+                    ),
+                }));
+            }
         }
         verify_detector_identity(&identity, Outcome::Pass)?;
     }
     Ok(identity)
+}
+
+fn requested_targets(configured: &[String], host: &str) -> Vec<String> {
+    let mut targets = vec![host.to_owned()];
+    for target in configured {
+        if !targets.contains(target) {
+            targets.push(target.clone());
+        }
+    }
+    targets
+}
+
+fn validate_targets(configured: &[String]) -> Result<()> {
+    ensure!(
+        configured
+            .iter()
+            .all(|target| !target.trim().is_empty()),
+        "The Miri target list contains an empty triple"
+    );
+    ensure!(
+        configured.len() <= MAX_MIRI_TARGETS,
+        "The Miri target list holds at most {MAX_MIRI_TARGETS} triples"
+    );
+    let mut distinct = BTreeSet::new();
+    ensure!(
+        configured.iter().all(|target| distinct.insert(target)),
+        "The Miri target list repeats a target triple"
+    );
+    Ok(())
 }
 fn address_target_supported(target: &str) -> bool {
     matches!(
@@ -714,6 +836,7 @@ fn miri_flags(seed: u64, model: MiriBorrowModel, provenance: MiriProvenance) -> 
 fn miri_command(
     session: &Session,
     identity: &DetectorIdentity,
+    sysroot: &Path,
     seed: u64,
     model: MiriBorrowModel,
     provenance: MiriProvenance,
@@ -729,10 +852,7 @@ fn miri_command(
         "MIRI",
         identity.miri.as_ref().context("Missing Miri identity")?,
     );
-    command.env(
-        "MIRI_SYSROOT",
-        identity.sysroot.as_ref().context("Missing Miri sysroot")?,
-    );
+    command.env("MIRI_SYSROOT", sysroot);
     command
         .env("MIRIFLAGS", miri_flags(seed, model, provenance))
         .env("CARGO_PROFILE_DEV_DEBUG_ASSERTIONS", "true")
@@ -1024,59 +1144,108 @@ fn screen_case(
     let execution = match detector.mode {
         DetectorMode::Miri => {
             let mut cells = Vec::new();
-            let mut compatibility = None;
-            for seed in seeds {
-                for model in models {
-                    for provenance in provenances {
-                        let flags = miri_flags(*seed, *model, *provenance);
-                        let mut command = miri_command(
-                            session,
-                            detector,
-                            *seed,
-                            *model,
-                            *provenance,
-                        )?;
-                        command.args([
-                            "miri",
-                            "run",
-                            "--offline",
-                            "--quiet",
-                            "--target",
-                            &detector.toolchain.host,
-                        ]);
-                        command
-                            .arg("--manifest-path")
-                            .arg(directory.join("Cargo.toml"));
-                        let execution = session.run(
-                            &format!("{label}-seed-{seed}-{model:?}-{provenance:?}"),
-                            &mut command,
-                        )?;
-                        let validity = detector_validity(
-                            detector.mode,
-                            &execution,
-                            &case.expected_stdout,
-                            case.invalid_control,
-                        );
-                        let mut outcome = Outcome::from_process(&execution);
-                        if outcome == Outcome::Fail
-                            && execution.stderr.contains("unsupported operation")
-                        {
-                            outcome = Outcome::Unsupported;
-                        }
-                        cells.push(SeedCell {
-                            seed: *seed,
-                            borrow_model: *model,
-                            provenance: *provenance,
-                            flags,
-                            validity,
-                            outcome,
-                            detector_execution: execution.clone(),
-                        });
-                        if *seed == 0
-                            && *model == MiriBorrowModel::Default
-                            && *provenance == MiriProvenance::Permissive
-                        {
-                            compatibility = Some(execution.clone());
+            let mut compatibility: Option<(String, ProcessOutput)> = None;
+            for target in &detector.targets {
+                for seed in seeds {
+                    for model in models {
+                        for provenance in provenances {
+                            let flags = miri_flags(*seed, *model, *provenance);
+                            if !target.libraries {
+                                let note = match target
+                                    .setup
+                                    .as_ref()
+                                    .map(Outcome::from_process)
+                                {
+                                    Some(outcome) if outcome != Outcome::Pass => format!(
+                                        "The Miri sysroot setup for {} ended with {outcome:?}.",
+                                        target.triple
+                                    ),
+                                    _ => format!(
+                                        "The prepared Miri sysroot has no {} libraries.",
+                                        target.triple
+                                    ),
+                                };
+                                cells.push(unexecuted_cell(
+                                    target,
+                                    *seed,
+                                    *model,
+                                    *provenance,
+                                    flags,
+                                    note,
+                                ));
+                                continue;
+                            }
+                            let Some(expected) = target_expectation(case, &target.triple) else {
+                                cells.push(unexecuted_cell(
+                                    target,
+                                    *seed,
+                                    *model,
+                                    *provenance,
+                                    flags,
+                                    format!(
+                                        "No expected output is recorded for the target {}.",
+                                        target.triple
+                                    ),
+                                ));
+                                continue;
+                            };
+                            let mut command = miri_command(
+                                session,
+                                detector,
+                                &target.sysroot,
+                                *seed,
+                                *model,
+                                *provenance,
+                            )?;
+                            command.args([
+                                "miri",
+                                "run",
+                                "--offline",
+                                "--quiet",
+                                "--target",
+                                &target.triple,
+                            ]);
+                            command
+                                .arg("--manifest-path")
+                                .arg(directory.join("Cargo.toml"));
+                            let execution = session.run(
+                                &format!(
+                                    "{label}-{}-seed-{seed}-{model:?}-{provenance:?}",
+                                    target.triple
+                                ),
+                                &mut command,
+                            )?;
+                            let validity = detector_validity(
+                                detector.mode,
+                                &execution,
+                                expected,
+                                case.invalid_control,
+                            );
+                            let mut outcome = Outcome::from_process(&execution);
+                            if outcome == Outcome::Fail
+                                && execution.stderr.contains("unsupported operation")
+                            {
+                                outcome = Outcome::Unsupported;
+                            }
+                            cells.push(SeedCell {
+                                target: target.triple.clone(),
+                                target_host: target.host,
+                                seed: *seed,
+                                borrow_model: *model,
+                                provenance: *provenance,
+                                flags,
+                                validity,
+                                outcome,
+                                note: None,
+                                detector_execution: Some(execution.clone()),
+                            });
+                            if target.host
+                                && *seed == 0
+                                && *model == MiriBorrowModel::Default
+                                && *provenance == MiriProvenance::Permissive
+                            {
+                                compatibility = Some((target.triple.clone(), execution.clone()));
+                            }
                         }
                     }
                 }
@@ -1114,13 +1283,18 @@ fn screen_case(
             case.detector_artifact = Some(artifact);
             command_temporary_directory(session, &mut run);
             run.env("ASAN_OPTIONS", ASAN_OPTIONS);
-            session.run(&format!("{label}-run"), &mut run)?
+            let execution = session.run(&format!("{label}-run"), &mut run)?;
+            (detector.toolchain.host.clone(), execution)
         }
     };
+    let (compatibility_target, execution) = execution;
+    let expected = target_expectation(case, &compatibility_target)
+        .unwrap_or_default()
+        .to_owned();
     case.validity = detector_validity(
         detector.mode,
         &execution,
-        &case.expected_stdout,
+        &expected,
         case.invalid_control,
     );
     case.outcome = Outcome::from_process(&execution);
@@ -1177,6 +1351,44 @@ fn screen_case(
     }
     Ok(())
 }
+fn unexecuted_cell(
+    target: &DetectorTarget,
+    seed: u64,
+    borrow_model: MiriBorrowModel,
+    provenance: MiriProvenance,
+    flags: String,
+    note: String,
+) -> SeedCell {
+    SeedCell {
+        target: target.triple.clone(),
+        target_host: target.host,
+        seed,
+        borrow_model,
+        provenance,
+        flags,
+        validity: Validity::Unknown,
+        outcome: Outcome::Unsupported,
+        note: Some(note),
+        detector_execution: None,
+    }
+}
+
+fn target_expectation<'a>(case: &'a CaseReport, target: &str) -> Option<&'a str> {
+    recorded_expectation(&case.expected_by_target, &case.expected_stdout, target)
+}
+
+fn recorded_expectation<'a>(
+    by_target: &'a BTreeMap<String, String>,
+    fallback: &'a str,
+    target: &str,
+) -> Option<&'a str> {
+    if by_target.is_empty() {
+        Some(fallback)
+    } else {
+        by_target.get(target).map(String::as_str)
+    }
+}
+
 fn detector_output_complete(output: &ProcessOutput) -> bool {
     output.stdout.len() <= OUTPUT_LIMIT && output.stderr.len() <= OUTPUT_LIMIT
 }
@@ -1237,6 +1449,9 @@ fn compare_native(
     verify_inputs(case)?;
     verify_native_compilers(reference, candidate, case.outcome)
         .inspect_err(|_| invalidate_identity(case))?;
+    let expected = target_expectation(case, &reference.host)
+        .unwrap_or_default()
+        .to_owned();
     let reference_binary = case
         .source
         .parent()
@@ -1273,7 +1488,7 @@ fn compare_native(
         case.reference_artifact = Some(artifact);
         command_temporary_directory(session, &mut command);
         let output = session.run(&format!("memory-{index:04}-reference-run"), &mut command)?;
-        let valid = exact_result(&output, &case.expected_stdout);
+        let valid = exact_result(&output, &expected);
         case.outcome = Outcome::from_process(&output);
         case.reference_execution = Some(output);
         verify_inputs(case)?;
@@ -1327,7 +1542,7 @@ fn compare_native(
         case.candidate_artifact = Some(artifact);
         command_temporary_directory(session, &mut command);
         let output = session.run(&format!("memory-{index:04}-candidate-run"), &mut command)?;
-        let valid = exact_result(&output, &case.expected_stdout);
+        let valid = exact_result(&output, &expected);
         case.outcome = Outcome::from_process(&output);
         case.candidate_execution = Some(output);
         verify_inputs(case)?;
@@ -1365,7 +1580,7 @@ fn export_failure(
     index: usize,
     case: &CaseReport,
 ) -> Result<()> {
-    let Some((kind, diagnostic, expected_exit)) = export_kind(case) else {
+    let Some((kind, diagnostic, expected_exit)) = export_kind(case, &reference.host) else {
         return Ok(());
     };
     let command = candidate.command(2)?;
@@ -1431,13 +1646,14 @@ fn export_failure(
     )
 }
 
-fn export_kind(case: &CaseReport) -> Option<(FailureKind, String, Option<i32>)> {
+fn export_kind(case: &CaseReport, host: &str) -> Option<(FailureKind, String, Option<i32>)> {
+    let expected = target_expectation(case, host)?;
     if case.invalid_control
         || case.validity != Validity::DetectorAccepted
         || case.outcome != Outcome::Fail
         || !case.compiler_defect
         || !process_passed(case.reference_compile.as_ref()?)
-        || !exact_result(case.reference_execution.as_ref()?, &case.expected_stdout)
+        || !exact_result(case.reference_execution.as_ref()?, expected)
     {
         return None;
     }
@@ -1489,16 +1705,42 @@ fn builtin_cases() -> Vec<Case> {
             origin: format!("builtin:{name}"),
             contract: contract.to_owned(),
             expected: expected.to_owned(),
+            target_expected: BTreeMap::new(),
             invalid_control: false,
         })
         .collect();
     cases.push(Case {
+        name: "target_layout".to_owned(),
+        source: include_str!("memory_fixtures/target_layout.rs").to_owned(),
+        origin: "builtin:target_layout".to_owned(),
+        contract: "The program prints pointer width and target endianness. Each selected target has its own expected line.".to_owned(),
+        expected: String::new(),
+        target_expected: layout_expectations(),
+        invalid_control: false,
+    });
+    cases.push(Case {
         name: "invalid_heap_control".to_owned(), source: include_str!("memory_fixtures/invalid_heap.rs").to_owned(),
         origin: "builtin:invalid_heap_control".to_owned(),
         contract: "Deliberately invalid. A volatile u64 read starts one element beyond a two-element heap allocation. Use only as a detector control. Never compare native compiler results.".to_owned(),
-        expected: String::new(), invalid_control: true,
+        expected: String::new(), target_expected: BTreeMap::new(), invalid_control: true,
     });
     cases
+}
+
+fn layout_expectations() -> BTreeMap<String, String> {
+    [
+        ("aarch64-apple-darwin", "64:little\n"),
+        ("aarch64-unknown-linux-gnu", "64:little\n"),
+        ("x86_64-apple-darwin", "64:little\n"),
+        ("x86_64-unknown-linux-gnu", "64:little\n"),
+        ("i686-unknown-linux-gnu", "32:little\n"),
+        ("wasm32-unknown-unknown", "32:little\n"),
+        ("powerpc64-unknown-linux-gnu", "64:big\n"),
+        ("s390x-unknown-linux-gnu", "64:big\n"),
+    ]
+    .into_iter()
+    .map(|(target, expected)| (target.to_owned(), expected.to_owned()))
+    .collect()
 }
 fn bounded_read(path: &Path) -> Result<String> {
     let mut options = fs::OpenOptions::new();
@@ -1573,6 +1815,7 @@ fn import_cases(root: &Path, contents: &str) -> Result<Vec<Case>> {
                 origin: source.display().to_string(),
                 contract,
                 expected: case.expected_stdout,
+                target_expected: case.target_expected_stdout,
                 invalid_control: false,
             })
         })
@@ -1609,6 +1852,98 @@ mod tests {
             peak_group_rss_bytes: None,
             elapsed_ms: 1,
         }
+    }
+
+    #[test]
+    fn the_target_list_defaults_to_the_host() {
+        assert_eq!(
+            requested_targets(&[], "aarch64-apple-darwin"),
+            vec!["aarch64-apple-darwin".to_owned()]
+        );
+        let configured = vec![
+            "wasm32-unknown-unknown".to_owned(),
+            "s390x-unknown-linux-gnu".to_owned(),
+        ];
+        assert_eq!(
+            requested_targets(&configured, "host"),
+            vec![
+                "host".to_owned(),
+                "wasm32-unknown-unknown".to_owned(),
+                "s390x-unknown-linux-gnu".to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_target_list_refuses_empty_repeated_and_oversized_values() {
+        assert!(validate_targets(&[String::new()]).is_err());
+        assert!(validate_targets(&["a".to_owned(), "a".to_owned()]).is_err());
+        let oversized: Vec<_> = (0..=MAX_MIRI_TARGETS)
+            .map(|index| format!("target-{index}"))
+            .collect();
+        assert!(validate_targets(&oversized).is_err());
+        assert!(validate_targets(&["a".to_owned(), "b".to_owned()]).is_ok());
+    }
+
+    #[test]
+    fn a_target_case_uses_its_recorded_line_or_the_shared_line() {
+        let empty = BTreeMap::new();
+        assert_eq!(
+            recorded_expectation(&empty, "42\n", "s390x-unknown-linux-gnu"),
+            Some("42\n")
+        );
+        let mut by_target = BTreeMap::new();
+        by_target.insert("wasm32-unknown-unknown".to_owned(), "32:little\n".to_owned());
+        assert_eq!(
+            recorded_expectation(&by_target, "", "wasm32-unknown-unknown"),
+            Some("32:little\n")
+        );
+        assert_eq!(
+            recorded_expectation(&by_target, "", "s390x-unknown-linux-gnu"),
+            None
+        );
+    }
+
+    #[test]
+    fn the_target_layout_fixture_names_width_and_endian() {
+        let expectations = layout_expectations();
+        assert_eq!(
+            expectations.get("wasm32-unknown-unknown").map(String::as_str),
+            Some("32:little\n")
+        );
+        assert_eq!(
+            expectations
+                .get("s390x-unknown-linux-gnu")
+                .map(String::as_str),
+            Some("64:big\n")
+        );
+        assert_eq!(
+            expectations
+                .get("aarch64-apple-darwin")
+                .map(String::as_str),
+            Some("64:little\n")
+        );
+    }
+
+    #[test]
+    fn imports_read_target_expectations() {
+        let directory = tempfile::tempdir().unwrap();
+        fs::write(directory.path().join("case.rs"), "fn main() {}\n").unwrap();
+        fs::write(
+            directory.path().join("manifest.json"),
+            r#"{"schema":1,"cases":[{"name":"layout","source":"case.rs","expected_stdout":"64:little\n","target_expected_stdout":{"wasm32-unknown-unknown":"32:little\n"},"validity_contract":"The program prints defined layout values."}]}"#,
+        )
+        .unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        let captured = bounded_read(&root.join("manifest.json")).unwrap();
+        let cases = import_cases(&root, &captured).unwrap();
+        assert_eq!(
+            cases[0]
+                .target_expected
+                .get("wasm32-unknown-unknown")
+                .map(String::as_str),
+            Some("32:little\n")
+        );
     }
 
     #[test]
@@ -1831,7 +2166,7 @@ mod tests {
                 miri_blake3: None,
                 cargo_miri: None,
                 cargo_miri_blake3: None,
-                sysroot: None,
+                targets: Vec::new(),
                 flags: Vec::new(),
                 runtime_options: None,
             };
@@ -1844,6 +2179,7 @@ mod tests {
                 validity_contract: "This control uses defined scalar Rust operations.".to_owned(),
                 expected_stdout: "42\n".to_owned(),
                 expected_stderr: String::new(),
+                expected_by_target: BTreeMap::new(),
                 invalid_control: false,
                 seed_cells: Vec::new(),
                 validity: Validity::Unknown,
@@ -1950,6 +2286,7 @@ mod tests {
                     validity_contract: "The source uses defined scalar Rust operations.".to_owned(),
                     expected_stdout: "34\n".to_owned(),
                     expected_stderr: String::new(),
+                    expected_by_target: BTreeMap::new(),
                     invalid_control: false,
                     seed_cells: Vec::new(),
                     validity: Validity::DetectorAccepted,
@@ -2241,6 +2578,7 @@ mod tests {
                 .to_owned(),
             expected_stdout: "true:true\n".to_owned(),
             expected_stderr: String::new(),
+            expected_by_target: BTreeMap::new(),
             invalid_control: false,
             seed_cells: Vec::new(),
             validity: Validity::DetectorAccepted,
@@ -2366,6 +2704,7 @@ mod tests {
                         .to_owned(),
                 expected_stdout: "34\n".to_owned(),
                 expected_stderr: String::new(),
+                expected_by_target: BTreeMap::new(),
                 invalid_control: false,
                 seed_cells: Vec::new(),
                 validity: Validity::DetectorAccepted,
@@ -2558,6 +2897,7 @@ mod tests {
             validity_contract: "A valid allocation".to_owned(),
             expected_stdout: String::new(),
             expected_stderr: String::new(),
+            expected_by_target: BTreeMap::new(),
             invalid_control: false,
             seed_cells: Vec::new(),
             validity: Validity::DetectorAccepted,
@@ -2577,26 +2917,29 @@ mod tests {
             verdict: Verdict::CandidateDefect,
             compiler_defect: true,
         };
-        assert!(matches!(export_kind(&case), Some((FailureKind::Ice, _, _))));
+        assert!(matches!(
+            export_kind(&case, "aarch64-apple-darwin"),
+            Some((FailureKind::Ice, _, _))
+        ));
         case.validity = Validity::Unknown;
-        assert!(export_kind(&case).is_none());
+        assert!(export_kind(&case, "aarch64-apple-darwin").is_none());
         case.validity = Validity::DetectorAccepted;
         case.invalid_control = true;
-        assert!(export_kind(&case).is_none());
+        assert!(export_kind(&case, "aarch64-apple-darwin").is_none());
         case.invalid_control = false;
         case.reference_execution = Some(output(ProcessStatus::Failure, "reference failed"));
-        assert!(export_kind(&case).is_none());
+        assert!(export_kind(&case, "aarch64-apple-darwin").is_none());
         case.reference_execution = Some(success.clone());
         case.candidate_compile = Some(success.clone());
         success.stdout = "different output".to_owned();
         case.candidate_execution = Some(success);
-        assert!(export_kind(&case).is_none());
+        assert!(export_kind(&case, "aarch64-apple-darwin").is_none());
         case.candidate_execution = Some(output(
             ProcessStatus::Failure,
             "thread 'main' panicked at src/main.rs:1:1:\nassertion failed: selected invariant",
         ));
         assert!(matches!(
-            export_kind(&case),
+            export_kind(&case, "aarch64-apple-darwin"),
             Some((FailureKind::Assertion, _, _))
         ));
     }
