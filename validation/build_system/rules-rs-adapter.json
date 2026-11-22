@@ -11,7 +11,10 @@
   "rust": "1.99.0",
   "target": "aarch64-apple-darwin",
   "process_wrapper_sha256": "284ed657e960110da18595dccbf3005ae011fd3441a6667f1794a062df3fc53c",
-  "targets": ["//consumer:bin_corpus_consumer", "//answer:lib"],
+  "targets": [
+    "//consumer:bin_corpus_consumer",
+    "//answer:lib"
+  ],
   "product": {
     "path": "bazel-bin/consumer/bin_corpus_consumer",
     "sha256": "bd77558a9835096c00da78c4c3023e0c6d0217f1f9451581b41574c621febd15",
@@ -25,13 +28,19 @@
   },
   "campaign": {
     "outcome": "blocked",
-    "reason": "Nix validation needs a trusted local daemon connection."
+    "reason": "The host Nix daemon is untrusted, and bazel vendor fails on the rules_rs @llvm archive on macOS."
   },
   "limitations": [
     "The manual target build passes, but the full cold and warm campaign did not run.",
     "The host Nix daemon is not trusted for sandbox and cache policy checks.",
     "The rules_rs arm is default off.",
     "The existing bazel and rules_rust arm stays unchanged.",
-    "No Skymetal or bazel-rs executable is pinned."
-  ]
+    "No Skymetal or bazel-rs executable is pinned.",
+    "The macOS vendor step fails in the rules_rs @llvm archive."
+  ],
+  "vendor": {
+    "outcome": "fail",
+    "command": "bazel vendor --repository_cache=... //consumer:bin_corpus_consumer //answer:lib",
+    "error": "@llvm//tools:llvm-ar select keys; third-party/boost-math extraction fails on macOS"
+  }
 }
