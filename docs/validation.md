@@ -2824,6 +2824,23 @@ A differing case stays `unverified` and keeps both artifacts.
 A missing root or tool reports `unsupported`.
 The lane checks build reproducibility, not compiler correctness.
 
+## Compare native Rust with the JVM codegen backend
+
+```sh
+./target/debug/compiler-lab validate jvm \
+  --cargo-jvm .tools/jvm-backend/cargo-jvm/target/release/cargo-jvm \
+  --backend-root .tools/jvm-backend \
+  --out runs/jvm
+```
+
+The lane runs `cargo jvm setup` once and then the ten default conformance fixtures.
+It compares JVM stdout with the native reference and the frozen expected output.
+It binds the backend dylib, `cargo-jvm`, and runtime jar before and after the run.
+The lane records the setup output, toolchains, and every case.
+A mismatch marks the case unverified.
+A missing backend or tool reports `unsupported`.
+The lane stays default-off and outside the default test suite.
+
 ## Compare generated SQL query Rust with SQLite
 
 The `sql-rust` check uses one fixed table, query, and row set.

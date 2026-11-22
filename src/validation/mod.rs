@@ -17,6 +17,7 @@ pub mod hermetic_llvm;
 pub mod incremental;
 pub mod isolation;
 pub mod json_schema;
+pub mod jvm;
 pub mod kani;
 pub mod lean_recheck;
 pub mod lifecycle;
@@ -184,6 +185,8 @@ pub enum Checks {
     SqlRust(sql_rust::Options),
     /// Compare generated Rust deserialization with an independent JSON Schema validator.
     JsonSchema(json_schema::Options),
+    /// Compare the native Rust reference with the pinned JVM codegen backend.
+    Jvm(jvm::Options),
     /// Compare host and pinned LLVM toolchains on the same C cases.
     HermeticLlvm(hermetic_llvm::Options),
     /// Compile and execute an explicit target through a named runner.
@@ -243,6 +246,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Incremental(options) => incremental::run(options),
         Checks::SqlRust(options) => sql_rust::run(options),
         Checks::JsonSchema(options) => json_schema::run(options),
+        Checks::Jvm(options) => jvm::run(options),
         Checks::HermeticLlvm(options) => hermetic_llvm::run(options),
         Checks::Target(options) => target::run(options),
     }

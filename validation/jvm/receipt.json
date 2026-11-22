@@ -99,10 +99,20 @@
     "class_files": 14198,
     "note": "This jar is the aggregate-fixture project. The corpus used throwaway projects."
   },
+  "lane": {
+    "command": "compiler-lab validate jvm --cargo-jvm .tools/jvm-backend/cargo-jvm/target/release/cargo-jvm --backend-root .tools/jvm-backend",
+    "report": "runs/jvm-lane3/report.json",
+    "outcome": "pass",
+    "matched_cases": 10,
+    "dylib_blake3": "27add53c4bd13c0f9250fd12d396ed7d6d4c11865ad427ac49b2b2dfa0e0754d",
+    "cargo_jvm_blake3": "ee664126e25562521af4dac0b691412952c6678fef5282da5a21856c30bb3356",
+    "runtime_jar_blake3": "6d56d748b17fbe94f2a939fc3a61d969aee5b82b59f18afcc836eb6b087309f4",
+    "note": "These digests bind the lane run. A later backend rebuild can change the files."
+  },
   "outcomes": {
     "lane": {
-      "status": "partial",
-      "reason": "All ten default conformance fixtures match native output. A default-off benchmark lane is not added."
+      "status": "pass",
+      "reason": "The default-off lane matches all ten default conformance fixtures."
     },
     "backend_build": "pass",
     "classfile_comparison": {
@@ -116,11 +126,13 @@
     "Hello world runs on the JVM backend.",
     "All ten default conformance fixtures print the same output on native and JVM paths.",
     "The cross-crate fixture runs through a two-crate path dependency.",
+    "The default-off `validate jvm` lane matches all ten fixtures.",
+    "The lane binds the backend dylib, cargo-jvm, and runtime jar digests around the run.",
     "The bookmark claims a faster-compile target.",
     "The author's speed claim is unverified and is not a lab result."
   ],
   "limitations": [
-    "The lab did not add a default-off JVM runner lane.",
+    "The lane depends on an external backend checkout and a completed `cargo jvm setup`.",
     "The classfile bytes were not compared with a second JVM backend or a Java reference.",
     "The corpus projects are throwaway and their jars are not retained.",
     "The existing Java lane and default lanes stay unchanged.",
