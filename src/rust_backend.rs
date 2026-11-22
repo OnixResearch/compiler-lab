@@ -1,7 +1,8 @@
 use crate::case::Case;
 use crate::codegen::{CodegenConfig, CodegenSelection};
 use crate::process::{
-    OUTPUT_LIMIT, ProcessOutput, ProcessStatus, run_command, run_command_with_budget,
+    OUTPUT_LIMIT, ProcessOutput, ProcessStatus, run_command, run_command_sampled_group,
+    run_command_sampled_group_with_budget, run_command_with_budget,
 };
 use crate::storage::StorageBudget;
 use anyhow::{Context, Result, ensure};
@@ -193,6 +194,7 @@ pub struct RustRunner {
     sequence: u64,
     prepared_projects: BTreeSet<PathBuf>,
     storage_budget: Option<StorageBudget>,
+    sample_group_rss: bool,
     codegen: CodegenConfig,
     frontend_jobs: Option<u32>,
     incremental: bool,
@@ -302,6 +304,7 @@ impl RustRunner {
             sequence: 0,
             prepared_projects: BTreeSet::new(),
             storage_budget: None,
+            sample_group_rss: false,
             codegen: CodegenConfig::default(),
             frontend_jobs: None,
             incremental: false,
@@ -313,6 +316,10 @@ impl RustRunner {
 
     pub fn set_storage_budget(&mut self, budget: StorageBudget) {
         self.storage_budget = Some(budget);
+    }
+
+    pub fn set_sample_group_rss(&mut self, value: bool) {
+        self.sample_group_rss = value;
     }
 
     pub fn set_codegen_config(&mut self, config: CodegenConfig) {
@@ -355,9 +362,13 @@ impl RustRunner {
     }
 
     fn command(&self, command: &mut Command, timeout: Duration) -> Result<ProcessOutput> {
-        match &self.storage_budget {
-            Some(budget) => run_command_with_budget(command, timeout, budget),
-            None => run_command(command, timeout),
+        match (&self.storage_budget, self.sample_group_rss) {
+            (Some(budget), true) => {
+                run_command_sampled_group_with_budget(command, timeout, budget)
+            }
+            (Some(budget), false) => run_command_with_budget(command, timeout, budget),
+            (None, true) => run_command_sampled_group(command, timeout),
+            (None, false) => run_command(command, timeout),
         }
     }
 

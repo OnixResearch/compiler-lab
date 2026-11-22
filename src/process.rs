@@ -491,7 +491,7 @@ pub fn run_command_traced(
         events: Vec::new(),
     };
     #[cfg(unix)]
-    let result = unix::run_with_sink(command, timeout, stdout_path, budget, &mut trace);
+    let result = unix::run_with_sink(command, timeout, stdout_path, budget, &mut trace, false);
     #[cfg(not(unix))]
     let result = {
         let _ = (command, timeout, stdout_path, budget);
@@ -505,7 +505,7 @@ pub fn run_command_traced(
 pub fn run_command(command: &mut Command, timeout: Duration) -> Result<ProcessOutput> {
     #[cfg(unix)]
     {
-        unix::run(command, timeout, None, None)
+        unix::run(command, timeout, None, None, false)
     }
     #[cfg(not(unix))]
     {
@@ -522,7 +522,7 @@ pub fn run_command_to_file(
 ) -> Result<ProcessOutput> {
     #[cfg(unix)]
     {
-        unix::run(command, timeout, Some(stdout), None)
+        unix::run(command, timeout, Some(stdout), None, false)
     }
     #[cfg(not(unix))]
     {
@@ -541,7 +541,40 @@ pub fn run_command_with_budget(
 ) -> Result<ProcessOutput> {
     #[cfg(unix)]
     {
-        unix::run(command, timeout, None, Some(budget))
+        unix::run(command, timeout, None, Some(budget), false)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (command, timeout, budget);
+        anyhow::bail!("bounded process execution needs Unix process groups")
+    }
+}
+
+/// Sample the process-group peak RSS while the command runs.
+pub fn run_command_sampled_group(
+    command: &mut Command,
+    timeout: Duration,
+) -> Result<ProcessOutput> {
+    #[cfg(unix)]
+    {
+        unix::run(command, timeout, None, None, true)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (command, timeout);
+        anyhow::bail!("bounded process execution needs Unix process groups")
+    }
+}
+
+/// Sample the process-group peak RSS under a storage budget.
+pub fn run_command_sampled_group_with_budget(
+    command: &mut Command,
+    timeout: Duration,
+    budget: &StorageBudget,
+) -> Result<ProcessOutput> {
+    #[cfg(unix)]
+    {
+        unix::run(command, timeout, None, Some(budget), true)
     }
     #[cfg(not(unix))]
     {
@@ -559,7 +592,7 @@ pub fn run_command_to_file_with_budget(
 ) -> Result<ProcessOutput> {
     #[cfg(unix)]
     {
-        unix::run(command, timeout, Some(stdout), Some(budget))
+        unix::run(command, timeout, Some(stdout), Some(budget), false)
     }
     #[cfg(not(unix))]
     {
@@ -712,8 +745,16 @@ mod unix {
         timeout: Duration,
         stdout_path: Option<&Path>,
         budget: Option<&StorageBudget>,
+        sample_group_rss: bool,
     ) -> Result<ProcessOutput> {
-        run_with_sink(command, timeout, stdout_path, budget, &mut NoTrace)
+        run_with_sink(
+            command,
+            timeout,
+            stdout_path,
+            budget,
+            &mut NoTrace,
+            sample_group_rss,
+        )
     }
 
     pub(super) fn run_with_sink<S: EventSink>(
@@ -722,6 +763,7 @@ mod unix {
         stdout_path: Option<&Path>,
         budget: Option<&StorageBudget>,
         sink: &mut S,
+        sample_group_rss: bool,
     ) -> Result<ProcessOutput> {
         let start = Instant::now();
         if let Some(cause) = storage_cause(budget)? {
@@ -771,7 +813,7 @@ mod unix {
             }
         })?;
         let group = child.id() as libc::pid_t;
-        let rss = GroupRssSampler::start(group);
+        let rss = sample_group_rss.then(|| GroupRssSampler::start(group));
         let mut process = ProcessGroup {
             child,
             group,
@@ -888,7 +930,7 @@ mod unix {
             stderr.push_str(&format!("[compiler-lab: {cause}]\n"));
         }
         let elapsed_ms = start.elapsed().as_millis().min(u64::MAX as u128) as u64;
-        let peak_group_rss_bytes = rss.finish();
+        let peak_group_rss_bytes = rss.and_then(GroupRssSampler::finish);
         let output = ProcessOutput {
             status: if storage_limit.is_some() {
                 ProcessStatus::StorageLimit

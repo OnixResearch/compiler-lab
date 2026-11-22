@@ -250,6 +250,7 @@ fn run_arm(
         Duration::from_millis(options.common.timeout_ms),
     )?;
     runner.set_storage_budget(session.budget.clone());
+    runner.set_sample_group_rss(true);
     runner.set_frontend_jobs(Some(jobs));
     runner.set_incremental(true);
     runner.set_timings(true);

@@ -36,6 +36,7 @@
 - Pin native Rust builds to `LINKER`, and keep `CC` for C build scripts.
 - Record a frontend-job pilot with CPU use and per-unit memory for 1, 2, 4, and 8 jobs.
 - Sample process-group peak RSS during commands and record it in incremental samples.
+- Enable the process-group sampler only for the incremental lane.
 - Record Frostbite and its Vine-to-ISA target as unavailable until a public artifact can be pinned.
 - Add a Miri seed option to the memory detector.
 - Record one memory detector cell per Miri seed, and use seed 0 for native comparison.
