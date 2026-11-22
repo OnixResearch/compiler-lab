@@ -33,7 +33,7 @@
     },
     "aggregate_sha256": "3b00c3ee33ab61d9ab2f45b3d2432353488c0747131f320852d54f5e4ccd691f"
   },
-  "faster_compcert": "unavailable",
+  "faster_compcert": "47733d5f5ac5bede09242683c4da7e057a723466",
   "limitations": [
     "The stock trusted base is recorded, not a proof of its definitions.",
     "No faster-compcert source or pin is public.",
@@ -60,5 +60,27 @@
       "gcc_stdout": "45\n",
       "match": true
     }
+  },
+  "faster": {
+    "checkout": "47733d5f5ac5bede09242683c4da7e057a723466",
+    "repository": "https://github.com/aananthv/CompCert",
+    "configure": "./configure aarch64-macos",
+    "build": {
+      "command": "make -j4",
+      "note": "The first attempt needed menhir on PATH; the retry completed."
+    },
+    "compiler": {
+      "ccomp_version": "The CompCert C verified compiler, version 3.18"
+    },
+    "demo": {
+      "compcert_stdout": "45\n",
+      "match": true
+    },
+    "trusted_base_changed": [
+      "common/Memory.v",
+      "x86/Asm.v",
+      "x86/TargetPrinter.ml"
+    ],
+    "timing_claim": "not measured"
   }
 }

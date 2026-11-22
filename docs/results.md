@@ -607,9 +607,13 @@ A mutated `common/Memory.v` changes the digest and names the changed file.
 The stock compiler built with `./configure aarch64-macos` and `make -j4` in 145 s.
 The [demo](../validation/compcert/demo.c) prints `45` under stock CompCert and gcc -O2.
 The CompCert object links against `runtime/libcompcert.a`.
+The public faster fork is pinned at `47733d5` from `aananthv/CompCert`.
+It built for `aarch64-macos` and printed the same `45`.
+The [faster diff](../validation/compcert/faster-diff.json) names three trusted files:
+`common/Memory.v`, `x86/Asm.v`, and `x86/TargetPrinter.ml`.
+The trusted base therefore differs from stock CompCert.
+The demo match is not a performance result, and no timing claim is made.
 The guard is default off.
-No public faster-compcert source or pin exists, so the faster comparison is
-blocked.
 A matching digest is not a proof of the trusted definitions.
 The default lanes stay unchanged.
 This record tracks [#259](https://github.com/brittonr/compiler-lab/issues/259).
@@ -628,7 +632,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | No TLA-Verus artifact; Dive checker runs; no Verus proof |
 | [#271](https://github.com/brittonr/compiler-lab/issues/271) | rules_rs adapter | Adapter added; manual build passes; fetch blocked by @llvm |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
-| [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Stock trusted base and demo match; no public faster source |
+| [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Stock and faster demo match; faster trusted base differs |
 | [#257](https://github.com/brittonr/compiler-lab/issues/257) | DeCompCert validator | Artifact anonymized; no public source or checker pin |
 | [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | Upstream artifact unpublished; tiny reference model passes |
 | [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |
