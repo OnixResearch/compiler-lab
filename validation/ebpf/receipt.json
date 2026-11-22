@@ -1,37 +1,19 @@
 {
   "schema": 1,
-  "compiler_lab_revision": "3cdd1e512f0b59200c1b8b95b32d947a55b1b841",
-  "issues": ["#249", "#248"],
-  "host": {
-    "os": "Darwin",
-    "arch": "arm64",
-    "clang": "21.1.8",
-    "bpf_targets": ["bpf", "bpfeb", "bpfel"],
-    "llvm_objdump": "/Users/brittonr/.swiftly/bin/llvm-objdump"
-  },
-  "tools": {
+  "issue": [249, 248],
+  "checks": {
+    "clang_bpf": true,
     "bpftool": false,
     "llvmbpf": false,
     "ubpf": false,
-    "llc": false,
     "aot_runner": false
   },
-  "outcomes": {
-    "lane": {
-      "status": "unsupported",
-      "reason": "The host has no bpftool, llvmbpf, ubpf, llc, or AOT runner. The host is Darwin arm64; the exact-byte and diagnostic lanes stay unrun."
-    },
-    "exact_byte_differential": "not-run",
-    "proof_diagnostics": "not-run"
-  },
-  "claims": [
-    "The proposed lane compares exact-byte interpreter, llvmbpf JIT, and AOT results.",
-    "The proposed diagnostic lane compares fixed, behavior-preserving repair oracles.",
-    "The author's tool and diagnostic claims are not lab results."
-  ],
+  "outcome": "blocked",
+  "run": false,
   "limitations": [
-    "The lab did not compile, load, or run an eBPF program.",
-    "The lab did not compare interpreter, JIT, or AOT bytes or outcomes.",
+    "Clang can emit BPF, but no interpreter or JIT runner is present.",
+    "No exact-byte differential ran.",
+    "No eBPF diagnostic repair comparison ran.",
     "The default lanes stay unchanged."
   ]
 }

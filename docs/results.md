@@ -696,6 +696,15 @@ No reconstruction ran.
 The [receipt](../validation/rtl_reconstruction/receipt.json) records the gate.
 This record tracks [#247](https://github.com/brittonr/compiler-lab/issues/247).
 
+### eBPF runner gate
+
+Clang can emit BPF.
+No bpftool, llvmbpf, ubpf, or AOT runner is present.
+No exact-byte differential ran.
+No eBPF diagnostic repair comparison ran.
+The [receipt](../validation/ebpf/receipt.json) records the gate.
+This record tracks [#249](https://github.com/brittonr/compiler-lab/issues/249) and [#248](https://github.com/brittonr/compiler-lab/issues/248).
+
 ### Artifacts awaiting tools
 
 The following issues keep their pins in the issue text.
@@ -717,7 +726,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | [#247](https://github.com/brittonr/compiler-lab/issues/247) | RTL reconstruction | No FPGA netlist or model; gate recorded |
 | [#263](https://github.com/brittonr/compiler-lab/issues/263) | Weak-memory litmus | Miri, herd7, rustc, and Cranelift; GenMC build blocked |
 | [#254](https://github.com/brittonr/compiler-lab/issues/254) | Matrix spacing experiment | No qualified TPU, CUDA, or P150 backend |
-| [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | Clang BPF present; no bpftool, llvmbpf, ubpf, or AOT runner |
+| [#249](https://github.com/brittonr/compiler-lab/issues/249), [#248](https://github.com/brittonr/compiler-lab/issues/248) | eBPF lanes | Clang BPF present; no runner; gate recorded |
 
 These gates stay separate from the record of completed runs.
 The completed JSON Schema, SQL-to-Rust, hermetic LLVM, Kamot, and JVM backend checks have separate sections.
