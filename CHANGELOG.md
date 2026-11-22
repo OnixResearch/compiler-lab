@@ -62,6 +62,7 @@
 - Add the buildlog reference model and its controls.
 - Record the Solar certification platform NO-GO.
 - Record the DeCompCert upstream gate.
+- Refresh the external artifact gates.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.

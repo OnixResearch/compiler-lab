@@ -554,13 +554,14 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 
 | Issue | Artifact | Gate |
 | --- | --- | --- |
-| [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README-only at `fbab339`; no release |
+| [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README and assets only at `3e83208`; no release or license |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Driver builds solar; its ELF check refuses the Mach-O host binary |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | No Soteria pin or opam; iddqd and dune present |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR and checkfree controls pass; decision INCONCLUSIVE |
-| [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Java 21 present; Dive checker runs; no Verus proof |
+| [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | No TLA-Verus artifact; Dive checker runs; no Verus proof |
+| [#271](https://github.com/brittonr/compiler-lab/issues/271) | rules_rs adapter | rules_rs v0.2.4 pin known; Bazel 9.3.1 setup absent |
 | [#260](https://github.com/brittonr/compiler-lab/issues/260) | K-semantics workflows | No K framework |
-| [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | Coq 9.1.1 present; no CompCert or faster-compcert pin |
+| [#259](https://github.com/brittonr/compiler-lab/issues/259) | CompCert qualification | No public faster-compcert source; Rocq 9.1.1 and OCaml 5.4.1 present |
 | [#257](https://github.com/brittonr/compiler-lab/issues/257) | DeCompCert validator | Artifact anonymized; no public source or checker pin |
 | [#258](https://github.com/brittonr/compiler-lab/issues/258) | buildlog provenance | Upstream artifact unpublished; tiny reference model passes |
 | [#251](https://github.com/brittonr/compiler-lab/issues/251) | P4-to-Rust | No x4c |
