@@ -474,6 +474,22 @@ A passing build is not proof admission of any theorem.
 The two builds do not share a toolchain.
 This record tracks [#274](https://github.com/brittonr/compiler-lab/issues/274) and [#273](https://github.com/brittonr/compiler-lab/issues/273).
 
+### Ternary LLM FPGA write-up
+
+The [post](https://ankitg.me/blog/vibecoding-inference-chip/) reports agent-authored C++ and Verilog for a bit-exact ternary LLM datapath on an AWS F2 FPGA.
+The author's token, clock, and "just worked" claims are unverified.
+The [placeholder repo](https://github.com/ankitvgupta/fpga-inference) has no commits, no default tree, no license, and no SHA.
+The Verilog and C++ sources, the bit-exact contract, and a pinned reference are unavailable.
+The artifact gate stops the admission arm.
+The lab did not run Verilog, C++, or FPGA admission.
+
+A future arm needs the sources, the contract, a pinned reference, and the tool versions.
+It would use the existing hardware evidence profiles and the Verilog lane.
+A new HLS, Vitis, or Vivado lane is out of scope.
+F2 capacity is out of scope.
+Serving measurements stay in [Inference Lab #56](https://github.com/OnixResearch/inference-lab/issues/56).
+This record tracks [#270](https://github.com/brittonr/compiler-lab/issues/270).
+
 ## Unavailable model evaluations
 
 Some model evaluations need a named model or harness that the lab cannot call.
