@@ -303,6 +303,7 @@ The pilot uses one seed and one size.
 It does not show whole-workspace or incremental behavior.
 A single large crate can differ from a workspace.
 The observed p50 values are not a speedup claim.
+The [frontend jobs receipt](../validation/frontend-jobs/receipt.json) records one pilot and its repeat.
 
 Run every arm on the same host and nightly.
 Keep Cargo jobs, features, source, and codegen settings constant.

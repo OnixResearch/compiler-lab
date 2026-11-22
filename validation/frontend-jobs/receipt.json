@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "compiler_lab_revision": "a1fde029e0ca51a9f922db023251962155eb6a96",
+  "issue": 256,
+  "toolchain": {
+    "name": "nightly-2026-11-14",
+    "release": "1.102.0-nightly",
+    "commit_hash": "5f4effd579500175af844241eb179e756190f1e7",
+    "commit_date": "2026-11-13",
+    "host": "aarch64-apple-darwin"
+  },
+  "configuration": {
+    "lane": "rust",
+    "group": "compilers",
+    "sizes": [24],
+    "seeds": [1],
+    "warmup": 1,
+    "samples": 2,
+    "iterations": 10,
+    "cache": "cold",
+    "frontend_jobs": [1, 2, 4, 8],
+    "flag": "-Zunstable-options --jobs-frontend=N"
+  },
+  "flag_evidence": {
+    "o0": {
+      "1": "--jobs-frontend=1",
+      "2": "--jobs-frontend=2",
+      "4": "--jobs-frontend=4",
+      "8": "--jobs-frontend=8"
+    },
+    "o2": {
+      "1": "--jobs-frontend=1",
+      "2": "--jobs-frontend=2",
+      "4": "--jobs-frontend=4",
+      "8": "--jobs-frontend=8"
+    },
+    "source": "The retained build stderr names the rustc invocation."
+  },
+  "cohorts": [
+    {
+      "run": "first",
+      "frontend_jobs": 1,
+      "p50_compilation_ns": 264000000,
+      "p50_total_ns": 479007250
+    },
+    {
+      "run": "first",
+      "frontend_jobs": 2,
+      "p50_compilation_ns": 248000000,
+      "p50_total_ns": 414093625
+    },
+    {
+      "run": "first",
+      "frontend_jobs": 4,
+      "p50_compilation_ns": 244000000,
+      "p50_total_ns": 409617083
+    },
+    {
+      "run": "first",
+      "frontend_jobs": 8,
+      "p50_compilation_ns": 254000000,
+      "p50_total_ns": 470365750
+    },
+    {
+      "run": "repeat",
+      "frontend_jobs": 1,
+      "p50_compilation_ns": 256000000,
+      "p50_total_ns": 418472209
+    },
+    {
+      "run": "repeat",
+      "frontend_jobs": 2,
+      "p50_compilation_ns": 463000000,
+      "p50_total_ns": 653753792
+    },
+    {
+      "run": "repeat",
+      "frontend_jobs": 4,
+      "p50_compilation_ns": 242000000,
+      "p50_total_ns": 401782208
+    },
+    {
+      "run": "repeat",
+      "frontend_jobs": 8,
+      "p50_compilation_ns": 261000000,
+      "p50_total_ns": 432699875
+    }
+  ],
+  "outcomes": {
+    "lane": {
+      "status": "pass",
+      "reason": "Eight cold pilots completed on one pinned nightly. Both the O0 and O2 command archives name the requested frontend job count."
+    },
+    "flag_forwarded": true,
+    "runs": 8,
+    "reproducibility": "overlapping-p50-ranges"
+  },
+  "claims": [
+    "The pinned nightly accepts `-Zunstable-options --jobs-frontend=N`.",
+    "The retained O0 and O2 build stderr name the requested job count.",
+    "The first and repeat pilots complete for job counts 1, 2, 4, and 8.",
+    "The p50 ranges overlap, including a slower repeat for two jobs.",
+    "The pilot supports no speedup claim."
+  ],
+  "limitations": [
+    "The pilot uses one seed, one size, one host, and two samples.",
+    "The work is one large crate, not a whole workspace.",
+    "The pilot does not use the incremental edit lane.",
+    "Wall-clock timing is noisy. The repeat for two jobs is an outlier.",
+    "The default pin, backend behavior, and comparison rules stay unchanged."
+  ]
+}

@@ -698,6 +698,25 @@ The lane checks build reproducibility, not compiler correctness.
 The default lanes stay unchanged.
 This record tracks [#261](https://github.com/brittonr/compiler-lab/issues/261).
 
+### Nightly frontend jobs pilot
+
+The [receipt](../validation/frontend-jobs/receipt.json) records eight cold pilots on nightly-2026-11-14.
+The pilots compare job counts 1, 2, 4, and 8 on one large generated case.
+
+| Jobs | First p50 (ms) | Repeat p50 (ms) |
+|---:|---:|---:|
+| 1 | 479 | 418 |
+| 2 | 414 | 654 |
+| 4 | 410 | 402 |
+| 8 | 470 | 433 |
+
+Both the O0 and O2 build archives name `--jobs-frontend=N`.
+The p50 ranges overlap, and the two-job repeat is slower.
+The pilot supports no speedup claim.
+It does not cover a whole workspace or the incremental lane.
+The default pins and comparison rules stay unchanged.
+This record tracks [#256](https://github.com/brittonr/compiler-lab/issues/256).
+
 ## Unavailable model evaluations
 
 Some model evaluations need a named model or harness that the lab cannot call.

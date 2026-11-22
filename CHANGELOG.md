@@ -35,6 +35,7 @@
 - Compare normalized IR and run output for three C cases.
 - Run `opt` and `llc` on both IR files and compare object bytes.
 - Link both objects with the pinned clang and compare linked bytes.
+- Record the nightly frontend-jobs pilot and receipt.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
