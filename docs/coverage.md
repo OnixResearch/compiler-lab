@@ -128,6 +128,13 @@ An empty corpus or an exploration trial chooses a fresh case.
 The novelty policy is a deterministic fixture, not a trained model.
 A held-out evaluation remains separate work.
 
+`--replay-decisions <path>` reruns the campaign from a retained `decisions.json`.
+The replay uses the recorded policy and actions.
+It checks each action against the stable eligible set and observation digest.
+A missing trial, changed action, stale parent, or changed corpus stops the replay.
+The observation hash uses novelty features, not run timing.
+The feature version is `guided-parent-v2`.
+
 ## Interpret live feedback
 
 The metric counts executed, non-gap source region entries by filename, line, and column.

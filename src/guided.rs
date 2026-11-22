@@ -60,6 +60,8 @@ pub enum Policy {
     NoveltyPerCost,
 }
 
+const FEATURE_VERSION: &str = "guided-parent-v2";
+
 #[derive(Serialize)]
 pub struct Settings {
     pub cases: u32,
@@ -74,6 +76,7 @@ pub struct Settings {
     pub semantic_budget: u32,
     pub retention: Retention,
     pub policy: Policy,
+    pub replay_decisions: Option<PathBuf>,
 }
 
 #[derive(Serialize)]
@@ -100,6 +103,7 @@ struct SemanticPolicy {
     unreachable_evidence: &'static str,
 }
 
+#[derive(Clone)]
 struct CorpusCase {
     index: u32,
     case: Case,
@@ -108,28 +112,28 @@ struct CorpusCase {
     total_ns: u64,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Decision {
     trial: u32,
-    action: &'static str,
+    action: String,
     parent: Option<u32>,
-    reason: &'static str,
+    reason: String,
     observation_blake3: String,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct DecisionLog {
     schema: u32,
     policy: Policy,
-    feature_version: &'static str,
+    feature_version: String,
     policy_blake3: String,
     decisions: Vec<Decision>,
 }
 
 struct Choice {
-    action: &'static str,
+    action: String,
     parent: Option<u32>,
-    reason: &'static str,
+    reason: String,
     observation_blake3: String,
 }
 
@@ -297,7 +301,12 @@ fn elapsed_ns(started: Instant) -> u64 {
     started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
 }
 
-fn choose_parent(policy: Policy, trial: u32, seed: u64, corpus: &[CorpusCase]) -> Result<Choice> {
+fn observation_hash(
+    policy: Policy,
+    trial: u32,
+    seed: u64,
+    corpus: &[CorpusCase],
+) -> Result<String> {
     let eligible: Vec<serde_json::Value> = corpus
         .iter()
         .map(|parent| {
@@ -305,34 +314,47 @@ fn choose_parent(policy: Policy, trial: u32, seed: u64, corpus: &[CorpusCase]) -
                 "parent": parent.index,
                 "new_regions": parent.new_regions,
                 "new_targets": parent.new_targets,
-                "total_ns": parent.total_ns,
             })
         })
         .collect();
     let observation = serde_json::json!({
         "schema": 1,
-        "feature_version": "guided-parent-v1",
+        "feature_version": FEATURE_VERSION,
         "policy": policy,
         "trial": trial,
         "seed": seed,
         "exploration_every": 4,
         "eligible": eligible,
     });
-    let observation_blake3 =
-        blake3::hash(&serde_json::to_vec(&observation)?).to_hex().to_string();
+    Ok(blake3::hash(&serde_json::to_vec(&observation)?)
+        .to_hex()
+        .to_string())
+}
+
+fn policy_blake3(policy: Policy) -> Result<String> {
+    Ok(blake3::hash(&serde_json::to_vec(&serde_json::json!({
+        "policy": policy,
+        "feature_version": FEATURE_VERSION,
+    }))?)
+    .to_hex()
+    .to_string())
+}
+
+fn choose_parent(policy: Policy, trial: u32, seed: u64, corpus: &[CorpusCase]) -> Result<Choice> {
+    let observation_blake3 = observation_hash(policy, trial, seed, corpus)?;
     if trial.is_multiple_of(4) {
         return Ok(Choice {
-            action: "fresh",
+            action: "fresh".to_owned(),
             parent: None,
-            reason: "exploration",
+            reason: "exploration".to_owned(),
             observation_blake3,
         });
     }
     if corpus.is_empty() {
         return Ok(Choice {
-            action: "fresh",
+            action: "fresh".to_owned(),
             parent: None,
-            reason: "empty-corpus",
+            reason: "empty-corpus".to_owned(),
             observation_blake3,
         });
     }
@@ -353,9 +375,49 @@ fn choose_parent(policy: Policy, trial: u32, seed: u64, corpus: &[CorpusCase]) -
         "The policy chose a parent outside the corpus"
     );
     Ok(Choice {
-        action: "mutate",
+        action: "mutate".to_owned(),
         parent: Some(parent),
-        reason: "eligible-parent",
+        reason: "eligible-parent".to_owned(),
+        observation_blake3,
+    })
+}
+
+fn replay_decision(
+    decisions: &[Decision],
+    trial: u32,
+    policy: Policy,
+    seed: u64,
+    corpus: &[CorpusCase],
+) -> Result<Choice> {
+    let decision = decisions
+        .iter()
+        .find(|decision| decision.trial == trial)
+        .with_context(|| format!("The retained decision log has no trial {trial}"))?;
+    let observation_blake3 = observation_hash(policy, trial, seed, corpus)?;
+    ensure!(
+        decision.observation_blake3 == observation_blake3,
+        "The corpus diverged at trial {trial}"
+    );
+    match decision.action.as_str() {
+        "fresh" => ensure!(
+            decision.parent.is_none(),
+            "The retained fresh decision names a parent"
+        ),
+        "mutate" => {
+            let parent = decision
+                .parent
+                .context("The retained mutation decision has no parent")?;
+            ensure!(
+                corpus.iter().any(|candidate| candidate.index == parent),
+                "The retained mutation parent is outside the corpus"
+            );
+        }
+        action => anyhow::bail!("The retained decision action {action} is unsupported"),
+    }
+    Ok(Choice {
+        action: decision.action.clone(),
+        parent: decision.parent,
+        reason: decision.reason.clone(),
         observation_blake3,
     })
 }
@@ -408,6 +470,7 @@ fn copy_bundle(source: &Path, destination: &Path) -> Result<()> {
 }
 
 pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
+    let mut settings = settings;
     let started = Instant::now();
     ensure!(
         (1..=100_000).contains(&settings.cases),
@@ -429,6 +492,25 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         settings.retention != Retention::Semantic || settings.semantic_budget > 0,
         "Semantic retention needs a positive --budget"
     );
+    let replay_decisions = if let Some(path) = &settings.replay_decisions {
+        let bytes = fs::read(path)
+            .with_context(|| format!("The retained decisions are absent at {}", path.display()))?;
+        let log: DecisionLog =
+            serde_json::from_slice(&bytes).context("The retained decisions do not decode")?;
+        ensure!(log.schema == 1, "The retained decision schema is not 1");
+        ensure!(
+            log.feature_version == FEATURE_VERSION,
+            "The retained decision feature version differs"
+        );
+        ensure!(
+            log.policy_blake3 == policy_blake3(log.policy)?,
+            "The retained decision policy digest differs"
+        );
+        settings.policy = log.policy;
+        Some(log.decisions)
+    } else {
+        None
+    };
     let manifest = manifest
         .canonicalize()
         .with_context(|| format!("The lab manifest is absent at {}", manifest.display()))?;
@@ -497,14 +579,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         ..Default::default()
     };
     let mut decisions = Vec::<Decision>::new();
-    let policy_blake3 = blake3::hash(
-        &serde_json::to_vec(&serde_json::json!({
-            "policy": settings.policy,
-            "feature_version": "guided-parent-v1",
-        }))?,
-    )
-    .to_hex()
-    .to_string();
+    let policy_blake3 = policy_blake3(settings.policy)?;
     lab::write_json(&out.join("guided.json"), &report)?;
     let campaign = (|| -> Result<()> {
         budget.check()?;
@@ -524,12 +599,17 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             let trial_started = Instant::now();
             let generation_started = Instant::now();
             let seed = settings.seed.wrapping_add(u64::from(index));
+            let choice = if let Some(decisions) = &replay_decisions {
+                replay_decision(decisions, index, settings.policy, settings.seed, &corpus)?
+            } else {
+                choose_parent(settings.policy, index, settings.seed, &corpus)?
+            };
             let Choice {
                 action,
                 parent,
                 reason,
                 observation_blake3,
-            } = choose_parent(settings.policy, index, settings.seed, &corpus)?;
+            } = choice;
             let (case, parent) = match parent {
                 Some(parent) => {
                     let entry = corpus
@@ -848,7 +928,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         &DecisionLog {
             schema: 1,
             policy: settings.policy,
-            feature_version: "guided-parent-v1",
+            feature_version: FEATURE_VERSION.to_owned(),
             policy_blake3,
             decisions,
         },
@@ -915,8 +995,8 @@ fn the_round_robin_policy_keeps_the_previous_choice() {
 #[test]
 fn the_novelty_policy_chooses_the_higher_score() {
     let corpus = policy_corpus();
-    let choice = choose_parent(Policy::NoveltyPerCost, 1, 1, &corpus)
-        .expect("The policy chooses a parent");
+    let choice =
+        choose_parent(Policy::NoveltyPerCost, 1, 1, &corpus).expect("The policy chooses a parent");
     assert_eq!(choice.parent, Some(20));
 }
 
@@ -927,6 +1007,26 @@ fn exploration_trials_choose_a_fresh_case() {
         .expect("The policy chooses a fresh case");
     assert_eq!(choice.action, "fresh");
     assert_eq!(choice.parent, None);
+}
+
+#[test]
+fn a_decision_replay_rejects_a_changed_corpus() {
+    let corpus = policy_corpus();
+    let choice =
+        choose_parent(Policy::NoveltyPerCost, 1, 1, &corpus).expect("The policy chooses a parent");
+    let decision = Decision {
+        trial: 1,
+        action: choice.action.clone(),
+        parent: choice.parent,
+        reason: choice.reason.clone(),
+        observation_blake3: choice.observation_blake3.clone(),
+    };
+    let replay = replay_decision(&[decision.clone()], 1, Policy::NoveltyPerCost, 1, &corpus)
+        .expect("The decision replays");
+    assert_eq!(replay.parent, Some(20));
+    let mut changed = corpus.clone();
+    changed[1].new_regions = 0;
+    assert!(replay_decision(&[decision], 1, Policy::NoveltyPerCost, 1, &changed).is_err());
 }
 
 #[cfg(test)]
@@ -1008,6 +1108,7 @@ mod tests {
                 semantic_budget: 0,
                 retention: Retention::Semantic,
                 policy: Policy::RoundRobin,
+                replay_decisions: None,
             },
         );
         assert!(result.is_err());
@@ -1049,6 +1150,7 @@ mod tests {
                         semantic_budget,
                         retention,
                         policy: Policy::RoundRobin,
+                        replay_decisions: None,
                     },
                 )
                 .unwrap(),
