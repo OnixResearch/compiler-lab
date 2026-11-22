@@ -2815,6 +2815,7 @@ The flags fix the optimization level, the stack protector, and the frame-pointer
 The lane writes normalized LLVM IR and an executable for each case.
 It compares the normalized IR bytes and the run output.
 It records both clang versions and the `opt`, `llc`, and `llvm-link` identities.
+The executable digests stay in the report without an equality claim.
 A differing case stays `unverified` and keeps both artifacts.
 A missing root or tool reports `unsupported`.
 The lane checks build reproducibility, not compiler correctness.

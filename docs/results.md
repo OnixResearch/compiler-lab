@@ -686,9 +686,10 @@ This record tracks [#262](https://github.com/brittonr/compiler-lab/issues/262).
 
 ### Hermetic LLVM toolchain gate
 
-The [receipt](../validation/hermetic-llvm/receipt.json) records the earlier host gate and the missing PATH tools.
-The lane now starts with a pinned LLVM root and a raw clang driver.
-Three C cases produce identical normalized IR and run output.
+The [receipt](../validation/hermetic-llvm/receipt.json) records the pass and the prior host gate.
+The lane starts with a pinned LLVM root and a raw clang driver.
+Three C cases produce identical normalized IR and identical run output.
+The executable bytes differ, and the receipt keeps both digests.
 The recorded tools name clang 21.1.8 and the LLVM 21.1.8 tools.
 A differing case would stay `unverified` and keep both artifacts.
 The lane checks build reproducibility, not compiler correctness.

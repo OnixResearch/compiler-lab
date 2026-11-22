@@ -1,32 +1,134 @@
 {
   "schema": 1,
-  "compiler_lab_revision": "88a609f0109dc26c9780884104b64102df9efaa6",
+  "compiler_lab_revision": "ad6952387ebbddf381fe010b99a9cdbadb80f19b",
+  "lane": "hermetic-llvm",
   "host": {
     "os": "Darwin",
     "arch": "arm64",
     "clang": "21.1.8"
   },
   "tools": {
-    "llvm_link": false,
-    "opt": false,
-    "llc": false,
-    "llvm_config": false
+    "host_clang": {
+      "path": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang",
+      "blake3": "3166a118312aa671b4b1a42e298ead30051ff1592db210edcb94d81b3dac2993",
+      "version": "clang version 21.1.8"
+    },
+    "hermetic_clang": {
+      "path": "/nix/store/1g31prgnyak0bdszc40z72lmafkhjz64-clang-21.1.8/bin/clang",
+      "blake3": "a8dd1b8cfc6c07c0fbe773aba887116c64472605a8386666f534948cc9b497cb",
+      "version": "clang version 21.1.8"
+    },
+    "opt": {
+      "path": "/nix/store/3kng3lq3x887gb3f3ml6c95yqndp1igh-llvm-21.1.8/bin/opt",
+      "blake3": "552a4b2adff38d8d274b2341b9a492d6406c283f3b51f6f8f190a63e9bf3a4e3",
+      "version": "LLVM version 21.1.8"
+    },
+    "llc": {
+      "path": "/nix/store/3kng3lq3x887gb3f3ml6c95yqndp1igh-llvm-21.1.8/bin/llc",
+      "blake3": "8e0e972553b18d67805bb741a8f708a6a57126a5124d8fc005ce31bdbb6b9e6b",
+      "version": "LLVM version 21.1.8"
+    },
+    "llvm_link": {
+      "path": "/nix/store/3kng3lq3x887gb3f3ml6c95yqndp1igh-llvm-21.1.8/bin/llvm-link",
+      "blake3": "ab0e169b9959e434fcbb0c7f931412d679437f15e4f138710c7899f159a97626",
+      "version": "LLVM version 21.1.8"
+    }
   },
+  "flags": [
+    "-O2",
+    "-std=c11",
+    "-ffp-contract=off",
+    "-fno-fast-math",
+    "-fstack-protector-strong",
+    "-Xclang",
+    "-stack-protector-buffer-size",
+    "-Xclang",
+    "4",
+    "-fno-omit-frame-pointer",
+    "-Xclang",
+    "-mframe-pointer=all",
+    "-fzero-call-used-regs=used-gpr",
+    "-Wall",
+    "-Werror"
+  ],
+  "cases": [
+    {
+      "name": "arith",
+      "source_blake3": "ab703d0442333e2098a55fcc9095d63305ad87a8dbc827de760dd42c1cf7e0c8",
+      "host_ir_blake3": "26862beacedf64d9d63c115a45a9276715b50189318b99acff3c882e0f00fb3e",
+      "hermetic_ir_blake3": "26862beacedf64d9d63c115a45a9276715b50189318b99acff3c882e0f00fb3e",
+      "ir_equal": true,
+      "host_executable": {
+        "blake3": "330fdf863358db8b499dd224215d000e6ddb61eb43f702f9e202010e4c816e3a",
+        "bytes": 33432
+      },
+      "hermetic_executable": {
+        "blake3": "8e704fc00a3f68d73b9c922c21b4531b730812b32b7ab4398368c0274b188025",
+        "bytes": 33432
+      },
+      "stdout": "135\n"
+    },
+    {
+      "name": "structs",
+      "source_blake3": "43852b59d3d9c6cad3468dda4766777920d2d7aa9a11f4edb5ef28eeaf0809c3",
+      "host_ir_blake3": "ed123b575603fe2f218f13366c2cc5e00e5990be64487faf00b4a56e52d737ae",
+      "hermetic_ir_blake3": "ed123b575603fe2f218f13366c2cc5e00e5990be64487faf00b4a56e52d737ae",
+      "ir_equal": true,
+      "host_executable": {
+        "blake3": "09f997d443f52be564e2247fd1b964b61abac58d2847af56baf9e6667ddad732",
+        "bytes": 33432
+      },
+      "hermetic_executable": {
+        "blake3": "df251bb7d626814917dedf9a97d6a69df2057710b7dc2aaca7dba4076e55f0e5",
+        "bytes": 33432
+      },
+      "stdout": "7:14\n"
+    },
+    {
+      "name": "scalars",
+      "source_blake3": "befe32b614cb9f868656f0d5b9a44a385cfeaed61be073df6feb7421618b3ce6",
+      "host_ir_blake3": "6c83c3643266646fc04e024f03e69828edc954981d13fc16c1fc0d529cc50854",
+      "hermetic_ir_blake3": "6c83c3643266646fc04e024f03e69828edc954981d13fc16c1fc0d529cc50854",
+      "ir_equal": true,
+      "host_executable": {
+        "blake3": "ab4d984107d0d4e9c56d8d314cdbe5e65bceb09462f7309e4909c7aee38411e0",
+        "bytes": 33432
+      },
+      "hermetic_executable": {
+        "blake3": "9a9805a8f0074254059bf1a8ec98015c421cafbb2abe49623cd963e1ec5791d6",
+        "bytes": 33432
+      },
+      "stdout": "27.75\n"
+    }
+  ],
   "outcomes": {
     "lane": {
-      "status": "unsupported",
-      "reason": "The host has Clang 21.1.8, but no llvm-link, opt, llc, or llvm-config. The lane did not start."
+      "status": "pass",
+      "reason": "Three C cases produced identical normalized IR and identical run output."
     },
-    "hermetic_build": "not-run",
-    "artifact_reproduction": "not-run"
+    "artifact_reproduction": "ir-identical-run-output-identical",
+    "executable_bytes": "retained-different"
+  },
+  "prior_gate": {
+    "compiler_lab_revision": "88a609f0109dc26c9780884104b64102df9efaa6",
+    "outcomes": {
+      "lane": {
+        "status": "unsupported",
+        "reason": "The host had Clang 21.1.8, but no llvm-link, opt, llc, or llvm-config on PATH. The lane did not start."
+      }
+    }
   },
   "claims": [
-    "The proposed lane reproduces one LLVM toolchain build and compares retained artifacts.",
-    "Clang alone does not supply the linked LLVM tools."
+    "The same three C sources produce identical normalized LLVM IR under the host clang and the pinned clang.",
+    "Both executables produce the same stdout for every case.",
+    "The two clang drivers name version 21.1.8.",
+    "The pinned opt, llc, and llvm-link name version 21.1.8."
   ],
   "limitations": [
-    "The lab did not build an LLVM toolchain.",
-    "The lab did not compare two hermetic builds.",
-    "The default lanes stay unchanged."
+    "This run covers one macOS arm64 host.",
+    "The lane does not run opt, llc, or llvm-link. It records their identities.",
+    "The executable bytes differ and do not establish byte-for-byte reproducibility.",
+    "The lane does not build Bazel or a Bazel hermetic toolchain.",
+    "Identical IR and output are build reproducibility evidence, not compiler correctness."
   ]
 }
