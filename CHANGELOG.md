@@ -40,6 +40,7 @@
 - Record Frostbite and its Vine-to-ISA target as unavailable until a public artifact can be pinned.
 - Record the Xenos no-tools machine-code claims and the unavailable Sol gate.
 - Record the Elixir process-types prototype as unsupported for lack of Elixir 1.20.4.
+- Record the Physlib and CSLib Lean builds as unsupported for lack of their pinned toolchains.
 - Add a Miri seed option to the memory detector.
 - Record one memory detector cell per Miri seed, and use seed 0 for native comparison.
 - Fail the default-off Veil lane when a verdict, control, or panic differs from its expectation.

@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "status": "unsupported",
+  "reason": "The host has no Lean v4.36.0 or v4.37.0-rc1 toolchain.",
+  "command": null,
+  "wall_time_ms": null,
+  "libraries": [
+    {
+      "name": "Physlib",
+      "url": "https://github.com/leanprover-community/physlib",
+      "revision": "56430c65b76f73c7c25fc03eed46be1d888520bb",
+      "lean": "leanprover/lean4:v4.36.0",
+      "lean_revision": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9",
+      "mathlib": "v4.36.0",
+      "mathlib_revision": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+      "target": "Physlib"
+    },
+    {
+      "name": "CSLib",
+      "url": "https://github.com/leanprover/cslib",
+      "revision": "7c95c37f952458306479b64468cb98d101ee1cf1",
+      "lean": "leanprover/lean4:v4.37.0-rc1",
+      "lean_revision": "0b77e12952ad39077d80d8bd6b66d601f225c321",
+      "mathlib": "v4.37.0-rc1",
+      "mathlib_revision": "31ce06eaadf4a200c0e1407c5f10953cf606b8f8",
+      "target": "Cslib"
+    }
+  ],
+  "outcomes": {
+    "Physlib": "unsupported",
+    "CSLib": "unsupported"
+  },
+  "notes": [
+    "A passing build is not proof admission of any theorem.",
+    "The two libraries do not share a Lean toolchain.",
+    "The arms stay opt-in and out of default lanes."
+  ]
+}

@@ -444,20 +444,35 @@ The [paper](https://arxiv.org/abs/2611.26563) and the pinned [prototype](https:/
 The claims and timing figures are the authors'.
 The prototype is pinned at `2cda5f21a99f5d6f92004be6da0d498c36fb6add`.
 It uses Apache 2.0.
-It names Elixir 1.20.4 as its required series.
+It needs Elixir 1.20.4.
 
 The vendored type work is pinned at `3db494d4039b5786e92167cc18368aa4ba36733f`.
 The online playground is not a lab dependency.
 The default lab has no Elixir lane.
 
-The host has no Elixir 1.20.4 series compiler.
+The host has no Elixir 1.20.4 compiler.
 The build did not start.
 The accepted and rejected example arms are unsupported.
 A no-run report is the complete first arm.
 
-A future arm needs the pinned Elixir series, the prototype at the pin, and the two frozen examples.
+A future arm needs Elixir 1.20.4, the prototype at the pin, and the two frozen examples.
 The prototype and the vendored work stay out of the default path.
 This record tracks [#272](https://github.com/brittonr/compiler-lab/issues/272).
+
+### Physlib and CSLib Lean builds
+
+Two pinned Lean libraries need separate toolchains.
+The [Lean library manifest](../validation/lean-libraries/manifest.json) pins Physlib at `56430c6` with Lean `v4.36.0` and Mathlib `v4.36.0`.
+The same manifest pins CSLib at `7c95c37` with Lean `v4.37.0-rc1` and Mathlib `v4.37.0-rc1`.
+The host has no Lean `v4.36.0` or `v4.37.0-rc1` toolchain.
+Both first arms are unsupported.
+The no-run report keeps the pins and the gate reason.
+
+A Physlib arm needs the pinned Lean `v4.36.0` and the `Physlib` target.
+A CSLib arm needs the pinned Lean `v4.37.0-rc1` and the `Cslib` target.
+A passing build is not proof admission of any theorem.
+The two builds do not share a toolchain.
+This record tracks [#274](https://github.com/brittonr/compiler-lab/issues/274) and [#273](https://github.com/brittonr/compiler-lab/issues/273).
 
 ## Unavailable model evaluations
 
