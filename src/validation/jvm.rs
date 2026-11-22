@@ -295,13 +295,17 @@ fn execute(session: &mut Session, options: &Options) -> Result<Report> {
 }
 
 fn backend_dylib(root: &Path) -> Result<PathBuf> {
-    let dylib = root.join("target/release/librustc_codegen_jvm.dylib");
-    ensure!(
-        dylib.is_file(),
-        "The JVM backend dylib is absent at {}",
-        dylib.display()
-    );
-    Ok(dylib)
+    let directory = root.join("target/release");
+    for name in ["librustc_codegen_jvm.dylib", "librustc_codegen_jvm.so"] {
+        let path = directory.join(name);
+        if path.is_file() {
+            return Ok(path);
+        }
+    }
+    anyhow::bail!(
+        "The JVM backend dylib is absent under {}",
+        directory.display()
+    )
 }
 
 fn tool_path(cargo_jvm: &Path) -> Result<std::ffi::OsString> {
@@ -444,7 +448,7 @@ mod tests {
         let root = Path::new("/tmp/backend");
         assert_eq!(
             backend_dylib(root).err().map(|error| error.to_string()),
-            Some("The JVM backend dylib is absent at /tmp/backend/target/release/librustc_codegen_jvm.dylib".to_owned())
+            Some("The JVM backend dylib is absent under /tmp/backend/target/release".to_owned())
         );
     }
 }
