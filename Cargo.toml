@@ -40,6 +40,9 @@ target-lexicon = "=0.13.5"
 verus_syn = { version = "=0.0.0-2026-09-06-0133", features = ["full", "visit-mut", "extra-traits"] }
 wasm-encoder = "=0.261.0"
 wasmtime = { version = "=50.0.0", default-features = false, features = ["std", "runtime", "cranelift", "winch"] }
+typify = "0.10.1"
+jsonschema = "0.33"
+schemars = "0.8.22"
 
 [dev-dependencies]
 tempfile = "3"

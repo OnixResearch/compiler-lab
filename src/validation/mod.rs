@@ -15,6 +15,7 @@ pub mod guard_memory;
 pub mod hardware;
 pub mod incremental;
 pub mod isolation;
+pub mod json_schema;
 pub mod kani;
 pub mod lean_recheck;
 pub mod lifecycle;
@@ -180,6 +181,8 @@ pub enum Checks {
     Incremental(incremental::Options),
     /// Compare generated Rust query rows with SQLite.
     SqlRust(sql_rust::Options),
+    /// Compare generated Rust deserialization with an independent JSON Schema validator.
+    JsonSchema(json_schema::Options),
     /// Compile and execute an explicit target through a named runner.
     Target(target::Options),
 }
@@ -236,6 +239,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Hardware(options) => hardware::run(options),
         Checks::Incremental(options) => incremental::run(options),
         Checks::SqlRust(options) => sql_rust::run(options),
+        Checks::JsonSchema(options) => json_schema::run(options),
         Checks::Target(options) => target::run(options),
     }
 }

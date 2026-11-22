@@ -2719,6 +2719,21 @@ Limitations:
 - The lane does not replace Stateright and does not change any trust,
   verdict, or replay semantics above.
 
+## Compare JSON Schema-generated Rust with an independent validator
+
+```sh
+./target/debug/compiler-lab validate json-schema --out runs/json-schema
+```
+
+The lane generates Rust with typify 0.10.1 for one draft-07 schema.
+It checks five instances with the independent jsonschema crate.
+The valid instance must round-trip, and the additional, type, and required instances must be rejected by both.
+The below-minimum instance is checked separately: the oracle rejects it, and the generated type accepts it under typify's documented numeric-bound limit.
+
+The report records the schema, generated Rust, toolchain, generator, oracle, and per-instance results.
+The lane is bounded to one schema and five instances.
+It does not establish full JSON Schema compliance or an API wire contract.
+
 ## Compare generated SQL query Rust with SQLite
 
 The `sql-rust` check uses one fixed table, query, and row set.

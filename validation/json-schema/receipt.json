@@ -1,37 +1,108 @@
 {
   "schema": 1,
-  "compiler_lab_revision": "d683865c4ce96dc0a15ee505332916fdfe7d59ea",
-  "host": {
-    "python": "3.13.13",
-    "rust": "1.99.0"
-  },
-  "generator": {
-    "name": "typify",
-    "version": "0.10.1",
-    "available": true,
-    "installed": false
-  },
-  "oracle": {
-    "jsonschema": false,
-    "independent": null
-  },
-  "outcomes": {
-    "lane": {
-      "status": "unsupported",
-      "reason": "The host has typify 0.10.1 available, but no independent JSON Schema instance validator. The lane did not start."
+  "compiler_lab_revision": "f7f779a691325a1cb735f9c30602a0bf6c455e8c",
+  "schema_json": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "a": {
+        "minimum": 3,
+        "type": "integer"
+      },
+      "b": {
+        "type": "string"
+      }
     },
-    "schema_acceptance": "not-run",
-    "generated_deserialization": "not-run",
-    "round_trip": "not-run"
+    "required": [
+      "a"
+    ],
+    "title": "Record",
+    "type": "object"
   },
+  "root_name": "Record",
+  "generator": "typify 0.10.1",
+  "oracle": "jsonschema 0.33",
+  "toolchain": {
+    "name": "1.99.0",
+    "rustc": "/Users/brittonr/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/rustc",
+    "linker": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+    "cc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc"
+  },
+  "generated_rust": "# [doc = \"`Record`\"] # [derive (:: serde :: Deserialize , :: serde :: Serialize , Clone , Debug)] # [serde (deny_unknown_fields)] pub struct Record { pub a : i64 , # [serde (skip_serializing_if = \"::std::option::Option::is_none\")] pub b : :: std :: option :: Option < :: std :: string :: String > , }\nfn main() {\n    let input = std::env::args().nth(1).expect(\"instance\");\n    match serde_json::from_str::<Record>(&input) {\n        Ok(value) => println!(\"{}\", serde_json::to_string(&value).expect(\"serialize\")),\n        Err(_) => std::process::exit(2),\n    }\n}\n",
+  "generated_rust_blake3": "818489c9da312187147d6e2a8a412aa56ca361ef67e4a8553cbd8f08e4de1bac",
+  "cases": [
+    {
+      "agreement": true,
+      "expected": "valid",
+      "generated_accepted": true,
+      "generated_output": "{\"a\":4,\"b\":\"x\"}",
+      "instance": {
+        "a": 4,
+        "b": "x"
+      },
+      "label": "valid",
+      "oracle_valid": true,
+      "round_trip": true
+    },
+    {
+      "agreement": true,
+      "expected": "known-mismatch",
+      "generated_accepted": true,
+      "generated_output": "{\"a\":2}",
+      "instance": {
+        "a": 2
+      },
+      "label": "below-minimum",
+      "oracle_valid": false,
+      "round_trip": true
+    },
+    {
+      "agreement": true,
+      "expected": "invalid",
+      "generated_accepted": false,
+      "generated_output": "",
+      "instance": {
+        "a": 4,
+        "c": 1
+      },
+      "label": "additional",
+      "oracle_valid": false,
+      "round_trip": null
+    },
+    {
+      "agreement": true,
+      "expected": "invalid",
+      "generated_accepted": false,
+      "generated_output": "",
+      "instance": {
+        "a": "x"
+      },
+      "label": "type",
+      "oracle_valid": false,
+      "round_trip": null
+    },
+    {
+      "agreement": true,
+      "expected": "invalid",
+      "generated_accepted": false,
+      "generated_output": "",
+      "instance": {},
+      "label": "required",
+      "oracle_valid": false,
+      "round_trip": null
+    }
+  ],
+  "passed": true,
+  "detail": "The generated Rust matched the oracle on the valid and invalid instances. The below-minimum instance is the expected typify numeric-bound mismatch.",
   "claims": [
-    "The proposed lane keeps schema acceptance, generated deserialization, and round-trip preservation separate.",
-    "The independent oracle must not call the generator.",
-    "A finite draft-07 corpus and a negative bound control are proposed."
+    "The lane generates Rust with typify 0.10.1 for one draft-07 schema.",
+    "The independent oracle is the jsonschema 0.33 crate.",
+    "The below-minimum instance is the expected typify numeric-bound mismatch.",
+    "The additional, type, and required instances are rejected by both."
   ],
   "limitations": [
-    "The lab did not generate Rust from a schema.",
-    "The lab did not compile or run the generated type.",
-    "The lab did not run the independent oracle or the negative bound control."
+    "The lane covers one schema and five instances.",
+    "The lane does not test enum, oneOf, recursive, or naming cases.",
+    "A passing case does not establish full JSON Schema compliance."
   ]
 }

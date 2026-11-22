@@ -58,6 +58,7 @@
 - Record the JSON Schema generator and missing-oracle gate.
 - Record the SQL-to-Rust and hermetic LLVM gates.
 - Add the bounded SQL-to-Rust lane with a SQLite oracle.
+- Add the bounded JSON Schema-to-Rust lane with an independent validator.
 - Add a Miri seed option to the memory detector.
 - Record one memory detector cell per Miri seed, and use seed 0 for native comparison.
 - Fail the default-off Veil lane when a verdict, control, or panic differs from its expectation.
