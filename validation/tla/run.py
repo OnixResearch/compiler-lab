@@ -56,6 +56,42 @@ CASES = [
         "expect": {"verdict": "invariant-violation", "depth": 2, "property": "AcceptedRequiresAssumptionAudit"},
     },
     {
+        "name": "cache-executable",
+        "spec": "CacheDecision.tla",
+        "config": "CacheDecisionSafety.cfg",
+        "expect": {"verdict": "success", "distinct": 583},
+    },
+    {
+        "name": "cache-library",
+        "spec": "CacheDecision.tla",
+        "config": "CacheDecisionLibrarySafety.cfg",
+        "expect": {"verdict": "success", "distinct": 548},
+    },
+    {
+        "name": "cache-stale-count",
+        "spec": "CacheDecision.tla",
+        "config": "CacheDecisionStaleCount.cfg",
+        "expect": {"verdict": "success", "distinct": 635},
+    },
+    {
+        "name": "cache-stale-clause",
+        "spec": "CacheDecision.tla",
+        "config": "CacheDecisionStale.cfg",
+        "expect": {"verdict": "invariant-violation", "property": "SuccessfulResultMatchesInputs"},
+    },
+    {
+        "name": "cache-executable-temporal",
+        "spec": "CacheDecision.tla",
+        "config": "CacheDecisionTemporal.cfg",
+        "expect": {"verdict": "success", "distinct": 583},
+    },
+    {
+        "name": "cache-library-temporal",
+        "spec": "CacheDecision.tla",
+        "config": "CacheDecisionLibraryTemporal.cfg",
+        "expect": {"verdict": "success", "distinct": 548},
+    },
+    {
         "name": "concurrent-2x2",
         "spec": "ConcurrentBuildCache.tla",
         "config": "ConcurrentBuildCache.cfg",
@@ -178,7 +214,8 @@ def main():
             "The Dive counts agree with the Stateright and Veil counts at the retained bounds.",
             "A Dive verdict is a bounded model-check result, not a Verus proof.",
             "The macOS source build removes the mimalloc global allocator to link with the local toolchain.",
-            "The cache decision model is not translated in this arm.",
+            "The cache Bind guard uses LET-bound next values. A guard that reads primed values in the same action loses states in Dive 0.1.0.",
+            "The cache temporal check assumes weak fairness of Next. The Stateright eventually property has no stuttering runs.",
             "The default lanes stay unchanged.",
         ],
     }

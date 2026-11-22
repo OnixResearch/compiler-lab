@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "compiler_lab_revision": "b57ccdbd865bda9cab1b660aedd160e07d08b8c6",
+  "compiler_lab_revision": "5e1a63a0c093dc6de42e468cd80a74560d50d1a0",
   "tool": {
     "name": "dive",
     "version": "dive 0.1.0 (v0.1.0-0-g94cbbed9)",
@@ -13,7 +13,7 @@
     "machine": "arm64"
   },
   "command": "dive check <spec> --config <cfg> --workers 1 --compat=tlc --output json",
-  "generated_at": "2026-11-22T19:54:49+00:00",
+  "generated_at": "2026-11-22T20:00:16+00:00",
   "cases": [
     {
       "name": "repair-safe",
@@ -156,6 +156,120 @@
       "match": true
     },
     {
+      "name": "cache-executable",
+      "spec": "CacheDecision.tla",
+      "config": "CacheDecisionSafety.cfg",
+      "command": ".tools/dive/target/release/dive check /Users/brittonr/git/compiler-lab/validation/tla/CacheDecision.tla --config /Users/brittonr/git/compiler-lab/validation/tla/CacheDecisionSafety.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 583
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 583,
+        "generated": 780,
+        "depth": 18,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "cache-library",
+      "spec": "CacheDecision.tla",
+      "config": "CacheDecisionLibrarySafety.cfg",
+      "command": ".tools/dive/target/release/dive check /Users/brittonr/git/compiler-lab/validation/tla/CacheDecision.tla --config /Users/brittonr/git/compiler-lab/validation/tla/CacheDecisionLibrarySafety.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 548
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 548,
+        "generated": 723,
+        "depth": 16,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "cache-stale-count",
+      "spec": "CacheDecision.tla",
+      "config": "CacheDecisionStaleCount.cfg",
+      "command": ".tools/dive/target/release/dive check /Users/brittonr/git/compiler-lab/validation/tla/CacheDecision.tla --config /Users/brittonr/git/compiler-lab/validation/tla/CacheDecisionStaleCount.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 635
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 635,
+        "generated": 871,
+        "depth": 18,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "cache-stale-clause",
+      "spec": "CacheDecision.tla",
+      "config": "CacheDecisionStale.cfg",
+      "command": ".tools/dive/target/release/dive check /Users/brittonr/git/compiler-lab/validation/tla/CacheDecision.tla --config /Users/brittonr/git/compiler-lab/validation/tla/CacheDecisionStale.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "invariant-violation",
+        "property": "SuccessfulResultMatchesInputs"
+      },
+      "observed": {
+        "verdict": "invariant-violation",
+        "distinct": 553,
+        "generated": 779,
+        "depth": 15,
+        "property": "SuccessfulResultMatchesInputs",
+        "exit_code": 12
+      },
+      "match": true
+    },
+    {
+      "name": "cache-executable-temporal",
+      "spec": "CacheDecision.tla",
+      "config": "CacheDecisionTemporal.cfg",
+      "command": ".tools/dive/target/release/dive check /Users/brittonr/git/compiler-lab/validation/tla/CacheDecision.tla --config /Users/brittonr/git/compiler-lab/validation/tla/CacheDecisionTemporal.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 583
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 583,
+        "generated": 780,
+        "depth": 18,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
+      "name": "cache-library-temporal",
+      "spec": "CacheDecision.tla",
+      "config": "CacheDecisionLibraryTemporal.cfg",
+      "command": ".tools/dive/target/release/dive check /Users/brittonr/git/compiler-lab/validation/tla/CacheDecision.tla --config /Users/brittonr/git/compiler-lab/validation/tla/CacheDecisionLibraryTemporal.cfg --workers 1 --compat=tlc --output json",
+      "expect": {
+        "verdict": "success",
+        "distinct": 548
+      },
+      "observed": {
+        "verdict": "success",
+        "distinct": 548,
+        "generated": 723,
+        "depth": 16,
+        "property": null,
+        "exit_code": 0
+      },
+      "match": true
+    },
+    {
       "name": "concurrent-2x2",
       "spec": "ConcurrentBuildCache.tla",
       "config": "ConcurrentBuildCache.cfg",
@@ -262,7 +376,8 @@
     "The Dive counts agree with the Stateright and Veil counts at the retained bounds.",
     "A Dive verdict is a bounded model-check result, not a Verus proof.",
     "The macOS source build removes the mimalloc global allocator to link with the local toolchain.",
-    "The cache decision model is not translated in this arm.",
+    "The cache Bind guard uses LET-bound next values. A guard that reads primed values in the same action loses states in Dive 0.1.0.",
+    "The cache temporal check assumes weak fairness of Next. The Stateright eventually property has no stuttering runs.",
     "The default lanes stay unchanged."
   ]
 }

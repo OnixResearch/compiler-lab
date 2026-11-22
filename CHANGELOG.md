@@ -55,6 +55,7 @@
 - Document the clean workspace frontend check.
 - Add the default-off Dive TLA+ cross-check.
 - Retain the repair and concurrent TLA+ transcriptions.
+- Extend the Dive arm to the cache decision model.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.

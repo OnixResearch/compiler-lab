@@ -2803,6 +2803,9 @@ every actor.
 | --- | ---: | ---: | --- |
 | Repair acceptance | 1280 | 1280 | pass, both |
 | Repair acceptance, unsafe control | 1675 | 1675 | pass, both |
+| Cache decision, executable | 583 | 583 | pass, both |
+| Cache decision, library | 548 | 548 | pass, both |
+| Cache decision, stale control | 635 | 635 | `SuccessfulResultMatchesInputs` fails |
 | Concurrent BuildCache, two actors and two keys | 7628 | 7628 | pass, both |
 | Concurrent BuildCache, two actors and three keys | 35549 | 35549 | pass, both |
 | Concurrent BuildCache, three actors and two keys | 270354 | 270354 | pass, both |
@@ -2812,10 +2815,17 @@ The unsafe repair control fails each safety clause when checked alone.
 Dive stops at depth 2, after `init` and `Accept`, for all five clauses.
 The unsealed control with the four safety clauses stops at depth 6, and
 `UnsealedEntryNotPublished` fails.
+The stale cache control fails `SuccessfulResultMatchesInputs`.
+The executable and library cache temporal checks pass under weak fairness of
+`Next`.
+A Stateright `eventually` property has no stuttering run, so a TLA+
+specification needs a fairness assumption that excludes stutter.
 The [receipt](../validation/tla/receipt.json) records each command, count,
 verdict, depth, and the pinned tool revision.
 
-The cache decision model is not translated in this arm.
+The cache `Bind` guard uses LET-bound next values.
+A variant that reads the same primed values in the guard loses states in
+Dive 0.1.0.
 A Dive verdict is a bounded model-check result, not a Verus proof.
 The default lanes stay unchanged.
 
