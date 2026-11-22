@@ -497,7 +497,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 
 | Issue | Artifact | Gate |
 | --- | --- | --- |
-| [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | No public release observed |
+| [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | README-only at `fbab339`; no release |
 | [#268](https://github.com/brittonr/compiler-lab/issues/268) | Kamot one-sort proofs | Lean 4.35 pass. Haskell toolchain gate. |
 | [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar/solidity-lean pins; no-cache NO-GO |
 | [#265](https://github.com/brittonr/compiler-lab/issues/265) | `rustc_codegen_jvm` | JVM 21 present. Backend nightly lock. |
@@ -546,6 +546,18 @@ The receipt records the version lock as the gate.
 
 The faster-compile claim stays the author's.
 This record tracks [#265](https://github.com/brittonr/compiler-lab/issues/265).
+
+### TensorLean release gate
+
+The [receipt](../validation/tensorlean/receipt.json) pins TensorLean `fbab339` and records the current HEAD `3e83208`.
+Both trees hold only `README.md` and assets.
+No license file is present.
+The paper, PTX semantics, specifications, and proofs are absent.
+The replay did not start.
+
+The authors' 149-instance totals and timings stay their claims.
+The issue stays blocked on missing artifacts; #143, #217, and #230 stay unchanged.
+This record tracks [#269](https://github.com/brittonr/compiler-lab/issues/269).
 
 ## Unavailable model evaluations
 
