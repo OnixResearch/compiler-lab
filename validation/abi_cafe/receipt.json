@@ -13,7 +13,7 @@
   },
   "profile": {
     "manifest": "validation/abi_cafe/profile.json",
-    "manifest_sha256": "242cfaffcac6422be55603aa6239a820d4d5ec8facf00fbf8020aea6077b1ec1",
+    "manifest_sha256": "708ca88ca8ae23521a2a40a3f89ec572b69c1157219f72d446369cbbb770f5b1",
     "kdl": "validation/abi_cafe/tests/profile.kdl",
     "kdl_sha256": "8e7dc005406613c0a3c42e266531bd5a09d1102a70723417ad28ab00a27cc30d",
     "command": [
@@ -265,13 +265,119 @@
     "build_only": "rejected",
     "missing_pair": "rejected",
     "out_of_profile": "rejected",
+    "value_fixture": "detected",
     "status": "pass"
+  },
+  "value_control": {
+    "sources": {
+      "validation/abi_cafe/negative/caller.c": "7d2e5df22d5b13f443a8951e5e778bf2f6269730e37b04a18189d2bcd1c26e7f",
+      "validation/abi_cafe/negative/callee.rs": "9933e521be21f434d47bb60e6a0d56a1aaad9aed53d26363bce20ee0f6fd0817"
+    },
+    "commands": [
+      [
+        "cc",
+        "-std=c11",
+        "-O0",
+        "-c",
+        "/Users/brittonr/git/compiler-lab/validation/abi_cafe/negative/caller.c",
+        "-o",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe/aarch64-apple-darwin/negative/caller.o"
+      ],
+      [
+        "rustc",
+        "--edition",
+        "2021",
+        "--crate-type",
+        "staticlib",
+        "-C",
+        "opt-level=0",
+        "/Users/brittonr/git/compiler-lab/validation/abi_cafe/negative/callee.rs",
+        "-o",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe/aarch64-apple-darwin/negative/libcallee.a"
+      ],
+      [
+        "cc",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe/aarch64-apple-darwin/negative/caller.o",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe/aarch64-apple-darwin/negative/libcallee.a",
+        "-o",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe/aarch64-apple-darwin/negative/negative-value"
+      ]
+    ],
+    "builds": [
+      {
+        "command": [
+          "cc",
+          "-std=c11",
+          "-O0",
+          "-c",
+          "/Users/brittonr/git/compiler-lab/validation/abi_cafe/negative/caller.c",
+          "-o",
+          "/Users/brittonr/git/compiler-lab/runs/abi-cafe/aarch64-apple-darwin/negative/caller.o"
+        ],
+        "exit": 0,
+        "stderr": ""
+      },
+      {
+        "command": [
+          "rustc",
+          "--edition",
+          "2021",
+          "--crate-type",
+          "staticlib",
+          "-C",
+          "opt-level=0",
+          "/Users/brittonr/git/compiler-lab/validation/abi_cafe/negative/callee.rs",
+          "-o",
+          "/Users/brittonr/git/compiler-lab/runs/abi-cafe/aarch64-apple-darwin/negative/libcallee.a"
+        ],
+        "exit": 0,
+        "stderr": ""
+      }
+    ],
+    "link": {
+      "command": [
+        "cc",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe/aarch64-apple-darwin/negative/caller.o",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe/aarch64-apple-darwin/negative/libcallee.a",
+        "-o",
+        "/Users/brittonr/git/compiler-lab/runs/abi-cafe/aarch64-apple-darwin/negative/negative-value"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    "run": {
+      "exit": 5,
+      "stdout": "expected=33 observed=34",
+      "expected": 33,
+      "observed": 34
+    },
+    "detected": true,
+    "replay": "python3 validation/abi_cafe/run.py --replay",
+    "artifacts": [
+      {
+        "path": "runs/abi-cafe/aarch64-apple-darwin/negative/caller.o",
+        "sha256": "75188cabf3894247d78ce3a575e1e65c55bcbb7037e98afe03a9b0b12bee08bd",
+        "size": 1216
+      },
+      {
+        "path": "runs/abi-cafe/aarch64-apple-darwin/negative/libcallee.a",
+        "sha256": "46064baadb0b1e29c10abae82f493a653291c94f90f253d97d347bd713f06ee1",
+        "size": 18709792
+      },
+      {
+        "path": "runs/abi-cafe/aarch64-apple-darwin/negative/negative-value",
+        "sha256": "7b7082fba7daca48d31c3097e206837caaf3a9770b144e0ade453981780efd23",
+        "size": 1667648
+      }
+    ]
   },
   "limits": [
     "The profile covers initialized integer arguments and repr(C) records on one host target.",
     "The cc toolchain is the host C compiler named cc.",
     "The negative control checks the lane's admission of ABI Cafe's recorded values, not a new ABI disagreement.",
     "The generated wrappers, objects, static libraries, and executables are retained. The linker options are the ABI Cafe invocation.",
+    "The value control is a hand-written C caller and Rust callee with a wrong returned value.",
+    "The value control is the minimized failing pair. The runner retains and replays it without ABI Cafe.",
     "The result is sampled evidence, not a universal ABI proof."
   ]
 }

@@ -676,10 +676,21 @@ The negative control changes one recorded subtest value, removes the check phase
 The runner rejects all four.
 A build-only or missing-pairing report cannot pass.
 
+The value control builds a C caller and a Rust callee with the same `repr(C)` signature.
+The callee returns one more than the expected sum.
+The caller observes 34 and expects 33, and the runner requires the mismatch.
+The [sources](../validation/abi_cafe/negative/caller.c) and [callee](../validation/abi_cafe/negative/callee.rs) are the minimized failing pair.
+The [receipt](../validation/abi_cafe/receipt.json) retains the sources, objects, archive, binary, commands, and observation.
+Rebuild the pair without ABI Cafe:
+
+```sh
+python3 validation/abi_cafe/run.py --replay
+```
+
 The profile covers initialized integer arguments and `repr(C)` records on one host target.
+The value control is a hand-written wrong-result pair, not a discovered ABI disagreement.
 The negative control checks the lane's admission, not a new ABI disagreement.
 The linker options are the ABI Cafe invocation.
-The lane does not export or minimize a failing pairing.
 A failed pairing is an interoperability finding pending attribution.
 The lane does not add an ABI to the default `run` or `all` commands.
 

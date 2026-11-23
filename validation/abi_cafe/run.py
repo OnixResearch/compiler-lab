@@ -68,10 +68,72 @@ def accepts(report, pairs, functions, manifest):
     return seen == set(pairs)
 
 
+def value_fixture(root, lane, work):
+    base = work / "negative"
+    base.mkdir(parents=True, exist_ok=True)
+    caller = lane / "negative" / "caller.c"
+    callee = lane / "negative" / "callee.rs"
+    commands = [
+        ["cc", "-std=c11", "-O0", "-c", str(caller), "-o", str(base / "caller.o")],
+        [
+            "rustc",
+            "--edition", "2021",
+            "--crate-type", "staticlib",
+            "-C", "opt-level=0",
+            str(callee),
+            "-o", str(base / "libcallee.a"),
+        ],
+        ["cc", str(base / "caller.o"), str(base / "libcallee.a"), "-o", str(base / "negative-value")],
+    ]
+    results = []
+    for command in commands:
+        result = subprocess.run(command, cwd=base, capture_output=True, text=True, check=False)
+        results.append(
+            {
+                "command": command,
+                "exit": result.returncode,
+                "stderr": result.stderr.strip(),
+            }
+        )
+        if result.returncode != 0:
+            sys.exit(f"value control build failed: {command[0]}")
+    run = subprocess.run([str(base / "negative-value")], cwd=base, capture_output=True, text=True, check=False)
+    output = run.stdout.strip()
+    observed = None
+    if "observed=" in output:
+        observed = int(output.split("observed=")[1].split()[0])
+    if run.returncode != 5 or observed != 34:
+        sys.exit(f"value control did not reproduce: exit {run.returncode}, {output}")
+    artifacts = []
+    for name in ("caller.o", "libcallee.a", "negative-value"):
+        path = base / name
+        artifacts.append(
+            {
+                "path": str(path.relative_to(root)),
+                "sha256": digest(path),
+                "size": path.stat().st_size,
+            }
+        )
+    return {
+        "sources": {
+            str(caller.relative_to(root)): digest(caller),
+            str(callee.relative_to(root)): digest(callee),
+        },
+        "commands": commands,
+        "builds": results[:2],
+        "link": results[2],
+        "run": {"exit": run.returncode, "stdout": output, "expected": 33, "observed": observed},
+        "detected": True,
+        "replay": "python3 validation/abi_cafe/run.py --replay",
+        "artifacts": artifacts,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--abi-cafe", default=".tools/abi-cafe/bin/abi-cafe")
     parser.add_argument("--out", default="validation/abi_cafe/receipt.json")
+    parser.add_argument("--replay", action="store_true")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parent.parent.parent
@@ -90,6 +152,8 @@ def main():
     manifest = json.loads(manifest_path.read_text())
     if manifest.get("schema") != PROFILE_SCHEMA:
         sys.exit("unexpected profile schema")
+    if manifest.get("interface_sha256") != digest(kdl):
+        sys.exit("interface hash mismatch")
 
     triple = ""
     for line in subprocess.run(["rustc", "-vV"], capture_output=True, text=True, check=False).stdout.splitlines():
@@ -101,6 +165,10 @@ def main():
     work = root / "runs" / "abi-cafe" / manifest["target"]
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
+    if args.replay:
+        value = value_fixture(root, lane, work)
+        print(f"value control: expected {value['run']['expected']} observed {value['run']['observed']}")
+        return
 
     command = [
         str(tool),
@@ -173,6 +241,8 @@ def main():
     if not any(os.access(root / item["path"], os.X_OK) for item in artifacts):
         sys.exit("missing executable artifacts")
 
+    value = value_fixture(root, lane, work)
+
     receipt = {
         "schema": SCHEMA,
         "tool": {
@@ -216,8 +286,10 @@ def main():
             "build_only": "rejected" if not build_only_accepted else "accepted",
             "missing_pair": "rejected" if not missing_accepted else "accepted",
             "out_of_profile": "rejected" if not out_of_profile_accepted else "accepted",
+            "value_fixture": "detected",
             "status": "pass",
         },
+        "value_control": value,
         "limits": manifest["limits"],
     }
     out.parent.mkdir(parents=True, exist_ok=True)
