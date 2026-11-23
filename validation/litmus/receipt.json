@@ -30,7 +30,7 @@
           "exit_code": 0,
           "stdout": "",
           "stderr": "",
-          "elapsed_ms": 648.47
+          "elapsed_ms": 560.195
         },
         "outcomes": {
           "trials": 2000,
@@ -50,7 +50,7 @@
             "",
             "For more information about this error, try `rustc --explain E0463`."
           ],
-          "elapsed_ms": 92.055
+          "elapsed_ms": 93.187
         },
         {
           "seed": 1,
@@ -61,7 +61,7 @@
             "",
             "For more information about this error, try `rustc --explain E0463`."
           ],
-          "elapsed_ms": 81.145
+          "elapsed_ms": 76.975
         },
         {
           "seed": 2,
@@ -72,18 +72,24 @@
             "",
             "For more information about this error, try `rustc --explain E0463`."
           ],
-          "elapsed_ms": 77.787
+          "elapsed_ms": 72.523
         }
       ],
       "cranelift": {
         "build": {
           "command": "/nix/store/cxx967kpb69s62f8xh97qq1r2lhj6i3s-rustup-1.29.0/bin/rustc +nightly-2026-10-19 -Zcodegen-backend=cranelift -O --edition 2021 /home/brittonr/compiler-lab/validation/litmus/fixtures/message_passing.rs -o /home/brittonr/compiler-lab/runs/litmus-aspen1/cranelift/message_passing",
-          "exit_code": 1,
+          "exit_code": 0,
           "stdout": "",
-          "stderr": "error: failed to find a `codegen-backends` folder in the sysroot candidates:\n       * /home/brittonr/compiler-lab/.devenv/state/rustup/toolchains/nightly-2026-10-19-x86_64-unknown-linux-gnu\n\n",
-          "elapsed_ms": 10.468
+          "stderr": "",
+          "elapsed_ms": 327.666
         },
-        "outcomes": null
+        "outcomes": {
+          "trials": 2000,
+          "outcomes": {
+            "42": 2000
+          },
+          "failures": 0
+        }
       },
       "nightly_llvm": {
         "build": {
@@ -91,7 +97,7 @@
           "exit_code": 0,
           "stdout": "",
           "stderr": "",
-          "elapsed_ms": 334.183
+          "elapsed_ms": 318.853
         },
         "outcomes": {
           "trials": 2000,
@@ -112,14 +118,13 @@
           "exit_code": 0,
           "stdout": "",
           "stderr": "",
-          "elapsed_ms": 424.235
+          "elapsed_ms": 316.681
         },
         "outcomes": {
           "trials": 2000,
           "outcomes": {
-            "01": 1960,
-            "10": 38,
-            "00": 2
+            "01": 1913,
+            "10": 87
           },
           "failures": 0
         }
@@ -134,7 +139,7 @@
             "",
             "For more information about this error, try `rustc --explain E0463`."
           ],
-          "elapsed_ms": 78.738
+          "elapsed_ms": 80.302
         },
         {
           "seed": 1,
@@ -145,7 +150,7 @@
             "",
             "For more information about this error, try `rustc --explain E0463`."
           ],
-          "elapsed_ms": 70.512
+          "elapsed_ms": 73.312
         },
         {
           "seed": 2,
@@ -156,18 +161,26 @@
             "",
             "For more information about this error, try `rustc --explain E0463`."
           ],
-          "elapsed_ms": 77.356
+          "elapsed_ms": 71.444
         }
       ],
       "cranelift": {
         "build": {
           "command": "/nix/store/cxx967kpb69s62f8xh97qq1r2lhj6i3s-rustup-1.29.0/bin/rustc +nightly-2026-10-19 -Zcodegen-backend=cranelift -O --edition 2021 /home/brittonr/compiler-lab/validation/litmus/fixtures/store_buffering.rs -o /home/brittonr/compiler-lab/runs/litmus-aspen1/cranelift/store_buffering",
-          "exit_code": 1,
+          "exit_code": 0,
           "stdout": "",
-          "stderr": "error: failed to find a `codegen-backends` folder in the sysroot candidates:\n       * /home/brittonr/compiler-lab/.devenv/state/rustup/toolchains/nightly-2026-10-19-x86_64-unknown-linux-gnu\n\n",
-          "elapsed_ms": 11.743
+          "stderr": "",
+          "elapsed_ms": 260.948
         },
-        "outcomes": null
+        "outcomes": {
+          "trials": 2000,
+          "outcomes": {
+            "01": 1864,
+            "10": 129,
+            "11": 7
+          },
+          "failures": 0
+        }
       },
       "nightly_llvm": {
         "build": {
@@ -175,13 +188,14 @@
           "exit_code": 0,
           "stdout": "",
           "stderr": "",
-          "elapsed_ms": 321.262
+          "elapsed_ms": 340.201
         },
         "outcomes": {
           "trials": 2000,
           "outcomes": {
-            "10": 50,
-            "01": 1950
+            "01": 1963,
+            "10": 36,
+            "00": 1
           },
           "failures": 0
         }
@@ -197,13 +211,13 @@
           "exit_code": 0,
           "stdout": "",
           "stderr": "",
-          "elapsed_ms": 385.355
+          "elapsed_ms": 369.244
         },
         "outcomes": {
           "trials": 2000,
           "outcomes": {
-            "01": 1950,
-            "10": 50
+            "01": 1934,
+            "10": 66
           },
           "failures": 0
         }
@@ -218,7 +232,7 @@
             "",
             "For more information about this error, try `rustc --explain E0463`."
           ],
-          "elapsed_ms": 81.026
+          "elapsed_ms": 82.44
         },
         {
           "seed": 1,
@@ -229,7 +243,7 @@
             "",
             "For more information about this error, try `rustc --explain E0463`."
           ],
-          "elapsed_ms": 71.639
+          "elapsed_ms": 76.858
         },
         {
           "seed": 2,
@@ -240,18 +254,26 @@
             "",
             "For more information about this error, try `rustc --explain E0463`."
           ],
-          "elapsed_ms": 73.648
+          "elapsed_ms": 77.447
         }
       ],
       "cranelift": {
         "build": {
           "command": "/nix/store/cxx967kpb69s62f8xh97qq1r2lhj6i3s-rustup-1.29.0/bin/rustc +nightly-2026-10-19 -Zcodegen-backend=cranelift -O --edition 2021 /home/brittonr/compiler-lab/validation/litmus/fixtures/load_buffering.rs -o /home/brittonr/compiler-lab/runs/litmus-aspen1/cranelift/load_buffering",
-          "exit_code": 1,
+          "exit_code": 0,
           "stdout": "",
-          "stderr": "error: failed to find a `codegen-backends` folder in the sysroot candidates:\n       * /home/brittonr/compiler-lab/.devenv/state/rustup/toolchains/nightly-2026-10-19-x86_64-unknown-linux-gnu\n\n",
-          "elapsed_ms": 11.301
+          "stderr": "",
+          "elapsed_ms": 252.356
         },
-        "outcomes": null
+        "outcomes": {
+          "trials": 2000,
+          "outcomes": {
+            "01": 1833,
+            "10": 160,
+            "00": 7
+          },
+          "failures": 0
+        }
       },
       "nightly_llvm": {
         "build": {
@@ -259,13 +281,13 @@
           "exit_code": 0,
           "stdout": "",
           "stderr": "",
-          "elapsed_ms": 377.223
+          "elapsed_ms": 317.088
         },
         "outcomes": {
           "trials": 2000,
           "outcomes": {
-            "01": 1921,
-            "10": 79
+            "01": 1947,
+            "10": 53
           },
           "failures": 0
         }
@@ -281,7 +303,7 @@
           "exit_code": 0,
           "stdout": "",
           "stderr": "",
-          "elapsed_ms": 318.592
+          "elapsed_ms": 327.284
         },
         "outcomes": {
           "trials": 2000,
@@ -301,7 +323,7 @@
             "",
             "For more information about this error, try `rustc --explain E0463`."
           ],
-          "elapsed_ms": 74.623
+          "elapsed_ms": 79.136
         },
         {
           "seed": 1,
@@ -312,7 +334,7 @@
             "",
             "For more information about this error, try `rustc --explain E0463`."
           ],
-          "elapsed_ms": 72.26
+          "elapsed_ms": 74.013
         },
         {
           "seed": 2,
@@ -323,18 +345,24 @@
             "",
             "For more information about this error, try `rustc --explain E0463`."
           ],
-          "elapsed_ms": 75.037
+          "elapsed_ms": 70.905
         }
       ],
       "cranelift": {
         "build": {
           "command": "/nix/store/cxx967kpb69s62f8xh97qq1r2lhj6i3s-rustup-1.29.0/bin/rustc +nightly-2026-10-19 -Zcodegen-backend=cranelift -O --edition 2021 /home/brittonr/compiler-lab/validation/litmus/fixtures/data_race.rs -o /home/brittonr/compiler-lab/runs/litmus-aspen1/cranelift/data_race",
-          "exit_code": 1,
+          "exit_code": 0,
           "stdout": "",
-          "stderr": "error: failed to find a `codegen-backends` folder in the sysroot candidates:\n       * /home/brittonr/compiler-lab/.devenv/state/rustup/toolchains/nightly-2026-10-19-x86_64-unknown-linux-gnu\n\n",
-          "elapsed_ms": 10.815
+          "stderr": "",
+          "elapsed_ms": 293.64
         },
-        "outcomes": null
+        "outcomes": {
+          "trials": 2000,
+          "outcomes": {
+            "data-race-control": 2000
+          },
+          "failures": 0
+        }
       },
       "nightly_llvm": {
         "build": {
@@ -342,7 +370,7 @@
           "exit_code": 0,
           "stdout": "",
           "stderr": "",
-          "elapsed_ms": 288.511
+          "elapsed_ms": 339.579
         },
         "outcomes": {
           "trials": 2000,
@@ -356,9 +384,9 @@
   ],
   "anomalies": {
     "store_buffering_11": {
-      "cranelift": 0,
+      "cranelift": 7,
       "nightly_llvm": 0,
-      "reported": false
+      "reported": true
     }
   },
   "herd7": {
@@ -367,7 +395,7 @@
   },
   "controls": {
     "data_race_native_completed": true,
-    "data_race_cranelift_completed": false,
+    "data_race_cranelift_completed": true,
     "data_race_nightly_llvm_completed": true,
     "data_race_miri_failed": true,
     "data_race_herd7_flagged": false

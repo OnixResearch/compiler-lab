@@ -588,9 +588,10 @@ Herd7 checks a C11 transcription, not the compiled Rust atomics.
 Cranelift is a codegen backend, not a model checker.
 The GenMC source clone at `fab5bba` built with the Nix LLVM 21.1.7.
 The binary reports GenMC v0.20.0 and LLVM 21.1.7.
-The litmus lane ran on aspen1 with GenMC and Miri.
+The litmus lane ran on aspen1 with GenMC, Miri, and cranelift.
 The Miri seeds report `[1, 1, 1]`.
-The outcome is partial: the cranelift and herd7 arms are absent.
+The cranelift arm reports the store-buffering 11 anomaly.
+The outcome is partial: the herd7 arm is absent.
 The [litmus receipt](../validation/litmus/receipt.json) records the run.
 The host has no Docker runtime.
 The Docker path stays unused.
