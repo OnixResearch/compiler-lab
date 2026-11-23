@@ -943,6 +943,9 @@ Lean acceptance needs both the official fresh replay and Nanoda.
 Each must also reject the retained invalid Arena theorem.
 The export preserves the exact declaration roots and their transitive closure.
 Only `propext`, `Classical.choice`, and `Quot.sound` pass the axiom policy.
+The current per-invocation native evaluation axiom is refused.
+An ordinary proof of the same proposition passes.
+A transitive helper does not change the refusal.
 
 Statement audits, repair, the Lean comparison lane, Aeneas, and RISC-V use this gate.
 Any proof or control disagreement blocks acceptance.

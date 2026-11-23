@@ -248,7 +248,7 @@ fn export_identity_needs_the_requested_theorem() {
 
 #[test]
 fn sorry_and_native_compiler_axioms_block_the_export() {
-    for axiom in ["sorryAx", "Lean.trustCompiler"] {
+    for axiom in ["sorryAx", "Lean.trustCompiler", "Lean.ofReduceBool"] {
         let work = tempfile::tempdir().unwrap();
         let path = work.path().join("export.ndjson");
         fs::write(&path, format!(
@@ -445,6 +445,76 @@ fn real_profile_export_compatibility() {
     assert_eq!(evidence["controls_passed"], true);
     assert_eq!(evidence["accepted"], true);
     assert_eq!(evidence["checkers"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+#[ignore = "Needs provisioned producer profiles and the fixed official replay toolchain"]
+fn native_evaluation_axioms_are_refused() {
+    let manifest = PathBuf::from(std::env::var_os("COMPILER_LAB_LEAN_RECHECK").unwrap());
+    let profiles: Profiles = serde_json::from_slice(&fs::read(manifest).unwrap()).unwrap();
+    let toolchain = std::env::var("COMPILER_LAB_LEAN_RECHECK_SMOKE_PROFILE").unwrap();
+    let profile = profiles.profiles.get(&toolchain).unwrap();
+    authenticate_profile(profile, &toolchain).unwrap();
+    let work = PathBuf::from(std::env::var_os("COMPILER_LAB_LEAN_RECHECK_SMOKE_OUT").unwrap());
+    fs::create_dir(&work).unwrap();
+    let work = work.canonicalize().unwrap();
+    let project = work.join("project");
+    fs::create_dir(&project).unwrap();
+    fs::write(project.join("lean-toolchain"), format!("{toolchain}\n")).unwrap();
+    fs::write(
+        project.join("NativeSmoke.lean"),
+        "theorem ordinarySmoke : (2 + 2 : Nat) = 4 := rfl\n\
+         theorem nativeSmoke : (2 + 2 : Nat) = 4 := by native_decide\n\
+         def helper : (2 + 2 : Nat) = 4 := nativeSmoke\n\
+         theorem transitiveSmoke : (2 + 2 : Nat) = 4 := helper\n",
+    )
+    .unwrap();
+    let paths = project.to_str().unwrap();
+    let mut session = CommonOptions {
+        out: work.join("compile"),
+        toolchain: "lean".into(),
+        timeout_ms: 600_000,
+        max_storage_mib: 8192,
+        min_free_mib: 0,
+        check_lifecycle: false,
+    }
+    .session()
+    .unwrap();
+    let mut compile = pinned_command(profile, &profile.lean.path, &project, paths).unwrap();
+    compile.args(["-o", "NativeSmoke.olean", "NativeSmoke.lean"]);
+    assert!(process_passed(
+        &session.run("native-smoke-compile", &mut compile).unwrap()
+    ));
+    let ordinary = check_standalone(
+        &project,
+        paths,
+        "NativeSmoke",
+        &["ordinarySmoke".into()],
+        &work.join("ordinary"),
+        600_000,
+    )
+    .unwrap();
+    assert_eq!(ordinary["accepted"], true);
+    for (declaration, directory) in [
+        ("nativeSmoke", "native"),
+        ("transitiveSmoke", "transitive"),
+    ] {
+        let evidence = check_standalone(
+            &project,
+            paths,
+            "NativeSmoke",
+            &[declaration.into()],
+            &work.join(directory),
+            600_000,
+        )
+        .unwrap();
+        assert_eq!(evidence["accepted"], false, "{declaration}");
+        let detail = evidence["detail"].as_str().unwrap_or_default();
+        assert!(
+            detail.contains("unapproved axiom"),
+            "{declaration}: {detail}"
+        );
+    }
 }
 
 #[cfg(unix)]
