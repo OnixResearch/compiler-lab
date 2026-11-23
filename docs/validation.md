@@ -234,6 +234,9 @@ It needs `--mode builtin` and a compiler at 1.100.0 or newer.
 `--release` selects nine fixtures.
 They cover `Result<T, !>`, `Infallible`, editions 2018, 2021, and 2024, a compile-fail `!` case, the never-type fallback pair, the stable `Allocator` trait, and `DropGuard`.
 The compile-fail case expects `E0308`.
+A local run with rustc 1.100.0 passed 17 conformance tests.
+The default pin stays at 1.99.0.
+The release corpus stays opt-in.
 The fallback case calls a trait method on a diverging inference variable.
 It expects `E0599`.
 The annotation case fixes the type to `()` and runs.
