@@ -116,8 +116,9 @@ See [storage controls](workflows.md#control-run-storage) before large campaigns.
 
 ## Select corpus parents
 
-The guided campaign accepts `--policy round-robin`, `--policy novelty-per-cost`, or `--policy frozen-linear`.
+The guided campaign accepts `--policy round-robin`, `--policy novelty-per-cost`, `--policy frozen-linear`, or `--policy seeded-random`.
 The default keeps the round-robin parent order.
+The seeded-random policy hashes the campaign seed and trial number.
 The novelty policy scores each retained parent by new compiler-region or semantic entries per second.
 The frozen-linear policy uses fixed novelty, target, and cost weights.
 Every fourth trial still generates a fresh case.

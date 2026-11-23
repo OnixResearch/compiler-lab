@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add the seeded-random guided parent policy.
 - Add the default-off YARPGen differential corpus.
 - Record eight arm64 macOS seeds with matching O0 and O2 hashes.
 - Record the runner-fault, compiler-crash, and replay controls.

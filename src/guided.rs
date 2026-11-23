@@ -60,6 +60,8 @@ pub enum Policy {
     NoveltyPerCost,
     /// Choose the retained parent with a fixed linear novelty and cost score.
     FrozenLinear,
+    /// Choose a retained parent from a seed and trial hash.
+    SeededRandom,
 }
 
 const FEATURE_VERSION: &str = "guided-parent-v3";
@@ -351,6 +353,9 @@ fn policy_parameters(policy: Policy) -> serde_json::Value {
             "target": FROZEN_WEIGHTS[1],
             "cost_ms": FROZEN_WEIGHTS[2],
         }),
+        Policy::SeededRandom => serde_json::json!({
+            "algorithm": "blake3-seeded-index-v1",
+        }),
         _ => serde_json::Value::Null,
     }
 }
@@ -375,6 +380,19 @@ fn choose_parent(policy: Policy, trial: u32, seed: u64, corpus: &[CorpusCase]) -
     }
     let parent = match policy {
         Policy::RoundRobin => corpus[(trial.saturating_sub(1) as usize) % corpus.len()].index,
+        Policy::SeededRandom => {
+            let mut hasher = blake3::Hasher::new();
+            hasher.update(b"guided-seeded-random-v1");
+            hasher.update(&seed.to_le_bytes());
+            hasher.update(&trial.to_le_bytes());
+            let digest = hasher.finalize();
+            let value = u64::from_le_bytes(
+                digest.as_bytes()[..8]
+                    .try_into()
+                    .expect("eight digest bytes"),
+            );
+            corpus[(value % corpus.len() as u64) as usize].index
+        }
         Policy::NoveltyPerCost | Policy::FrozenLinear => corpus
             .iter()
             .max_by(|left, right| {
@@ -440,7 +458,7 @@ fn replay_decision(
 fn score(policy: Policy, parent: &CorpusCase) -> f64 {
     let novelty = (parent.new_regions + parent.new_targets) as f64;
     match policy {
-        Policy::RoundRobin => 0.0,
+        Policy::RoundRobin | Policy::SeededRandom => 0.0,
         Policy::NoveltyPerCost => {
             let seconds = (parent.total_ns.max(1) as f64) / 1_000_000_000.0;
             novelty / seconds
@@ -1016,6 +1034,23 @@ fn the_round_robin_policy_keeps_the_previous_choice() {
             .parent,
         Some(20)
     );
+}
+
+#[test]
+fn the_seeded_random_policy_is_stable_and_eligible() {
+    let corpus = policy_corpus();
+    for trial in [1, 2, 3, 5, 6, 7] {
+        let first = choose_parent(Policy::SeededRandom, trial, 7, &corpus)
+            .expect("The seeded policy chooses a parent");
+        let repeat = choose_parent(Policy::SeededRandom, trial, 7, &corpus)
+            .expect("The seeded policy repeats its parent");
+        assert_eq!(first.parent, repeat.parent);
+        assert!(matches!(first.parent, Some(10) | Some(20)));
+    }
+    let fresh = choose_parent(Policy::SeededRandom, 4, 7, &corpus)
+        .expect("The seeded policy explores");
+    assert_eq!(fresh.action, "fresh");
+    assert_eq!(fresh.parent, None);
 }
 
 #[test]
