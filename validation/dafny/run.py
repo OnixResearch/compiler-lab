@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Verify two pinned Dafny programs and record the controls."""
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ISSUE = 245
+PROGRAMS = ("programs/array_find.dfy", "programs/graph_reach.dfy")
+DRIVER = "programs/driver.dfy"
+SUMMARY = re.compile(r"Dafny program verifier finished with (\d+) verified, (\d+) errors?")
+LIMITATIONS = [
+    "The assumption audit is a token scan, not the Dafny AST.",
+    "The graph fixture is a fixed three-node topology, not a general traversal.",
+    "No trace-based invariant testing ran.",
+    "No per-declaration verification-condition identity or solver profile ran.",
+    "The NFV controls and external benchmark pairs are out of scope.",
+    "A verified pilot is not a proof of the native backend or runtime.",
+]
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def run(command, cwd, timeout_ms):
+    try:
+        proc = subprocess.run(
+            [str(item) for item in command],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=timeout_ms / 1000,
+        )
+    except subprocess.TimeoutExpired:
+        return {"status": "timeout", "exit": None, "stdout": "", "stderr": ""}
+    return {
+        "status": "success" if proc.returncode == 0 else "failure",
+        "exit": proc.returncode,
+        "stdout": proc.stdout,
+        "stderr": proc.stderr,
+    }
+
+
+def identity(dafny):
+    if not Path(dafny).is_file():
+        raise SystemExit(f"The Dafny executable is absent: {dafny}")
+    version = run([dafny, "--version"], Path.cwd(), 30000)
+    if version["exit"] != 0:
+        raise SystemExit(f"Cannot read the Dafny version: {dafny}")
+    return {
+        "path": str(Path(dafny).resolve()),
+        "version": version["stdout"].strip(),
+        "sha256": digest(Path(dafny).read_bytes()),
+    }
+
+
+def cleaned(text):
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    text = re.sub(r"//[^\n]*", "", text)
+    return re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
+
+
+def audit(text):
+    text = cleaned(text)
+    findings = []
+    if re.search(r"\bassume\b", text):
+        findings.append("assume")
+    if "{:axiom}" in text:
+        findings.append("axiom")
+    if re.search(r"\{:\s*verify\s+false\s*\}", text):
+        findings.append("verify-false")
+    if "{:extern}" in text:
+        findings.append("extern")
+    if re.search(r"^\s*ensures\s+true\s*$", text, re.M):
+        findings.append("tautological-postcondition")
+    return sorted(set(findings))
+
+
+def verify(dafny, path, root, timeout_ms):
+    source = (root / path).read_bytes()
+    findings = audit(source.decode("utf-8"))
+    record = {
+        "path": path,
+        "sha256": digest(source),
+        "audit": findings,
+        "verify": {"outcome": "refused" if findings else "not-run"},
+    }
+    if findings:
+        return record
+    result = run([dafny, "verify", str(path)], root, timeout_ms)
+    match = SUMMARY.search(result["stdout"] + result["stderr"])
+    record["verify"] = {
+        "outcome": "incomplete",
+        "exit": result["exit"],
+        "status": result["status"],
+        "verified": int(match.group(1)) if match else None,
+        "errors": int(match.group(2)) if match else None,
+        "stdout": result["stdout"],
+        "stderr": result["stderr"],
+    }
+    if result["status"] == "timeout":
+        record["verify"]["outcome"] = "timeout"
+    elif match is not None and int(match.group(2)) == 0 and result["exit"] == 0:
+        record["verify"]["outcome"] = "verified"
+    elif match is not None:
+        record["verify"]["outcome"] = "failed"
+    return record
+
+
+def execute(dafny, root, timeout_ms):
+    result = run([dafny, "run", DRIVER], root, timeout_ms)
+    lines = [line for line in result["stdout"].splitlines() if line.strip()]
+    output = lines[-1] if lines else ""
+    return {
+        "path": DRIVER,
+        "sha256": digest((root / DRIVER).read_bytes()),
+        "outcome": "executed" if result["exit"] == 0 and output == "1" else "failed",
+        "output": output,
+        "stdout": result["stdout"],
+        "stderr": result["stderr"],
+        "exit": result["exit"],
+        "status": result["status"],
+    }
+
+
+def controls(dafny, root, out, timeout_ms):
+    expected = {
+        "failing_postcondition.dfy": "failed",
+        "assume.dfy": "refused",
+        "verify_false.dfy": "refused",
+        "tautology.dfy": "refused",
+    }
+    results = {}
+    for name, wanted in expected.items():
+        record = verify(dafny, f"controls/{name}", root, timeout_ms)
+        observed = record["verify"]["outcome"]
+        results[name] = {
+            "expected": wanted,
+            "observed": observed,
+            "match": observed == wanted,
+        }
+    fake = out / "controls" / "fake-dafny.sh"
+    fake.parent.mkdir(parents=True, exist_ok=True)
+    fake.write_text("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo fake; exit 0; fi\necho garbage\nexit 0\n")
+    fake.chmod(0o755)
+    malformed = verify(fake, "programs/array_find.dfy", root, timeout_ms)
+    results["malformed-output"] = {
+        "expected": "incomplete",
+        "observed": malformed["verify"]["outcome"],
+        "match": malformed["verify"]["outcome"] == "incomplete",
+    }
+    try:
+        identity(root / "absent-dafny")
+        missing = "available"
+    except SystemExit:
+        missing = "unavailable"
+    results["missing-tool"] = {
+        "expected": "unavailable",
+        "observed": missing,
+        "match": missing == "unavailable",
+    }
+    results["status"] = "pass" if all(item["match"] for item in results.values()) else "fail"
+    return results
+
+
+def replay(receipt_path, dafny, timeout_ms):
+    receipt_path = receipt_path.resolve()
+    receipt = json.loads(receipt_path.read_text())
+    root = receipt_path.parent
+    problems = []
+    tool = identity(dafny or receipt["tool"]["path"])
+    if tool["sha256"] != receipt["tool"]["sha256"]:
+        problems.append("tool-binary")
+    if tool["version"] != receipt["tool"]["version"]:
+        problems.append("tool-version")
+    for path in PROGRAMS:
+        source = (root / path).read_bytes()
+        record = next((item for item in receipt["programs"] if item["path"] == path), None)
+        if record is None or record["sha256"] != digest(source):
+            problems.append(f"stale-source: {path}")
+    driver = (root / DRIVER).read_bytes()
+    if digest(driver) != receipt["execution"]["sha256"]:
+        problems.append(f"stale-source: {DRIVER}")
+    for path in PROGRAMS:
+        record = verify(tool["path"], path, root, timeout_ms)
+        previous = next(item for item in receipt["programs"] if item["path"] == path)
+        if record["verify"]["outcome"] != previous["verify"]["outcome"]:
+            problems.append(f"outcome: {path}")
+    execution = execute(tool["path"], root, timeout_ms)
+    if execution["outcome"] != receipt["execution"]["outcome"]:
+        problems.append("execution")
+    return problems
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dafny", type=Path)
+    parser.add_argument("--out", type=Path, default=Path(__file__).parent)
+    parser.add_argument("--replay", type=Path)
+    parser.add_argument("--timeout-ms", type=int, default=120000)
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parent
+    if args.replay is not None:
+        problems = replay(args.replay, args.dafny, args.timeout_ms)
+        for problem in problems:
+            print(problem)
+        return 1 if problems else 0
+    if args.dafny is None:
+        raise SystemExit("--dafny is needed")
+    tool = identity(args.dafny)
+    args.out = args.out.resolve()
+    args.out.mkdir(parents=True, exist_ok=True)
+    programs = [verify(tool["path"], path, root, args.timeout_ms) for path in PROGRAMS]
+    execution = execute(tool["path"], root, args.timeout_ms)
+    check = controls(tool["path"], root, args.out, args.timeout_ms)
+    receipt = {
+        "schema": 1,
+        "issue": ISSUE,
+        "tool": tool,
+        "programs": programs,
+        "execution": execution,
+        "controls": check,
+        "generated_at": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
+        "limitations": LIMITATIONS,
+    }
+    receipt_path = args.out / "receipt.json"
+    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
+    replay_status = subprocess.run(
+        [sys.executable, str(Path(__file__).resolve()), "--replay", str(receipt_path), "--dafny", tool["path"]],
+        capture_output=True,
+        text=True,
+    ).returncode
+    receipt["replay"] = {"expected": 0, "observed": replay_status, "match": replay_status == 0}
+    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
+    passed = (
+        all(program["verify"]["outcome"] == "verified" for program in programs)
+        and execution["outcome"] == "executed"
+        and check["status"] == "pass"
+        and replay_status == 0
+    )
+    print(
+        f"programs={len(programs)} execution={execution['outcome']} "
+        f"controls={check['status']} replay={replay_status}"
+    )
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

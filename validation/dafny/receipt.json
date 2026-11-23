@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "issue": 245,
+  "tool": {
+    "path": "/nix/store/70ff11338isrh2s7zq3vi0wns37arv15-Dafny-4.11.0/bin/dafny",
+    "version": "4.11.0",
+    "sha256": "693e13bfc380391c58384a91366bd5394398277405e50018880876e523752073"
+  },
+  "programs": [
+    {
+      "path": "programs/array_find.dfy",
+      "sha256": "4791c5757ac4fa7ac9755a2ac45f9135156d53b84bdf4f1ad53a8537b74ee0bb",
+      "audit": [],
+      "verify": {
+        "outcome": "verified",
+        "exit": 0,
+        "status": "success",
+        "verified": 2,
+        "errors": 0,
+        "stdout": "\nDafny program verifier finished with 2 verified, 0 errors\n",
+        "stderr": ""
+      }
+    },
+    {
+      "path": "programs/graph_reach.dfy",
+      "sha256": "098f248ae46f13cd9e4e61070e5ec81d817fab0b19cc2cf4790e8a6c26b9a9bc",
+      "audit": [],
+      "verify": {
+        "outcome": "verified",
+        "exit": 0,
+        "status": "success",
+        "verified": 2,
+        "errors": 0,
+        "stdout": "\nDafny program verifier finished with 2 verified, 0 errors\n",
+        "stderr": ""
+      }
+    }
+  ],
+  "execution": {
+    "path": "programs/driver.dfy",
+    "sha256": "9265d193664a2ad14e4b4679f429f9dca8678923754f0f9c0a191c304a204408",
+    "outcome": "executed",
+    "output": "1",
+    "stdout": "\nDafny program verifier finished with 1 verified, 0 errors\n1\n",
+    "stderr": "",
+    "exit": 0,
+    "status": "success"
+  },
+  "controls": {
+    "failing_postcondition.dfy": {
+      "expected": "failed",
+      "observed": "failed",
+      "match": true
+    },
+    "assume.dfy": {
+      "expected": "refused",
+      "observed": "refused",
+      "match": true
+    },
+    "verify_false.dfy": {
+      "expected": "refused",
+      "observed": "refused",
+      "match": true
+    },
+    "tautology.dfy": {
+      "expected": "refused",
+      "observed": "refused",
+      "match": true
+    },
+    "malformed-output": {
+      "expected": "incomplete",
+      "observed": "incomplete",
+      "match": true
+    },
+    "missing-tool": {
+      "expected": "unavailable",
+      "observed": "unavailable",
+      "match": true
+    },
+    "status": "pass"
+  },
+  "generated_at": "2026-11-23T14:13:49+00:00",
+  "limitations": [
+    "The assumption audit is a token scan, not the Dafny AST.",
+    "The graph fixture is a fixed three-node topology, not a general traversal.",
+    "No trace-based invariant testing ran.",
+    "No per-declaration verification-condition identity or solver profile ran.",
+    "The NFV controls and external benchmark pairs are out of scope.",
+    "A verified pilot is not a proof of the native backend or runtime."
+  ],
+  "replay": {
+    "expected": 0,
+    "observed": 0,
+    "match": true
+  }
+}

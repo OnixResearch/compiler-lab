@@ -2,7 +2,7 @@
 
 [Documentation index](index.md) · [Validation protocols](validation.md) · [Proof workflows](proof-workflows.md)
 
-Topics: [Kani](#kani), [AArch64](#aarch64-artifact-proofs), [Terrane](#terrane), [Statement audits](#statement-audits), [RISC-V](#static-risc-v-proof), [MM0 certificates](#mm0-certificate-admission).
+Topics: [Kani](#kani), [AArch64](#aarch64-artifact-proofs), [Terrane](#terrane), [Statement audits](#statement-audits), [RISC-V](#static-risc-v-proof), [MM0 certificates](#mm0-certificate-admission), [Dafny](#dafny-verification-pilot).
 
 All examples start at the repository root. Use new output directories. Setup and native execution do not establish proof acceptance.
 See [validation](validation.md) for compiler protocols, lifecycle controls, and general validation.
@@ -1220,6 +1220,27 @@ Cons injectivity, the `div` and `mod` characterization, and the `ngraph-sem/0` o
 No checked representation argument connects this model to the Noble Lean denotation.
 The MMB Sorry opcode fails in the checker. A declared arbitrary-proposition axiom fails in the assumption policy, under any name.
 This profile has no second checker. `second_opinion` was not evaluated, and no profile asks for agreement of two checkers.
+
+## Dafny verification pilot
+
+The opt-in pilot verifies two authored programs with Dafny 4.11.0.
+The array program proves a linear search's postcondition.
+The graph program proves a bounded three-node reachability result.
+The driver executes the array program and prints `1`.
+
+```sh
+nix shell nixpkgs#dafny -c sh -c \
+  'python3 validation/dafny/run.py --dafny "$(command -v dafny)" --out validation/dafny'
+```
+
+The [receipt](../validation/dafny/receipt.json) records the tool identity, source hashes, verifier counts, raw output, execution, controls, and replay.
+The controls cover a failing postcondition, `assume`, `{:verify false}`, a tautological postcondition, a malformed tool output, and a missing tool.
+
+The assumption audit is a token scan, not the Dafny AST.
+The graph fixture is a fixed three-node topology, not a general traversal.
+No trace-based invariant testing or solver profiling ran.
+This pilot tracks [#245](https://github.com/brittonr/compiler-lab/issues/245).
+The default lanes stay unchanged.
 
 ## Switch lowering coverage
 
