@@ -100,6 +100,7 @@ class Server:
             stderr=subprocess.DEVNULL,
         )
         self.next_id = 0
+        self.responses = {}
         self.diagnostics = []
 
     def send(self, message):
@@ -126,6 +127,8 @@ class Server:
     def request(self, method, params):
         self.next_id += 1
         identifier = self.next_id
+        if identifier in self.responses:
+            return self.responses.pop(identifier)
         self.send({"jsonrpc": "2.0", "id": identifier, "method": method, "params": params})
         while True:
             message = self.read()
@@ -133,9 +136,32 @@ class Server:
                 self.diagnostics.append(message.get("params"))
             if message.get("id") == identifier and "method" not in message:
                 return message
+            if "method" not in message and "id" in message:
+                self.responses[message["id"]] = message
             if "id" in message and "method" in message:
                 result = [] if message["method"] == "workspace/configuration" else None
                 self.send({"jsonrpc": "2.0", "id": message["id"], "result": result})
+
+    def request_pair(self, method, params_a, params_b):
+        identifiers = []
+        for params in (params_a, params_b):
+            self.next_id += 1
+            identifier = self.next_id
+            identifiers.append(identifier)
+            self.send(
+                {"jsonrpc": "2.0", "id": identifier, "method": method, "params": params}
+            )
+        results = {}
+        while len(results) < 2:
+            message = self.read()
+            if message.get("method") == "textDocument/publishDiagnostics":
+                self.diagnostics.append(message.get("params"))
+                continue
+            if "method" not in message and "id" in message:
+                results[message["id"]] = message
+            elif "id" in message and "method" in message:
+                self.send({"jsonrpc": "2.0", "id": message["id"], "result": None})
+        return [results[identifiers[0]], results[identifiers[1]]]
 
     def notify(self, method, params):
         self.send({"jsonrpc": "2.0", "method": method, "params": params})
@@ -491,6 +517,39 @@ def probe_truncated():
     return {"outcome": outcome}
 
 
+def probe_reordered():
+    fake = Path(__file__).resolve().parent / "fake_reorder.py"
+    server = Server(fake, Path.cwd())
+    try:
+        try:
+            server.start(Path.cwd(), "file:///reordered", "")
+            responses = server.request_pair(
+                "textDocument/references",
+                {
+                    "textDocument": {"uri": "file:///reordered"},
+                    "position": {"line": 0, "character": 0},
+                    "context": {"includeDeclaration": True},
+                },
+                {
+                    "textDocument": {"uri": "file:///reordered"},
+                    "position": {"line": 1, "character": 0},
+                    "context": {"includeDeclaration": True},
+                },
+            )
+        except (ValueError, RuntimeError, OSError):
+            responses = []
+    finally:
+        server.stop()
+    mapping = {response["id"]: response.get("result") for response in responses}
+    identifiers = [response["id"] for response in responses]
+    matched = len(identifiers) == 2 and all(
+        mapping[identifier]
+        and mapping[identifier][0]["range"]["start"]["line"] == identifier
+        for identifier in identifiers
+    )
+    return {"outcome": "matched" if matched else "mismatched", "ids": identifiers}
+
+
 def replay(receipt_path, executable):
     receipt_path = receipt_path.resolve()
     receipt = json.loads(receipt_path.read_text())
@@ -532,6 +591,9 @@ def replay(receipt_path, executable):
     check = probe_truncated()
     if check["outcome"] != receipt["truncated"]["outcome"]:
         problems.append("truncated")
+    check = probe_reordered()
+    if check["outcome"] != receipt["reordered"]["outcome"]:
+        problems.append("reordered")
     return problems
 
 
@@ -566,6 +628,7 @@ def main():
         f"{PROC_MACRO}/{PROC_SOURCE}": digest((Path(__file__).parent / PROC_MACRO / PROC_SOURCE).read_bytes()),
         "fake_server.py": digest((Path(__file__).parent / "fake_server.py").read_bytes()),
         "fake_truncated.py": digest((Path(__file__).parent / "fake_truncated.py").read_bytes()),
+        "fake_reorder.py": digest((Path(__file__).parent / "fake_reorder.py").read_bytes()),
     }
     result = session(tool["path"])
     unresolved = probe_unresolved(tool["path"])
@@ -574,6 +637,7 @@ def main():
     cancellation = probe_cancellation()
     overlap = probe_overlap((Path(__file__).parent / CRATE / SOURCE).read_text())
     truncated = probe_truncated()
+    reordered = probe_reordered()
     controls = {
         "references": {
             "expected": 2,
@@ -627,6 +691,11 @@ def main():
             "observed": truncated["outcome"],
             "match": truncated["outcome"] == "incomplete",
         },
+        "reordered-results": {
+            "expected": "matched",
+            "observed": reordered["outcome"],
+            "match": reordered["outcome"] == "matched",
+        },
     }
     controls["status"] = "pass" if all(item["match"] for item in controls.values()) else "fail"
     receipt = {
@@ -644,6 +713,7 @@ def main():
         "cancellation": cancellation,
         "overlap": overlap,
         "truncated": truncated,
+        "reordered": reordered,
         "controls": controls,
         "generated_at": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
         "limitations": LIMITATIONS,

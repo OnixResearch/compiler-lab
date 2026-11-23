@@ -20,13 +20,14 @@
     "proc_macro/app/Cargo.toml": "1d054b8a9d5f5079b28a6b0ae10f22e7173ac6563c5f98037276e7549a9f69df",
     "proc_macro/app/src/lib.rs": "34a00beeaaefa82b090fcef7b9b2e44f19ddf497c5204a8429eaef598c613c2f",
     "fake_server.py": "38837e02a57581e0a6a2d782af29ebef00c897b6e36d16eac3da7d857b23c5db",
-    "fake_truncated.py": "2db7f789e4ab71d24c894677d0b86eb8ccc48ff1953712c9603c25f6e070e7e6"
+    "fake_truncated.py": "2db7f789e4ab71d24c894677d0b86eb8ccc48ff1953712c9603c25f6e070e7e6",
+    "fake_reorder.py": "9d83268c6bb7d2fc03c97d5945efccaccede3ddbeca3ef3b4e6884f0cbd3045a"
   },
   "references": {
     "count": 2,
     "locations": [
       {
-        "uri": "file:///tmp/ra-proposal-zw6ovpra/src/lib.rs",
+        "uri": "file:///tmp/ra-proposal-51u0xvt3/src/lib.rs",
         "start": {
           "line": 0,
           "character": 7
@@ -37,7 +38,7 @@
         }
       },
       {
-        "uri": "file:///tmp/ra-proposal-zw6ovpra/src/lib.rs",
+        "uri": "file:///tmp/ra-proposal-51u0xvt3/src/lib.rs",
         "start": {
           "line": 5,
           "character": 4
@@ -93,6 +94,13 @@
   "truncated": {
     "outcome": "incomplete"
   },
+  "reordered": {
+    "outcome": "matched",
+    "ids": [
+      2,
+      3
+    ]
+  },
   "controls": {
     "references": {
       "expected": 2,
@@ -144,9 +152,14 @@
       "observed": "incomplete",
       "match": true
     },
+    "reordered-results": {
+      "expected": "matched",
+      "observed": "matched",
+      "match": true
+    },
     "status": "pass"
   },
-  "generated_at": "2026-11-23T14:53:29+00:00",
+  "generated_at": "2026-11-23T14:56:02+00:00",
   "limitations": [
     "The crate is one ASCII Rust file.",
     "The pilot covers references and rename, not every semantic action.",

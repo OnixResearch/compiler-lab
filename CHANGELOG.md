@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a reordered-response control to the rust-analyzer pilot.
 - Add overlap and truncated-response rust-analyzer controls.
 - Add a cancellation control to the rust-analyzer pilot.
 - Add a proc-macro control to the rust-analyzer pilot.
