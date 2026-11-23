@@ -8,14 +8,17 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ISSUE = 245
 PROGRAMS = ("programs/array_find.dfy", "programs/graph_reach.dfy")
 DRIVER = "programs/driver.dfy"
 SUMMARY = re.compile(r"Dafny program verifier finished with (\d+) verified, (\d+) errors?")
+AUDIT = re.compile(r"Dafny auditor completed with (\d+) findings")
 LIMITATIONS = [
-    "The assumption audit is a token scan, not the Dafny AST.",
+    "The Dafny audit reports assumptions and verify-false attributes.",
+    "The tautology check is a token scan, not the Dafny AST.",
     "The graph fixture is a fixed three-node topology, not a general traversal.",
     "No trace-based invariant testing ran.",
     "No per-declaration verification-condition identity or solver profile ran.",
@@ -82,18 +85,42 @@ def audit(text):
     return sorted(set(findings))
 
 
+def tool_audit(dafny, path, root, timeout_ms):
+    result = run([dafny, "audit", str(path)], root, timeout_ms)
+    text = result["stdout"] + result["stderr"]
+    match = AUDIT.search(text)
+    return {
+        "findings": int(match.group(1)) if match else None,
+        "warnings": [line.strip() for line in text.splitlines() if "Warning:" in line],
+        "exit": result["exit"],
+        "status": result["status"],
+        "stdout": result["stdout"],
+        "stderr": result["stderr"],
+    }
+
+
 def verify(dafny, path, root, timeout_ms):
     source = (root / path).read_bytes()
-    findings = audit(source.decode("utf-8"))
+    token = audit(source.decode("utf-8"))
+    tool = tool_audit(dafny, path, root, timeout_ms)
+    findings = list(token)
+    if tool["findings"]:
+        findings.append("tool-audit")
     record = {
         "path": path,
         "sha256": digest(source),
-        "audit": findings,
+        "audit": {
+            "token": token,
+            "tool": tool,
+            "findings": sorted(set(findings)),
+        },
         "verify": {"outcome": "refused" if findings else "not-run"},
     }
     if findings:
         return record
-    result = run([dafny, "verify", str(path)], root, timeout_ms)
+    started = time.monotonic()
+    result = run([dafny, "verify", "--progress", "Symbol", str(path)], root, timeout_ms)
+    elapsed_ms = round((time.monotonic() - started) * 1000)
     match = SUMMARY.search(result["stdout"] + result["stderr"])
     record["verify"] = {
         "outcome": "incomplete",
@@ -101,6 +128,7 @@ def verify(dafny, path, root, timeout_ms):
         "status": result["status"],
         "verified": int(match.group(1)) if match else None,
         "errors": int(match.group(2)) if match else None,
+        "elapsed_ms": elapsed_ms,
         "stdout": result["stdout"],
         "stderr": result["stderr"],
     }

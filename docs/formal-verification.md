@@ -1236,9 +1236,11 @@ nix shell nixpkgs#dafny -c sh -c \
 The [receipt](../validation/dafny/receipt.json) records the tool identity, source hashes, verifier counts, raw output, execution, controls, and replay.
 The controls cover a failing postcondition, `assume`, `{:verify false}`, a tautological postcondition, a malformed tool output, and a missing tool.
 
-The assumption audit is a token scan, not the Dafny AST.
+The Dafny audit reports assumptions and `{:verify false}` attributes.
+The tautology check is a token scan, not the Dafny AST.
+The verifier records per-symbol progress and elapsed time.
 The graph fixture is a fixed three-node topology, not a general traversal.
-No trace-based invariant testing or solver profiling ran.
+No trace-based invariant testing or solver resource profiling ran.
 This pilot tracks [#245](https://github.com/brittonr/compiler-lab/issues/245).
 The default lanes stay unchanged.
 

@@ -10,28 +10,52 @@
     {
       "path": "programs/array_find.dfy",
       "sha256": "4791c5757ac4fa7ac9755a2ac45f9135156d53b84bdf4f1ad53a8537b74ee0bb",
-      "audit": [],
+      "audit": {
+        "token": [],
+        "tool": {
+          "findings": 0,
+          "warnings": [],
+          "exit": 0,
+          "status": "success",
+          "stdout": "Dafny auditor completed with 0 findings\n\nDafny program verifier did not attempt verification\n",
+          "stderr": ""
+        },
+        "findings": []
+      },
       "verify": {
         "outcome": "verified",
         "exit": 0,
         "status": "success",
         "verified": 2,
         "errors": 0,
-        "stdout": "\nDafny program verifier finished with 2 verified, 0 errors\n",
+        "elapsed_ms": 1280,
+        "stdout": "Verified 0/1 symbols. Waiting for Find to verify.\n\nDafny program verifier finished with 2 verified, 0 errors\n",
         "stderr": ""
       }
     },
     {
       "path": "programs/graph_reach.dfy",
       "sha256": "098f248ae46f13cd9e4e61070e5ec81d817fab0b19cc2cf4790e8a6c26b9a9bc",
-      "audit": [],
+      "audit": {
+        "token": [],
+        "tool": {
+          "findings": 0,
+          "warnings": [],
+          "exit": 0,
+          "status": "success",
+          "stdout": "Dafny auditor completed with 0 findings\n\nDafny program verifier did not attempt verification\n",
+          "stderr": ""
+        },
+        "findings": []
+      },
       "verify": {
         "outcome": "verified",
         "exit": 0,
         "status": "success",
         "verified": 2,
         "errors": 0,
-        "stdout": "\nDafny program verifier finished with 2 verified, 0 errors\n",
+        "elapsed_ms": 1363,
+        "stdout": "Verified 0/1 symbols. Waiting for Reach to verify.\n\nDafny program verifier finished with 2 verified, 0 errors\n",
         "stderr": ""
       }
     }
@@ -79,9 +103,10 @@
     },
     "status": "pass"
   },
-  "generated_at": "2026-11-23T14:13:49+00:00",
+  "generated_at": "2026-11-23T14:16:18+00:00",
   "limitations": [
-    "The assumption audit is a token scan, not the Dafny AST.",
+    "The Dafny audit reports assumptions and verify-false attributes.",
+    "The tautology check is a token scan, not the Dafny AST.",
     "The graph fixture is a fixed three-node topology, not a general traversal.",
     "No trace-based invariant testing ran.",
     "No per-declaration verification-condition identity or solver profile ran.",

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Use the Dafny audit for assumption findings.
+- Record per-symbol progress and verifier time.
 - Add the default-off Dafny verification pilot.
 - Record two verified Dafny programs and six controls.
 - Test the external action validator and invalid-action fallback.
