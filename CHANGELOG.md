@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Record the machine-code authors and the private logs in the receipt.
 - Add the default-off Elixir HLS co-simulation check.
 - Compile the pinned `stream_kernel` fixture and record 2011 vectors with zero errors.
 - Record the pinned CIRCT bundle, Elixir series, and Icarus Verilog version.

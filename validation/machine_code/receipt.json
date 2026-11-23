@@ -4,9 +4,11 @@
   "issue": 275,
   "source": {
     "post": "https://sgiannopoulos.github.io/blog/machine-code-programming/",
+    "authors": ["George Xenos", "Sotiris Giannopoulos"],
     "site_repo": "https://github.com/sgiannopoulos/sgiannopoulos.github.io",
     "site_revision": "22dc86b4b31529fd082b1cd8c5c4b591edd8c0f8",
-    "license": "undeclared"
+    "license": "undeclared",
+    "logs_public": false
   },
   "artifact": {
     "name": "wordcount.elf",
