@@ -946,8 +946,8 @@ Only `propext`, `Classical.choice`, and `Quot.sound` pass the axiom policy.
 The current per-invocation native evaluation axiom is refused.
 An ordinary proof of the same proposition passes.
 A transitive helper does not change the refusal.
-The conformance corpus manifest records ten cases across five categories.
-The function eta, structure eta, binder, universe, and proof-irrelevance positives pass the official replay and Nanoda.
+The conformance corpus manifest records twelve cases across six categories.
+The function eta, structure eta, binder, universe, proof-irrelevance, and inductive positives pass the official replay and Nanoda.
 The renamed-declaration negatives fail the export closure.
 A type mutation is rejected by the official replay and Nanoda.
 

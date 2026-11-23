@@ -147,6 +147,35 @@
         "nanoda": "rejected"
       },
       "rationale": "The theorem type is its proof term."
+    },
+    {
+      "id": "inductive-positive",
+      "category": "inductive-declarations",
+      "kind": "positive",
+      "source": "inductive.lean",
+      "declarations": [
+        "inductivePositive"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "A two-constructor inductive type; the theorem closure carries it."
+    },
+    {
+      "id": "inductive-negative",
+      "category": "inductive-declarations",
+      "kind": "negative",
+      "source": "inductive.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "inductivePositive"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "A two-constructor inductive type; the theorem closure carries it."
     }
   ]
 }
