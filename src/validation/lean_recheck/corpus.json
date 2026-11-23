@@ -89,6 +89,35 @@
         "nanoda": "rejected"
       },
       "rationale": "The theorem type is its proof term."
+    },
+    {
+      "id": "universe-positive",
+      "category": "universe-levels",
+      "kind": "positive",
+      "source": "universe.lean",
+      "declarations": [
+        "universePositive"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "imax u 0 reduces to 0 for a symbolic level."
+    },
+    {
+      "id": "universe-negative",
+      "category": "universe-levels",
+      "kind": "negative",
+      "source": "universe.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "universePositive"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The theorem type is its proof term."
     }
   ]
 }
