@@ -4,6 +4,7 @@
 - Add a default-off Wasm fuzz and shrink lane.
 - Add the wasmi interpreter and minimized replay to the Wasm fuzz lane.
 - Add the invalid-module and unsupported-feature controls to the Wasm fuzz lane.
+- Add the pinned Wasm tool setup script under .tools.
 - Widen the Wasm fuzz corpus to twelve seeds and both exports.
 - Add the Wasm fuel exhaustion control.
 - Record Wasm branch coverage.

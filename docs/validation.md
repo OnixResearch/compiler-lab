@@ -701,10 +701,16 @@ The opt-in lane generates integer modules with wasm-tools and executes them with
 Run:
 
 ```sh
+python3 nix/setup-wasm-fuzz.py
 python3 validation/wasm_fuzz/run.py \
-  --wasm-tools wasm-tools --wasmtime wasmtime \
+  --wasm-tools .tools/wasm-fuzz/bin/wasm-tools \
+  --wasmtime .tools/wasm-fuzz/bin/wasmtime \
+  --wasmi .tools/wasm-fuzz/bin/wasmi \
   --out validation/wasm_fuzz/receipt.json
 ```
+
+The setup script fetches the pinned release archives and checks each binary digest.
+The receipt records the versions the pinned binaries report.
 
 The profile disables GC, reference types, SIMD, threads, exceptions, tail calls, memory64, and bulk memory.
 The export contract has an i32 `f` and an i64 `g`.
