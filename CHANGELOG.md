@@ -6,6 +6,7 @@
 - Widen the Wasm fuzz corpus to twelve seeds and both exports.
 - Add the Wasm fuel exhaustion control.
 - Record Wasm branch coverage.
+- Add a Wasm branch and internal-call fixture.
 - Add a default-off LLVM pipeline pair lane.
 - Add a replay mode to the LLVM pipeline lane.
 - Add object sizes, pipeline times, and the runtime limit to the LLVM pipeline lane.

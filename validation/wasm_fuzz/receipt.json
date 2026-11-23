@@ -1531,6 +1531,36 @@
       }
     }
   },
+  "branch": {
+    "coverage": {
+      "br": 1,
+      "br_if": 1,
+      "br_table": 0,
+      "call": 1
+    },
+    "cranelift": {
+      "exit": 0,
+      "stdout": "3",
+      "stderr": [
+        "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+        "warning: using `--invoke` with a function that returns values is experimental and may break in the future"
+      ]
+    },
+    "winch": {
+      "exit": 0,
+      "stdout": "3",
+      "stderr": [
+        "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+        "warning: using `--invoke` with a function that returns values is experimental and may break in the future"
+      ]
+    },
+    "wasmi": {
+      "exit": 0,
+      "stdout": "3",
+      "stderr": []
+    },
+    "agreement": true
+  },
   "controls": {
     "malformed": "malformed",
     "missing_engine": "unavailable"

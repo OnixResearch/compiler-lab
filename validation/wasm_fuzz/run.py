@@ -128,7 +128,7 @@ def main():
         printed = run([args.wasm_tools, "print", str(module)], args.timeout)
         wat = printed.stdout
         coverage = {
-            name: wat.count("\n    " + name + " ")
+            name: wat.count(" " + name + " ")
             for name in ("br", "br_if", "br_table", "call")
         }
         cases.append(
@@ -229,6 +229,25 @@ def main():
         "results": fuel_results,
     }
 
+    branch_module = lane / "fixtures" / "branch.wat"
+    branch_print = run([args.wasm_tools, "print", str(branch_module)], args.timeout)
+    branch_wat = branch_print.stdout
+    branch_coverage = {
+        name: branch_wat.count(" " + name + " ")
+        for name in ("br", "br_if", "br_table", "call")
+    }
+    branch_cranelift = invoke(args.wasmtime, "cranelift", branch_module, "f", [3, 5], args.timeout)
+    branch_winch = invoke(args.wasmtime, "winch", branch_module, "f", [3, 5], args.timeout)
+    branch_wasmi = invoke_wasmi(args.wasmi, branch_module, "f", [3, 5], args.timeout)
+    branch = {
+        "coverage": branch_coverage,
+        "cranelift": branch_cranelift,
+        "winch": branch_winch,
+        "wasmi": branch_wasmi,
+        "agreement": branch_cranelift["stdout"] == branch_winch["stdout"]
+        and branch_cranelift["stdout"] == branch_wasmi["stdout"],
+    }
+
     controls = {
         "malformed": "malformed"
         if run(
@@ -275,6 +294,7 @@ def main():
         },
         "fault": fault,
         "fuel": fuel,
+        "branch": branch,
         "controls": controls,
         "summary": summary,
         "limits": [

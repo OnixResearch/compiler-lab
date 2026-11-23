@@ -717,7 +717,9 @@ A loop module under a 1000-unit fuel budget stops with `all fuel consumed` on al
 The lane records that stop as inconclusive.
 The 12 admitted modules contain no `br`, `br_if`, `br_table`, or `call` instructions.
 The export bodies are `unreachable`.
-The zero-branch result is the current corpus limit.
+A dedicated branch fixture exercises one `br`, one `br_if`, and one internal call.
+Cranelift, Winch, and wasmi agree on its result 3.
+The 12 seed modules still carry the zero-branch limit.
 The malformed and missing-engine controls are rejected.
 
 The [receipt](../validation/wasm_fuzz/receipt.json) records the exports, profile, cases, interpreter, fault, and controls.

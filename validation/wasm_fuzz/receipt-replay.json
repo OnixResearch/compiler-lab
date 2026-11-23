@@ -40,6 +40,12 @@
   "cases": [
     {
       "seed": "wasm-seed-0",
+      "coverage": {
+        "br": 0,
+        "br_if": 0,
+        "br_table": 0,
+        "call": 0
+      },
       "outcome": "completed",
       "module": "runs/wasm-fuzz/wasm-seed-0.wasm",
       "module_sha256": "11ccb4ade7e2f1c26e7adecd0112fd90d17c121af280ec84ae9c4a7ad87b99e6",
@@ -154,6 +160,12 @@
     },
     {
       "seed": "wasm-seed-1",
+      "coverage": {
+        "br": 0,
+        "br_if": 0,
+        "br_table": 0,
+        "call": 0
+      },
       "outcome": "completed",
       "module": "runs/wasm-fuzz/wasm-seed-1.wasm",
       "module_sha256": "9c01e6dcba1712a97f7575daa0ba33816b2e20d3d97b02ab3a043088976dfa32",
@@ -268,6 +280,12 @@
     },
     {
       "seed": "wasm-seed-2",
+      "coverage": {
+        "br": 0,
+        "br_if": 0,
+        "br_table": 0,
+        "call": 0
+      },
       "outcome": "completed",
       "module": "runs/wasm-fuzz/wasm-seed-2.wasm",
       "module_sha256": "015cc917da22c86a384c0e924de2e6ebea5df95a0e04e06a55ed4335a19034bd",
@@ -382,6 +400,12 @@
     },
     {
       "seed": "wasm-seed-3",
+      "coverage": {
+        "br": 0,
+        "br_if": 0,
+        "br_table": 0,
+        "call": 0
+      },
       "outcome": "completed",
       "module": "runs/wasm-fuzz/wasm-seed-3.wasm",
       "module_sha256": "90def1745a81b57359132fd1c13578a2cedf8ad0a5d5dad6dcee67eeb93da099",
@@ -496,6 +520,12 @@
     },
     {
       "seed": "wasm-seed-4",
+      "coverage": {
+        "br": 0,
+        "br_if": 0,
+        "br_table": 0,
+        "call": 0
+      },
       "outcome": "completed",
       "module": "runs/wasm-fuzz/wasm-seed-4.wasm",
       "module_sha256": "11ccb4ade7e2f1c26e7adecd0112fd90d17c121af280ec84ae9c4a7ad87b99e6",
@@ -610,6 +640,12 @@
     },
     {
       "seed": "wasm-seed-5",
+      "coverage": {
+        "br": 0,
+        "br_if": 0,
+        "br_table": 0,
+        "call": 0
+      },
       "outcome": "completed",
       "module": "runs/wasm-fuzz/wasm-seed-5.wasm",
       "module_sha256": "9c01e6dcba1712a97f7575daa0ba33816b2e20d3d97b02ab3a043088976dfa32",
@@ -724,6 +760,12 @@
     },
     {
       "seed": "wasm-seed-6",
+      "coverage": {
+        "br": 0,
+        "br_if": 0,
+        "br_table": 0,
+        "call": 0
+      },
       "outcome": "completed",
       "module": "runs/wasm-fuzz/wasm-seed-6.wasm",
       "module_sha256": "015cc917da22c86a384c0e924de2e6ebea5df95a0e04e06a55ed4335a19034bd",
@@ -838,6 +880,12 @@
     },
     {
       "seed": "wasm-seed-7",
+      "coverage": {
+        "br": 0,
+        "br_if": 0,
+        "br_table": 0,
+        "call": 0
+      },
       "outcome": "completed",
       "module": "runs/wasm-fuzz/wasm-seed-7.wasm",
       "module_sha256": "90def1745a81b57359132fd1c13578a2cedf8ad0a5d5dad6dcee67eeb93da099",
@@ -952,6 +1000,12 @@
     },
     {
       "seed": "wasm-seed-8",
+      "coverage": {
+        "br": 0,
+        "br_if": 0,
+        "br_table": 0,
+        "call": 0
+      },
       "outcome": "completed",
       "module": "runs/wasm-fuzz/wasm-seed-8.wasm",
       "module_sha256": "11ccb4ade7e2f1c26e7adecd0112fd90d17c121af280ec84ae9c4a7ad87b99e6",
@@ -1066,6 +1120,12 @@
     },
     {
       "seed": "wasm-seed-9",
+      "coverage": {
+        "br": 0,
+        "br_if": 0,
+        "br_table": 0,
+        "call": 0
+      },
       "outcome": "completed",
       "module": "runs/wasm-fuzz/wasm-seed-9.wasm",
       "module_sha256": "9c01e6dcba1712a97f7575daa0ba33816b2e20d3d97b02ab3a043088976dfa32",
@@ -1180,6 +1240,12 @@
     },
     {
       "seed": "wasm-seed-10",
+      "coverage": {
+        "br": 0,
+        "br_if": 0,
+        "br_table": 0,
+        "call": 0
+      },
       "outcome": "completed",
       "module": "runs/wasm-fuzz/wasm-seed-10.wasm",
       "module_sha256": "9c01e6dcba1712a97f7575daa0ba33816b2e20d3d97b02ab3a043088976dfa32",
@@ -1294,6 +1360,12 @@
     },
     {
       "seed": "wasm-seed-11",
+      "coverage": {
+        "br": 0,
+        "br_if": 0,
+        "br_table": 0,
+        "call": 0
+      },
       "outcome": "completed",
       "module": "runs/wasm-fuzz/wasm-seed-11.wasm",
       "module_sha256": "fba84fe34185bc3a8e9d4c412ea7de14dc4ae0799b5afc198b1ef82baa0b257c",
@@ -1407,6 +1479,12 @@
       "interpreter_agreement": true
     }
   ],
+  "coverage": {
+    "br": 0,
+    "br_if": 0,
+    "br_table": 0,
+    "call": 0
+  },
   "fault": {
     "outcome": "shrunk",
     "original": "runs/wasm-fuzz/wasm-seed-0.wasm",
@@ -1452,6 +1530,36 @@
         ]
       }
     }
+  },
+  "branch": {
+    "coverage": {
+      "br": 1,
+      "br_if": 1,
+      "br_table": 0,
+      "call": 1
+    },
+    "cranelift": {
+      "exit": 0,
+      "stdout": "3",
+      "stderr": [
+        "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+        "warning: using `--invoke` with a function that returns values is experimental and may break in the future"
+      ]
+    },
+    "winch": {
+      "exit": 0,
+      "stdout": "3",
+      "stderr": [
+        "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+        "warning: using `--invoke` with a function that returns values is experimental and may break in the future"
+      ]
+    },
+    "wasmi": {
+      "exit": 0,
+      "stdout": "3",
+      "stderr": []
+    },
+    "agreement": true
   },
   "controls": {
     "malformed": "malformed",
