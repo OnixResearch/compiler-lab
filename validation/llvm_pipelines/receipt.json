@@ -30,13 +30,13 @@
       "opt_seconds": 0.0
     },
     "default-o2": {
-      "opt_seconds": 0.0123
+      "opt_seconds": 0.0235
     },
     "mem2reg-instcombine": {
-      "opt_seconds": 0.0124
+      "opt_seconds": 0.0245
     },
     "simplifycfg-instcombine": {
-      "opt_seconds": 0.012
+      "opt_seconds": 0.0237
     }
   },
   "sizes": {
@@ -58,9 +58,31 @@
     }
   },
   "runtime": {
-    "outcome": "unsupported",
     "host": "arm64",
-    "detail": "The object target is x86_64."
+    "target": "arm64-apple-darwin",
+    "outcome": "supported",
+    "results": {
+      "identity": {
+        "outcome": "completed",
+        "output": "8",
+        "seconds": 0.3126
+      },
+      "default-o2": {
+        "outcome": "completed",
+        "output": "8",
+        "seconds": 0.1865
+      },
+      "mem2reg-instcombine": {
+        "outcome": "completed",
+        "output": "8",
+        "seconds": 0.1846
+      },
+      "simplifycfg-instcombine": {
+        "outcome": "completed",
+        "output": "8",
+        "seconds": 0.1833
+      }
+    }
   },
   "held_out": {
     "input": {
@@ -93,13 +115,13 @@
         "opt_seconds": 0.0
       },
       "default-o2": {
-        "opt_seconds": 0.0226
+        "opt_seconds": 0.0127
       },
       "mem2reg-instcombine": {
-        "opt_seconds": 0.0228
+        "opt_seconds": 0.0114
       },
       "simplifycfg-instcombine": {
-        "opt_seconds": 0.0222
+        "opt_seconds": 0.0114
       }
     },
     "sizes": {

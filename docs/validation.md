@@ -716,7 +716,10 @@ The malformed IR and invalid pipeline controls are rejected.
 
 The default O2 object is 520 bytes; the identity, mem2reg, and simplifycfg objects are 760 bytes.
 The O2 opt time is 0.021 s; the candidate times are about 0.011 s.
-The host is arm64, so the x86_64 runtime is unsupported.
+The host is arm64, so the runtime uses an arm64 object profile.
+The arm64 harness builds and runs all four objects; each output is 8.
+The identity takes 0.31 s; the other three take about 0.18 s.
+The x86_64 size profile and the arm64 runtime profile stay separate.
 The held-out `mul` function runs the same four pipelines.
 The identity, mem2reg, and simplifycfg pairs are unverified; the O2 pair is unsupported.
 The held-out objects are 760 bytes for three pipelines and 520 bytes for O2.

@@ -78,6 +78,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--opt", default="opt")
     parser.add_argument("--llc", default="llc")
+    parser.add_argument("--clang", default="clang")
     parser.add_argument("--compiler-lab", default="target/debug/compiler-lab")
     parser.add_argument("--out", default="validation/llvm_pipelines/receipt.json")
     parser.add_argument("--timeout", type=float, default=120)
@@ -146,11 +147,59 @@ def main():
         )
 
     host = platform.machine()
-    runtime = {
-        "outcome": "supported" if host in ("x86_64", "x86-64") else "unsupported",
-        "host": host,
-        "detail": "The object target is x86_64.",
-    }
+    runtime = {"host": host, "outcome": "unsupported"}
+    if host in ("arm64", "aarch64"):
+        runtime_dir = work / "runtime"
+        runtime_dir.mkdir(parents=True)
+        harness = runtime_dir / "main.c"
+        harness.write_text(
+            "#include <inttypes.h>\n"
+            "#include <stdint.h>\n"
+            "#include <stdio.h>\n"
+            "extern uint64_t add(uint64_t, uint64_t);\n"
+            "int main(void) {\n"
+            '    printf("%" PRIu64 "\\n", add(3, 5));\n'
+            "    return 0;\n"
+            "}\n"
+        )
+        results = {}
+        for name in ("identity", "default-o2", "mem2reg-instcombine", "simplifycfg-instcombine"):
+            obj = runtime_dir / f"{name}.o"
+            compiled = run(
+                [
+                    args.llc,
+                    "-mtriple=arm64-apple-darwin",
+                    "-filetype=obj",
+                    str(pair_dir / f"{name}.ll"),
+                    "-o",
+                    str(obj),
+                ],
+                args.timeout,
+            )
+            if compiled.returncode != 0:
+                results[name] = {"outcome": "tool-failure"}
+                continue
+            exe = runtime_dir / name
+            linked = run(
+                [args.clang, str(harness), str(obj), "-o", str(exe)],
+                args.timeout,
+            )
+            if linked.returncode != 0:
+                results[name] = {"outcome": "link-failure"}
+                continue
+            started = time.monotonic()
+            executed = run([str(exe)], args.timeout)
+            results[name] = {
+                "outcome": "completed" if executed.returncode == 0 else "failed",
+                "output": executed.stdout.strip(),
+                "seconds": round(time.monotonic() - started, 4),
+            }
+        runtime = {
+            "host": host,
+            "target": "arm64-apple-darwin",
+            "outcome": "supported",
+            "results": results,
+        }
 
     pairs = []
     for name in ("identity", "default-o2", "mem2reg-instcombine", "simplifycfg-instcombine"):
