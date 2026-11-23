@@ -61,19 +61,29 @@ def main():
         "issue": 259,
         "kind": "compcert-trusted-base",
         "checkout": left,
-        "faster_compcert": "unavailable",
-        "limitations": [
-            "The stock trusted base is recorded, not a proof of its definitions.",
-            "No faster-compcert source or pin is public.",
-            "A matching digest does not establish compiler correctness.",
-            "The default lanes stay unchanged.",
-        ],
     }
-    if args.compare is not None:
+    limitations = [
+        "The stock trusted base is recorded, not a proof of its definitions.",
+        "A matching digest does not establish compiler correctness.",
+        "The default lanes stay unchanged.",
+    ]
+    if args.compare is None:
+        receipt["faster_compcert"] = "unavailable"
+        limitations.insert(1, "No faster-compcert checkout is supplied.")
+        receipt["limitations"] = limitations
+    else:
         right = record(args.compare)
         changed = sorted(
             name for name in FILES if left["files"][name] != right["files"][name]
         )
+        receipt["faster_compcert"] = right["revision"]
+        if changed:
+            limitations.insert(
+                1, f"The compared trusted base differs in {', '.join(changed)}."
+            )
+        else:
+            limitations.insert(1, "The compared trusted base matches the stock checkout.")
+        receipt["limitations"] = limitations
         receipt["compare"] = {
             "checkout": right,
             "changed": changed,

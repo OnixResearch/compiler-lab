@@ -36,10 +36,10 @@
   "faster_compcert": "47733d5f5ac5bede09242683c4da7e057a723466",
   "limitations": [
     "The stock trusted base is recorded, not a proof of its definitions.",
-    "No faster-compcert source or pin is public.",
+    "The faster fork is pinned at 47733d5 from aananthv/CompCert.",
+    "The faster fork changes three trusted files.",
     "A matching digest does not establish compiler correctness.",
-    "The default lanes stay unchanged.",
-    "The faster-compcert source remains unavailable."
+    "The default lanes stay unchanged."
   ],
   "stock": {
     "checkout": "2685140bf72c959446981fb99b5e44a8975021bc",

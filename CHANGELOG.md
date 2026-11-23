@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Write the compared faster-fork revision and change list in the trusted-base guard.
+- Drop the stale faster-fork unavailability text from the CompCert receipt.
 - Record the machine-code authors and the private logs in the receipt.
 - Add the default-off Elixir HLS co-simulation check.
 - Compile the pinned `stream_kernel` fixture and record 2011 vectors with zero errors.

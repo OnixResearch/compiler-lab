@@ -33,10 +33,10 @@
     },
     "aggregate_sha256": "3b00c3ee33ab61d9ab2f45b3d2432353488c0747131f320852d54f5e4ccd691f"
   },
-  "faster_compcert": "unavailable",
+  "faster_compcert": "47733d5f5ac5bede09242683c4da7e057a723466",
   "limitations": [
     "The stock trusted base is recorded, not a proof of its definitions.",
-    "No faster-compcert source or pin is public.",
+    "The compared trusted base differs in common/Memory.v, x86/Asm.v, x86/TargetPrinter.ml.",
     "A matching digest does not establish compiler correctness.",
     "The default lanes stay unchanged."
   ],
