@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Classify a nonzero-seed rejection before a model difference.
+- Name the failing seed in the memory report detail.
 - Add the default-off ast-grep structural proposal adapter.
 - Validate six rules with positive, negative, and rewrite fixtures.
 - Record deterministic enumeration, replay, and ten failure controls.

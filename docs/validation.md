@@ -649,6 +649,8 @@ A timeout or storage stop names later cells `unattempted`.
 The stop detail names the case where the matrix stopped.
 A rejected or stopped cell retains a replay descriptor under `replay/`.
 The descriptor names the source, contract, target, seed, model, provenance, flags, detector identity, and process result.
+A repeat run used two seeds, both models, and both provenance policies.
+It produced the same case outcomes and 88 cell states.
 A prepared sysroot must hold `lib/rustlib/<triple>/lib` for a target.
 Set `MIRI_SYSROOT` and run `cargo miri setup` for the host.
 Run `cargo miri setup --target <triple>` for each cross target.

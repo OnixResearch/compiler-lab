@@ -598,7 +598,27 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
         report.detail = pass_detail(report.cases.len());
     }
     if report.outcome == Outcome::Unverified {
-        if let Some(case) = report
+        if let Some((case, cell)) = report
+            .cases
+            .iter()
+            .find(|case| case.verdict == Verdict::SeedDifference)
+            .and_then(|case| {
+                case.seed_cells
+                    .iter()
+                    .find(|cell| {
+                        cell.seed != 0
+                            && cell.validity == Validity::DetectorRejected
+                            && cell.borrow_model == MiriBorrowModel::Default
+                            && cell.provenance == MiriProvenance::Permissive
+                    })
+                    .map(|cell| (case, cell))
+            })
+        {
+            report.detail = Some(format!(
+                "The memory detector recorded a seed difference for {} at seed {}. Replay that seed. The finite matrix is execution screening.",
+                case.name, cell.seed
+            ));
+        } else if let Some(case) = report
             .cases
             .iter()
             .find(|case| case.verdict == Verdict::ModelDifference)
@@ -606,21 +626,6 @@ fn execute(options: &Options, session: &mut Session, report: &mut Report) -> Res
             report.detail = Some(format!(
                 "The memory detector recorded a model difference for {}. The finite matrix is execution screening.",
                 case.name
-            ));
-        } else if let Some((case, cell)) = report.cases.iter().find_map(|case| {
-            case.seed_cells
-                .iter()
-                .find(|cell| {
-                    cell.seed != 0
-                        && cell.validity == Validity::DetectorRejected
-                        && cell.borrow_model == MiriBorrowModel::Default
-                        && cell.provenance == MiriProvenance::Permissive
-                })
-                .map(|cell| (case, cell))
-        }) {
-            report.detail = Some(format!(
-                "The memory detector recorded a seed difference for {} at seed {}. Replay that seed. The finite matrix is execution screening.",
-                case.name, cell.seed
             ));
         }
     }
@@ -1536,6 +1541,8 @@ fn screen_case(
         case.outcome = Outcome::Unverified;
     }
     if detector.mode == DetectorMode::Miri {
+        let mut seed_difference = false;
+        let mut model_difference = false;
         for cell in case.seed_cells.iter().filter(|cell| {
             cell.seed != 0
                 || cell.borrow_model != MiriBorrowModel::Default
@@ -1547,17 +1554,36 @@ fn screen_case(
                     case.outcome = Outcome::Unverified;
                 }
             } else if !case.invalid_control && cell.validity == Validity::DetectorRejected {
-                if cell.borrow_model != MiriBorrowModel::Default
+                let compatibility_rejected = case.seed_cells.iter().any(|other| {
+                    other.target == cell.target
+                        && other.seed == 0
+                        && other.borrow_model == MiriBorrowModel::Default
+                        && other.provenance == MiriProvenance::Permissive
+                        && other.validity == Validity::DetectorRejected
+                });
+                let baseline_accepted = case.seed_cells.iter().any(|other| {
+                    other.target == cell.target
+                        && other.seed == 0
+                        && other.borrow_model == cell.borrow_model
+                        && other.provenance == cell.provenance
+                        && other.validity != Validity::DetectorRejected
+                });
+                if cell.seed != 0 && baseline_accepted && !compatibility_rejected {
+                    seed_difference = true;
+                } else if cell.borrow_model != MiriBorrowModel::Default
                     || cell.provenance != MiriProvenance::Permissive
                 {
-                    case.verdict = Verdict::ModelDifference;
-                } else if cell.seed != 0 {
-                    case.verdict = Verdict::SeedDifference;
+                    model_difference = true;
                 } else {
                     case.verdict = Verdict::ValidCaseRejected;
                 }
                 case.outcome = Outcome::Unverified;
             }
+        }
+        if seed_difference {
+            case.verdict = Verdict::SeedDifference;
+        } else if model_difference && case.verdict != Verdict::ValidCaseRejected {
+            case.verdict = Verdict::ModelDifference;
         }
     }
     Ok(())
@@ -3427,6 +3453,54 @@ mod tests {
     #[ignore = "Requires pinned Miri, rust-src, cached sysroot dependencies, and native toolchains"]
     fn real_miri_accepts_valid_cases_and_rejects_control() {
         real_detector("miri");
+    }
+
+    #[test]
+    #[ignore = "Requires pinned Miri, rust-src, cached sysroot dependencies, and native toolchains"]
+    fn real_miri_matrix_names_the_seed_difference() {
+        use clap::Parser;
+        #[derive(Parser)]
+        struct Cli {
+            #[command(flatten)]
+            options: Options,
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let output = directory.path().join("evidence");
+        let cli = Cli::parse_from([
+            "memory",
+            "--out",
+            output.to_str().unwrap(),
+            "--timeout-ms",
+            "180000",
+            "--detector",
+            "miri",
+            "--miri-seeds",
+            "0,1",
+            "--miri-borrow-models",
+            "default,tree-borrows",
+            "--miri-provenances",
+            "permissive,strict",
+        ]);
+        assert!(!run(cli.options).unwrap());
+        let report: serde_json::Value =
+            serde_json::from_slice(&fs::read(output.join("report.json")).unwrap()).unwrap();
+        let cases = report["cases"].as_array().unwrap();
+        let verdict = |name: &str| {
+            cases
+                .iter()
+                .find(|case| case["name"] == name)
+                .unwrap()["verdict"]
+                .clone()
+        };
+        assert_eq!(verdict("seed_address_control"), "seed_difference");
+        assert_eq!(verdict("provenance_int_to_pointer"), "model_difference");
+        assert_eq!(verdict("alias_model_write"), "model_difference");
+        assert!(
+            report["detail"]
+                .as_str()
+                .unwrap()
+                .contains("seed_address_control at seed 1")
+        );
     }
     #[test]
     #[ignore = "Requires a pinned nightly toolchain with address sanitizer support"]
