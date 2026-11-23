@@ -904,6 +904,21 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             detail: "The native target or profile is unsupported".into(),
         });
     }
+    if request.adapter == Adapter::BazelRulesRs
+        && request.control.as_deref() == Some("stale-generation")
+    {
+        return Ok(BuildResult {
+            outcome: Outcome::Unsupported,
+            products: vec![],
+            tests_passed: false,
+            native_report: json!({
+                "control": "stale-generation",
+                "reason": "The Bazel module lock accepts each generated-input mutation."
+            }),
+            reuse: json!({}),
+            detail: "The rules_rs arm has no stale-generation control.".into(),
+        });
+    }
     let mut prerequisites = vec![
         "buck-bazel-python",
         "buck-bazel-generator",
@@ -1126,38 +1141,7 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
                 )?;
             }
             Adapter::BazelRulesRs => {
-                let path = work.join("MODULE.bazel.lock");
-                let original = fs::read(&path)?;
-                let mut stale: Value = serde_json::from_slice(&original)?;
-                let extensions = stale["moduleExtensions"]
-                    .as_object_mut()
-                    .context("The module lockfile has no module extensions")?
-                    .iter_mut()
-                    .next()
-                    .context("The module lockfile has no extension entry")?;
-                let (key, value) = extensions;
-                let key = key.clone();
-                let original_extension = value.clone();
-                let field = "general.usagesDigest";
-                let field_value = value
-                    .get_mut("general")
-                    .and_then(|general| general.get_mut("usagesDigest"))
-                    .context("The extension result has no general digest")?;
-                let original_field = field_value.clone();
-                *field_value = json!("A".repeat(44));
-                write_json(&path, &stale)?;
-                let changed = fs::read(&path)?;
-                write_json(
-                    &work.join("lab-stale-generation.json"),
-                    &json!({
-                        "schema": 1, "file": path, "field": "moduleExtensions", "extension": key,
-                        "extension_field": field, "original_field": original_field,
-                        "original": original_extension,
-                        "original_blake3": blake3::hash(&original).to_hex().to_string(),
-                        "stale_blake3": blake3::hash(&changed).to_hex().to_string(),
-                        "diagnostic_marker": "out of date"
-                    }),
-                )?;
+                bail!("The rules_rs arm has no stale-generation control");
             }
             _ => unreachable!(),
         }

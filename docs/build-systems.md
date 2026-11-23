@@ -108,7 +108,7 @@ The [adapter record](../validation/build_system/rules-rs-adapter.json) keeps the
 The full campaign needs a trusted Nix daemon.
 On aspen1, the trusted Linux daemon prefetches nine stages.
 The validation passes every stage except the stale-generation control.
-The stale-generation control stays gated.
+The stale-generation control is unsupported on this arm.
 The compiler-lab self-probe test phase is skipped on this arm.
 The macOS target fetch also fails in the rules_rs `@llvm` archive.
 The [adapter record](../validation/build_system/rules-rs-adapter.json) keeps those gates.

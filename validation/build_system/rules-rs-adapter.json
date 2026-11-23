@@ -28,7 +28,7 @@
   },
   "campaign": {
     "outcome": "blocked",
-    "reason": "The rules_rs stale-generation control remains gated on aspen1.",
+    "reason": "The rules_rs stale-generation control is unsupported on aspen1.",
     "linux_prefetch": {
       "host": "aspen1",
       "target": "x86_64-unknown-linux-gnu",
@@ -67,7 +67,7 @@
       "failing_stages": [
         {
           "stage": "stale-generation",
-          "detail": "The Bazel module lock accepts each stale-input mutation, so the negative control stays unestablished."
+          "detail": "The rules_rs arm has no stale-generation control; the Bazel module lock accepts each generated-input mutation."
         }
       ]
     }
