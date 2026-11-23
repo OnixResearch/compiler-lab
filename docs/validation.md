@@ -694,6 +694,31 @@ The linker options are the ABI Cafe invocation.
 A failed pairing is an interoperability finding pending attribution.
 The lane does not add an ABI to the default `run` or `all` commands.
 
+### LLVM pass pipelines
+
+The opt-in lane runs frozen pass pipelines over one integer function and submits each pair. The lane is default off.
+
+Run:
+
+```sh
+python3 validation/llvm_pipelines/run.py \
+  --opt /path/to/llvm-21.1.8/bin/opt \
+  --compiler-lab target/debug/compiler-lab \
+  --out validation/llvm_pipelines/receipt.json
+```
+
+The input is one two-i64 add function at x86_64.
+The identity, mem2reg, and simplifycfg candidates agree on 16 boundary pairs.
+No independent relation checker runs on this host, so those results stay unverified.
+The default O2 pair is unsupported because the derived `local_unnamed_addr` attribute is outside the profile.
+The declared `sub` control is refuted as expected.
+The malformed IR and invalid pipeline controls are rejected.
+
+The [receipt](../validation/llvm_pipelines/receipt.json) records the pipelines, modules, requests, outcomes, and controls.
+The lane does not measure runtime or size.
+The lane does not run a held-out evaluation.
+The lane stays default off.
+
 ### xDSL SMT pair and PDL checks
 
 The opt-in lane checks integer xDSL pairs and PDL rewrites with the pinned xDSL SMT closure. The lane is default off.

@@ -1,0 +1,91 @@
+{
+  "schema": "compiler-lab.llvm-pipelines-receipt/v1",
+  "input": {
+    "path": "validation/llvm_pipelines/fixtures/add.ll",
+    "sha256": "e246fdf9172b9d96dad161a225b746fee17ab3469263a475dcc74110aa66cf0a"
+  },
+  "outputs": {
+    "identity": {
+      "pipeline": "identity",
+      "path": "runs/llvm-pipelines/pair/identity.ll"
+    },
+    "default-o2": {
+      "pipeline": "default<O2>",
+      "path": "runs/llvm-pipelines/pair/default-o2.ll",
+      "sha256": "9dfb24faa1ca4a6b753222156387612e0f80675b8cabeadc8cd5b208b9733b5e"
+    },
+    "mem2reg-instcombine": {
+      "pipeline": "mem2reg,instcombine",
+      "path": "runs/llvm-pipelines/pair/mem2reg-instcombine.ll",
+      "sha256": "f3828fef4323f4acf31cfcf25e18f0fd00a0fc9583b0de15986e978cea687696"
+    },
+    "simplifycfg-instcombine": {
+      "pipeline": "simplifycfg,instcombine",
+      "path": "runs/llvm-pipelines/pair/simplifycfg-instcombine.ll",
+      "sha256": "f3828fef4323f4acf31cfcf25e18f0fd00a0fc9583b0de15986e978cea687696"
+    }
+  },
+  "pairs": [
+    {
+      "name": "identity",
+      "pipeline": "identity",
+      "exit": 1,
+      "outcome": "unverified",
+      "detail": "Both modules agree on 16 boundary input pairs. No relation checker ran.",
+      "reasons": [],
+      "request": "runs/llvm-pipelines/pair/identity.json",
+      "target_sha256": "e246fdf9172b9d96dad161a225b746fee17ab3469263a475dcc74110aa66cf0a"
+    },
+    {
+      "name": "default-o2",
+      "pipeline": "default<O2>",
+      "exit": 1,
+      "outcome": "unsupported",
+      "detail": "The pair admission refused the request: The target function attribute local_unnamed_addr is outside the replay profile.",
+      "reasons": [
+        "The target function attribute local_unnamed_addr is outside the replay profile"
+      ],
+      "request": "runs/llvm-pipelines/pair/default-o2.json",
+      "target_sha256": "9dfb24faa1ca4a6b753222156387612e0f80675b8cabeadc8cd5b208b9733b5e"
+    },
+    {
+      "name": "mem2reg-instcombine",
+      "pipeline": "mem2reg,instcombine",
+      "exit": 1,
+      "outcome": "unverified",
+      "detail": "Both modules agree on 16 boundary input pairs. No relation checker ran.",
+      "reasons": [],
+      "request": "runs/llvm-pipelines/pair/mem2reg-instcombine.json",
+      "target_sha256": "f3828fef4323f4acf31cfcf25e18f0fd00a0fc9583b0de15986e978cea687696"
+    },
+    {
+      "name": "simplifycfg-instcombine",
+      "pipeline": "simplifycfg,instcombine",
+      "exit": 1,
+      "outcome": "unverified",
+      "detail": "Both modules agree on 16 boundary input pairs. No relation checker ran.",
+      "reasons": [],
+      "request": "runs/llvm-pipelines/pair/simplifycfg-instcombine.json",
+      "target_sha256": "f3828fef4323f4acf31cfcf25e18f0fd00a0fc9583b0de15986e978cea687696"
+    }
+  ],
+  "control": {
+    "name": "sub",
+    "exit": 0,
+    "outcome": "pass",
+    "detail": "The declared control sub was refuted as expected.",
+    "reasons": [],
+    "request": "runs/llvm-pipelines/pair/sub.json"
+  },
+  "controls": {
+    "malformed": "malformed",
+    "invalid_pipeline": "rejected",
+    "wrong_target": "pass"
+  },
+  "limits": [
+    "This host has no independent LLVM pair checker. The relations stay unproved.",
+    "The boundary checks use one two-i64-to-i64 function.",
+    "Runtime and size comparisons are not part of this slice.",
+    "The pipeline set is small and deterministic."
+  ]
+}
