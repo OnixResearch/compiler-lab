@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a default-off pinned ABI Cafe C ABI profile check.
 - Add a reordered-response control to the rust-analyzer pilot.
 - Add overlap and truncated-response rust-analyzer controls.
 - Add a cancellation control to the rust-analyzer pilot.

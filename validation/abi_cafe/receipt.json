@@ -1,0 +1,277 @@
+{
+  "schema": "compiler-lab.abi-cafe-receipt/v1",
+  "tool": {
+    "path": ".tools/abi-cafe/bin/abi-cafe",
+    "version": "1.1.0",
+    "sha256": "c75d416eb6b7c1ff6edf4576631f4bd0371bfb443572aa630592fd2231f966fa"
+  },
+  "host": {
+    "triple": "aarch64-apple-darwin",
+    "cc": "clang version 21.1.8",
+    "rustc": "rustc 1.99.0 (b940084d7 2026-09-28)",
+    "uname": "macOS-26.5.2-arm64-arm-64bit-Mach-O"
+  },
+  "profile": {
+    "manifest": "validation/abi_cafe/profile.json",
+    "manifest_sha256": "242cfaffcac6422be55603aa6239a820d4d5ec8facf00fbf8020aea6077b1ec1",
+    "kdl": "validation/abi_cafe/tests/profile.kdl",
+    "kdl_sha256": "8e7dc005406613c0a3c42e266531bd5a09d1102a70723417ad28ab00a27cc30d",
+    "command": [
+      "/Users/brittonr/git/compiler-lab/.tools/abi-cafe/bin/abi-cafe",
+      "--disable-builtin-tests",
+      "--disable-builtin-rules",
+      "--add-tests",
+      "/Users/brittonr/git/compiler-lab/validation/abi_cafe/tests",
+      "-t",
+      "profile",
+      "-c",
+      "c",
+      "-r",
+      "c",
+      "-l",
+      "cc,rustc",
+      "-p",
+      "cc_calls_rustc,rustc_calls_cc",
+      "-g",
+      "graffiti",
+      "-w",
+      "harness",
+      "--output-format",
+      "json"
+    ]
+  },
+  "run": {
+    "exit": 0,
+    "stderr": [
+      "  compiling   profile_conv_c_repr_c_rustc_callee",
+      "  linking     profile_conv_c_repr_c_cc_calls_rustc",
+      "  running     profile_conv_c_repr_c_cc_calls_rustc",
+      "  all tests passed"
+    ],
+    "work": "runs/abi-cafe/aarch64-apple-darwin"
+  },
+  "summary": {
+    "num_tests": 2,
+    "num_passed": 2,
+    "num_busted": 0,
+    "num_failed": 0,
+    "num_skipped": 0
+  },
+  "tests": [
+    {
+      "pair": "cc_calls_rustc",
+      "key": {
+        "test": "profile",
+        "caller": "cc",
+        "callee": "rustc",
+        "options": {
+          "convention": "C",
+          "functions": "All",
+          "val_writer": "HarnessCallback",
+          "val_generator": "Graffiti",
+          "repr": "C"
+        }
+      },
+      "ran_to": "check",
+      "check": {
+        "all_passed": true,
+        "subtest_names": [
+          "profile::conv_c::repr_c::cc_calls_rustc::make_pair",
+          "profile::conv_c::repr_c::cc_calls_rustc::sum_pair",
+          "profile::conv_c::repr_c::cc_calls_rustc::make_triple",
+          "profile::conv_c::repr_c::cc_calls_rustc::nine_args"
+        ],
+        "subtest_checks": [
+          {
+            "result": {
+              "Ok": null
+            },
+            "minimized": null
+          },
+          {
+            "result": {
+              "Ok": null
+            },
+            "minimized": null
+          },
+          {
+            "result": {
+              "Ok": null
+            },
+            "minimized": null
+          },
+          {
+            "result": {
+              "Ok": null
+            },
+            "minimized": null
+          }
+        ]
+      },
+      "source": {
+        "Ok": {
+          "caller_src": "target/generated_impls/cc/profile_conv_c_repr_c_cc_caller.c",
+          "callee_src": "target/generated_impls/rustc/profile_conv_c_repr_c_rustc_callee.rs"
+        }
+      },
+      "link": {
+        "Ok": {
+          "test_bin": "target/temp/profile_conv_c_repr_c_cc_calls_rustc"
+        }
+      }
+    },
+    {
+      "pair": "rustc_calls_cc",
+      "key": {
+        "test": "profile",
+        "caller": "rustc",
+        "callee": "cc",
+        "options": {
+          "convention": "C",
+          "functions": "All",
+          "val_writer": "HarnessCallback",
+          "val_generator": "Graffiti",
+          "repr": "C"
+        }
+      },
+      "ran_to": "check",
+      "check": {
+        "all_passed": true,
+        "subtest_names": [
+          "profile::conv_c::repr_c::rustc_calls_cc::make_pair",
+          "profile::conv_c::repr_c::rustc_calls_cc::sum_pair",
+          "profile::conv_c::repr_c::rustc_calls_cc::make_triple",
+          "profile::conv_c::repr_c::rustc_calls_cc::nine_args"
+        ],
+        "subtest_checks": [
+          {
+            "result": {
+              "Ok": null
+            },
+            "minimized": null
+          },
+          {
+            "result": {
+              "Ok": null
+            },
+            "minimized": null
+          },
+          {
+            "result": {
+              "Ok": null
+            },
+            "minimized": null
+          },
+          {
+            "result": {
+              "Ok": null
+            },
+            "minimized": null
+          }
+        ]
+      },
+      "source": {
+        "Ok": {
+          "caller_src": "target/generated_impls/rustc/profile_conv_c_repr_c_rustc_caller.rs",
+          "callee_src": "target/generated_impls/cc/profile_conv_c_repr_c_cc_callee.c"
+        }
+      },
+      "link": {
+        "Ok": {
+          "test_bin": "target/temp/profile_conv_c_repr_c_rustc_calls_cc"
+        }
+      }
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/generated_impls/cc/profile_conv_c_repr_c_cc_callee.c",
+      "sha256": "6eb5b0a8bab3c829762c97758eb7d990e47f90fd34d8a5b47022fabbfbc715c4",
+      "size": 2173
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/generated_impls/cc/profile_conv_c_repr_c_cc_caller.c",
+      "sha256": "191b32a58fbba05903402bf126ad1ebdc746167b3e4d0f1386535b8be7567505",
+      "size": 2925
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/generated_impls/rustc/profile_conv_c_repr_c_rustc_callee.rs",
+      "sha256": "5a4a59112bb2131abb67223f7ce3cf167cfc22f914e8dec87451fd5b41addc31",
+      "size": 2855
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/generated_impls/rustc/profile_conv_c_repr_c_rustc_caller.rs",
+      "sha256": "e4e3ec430e9e788976d48f5bee4063d428442c87a18601fe7ed0d79e7a2bb0eb",
+      "size": 3076
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/temp/8a7b63e14566d2db-profile_conv_c_repr_c_cc_callee.o",
+      "sha256": "ae30c0ccb8516c9a53fedac6b32f2f8d0495335142d7cda954a8a171cb3d9d67",
+      "size": 4088
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/temp/8a7b63e14566d2db-profile_conv_c_repr_c_cc_caller.o",
+      "sha256": "986162aa80ae56162aca67c25ec6cd960b1cad835025bd121e07e8c076eff06a",
+      "size": 3512
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/temp/harness_lib.rs",
+      "sha256": "512153612730443af22f06f7b2df360750fd1461fb5b29a1b89294b3ef75929f",
+      "size": 1686
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/temp/harness_main.rs",
+      "sha256": "4e461db814a991a0baebd6c9ee8d569b8e5fd35b3e694dc7f840b61e1a59c09b",
+      "size": 2613
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/temp/libprofile_conv_c_repr_c_cc_callee.a",
+      "sha256": "ac2680557be35251dca1f1f051bf47a5129804d0ae9ad8ee4a748886517b960e",
+      "size": 4368
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/temp/libprofile_conv_c_repr_c_cc_caller.a",
+      "sha256": "cfbd62a25c7291eef9be8d20d76f9b21fdf08590256001744606e799356deb49",
+      "size": 3736
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/temp/libprofile_conv_c_repr_c_rustc_callee.a",
+      "sha256": "8560b1b84f528d047e11a0efa4887784946c25e7d544d5bf589e31dd27b03d61",
+      "size": 18717640
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/temp/libprofile_conv_c_repr_c_rustc_caller.a",
+      "sha256": "eb0c92aea6396c24e34a57dbd58afc8414762923b7d08d7614367fcc5b343b8e",
+      "size": 18717152
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/temp/main.rs",
+      "sha256": "68f4af00c301d77d8617346b90b07005f73dad74c858ff1db3ad2c701083838c",
+      "size": 534
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/temp/profile_conv_c_repr_c_cc_calls_rustc",
+      "sha256": "bc235b55ec44ce05d232b128d9640a965ecd71636f784e96ca240562c4889fb2",
+      "size": 552344
+    },
+    {
+      "path": "runs/abi-cafe/aarch64-apple-darwin/target/temp/profile_conv_c_repr_c_rustc_calls_cc",
+      "sha256": "9618134010442896834e8efe577e61a1f75e4cf64c31227286c906c96e66fc00",
+      "size": 552280
+    }
+  ],
+  "negative_control": {
+    "tampered_value": "rejected",
+    "build_only": "rejected",
+    "missing_pair": "rejected",
+    "out_of_profile": "rejected",
+    "status": "pass"
+  },
+  "limits": [
+    "The profile covers initialized integer arguments and repr(C) records on one host target.",
+    "The cc toolchain is the host C compiler named cc.",
+    "The negative control checks the lane's admission of ABI Cafe's recorded values, not a new ABI disagreement.",
+    "The generated wrappers, objects, static libraries, and executables are retained. The linker options are the ABI Cafe invocation.",
+    "The result is sampled evidence, not a universal ABI proof."
+  ]
+}

@@ -642,6 +642,47 @@ The cancellation, reorder, and truncation controls use controlled servers.
 The collision check is textual, not a full admission policy.
 The default lanes stay unchanged.
 
+### ABI Cafe C ABI profile
+
+The opt-in ABI Cafe lane compares separately compiled Rust and C callers and callees on the host C ABI.
+The lane is default off.
+
+The [manifest](../validation/abi_cafe/profile.json) freezes the target, convention, representation, toolchains, pairs, generator, writer, and functions before execution.
+The [interface](../validation/abi_cafe/tests/profile.kdl) declares one `repr(C)` record with an aggregate return and a nine-argument function.
+The `nine_args` function crosses the integer register boundary on this target.
+The `make_triple` function returns a 24-byte record and uses the indirect return path.
+
+Install the pinned tool:
+
+```sh
+python3 nix/setup-abi-cafe.py
+```
+
+Run both directions:
+
+```sh
+python3 validation/abi_cafe/run.py \
+  --abi-cafe .tools/abi-cafe/bin/abi-cafe \
+  --out validation/abi_cafe/receipt.json
+```
+
+The runner checks the host triple against the manifest.
+It requires the `cc_calls_rustc` and `rustc_calls_cc` pairings to reach the check phase and pass every function.
+The [receipt](../validation/abi_cafe/receipt.json) records the tool and compiler identities, the manifest and interface hashes, the command, the per-pairing results, and the retained artifacts.
+The generated sources, caller and callee objects, static libraries, wrappers, and executables stay under `runs/abi-cafe/`.
+The work directory is ignored by Git.
+
+The negative control changes one recorded subtest value, removes the check phase, removes one pairing, and changes the convention.
+The runner rejects all four.
+A build-only or missing-pairing report cannot pass.
+
+The profile covers initialized integer arguments and `repr(C)` records on one host target.
+The negative control checks the lane's admission, not a new ABI disagreement.
+The linker options are the ABI Cafe invocation.
+The lane does not export or minimize a failing pairing.
+A failed pairing is an interoperability finding pending attribution.
+The lane does not add an ABI to the default `run` or `all` commands.
+
 ### YARPGen differential corpus
 
 Build the pinned generator:
