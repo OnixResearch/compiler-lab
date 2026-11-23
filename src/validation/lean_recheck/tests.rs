@@ -674,16 +674,19 @@ fn real_profile_semantic_corpus() {
             .unwrap();
             assert_eq!(evidence["accepted"], true, "{id}: {evidence}");
         } else {
-            let accepted = work.join(format!("{}-check/kernel-recheck/accepted.ndjson", {
-                let index = manifest["cases"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .position(|case| case["id"] == case["id"].clone())
-                    .unwrap_or_default();
-                let _ = index;
-                "function-eta-positive"
-            }));
+            let category = case["category"].as_str().unwrap();
+            let positive = manifest["cases"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|candidate| {
+                    candidate["category"] == category && candidate["kind"] == "positive"
+                })
+                .unwrap()["id"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            let accepted = work.join(format!("{positive}-check/kernel-recheck/accepted.ndjson"));
             let source = fs::read_to_string(&accepted).unwrap();
             let mut mutated = String::new();
             for line in source.lines() {

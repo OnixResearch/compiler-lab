@@ -60,6 +60,35 @@
         "nanoda": "rejected"
       },
       "rationale": "The renamed theorem has no kernel declaration."
+    },
+    {
+      "id": "binder-positive",
+      "category": "binder-substitution",
+      "kind": "positive",
+      "source": "binder.lean",
+      "declarations": [
+        "binderPositive"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "Nested shadowing picks the innermost binder."
+    },
+    {
+      "id": "binder-negative",
+      "category": "binder-substitution",
+      "kind": "negative",
+      "source": "binder.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "binderPositive"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The theorem type is its proof term."
     }
   ]
 }

@@ -10,6 +10,7 @@
 - Refuse native evaluation axioms in the Lean recheck lane.
 - Add a Lean conformance corpus manifest with eta cases.
 - Add a semantic Lean export mutation that both checkers reject.
+- Add the binder substitution category to the Lean corpus.
 - Add a default-off LLVM pipeline pair lane.
 - Add a replay mode to the LLVM pipeline lane.
 - Add object sizes, pipeline times, and the runtime limit to the LLVM pipeline lane.
