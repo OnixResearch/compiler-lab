@@ -20,9 +20,14 @@ DRIVERS = (
 SUMMARY = re.compile(r"Dafny program verifier finished with (\d+) verified, (\d+) errors?")
 AUDIT = re.compile(r"Dafny auditor completed with (\d+) findings")
 REPEATS = 3
+VACUITY = {
+    "programs/array_find.dfy": "vacuity/array_find_vacuity.dfy",
+    "programs/graph_reach.dfy": "vacuity/graph_reach_vacuity.dfy",
+}
 LIMITATIONS = [
     "The Dafny audit reports assumptions and verify-false attributes.",
-    "The tautology check is a token scan, not the Dafny AST.",
+    "The vacuity probes are authored, not a general AST splitter.",
+    "A token scan also flags an explicit ensures true.",
     "The graph fixture is a fixed three-node topology, not a general traversal.",
     "No trace-based invariant testing ran.",
     "No per-declaration verification-condition identity or solver profile ran.",
@@ -103,6 +108,28 @@ def tool_audit(dafny, path, root, timeout_ms):
     }
 
 
+def probe(dafny, path, root, timeout_ms):
+    result = run([dafny, "verify", str(path)], root, timeout_ms)
+    match = SUMMARY.search(result["stdout"] + result["stderr"])
+    outcome = "incomplete"
+    if result["status"] == "timeout":
+        outcome = "timeout"
+    elif match is not None and int(match.group(2)) == 0 and result["exit"] == 0:
+        outcome = "vacuous"
+    elif match is not None:
+        outcome = "not-vacuous"
+    return {
+        "path": path,
+        "outcome": outcome,
+        "verified": int(match.group(1)) if match else None,
+        "errors": int(match.group(2)) if match else None,
+        "exit": result["exit"],
+        "status": result["status"],
+        "stdout": result["stdout"],
+        "stderr": result["stderr"],
+    }
+
+
 def verify(dafny, path, root, timeout_ms):
     source = (root / path).read_bytes()
     token = audit(source.decode("utf-8"))
@@ -122,6 +149,15 @@ def verify(dafny, path, root, timeout_ms):
     }
     if findings:
         return record
+    spec = VACUITY.get(path)
+    if spec is not None:
+        checked = probe(dafny, spec, root, timeout_ms)
+        record["vacuity"] = checked
+        if checked["outcome"] != "not-vacuous":
+            findings.append(f"vacuity-{checked['outcome']}")
+            record["audit"]["findings"] = sorted(set(findings))
+            record["verify"] = {"outcome": "refused"}
+            return record
     runs = []
     for _ in range(REPEATS):
         started = time.monotonic()
@@ -218,7 +254,7 @@ def controls(dafny, root, out, timeout_ms):
     fake.parent.mkdir(parents=True, exist_ok=True)
     fake.write_text("#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo fake; exit 0; fi\necho garbage\nexit 0\n")
     fake.chmod(0o755)
-    malformed = verify(fake, "programs/array_find.dfy", root, timeout_ms)
+    malformed = verify(fake, "controls/failing_postcondition.dfy", root, timeout_ms)
     results["malformed-output"] = {
         "expected": "incomplete",
         "observed": malformed["verify"]["outcome"],
@@ -233,6 +269,12 @@ def controls(dafny, root, out, timeout_ms):
         "expected": "unavailable",
         "observed": missing,
         "match": missing == "unavailable",
+    }
+    vacuity = probe(dafny, "vacuity/tautology_vacuity.dfy", root, timeout_ms)
+    results["vacuity-tautology"] = {
+        "expected": "vacuous",
+        "observed": vacuity["outcome"],
+        "match": vacuity["outcome"] == "vacuous",
     }
     results["status"] = "pass" if all(item["match"] for item in results.values()) else "fail"
     return results

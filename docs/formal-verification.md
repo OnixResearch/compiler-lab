@@ -1236,10 +1236,13 @@ nix shell nixpkgs#dafny -c sh -c \
 ```
 
 The [receipt](../validation/dafny/receipt.json) records the tool identity, source hashes, verifier counts, raw output, execution, controls, and replay.
-The controls cover a failing postcondition, `assume`, `{:verify false}`, a tautological postcondition, a false invariant, an off-by-one invariant, a malformed tool output, and a missing tool.
+The controls cover a failing postcondition, `assume`, `{:verify false}`, a tautological postcondition, a false invariant, an off-by-one invariant, a vacuity probe, a malformed tool output, and a missing tool.
 
 The Dafny audit reports assumptions and `{:verify false}` attributes.
-The tautology check is a token scan, not the Dafny AST.
+A declared vacuity probe checks each program's postcondition with an empty body.
+The positive probes fail, so the postconditions are not vacuous.
+A tautology probe verifies and is refused.
+The probes are authored, not a general AST splitter.
 The verifier records per-symbol progress and three elapsed samples.
 The receipt records the sample range and stability.
 The graph fixture is a fixed three-node topology, not a general traversal.
