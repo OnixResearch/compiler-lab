@@ -2886,6 +2886,42 @@ dependencies.
 The arm checks types only and never runs the program.
 The default lanes stay unchanged.
 
+### Elixir HLS co-simulation
+
+The opt-in arm compiles one pinned `defhls` function and records the author's co-simulation.
+It needs Elixir 1.18 or later, the CIRCT 1.160.0 release binaries, and Icarus Verilog.
+It does not join any default command.
+
+```sh
+nix shell nixpkgs#elixir nixpkgs#python3 -c \
+  python3 validation/elixir_hls/run.py \
+  --elixir-hls .tools/elixir-hls \
+  --circt-bin .tools/circt-1.160.0/bin \
+  --out validation/elixir_hls/receipt.json
+```
+
+The runner writes the README `stream_kernel` fixture and runs `mix ehls.compile`.
+The task emits a SystemVerilog circuit and simulates it against the same Elixir function.
+The pinned kernel passes 2011 vectors with zero errors.
+The author's report gives a latency of 2..2 and three pipeline buffers.
+A missing tool produces an `unsupported` receipt and exit code 0.
+The [receipt](../validation/elixir_hls/receipt.json) records the pins, versions,
+command, observed result, and emitted artifacts.
+
+Elixir HLS is pinned at `5a184f04300c054e6e35c3cd5c3db9f70ab49c1d`
+(version 0.1.0, Apache-2.0).
+CIRCT is pinned at release `firtool-1.160.0`.
+The static macOS arm64 bundle has SHA-256
+`5ec3f4765b38032a5f7abfab693819d5d14768f0ce2dfcde0b91e6cdc354e68a`.
+A Linux host uses the `circt-full-static-linux-x64` bundle.
+The host ran Elixir 1.18.6 with Erlang/OTP 28 and Icarus Verilog 13.0.
+
+The co-simulation compares the circuit with the same Elixir function that generated it.
+It checks pipeline consistency, not an independent reference.
+The Elixir function is not a reference RTL for compiler-lab issue 126 or issue 178.
+The author board, radio, and performance claims are not test targets.
+The arm is default off and adds no HLS lane to the nightly campaign.
+
 ## Compare JSON Schema-generated Rust with an independent validator
 
 ```sh

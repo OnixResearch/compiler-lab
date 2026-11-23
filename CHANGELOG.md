@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Add the default-off Elixir HLS co-simulation check.
+- Compile the pinned `stream_kernel` fixture and record 2011 vectors with zero errors.
+- Record the pinned CIRCT bundle, Elixir series, and Icarus Verilog version.
 - Add `--miri-targets` to the memory lane and keep the host target first.
 - Prepare and record one Miri sysroot target per selected triple.
 - Record target, validity, outcome, and note in every Miri seed cell.
