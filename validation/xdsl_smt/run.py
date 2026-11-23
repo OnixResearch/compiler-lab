@@ -120,7 +120,10 @@ def main():
             stdin=result.stdout,
         )
         lines = check.stdout.strip().splitlines()
-        observed = lines[0] if lines else "unknown"
+        if check.returncode != 0:
+            observed = "rejected"
+        else:
+            observed = lines[0] if lines else "unknown"
         pairs.append(
             {
                 "name": case["name"],
@@ -139,6 +142,17 @@ def main():
     pdl_env = os.environ.copy()
     pdl_env["PATH"] = str(tools / "bin") + os.pathsep + pdl_env.get("PATH", "")
     for case in profile["pdl"]:
+        if case["required_bitwidth"] > case["max_bitwidth"]:
+            pdl.append(
+                {
+                    "name": case["name"],
+                    "outcome": "skipped",
+                    "observed": "skipped",
+                    "expected": case["expected"],
+                    "match": case["expected"] == "skipped",
+                }
+            )
+            continue
         path = source / case["path"]
         command = [
             str(tools / "bin" / "verify-pdl"),

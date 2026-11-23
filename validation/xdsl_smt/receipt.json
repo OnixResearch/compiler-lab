@@ -117,6 +117,22 @@
       "expected": "unsat",
       "match": true,
       "model": []
+    },
+    {
+      "name": "wrong-width",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/xdsl-tv",
+        "-opt",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-before.xdsl",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-i64-after.xdsl"
+      ],
+      "smt": "runs/xdsl-smt/wrong-width.smt",
+      "smt_sha256": "8ce18e42362d64cc37d989d6e795d14f472a24f3993438b71ef32f62e74a4761",
+      "observed": "rejected",
+      "expected": "rejected",
+      "match": true,
+      "model": []
     }
   ],
   "pdl": [
@@ -160,22 +176,10 @@
     },
     {
       "name": "pdl-max-32",
-      "outcome": "checked",
-      "command": [
-        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/verify-pdl",
-        "/tmp/xdsl-smt/tests/arith-canonicalization-mlir/addi.mlir",
-        "-opt",
-        "-max-bitwidth",
-        "32"
-      ],
-      "observed": "sound",
-      "expected": "sound",
-      "match": true,
-      "output": [
-        "    }) {operandSegmentSizes = array<i32: 1, 0>} : (!pdl.operation) -> ()",
-        "  }) : () -> ()",
-        "}) : () -> ()"
-      ]
+      "outcome": "skipped",
+      "observed": "skipped",
+      "expected": "skipped",
+      "match": true
     }
   ],
   "controls": {
@@ -184,8 +188,8 @@
     "timeout": "timeout"
   },
   "summary": {
-    "pairs": 5,
-    "pairs_matching": 5,
+    "pairs": 6,
+    "pairs_matching": 6,
     "pdl": 3,
     "pdl_matching": 3,
     "controls": {

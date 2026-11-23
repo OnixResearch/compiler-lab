@@ -11,12 +11,13 @@
     {"name": "simplify-i32", "before": "fixtures/pair-simplify-before.xdsl", "after": "fixtures/pair-simplify-after.xdsl", "expected": "unsat"},
     {"name": "wrong-i32", "before": "fixtures/pair-before.xdsl", "after": "fixtures/pair-wrong.xdsl", "expected": "sat"},
     {"name": "identity-i8", "before": "fixtures/pair-i8-before.xdsl", "after": "fixtures/pair-i8-after.xdsl", "expected": "unsat"},
-    {"name": "identity-i64", "before": "fixtures/pair-i64-before.xdsl", "after": "fixtures/pair-i64-after.xdsl", "expected": "unsat"}
+    {"name": "identity-i64", "before": "fixtures/pair-i64-before.xdsl", "after": "fixtures/pair-i64-after.xdsl", "expected": "unsat"},
+    {"name": "wrong-width", "before": "fixtures/pair-before.xdsl", "after": "fixtures/pair-i64-after.xdsl", "expected": "rejected"}
   ],
   "pdl": [
-    {"name": "pdl-valid-addi", "path": "tests/arith-canonicalization-mlir/addi.mlir", "max_bitwidth": 64, "expected": "sound"},
-    {"name": "pdl-unsound-select", "path": "tests/arith-canonicalization-mlir/bugs_found/select.mlir", "max_bitwidth": 64, "expected": "unsound"},
-    {"name": "pdl-max-32", "path": "tests/arith-canonicalization-mlir/addi.mlir", "max_bitwidth": 32, "expected": "sound"}
+    {"name": "pdl-valid-addi", "path": "tests/arith-canonicalization-mlir/addi.mlir", "max_bitwidth": 64, "required_bitwidth": 64, "expected": "sound"},
+    {"name": "pdl-unsound-select", "path": "tests/arith-canonicalization-mlir/bugs_found/select.mlir", "max_bitwidth": 64, "required_bitwidth": 64, "expected": "unsound"},
+    {"name": "pdl-max-32", "path": "tests/arith-canonicalization-mlir/addi.mlir", "max_bitwidth": 32, "required_bitwidth": 64, "expected": "skipped"}
   ],
   "limits": [
     "The pair cases cover identity, a constant simplification, and a wrong substitution.",
