@@ -388,6 +388,12 @@ def generate(setup_path, request_path, metadata_path, work_path):
     target = request["target"]
     host = configuration["identities"]["buck-bazel-host"]
     features = {n["id"]: n["features"] for n in metadata["resolve"]["nodes"]}
+    if request["adapter"] == "bazel-rules-rs":
+        for package in packages:
+            if package["name"] == "compiler-lab":
+                features[package["id"]] = [
+                    feature for feature in features[package["id"]] if feature != "spacewasm"
+                ]
     if request["adapter"] in {"bazel", "bazel-rules-rs"}:
         generate_bazel(
             root, original, packages, features, request, compiler, host, pins,
@@ -498,7 +504,7 @@ toolchain(name = "registered", toolchain = ":rust", toolchain_type = "@rules_rus
             text = build_file.read_text()
             text = re.sub(r"aliases\([^)]*\)", "aliases()", text)
             text = re.sub(
-                r"proc_macro_deps = all_crate_deps\((?:proc_macro|proc_macro_dev|build_proc_macro) = True\)",
+                r"proc_macro_deps = all_crate_deps\([^)]*\)",
                 "proc_macro_deps = []",
                 text,
             )
@@ -511,6 +517,22 @@ toolchain(name = "registered", toolchain = ":rust", toolchain_type = "@rules_rus
                 package_name = build_file.parent.name
                 text += f'\nalias(name = "{package_name}", actual = ":lib", visibility = ["//visibility:public"])\n'
             build_file.write_text(text)
+    if rules_rs:
+        cargo_toml = (root / "Cargo.toml").read_text()
+        cargo_toml = re.sub(r"(?m)^spacewasm(?:_util)?\s*=.*\n", "", cargo_toml)
+        cargo_toml = re.sub(
+            r'(?m)^default\s*=\s*\["spacewasm"\]\s*\n', "default = []\n", cargo_toml
+        )
+        put(root, "Cargo.toml", cargo_toml)
+        cargo_lock = (root / "Cargo.lock").read_text()
+        cargo_lock = re.sub(
+            r'\[\[package\]\]\nname = "spacewasm(?:_util)?"\n.*?\n\n',
+            "",
+            cargo_lock,
+            flags=re.S,
+        )
+        cargo_lock = re.sub(r'(?m)^\s*"spacewasm(?:_util)?",\n', "", cargo_lock)
+        put(root, "Cargo.lock", cargo_lock)
     if rules_rs:
         pin = pins["rules_rs"]
         integrity = base64.b64encode(bytes.fromhex(pin["archive_sha256"])).decode()

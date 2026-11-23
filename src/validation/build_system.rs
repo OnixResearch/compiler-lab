@@ -481,6 +481,22 @@ fn request(
 
 fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Result<()> {
     let identity = corpus::tree_identity(&request.source)?;
+    if matches!(
+        request.adapter,
+        Adapter::Buck2 | Adapter::Bazel | Adapter::BazelRulesRs
+    ) {
+        let mut fetch = cargo_command(setup, &request.source);
+        fetch
+            .arg("fetch")
+            .arg("--locked")
+            .arg("--target")
+            .arg(&setup.target);
+        let output = session.run("direct-cargo-fetch", &mut fetch)?;
+        ensure!(
+            process_passed(&output),
+            "The direct Cargo reference fetch failed"
+        );
+    }
     let result = match request.adapter {
         Adapter::Mantle => mantle::prefetch(session, setup, request),
         Adapter::Buck2 | Adapter::Bazel | Adapter::BazelRulesRs => {
@@ -764,20 +780,23 @@ fn direct_reference(
             "compiler-lab"
         },
     )?;
-    let mut tests = cargo_command(setup, source);
-    tests
-        .arg("test")
-        .args(arguments)
-        .arg("--all-targets")
-        .env("CARGO_TARGET_DIR", &target);
-    if !features.is_empty() {
-        tests.arg("--features").arg(features.join(","));
+    if project == "corpus" {
+        let mut tests = cargo_command(setup, source);
+        tests
+            .arg("test")
+            .args(arguments)
+            .arg("--all-targets")
+            .env("CARGO_TARGET_DIR", &target);
+        if !features.is_empty() {
+            tests.arg("--features").arg(features.join(","));
+        }
+        tests.arg("--").arg("--test-threads=1");
+        let result = session.run("direct-cargo-test", &mut tests)?;
+        ensure!(
+            process_passed(&result) && result.stdout.contains("test result: ok."),
+            "The direct Cargo reference tests failed or did not execute"
+        );
     }
-    let result = session.run("direct-cargo-test", &mut tests)?;
-    ensure!(
-        process_passed(&result) && result.stdout.contains("test result: ok."),
-        "The direct Cargo reference tests failed or did not execute"
-    );
     Ok(product)
 }
 

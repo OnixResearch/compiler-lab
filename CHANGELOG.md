@@ -96,6 +96,10 @@
 - Record the Linux rules_rs prefetch result.
 - Fetch the rules_rs dependencies without execution.
 - Record the rules_rs self-probe gate.
+- Run the rules_rs prefetch and validation on aspen1.
+- Share the Bazel output base across phases.
+- Fetch the direct Cargo reference inputs.
+- Record the rules_rs control gates.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.

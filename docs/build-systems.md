@@ -106,9 +106,10 @@ It removes `cargo-bazel-lock.json`, adds a package alias for workspace path depe
 A manual corpus target build printed `42`.
 The [adapter record](../validation/build_system/rules-rs-adapter.json) keeps the command and product hash.
 The full campaign needs a trusted Nix daemon.
-On aspen1, the trusted Linux daemon prefetches eight corpus stages.
-The prefetch builds no target, so the controls stay unexecuted.
-The self-probe stops on the `spacewasm_util` git crate.
+On aspen1, the trusted Linux daemon prefetches nine stages.
+The validation passes the corpus build stages and the compile-failure and invalid-dependency controls.
+The stale-generation and timeout controls stay gated.
+The self-probe tests fail four host-sensitive tests.
 The macOS target fetch also fails in the rules_rs `@llvm` archive.
 The [adapter record](../validation/build_system/rules-rs-adapter.json) keeps those gates.
 The existing `bazel`/`rules_rust` arm stays unchanged.

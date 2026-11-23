@@ -611,6 +611,7 @@ fn reindeer(setup: &Setup, request: &BuildRequest, work: &Path, offline: bool) -
 }
 
 fn bazel(setup: &Setup, request: &BuildRequest, work: &Path, offline: bool) -> Result<Command> {
+    let cache = cache_root(setup, request)?;
     let mut cmd = command(setup, request, tool(setup, "bazel")?, offline)?;
     cmd.current_dir(work)
         .env("BAZEL_SH", tool(setup, "buck-bazel-shell")?)
@@ -618,11 +619,11 @@ fn bazel(setup: &Setup, request: &BuildRequest, work: &Path, offline: bool) -> R
         .arg("--ignore_all_rc_files")
         .arg(format!(
             "--output_user_root={}",
-            request.state.join("bazel-user").display()
+            cache.join("bazel-user").display()
         ))
         .arg(format!(
             "--output_base={}",
-            request.state.join("bazel-output").display()
+            cache.join("bazel-output").display()
         ))
         .env(
             "CARGO_BAZEL_GENERATOR_URL",
@@ -796,9 +797,15 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
                 .chain(targets.binary)
                 .collect();
             let mut build = bazel(setup, request, &work, false)?;
+            build.arg("build");
+            let control_revision = matches!(
+                request.revision.as_str(),
+                "compile-failure" | "invalid-dependency" | "stale-generation" | "timeout"
+            );
+            if request.control.is_some() || control_revision {
+                build.arg("--nobuild");
+            }
             build
-                .arg("build")
-                .arg("--nobuild")
                 .arg(format!(
                     "--repository_cache={}",
                     cache.join("repository-cache").display()
@@ -902,7 +909,11 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
         "buck-bazel-runtime-env",
         "buck-bazel-shell",
         "buck-bazel-cc",
-        request.adapter.name(),
+        if request.adapter == Adapter::BazelRulesRs {
+            "bazel"
+        } else {
+            request.adapter.name()
+        },
     ];
     prerequisites.push("buck-bazel-cc-linker");
     prerequisites.push(if request.adapter == Adapter::Buck2 {
@@ -1526,7 +1537,9 @@ fn build_bazel(
         for line in output.stdout.lines().filter(|s| !s.is_empty()) {
             let path = work.join(line).canonicalize()?;
             ensure!(
-                path.is_file() && path.starts_with(request.state.join("bazel-output")),
+                path.is_file()
+                    && (path.starts_with(request.state.join("bazel-output"))
+                        || path.starts_with(cache.join("bazel-output"))),
                 "The Bazel product is outside private output state"
             );
             products.push(path);
