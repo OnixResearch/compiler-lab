@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a runtime failure control to the Dafny pilot.
 - Add bodyless and omitted-frame Dafny controls.
 - Record Dafny logical resource counts.
 - Add Dafny trace tests for concrete inputs.

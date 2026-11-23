@@ -328,6 +328,12 @@ def controls(dafny, root, out, timeout_ms):
         "observed": vacuity["outcome"],
         "match": vacuity["outcome"] == "vacuous",
     }
+    failing = trace(dafny, "controls/failing_test.dfy", root, timeout_ms)
+    results["trace-failure"] = {
+        "expected": "failed",
+        "observed": failing["outcome"],
+        "match": failing["outcome"] == "failed",
+    }
     results["status"] = "pass" if all(item["match"] for item in results.values()) else "fail"
     return results
 
