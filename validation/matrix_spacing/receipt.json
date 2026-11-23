@@ -8,6 +8,9 @@
     "kernel": false
   },
   "outcome": "blocked",
+  "decision": "no-go",
+  "reason": "No qualified TPU, CUDA, or P150 backend is available.",
+  "replay": "No run exists to replay.",
   "run": false,
   "limitations": [
     "No qualified TPU, CUDA, or P150 backend is available.",

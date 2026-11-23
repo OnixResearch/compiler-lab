@@ -714,6 +714,7 @@ No qualified TPU, CUDA, or P150 backend is available.
 No frozen matrix kernel ran.
 No spacing or interleaving schedule ran.
 The [receipt](../validation/matrix_spacing/receipt.json) records the gate.
+The decision is NO-GO. No run exists to replay.
 This record tracks [#254](https://github.com/brittonr/compiler-lab/issues/254).
 
 ### Artifacts awaiting tools

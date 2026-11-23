@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Record the matrix-spacing decision as NO-GO for lack of a backend.
 - Write the compared faster-fork revision and change list in the trusted-base guard.
 - Drop the stale faster-fork unavailability text from the CompCert receipt.
 - Record the machine-code authors and the private logs in the receipt.
