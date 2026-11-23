@@ -1303,6 +1303,50 @@ fn the_external_policy_falls_back_without_actions() {
 }
 
 #[test]
+fn a_valid_action_file_loads_with_its_digest() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("actions.json");
+    fs::write(
+        &path,
+        r#"{"schema":1,"kind":"guided-policy-actions","actions":[]}"#,
+    )
+    .unwrap();
+    let (actions, digest) = load_actions(&path).expect("The action file loads");
+    assert!(actions.actions.is_empty());
+    assert_eq!(digest.len(), 64);
+}
+
+#[test]
+fn an_action_file_with_a_changed_kind_is_refused() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("actions.json");
+    fs::write(&path, r#"{"schema":1,"kind":"other","actions":[]}"#).unwrap();
+    assert!(load_actions(&path).is_err());
+}
+
+#[test]
+fn the_external_policy_falls_back_on_an_invalid_action() {
+    let corpus = policy_corpus();
+    let actions = PolicyActions {
+        schema: 1,
+        kind: "guided-policy-actions".to_owned(),
+        actions: vec![ActionTrial {
+            trial: 1,
+            timeout: false,
+            candidates: vec![ActionCandidate {
+                action: "replace".to_owned(),
+                parent: Some(10),
+                score: Some(serde_json::json!(1.0)),
+            }],
+        }],
+    };
+    let choice = choose_parent_with(Policy::External, 1, 1, &corpus, Some(&actions))
+        .expect("The external policy falls back");
+    assert_eq!(choice.parent, Some(10));
+    assert_eq!(choice.reason, "fallback:invalid-action");
+}
+
+#[test]
 fn the_novelty_policy_chooses_the_higher_score() {
     let corpus = policy_corpus();
     let choice =
