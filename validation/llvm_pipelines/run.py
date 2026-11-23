@@ -41,7 +41,7 @@ def run(command, timeout, cwd=None):
     )
 
 
-def request_for(source, target, control=None):
+def request_for(source, target, control=None, entry="add"):
     source_path = Path(source)
     target_path = Path(target)
     return {
@@ -49,13 +49,13 @@ def request_for(source, target, control=None):
         "kind": "compiler-lab-llvm-pair-request",
         "source_module": {
             "path": str(source_path),
-            "entry": "add",
+            "entry": entry,
             "triple": TRIPLE,
             "data_layout": DATA_LAYOUT,
         },
         "target_module": {
             "path": str(target_path),
-            "entry": "add",
+            "entry": entry,
             "triple": TRIPLE,
             "data_layout": DATA_LAYOUT,
         },
@@ -82,6 +82,7 @@ def main():
     parser.add_argument("--out", default="validation/llvm_pipelines/receipt.json")
     parser.add_argument("--timeout", type=float, default=120)
     parser.add_argument("--replay", default="")
+    parser.add_argument("--held-out", action="store_true")
     args = parser.parse_args()
     lane = Path(__file__).resolve().parent
     out = Path(args.out)
@@ -185,6 +186,84 @@ def main():
             }
         )
 
+    held_out = None
+    if args.held_out:
+        held_dir = work / "held-out"
+        held_dir.mkdir(parents=True)
+        held_source = lane / "fixtures" / "mul.ll"
+        shutil.copy(held_source, held_dir / "source.ll")
+        held_outputs = {}
+        held_times = {}
+        for name, pipeline in PIPELINES:
+            target = held_dir / f"{name}.ll"
+            if pipeline is None:
+                shutil.copy(held_source, target)
+                held_outputs[name] = {"pipeline": "identity", "path": str(target.relative_to(ROOT))}
+                held_times[name] = {"opt_seconds": 0.0}
+                continue
+            started = time.monotonic()
+            result = run(
+                [args.opt, "-passes=" + pipeline, "-S", str(held_source), "-o", str(target)],
+                args.timeout,
+            )
+            held_times[name] = {"opt_seconds": round(time.monotonic() - started, 4)}
+            if result.returncode != 0:
+                sys.exit(f"held-out opt failed for {name}: {result.stderr.strip()[-300:]}")
+            held_outputs[name] = {
+                "pipeline": pipeline,
+                "path": str(target.relative_to(ROOT)),
+                "sha256": digest(target),
+            }
+        held_sizes = {}
+        for name in ("identity", "default-o2", "mem2reg-instcombine", "simplifycfg-instcombine"):
+            obj = work / f"held-{name}.o"
+            result = run(
+                [args.llc, "-filetype=obj", str(held_dir / f"{name}.ll"), "-o", str(obj)],
+                args.timeout,
+            )
+            held_sizes[name] = (
+                {"path": str(obj.relative_to(ROOT)), "bytes": obj.stat().st_size}
+                if result.returncode == 0 and obj.is_file()
+                else {"outcome": "tool-failure"}
+            )
+        held_pairs = []
+        for name in ("identity", "default-o2", "mem2reg-instcombine", "simplifycfg-instcombine"):
+            request = request_for(held_dir / "source.ll", held_dir / f"{name}.ll", entry="mul")
+            request_path = held_dir / f"{name}.json"
+            request_path.write_text(json.dumps(request, indent=2) + "\n")
+            report_dir = work / "held-reports" / name
+            result = run(
+                [
+                    str(compiler_lab),
+                    "validate",
+                    "llvm-pair",
+                    "--request",
+                    str(request_path),
+                    "--out",
+                    str(report_dir),
+                ],
+                args.timeout,
+                cwd=ROOT,
+            )
+            report_path = report_dir / "report.json"
+            report = json.loads(report_path.read_text()) if report_path.is_file() else {}
+            held_pairs.append(
+                {
+                    "name": name,
+                    "pipeline": held_outputs[name]["pipeline"],
+                    "exit": result.returncode,
+                    "outcome": report.get("outcome"),
+                    "detail": report.get("detail"),
+                }
+            )
+        held_out = {
+            "input": {"path": str(held_source.relative_to(ROOT)), "sha256": digest(held_source)},
+            "outputs": held_outputs,
+            "times": held_times,
+            "sizes": held_sizes,
+            "pairs": held_pairs,
+        }
+
     sub_target = pair_dir / "sub.ll"
     shutil.copy(lane / "fixtures" / "sub.ll", sub_target)
     control_request = request_for(pair_dir / "source.ll", sub_target, "sub")
@@ -244,6 +323,7 @@ def main():
         "times": times,
         "sizes": sizes,
         "runtime": runtime,
+        "held_out": held_out,
         "pairs": pairs,
         "control": control,
         "controls": controls,
@@ -265,6 +345,16 @@ def main():
             "pairs": previous.get("pairs") == pairs,
             "control": previous.get("control") == control,
             "controls": previous.get("controls") == controls,
+            "held_out": {
+                key: value
+                for key, value in ((held_out or {})).items()
+                if key != "times"
+            }
+            == {
+                key: value
+                for key, value in ((previous.get("held_out") or {})).items()
+                if key != "times"
+            },
         }
         ok = all(checks.values())
         print(f"replay: {ok}, checks={checks}")

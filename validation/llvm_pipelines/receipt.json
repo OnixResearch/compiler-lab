@@ -30,13 +30,13 @@
       "opt_seconds": 0.0
     },
     "default-o2": {
-      "opt_seconds": 0.0213
+      "opt_seconds": 0.0123
     },
     "mem2reg-instcombine": {
-      "opt_seconds": 0.0114
+      "opt_seconds": 0.0124
     },
     "simplifycfg-instcombine": {
-      "opt_seconds": 0.0107
+      "opt_seconds": 0.012
     }
   },
   "sizes": {
@@ -61,6 +61,95 @@
     "outcome": "unsupported",
     "host": "arm64",
     "detail": "The object target is x86_64."
+  },
+  "held_out": {
+    "input": {
+      "path": "validation/llvm_pipelines/fixtures/mul.ll",
+      "sha256": "4945a112200019f6527e84ad9c674e27694545f1d065ee09f4e5ca26cb8d0d9c"
+    },
+    "outputs": {
+      "identity": {
+        "pipeline": "identity",
+        "path": "runs/llvm-pipelines/held-out/identity.ll"
+      },
+      "default-o2": {
+        "pipeline": "default<O2>",
+        "path": "runs/llvm-pipelines/held-out/default-o2.ll",
+        "sha256": "17bcedbe9c52f3212648601ed64f2dfcc17891748304ad96052060f6ed61162d"
+      },
+      "mem2reg-instcombine": {
+        "pipeline": "mem2reg,instcombine",
+        "path": "runs/llvm-pipelines/held-out/mem2reg-instcombine.ll",
+        "sha256": "c41af8cf41331e143757267be8dd8606494d821f5bcf248189d82c575d6c4291"
+      },
+      "simplifycfg-instcombine": {
+        "pipeline": "simplifycfg,instcombine",
+        "path": "runs/llvm-pipelines/held-out/simplifycfg-instcombine.ll",
+        "sha256": "c41af8cf41331e143757267be8dd8606494d821f5bcf248189d82c575d6c4291"
+      }
+    },
+    "times": {
+      "identity": {
+        "opt_seconds": 0.0
+      },
+      "default-o2": {
+        "opt_seconds": 0.0226
+      },
+      "mem2reg-instcombine": {
+        "opt_seconds": 0.0228
+      },
+      "simplifycfg-instcombine": {
+        "opt_seconds": 0.0222
+      }
+    },
+    "sizes": {
+      "identity": {
+        "path": "runs/llvm-pipelines/held-identity.o",
+        "bytes": 760
+      },
+      "default-o2": {
+        "path": "runs/llvm-pipelines/held-default-o2.o",
+        "bytes": 520
+      },
+      "mem2reg-instcombine": {
+        "path": "runs/llvm-pipelines/held-mem2reg-instcombine.o",
+        "bytes": 760
+      },
+      "simplifycfg-instcombine": {
+        "path": "runs/llvm-pipelines/held-simplifycfg-instcombine.o",
+        "bytes": 760
+      }
+    },
+    "pairs": [
+      {
+        "name": "identity",
+        "pipeline": "identity",
+        "exit": 1,
+        "outcome": "unverified",
+        "detail": "Both modules agree on 16 boundary input pairs. No relation checker ran."
+      },
+      {
+        "name": "default-o2",
+        "pipeline": "default<O2>",
+        "exit": 1,
+        "outcome": "unsupported",
+        "detail": "The pair admission refused the request: The target function attribute local_unnamed_addr is outside the replay profile."
+      },
+      {
+        "name": "mem2reg-instcombine",
+        "pipeline": "mem2reg,instcombine",
+        "exit": 1,
+        "outcome": "unverified",
+        "detail": "Both modules agree on 16 boundary input pairs. No relation checker ran."
+      },
+      {
+        "name": "simplifycfg-instcombine",
+        "pipeline": "simplifycfg,instcombine",
+        "exit": 1,
+        "outcome": "unverified",
+        "detail": "Both modules agree on 16 boundary input pairs. No relation checker ran."
+      }
+    ]
   },
   "pairs": [
     {

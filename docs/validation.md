@@ -717,9 +717,11 @@ The malformed IR and invalid pipeline controls are rejected.
 The default O2 object is 520 bytes; the identity, mem2reg, and simplifycfg objects are 760 bytes.
 The O2 opt time is 0.021 s; the candidate times are about 0.011 s.
 The host is arm64, so the x86_64 runtime is unsupported.
-The [receipt](../validation/llvm_pipelines/receipt.json) records the pipelines, modules, requests, outcomes, controls, times, sizes, and runtime.
-A `--replay` run compares the input, outputs, pairs, control, and controls.
-The lane does not run a held-out evaluation.
+The held-out `mul` function runs the same four pipelines.
+The identity, mem2reg, and simplifycfg pairs are unverified; the O2 pair is unsupported.
+The held-out objects are 760 bytes for three pipelines and 520 bytes for O2.
+The [receipt](../validation/llvm_pipelines/receipt.json) records the pipelines, modules, requests, outcomes, controls, times, sizes, runtime, and held-out run.
+A `--replay` run compares the input, outputs, pairs, control, controls, and held-out block.
 The lane stays default off.
 
 ### xDSL SMT pair and PDL checks
