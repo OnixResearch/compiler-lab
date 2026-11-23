@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+"""Run the pinned Dylint diagnostics and proposal pilot."""
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+SCHEMA = "compiler-lab.dylint-receipt/v1"
+PROFILE_SCHEMA = "compiler-lab.dylint-profile/v1"
+ROOT = Path(__file__).resolve().parent.parent.parent
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def parse_findings(stdout):
+    findings = []
+    for line in stdout.splitlines():
+        if not line.startswith("{"):
+            continue
+        record = json.loads(line)
+        if record.get("reason") != "compiler-message":
+            continue
+        message = record.get("message") or {}
+        code = (message.get("code") or {}).get("code")
+        spans = message.get("spans") or []
+        primary = next((span for span in spans if span.get("is_primary")), spans[0] if spans else {})
+        suggestions = []
+        suggestion_spans = list(spans)
+        for child in message.get("children") or []:
+            suggestion_spans.extend(child.get("spans") or [])
+        for span in suggestion_spans:
+            if span.get("suggested_replacement") is not None:
+                suggestions.append(
+                    {
+                        "replacement": span.get("suggested_replacement"),
+                        "applicability": span.get("suggestion_applicability"),
+                        "span": {
+                            "byte_start": span.get("byte_start"),
+                            "byte_end": span.get("byte_end"),
+                            "line_start": span.get("line_start"),
+                            "line_end": span.get("line_end"),
+                            "file_name": span.get("file_name"),
+                        },
+                    }
+                )
+        for group in message.get("suggestions") or []:
+            for edit in group.get("suggestions") or []:
+                suggestions.append(
+                    {
+                        "replacement": edit.get("suggested_replacement"),
+                        "applicability": edit.get("applicability"),
+                        "span": edit.get("span") or {},
+                    }
+                )
+        findings.append(
+            {
+                "level": message.get("level"),
+                "code": code,
+                "message": message.get("message"),
+                "file": primary.get("file_name"),
+                "line": primary.get("line_start"),
+                "spans": len(spans),
+                "suggestions": suggestions,
+            }
+        )
+    return findings
+
+
+def apply_suggestion(source, finding):
+    suggestions = finding.get("suggestions") or []
+    if len(suggestions) != 1:
+        return None, "ambiguous"
+    edit = suggestions[0]
+    span = edit.get("span") or {}
+    start = span.get("byte_start")
+    end = span.get("byte_end")
+    replacement = edit.get("replacement")
+    if not isinstance(start, int) or not isinstance(end, int) or replacement is None:
+        return None, "unmappable"
+    if start < 0 or end < start or end > len(source):
+        return None, "unmappable"
+    return source[:start] + replacement + source[end:], None
+
+
+def run_dylint(cargo, fixture, lint_path, pattern, env, timeout, out_dir, label):
+    command = [cargo, "dylint", "--path", str(lint_path)]
+    if pattern:
+        command += ["--pattern", pattern]
+    command += [
+        "--manifest-path",
+        str(fixture / "Cargo.toml"),
+        "--",
+        "--message-format=json",
+    ]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    json_path = out_dir / f"{label}.json"
+    error_path = out_dir / f"{label}.err"
+    try:
+        result = subprocess.run(
+            command,
+            cwd=fixture,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return {
+            "label": label,
+            "outcome": "timeout",
+            "exit": None,
+            "findings": [],
+            "command": command,
+        }
+    json_path.write_text(result.stdout)
+    error_path.write_text(result.stderr)
+    try:
+        findings = parse_findings(result.stdout)
+    except json.JSONDecodeError:
+        return {
+            "label": label,
+            "outcome": "malformed",
+            "exit": result.returncode,
+            "findings": [],
+            "command": command,
+            "json": str(json_path.relative_to(ROOT)),
+            "json_sha256": digest(json_path),
+        }
+    outcome = "complete" if result.returncode == 0 else "nonzero"
+    return {
+        "label": label,
+        "outcome": outcome,
+        "exit": result.returncode,
+        "findings": findings,
+        "command": command,
+        "json": str(json_path.relative_to(ROOT)),
+        "json_sha256": digest(json_path),
+        "stderr": result.stderr.strip().splitlines()[-3:],
+    }
+
+
+def cargo_run(cargo, fixture, env, timeout):
+    result = subprocess.run(
+        [cargo, "run", "--offline", "--quiet"],
+        cwd=fixture,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+    return result.returncode, result.stdout.strip()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dylint-root", default=".tools/dylint")
+    parser.add_argument("--out", default="validation/dylint/receipt.json")
+    parser.add_argument("--timeout", type=float, default=300)
+    args = parser.parse_args()
+
+    lane = Path(__file__).resolve().parent
+    out = Path(args.out)
+    if not out.is_absolute():
+        out = ROOT / out
+    profile = json.loads((lane / "profile.json").read_text())
+    if profile.get("schema") != PROFILE_SCHEMA:
+        sys.exit("unexpected profile schema")
+    dylint_root = Path(args.dylint_root)
+    if not dylint_root.is_absolute():
+        dylint_root = ROOT / dylint_root
+    cargo_dylint = dylint_root / "bin" / "cargo-dylint"
+    dylint_link = dylint_root / "bin" / "dylint-link"
+    if not cargo_dylint.is_file() or not dylint_link.is_file():
+        sys.exit(f"missing Dylint binaries under {dylint_root}")
+    cargo = shutil.which("cargo")
+    rustup = shutil.which("rustup")
+    if cargo is None or rustup is None:
+        sys.exit("missing cargo or rustup")
+    toolchain = profile["toolchain"]
+    version_result = subprocess.run(
+        [rustup, "run", toolchain, "rustc", "--version"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    rustc_version = version_result.stdout.strip()
+    components = subprocess.run(
+        [rustup, "component", "list", "--toolchain", toolchain, "--installed"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.splitlines()
+    if version_result.returncode != 0 or "nightly" not in rustc_version:
+        sys.exit(f"wrong toolchain: {rustc_version}")
+    if not any("rustc-dev" in item for item in components):
+        sys.exit("missing rustc-dev component")
+    rustc_info = subprocess.run(
+        [rustup, "run", toolchain, "rustc", "-vV"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
+    target = ""
+    for line in rustc_info.splitlines():
+        if line.startswith("host:"):
+            target = line.split(":", 1)[1].strip()
+
+    work = ROOT / "runs" / "dylint" / target
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+    template = work / "fixture"
+    shutil.copytree(lane / "fixtures", template)
+    cargo_target = work / "cargo-target"
+    env = os.environ.copy()
+    env["PATH"] = str(dylint_root / "bin") + os.pathsep + env.get("PATH", "")
+    env["CARGO_TARGET_DIR"] = str(cargo_target)
+    lints = lane / "lints"
+    empty_lints = lints / "empty_lint"
+
+    main_result = run_dylint(
+        cargo,
+        template,
+        lints,
+        "*",
+        env,
+        args.timeout,
+        work / "reports",
+        "main",
+    )
+    findings = main_result["findings"]
+    effect = [finding for finding in findings if finding["code"] == profile["lints"]["effect"]]
+    manual = [finding for finding in findings if finding["code"] == profile["lints"]["manual"]]
+    effect_lines = [finding["line"] for finding in effect]
+    manual_suggestion = (
+        manual[0]["suggestions"][0]["replacement"]
+        if manual and manual[0]["suggestions"]
+        else None
+    )
+    accepted_main = (
+        main_result["outcome"] == "complete"
+        and len(effect) == profile["expected_effect"]
+        and effect_lines == profile["effect_lines"]
+        and len(manual) == profile["expected_manual"]
+        and manual[0]["line"] == profile["manual_line"]
+        and manual_suggestion == "42"
+    )
+
+    empty_result = run_dylint(
+        cargo,
+        template,
+        empty_lints,
+        None,
+        env,
+        args.timeout,
+        work / "reports",
+        "empty",
+    )
+    empty_findings = empty_result["findings"]
+    empty_rejected = len(empty_findings) == 0
+
+    compile_fixture = work / "fixtures" / "compile"
+    shutil.copytree(lane / "fixtures", compile_fixture)
+    compile_source = compile_fixture / "src" / "main.rs"
+    compile_text = compile_source.read_text().replace("    41 + 1", "    41 +")
+    compile_source.write_text(compile_text)
+    compile_result = run_dylint(
+        cargo,
+        compile_fixture,
+        lints,
+        "*",
+        env,
+        args.timeout,
+        work / "reports",
+        "compile",
+    )
+    compile_rejected = compile_result["outcome"] in ("nonzero", "malformed")
+
+    deny_fixture = work / "fixtures" / "deny"
+    shutil.copytree(lane / "fixtures", deny_fixture)
+    deny_source = deny_fixture / "src" / "main.rs"
+    deny_source.write_text(
+        "#![deny(non_local_effect_before_unhandled_error)]\n" + deny_source.read_text()
+    )
+    deny_result = run_dylint(
+        cargo,
+        deny_fixture,
+        lints,
+        "*",
+        env,
+        args.timeout,
+        work / "reports",
+        "deny",
+    )
+    deny_effect = [
+        finding
+        for finding in deny_result["findings"]
+        if finding["code"] == profile["lints"]["effect"]
+    ]
+    deny_accepted = deny_result["outcome"] == "nonzero" and len(deny_effect) == 5
+
+    timeout_result = run_dylint(
+        cargo,
+        template,
+        lints,
+        "*",
+        env,
+        0.001,
+        work / "reports",
+        "timeout",
+    )
+
+    stable_fixture = work / "fixtures" / "stable"
+    shutil.copytree(lane / "fixtures", stable_fixture)
+    (stable_fixture / "rust-toolchain.toml").write_text(
+        '[toolchain]\nchannel = "nightly-2020-01-01"\ncomponents = ["llvm-tools-preview"]\n'
+    )
+    stable_result = run_dylint(
+        cargo,
+        stable_fixture,
+        lints,
+        "*",
+        env,
+        args.timeout,
+        work / "reports",
+        "stable",
+    )
+    stable_rejected = stable_result["outcome"] != "complete"
+
+    missing_result = run_dylint(
+        cargo,
+        template,
+        lints / "missing",
+        None,
+        env,
+        args.timeout,
+        work / "reports",
+        "missing",
+    )
+    missing_rejected = missing_result["outcome"] in ("nonzero", "malformed", "timeout")
+
+    try:
+        parse_findings('{"reason":"compiler-message"}\n{"reason":')
+        malformed_rejected = False
+    except json.JSONDecodeError:
+        malformed_rejected = True
+    crash_rejected = not (
+        main_result["outcome"] == "complete"
+        and main_result["exit"] != 0
+        and findings
+    )
+
+    source = (template / "src" / "main.rs").read_text()
+    original_exit, original_output = cargo_run(cargo, template, env, args.timeout)
+    suggested, suggestion_error = apply_suggestion(source, manual[0]) if manual else (None, "missing")
+    gate = {
+        "original_exit": original_exit,
+        "original_output": original_output,
+        "suggestion": manual_suggestion,
+        "suggestion_error": suggestion_error,
+    }
+    if suggested is not None:
+        suggested_fixture = work / "gate" / "suggested"
+        shutil.copytree(template, suggested_fixture)
+        (suggested_fixture / "src" / "main.rs").write_text(suggested)
+        suggested_exit, suggested_output = cargo_run(cargo, suggested_fixture, env, args.timeout)
+        gate["suggested_exit"] = suggested_exit
+        gate["suggested_output"] = suggested_output
+        gate["suggested_accepted"] = suggested_exit == 0 and suggested_output == "42"
+        (suggested_fixture / "src" / "main.rs").write_text(suggested.replace("42", "43", 1))
+        wrong_exit, wrong_output = cargo_run(cargo, suggested_fixture, env, args.timeout)
+        gate["wrong_output"] = wrong_output
+        gate["wrong_rejected"] = wrong_output != "42"
+        stale_source = source + "\n// stale\n"
+        stale_text, stale_error = apply_suggestion(stale_source, manual[0])
+        gate["stale_rejected"] = (
+            stale_text is None
+            or hashlib.sha256(stale_source.encode()).hexdigest() != hashlib.sha256(source.encode()).hexdigest()
+        )
+        ambiguous = manual[0]["suggestions"] + manual[0]["suggestions"]
+        _, ambiguous_error = apply_suggestion(source, {"suggestions": ambiguous})
+        gate["ambiguous_rejected"] = ambiguous_error == "ambiguous"
+        gate["status"] = "pass" if (
+            gate.get("suggested_accepted")
+            and gate.get("wrong_rejected")
+            and gate["stale_rejected"]
+            and gate.get("ambiguous_rejected")
+        ) else "fail"
+    else:
+        gate["status"] = "fail"
+
+    summary = {
+        "main_accepted": accepted_main,
+        "empty_rejected": empty_rejected,
+        "compile_rejected": compile_rejected,
+        "deny_accepted": deny_accepted,
+        "timeout_rejected": timeout_result["outcome"] == "timeout",
+        "stable_rejected": stable_rejected,
+        "missing_rejected": missing_rejected,
+        "malformed_rejected": malformed_rejected,
+        "crash_rejected": crash_rejected,
+        "gate": gate["status"],
+    }
+    summary["status"] = (
+        "pass"
+        if all(
+            summary[key]
+            for key in (
+                "main_accepted",
+                "empty_rejected",
+                "compile_rejected",
+                "deny_accepted",
+                "timeout_rejected",
+                "stable_rejected",
+                "missing_rejected",
+                "malformed_rejected",
+                "crash_rejected",
+            )
+        )
+        and summary["gate"] == "pass"
+        else "fail"
+    )
+
+    receipt = {
+        "schema": SCHEMA,
+        "toolchain": {
+            "cargo": cargo,
+            "cargo_dylint_sha256": digest(cargo_dylint),
+            "dylint_link_sha256": digest(dylint_link),
+            "rustc": rustc_version,
+            "target": target,
+            "components": components,
+            "dylint": profile["dylint"],
+        },
+        "profile": {
+            "path": str((lane / "profile.json").relative_to(ROOT)),
+            "sha256": digest(lane / "profile.json"),
+            "lints": profile["lints"],
+            "fixture_sha256": digest(lane / "fixtures" / "src" / "main.rs"),
+        },
+        "main": main_result,
+        "controls": {
+            "empty": empty_result,
+            "compile": compile_result,
+            "deny": deny_result,
+            "timeout": timeout_result,
+            "stable": stable_result,
+            "missing": missing_result,
+            "malformed": malformed_rejected,
+            "crash": crash_rejected,
+        },
+        "proposal_gate": gate,
+        "summary": summary,
+        "limits": profile["limits"],
+    }
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(receipt, indent=2) + "\n")
+    print(
+        f"Dylint: main={accepted_main}, effect={len(effect)}, manual={len(manual)}, "
+        f"controls={summary['status']}, gate={gate['status']}"
+    )
+    print(f"wrote {out}")
+    if summary["status"] != "pass":
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
