@@ -59,7 +59,19 @@ def invoke(wasmtime, compiler, module, export, args, timeout):
     return {
         "exit": result.returncode,
         "stdout": result.stdout.strip(),
-        "stderr": result.stderr.strip().splitlines()[-2:],
+        "stderr": result.stderr.strip().splitlines(),
+    }
+
+
+def invoke_wasmi(wasmi, module, export, args, timeout):
+    result = run(
+        [str(wasmi), "--invoke", export, str(module), *[str(arg) for arg in args]],
+        timeout,
+    )
+    return {
+        "exit": result.returncode,
+        "stdout": result.stdout.strip(),
+        "stderr": result.stderr.strip().splitlines(),
     }
 
 
@@ -67,6 +79,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--wasm-tools", default="wasm-tools")
     parser.add_argument("--wasmtime", default="wasmtime")
+    parser.add_argument("--wasmi", default="wasmi")
+    parser.add_argument("--replay", default="")
     parser.add_argument("--out", default="validation/wasm_fuzz/receipt.json")
     parser.add_argument("--timeout", type=float, default=120)
     args = parser.parse_args()
@@ -99,9 +113,11 @@ def main():
             continue
         cranelift = invoke(args.wasmtime, "cranelift", module, "f", [3, 5], args.timeout)
         winch = invoke(args.wasmtime, "winch", module, "f", [3, 5], args.timeout)
+        wasmi = invoke_wasmi(args.wasmi, module, "f", [3, 5], args.timeout)
         same_trap = (
             "unreachable" in " ".join(cranelift["stderr"])
             and "unreachable" in " ".join(winch["stderr"])
+            and "unreachable" in " ".join(wasmi["stderr"])
         )
         cases.append(
             {
@@ -111,10 +127,15 @@ def main():
                 "module_sha256": digest(module),
                 "cranelift": cranelift,
                 "winch": winch,
+                "wasmi": wasmi,
                 "same_trap": same_trap,
-                "agreement": cranelift["exit"] == winch["exit"]
+                "agreement": cranelift["stdout"] == winch["stdout"]
                 and cranelift["stdout"] == winch["stdout"]
                 and same_trap,
+                "interpreter_agreement": cranelift["stdout"] == wasmi["stdout"]
+                and cranelift["stdout"] == wasmi["stdout"]
+                and ("unreachable" in " ".join(wasmi["stderr"]))
+                == ("unreachable" in " ".join(cranelift["stderr"])),
             }
         )
 
@@ -162,6 +183,9 @@ def main():
     summary = {
         "cases": len(cases),
         "agreement": sum(1 for case in cases if case.get("agreement")),
+        "interpreter_agreement": sum(
+            1 for case in cases if case.get("interpreter_agreement")
+        ),
         "fault": fault["outcome"],
         "controls": controls,
     }
@@ -169,6 +193,7 @@ def main():
         "pass"
         if all(case.get("outcome") == "completed" for case in cases)
         and all(case.get("agreement") for case in cases)
+        and all(case.get("interpreter_agreement") for case in cases)
         and fault["outcome"] == "shrunk"
         and controls["malformed"] == "malformed"
         and controls["missing_engine"] == "unavailable"
@@ -176,6 +201,9 @@ def main():
     )
     receipt = {
         "schema": SCHEMA,
+        "interpreter": {
+            "wasmi": run([args.wasmi, "--version"], args.timeout).stdout.strip()
+        },
         "exports": {"path": str(exports.relative_to(ROOT)), "sha256": digest(exports)},
         "profile": PROFILE,
         "cases": cases,
@@ -191,6 +219,21 @@ def main():
     }
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(receipt, indent=2) + "\n")
+    if args.replay:
+        previous = json.loads(Path(args.replay).read_text())
+        shrunken_path = (previous.get("fault") or {}).get("shrunken")
+        checks = {"fault": previous.get("fault") == fault}
+        if shrunken_path:
+            module = ROOT / shrunken_path
+            predicate = run([str(fault_script), str(module)], args.timeout)
+            checks["predicate"] = predicate.returncode == 0
+            cranelift = invoke(args.wasmtime, "cranelift", module, "f", [3, 5], args.timeout)
+            wasmi = invoke_wasmi(args.wasmi, module, "f", [3, 5], args.timeout)
+            checks["engines"] = cranelift["stdout"] == wasmi["stdout"]
+        ok = all(checks.values())
+        print(f"replay: {ok}, checks={checks}")
+        if not ok:
+            sys.exit(1)
     print(f"wasm-fuzz: {summary}")
     print(f"wrote {out}")
 
