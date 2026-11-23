@@ -949,7 +949,7 @@ A transitive helper does not change the refusal.
 The conformance corpus manifest records four eta cases.
 The function eta and structure eta positives pass the official replay and Nanoda.
 The renamed-declaration negatives fail the export closure.
-Semantic kernel mutations remain open.
+A type mutation is rejected by the official replay and Nanoda.
 
 Statement audits, repair, the Lean comparison lane, Aeneas, and RISC-V use this gate.
 Any proof or control disagreement blocks acceptance.

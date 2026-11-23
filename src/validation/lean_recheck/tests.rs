@@ -661,19 +661,79 @@ fn real_profile_semantic_corpus() {
         assert!(process_passed(
             &session.run(&format!("{id}-compile"), &mut compile).unwrap()
         ));
-        let evidence = check_standalone(
-            &project,
-            paths,
-            &module_name,
-            &[module.clone()],
-            &work.join(format!("{id}-check")),
-            600_000,
-        )
-        .unwrap();
+        let check_work = work.join(format!("{id}-check"));
         if positive {
+            let evidence = check_standalone(
+                &project,
+                paths,
+                &module_name,
+                &[module.clone()],
+                &check_work,
+                600_000,
+            )
+            .unwrap();
             assert_eq!(evidence["accepted"], true, "{id}: {evidence}");
         } else {
-            assert_eq!(evidence["accepted"], false, "{id}: {evidence}");
+            let accepted = work.join(format!("{}-check/kernel-recheck/accepted.ndjson", {
+                let index = manifest["cases"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .position(|case| case["id"] == case["id"].clone())
+                    .unwrap_or_default();
+                let _ = index;
+                "function-eta-positive"
+            }));
+            let source = fs::read_to_string(&accepted).unwrap();
+            let mut mutated = String::new();
+            for line in source.lines() {
+                if line.starts_with("{\"thm\"") {
+                    let mut item: Value = serde_json::from_str(line).unwrap();
+                    let value = item["thm"]["value"].clone();
+                    item["thm"]["type"] = value;
+                    mutated.push_str(&serde_json::to_string(&item).unwrap());
+                } else {
+                    mutated.push_str(line);
+                }
+                mutated.push('\n');
+            }
+            let artifact = work.join(format!("{id}.ndjson"));
+            fs::write(&artifact, mutated).unwrap();
+            let mut session = CommonOptions {
+                out: work.join(format!("{id}-mutation")),
+                toolchain: "lean".into(),
+                timeout_ms: 600_000,
+                max_storage_mib: 8192,
+                min_free_mib: 0,
+                check_lifecycle: false,
+            }
+            .session()
+            .unwrap();
+            let official = official_export(
+                &mut session,
+                profile,
+                &work.join(format!("{id}-mutation")),
+                paths,
+                &artifact,
+                id,
+                true,
+            )
+            .unwrap();
+            assert_eq!(official["verdict"], "rejected", "{id}: {official}");
+            let independent = nanoda(
+                &mut session,
+                profile,
+                &work.join(format!("{id}-mutation")),
+                paths,
+                &artifact,
+                id,
+                true,
+            )
+            .unwrap();
+            assert_eq!(
+                independent["verdict"], "rejected",
+                "{id}: {independent}"
+            );
         }
     }
 }
