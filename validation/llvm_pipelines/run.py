@@ -78,6 +78,7 @@ def main():
     parser.add_argument("--compiler-lab", default="target/debug/compiler-lab")
     parser.add_argument("--out", default="validation/llvm_pipelines/receipt.json")
     parser.add_argument("--timeout", type=float, default=120)
+    parser.add_argument("--replay", default="")
     args = parser.parse_args()
     lane = Path(__file__).resolve().parent
     out = Path(args.out)
@@ -216,6 +217,20 @@ def main():
     }
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(receipt, indent=2) + "\n")
+    if args.replay:
+        previous = json.loads(Path(args.replay).read_text())
+        checks = {
+            "schema": previous.get("schema") == SCHEMA,
+            "input": previous.get("input") == receipt["input"],
+            "outputs": previous.get("outputs") == outputs,
+            "pairs": previous.get("pairs") == pairs,
+            "control": previous.get("control") == control,
+            "controls": previous.get("controls") == controls,
+        }
+        ok = all(checks.values())
+        print(f"replay: {ok}, checks={checks}")
+        if not ok:
+            sys.exit(1)
     print(
         "LLVM pipelines: "
         + ", ".join(f"{pair['name']}={pair['outcome']}" for pair in pairs)

@@ -715,6 +715,7 @@ The declared `sub` control is refuted as expected.
 The malformed IR and invalid pipeline controls are rejected.
 
 The [receipt](../validation/llvm_pipelines/receipt.json) records the pipelines, modules, requests, outcomes, and controls.
+A `--replay` run compares the input, outputs, pairs, control, and controls.
 The lane does not measure runtime or size.
 The lane does not run a held-out evaluation.
 The lane stays default off.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Add a default-off LLVM pipeline pair lane.
+- Add a replay mode to the LLVM pipeline lane.
 - Add a default-off pinned xDSL SMT pair and PDL lane.
 - Add wrong-width and narrow-PDL skip controls to the xDSL SMT lane.
 - Add omitted, unsupported, and concrete-witness controls to the xDSL SMT lane.
