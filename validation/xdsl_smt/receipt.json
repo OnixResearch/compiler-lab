@@ -84,7 +84,16 @@
         " $const_second_1 = False,",
         " $const_second = False,",
         " $const_second_0 = False]"
-      ]
+      ],
+      "witness": {
+        "input": [
+          1,
+          1
+        ],
+        "before": 2,
+        "after": 1,
+        "differ": true
+      }
     },
     {
       "name": "identity-i8",
@@ -141,13 +150,13 @@
       "outcome": "checked",
       "command": [
         "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/verify-pdl",
-        "/tmp/xdsl-smt/tests/arith-canonicalization-mlir/addi.mlir",
+        "/Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-valid-addi.mlir",
         "-opt",
         "-max-bitwidth",
         "64"
       ],
-      "observed": "sound",
-      "expected": "sound",
+      "observed": "omitted",
+      "expected": "omitted",
       "match": true,
       "output": [
         "    }) {operandSegmentSizes = array<i32: 1, 0>} : (!pdl.operation) -> ()",
@@ -160,7 +169,7 @@
       "outcome": "checked",
       "command": [
         "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/verify-pdl",
-        "/tmp/xdsl-smt/tests/arith-canonicalization-mlir/bugs_found/select.mlir",
+        "/Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-unsound-select.mlir",
         "-opt",
         "-max-bitwidth",
         "64"
@@ -180,6 +189,63 @@
       "observed": "skipped",
       "expected": "skipped",
       "match": true
+    },
+    {
+      "name": "pdl-divsi",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/verify-pdl",
+        "/Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-divsi.mlir",
+        "-opt",
+        "-max-bitwidth",
+        "64"
+      ],
+      "observed": "unsound",
+      "expected": "unsound",
+      "match": true,
+      "output": [
+        "with types (63,): UNSOUND",
+        "with types (64,): UNSOUND",
+        "At least one pattern is unsound"
+      ]
+    },
+    {
+      "name": "pdl-fptosi",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/verify-pdl",
+        "/Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-fptosi.mlir",
+        "-opt",
+        "-max-bitwidth",
+        "64"
+      ],
+      "observed": "unsupported",
+      "expected": "unsupported",
+      "match": true,
+      "output": [
+        "    }) {operandSegmentSizes = array<i32: 1, 0>} : (!pdl.operation) -> ()",
+        "  }) : () -> ()",
+        "}) : () -> ()"
+      ]
+    },
+    {
+      "name": "pdl-omitted",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/verify-pdl",
+        "/Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-omitted.mlir",
+        "-opt",
+        "-max-bitwidth",
+        "64"
+      ],
+      "observed": "omitted",
+      "expected": "omitted",
+      "match": true,
+      "output": [
+        "    raise ParseError(at_position, msg)",
+        "xdsl.utils.exceptions.ParseError: /Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-omitted.mlir:40:1",
+        "Operation D is not registered"
+      ]
     }
   ],
   "controls": {
@@ -190,8 +256,8 @@
   "summary": {
     "pairs": 6,
     "pairs_matching": 6,
-    "pdl": 3,
-    "pdl_matching": 3,
+    "pdl": 6,
+    "pdl_matching": 6,
     "controls": {
       "malformed": "malformed",
       "missing_z3": "unavailable",

@@ -1,0 +1,277 @@
+{
+  "schema": "compiler-lab.xdsl-smt-receipt/v1",
+  "release": {
+    "repository": "https://github.com/opencompl/xdsl-smt",
+    "commit": "dd30235009046929c7e8a17f4b2000e375296566",
+    "xdsl": "0.48.3",
+    "z3": "4.15.1.0",
+    "source_head": "dd30235009046929c7e8a17f4b2000e375296566",
+    "source_clean": true
+  },
+  "tools": {
+    "xdsl_tv_sha256": "364448d0390ac6b28ef2034a3759b5fdbd4fccae72e244b25576e537a9a996f2",
+    "verify_pdl_sha256": "82ed2f58cb2f79800c80b10da3fff1289f2a253629226c8d4d078e187bc430b2",
+    "z3_sha256": "fcb23f03ff2b883ed276e9c4a2d68e3b5af2ede14ddb5134e7ab3afa12301718",
+    "z3_version": "Z3 version 4.15.1 - 64 bit",
+    "versions": [
+      "0.0.0",
+      "0.48.3",
+      "4.15.1.0",
+      "4.15.1"
+    ]
+  },
+  "fixtures": {
+    "fixtures/pair-after.xdsl": "eb1600253e34e4a57ad16fd7bea39fbc7ed04862a407c043fff4c582a90a97e2",
+    "fixtures/pair-before.xdsl": "eb1600253e34e4a57ad16fd7bea39fbc7ed04862a407c043fff4c582a90a97e2",
+    "fixtures/pair-i64-after.xdsl": "968b218cd444029efff069addecb72a2ddde46278db3d822a63679607ff5062a",
+    "fixtures/pair-i64-before.xdsl": "968b218cd444029efff069addecb72a2ddde46278db3d822a63679607ff5062a",
+    "fixtures/pair-i8-after.xdsl": "425d146b40411debb3d1874714cdaf6c682bc0aadad3c43e4022e7e2f007337e",
+    "fixtures/pair-i8-before.xdsl": "425d146b40411debb3d1874714cdaf6c682bc0aadad3c43e4022e7e2f007337e",
+    "fixtures/pair-malformed.xdsl": "c2e55528074775bcfe9aa7cdd2ce9af0d44556700f2e12c61b0657575e34ddf0",
+    "fixtures/pair-simplify-after.xdsl": "dbcbdce27886fa7211a38e2996107fc230681b6911c819f3e3c7021fc7ea2fea",
+    "fixtures/pair-simplify-before.xdsl": "b22964a9f2237e1d3266af7adeee1a6acd0b08e77a509b9dbe35c45d3a334a77",
+    "fixtures/pair-wrong.xdsl": "dbcbdce27886fa7211a38e2996107fc230681b6911c819f3e3c7021fc7ea2fea"
+  },
+  "pairs": [
+    {
+      "name": "identity-i32",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/xdsl-tv",
+        "-opt",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-before.xdsl",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-after.xdsl"
+      ],
+      "smt": "runs/xdsl-smt/identity-i32.smt",
+      "smt_sha256": "0a15c130f496c5c629fe078c6950cab838de3935bc5e8744caa6e09a676482a7",
+      "observed": "unsat",
+      "expected": "unsat",
+      "match": true,
+      "model": []
+    },
+    {
+      "name": "simplify-i32",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/xdsl-tv",
+        "-opt",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-simplify-before.xdsl",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-simplify-after.xdsl"
+      ],
+      "smt": "runs/xdsl-smt/simplify-i32.smt",
+      "smt_sha256": "3352646eb6c276c882d2b1573abf9ee3a45a7eda295e85fa61f45c5ccee95856",
+      "observed": "unsat",
+      "expected": "unsat",
+      "match": true,
+      "model": []
+    },
+    {
+      "name": "wrong-i32",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/xdsl-tv",
+        "-opt",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-before.xdsl",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-wrong.xdsl"
+      ],
+      "smt": "runs/xdsl-smt/wrong-i32.smt",
+      "smt_sha256": "6e36ce623bb55bc7c999098af0c354e6502e8ad707ab210e372dbc945e9fca3d",
+      "observed": "sat",
+      "expected": "sat",
+      "match": true,
+      "model": [
+        "[$const_first_0 = 4294967295,",
+        " $const_second_1 = False,",
+        " $const_second = False,",
+        " $const_second_0 = False]"
+      ],
+      "witness": {
+        "input": [
+          1,
+          1
+        ],
+        "before": 2,
+        "after": 1,
+        "differ": true
+      }
+    },
+    {
+      "name": "identity-i8",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/xdsl-tv",
+        "-opt",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-i8-before.xdsl",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-i8-after.xdsl"
+      ],
+      "smt": "runs/xdsl-smt/identity-i8.smt",
+      "smt_sha256": "2ac17fbfc6260044d5d44220f5fb3ef0a5fd02bd9fa278b5de3ff402f0dafd39",
+      "observed": "unsat",
+      "expected": "unsat",
+      "match": true,
+      "model": []
+    },
+    {
+      "name": "identity-i64",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/xdsl-tv",
+        "-opt",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-i64-before.xdsl",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-i64-after.xdsl"
+      ],
+      "smt": "runs/xdsl-smt/identity-i64.smt",
+      "smt_sha256": "884ee5d4a48cc8da82d446762efa306c977dabcd0458854e1420ca4896016a4b",
+      "observed": "unsat",
+      "expected": "unsat",
+      "match": true,
+      "model": []
+    },
+    {
+      "name": "wrong-width",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/xdsl-tv",
+        "-opt",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-before.xdsl",
+        "/Users/brittonr/git/compiler-lab/validation/xdsl_smt/fixtures/pair-i64-after.xdsl"
+      ],
+      "smt": "runs/xdsl-smt/wrong-width.smt",
+      "smt_sha256": "8ce18e42362d64cc37d989d6e795d14f472a24f3993438b71ef32f62e74a4761",
+      "observed": "rejected",
+      "expected": "rejected",
+      "match": true,
+      "model": []
+    }
+  ],
+  "pdl": [
+    {
+      "name": "pdl-valid-addi",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/verify-pdl",
+        "/Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-valid-addi.mlir",
+        "-opt",
+        "-max-bitwidth",
+        "64"
+      ],
+      "observed": "omitted",
+      "expected": "omitted",
+      "match": true,
+      "output": [
+        "    }) {operandSegmentSizes = array<i32: 1, 0>} : (!pdl.operation) -> ()",
+        "  }) : () -> ()",
+        "}) : () -> ()"
+      ]
+    },
+    {
+      "name": "pdl-unsound-select",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/verify-pdl",
+        "/Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-unsound-select.mlir",
+        "-opt",
+        "-max-bitwidth",
+        "64"
+      ],
+      "observed": "unsound",
+      "expected": "unsound",
+      "match": true,
+      "output": [
+        "Verifying pattern SelectOrNotCond:",
+        "with types (): UNSOUND",
+        "At least one pattern is unsound"
+      ]
+    },
+    {
+      "name": "pdl-max-32",
+      "outcome": "skipped",
+      "observed": "skipped",
+      "expected": "skipped",
+      "match": true
+    },
+    {
+      "name": "pdl-divsi",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/verify-pdl",
+        "/Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-divsi.mlir",
+        "-opt",
+        "-max-bitwidth",
+        "64"
+      ],
+      "observed": "unsound",
+      "expected": "unsound",
+      "match": true,
+      "output": [
+        "with types (63,): UNSOUND",
+        "with types (64,): UNSOUND",
+        "At least one pattern is unsound"
+      ]
+    },
+    {
+      "name": "pdl-fptosi",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/verify-pdl",
+        "/Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-fptosi.mlir",
+        "-opt",
+        "-max-bitwidth",
+        "64"
+      ],
+      "observed": "unsupported",
+      "expected": "unsupported",
+      "match": true,
+      "output": [
+        "    }) {operandSegmentSizes = array<i32: 1, 0>} : (!pdl.operation) -> ()",
+        "  }) : () -> ()",
+        "}) : () -> ()"
+      ]
+    },
+    {
+      "name": "pdl-omitted",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/verify-pdl",
+        "/Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-omitted.mlir",
+        "-opt",
+        "-max-bitwidth",
+        "64"
+      ],
+      "observed": "omitted",
+      "expected": "omitted",
+      "match": true,
+      "output": [
+        "    raise ParseError(at_position, msg)",
+        "xdsl.utils.exceptions.ParseError: /Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-omitted.mlir:40:1",
+        "Operation D is not registered"
+      ]
+    }
+  ],
+  "controls": {
+    "malformed": "malformed",
+    "missing_z3": "unavailable",
+    "timeout": "timeout"
+  },
+  "summary": {
+    "pairs": 6,
+    "pairs_matching": 6,
+    "pdl": 6,
+    "pdl_matching": 6,
+    "controls": {
+      "malformed": "malformed",
+      "missing_z3": "unavailable",
+      "timeout": "timeout"
+    },
+    "status": "pass"
+  },
+  "limits": [
+    "The pair cases cover identity, a constant simplification, and a wrong substitution.",
+    "The i8, i32, and i64 identity cases cover the small and wide bitvectors.",
+    "The PDL max-bitwidth 32 case records the width limit.",
+    "The wrong substitution yields a z3 model, not a proof.",
+    "The lane does not cover loops, memory, tensors, or floating point.",
+    "The result is SMT solver evidence, not a kernel proof.",
+    "The pinned closure is xdsl-smt dd302350, xdsl 0.48.3, and z3 4.15.1.0."
+  ]
+}

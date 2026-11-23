@@ -3,6 +3,8 @@
 ## Unreleased
 - Add a default-off pinned xDSL SMT pair and PDL lane.
 - Add wrong-width and narrow-PDL skip controls to the xDSL SMT lane.
+- Add omitted, unsupported, and concrete-witness controls to the xDSL SMT lane.
+- Add a replay mode to the xDSL SMT lane.
 - Add a default-off pinned Dylint diagnostic and proposal pilot.
 - Extend the Dylint pilot with Unicode, multi-part, replay, and storage controls.
 - Add a default-off Cargo 1.100 shared build-directory scenario.

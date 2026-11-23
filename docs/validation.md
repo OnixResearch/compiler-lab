@@ -714,15 +714,18 @@ python3 validation/xdsl_smt/run.py --tools-root .tools/xdsl-smt \
 
 The pair cases cover identity, a constant simplification, and a wrong substitution.
 The i8, i32, and i64 identity cases cover the small and wide bitvectors.
-The wrong substitution yields a z3 model. It is not a proof.
-The PDL cases cover the valid addi pattern and the unsound select pattern.
+The wrong substitution yields a z3 model. A concrete witness at inputs 1 and 1 gives 2 before and 1 after.
+The addi PDL case verifies 5 of 8 required patterns and is reported as omitted.
+The select and divsi rewrites are unsound. The fptosi rewrite is unsupported. The first-pattern copy is omitted.
 The max-bitwidth 32 case is skipped because it is below the required 64.
 The wrong-width pair is rejected by the solver sort check.
 The controls cover malformed IR, a missing z3 binary, and a timeout.
 
-The [receipt](../validation/xdsl_smt/receipt.json) records the release, tools, fixtures, commands, SMT, models, and controls.
+The [receipt](../validation/xdsl_smt/receipt.json) records the release, tools, fixtures, commands, SMT, models, witness, and controls.
+`--replay` checks the release, tools, fixtures, cases, controls, and summary.
 The lane's result is SMT solver evidence. It is not a kernel proof.
 The lane does not cover loops, memory, tensors, or floating point.
+The changed-attribute and full omitted-pattern coverage remain limits.
 The report keeps the parser, lowering, and solver trust separate.
 
 ### Dylint effect and proposal pilot

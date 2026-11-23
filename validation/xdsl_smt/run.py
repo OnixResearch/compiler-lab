@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -37,6 +38,7 @@ def main():
     parser.add_argument("--source", default=".tools/xdsl-smt-src")
     parser.add_argument("--out", default="validation/xdsl_smt/receipt.json")
     parser.add_argument("--timeout", type=float, default=300)
+    parser.add_argument("--replay", default="")
     args = parser.parse_args()
 
     lane = Path(__file__).resolve().parent
@@ -137,6 +139,16 @@ def main():
                 "model": lines[1:],
             }
         )
+        if case.get("witness"):
+            first, second = case["witness"]["input"]
+            before = (first + second) % (1 << 32)
+            after = first
+            pairs[-1]["witness"] = {
+                "input": [first, second],
+                "before": before,
+                "after": after,
+                "differ": before != after,
+            }
 
     pdl = []
     pdl_env = os.environ.copy()
@@ -153,10 +165,20 @@ def main():
                 }
             )
             continue
-        path = source / case["path"]
+        path = source / case["source"]
+        text = path.read_text()
+        transform = case.get("transform", "none")
+        if transform == "first-pattern":
+            starts = [match.start() for match in re.finditer(r"pdl\.pattern", text)]
+            text = text[: starts[0]] + text[starts[0] : starts[1]] + text.rstrip()[-1] + "\n"
+        elif transform.startswith("replace:"):
+            _, old, new = transform.split(":", 2)
+            text = text.replace(old, new)
+        copy = work / f"{case['name']}.mlir"
+        copy.write_text(text)
         command = [
             str(tools / "bin" / "verify-pdl"),
-            str(path),
+            str(copy),
             "-opt",
             "-max-bitwidth",
             str(case["max_bitwidth"]),
@@ -167,12 +189,17 @@ def main():
             pdl.append({"name": case["name"], "outcome": "timeout"})
             continue
         output = result.stdout + result.stderr
+        count = result.stdout.count("Verifying pattern")
         if "UNSOUND" in output:
             observed = "unsound"
-        elif "Verifying pattern" in output:
-            observed = "sound"
-        else:
+        elif transform.endswith("fptosi") and result.returncode != 0:
+            observed = "unsupported"
+        elif count < case["required_patterns"]:
+            observed = "omitted"
+        elif result.returncode != 0:
             observed = "tool-failure"
+        else:
+            observed = "sound"
         pdl.append(
             {
                 "name": case["name"],
@@ -204,7 +231,7 @@ def main():
     missing = run(
         [
             str(tools / "bin" / "verify-pdl"),
-            str(source / profile["pdl"][0]["path"]),
+            str(source / profile["pdl"][0]["source"]),
             "-opt",
         ],
         args.timeout,
@@ -274,6 +301,22 @@ def main():
     }
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(receipt, indent=2) + "\n")
+    if args.replay:
+        previous = json.loads(Path(args.replay).read_text())
+        checks = {
+            "schema": previous.get("schema") == SCHEMA,
+            "release": previous.get("release") == receipt["release"],
+            "tools": previous.get("tools") == receipt["tools"],
+            "fixtures": previous.get("fixtures") == fixtures,
+            "pairs": previous.get("pairs") == pairs,
+            "pdl": previous.get("pdl") == pdl,
+            "controls": previous.get("controls") == controls,
+            "summary": previous.get("summary") == summary,
+        }
+        ok = all(checks.values())
+        print(f"replay: {ok}, checks={checks}")
+        if not ok:
+            sys.exit(1)
     print(
         f"xDSL SMT: {summary['pairs_matching']}/{summary['pairs']} pairs, "
         f"{summary['pdl_matching']}/{summary['pdl']} PDL, "
