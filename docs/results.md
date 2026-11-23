@@ -1034,7 +1034,8 @@ The source, ELF, compiler command, hashes, and pre-registered facts are in
 [`validation/machine_code`](../validation/machine_code).
 The [receipt](../validation/machine_code/receipt.json) records the gate, the
 artifact, and the fact list.
-The ELF was not executed because no x86-64 Linux runner is available.
+The ELF ran on aspen1.
+The probes `a b\nc\n` and `one two three` print `2 3 6` and `0 3 13`.
 The future reading arm needs the named model and a no-tools harness.
 The future writing arm also needs hidden tests and an admitted isolated
 `qemu-x86_64` or `native-candidate` profile.

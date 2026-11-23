@@ -112,6 +112,7 @@
 - Add the cranelift litmus arm.
 - Re-run the Veil re-pin on aspen1.
 - Select the Linux cvc5 library.
+- Run the machine-code ELF on aspen1.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
