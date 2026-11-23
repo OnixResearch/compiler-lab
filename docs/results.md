@@ -586,11 +586,11 @@ It reported the store and load buffering outcomes as `Sometimes`.
 It flagged the data-race control as undefined.
 Herd7 checks a C11 transcription, not the compiled Rust atomics.
 Cranelift is a codegen backend, not a model checker.
-The GenMC source clone at `fab5bba` reached CMake.
-The Nix LLVM 21.1.8 output has no `LLVMConfig.cmake`.
+The GenMC source clone at `fab5bba` built with the Nix LLVM 21.1.7.
+The binary reports GenMC v0.20.0 and LLVM 21.1.7.
 The host has no Docker runtime.
-The GenMC arm is blocked.
-The [gate record](../validation/litmus/genmc.json) records the missing package.
+The [gate record](../validation/litmus/genmc.json) records the binary.
+The Docker path stays unused.
 The lane is partial.
 The compiled-arm counts are host samples, not a weak-memory proof.
 The default lanes stay unchanged.

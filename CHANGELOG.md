@@ -106,6 +106,8 @@
 - Mark the rules_rs stale-generation control unsupported.
 - Build the pinned Solar and solidity-lean sources on aspen1.
 - Record the missing Solar certify inputs.
+- Build GenMC 0.20.0 with LLVM 21.1.7 on aspen1.
+- Record the GenMC binary and version.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
