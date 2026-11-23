@@ -1,0 +1,30 @@
+{
+  "schema": "compiler-lab.xdsl-smt-profile/v1",
+  "release": {
+    "repository": "https://github.com/opencompl/xdsl-smt",
+    "commit": "dd30235009046929c7e8a17f4b2000e375296566",
+    "xdsl": "0.48.3",
+    "z3": "4.15.1.0"
+  },
+  "pairs": [
+    {"name": "identity-i32", "before": "fixtures/pair-before.xdsl", "after": "fixtures/pair-after.xdsl", "expected": "unsat"},
+    {"name": "simplify-i32", "before": "fixtures/pair-simplify-before.xdsl", "after": "fixtures/pair-simplify-after.xdsl", "expected": "unsat"},
+    {"name": "wrong-i32", "before": "fixtures/pair-before.xdsl", "after": "fixtures/pair-wrong.xdsl", "expected": "sat"},
+    {"name": "identity-i8", "before": "fixtures/pair-i8-before.xdsl", "after": "fixtures/pair-i8-after.xdsl", "expected": "unsat"},
+    {"name": "identity-i64", "before": "fixtures/pair-i64-before.xdsl", "after": "fixtures/pair-i64-after.xdsl", "expected": "unsat"}
+  ],
+  "pdl": [
+    {"name": "pdl-valid-addi", "path": "tests/arith-canonicalization-mlir/addi.mlir", "max_bitwidth": 64, "expected": "sound"},
+    {"name": "pdl-unsound-select", "path": "tests/arith-canonicalization-mlir/bugs_found/select.mlir", "max_bitwidth": 64, "expected": "unsound"},
+    {"name": "pdl-max-32", "path": "tests/arith-canonicalization-mlir/addi.mlir", "max_bitwidth": 32, "expected": "sound"}
+  ],
+  "limits": [
+    "The pair cases cover identity, a constant simplification, and a wrong substitution.",
+    "The i8, i32, and i64 identity cases cover the small and wide bitvectors.",
+    "The PDL max-bitwidth 32 case records the width limit.",
+    "The wrong substitution yields a z3 model, not a proof.",
+    "The lane does not cover loops, memory, tensors, or floating point.",
+    "The result is SMT solver evidence, not a kernel proof.",
+    "The pinned closure is xdsl-smt dd302350, xdsl 0.48.3, and z3 4.15.1.0."
+  ]
+}

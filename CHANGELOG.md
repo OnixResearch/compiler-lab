@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a default-off pinned xDSL SMT pair and PDL lane.
 - Add a default-off pinned Dylint diagnostic and proposal pilot.
 - Extend the Dylint pilot with Unicode, multi-part, replay, and storage controls.
 - Add a default-off Cargo 1.100 shared build-directory scenario.

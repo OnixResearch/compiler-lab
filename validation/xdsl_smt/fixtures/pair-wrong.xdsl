@@ -1,0 +1,5 @@
+builtin.module {
+  func.func @add(%a : i32, %b : i32) -> i32 {
+    func.return %a : i32
+  }
+}

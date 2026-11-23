@@ -694,6 +694,37 @@ The linker options are the ABI Cafe invocation.
 A failed pairing is an interoperability finding pending attribution.
 The lane does not add an ABI to the default `run` or `all` commands.
 
+### xDSL SMT pair and PDL checks
+
+The opt-in lane checks integer xDSL pairs and PDL rewrites with the pinned xDSL SMT closure. The lane is default off.
+The closure is xdsl-smt dd302350, xdsl 0.48.3, and z3 4.15.1.0.
+
+Install:
+
+```sh
+nix shell nixpkgs#python312 -c python3 nix/setup-xdsl-smt.py
+```
+
+Run:
+
+```sh
+python3 validation/xdsl_smt/run.py --tools-root .tools/xdsl-smt \
+  --source .tools/xdsl-smt-src --out validation/xdsl_smt/receipt.json
+```
+
+The pair cases cover identity, a constant simplification, and a wrong substitution.
+The i8, i32, and i64 identity cases cover the small and wide bitvectors.
+The wrong substitution yields a z3 model. It is not a proof.
+The PDL cases cover the valid addi pattern and the unsound select pattern.
+The max-bitwidth 32 case records the polymorphic width limit.
+The controls cover malformed IR, a missing z3 binary, and a timeout.
+
+The [receipt](../validation/xdsl_smt/receipt.json) records the release, tools, fixtures, commands, SMT, models, and controls.
+The lane's result is SMT solver evidence. It is not a kernel proof.
+The lane does not cover loops, memory, tensors, or floating point.
+The max-bitwidth 32 case does not cover required i64 instantiations.
+The report keeps the parser, lowering, and solver trust separate.
+
 ### Dylint effect and proposal pilot
 
 The opt-in lane runs a pinned Dylint effect lint and two small proposal lints. The lane is default off.
