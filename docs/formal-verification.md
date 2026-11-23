@@ -946,6 +946,10 @@ Only `propext`, `Classical.choice`, and `Quot.sound` pass the axiom policy.
 The current per-invocation native evaluation axiom is refused.
 An ordinary proof of the same proposition passes.
 A transitive helper does not change the refusal.
+The conformance corpus manifest records four eta cases.
+The function eta and structure eta positives pass the official replay and Nanoda.
+The renamed-declaration negatives fail the export closure.
+Semantic kernel mutations remain open.
 
 Statement audits, repair, the Lean comparison lane, Aeneas, and RISC-V use this gate.
 Any proof or control disagreement blocks acceptance.

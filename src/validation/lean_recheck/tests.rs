@@ -593,3 +593,87 @@ fn configuration_binding_checks_bytes_not_only_length() {
     fs::write(&path, b"{\"num_threads\":2}").unwrap();
     assert!(verify_nanoda_configuration(&path, original).is_err());
 }
+
+#[test]
+fn lean_conformance_manifest_is_complete() {
+    let manifest: Value = serde_json::from_str(include_str!("corpus.json")).unwrap();
+    assert_eq!(manifest["schema"], 1);
+    let cases = manifest["cases"].as_array().unwrap();
+    let mut ids = BTreeSet::new();
+    for case in cases {
+        for key in ["id", "category", "kind", "source", "declarations", "expected", "rationale"] {
+            assert!(case.get(key).is_some(), "{key}");
+        }
+        assert!(ids.insert(case["id"].as_str().unwrap().to_owned()));
+        assert!(["positive", "negative"].contains(&case["kind"].as_str().unwrap()));
+        for verdict in case["expected"].as_object().unwrap().values() {
+            assert!(["accepted", "rejected"].contains(&verdict.as_str().unwrap()));
+        }
+        let source = PathBuf::from("src/validation/lean_recheck/corpus")
+            .join(case["source"].as_str().unwrap());
+        assert!(source.is_file(), "{}", source.display());
+    }
+    for category in ["function-eta", "structure-eta"] {
+        assert!(cases.iter().any(|case| case["category"] == category));
+    }
+}
+
+#[test]
+#[ignore = "Needs provisioned producer profiles and the fixed official replay toolchain"]
+fn real_profile_semantic_corpus() {
+    let manifest: Value = serde_json::from_str(include_str!("corpus.json")).unwrap();
+    let toolchain = manifest["profile"].as_str().unwrap();
+    let profiles: Profiles =
+        serde_json::from_slice(&fs::read(".tools/lean-recheck/profiles.json").unwrap()).unwrap();
+    let profile = profiles.profiles.get(toolchain).unwrap();
+    authenticate_profile(profile, toolchain).unwrap();
+    let work = std::env::temp_dir().join("lean-corpus");
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).unwrap();
+    let work = work.canonicalize().unwrap();
+    for case in manifest["cases"].as_array().unwrap() {
+        let id = case["id"].as_str().unwrap();
+        let positive = case["kind"] == "positive";
+        let project = work.join(id);
+        fs::create_dir(&project).unwrap();
+        fs::write(project.join("lean-toolchain"), format!("{toolchain}\n")).unwrap();
+        let source = fs::read_to_string(
+            PathBuf::from("src/validation/lean_recheck/corpus")
+                .join(case["source"].as_str().unwrap()),
+        )
+        .unwrap();
+        let module = case["declarations"][0].as_str().unwrap().to_owned();
+        let module_name = if positive { module.clone() } else { "EtaBase".into() };
+        fs::write(project.join(format!("{module_name}.lean")), &source).unwrap();
+        let paths = project.to_str().unwrap();
+        let mut session = CommonOptions {
+            out: work.join(format!("{id}-compile")),
+            toolchain: "lean".into(),
+            timeout_ms: 600_000,
+            max_storage_mib: 8192,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()
+        .unwrap();
+        let mut compile = pinned_command(profile, &profile.lean.path, &project, paths).unwrap();
+        compile.args(["-o", &format!("{module_name}.olean"), &format!("{module_name}.lean")]);
+        assert!(process_passed(
+            &session.run(&format!("{id}-compile"), &mut compile).unwrap()
+        ));
+        let evidence = check_standalone(
+            &project,
+            paths,
+            &module_name,
+            &[module.clone()],
+            &work.join(format!("{id}-check")),
+            600_000,
+        )
+        .unwrap();
+        if positive {
+            assert_eq!(evidence["accepted"], true, "{id}: {evidence}");
+        } else {
+            assert_eq!(evidence["accepted"], false, "{id}: {evidence}");
+        }
+    }
+}

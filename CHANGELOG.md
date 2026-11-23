@@ -8,6 +8,7 @@
 - Record Wasm branch coverage.
 - Add a Wasm branch and internal-call fixture.
 - Refuse native evaluation axioms in the Lean recheck lane.
+- Add a Lean conformance corpus manifest with eta cases.
 - Add a default-off LLVM pipeline pair lane.
 - Add a replay mode to the LLVM pipeline lane.
 - Add object sizes, pipeline times, and the runtime limit to the LLVM pipeline lane.

@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "profile": "leanprover/lean4:v4.35.0",
+  "format": "3.1.0",
+  "cases": [
+    {
+      "id": "function-eta-positive",
+      "category": "function-eta",
+      "kind": "positive",
+      "source": "etaFunction.lean",
+      "declarations": [
+        "etaFunction"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "A function and its eta expansion are definitionally equal."
+    },
+    {
+      "id": "structure-eta-positive",
+      "category": "structure-eta",
+      "kind": "positive",
+      "source": "etaStructure.lean",
+      "declarations": [
+        "etaStructure"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "A parameterized structure reconstructs from its projections."
+    },
+    {
+      "id": "function-eta-negative",
+      "category": "function-eta",
+      "kind": "negative",
+      "source": "etaFunction.lean",
+      "mutation": "rename-theorem",
+      "declarations": [
+        "etaFunctionMutant"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The renamed theorem has no kernel declaration."
+    },
+    {
+      "id": "structure-eta-negative",
+      "category": "structure-eta",
+      "kind": "negative",
+      "source": "etaStructure.lean",
+      "mutation": "rename-theorem",
+      "declarations": [
+        "etaStructureMutant"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The renamed theorem has no kernel declaration."
+    }
+  ]
+}
