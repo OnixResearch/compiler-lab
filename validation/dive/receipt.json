@@ -38,16 +38,17 @@
   "cache_decision": {
     "command": "dive check CacheDecision.tla --config CacheDecision.cfg --workers 1 --compat=tlc --output json",
     "exit_code": 13,
-    "elapsed_ms": 7,
+    "elapsed_ms": 14,
     "ending": "lasso",
-    "back_to": 1
+    "back_to": 2
   },
   "outcome": "partial",
   "limitations": [
     "The release archive digest and binary version match the pin.",
     "The repair acceptance TLA+ check exits 0 in 16 ms.",
     "The concurrent BuildCache check exits 0 in 163 ms with no counterexample.",
-    "The cache decision check exits 13 with a lasso counterexample.",
+    "The cache decision check keeps a lasso counterexample after Begin and NextRequest fairness.",
+    "The lasso returns to state 2.",
     "The exact_states metric is 0 for the completed checks, so use the retained JSON for counts.",
     "The lane is default off.",
     "The default lanes stay unchanged."

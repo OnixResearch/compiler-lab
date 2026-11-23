@@ -2654,6 +2654,7 @@ The repair acceptance transcription and the `dive check` ran.
 The check exits 0 in 16 ms with liveness enabled.
 The concurrent BuildCache check exits 0 in 163 ms with no counterexample.
 The cache decision check exits 13 with a lasso counterexample.
+The lasso persists with `Begin` and `NextRequest` fairness and returns to state 2.
 The lane is default off.
 This record tracks [#264](https://github.com/brittonr/compiler-lab/issues/264).
 

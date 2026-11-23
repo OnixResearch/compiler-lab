@@ -135,7 +135,7 @@ Next == \/ \E c \in BOOL, m \in BOOL : Begin(c, m)
         \/ \E s \in BOOL : Report(s)
         \/ NextRequest
         \/ Restart
-Spec == Init /\ [][Next]_vars /\ WF_vars(NextRequest)
+Spec == Init /\ [][Next]_vars /\ WF_vars(NextRequest) /\ WF_vars(\E c \in BOOL, m \in BOOL : Begin(c, m))
 SuccessfulResultMatchesInputs == reportedSuccess => inputsMatch
 SuccessRequiresBuildOrValidReuse ==
   reportedSuccess =>
