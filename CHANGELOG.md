@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Record the rust-analyzer build-script incomplete outcome.
 - Add an unresolved-import rust-analyzer control.
 - Add the default-off rust-analyzer proposal pilot.
 - Record references, rename edits, collision, and stale-snapshot controls.

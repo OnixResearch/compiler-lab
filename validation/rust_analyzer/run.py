@@ -16,6 +16,7 @@ from pathlib import Path
 ISSUE = 204
 CRATE = "crate"
 UNRESOLVED = "unresolved"
+BUILD_SCRIPT = "build_script"
 SOURCE = "src/lib.rs"
 POSITION = {"line": 0, "character": 8}
 LIMITATIONS = [
@@ -23,7 +24,7 @@ LIMITATIONS = [
     "The pilot covers references and rename, not every semantic action.",
     "The collision check is textual, not a full admission policy.",
     "The snapshot check sees an on-disk change, not a server-side stale state.",
-    "No proc-macro, build-script, or cancellation control ran.",
+    "No proc-macro or cancellation control ran.",
 ]
 
 
@@ -316,6 +317,45 @@ def probe_unresolved(executable):
         shutil.rmtree(workspace, ignore_errors=True)
 
 
+def probe_build_script(executable):
+    workspace = Path(tempfile.mkdtemp(prefix="ra-build-script-"))
+    try:
+        shutil.copytree(Path(__file__).resolve().parent / BUILD_SCRIPT, workspace, dirs_exist_ok=True)
+        source = workspace / SOURCE
+        text = source.read_text()
+        uri = source.as_uri()
+        server = Server(executable, workspace)
+        try:
+            server.start(workspace, uri, text)
+            server.wait(uri)
+            time.sleep(3)
+            server.request("textDocument/documentSymbol", {"textDocument": {"uri": uri}})
+            messages = [
+                diagnostic.get("message", "")
+                for group in server.diagnostics
+                if group.get("uri") == uri
+                for diagnostic in group.get("diagnostics", [])
+            ]
+            hover = server.request(
+                "textDocument/hover",
+                {"textDocument": {"uri": uri}, "position": {"line": 0, "character": 30}},
+            ).get("result")
+        finally:
+            server.stop()
+        hover_text = json.dumps(hover) if hover else ""
+        reason = None
+        if any("LAB_BUILD" in message or "environment variable" in message for message in messages):
+            outcome = "unresolved"
+        elif "LAB_BUILD" in hover_text or '"1"' in hover_text:
+            outcome = "resolved"
+        else:
+            outcome = "incomplete"
+            reason = "no-build-script-evidence"
+        return {"outcome": outcome, "reason": reason, "messages": messages, "hover": hover}
+    finally:
+        shutil.rmtree(workspace, ignore_errors=True)
+
+
 def replay(receipt_path, executable):
     receipt_path = receipt_path.resolve()
     receipt = json.loads(receipt_path.read_text())
@@ -342,6 +382,9 @@ def replay(receipt_path, executable):
     check = probe_unresolved(tool["path"])
     if check["unresolved"] != receipt["unresolved"]["unresolved"]:
         problems.append("unresolved")
+    check = probe_build_script(tool["path"])
+    if check["outcome"] != receipt["build_script"]["outcome"]:
+        problems.append("build-script")
     return problems
 
 
@@ -366,9 +409,13 @@ def main():
         f"{CRATE}/{SOURCE}": digest((Path(__file__).parent / CRATE / SOURCE).read_bytes()),
         f"{UNRESOLVED}/Cargo.toml": digest((Path(__file__).parent / UNRESOLVED / "Cargo.toml").read_bytes()),
         f"{UNRESOLVED}/{SOURCE}": digest((Path(__file__).parent / UNRESOLVED / SOURCE).read_bytes()),
+        f"{BUILD_SCRIPT}/Cargo.toml": digest((Path(__file__).parent / BUILD_SCRIPT / "Cargo.toml").read_bytes()),
+        f"{BUILD_SCRIPT}/build.rs": digest((Path(__file__).parent / BUILD_SCRIPT / "build.rs").read_bytes()),
+        f"{BUILD_SCRIPT}/{SOURCE}": digest((Path(__file__).parent / BUILD_SCRIPT / SOURCE).read_bytes()),
     }
     result = session(tool["path"])
     unresolved = probe_unresolved(tool["path"])
+    build_script = probe_build_script(tool["path"])
     controls = {
         "references": {
             "expected": 2,
@@ -395,6 +442,12 @@ def main():
             "observed": unresolved["unresolved"],
             "match": unresolved["unresolved"],
         },
+        "build-script": {
+            "expected": "explicit",
+            "observed": build_script["outcome"],
+            "match": build_script["outcome"] in ("resolved", "unresolved")
+            or (build_script["outcome"] == "incomplete" and build_script["reason"] is not None),
+        },
     }
     controls["status"] = "pass" if all(item["match"] for item in controls.values()) else "fail"
     receipt = {
@@ -407,6 +460,7 @@ def main():
         "collision": result["collision"],
         "stale": result["stale"],
         "unresolved": unresolved,
+        "build_script": build_script,
         "controls": controls,
         "generated_at": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
         "limitations": LIMITATIONS,

@@ -628,10 +628,11 @@ The rename to `renamed` returns two edits.
 The rename to `caller` returns edits that create a duplicate name, and the pilot rejects them.
 A changed file on disk makes the opened snapshot stale, and the pilot rejects it.
 An unresolved import returns no references and one `unresolved import` diagnostic.
+The build-script crate returns an explicit incomplete outcome. This profile does not evaluate the build script.
 The [receipt](../validation/rust_analyzer/receipt.json) records the tool, sources, locations, edits, controls, and replay.
 
 The crate is one ASCII file.
-The pilot does not cover proc-macro, build-script, or cancellation controls.
+The pilot does not cover proc-macro or cancellation controls.
 The collision check is textual, not a full admission policy.
 The default lanes stay unchanged.
 
