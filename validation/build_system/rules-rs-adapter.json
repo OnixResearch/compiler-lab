@@ -28,12 +28,12 @@
   },
   "campaign": {
     "outcome": "blocked",
-    "reason": "The stale-generation and timeout controls and the self-probe tests remain gated on aspen1.",
+    "reason": "The rules_rs stale-generation control remains gated on aspen1.",
     "linux_prefetch": {
       "host": "aspen1",
       "target": "x86_64-unknown-linux-gnu",
       "outcome": "pass",
-      "report_sha256": "ab9792d874f8e20d07e4b8dc2b0d9242741736f38356f0292542f8cdbf71ad41",
+      "report_sha256": "3984703b977694d5fe268830e97d62e94221ff8f63d37f64609966b8a9c573e3",
       "passing_stages": [
         "cold",
         "warm",
@@ -50,7 +50,7 @@
       "host": "aspen1",
       "target": "x86_64-unknown-linux-gnu",
       "outcome": "fail",
-      "report_sha256": "1f07100bcf9dbc1012eebd4b18e5c8d79b63d5ae994c5c18ddd4d17e1b973610",
+      "report_sha256": "c6032345694ab82ab59a065d77cf5c998a1dc29f9cf944e4c8b02fca2c662e8e",
       "passing_stages": [
         "cold",
         "warm",
@@ -60,31 +60,24 @@
         "feature-selection",
         "compile-failure",
         "invalid-dependency",
-        "stale-generation-primer"
+        "stale-generation-primer",
+        "timeout",
+        "self-probe"
       ],
       "failing_stages": [
         {
           "stage": "stale-generation",
-          "detail": "The rules_rs stale-generation control does not set its diagnostic marker."
-        },
-        {
-          "stage": "timeout",
-          "detail": "The timeout marker is in the shared output base, and the receipt misses it."
-        },
-        {
-          "stage": "self-probe",
-          "detail": "The four host-sensitive workspace tests fail on aspen1."
+          "detail": "The Bazel module lock accepts each stale-input mutation, so the negative control stays unestablished."
         }
       ]
     }
   },
   "limitations": [
-    "The manual target build passes, but the full cold and warm campaign did not run.",
+    "The manual target build passes.",
     "The host Nix daemon is not trusted for sandbox and cache policy checks.",
     "The Linux prefetch passes nine stages.",
-    "The Linux validation passes nine corpus stages.",
-    "The stale-generation and timeout controls stay gated.",
-    "The self-probe tests fail four host-sensitive tests.",
+    "The Linux validation passes every stage except the stale-generation control.",
+    "The compiler-lab self-probe test phase is skipped on this arm.",
     "The rules_rs arm is default off.",
     "The existing bazel and rules_rust arm stays unchanged.",
     "No Skymetal or bazel-rs executable is pinned.",

@@ -100,6 +100,9 @@
 - Share the Bazel output base across phases.
 - Fetch the direct Cargo reference inputs.
 - Record the rules_rs control gates.
+- Read the timeout marker from the shared output base.
+- Skip the compiler-lab self-probe test phase.
+- Gate the rules_rs stale-generation control.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.

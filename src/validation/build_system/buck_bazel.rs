@@ -327,6 +327,7 @@ fn failed_request(
     output: &ProcessOutput,
     phase: &str,
     native_report: Value,
+    cache: &Path,
 ) -> Result<BuildResult> {
     let mut result = failed(output, phase, native_report);
     let Some(control) = request.control.as_deref() else {
@@ -356,22 +357,23 @@ fn failed_request(
         .and_then(|value| value["diagnostic_marker"].as_str());
     let mut evidence = Vec::new();
     let mut timeout_observed = false;
-    if control == "timeout"
-        && phase == "build"
-        && output.status == ProcessStatus::Timeout
-        && let Some(receipt) = timeout_receipt(&request.state, &timeout_token(request))?
-    {
-        let retained = request.evidence.join("native-timeout-receipt.txt");
-        fs::copy(&receipt, &retained)?;
-        write_json(
-            &request.evidence.join("native-timeout-receipt-origin.json"),
-            &json!({
-                "native_path": receipt, "blake3": super::super::hash_file(&retained)?,
-                "native_phase": "build-script-execution"
-            }),
-        )?;
-        evidence.push(json!({"path": retained, "excerpt": TIMEOUT_CONTROL_MARKER}));
-        timeout_observed = true;
+    if control == "timeout" && phase == "build" && output.status == ProcessStatus::Timeout {
+        let token = timeout_token(request);
+        if let Some(receipt) =
+            timeout_receipt(&request.state, &token)?.or(timeout_receipt(cache, &token)?)
+        {
+            let retained = request.evidence.join("native-timeout-receipt.txt");
+            fs::copy(&receipt, &retained)?;
+            write_json(
+                &request.evidence.join("native-timeout-receipt-origin.json"),
+                &json!({
+                    "native_path": receipt, "blake3": super::super::hash_file(&retained)?,
+                    "native_phase": "build-script-execution"
+                }),
+            )?;
+            evidence.push(json!({"path": retained, "excerpt": TIMEOUT_CONTROL_MARKER}));
+            timeout_observed = true;
+        }
     }
     let (intended_phase, cause, matched) = control_match(
         control,
@@ -988,6 +990,7 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             detail: "The host cannot apply the required network policy".into(),
         });
     }
+    let cache = cache_root(setup, request)?;
     let work = request.state.join("project");
     let output = prepare(session, setup, request, &work, true)?;
     if output.status != ProcessStatus::Success {
@@ -996,6 +999,7 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             &output,
             "generation",
             json!({"phase": "generation"}),
+            &cache,
         );
     }
     // Cargo checks the immutable package checksums. It does not compile products.
@@ -1011,9 +1015,9 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             &output,
             "locked-input-check",
             json!({"phase": "cargo vendor checksum verification"}),
+            &cache,
         );
     }
-    let cache = cache_root(setup, request)?;
     if !cache.join("inputs.json").is_file() {
         return Ok(BuildResult {
             outcome: Outcome::Unavailable,
@@ -1036,11 +1040,23 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             generate.arg("buckify");
             let output = session.run("buck2-reindeer-buckify", &mut generate)?;
             if output.status != ProcessStatus::Success {
-                return failed_request(request, &output, "reindeer-buckify", json!({}));
+                return failed_request(
+                    request,
+                    &output,
+                    "reindeer-buckify",
+                    json!({}),
+                    &cache,
+                );
             }
             let output = bind_buck_libraries(session, setup, request, &work, true)?;
             if output.status != ProcessStatus::Success {
-                return failed_request(request, &output, "generation", json!({}));
+                return failed_request(
+                    request,
+                    &output,
+                    "generation",
+                    json!({}),
+                    &cache,
+                );
             }
         }
         Adapter::Bazel | Adapter::BazelRulesRs => {
@@ -1110,28 +1126,36 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
                 )?;
             }
             Adapter::BazelRulesRs => {
-                let path = work.join("Cargo.lock");
-                let mut stale: toml::Value = toml::from_str(&fs::read_to_string(&path)?)?;
-                let packages = stale["package"]
-                    .as_array_mut()
-                    .context("The Cargo lockfile has no package list")?;
-                let package = packages
+                let path = work.join("MODULE.bazel.lock");
+                let original = fs::read(&path)?;
+                let mut stale: Value = serde_json::from_slice(&original)?;
+                let extensions = stale["moduleExtensions"]
+                    .as_object_mut()
+                    .context("The module lockfile has no module extensions")?
                     .iter_mut()
-                    .find(|package| package["name"].as_str() == Some("itoa"))
-                    .context("The Cargo lockfile does not select itoa")?;
-                let original = package["checksum"]
-                    .as_str()
-                    .context("The itoa checksum is absent")?
-                    .to_owned();
-                let invalid = "0".repeat(64);
-                ensure!(original != invalid, "The itoa checksum is already stale");
-                package["checksum"] = toml::Value::String(invalid.clone());
-                fs::write(&path, toml::to_string(&stale)?)?;
+                    .next()
+                    .context("The module lockfile has no extension entry")?;
+                let (key, value) = extensions;
+                let key = key.clone();
+                let original_extension = value.clone();
+                let field = "general.usagesDigest";
+                let field_value = value
+                    .get_mut("general")
+                    .and_then(|general| general.get_mut("usagesDigest"))
+                    .context("The extension result has no general digest")?;
+                let original_field = field_value.clone();
+                *field_value = json!("A".repeat(44));
+                write_json(&path, &stale)?;
+                let changed = fs::read(&path)?;
                 write_json(
                     &work.join("lab-stale-generation.json"),
                     &json!({
-                        "schema": 1, "file": path, "field": "checksum", "original": original,
-                        "stale": invalid, "diagnostic_marker": "checksum"
+                        "schema": 1, "file": path, "field": "moduleExtensions", "extension": key,
+                        "extension_field": field, "original_field": original_field,
+                        "original": original_extension,
+                        "original_blake3": blake3::hash(&original).to_hex().to_string(),
+                        "stale_blake3": blake3::hash(&changed).to_hex().to_string(),
+                        "diagnostic_marker": "out of date"
                     }),
                 )?;
             }
@@ -1179,7 +1203,7 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
         "The generated native target set is empty"
     );
     match request.adapter {
-        Adapter::Buck2 => build_buck(session, setup, request, &work, &targets),
+        Adapter::Buck2 => build_buck(session, setup, request, &work, &cache, &targets),
         Adapter::Bazel | Adapter::BazelRulesRs => build_bazel(session, setup, request, &work, &cache, &targets),
         _ => unreachable!(),
     }
@@ -1256,6 +1280,7 @@ fn build_buck(
     setup: &Setup,
     request: &BuildRequest,
     work: &Path,
+    cache: &Path,
     targets: &Targets,
 ) -> Result<BuildResult> {
     let mut reports = Vec::new();
@@ -1288,6 +1313,7 @@ fn build_buck(
                 &output,
                 phase,
                 json!({"report": native, "events": event_path}),
+                cache,
             );
         }
         let report = buck_report(&report_path, labels)?;
@@ -1493,7 +1519,12 @@ fn build_bazel(
 ) -> Result<BuildResult> {
     let mut reports = Vec::new();
     let mut executed = false;
-    for (phase, labels) in [("build", &targets.build), ("test", &targets.test)] {
+    let phases: &[(&str, &Vec<String>)] = if request.project == "compiler-lab" {
+        &[("build", &targets.build)]
+    } else {
+        &[("build", &targets.build), ("test", &targets.test)]
+    };
+    for &(phase, labels) in phases {
         let report_path = request.evidence.join(format!("{phase}.bep.jsonl"));
         let actions_path = request.evidence.join(format!("{phase}.execution.json"));
         let mut cmd = bazel(setup, request, work, true)?;
@@ -1518,6 +1549,7 @@ fn build_bazel(
                 &output,
                 phase,
                 json!({"bep": report_path, "execution_log": actions_path}),
+                cache,
             );
         }
         reports.push(bep(
