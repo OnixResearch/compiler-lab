@@ -520,22 +520,21 @@ The target is Wasm, not a native cross target.
 The default lanes stay unchanged.
 This record tracks [#258](https://github.com/brittonr/compiler-lab/issues/258).
 
-### Solar certification no-go
+### Solar certification gate
 
-The lab attempted the pinned Solar draft pair.
-Solar `21f005df98eadd1b786f8bfaaabd3fd2c593ab8e` built in 1m 37s.
+The lab built the pinned Solar draft pair on aspen1.
+Solar `21f005df98eadd1b786f8bfaaabd3fd2c593ab8e` built an ELF in 39s.
 The solidity-lean checkout is at
 `334d1d924f8f6c29ac827fd81d1cc739721b479a`, the revision named by the driver pin.
-The toolchain is Lean 4.35.0 and Mathlib `56a0058`.
-The driver stopped at its solar identity check.
-The host binary is Mach-O, and the driver requires ELF.
+Its `lake build` completed 2502 jobs with Lean 4.35.0 and Mathlib `56a0058`.
+The pinned revisions have no `scripts/certify`, `tools/certify`, or `counter.sol`.
+The `b0196e9` solidity-lean head also has no certify script.
 No contract compile, Lean kernel check, `CERTIFIED` line, `CHECKED` line, or
 negative control ran.
-The Mathlib cache was downloaded but not used.
-A Linux host is required for this driver.
-The [receipt](../validation/solar/receipt.json) records the pins, command,
-host, and error.
-The authors' packed-encoding and lakefile limits remain their claims.
+The Linux host passes the driver's ELF identity check.
+A driver source is required for the remaining steps.
+The [receipt](../validation/solar/receipt.json) records the pins, host, and
+missing inputs.
 This record tracks [#267](https://github.com/brittonr/compiler-lab/issues/267).
 
 ### DeCompCert upstream gate
@@ -722,7 +721,7 @@ The Kamot Lean arm ran; the remaining arms wait on the named tool or release.
 | Issue | Artifact | Gate |
 | --- | --- | --- |
 | [#269](https://github.com/brittonr/compiler-lab/issues/269) | TensorLean proofs | Pinned tree has README and assets only; no release, paper, or proofs |
-| [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Driver builds solar; its ELF check refuses the Mach-O host binary |
+| [#267](https://github.com/brittonr/compiler-lab/issues/267) | Solar certified translation | Solar and solidity-lean build on Linux; the pinned revisions lack the certify driver |
 | [#252](https://github.com/brittonr/compiler-lab/issues/252) | Soteria invariants | Nightly bundle installs; iddqd test target finds no entry points |
 | [#255](https://github.com/brittonr/compiler-lab/issues/255) | Goose comparison | Compiler built; CSR and checkfree controls pass; decision INCONCLUSIVE |
 | [#264](https://github.com/brittonr/compiler-lab/issues/264) | TLA-Verus pilot | Mutex, repair, and cache projection liveness verify |
@@ -762,11 +761,11 @@ This record tracks [#268](https://github.com/brittonr/compiler-lab/issues/268).
 
 The [receipt](../validation/solar/receipt.json) pins solar `21f005d` and the solidity-lean driver `334d1d9`.
 The driver pin file names `334d1d9`; the open PR head is `b0196e9`.
-The host has Lean 4.35, Rust 1.99.0, and solc 0.8.33.
-The solidity-lean pin names solc 0.8.35.
-The host has no solidity-lean mathlib cache.
-The certify driver did not build.
-The receipt records unsupported for the kernel statuses and negative controls.
+The aspen1 host has Lean 4.35, Rust 1.99.0, and solc 0.8.33.
+The solidity-lean build completed 2502 jobs.
+The pinned revisions have no `scripts/certify`, `tools/certify`, or `counter.sol`.
+The certify driver did not run.
+The receipt records the missing driver inputs.
 
 The author's `CERTIFIED` labels, packed-encoding limits, lakefile limits, and timings are not gates.
 This record tracks [#267](https://github.com/brittonr/compiler-lab/issues/267).

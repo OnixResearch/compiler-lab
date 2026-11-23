@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "issue": 267,
-  "outcome": "no-go",
-  "reason": "The certify driver requires an ELF solar binary, and the host built a Mach-O binary.",
+  "outcome": "blocked",
+  "reason": "The pinned Solar and solidity-lean sources have no certify driver or counter example.",
   "pins": {
     "solar": {
       "revision": "21f005df98eadd1b786f8bfaaabd3fd2c593ab8e",
@@ -20,33 +20,43 @@
   },
   "command": "scripts/certify tools/certify/examples/counter.sol --no-negatives",
   "host": {
-    "platform": "macOS",
-    "architecture": "arm64"
+    "platform": "Linux",
+    "architecture": "x86_64",
+    "host": "aspen1"
   },
   "steps": {
     "solidity_lean_checkout": "pass",
     "solar_build": {
       "status": "pass",
-      "elapsed": "1m 37s",
+      "elapsed": "39s",
       "profile": "dev"
     },
     "solar_identity": {
+      "status": "pass",
+      "message": "The solar binary is an ELF at .tools/solar-cert/solar/target/debug/solar"
+    },
+    "solidity_lean_build": {
+      "status": "pass",
+      "jobs": 2502
+    },
+    "certify_inputs": {
       "status": "fail",
-      "message": "certify: error: /Users/brittonr/git/compiler-lab/.tools/solar-cert/target/debug/solar is not an ELF executable"
+      "message": "The pinned revisions have no scripts/certify, tools/certify, or counter.sol"
     }
   },
   "lean_proof_ran": false,
   "certified_printed": false,
   "checked_printed": false,
   "negative_controls": "not-run",
-  "mathlib_cache": "downloaded; not used",
+  "mathlib_cache": "downloaded and used by the solidity-lean build",
   "limitations": [
-    "The driver stopped before the contract compile and Lean kernel checks.",
+    "The driver sources are absent from the pinned revisions.",
+    "The b0196e9 solidity-lean head also has no certify script.",
+    "No contract compile or Lean kernel check ran.",
     "No CERTIFIED or CHECKED line was produced.",
     "No negative control ran.",
-    "The host is macOS arm64. The driver needs a Linux host for its ELF check.",
+    "The Linux host passes the ELF identity requirement.",
     "The authors' packed-encoding and lakefile limits remain their claims.",
-    "The solar and solidity-lean drafts stay out of the repository.",
     "The default lanes stay unchanged."
   ]
 }
