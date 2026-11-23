@@ -1,0 +1,22 @@
+{
+  "schema": 3,
+  "check": "CacheDecisionStaleCount",
+  "command": [
+    "/home/brittonr/compiler-lab/.tools/veil-276/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake",
+    "env",
+    "lean",
+    "--load-dynlib=/home/brittonr/compiler-lab/.tools/veil-276/source/.lake/packages/cvc5/.lake/build/lib/libcvc5_cvc5.so",
+    "Check/CacheDecisionStaleCount.lean"
+  ],
+  "exit_code": 0,
+  "elapsed_ms": 9688,
+  "max_rss_kib": 1772292,
+  "peak_rss_kib": 1643712,
+  "stdout": "Check/CacheDecisionStaleCount.lean:193:0: warning: you have not defined any invariants or temporal properties for this specification; did you forget?\n\u2705 No violation (explored 635 states)\n",
+  "temporal_check": false,
+  "panic_after_verdict": false,
+  "violated": false,
+  "trusted_smt_goals": null,
+  "source": "/home/brittonr/compiler-lab/.tools/veil-276/source/Check/CacheDecisionStaleCount.lean",
+  "source_sha256": "ac9a5c6d08ca5b42fda63576714d1cfb6efc2eff65b353597cfb8f93595e2067"
+}

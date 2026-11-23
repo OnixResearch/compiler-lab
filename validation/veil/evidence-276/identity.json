@@ -1,0 +1,170 @@
+{
+  "schema": 3,
+  "veil_revision": "578ec0b77a0936cb502e15bdb468047211abd6b9",
+  "veil_url": "https://github.com/verse-lab/veil",
+  "lasso_revision": "74515461312c16e466a0fbd1f0debc1acae564ad",
+  "lasso_url": "https://github.com/verse-lab/Lasso",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "lake": "/home/brittonr/compiler-lab/.tools/veil-276/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake",
+  "lake_manifest_sha256": "f23358932669be3a388d7bf9700c8f68c268f142cc3a50b60ba0db5a377e24a9",
+  "lake_toolchain_file_sha256": "ca5f1f601d34c49079e38d7e7041eb0f2a9c227fbc1df0f404820069a052330c",
+  "cvc5_library_sha256": "9184c52aa95603d968d0899350e9600bd2998632d7c95d2f906d6aa18dc707e9",
+  "dependencies": {
+    "Lasso": {
+      "url": "https://github.com/verse-lab/Lasso",
+      "revision": "74515461312c16e466a0fbd1f0debc1acae564ad"
+    },
+    "Loom": {
+      "url": "https://github.com/verse-lab/loom",
+      "revision": "dc269f28f868233c64c96ccdf3b680558fc54186"
+    },
+    "Qq": {
+      "url": "https://github.com/leanprover-community/quote4",
+      "revision": "dce0ad79c486cb1fb504af04f953c3466b0c6db8"
+    },
+    "VerifiedHAMT": {
+      "url": "https://github.com/verse-lab/VerifiedHAMT",
+      "revision": "244601f8deb02c0d6d8f855bebc4bbe368ad0c98"
+    },
+    "aesop": {
+      "url": "https://github.com/leanprover-community/aesop",
+      "revision": "4a174c490d8707121c4a9290800489f105d85e07"
+    },
+    "auto": {
+      "url": "https://github.com/leanprover-community/lean-auto",
+      "revision": "30f46ddb9a68d6878f5a1337eb2565ba4e70126b"
+    },
+    "batteries": {
+      "url": "https://github.com/leanprover-community/batteries",
+      "revision": "66e469188fe07963e5cf666c7d4433f45b8131c5"
+    },
+    "cvc5": {
+      "url": "https://github.com/abdoo8080/lean-cvc5",
+      "revision": "d19a134c237ec7f0cb86c2027062eedeb577a9a9"
+    },
+    "lentil": {
+      "url": "https://github.com/verse-lab/Lentil",
+      "revision": "61e533f322b95c58ba27822d365383122efec0c7"
+    },
+    "proofwidgets": {
+      "url": "https://github.com/leanprover-community/ProofWidgets4",
+      "revision": "df72b022e558978a1c50264cfc4d7fec86fa8e04"
+    },
+    "smt": {
+      "url": "https://github.com/verse-lab/lean-smt",
+      "revision": "b8633e75c15b51134b4e6d6d3d15668d959e519f"
+    }
+  },
+  "checks": {
+    "RepairAcceptance": {
+      "exit_code": 0,
+      "elapsed_ms": 29057,
+      "max_rss_kib": 1640812,
+      "peak_rss_kib": 1640812,
+      "temporal_check": true,
+      "panic_after_verdict": false,
+      "violated": false,
+      "trusted_smt_goals": null,
+      "source_sha256": "dc9c54266968e35f9cd62fdc7a12b4e0d5c71ea2cfb451adcad7dc260f6d3efc"
+    },
+    "RepairAcceptanceUnsafe": {
+      "exit_code": 1,
+      "elapsed_ms": 8655,
+      "max_rss_kib": 1640812,
+      "peak_rss_kib": 1606508,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "violated": true,
+      "trusted_smt_goals": null,
+      "source_sha256": "f304845beb5e49659a4cc4be41fe2c78fe56641875070130dac276b2f1f6470b"
+    },
+    "RepairAcceptanceUnsafeCount": {
+      "exit_code": 0,
+      "elapsed_ms": 8293,
+      "max_rss_kib": 1640812,
+      "peak_rss_kib": 1601344,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "violated": false,
+      "trusted_smt_goals": null,
+      "source_sha256": "2fb0ffc867fca1dd324401a278c718e63104eb32d20c1dbfb9cfe3daaa445bc8"
+    },
+    "RepairAcceptanceProof": {
+      "exit_code": 0,
+      "elapsed_ms": 7922,
+      "max_rss_kib": 1772292,
+      "peak_rss_kib": 1766404,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "violated": false,
+      "trusted_smt_goals": 55,
+      "source_sha256": "539430df8856aed4f0b179f4e4b1e29be33f4b48f9fcfb461bff233c8b61caaa"
+    },
+    "CacheDecisionRun": {
+      "exit_code": 0,
+      "elapsed_ms": 12036,
+      "max_rss_kib": 1772292,
+      "peak_rss_kib": 1662112,
+      "temporal_check": true,
+      "panic_after_verdict": false,
+      "violated": false,
+      "trusted_smt_goals": null,
+      "source_sha256": "9a013544aaa7a0b24bd3e75ab5bc719d6f38073f17905b257ea671600e4d41e4"
+    },
+    "CacheDecisionStale": {
+      "exit_code": 1,
+      "elapsed_ms": 10632,
+      "max_rss_kib": 1772292,
+      "peak_rss_kib": 1656216,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "violated": true,
+      "trusted_smt_goals": null,
+      "source_sha256": "0c3c0e922658cdc88589c32ad9138ae7f0e25e7040b34d8d89319358d48799e6"
+    },
+    "CacheDecisionStaleCount": {
+      "exit_code": 0,
+      "elapsed_ms": 9688,
+      "max_rss_kib": 1772292,
+      "peak_rss_kib": 1643712,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "violated": false,
+      "trusted_smt_goals": null,
+      "source_sha256": "ac9a5c6d08ca5b42fda63576714d1cfb6efc2eff65b353597cfb8f93595e2067"
+    },
+    "ConcurrentBuildCacheRun": {
+      "exit_code": 1,
+      "elapsed_ms": 22783,
+      "max_rss_kib": 1824800,
+      "peak_rss_kib": 1824800,
+      "temporal_check": true,
+      "panic_after_verdict": true,
+      "violated": false,
+      "trusted_smt_goals": null,
+      "source_sha256": "bf199ed9d4d8bd6db05bfffeece9bcbc21670e9d0d2fc5e3a359a72d39a79ecd"
+    },
+    "ConcurrentBuildCacheUnsealed": {
+      "exit_code": 1,
+      "elapsed_ms": 15740,
+      "max_rss_kib": 1824800,
+      "peak_rss_kib": 1774752,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "violated": true,
+      "trusted_smt_goals": null,
+      "source_sha256": "635e8e1e43faa3aa4d2ef229db0103ed3540c67620712ec0d3e67a2bb4a72413"
+    },
+    "ConcurrentBuildCacheUnsealedCount": {
+      "exit_code": 0,
+      "elapsed_ms": 15236,
+      "max_rss_kib": 1824800,
+      "peak_rss_kib": 1776796,
+      "temporal_check": false,
+      "panic_after_verdict": false,
+      "violated": false,
+      "trusted_smt_goals": null,
+      "source_sha256": "9e6653dcb35fe0fac5c9a9164752c46a9f3affca271bf0d12f3210ee460291fc"
+    }
+  }
+}

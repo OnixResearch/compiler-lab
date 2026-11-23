@@ -215,7 +215,8 @@ def copy_checks(tree):
 
 
 def cvc5_dynlib(tree):
-    lib = tree / ".lake/packages/cvc5/.lake/build/lib/libcvc5_cvc5.dylib"
+    suffix = ".dylib" if sys.platform == "darwin" else ".so"
+    lib = tree / f".lake/packages/cvc5/.lake/build/lib/libcvc5_cvc5{suffix}"
     if not lib.is_file():
         raise Stop(f"The pinned Veil build has no cvc5 library at {lib}")
     return lib

@@ -1,0 +1,22 @@
+{
+  "schema": 3,
+  "check": "RepairAcceptanceProof",
+  "command": [
+    "/home/brittonr/compiler-lab/.tools/veil-276/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake",
+    "env",
+    "lean",
+    "--load-dynlib=/home/brittonr/compiler-lab/.tools/veil-276/source/.lake/packages/cvc5/.lake/build/lib/libcvc5_cvc5.so",
+    "Check/RepairAcceptanceProof.lean"
+  ],
+  "exit_code": 0,
+  "elapsed_ms": 7922,
+  "max_rss_kib": 1772292,
+  "peak_rss_kib": 1766404,
+  "stdout": "Initialization must establish the invariant:\n  doesNotThrow ... \u2705\n  AcceptedRequiresFrozenClaims ... \u2705\n  AcceptedRequiresExecutablePolicy ... \u2705\n  AcceptedRequiresCandidateIdentity ... \u2705\n  AcceptedRequiresBothVerifiers ... \u2705\n  AcceptedRequiresAssumptionAudit ... \u2705\nThe following set of actions must preserve the invariant and successfully terminate:\n  recordFinalIdentity\n    doesNotThrow ... \u2705\n    AcceptedRequiresFrozenClaims ... \u2705\n    AcceptedRequiresExecutablePolicy ... \u2705\n    AcceptedRequiresCandidateIdentity ... \u2705\n    AcceptedRequiresBothVerifiers ... \u2705\n    AcceptedRequiresAssumptionAudit ... \u2705\n  recordFrozenClaims\n    doesNotThrow ... \u2705\n    AcceptedRequiresFrozenClaims ... \u2705\n    AcceptedRequiresExecutablePolicy ... \u2705\n    AcceptedRequiresCandidateIdentity ... \u2705\n    AcceptedRequiresBothVerifiers ... \u2705\n    AcceptedRequiresAssumptionAudit ... \u2705\n  recordAudit\n    doesNotThrow ... \u2705\n    AcceptedRequiresFrozenClaims ... \u2705\n    AcceptedRequiresExecutablePolicy ... \u2705\n    AcceptedRequiresCandidateIdentity ... \u2705\n    AcceptedRequiresBothVerifiers ... \u2705\n    AcceptedRequiresAssumptionAudit ... \u2705\n  abort\n    doesNotThrow ... \u2705\n    AcceptedRequiresFrozenClaims ... \u2705\n    AcceptedRequiresExecutablePolicy ... \u2705\n    AcceptedRequiresCandidateIdentity ... \u2705\n    AcceptedRequiresBothVerifiers ... \u2705\n    AcceptedRequiresAssumptionAudit ... \u2705\n  recordSourceBound\n    doesNotThrow ... \u2705\n    AcceptedRequiresFrozenClaims ... \u2705\n    AcceptedRequiresExecutablePolicy ... \u2705\n    AcceptedRequiresCandidateIdentity ... \u2705\n    AcceptedRequiresBothVerifiers ... \u2705\n    AcceptedRequiresAssumptionAudit ... \u2705\n  recordVerus\n    doesNotThrow ... \u2705\n    AcceptedRequiresFrozenClaims ... \u2705\n    AcceptedRequiresExecutablePolicy ... \u2705\n    AcceptedRequiresCandidateIdentity ... \u2705\n    AcceptedRequiresBothVerifiers ... \u2705\n    AcceptedRequiresAssumptionAudit ... \u2705\n  recordExecutablePolicy\n    doesNotThrow ... \u2705\n    AcceptedRequiresFrozenClaims ... \u2705\n    AcceptedRequiresExecutablePolicy ... \u2705\n    AcceptedRequiresCandidateIdentity ... \u2705\n    AcceptedRequiresBothVerifiers ... \u2705\n    AcceptedRequiresAssumptionAudit ... \u2705\n  accept\n    doesNotThrow ... \u2705\n    AcceptedRequiresFrozenClaims ... \u2705\n    AcceptedRequiresExecutablePolicy ... \u2705\n    AcceptedRequiresCandidateIdentity ... \u2705\n    AcceptedRequiresBothVerifiers ... \u2705\n    AcceptedRequiresAssumptionAudit ... \u2705\n  reject\n    doesNotThrow ... \u2705\n    AcceptedRequiresFrozenClaims ... \u2705\n    AcceptedRequiresExecutablePolicy ... \u2705\n    AcceptedRequiresCandidateIdentity ... \u2705\n    AcceptedRequiresBothVerifiers ... \u2705\n    AcceptedRequiresAssumptionAudit ... \u2705\n  recordLean\n    doesNotThrow ... \u2705\n    AcceptedRequiresFrozenClaims ... \u2705\n    AcceptedRequiresExecutablePolicy ... \u2705\n    AcceptedRequiresCandidateIdentity ... \u2705\n    AcceptedRequiresBothVerifiers ... \u2705\n    AcceptedRequiresAssumptionAudit ... \u2705\nCheck/RepairAcceptanceProof.lean:160:0: warning: Trusting SMT solver for 55 goals. `set_option veil.smt.trust false` to enable proof reconstruction.\nsolver calls: 6, 1.8 s (preprocessing 0.5 s, elaboration 0.1 s, solving 1.1 s, decoding 0.0 s); transition relation normalized once in 0.1 s\nCheck/RepairAcceptanceProof.lean:161:0: warning: IC3 stopped: init \u2227 tr \u2227 \u00acP' failed: cannot translate Type. no frame opened. A query could not be posed or its answer could not be read; this is a pipeline limitation, not a solver budget.\n",
+  "temporal_check": false,
+  "panic_after_verdict": false,
+  "violated": false,
+  "trusted_smt_goals": 55,
+  "source": "/home/brittonr/compiler-lab/.tools/veil-276/source/Check/RepairAcceptanceProof.lean",
+  "source_sha256": "539430df8856aed4f0b179f4e4b1e29be33f4b48f9fcfb461bff233c8b61caaa"
+}

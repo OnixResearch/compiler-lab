@@ -1,0 +1,22 @@
+{
+  "schema": 3,
+  "check": "RepairAcceptanceUnsafeCount",
+  "command": [
+    "/home/brittonr/compiler-lab/.tools/veil-276/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake",
+    "env",
+    "lean",
+    "--load-dynlib=/home/brittonr/compiler-lab/.tools/veil-276/source/.lake/packages/cvc5/.lake/build/lib/libcvc5_cvc5.so",
+    "Check/RepairAcceptanceUnsafeCount.lean"
+  ],
+  "exit_code": 0,
+  "elapsed_ms": 8293,
+  "max_rss_kib": 1640812,
+  "peak_rss_kib": 1601344,
+  "stdout": "\u2705 No violation (explored 1675 states)\n",
+  "temporal_check": false,
+  "panic_after_verdict": false,
+  "violated": false,
+  "trusted_smt_goals": null,
+  "source": "/home/brittonr/compiler-lab/.tools/veil-276/source/Check/RepairAcceptanceUnsafeCount.lean",
+  "source_sha256": "2fb0ffc867fca1dd324401a278c718e63104eb32d20c1dbfb9cfe3daaa445bc8"
+}

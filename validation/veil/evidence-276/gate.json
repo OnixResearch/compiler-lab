@@ -1,0 +1,6 @@
+{
+  "passed": false,
+  "failures": [
+    "ConcurrentBuildCacheRun: a native panic followed the verdict"
+  ]
+}

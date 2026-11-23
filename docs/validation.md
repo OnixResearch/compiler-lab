@@ -2633,6 +2633,12 @@ The same manifest pins Lasso at
 `74515461312c16e466a0fbd1f0debc1acae564ad` (Apache-2.0).
 Veil consumes that revision in its `#temporal_check` path.
 The receipt records every dependency revision.
+The re-pin run on aspen1 passes the repair and cache temporal checks.
+The concurrent temporal check keeps its verdict, then panics in the native compile with exit 1.
+The trusted SMT goal count is 55 at both pins.
+The control verdicts and state counts match the issue 52 table.
+The `#updr` result stays unsupported.
+The [re-pin receipt](../validation/veil/re-pin-276.json) records the result.
 The issue 52 evidence keeps its old pin and its separate output directory.
 The models live in [`validation/veil`](../validation/veil).
 Each Veil action is named after one Stateright `Action` variant, and the

@@ -1,0 +1,22 @@
+{
+  "schema": 3,
+  "check": "RepairAcceptanceUnsafe",
+  "command": [
+    "/home/brittonr/compiler-lab/.tools/veil-276/elan/toolchains/leanprover--lean4---v4.35.0/bin/lake",
+    "env",
+    "lean",
+    "--load-dynlib=/home/brittonr/compiler-lab/.tools/veil-276/source/.lake/packages/cvc5/.lake/build/lib/libcvc5_cvc5.so",
+    "Check/RepairAcceptanceUnsafe.lean"
+  ],
+  "exit_code": 1,
+  "elapsed_ms": 8655,
+  "max_rss_kib": 1640812,
+  "peak_rss_kib": 1606508,
+  "stdout": "Check/RepairAcceptanceUnsafe.lean:157:0: error: \u274c Violation: safety_failure (violates: AcceptedRequiresFrozenClaims, AcceptedRequiresExecutablePolicy, AcceptedRequiresCandidateIdentity, AcceptedRequiresBothVerifiers, AcceptedRequiresAssumptionAudit)\n  Theory:\n    allowUnsafeAcceptance = true\n  State 0 (via init):\n    currentPhase = frozen_claims\n    frozenClaims = false\n    executablePolicy = false\n    sourceBound = false\n    identitiesMatch = true\n    verus = unset\n    lean = unset\n    audit = unset\n    finalIdentityMatched = false\n  State 1 (via accept):\n    currentPhase = accepted\n    frozenClaims = false\n    executablePolicy = false\n    sourceBound = false\n    identitiesMatch = true\n    verus = unset\n    lean = unset\n    audit = unset\n    finalIdentityMatched = false\n",
+  "temporal_check": false,
+  "panic_after_verdict": false,
+  "violated": true,
+  "trusted_smt_goals": null,
+  "source": "/home/brittonr/compiler-lab/.tools/veil-276/source/Check/RepairAcceptanceUnsafe.lean",
+  "source_sha256": "f304845beb5e49659a4cc4be41fe2c78fe56641875070130dac276b2f1f6470b"
+}
