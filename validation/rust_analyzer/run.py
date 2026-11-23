@@ -87,8 +87,13 @@ def rename_edits(result):
 
 class Server:
     def __init__(self, executable, root):
+        command = (
+            [sys.executable, str(executable)]
+            if str(executable).endswith(".py")
+            else [str(executable)]
+        )
         self.process = subprocess.Popen(
-            [str(executable)],
+            command,
             cwd=root,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
@@ -135,6 +140,20 @@ class Server:
     def notify(self, method, params):
         self.send({"jsonrpc": "2.0", "method": method, "params": params})
 
+    def cancel(self, method, params):
+        self.next_id += 1
+        identifier = self.next_id
+        self.send({"jsonrpc": "2.0", "id": identifier, "method": method, "params": params})
+        self.send({"jsonrpc": "2.0", "method": "$/cancelRequest", "params": {"id": identifier}})
+        while True:
+            message = self.read()
+            if message.get("method") == "textDocument/publishDiagnostics":
+                self.diagnostics.append(message.get("params"))
+            if message.get("id") == identifier and "method" not in message:
+                return message
+            if "id" in message and "method" in message:
+                self.send({"jsonrpc": "2.0", "id": message["id"], "result": None})
+
     def start(self, root, uri, text):
         response = self.request(
             "initialize",
@@ -173,6 +192,11 @@ class Server:
             self.process.wait(timeout=10)
         except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired):
             self.process.kill()
+        for stream in (self.process.stdin, self.process.stdout):
+            try:
+                stream.close()
+            except (OSError, ValueError):
+                pass
 
 
 def session(executable):
@@ -411,6 +435,62 @@ def probe_proc_macro(executable):
         shutil.rmtree(workspace, ignore_errors=True)
 
 
+def probe_cancellation():
+    fake = Path(__file__).resolve().parent / "fake_server.py"
+    server = Server(fake, Path.cwd())
+    try:
+        server.start(Path.cwd(), "file:///tmp/fake.rs", "")
+        response = server.cancel(
+            "textDocument/references",
+            {
+                "textDocument": {"uri": "file:///tmp/fake.rs"},
+                "position": {"line": 0, "character": 0},
+                "context": {"includeDeclaration": True},
+            },
+        )
+    finally:
+        server.stop()
+    error = response.get("error") or {}
+    cancelled = error.get("code") == -32800
+    return {"outcome": "cancelled" if cancelled else "completed", "error": error}
+
+
+def probe_overlap(text):
+    edits = [
+        {
+            "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 3}},
+            "newText": "x",
+        },
+        {
+            "range": {"start": {"line": 0, "character": 1}, "end": {"line": 0, "character": 2}},
+            "newText": "y",
+        },
+    ]
+    try:
+        apply_edits(text, edits)
+        return {"outcome": "accepted"}
+    except ValueError:
+        return {"outcome": "rejected"}
+
+
+def probe_truncated():
+    fake = Path(__file__).resolve().parent / "fake_truncated.py"
+    server = Server(fake, Path.cwd())
+    try:
+        try:
+            server.start(Path.cwd(), "file:///tmp/fake.rs", "")
+            server.request(
+                "textDocument/hover",
+                {"textDocument": {"uri": "file:///tmp/fake.rs"}, "position": {"line": 0, "character": 0}},
+            )
+            outcome = "completed"
+        except (ValueError, RuntimeError, OSError):
+            outcome = "incomplete"
+    finally:
+        server.stop()
+    return {"outcome": outcome}
+
+
 def replay(receipt_path, executable):
     receipt_path = receipt_path.resolve()
     receipt = json.loads(receipt_path.read_text())
@@ -443,6 +523,15 @@ def replay(receipt_path, executable):
     check = probe_proc_macro(tool["path"])
     if check["outcome"] not in ("expanded", "incomplete"):
         problems.append("proc-macro")
+    check = probe_cancellation()
+    if check["outcome"] != receipt["cancellation"]["outcome"]:
+        problems.append("cancellation")
+    check = probe_overlap((Path(__file__).resolve().parent / CRATE / SOURCE).read_text())
+    if check["outcome"] != receipt["overlap"]["outcome"]:
+        problems.append("overlap")
+    check = probe_truncated()
+    if check["outcome"] != receipt["truncated"]["outcome"]:
+        problems.append("truncated")
     return problems
 
 
@@ -475,11 +564,16 @@ def main():
         f"{PROC_MACRO}/macro_lib/src/lib.rs": digest((Path(__file__).parent / PROC_MACRO / "macro_lib/src/lib.rs").read_bytes()),
         f"{PROC_MACRO}/app/Cargo.toml": digest((Path(__file__).parent / PROC_MACRO / "app/Cargo.toml").read_bytes()),
         f"{PROC_MACRO}/{PROC_SOURCE}": digest((Path(__file__).parent / PROC_MACRO / PROC_SOURCE).read_bytes()),
+        "fake_server.py": digest((Path(__file__).parent / "fake_server.py").read_bytes()),
+        "fake_truncated.py": digest((Path(__file__).parent / "fake_truncated.py").read_bytes()),
     }
     result = session(tool["path"])
     unresolved = probe_unresolved(tool["path"])
     build_script = probe_build_script(tool["path"])
     proc_macro = probe_proc_macro(tool["path"])
+    cancellation = probe_cancellation()
+    overlap = probe_overlap((Path(__file__).parent / CRATE / SOURCE).read_text())
+    truncated = probe_truncated()
     controls = {
         "references": {
             "expected": 2,
@@ -518,6 +612,21 @@ def main():
             "match": proc_macro["outcome"] in ("expanded", "incomplete")
             and (proc_macro["outcome"] != "incomplete" or proc_macro["reason"] is not None),
         },
+        "cancellation": {
+            "expected": "cancelled",
+            "observed": cancellation["outcome"],
+            "match": cancellation["outcome"] == "cancelled",
+        },
+        "overlap-edits": {
+            "expected": "rejected",
+            "observed": overlap["outcome"],
+            "match": overlap["outcome"] == "rejected",
+        },
+        "truncated-response": {
+            "expected": "incomplete",
+            "observed": truncated["outcome"],
+            "match": truncated["outcome"] == "incomplete",
+        },
     }
     controls["status"] = "pass" if all(item["match"] for item in controls.values()) else "fail"
     receipt = {
@@ -532,6 +641,9 @@ def main():
         "unresolved": unresolved,
         "build_script": build_script,
         "proc_macro": proc_macro,
+        "cancellation": cancellation,
+        "overlap": overlap,
+        "truncated": truncated,
         "controls": controls,
         "generated_at": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
         "limitations": LIMITATIONS,

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Add overlap and truncated-response rust-analyzer controls.
+- Add a cancellation control to the rust-analyzer pilot.
 - Add a proc-macro control to the rust-analyzer pilot.
 - Record the rust-analyzer build-script incomplete outcome.
 - Add an unresolved-import rust-analyzer control.

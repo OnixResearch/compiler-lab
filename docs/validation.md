@@ -633,7 +633,12 @@ A proc-macro workspace expands a generated function. The pilot finds its referen
 The [receipt](../validation/rust_analyzer/receipt.json) records the tool, sources, locations, edits, controls, and replay.
 
 The crate is one ASCII file.
-The pilot does not cover analyzer cancellation.
+A controlled server cancels an in-flight request and returns `RequestCancelled`.
+The client records the cancellation.
+A fabricated overlapping edit is rejected.
+A truncated hover response is recorded as incomplete.
+The cancellation control uses a controlled server, not the real analyzer.
+The sequential client does not exercise reordered asynchronous results.
 The collision check is textual, not a full admission policy.
 The default lanes stay unchanged.
 
