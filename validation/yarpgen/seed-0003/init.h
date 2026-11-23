@@ -1,0 +1,17 @@
+extern signed char var_15;
+extern unsigned int var_16;
+extern signed char var_17;
+extern unsigned char var_18;
+extern unsigned long long int var_19;
+extern int var_20;
+extern bool var_21;
+alignas(64) extern unsigned int arr_2 [20] ;
+alignas(32) extern unsigned char arr_3 [20] ;
+alignas(64) extern unsigned long long int arr_4 [20] ;
+alignas(64) extern bool arr_7 [20] ;
+alignas(64) extern int arr_8 [20] ;
+alignas(16) extern bool arr_14 [20] ;
+alignas(32) extern int arr_15 [20] ;
+alignas(64) extern unsigned char arr_19 [20] ;
+alignas(16) extern int arr_24 [20] ;
+alignas(16) extern bool arr_25 [20] ;

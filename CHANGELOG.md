@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Add the default-off YARPGen differential corpus.
+- Record eight arm64 macOS seeds with matching O0 and O2 hashes.
+- Record the runner-fault, compiler-crash, and replay controls.
 - Classify a nonzero-seed rejection before a model difference.
 - Name the failing seed in the memory report detail.
 - Add the default-off ast-grep structural proposal adapter.

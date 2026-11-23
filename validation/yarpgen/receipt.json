@@ -1,0 +1,902 @@
+{
+  "schema": 1,
+  "issue": 244,
+  "generator": {
+    "repository": "https://github.com/intel/yarpgen",
+    "revision": "a65fa1d79f9860546a858f14733a1621c9c01c84",
+    "version": "yarpgen version 2.0 (build a65fa1d on 1979:12:31)",
+    "path": "/Users/brittonr/git/compiler-lab/.tools/yarpgen/build/yarpgen",
+    "sha256": "b836b467608b227fcb773d86461e7da5d670e8d3e955a15f5a1bcf93e1d3b622"
+  },
+  "compiler": {
+    "version": "clang version 21.1.8",
+    "target": "arm64-apple-darwin",
+    "pointer_width": "8",
+    "long_width": "8",
+    "char_bit": "8",
+    "endian": "__ORDER_LITTLE_ENDIAN__",
+    "path": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+    "sha256": "466ff100315124aae610fc384b42d9c29d676737bf0815b8573baca6cdd318fc"
+  },
+  "host": {
+    "platform": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+    "machine": "arm64"
+  },
+  "profile": {
+    "flags": [
+      "-std=c++17",
+      "-w"
+    ],
+    "opt_levels": [
+      "-O0",
+      "-O2"
+    ],
+    "max_array_dims": 1,
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "reason": "The host cannot link the default array profile."
+  },
+  "expected_identity": {
+    "path": "validation/yarpgen/receipt.json",
+    "match": true,
+    "problems": []
+  },
+  "seeds": [
+    {
+      "seed": 1,
+      "cells": [
+        {
+          "opt": "-O0",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O0",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O0"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "d1a2caa85d1e92d1fe9445a25626bac6e75171cdd59b9a2ff70b4f824dce3799",
+            "bytes": 71976
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "9849320046602085144\n",
+              "stderr": ""
+            },
+            "hash": 9849320046602085144,
+            "outcome": "success"
+          }
+        },
+        {
+          "opt": "-O2",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O2",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O2"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "3414a975095a059ffb90b66130bb0a142b98a1d69bcbc0fbd58737ba36739304",
+            "bytes": 53864
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "9849320046602085144\n",
+              "stderr": ""
+            },
+            "hash": 9849320046602085144,
+            "outcome": "success"
+          }
+        }
+      ],
+      "generation": {
+        "status": "complete",
+        "process": {
+          "status": "success",
+          "exit": 0,
+          "signal": null,
+          "stdout": "/*SEED 1*/\n",
+          "stderr": ""
+        },
+        "files": {
+          "driver.cpp": {
+            "sha256": "56130c28065b192c244c0428fa1bc386ddcf89f8e53a1db743aa82953e2b2a3b",
+            "bytes": 15672
+          },
+          "func.cpp": {
+            "sha256": "33751ea704900ab9e81fd9c8f1140c5d258ba3a9c858f915f7cc5c45bdd64bf7",
+            "bytes": 18595
+          },
+          "init.h": {
+            "sha256": "704c9066fd11eb67897725a0bbe7ab01157513c1b621f6018a5c8ed2174266b5",
+            "bytes": 2112
+          }
+        },
+        "directory": "seed-0001"
+      },
+      "outcome": "agreement",
+      "hash": 9849320046602085144
+    },
+    {
+      "seed": 2,
+      "cells": [
+        {
+          "opt": "-O0",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O0",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O0"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "f8c7d5277c6b03b73d78e4c32570342a2eb91e91acdb3186e0a65067b59b6292",
+            "bytes": 51256
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "13857339214995168422\n",
+              "stderr": ""
+            },
+            "hash": 13857339214995168422,
+            "outcome": "success"
+          }
+        },
+        {
+          "opt": "-O2",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O2",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O2"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "3bd5eca2c71756f93c0a2d697f99c36ace73ca6131d6582cfe498e302534af9b",
+            "bytes": 50776
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "13857339214995168422\n",
+              "stderr": ""
+            },
+            "hash": 13857339214995168422,
+            "outcome": "success"
+          }
+        }
+      ],
+      "generation": {
+        "status": "complete",
+        "process": {
+          "status": "success",
+          "exit": 0,
+          "signal": null,
+          "stdout": "/*SEED 2*/\n",
+          "stderr": ""
+        },
+        "files": {
+          "driver.cpp": {
+            "sha256": "6f3fe713dbbf50a9a787ba638d54d472811947bc2d54d2a4920e56047e6e03d3",
+            "bytes": 1520
+          },
+          "func.cpp": {
+            "sha256": "b7f379e8f107b1dafee5de3e833bde05e2c26b3eac1d1d08340de060590b8195",
+            "bytes": 2655
+          },
+          "init.h": {
+            "sha256": "caa4369b03b8427f658c3e756cf3935151f0c0b24f232b26ab45bf19225b056b",
+            "bytes": 157
+          }
+        },
+        "directory": "seed-0002"
+      },
+      "outcome": "agreement",
+      "hash": 13857339214995168422
+    },
+    {
+      "seed": 3,
+      "cells": [
+        {
+          "opt": "-O0",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O0",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O0"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "523efc6827913d3611c8e692b922d346df67350b39e4a925cbd4f7947a9ef360",
+            "bytes": 52680
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "1688783407202876124\n",
+              "stderr": ""
+            },
+            "hash": 1688783407202876124,
+            "outcome": "success"
+          }
+        },
+        {
+          "opt": "-O2",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O2",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O2"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "3e56fd5e7f2a26c41dd9efdfc3de68fb544f769c56358fb88633f14fab3690d7",
+            "bytes": 51688
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "1688783407202876124\n",
+              "stderr": ""
+            },
+            "hash": 1688783407202876124,
+            "outcome": "success"
+          }
+        }
+      ],
+      "generation": {
+        "status": "complete",
+        "process": {
+          "status": "success",
+          "exit": 0,
+          "signal": null,
+          "stdout": "/*SEED 3*/\n",
+          "stderr": ""
+        },
+        "files": {
+          "driver.cpp": {
+            "sha256": "da062cfec542353d7a7b99a035db09989de4249b4ee0bd7e4363afaecc967d34",
+            "bytes": 5275
+          },
+          "func.cpp": {
+            "sha256": "cd8f19d7f733e645add2964a0dfd750f18a80b231c61f1fd0ed402d5de3e0b94",
+            "bytes": 6229
+          },
+          "init.h": {
+            "sha256": "5a99564c0858e51c4802e8b56d6ecf392e9605f5f0b0854e452dba3e7d246f22",
+            "bytes": 604
+          }
+        },
+        "directory": "seed-0003"
+      },
+      "outcome": "agreement",
+      "hash": 1688783407202876124
+    },
+    {
+      "seed": 4,
+      "cells": [
+        {
+          "opt": "-O0",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O0",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O0"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "d970f2720d7017c3a04ca61c2581ce5f7355740161e939709c357cd02b707cf0",
+            "bytes": 51112
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "8492011359560884652\n",
+              "stderr": ""
+            },
+            "hash": 8492011359560884652,
+            "outcome": "success"
+          }
+        },
+        {
+          "opt": "-O2",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O2",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O2"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "e916b2511668dd1d5e0fedd477a21b8dd98b0e66b0adbf2b9f97eedbc2700ee3",
+            "bytes": 50584
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "8492011359560884652\n",
+              "stderr": ""
+            },
+            "hash": 8492011359560884652,
+            "outcome": "success"
+          }
+        }
+      ],
+      "generation": {
+        "status": "complete",
+        "process": {
+          "status": "success",
+          "exit": 0,
+          "signal": null,
+          "stdout": "/*SEED 4*/\n",
+          "stderr": ""
+        },
+        "files": {
+          "driver.cpp": {
+            "sha256": "35077765565d0939fada3c39cf31e18256e0763f0641a0ee7d5cd36c20510fa9",
+            "bytes": 1056
+          },
+          "func.cpp": {
+            "sha256": "d6023bf180f107dcd5b248f70de60ff32cca97eef264fa8b591a5d62f4133b16",
+            "bytes": 1232
+          },
+          "init.h": {
+            "sha256": "6a9ba9046760490b481c85597e647f56ce21e33d512768975dc1bd2f632e5e6a",
+            "bytes": 133
+          }
+        },
+        "directory": "seed-0004"
+      },
+      "outcome": "agreement",
+      "hash": 8492011359560884652
+    },
+    {
+      "seed": 5,
+      "cells": [
+        {
+          "opt": "-O0",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O0",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O0"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "080a1f0f572001f5aedfdde53b62160364382fa29f5e8a232e87557c9dea6df8",
+            "bytes": 74824
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "5873833667825053045\n",
+              "stderr": ""
+            },
+            "hash": 5873833667825053045,
+            "outcome": "success"
+          }
+        },
+        {
+          "opt": "-O2",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O2",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O2"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "2fe7d424c306fa26ecca3f9c4280dfa38574e1022d1e891b7df74e958558ea20",
+            "bytes": 72792
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "5873833667825053045\n",
+              "stderr": ""
+            },
+            "hash": 5873833667825053045,
+            "outcome": "success"
+          }
+        }
+      ],
+      "generation": {
+        "status": "complete",
+        "process": {
+          "status": "success",
+          "exit": 0,
+          "signal": null,
+          "stdout": "/*SEED 5*/\n",
+          "stderr": ""
+        },
+        "files": {
+          "driver.cpp": {
+            "sha256": "b12f31da6eeeeb0522da97c6c8724dfb7681fb4cf3aadbe7aeb61bae54fc9eee",
+            "bytes": 24971
+          },
+          "func.cpp": {
+            "sha256": "6195c37cfe6e26b30f7a1f8fd325b5659984434960fb2be755308619790c7f9d",
+            "bytes": 44270
+          },
+          "init.h": {
+            "sha256": "e05c1f68f5cc45ef1c1943a278a4610ea5708bda89b1f76eaf6380b894ea99d1",
+            "bytes": 3663
+          }
+        },
+        "directory": "seed-0005"
+      },
+      "outcome": "agreement",
+      "hash": 5873833667825053045
+    },
+    {
+      "seed": 6,
+      "cells": [
+        {
+          "opt": "-O0",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O0",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O0"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "4c5e27794d501972037fe9a6f2111043ad1c32d484d764ec89bd2cd3dd5047d2",
+            "bytes": 51176
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "9777455245042852353\n",
+              "stderr": ""
+            },
+            "hash": 9777455245042852353,
+            "outcome": "success"
+          }
+        },
+        {
+          "opt": "-O2",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O2",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O2"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "15cecdf67db106a2854cc1329f2048d7601363829bf0419202ed8686c4409eb3",
+            "bytes": 50920
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "9777455245042852353\n",
+              "stderr": ""
+            },
+            "hash": 9777455245042852353,
+            "outcome": "success"
+          }
+        }
+      ],
+      "generation": {
+        "status": "complete",
+        "process": {
+          "status": "success",
+          "exit": 0,
+          "signal": null,
+          "stdout": "/*SEED 6*/\n",
+          "stderr": ""
+        },
+        "files": {
+          "driver.cpp": {
+            "sha256": "cacfb56823192ee288a1731b880c23bedd7a2593b0502c4c5979b862c9f64165",
+            "bytes": 1743
+          },
+          "func.cpp": {
+            "sha256": "8be5ad14f26899e8aa10d5378e548a241f30163c59aeb45d9f3144e62a1a2052",
+            "bytes": 2401
+          },
+          "init.h": {
+            "sha256": "d025b7851272dd7f353d7e4396a14b6d8126ece40cf8d6db7acb08285c30b38e",
+            "bytes": 105
+          }
+        },
+        "directory": "seed-0006"
+      },
+      "outcome": "agreement",
+      "hash": 9777455245042852353
+    },
+    {
+      "seed": 7,
+      "cells": [
+        {
+          "opt": "-O0",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O0",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O0"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "5a0518662c3f7ce80a5bc8ac18d61fe8fb614f21a8eb43508f7028bee70b7353",
+            "bytes": 74680
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "4624054245744992098\n",
+              "stderr": ""
+            },
+            "hash": 4624054245744992098,
+            "outcome": "success"
+          }
+        },
+        {
+          "opt": "-O2",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O2",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O2"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "1106a4138950b3a49c86b85dda472b98d977ab8a24a608b31189436b14e4457f",
+            "bytes": 72456
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "4624054245744992098\n",
+              "stderr": ""
+            },
+            "hash": 4624054245744992098,
+            "outcome": "success"
+          }
+        }
+      ],
+      "generation": {
+        "status": "complete",
+        "process": {
+          "status": "success",
+          "exit": 0,
+          "signal": null,
+          "stdout": "/*SEED 7*/\n",
+          "stderr": ""
+        },
+        "files": {
+          "driver.cpp": {
+            "sha256": "923c8349531869acccf3557a9558611896e8d8e83e8baec8ad5059ddbb14a2e3",
+            "bytes": 18161
+          },
+          "func.cpp": {
+            "sha256": "e424e945f552656df4111a725d0bcd0a3c6775c0c4b76c8944cb43e2735ca348",
+            "bytes": 32288
+          },
+          "init.h": {
+            "sha256": "045015aa677eaa5a132ced0208408cd0ef20c1ef13796f38e6a02521cb42be3d",
+            "bytes": 3022
+          }
+        },
+        "directory": "seed-0007"
+      },
+      "outcome": "agreement",
+      "hash": 4624054245744992098
+    },
+    {
+      "seed": 8,
+      "cells": [
+        {
+          "opt": "-O0",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O0",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O0"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "574b5ac1700b9fad15025def816b8ef5fda4a39174afd14ccb545b8324cfc1ad",
+            "bytes": 50920
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "10692614040650939236\n",
+              "stderr": ""
+            },
+            "hash": 10692614040650939236,
+            "outcome": "success"
+          }
+        },
+        {
+          "opt": "-O2",
+          "command": [
+            "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/clang++",
+            "-O2",
+            "-std=c++17",
+            "-w",
+            "driver.cpp",
+            "func.cpp",
+            "-o",
+            "out-O2"
+          ],
+          "compile": {
+            "status": "success",
+            "exit": 0,
+            "signal": null,
+            "stdout": "",
+            "stderr": ""
+          },
+          "binary": {
+            "sha256": "26882ade41bcd978e9c482c68baa660f3e02108a135e6f779efc4a257b15b206",
+            "bytes": 50584
+          },
+          "run": {
+            "run": {
+              "status": "success",
+              "exit": 0,
+              "signal": null,
+              "stdout": "10692614040650939236\n",
+              "stderr": ""
+            },
+            "hash": 10692614040650939236,
+            "outcome": "success"
+          }
+        }
+      ],
+      "generation": {
+        "status": "complete",
+        "process": {
+          "status": "success",
+          "exit": 0,
+          "signal": null,
+          "stdout": "/*SEED 8*/\n",
+          "stderr": ""
+        },
+        "files": {
+          "driver.cpp": {
+            "sha256": "6f054feff1add68d76889d6868f70cd268ad91a57f28df5ec1ce8a43a105bff5",
+            "bytes": 1109
+          },
+          "func.cpp": {
+            "sha256": "03d93716c07f46e2dc9146931f45f76bf563be9ab6dbd22859be89ea9de44be3",
+            "bytes": 1053
+          },
+          "init.h": {
+            "sha256": "146ae74a1ae2243f6bb95c09f9f7772eebf94e5ed238e9a443d5f124499aa98c",
+            "bytes": 106
+          }
+        },
+        "directory": "seed-0008"
+      },
+      "outcome": "agreement",
+      "hash": 10692614040650939236
+    }
+  ],
+  "summary": {
+    "agreement": 8,
+    "discrepancy": 0,
+    "failure": 0,
+    "unsupported": []
+  },
+  "controls": {
+    "runner-fault": {
+      "expected": "discrepancy",
+      "observed": "discrepancy",
+      "match": true
+    },
+    "compiler-crash": {
+      "expected": "compiler-crash",
+      "observed": "compiler-crash",
+      "match": true
+    },
+    "replay": {
+      "expected": 0,
+      "observed": 0,
+      "match": true
+    }
+  },
+  "generated_at": "2026-11-23T13:16:16+00:00",
+  "limitations": [
+    "The first arm runs on arm64 macOS, not the proposed x86-64 Linux target.",
+    "The host cannot link the default array profile, so max-array-dims is 1.",
+    "No GCC arm ran on this host.",
+    "A checksum agreement covers one observer, not all program state.",
+    "A discrepancy is not automatically a compiler defect.",
+    "The corpus is small and is not a coverage or defect-count claim."
+  ]
+}

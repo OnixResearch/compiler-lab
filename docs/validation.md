@@ -611,6 +611,46 @@ It does not call ast-grep.
 The corpus is small and is not a coverage measurement.
 The default lanes stay unchanged.
 
+### YARPGen differential corpus
+
+Build the pinned generator:
+
+```sh
+git clone https://github.com/intel/yarpgen .tools/yarpgen
+git -C .tools/yarpgen checkout a65fa1d79f9860546a858f14733a1621c9c01c84
+nix shell nixpkgs#cmake -c cmake -S .tools/yarpgen -B .tools/yarpgen/build
+nix shell nixpkgs#cmake -c cmake --build .tools/yarpgen/build -j
+```
+
+The opt-in corpus generates eight multi-file C++ programs.
+It compiles each program at `-O0` and `-O2` with clang 21.1.8.
+The programs print one 64-bit hash of their global state.
+Every seed produces the same hash at both levels.
+
+```sh
+python3 validation/yarpgen/run.py \
+  --yarpgen .tools/yarpgen/build/yarpgen \
+  --out validation/yarpgen
+```
+
+The profile is arm64 macOS with `--max-array-dims=1`.
+The host cannot link the default array profile.
+The x86-64 Linux arm was not attempted.
+The [receipt](../validation/yarpgen/receipt.json) records the generator and
+compiler identities, options, commands, source hashes, binary hashes, and outputs.
+The retained sources are in `validation/yarpgen/seed-*`.
+
+Three controls pass.
+A runner fault changes one hash and reports a discrepancy.
+A compiler crash preserves its signal identity.
+`--replay` rebuilds from the retained sources without the generator.
+`--expect` checks the recorded identities before a new run.
+
+A hash agreement covers one observer, not all program state.
+A discrepancy is not automatically a compiler defect.
+The corpus is small and is not a defect-count claim.
+The default lanes stay unchanged.
+
 ### Memory validity
 
 ```sh
