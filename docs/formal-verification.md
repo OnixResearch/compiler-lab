@@ -1229,6 +1229,8 @@ The graph program proves a bounded three-node reachability result.
 The array driver runs the search on found, absent, and empty inputs.
 The graph driver runs one three-node topology.
 The expected outputs are `1, -1, -1` and `true true true`.
+Two `{:test}` methods execute the same programs on concrete inputs.
+Both trace tests pass.
 
 ```sh
 nix shell nixpkgs#dafny -c sh -c \
@@ -1246,7 +1248,8 @@ The probes are authored, not a general AST splitter.
 The verifier records per-symbol progress and three elapsed samples.
 The receipt records the sample range and stability.
 The graph fixture is a fixed three-node topology, not a general traversal.
-No trace-based invariant testing or solver resource profiling ran.
+The trace tests check concrete postconditions, not loop invariants at every step.
+No logical solver resource profiling ran.
 This pilot tracks [#245](https://github.com/brittonr/compiler-lab/issues/245).
 The default lanes stay unchanged.
 

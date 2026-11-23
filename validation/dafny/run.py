@@ -17,6 +17,7 @@ DRIVERS = (
     ("programs/driver.dfy", ["1", "-1", "-1"]),
     ("programs/driver_graph.dfy", ["true true true"]),
 )
+TRACES = ("programs/array_tests.dfy", "programs/graph_tests.dfy")
 SUMMARY = re.compile(r"Dafny program verifier finished with (\d+) verified, (\d+) errors?")
 AUDIT = re.compile(r"Dafny auditor completed with (\d+) findings")
 REPEATS = 3
@@ -29,7 +30,7 @@ LIMITATIONS = [
     "The vacuity probes are authored, not a general AST splitter.",
     "A token scan also flags an explicit ensures true.",
     "The graph fixture is a fixed three-node topology, not a general traversal.",
-    "No trace-based invariant testing ran.",
+    "The trace tests check concrete postconditions, not loop invariants at every step.",
     "No per-declaration verification-condition identity or solver profile ran.",
     "The NFV controls and external benchmark pairs are out of scope.",
     "A verified pilot is not a proof of the native backend or runtime.",
@@ -76,6 +77,28 @@ def cleaned(text):
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     text = re.sub(r"//[^\n]*", "", text)
     return re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
+
+
+def trace(dafny, path, root, timeout_ms):
+    result = run([dafny, "test", str(path)], root, timeout_ms)
+    text = result["stdout"] + result["stderr"]
+    if result["status"] == "timeout":
+        outcome = "timeout"
+    elif result["exit"] == 0 and "PASSED" in text and "FAILED" not in text:
+        outcome = "passed"
+    elif result["exit"] != 0:
+        outcome = "failed"
+    else:
+        outcome = "incomplete"
+    return {
+        "path": path,
+        "sha256": digest((root / path).read_bytes()),
+        "outcome": outcome,
+        "stdout": result["stdout"],
+        "stderr": result["stderr"],
+        "exit": result["exit"],
+        "status": result["status"],
+    }
 
 
 def audit(text):
@@ -305,6 +328,16 @@ def replay(receipt_path, dafny, timeout_ms):
         previous = next(item for item in receipt["execution"] if item["path"] == path)
         if execution["outcome"] != previous["outcome"]:
             problems.append(f"execution: {path}")
+    for path in TRACES:
+        source = (root / path).read_bytes()
+        previous = next((item for item in receipt["traces"] if item["path"] == path), None)
+        if previous is None or digest(source) != previous["sha256"]:
+            problems.append(f"stale-source: {path}")
+    for path in TRACES:
+        checked = trace(tool["path"], path, root, timeout_ms)
+        previous = next(item for item in receipt["traces"] if item["path"] == path)
+        if checked["outcome"] != previous["outcome"]:
+            problems.append(f"trace: {path}")
     for path in PROGRAMS:
         record = verify(tool["path"], path, root, timeout_ms)
         previous = next(item for item in receipt["programs"] if item["path"] == path)
@@ -336,6 +369,7 @@ def main():
         execute(tool["path"], path, expected, root, args.timeout_ms)
         for path, expected in DRIVERS
     ]
+    traces = [trace(tool["path"], path, root, args.timeout_ms) for path in TRACES]
     check = controls(tool["path"], root, args.out, args.timeout_ms)
     receipt = {
         "schema": 1,
@@ -343,6 +377,7 @@ def main():
         "tool": tool,
         "programs": programs,
         "execution": executions,
+        "traces": traces,
         "controls": check,
         "generated_at": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
         "limitations": LIMITATIONS,
@@ -359,11 +394,13 @@ def main():
     passed = (
         all(program["verify"]["outcome"] == "verified" for program in programs)
         and all(item["outcome"] == "executed" for item in executions)
+        and all(item["outcome"] == "passed" for item in traces)
         and check["status"] == "pass"
         and replay_status == 0
     )
     print(
         f"programs={len(programs)} executions={','.join(item['outcome'] for item in executions)} "
+        f"traces={','.join(item['outcome'] for item in traces)} "
         f"controls={check['status']} replay={replay_status}"
     )
     return 0 if passed else 1

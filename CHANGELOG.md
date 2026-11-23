@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add Dafny trace tests for concrete inputs.
 - Add verifier-backed vacuity probes to the Dafny pilot.
 - Repeat Dafny verification and record elapsed samples.
 - Add false-invariant and off-by-one Dafny controls.
