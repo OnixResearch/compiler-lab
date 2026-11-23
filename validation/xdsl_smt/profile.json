@@ -6,6 +6,11 @@
     "xdsl": "0.48.3",
     "z3": "4.15.1.0"
   },
+  "relation": "refinement",
+  "operations": ["arith.addi", "arith.subi", "arith.divsi", "arith.fptosi"],
+  "types": {"i8": 8, "i32": 32, "i64": 64},
+  "attributes": ["value", "overflowFlags"],
+  "definedness": "xdsl-smt UB and poison model",
   "pairs": [
     {"name": "identity-i32", "before": "fixtures/pair-before.xdsl", "after": "fixtures/pair-after.xdsl", "expected": "unsat"},
     {"name": "simplify-i32", "before": "fixtures/pair-simplify-before.xdsl", "after": "fixtures/pair-simplify-after.xdsl", "expected": "unsat"},
@@ -20,7 +25,8 @@
     {"name": "pdl-max-32", "source": "tests/arith-canonicalization-mlir/addi.mlir", "max_bitwidth": 32, "required_bitwidth": 64, "required_patterns": 8, "expected": "skipped"},
     {"name": "pdl-divsi", "source": "tests/arith-canonicalization-mlir/addi.mlir", "transform": "replace:arith.addi:arith.divsi", "max_bitwidth": 64, "required_bitwidth": 64, "required_patterns": 8, "expected": "unsound"},
     {"name": "pdl-fptosi", "source": "tests/arith-canonicalization-mlir/addi.mlir", "transform": "replace:arith.addi:arith.fptosi", "max_bitwidth": 64, "required_bitwidth": 64, "required_patterns": 8, "expected": "unsupported"},
-    {"name": "pdl-omitted", "source": "tests/arith-canonicalization-mlir/addi.mlir", "transform": "first-pattern", "max_bitwidth": 64, "required_bitwidth": 64, "required_patterns": 8, "expected": "omitted"}
+    {"name": "pdl-omitted", "source": "tests/arith-canonicalization-mlir/addi.mlir", "transform": "first-pattern", "max_bitwidth": 64, "required_bitwidth": 64, "required_patterns": 8, "expected": "omitted"},
+    {"name": "pdl-attrs", "source": "tests/arith-canonicalization-mlir/addi.mlir", "transform": "replace:\"overflowFlags\":\"overflowFlagz\"", "max_bitwidth": 64, "required_bitwidth": 64, "required_patterns": 8, "expected": "rejected"}
   ],
   "limits": [
     "The pair cases cover identity, a constant simplification, and a wrong substitution.",
@@ -29,6 +35,9 @@
     "The wrong substitution yields a z3 model, not a proof.",
     "The lane does not cover loops, memory, tensors, or floating point.",
     "The result is SMT solver evidence, not a kernel proof.",
-    "The pinned closure is xdsl-smt dd302350, xdsl 0.48.3, and z3 4.15.1.0."
+    "The pinned closure is xdsl-smt dd302350, xdsl 0.48.3, and z3 4.15.1.0.",
+    "The tool omits three addi patterns. The lane reports the gap.",
+    "The lane rejects attributes outside its frozen list.",
+    "The full PDL output and hashes are retained."
   ]
 }

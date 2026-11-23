@@ -174,6 +174,8 @@ def main():
         elif transform.startswith("replace:"):
             _, old, new = transform.split(":", 2)
             text = text.replace(old, new)
+        names = set(re.findall(r'"([A-Za-z_][A-Za-z0-9_]*)"\s*=', text))
+        unexpected = sorted(names - set(profile["attributes"]))
         copy = work / f"{case['name']}.mlir"
         copy.write_text(text)
         command = [
@@ -188,9 +190,15 @@ def main():
         except subprocess.TimeoutExpired:
             pdl.append({"name": case["name"], "outcome": "timeout"})
             continue
+        out_path = work / f"{case['name']}.out"
+        err_path = work / f"{case['name']}.err"
+        out_path.write_text(result.stdout)
+        err_path.write_text(result.stderr)
         output = result.stdout + result.stderr
         count = result.stdout.count("Verifying pattern")
-        if "UNSOUND" in output:
+        if unexpected:
+            observed = "rejected"
+        elif "UNSOUND" in output:
             observed = "unsound"
         elif transform.endswith("fptosi") and result.returncode != 0:
             observed = "unsupported"
@@ -205,10 +213,15 @@ def main():
                 "name": case["name"],
                 "outcome": "checked",
                 "command": command,
+                "attributes": sorted(names),
+                "unexpected_attributes": unexpected,
+                "output": str(out_path.relative_to(ROOT)),
+                "output_sha256": digest(out_path),
+                "stderr_sha256": digest(err_path),
+                "output_tail": output.strip().splitlines()[-3:],
                 "observed": observed,
                 "expected": case["expected"],
                 "match": observed == case["expected"],
-                "output": output.strip().splitlines()[-3:],
             }
         )
 
@@ -285,6 +298,19 @@ def main():
             "source_head": source_head,
             "source_clean": not source_status,
         },
+        "profile_sha256": digest(lane / "profile.json"),
+        "trust": {
+            "parser": "xdsl-smt parser",
+            "model": "xdsl-smt pair and PDL lowering",
+            "solver": "z3 4.15.1.0",
+            "kernel_proof": "none",
+            "sampled_execution": "none",
+            "assumptions": [
+                "The parser and lowering are not proved.",
+                "The solver and its model are trusted.",
+                "Finite widths do not prove all widths.",
+            ],
+        },
         "tools": {
             "xdsl_tv_sha256": digest(tools / "bin" / "xdsl-tv"),
             "verify_pdl_sha256": digest(tools / "bin" / "verify-pdl"),
@@ -306,6 +332,7 @@ def main():
         checks = {
             "schema": previous.get("schema") == SCHEMA,
             "release": previous.get("release") == receipt["release"],
+            "profile_sha256": previous.get("profile_sha256") == receipt["profile_sha256"],
             "tools": previous.get("tools") == receipt["tools"],
             "fixtures": previous.get("fixtures") == fixtures,
             "pairs": previous.get("pairs") == pairs,

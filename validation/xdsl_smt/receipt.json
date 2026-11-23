@@ -8,6 +8,19 @@
     "source_head": "dd30235009046929c7e8a17f4b2000e375296566",
     "source_clean": true
   },
+  "profile_sha256": "fe1494db8a619923f37cb741319d871fccc8cae611b8a0475b155936e0051175",
+  "trust": {
+    "parser": "xdsl-smt parser",
+    "model": "xdsl-smt pair and PDL lowering",
+    "solver": "z3 4.15.1.0",
+    "kernel_proof": "none",
+    "sampled_execution": "none",
+    "assumptions": [
+      "The parser and lowering are not proved.",
+      "The solver and its model are trusted.",
+      "Finite widths do not prove all widths."
+    ]
+  },
   "tools": {
     "xdsl_tv_sha256": "364448d0390ac6b28ef2034a3759b5fdbd4fccae72e244b25576e537a9a996f2",
     "verify_pdl_sha256": "82ed2f58cb2f79800c80b10da3fff1289f2a253629226c8d4d078e187bc430b2",
@@ -155,14 +168,22 @@
         "-max-bitwidth",
         "64"
       ],
-      "observed": "omitted",
-      "expected": "omitted",
-      "match": true,
-      "output": [
+      "attributes": [
+        "overflowFlags",
+        "value"
+      ],
+      "unexpected_attributes": [],
+      "output": "runs/xdsl-smt/pdl-valid-addi.out",
+      "output_sha256": "a8a828e20a9e0553b1fabd483cda36a96a3217fa94cecacacdff60b716fec6f1",
+      "stderr_sha256": "c9818d833d35359662c553154d695b69392a72ad8018cd4526d989ad592d2f97",
+      "output_tail": [
         "    }) {operandSegmentSizes = array<i32: 1, 0>} : (!pdl.operation) -> ()",
         "  }) : () -> ()",
         "}) : () -> ()"
-      ]
+      ],
+      "observed": "omitted",
+      "expected": "omitted",
+      "match": true
     },
     {
       "name": "pdl-unsound-select",
@@ -174,14 +195,21 @@
         "-max-bitwidth",
         "64"
       ],
-      "observed": "unsound",
-      "expected": "unsound",
-      "match": true,
-      "output": [
+      "attributes": [
+        "value"
+      ],
+      "unexpected_attributes": [],
+      "output": "runs/xdsl-smt/pdl-unsound-select.out",
+      "output_sha256": "6a42e69c09df362d88daecb9ae0ccf772f3d8de851d35424a587f3eb0ddfcfc0",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output_tail": [
         "Verifying pattern SelectOrNotCond:",
         "with types (): UNSOUND",
         "At least one pattern is unsound"
-      ]
+      ],
+      "observed": "unsound",
+      "expected": "unsound",
+      "match": true
     },
     {
       "name": "pdl-max-32",
@@ -200,14 +228,22 @@
         "-max-bitwidth",
         "64"
       ],
-      "observed": "unsound",
-      "expected": "unsound",
-      "match": true,
-      "output": [
+      "attributes": [
+        "overflowFlags",
+        "value"
+      ],
+      "unexpected_attributes": [],
+      "output": "runs/xdsl-smt/pdl-divsi.out",
+      "output_sha256": "dcb9eca2e7b8bbd79eb4c88c9601e2a4c7048f931df4cd27a403178c17fec994",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output_tail": [
         "with types (63,): UNSOUND",
         "with types (64,): UNSOUND",
         "At least one pattern is unsound"
-      ]
+      ],
+      "observed": "unsound",
+      "expected": "unsound",
+      "match": true
     },
     {
       "name": "pdl-fptosi",
@@ -219,14 +255,22 @@
         "-max-bitwidth",
         "64"
       ],
-      "observed": "unsupported",
-      "expected": "unsupported",
-      "match": true,
-      "output": [
+      "attributes": [
+        "overflowFlags",
+        "value"
+      ],
+      "unexpected_attributes": [],
+      "output": "runs/xdsl-smt/pdl-fptosi.out",
+      "output_sha256": "5f59b50ca4efb0c68d2ca8cb0caafd2f9cf7d54653ab97cda23f3ec2d1caa353",
+      "stderr_sha256": "a27105b117caeb1bd60835d4d745ea23982bd47bad8ac77f0782c046d29e127f",
+      "output_tail": [
         "    }) {operandSegmentSizes = array<i32: 1, 0>} : (!pdl.operation) -> ()",
         "  }) : () -> ()",
         "}) : () -> ()"
-      ]
+      ],
+      "observed": "unsupported",
+      "expected": "unsupported",
+      "match": true
     },
     {
       "name": "pdl-omitted",
@@ -238,14 +282,51 @@
         "-max-bitwidth",
         "64"
       ],
-      "observed": "omitted",
-      "expected": "omitted",
-      "match": true,
-      "output": [
+      "attributes": [
+        "overflowFlags",
+        "value"
+      ],
+      "unexpected_attributes": [],
+      "output": "runs/xdsl-smt/pdl-omitted.out",
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_sha256": "36d4c92dd1855bd71d8c9b9ea5d3ad0d517f4f1cd3a60c034ef6c21d29a78448",
+      "output_tail": [
         "    raise ParseError(at_position, msg)",
         "xdsl.utils.exceptions.ParseError: /Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-omitted.mlir:40:1",
         "Operation D is not registered"
-      ]
+      ],
+      "observed": "omitted",
+      "expected": "omitted",
+      "match": true
+    },
+    {
+      "name": "pdl-attrs",
+      "outcome": "checked",
+      "command": [
+        "/Users/brittonr/git/compiler-lab/.tools/xdsl-smt/bin/verify-pdl",
+        "/Users/brittonr/git/compiler-lab/runs/xdsl-smt/pdl-attrs.mlir",
+        "-opt",
+        "-max-bitwidth",
+        "64"
+      ],
+      "attributes": [
+        "overflowFlagz",
+        "value"
+      ],
+      "unexpected_attributes": [
+        "overflowFlagz"
+      ],
+      "output": "runs/xdsl-smt/pdl-attrs.out",
+      "output_sha256": "5f59b50ca4efb0c68d2ca8cb0caafd2f9cf7d54653ab97cda23f3ec2d1caa353",
+      "stderr_sha256": "34232a2980181a5816c021d2a7e409322a6970e2905e2f57ca124c7deb02c37c",
+      "output_tail": [
+        "    }) {operandSegmentSizes = array<i32: 1, 0>} : (!pdl.operation) -> ()",
+        "  }) : () -> ()",
+        "}) : () -> ()"
+      ],
+      "observed": "rejected",
+      "expected": "rejected",
+      "match": true
     }
   ],
   "controls": {
@@ -256,8 +337,8 @@
   "summary": {
     "pairs": 6,
     "pairs_matching": 6,
-    "pdl": 6,
-    "pdl_matching": 6,
+    "pdl": 7,
+    "pdl_matching": 7,
     "controls": {
       "malformed": "malformed",
       "missing_z3": "unavailable",
@@ -272,6 +353,9 @@
     "The wrong substitution yields a z3 model, not a proof.",
     "The lane does not cover loops, memory, tensors, or floating point.",
     "The result is SMT solver evidence, not a kernel proof.",
-    "The pinned closure is xdsl-smt dd302350, xdsl 0.48.3, and z3 4.15.1.0."
+    "The pinned closure is xdsl-smt dd302350, xdsl 0.48.3, and z3 4.15.1.0.",
+    "The tool omits three addi patterns. The lane reports the gap.",
+    "The lane rejects attributes outside its frozen list.",
+    "The full PDL output and hashes are retained."
   ]
 }
