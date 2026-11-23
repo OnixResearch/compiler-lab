@@ -129,6 +129,9 @@ enum Commands {
         /// Select the retained-parent policy.
         #[arg(long, value_enum, default_value_t = guided::Policy::RoundRobin)]
         policy: guided::Policy,
+        /// Read ranked parent actions from a JSON policy file.
+        #[arg(long)]
+        policy_actions: Option<PathBuf>,
         /// Replay retained parent decisions from a decisions.json file.
         #[arg(long)]
         replay_decisions: Option<PathBuf>,
@@ -802,6 +805,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             max_reduction_evaluations,
             semantics,
             policy,
+            policy_actions,
             replay_decisions,
             manifest_path,
             out,
@@ -826,6 +830,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                     semantic_budget: semantics.budget,
                     retention: semantics.retention,
                     policy,
+                    policy_actions,
                     replay_decisions,
                 },
             )

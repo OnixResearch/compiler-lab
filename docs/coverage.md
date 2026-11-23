@@ -155,7 +155,26 @@ It adds no measured coverage or cost benefit.
 No trial produced a compiler failure or a semantic mismatch.
 The decision is STOP for this suite size. One seed and three cases cannot separate the policies.
 The full trial bundles were local. The retained reports are summaries.
-The external action boundary and model-failure controls remain unimplemented.
+The live model adapter and model-failure controls remain unimplemented.
+
+### External ranked actions
+
+`--policy external --policy-actions <file>` reads ranked actions for each trial.
+The file uses schema 1 and kind `guided-policy-actions`.
+Each trial holds a candidate list with `action`, optional `parent`, and a finite `score`.
+The [example](../validation/guided/external/actions.json) selects parent 0 at trial 1 and a stale parent 99 at trial 2.
+
+The adapter chooses the highest finite score among eligible actions.
+A fresh action needs no parent. A mutate action needs a parent in the current corpus.
+An invalid score, stale parent, invalid action, or missing trial falls back to round-robin.
+The decision records `fallback:<reason>`.
+A missing or undecodable file refuses before the campaign.
+
+The [run report](../validation/guided/external/guided.json) and
+[decisions](../validation/guided/external/decisions.json) record the fallback.
+The [replay](../validation/guided/external-replay/guided.json) reproduces the decisions without the action file.
+The policy digest binds the action-file digest.
+The full trial bundles were local.
 
 `--replay-decisions <path>` reruns the campaign from a retained `decisions.json`.
 The replay uses the recorded policy and actions.

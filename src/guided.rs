@@ -62,6 +62,8 @@ pub enum Policy {
     FrozenLinear,
     /// Choose a retained parent from a seed and trial hash.
     SeededRandom,
+    /// Choose from a ranked external action file.
+    External,
 }
 
 const FEATURE_VERSION: &str = "guided-parent-v3";
@@ -81,6 +83,7 @@ pub struct Settings {
     pub semantic_budget: u32,
     pub retention: Retention,
     pub policy: Policy,
+    pub policy_actions: Option<PathBuf>,
     pub replay_decisions: Option<PathBuf>,
 }
 
@@ -132,6 +135,8 @@ struct DecisionLog {
     policy: Policy,
     feature_version: String,
     policy_blake3: String,
+    #[serde(default)]
+    policy_actions_blake3: Option<String>,
     decisions: Vec<Decision>,
 }
 
@@ -140,6 +145,28 @@ struct Choice {
     parent: Option<u32>,
     reason: String,
     observation_blake3: String,
+}
+
+#[derive(Clone, Deserialize)]
+struct ActionCandidate {
+    action: String,
+    #[serde(default)]
+    parent: Option<u32>,
+    #[serde(default)]
+    score: Option<serde_json::Value>,
+}
+
+#[derive(Clone, Deserialize)]
+struct ActionTrial {
+    trial: u32,
+    candidates: Vec<ActionCandidate>,
+}
+
+#[derive(Clone, Deserialize)]
+struct PolicyActions {
+    schema: u32,
+    kind: String,
+    actions: Vec<ActionTrial>,
 }
 
 #[derive(Serialize)]
@@ -191,6 +218,8 @@ struct Report {
     preparation: Option<PreparationTiming>,
     #[serde(skip_serializing_if = "Option::is_none")]
     decisions: Option<PathBuf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    policy_actions_blake3: Option<String>,
     timing: CampaignTiming,
 }
 
@@ -336,14 +365,36 @@ fn observation_hash(
         .to_string())
 }
 
-fn policy_blake3(policy: Policy) -> Result<String> {
+fn policy_blake3(policy: Policy, actions_blake3: Option<&str>) -> Result<String> {
+    let parameters = if policy == Policy::External {
+        serde_json::json!({
+            "parameters": policy_parameters(policy),
+            "actions_blake3": actions_blake3,
+        })
+    } else {
+        policy_parameters(policy)
+    };
     Ok(blake3::hash(&serde_json::to_vec(&serde_json::json!({
         "policy": policy,
         "feature_version": FEATURE_VERSION,
-        "parameters": policy_parameters(policy),
+        "parameters": parameters,
     }))?)
     .to_hex()
     .to_string())
+}
+
+fn load_actions(path: &Path) -> Result<(PolicyActions, String)> {
+    let bytes = fs::read(path)
+        .with_context(|| format!("The policy actions are absent at {}", path.display()))?;
+    let actions: PolicyActions =
+        serde_json::from_slice(&bytes).context("The policy actions do not decode")?;
+    ensure!(actions.schema == 1, "The policy action schema is not 1");
+    ensure!(
+        actions.kind == "guided-policy-actions",
+        "The policy action kind is unsupported"
+    );
+    let digest = blake3::hash(&bytes).to_hex().to_string();
+    Ok((actions, digest))
 }
 
 fn policy_parameters(policy: Policy) -> serde_json::Value {
@@ -356,11 +407,30 @@ fn policy_parameters(policy: Policy) -> serde_json::Value {
         Policy::SeededRandom => serde_json::json!({
             "algorithm": "blake3-seeded-index-v1",
         }),
+        Policy::External => serde_json::json!({
+            "adapter": "ranked-actions-v1",
+        }),
         _ => serde_json::Value::Null,
     }
 }
 
-fn choose_parent(policy: Policy, trial: u32, seed: u64, corpus: &[CorpusCase]) -> Result<Choice> {
+#[cfg(test)]
+fn choose_parent(
+    policy: Policy,
+    trial: u32,
+    seed: u64,
+    corpus: &[CorpusCase],
+) -> Result<Choice> {
+    choose_parent_with(policy, trial, seed, corpus, None)
+}
+
+fn choose_parent_with(
+    policy: Policy,
+    trial: u32,
+    seed: u64,
+    corpus: &[CorpusCase],
+    actions: Option<&PolicyActions>,
+) -> Result<Choice> {
     let observation_blake3 = observation_hash(policy, trial, seed, corpus)?;
     if trial.is_multiple_of(4) {
         return Ok(Choice {
@@ -402,6 +472,63 @@ fn choose_parent(policy: Policy, trial: u32, seed: u64, corpus: &[CorpusCase]) -
             })
             .map(|parent| parent.index)
             .context("The corpus is empty")?,
+        Policy::External => {
+            let mut reason = "missing-actions";
+            let mut chosen = None;
+            if let Some(actions) = actions {
+                if let Some(entry) = actions.actions.iter().find(|entry| entry.trial == trial) {
+                    reason = "no-eligible-action";
+                    let mut best: Option<(f64, &ActionCandidate)> = None;
+                    for candidate in &entry.candidates {
+                        let score = candidate
+                            .score
+                            .as_ref()
+                            .and_then(serde_json::Value::as_f64)
+                            .filter(|value| value.is_finite());
+                        let Some(score) = score else {
+                            reason = "invalid-score";
+                            continue;
+                        };
+                        let eligible = match candidate.action.as_str() {
+                            "fresh" => candidate.parent.is_none(),
+                            "mutate" => candidate.parent.is_some_and(|parent| {
+                                corpus.iter().any(|entry| entry.index == parent)
+                            }),
+                            _ => false,
+                        };
+                        if !eligible {
+                            reason = if candidate.action == "mutate" {
+                                "stale-parent"
+                            } else {
+                                "invalid-action"
+                            };
+                            continue;
+                        }
+                        if best.is_none_or(|(best_score, _)| score > best_score) {
+                            best = Some((score, candidate));
+                        }
+                    }
+                    chosen = best.map(|(_, candidate)| candidate);
+                } else {
+                    reason = "missing-trial";
+                }
+            }
+            if let Some(candidate) = chosen {
+                return Ok(Choice {
+                    action: candidate.action.clone(),
+                    parent: candidate.parent,
+                    reason: "external".to_owned(),
+                    observation_blake3,
+                });
+            }
+            let parent = corpus[(trial.saturating_sub(1) as usize) % corpus.len()].index;
+            return Ok(Choice {
+                action: "mutate".to_owned(),
+                parent: Some(parent),
+                reason: format!("fallback:{reason}"),
+                observation_blake3,
+            });
+        }
     };
     ensure!(
         corpus.iter().any(|candidate| candidate.index == parent),
@@ -458,7 +585,7 @@ fn replay_decision(
 fn score(policy: Policy, parent: &CorpusCase) -> f64 {
     let novelty = (parent.new_regions + parent.new_targets) as f64;
     match policy {
-        Policy::RoundRobin | Policy::SeededRandom => 0.0,
+        Policy::RoundRobin | Policy::SeededRandom | Policy::External => 0.0,
         Policy::NoveltyPerCost => {
             let seconds = (parent.total_ns.max(1) as f64) / 1_000_000_000.0;
             novelty / seconds
@@ -536,7 +663,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         settings.retention != Retention::Semantic || settings.semantic_budget > 0,
         "Semantic retention needs a positive --budget"
     );
-    let replay_decisions = if let Some(path) = &settings.replay_decisions {
+    let (replay_decisions, replay_actions_blake3) = if let Some(path) = &settings.replay_decisions {
         let bytes = fs::read(path)
             .with_context(|| format!("The retained decisions are absent at {}", path.display()))?;
         let log: DecisionLog =
@@ -547,14 +674,30 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             "The retained decision feature version differs"
         );
         ensure!(
-            log.policy_blake3 == policy_blake3(log.policy)?,
+            log.policy_blake3 == policy_blake3(log.policy, log.policy_actions_blake3.as_deref())?,
             "The retained decision policy digest differs"
         );
         settings.policy = log.policy;
-        Some(log.decisions)
+        (Some(log.decisions), log.policy_actions_blake3)
     } else {
-        None
+        (None, None)
     };
+    let (actions, actions_blake3) = if replay_decisions.is_some() {
+        (None, replay_actions_blake3)
+    } else if let Some(path) = &settings.policy_actions {
+        let (actions, digest) = load_actions(path)?;
+        (Some(actions), Some(digest))
+    } else {
+        (None, None)
+    };
+    ensure!(
+        replay_decisions.is_some() || settings.policy != Policy::External || actions.is_some(),
+        "The external policy needs --policy-actions"
+    );
+    ensure!(
+        replay_decisions.is_some() || settings.policy == Policy::External || actions.is_none(),
+        "The policy actions need --policy external"
+    );
     let manifest = manifest
         .canonicalize()
         .with_context(|| format!("The lab manifest is absent at {}", manifest.display()))?;
@@ -620,10 +763,11 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         outcome: lab::Outcome::Unverified,
         storage_limits: settings.storage_limits,
         results: Vec::with_capacity(settings.cases as usize),
+        policy_actions_blake3: actions_blake3.clone(),
         ..Default::default()
     };
     let mut decisions = Vec::<Decision>::new();
-    let policy_blake3 = policy_blake3(settings.policy)?;
+    let policy_blake3 = policy_blake3(settings.policy, actions_blake3.as_deref())?;
     lab::write_json(&out.join("guided.json"), &report)?;
     let campaign = (|| -> Result<()> {
         budget.check()?;
@@ -646,7 +790,13 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             let choice = if let Some(decisions) = &replay_decisions {
                 replay_decision(decisions, index, settings.policy, settings.seed, &corpus)?
             } else {
-                choose_parent(settings.policy, index, settings.seed, &corpus)?
+                choose_parent_with(
+                    settings.policy,
+                    index,
+                    settings.seed,
+                    &corpus,
+                    actions.as_ref(),
+                )?
             };
             let Choice {
                 action,
@@ -974,6 +1124,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             policy: settings.policy,
             feature_version: FEATURE_VERSION.to_owned(),
             policy_blake3,
+            policy_actions_blake3: actions_blake3.clone(),
             decisions,
         },
     )?;
@@ -1051,6 +1202,68 @@ fn the_seeded_random_policy_is_stable_and_eligible() {
         .expect("The seeded policy explores");
     assert_eq!(fresh.action, "fresh");
     assert_eq!(fresh.parent, None);
+}
+
+#[test]
+fn the_external_policy_ranks_eligible_actions() {
+    let corpus = policy_corpus();
+    let actions = PolicyActions {
+        schema: 1,
+        kind: "guided-policy-actions".to_owned(),
+        actions: vec![ActionTrial {
+            trial: 1,
+            candidates: vec![
+                ActionCandidate {
+                    action: "mutate".to_owned(),
+                    parent: Some(10),
+                    score: Some(serde_json::json!(0.5)),
+                },
+                ActionCandidate {
+                    action: "mutate".to_owned(),
+                    parent: Some(20),
+                    score: Some(serde_json::json!(0.9)),
+                },
+                ActionCandidate {
+                    action: "mutate".to_owned(),
+                    parent: Some(99),
+                    score: Some(serde_json::json!(1.0)),
+                },
+            ],
+        }],
+    };
+    let choice = choose_parent_with(Policy::External, 1, 1, &corpus, Some(&actions))
+        .expect("The external policy chooses a parent");
+    assert_eq!(choice.action, "mutate");
+    assert_eq!(choice.parent, Some(20));
+    assert_eq!(choice.reason, "external");
+}
+
+#[test]
+fn the_external_policy_falls_back_on_invalid_actions() {
+    let corpus = policy_corpus();
+    let actions = PolicyActions {
+        schema: 1,
+        kind: "guided-policy-actions".to_owned(),
+        actions: vec![ActionTrial {
+            trial: 1,
+            candidates: vec![
+                ActionCandidate {
+                    action: "mutate".to_owned(),
+                    parent: Some(99),
+                    score: Some(serde_json::json!(0.9)),
+                },
+                ActionCandidate {
+                    action: "mutate".to_owned(),
+                    parent: Some(10),
+                    score: Some(serde_json::json!("NaN")),
+                },
+            ],
+        }],
+    };
+    let choice = choose_parent_with(Policy::External, 1, 1, &corpus, Some(&actions))
+        .expect("The external policy falls back");
+    assert_eq!(choice.parent, Some(10));
+    assert!(choice.reason.starts_with("fallback:"), "{}", choice.reason);
 }
 
 #[test]
@@ -1207,6 +1420,7 @@ mod tests {
                 semantic_budget: 0,
                 retention: Retention::Semantic,
                 policy: Policy::RoundRobin,
+                policy_actions: None,
                 replay_decisions: None,
             },
         );
@@ -1249,6 +1463,7 @@ mod tests {
                         semantic_budget,
                         retention,
                         policy: Policy::RoundRobin,
+                        policy_actions: None,
                         replay_decisions: None,
                     },
                 )

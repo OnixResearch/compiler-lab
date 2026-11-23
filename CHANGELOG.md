@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Add the ranked external guided action boundary.
+- Fall back to round-robin on stale or invalid actions.
+- Replay external decisions without the action file.
 - Record the guided held-out policy pilot.
 - Declare STOP for the three-case suite.
 - Add the seeded-random guided parent policy.
