@@ -1240,7 +1240,8 @@ The controls cover a failing postcondition, `assume`, `{:verify false}`, a tauto
 
 The Dafny audit reports assumptions and `{:verify false}` attributes.
 The tautology check is a token scan, not the Dafny AST.
-The verifier records per-symbol progress and elapsed time.
+The verifier records per-symbol progress and three elapsed samples.
+The receipt records the sample range and stability.
 The graph fixture is a fixed three-node topology, not a general traversal.
 No trace-based invariant testing or solver resource profiling ran.
 This pilot tracks [#245](https://github.com/brittonr/compiler-lab/issues/245).

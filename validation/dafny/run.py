@@ -19,6 +19,7 @@ DRIVERS = (
 )
 SUMMARY = re.compile(r"Dafny program verifier finished with (\d+) verified, (\d+) errors?")
 AUDIT = re.compile(r"Dafny auditor completed with (\d+) findings")
+REPEATS = 3
 LIMITATIONS = [
     "The Dafny audit reports assumptions and verify-false attributes.",
     "The tautology check is a token scan, not the Dafny AST.",
@@ -121,25 +122,56 @@ def verify(dafny, path, root, timeout_ms):
     }
     if findings:
         return record
-    started = time.monotonic()
-    result = run([dafny, "verify", "--progress", "Symbol", str(path)], root, timeout_ms)
-    elapsed_ms = round((time.monotonic() - started) * 1000)
-    match = SUMMARY.search(result["stdout"] + result["stderr"])
+    runs = []
+    for _ in range(REPEATS):
+        started = time.monotonic()
+        result = run([dafny, "verify", "--progress", "Symbol", str(path)], root, timeout_ms)
+        elapsed = round((time.monotonic() - started) * 1000)
+        match = SUMMARY.search(result["stdout"] + result["stderr"])
+        runs.append(
+            {
+                "exit": result["exit"],
+                "status": result["status"],
+                "verified": int(match.group(1)) if match else None,
+                "errors": int(match.group(2)) if match else None,
+                "elapsed_ms": elapsed,
+                "stdout": result["stdout"],
+                "stderr": result["stderr"],
+            }
+        )
+    first = runs[0]
+    samples = [item["elapsed_ms"] for item in runs]
+    ordered = sorted(samples)
+    stable = (
+        len(
+            {
+                (item["status"], item["exit"], item["verified"], item["errors"])
+                for item in runs
+            }
+        )
+        == 1
+    )
     record["verify"] = {
         "outcome": "incomplete",
-        "exit": result["exit"],
-        "status": result["status"],
-        "verified": int(match.group(1)) if match else None,
-        "errors": int(match.group(2)) if match else None,
-        "elapsed_ms": elapsed_ms,
-        "stdout": result["stdout"],
-        "stderr": result["stderr"],
+        "exit": first["exit"],
+        "status": first["status"],
+        "verified": first["verified"],
+        "errors": first["errors"],
+        "samples_ms": samples,
+        "min_ms": ordered[0],
+        "median_ms": ordered[len(ordered) // 2],
+        "max_ms": ordered[-1],
+        "stable": stable,
+        "stdout": first["stdout"],
+        "stderr": first["stderr"],
     }
-    if result["status"] == "timeout":
+    if any(item["status"] == "timeout" for item in runs):
         record["verify"]["outcome"] = "timeout"
-    elif match is not None and int(match.group(2)) == 0 and result["exit"] == 0:
+    elif not stable:
+        record["verify"]["outcome"] = "unstable"
+    elif first["verified"] is not None and first["errors"] == 0 and first["exit"] == 0:
         record["verify"]["outcome"] = "verified"
-    elif match is not None:
+    elif first["verified"] is not None:
         record["verify"]["outcome"] = "failed"
     return record
 
