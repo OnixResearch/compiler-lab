@@ -40,7 +40,9 @@
     "exit_code": 13,
     "elapsed_ms": 14,
     "ending": "lasso",
-    "back_to": 2
+    "back_to": 2,
+    "graph_states": 1033,
+    "retained_rows": 1033
   },
   "outcome": "partial",
   "limitations": [

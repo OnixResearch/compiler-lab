@@ -119,6 +119,7 @@
 - Run the Dive BuildCache check on aspen1.
 - Run the Dive cache decision check on aspen1.
 - Keep the cache decision lasso under fairness.
+- Record the Dive cache state count.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.
