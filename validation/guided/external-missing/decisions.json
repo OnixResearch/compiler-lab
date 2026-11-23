@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "policy": "external",
+  "feature_version": "guided-parent-v3",
+  "policy_blake3": "ec0b62695eaa5570e6fd62a0a46e3993341e007b7ed3fad14b71a743de060a2a",
+  "policy_actions_blake3": null,
+  "decisions": [
+    {
+      "trial": 0,
+      "action": "fresh",
+      "parent": null,
+      "reason": "exploration",
+      "observation_blake3": "6d20bc3a128864792ef2af09b8f4593edb04ff35eefdd0ae7f671d901067bb3d"
+    },
+    {
+      "trial": 1,
+      "action": "mutate",
+      "parent": 0,
+      "reason": "fallback:missing-actions",
+      "observation_blake3": "60d1e6a43ed886aab67d00dfb45385e1f027c9daab29a5bf81035e600e6f4dd2"
+    },
+    {
+      "trial": 2,
+      "action": "mutate",
+      "parent": 1,
+      "reason": "fallback:missing-actions",
+      "observation_blake3": "5159fba8c2ad6a28ebd47d6e1a7e0bf58c376b9e0a2db1b3d379ed0af75390c7"
+    }
+  ]
+}

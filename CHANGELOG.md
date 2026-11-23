@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fall back on an unavailable or timed-out guided action file.
 - Record the eight-case guided policy suite.
 - Keep STOP after the learned scorer matches the simple controls.
 - Add the ranked external guided action boundary.

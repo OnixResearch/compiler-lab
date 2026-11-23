@@ -175,7 +175,7 @@ Seeded-random retains fewer regions and targets.
 The learned scorer adds no unique benefit over the simple controls.
 The decision remains STOP. The suite is still one seed and eight cases.
 
-The live model adapter and model-failure controls remain unimplemented.
+A live model adapter and the guided compiler-failure controls remain unimplemented.
 
 ### External ranked actions
 
@@ -187,8 +187,10 @@ The [example](../validation/guided/external/actions.json) selects parent 0 at tr
 The adapter chooses the highest finite score among eligible actions.
 A fresh action needs no parent. A mutate action needs a parent in the current corpus.
 An invalid score, stale parent, invalid action, or missing trial falls back to round-robin.
+A trial with `"timeout": true` falls back with `fallback:adapter-timeout`.
+A missing or undecodable file falls back with `fallback:missing-actions` and records the error.
 The decision records `fallback:<reason>`.
-A missing or undecodable file refuses before the campaign.
+The [missing-file run](../validation/guided/external-missing/guided.json) records the unavailable fallback.
 
 The [run report](../validation/guided/external/guided.json) and
 [decisions](../validation/guided/external/decisions.json) record the fallback.

@@ -1,0 +1,187 @@
+{
+  "schema": 6,
+  "requested_cases": 3,
+  "completed_cases": 3,
+  "passed_cases": 3,
+  "failed_cases": 0,
+  "coverage_failures": 0,
+  "baseline_region_entries": 11677,
+  "covered_region_entries": 11677,
+  "baseline_semantic_targets": 5,
+  "covered_semantic_targets": 7,
+  "corpus_size": 2,
+  "complete": true,
+  "passed": true,
+  "outcome": "pass",
+  "storage_limits": {
+    "max_bytes": 2147483648,
+    "min_free_bytes": 536870912
+  },
+  "storage_usage": {
+    "used_bytes": 208948368,
+    "free_bytes": 20594900992
+  },
+  "storage_limited": false,
+  "stop_reason": null,
+  "detail": "The 3 guided cases passed, and the retained corpus holds 2 cases and 11677 region entries.",
+  "results": [
+    {
+      "index": 0,
+      "seed": 1,
+      "parent": null,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 11677,
+      "total_region_entries": 11677,
+      "new_semantic_targets": 5,
+      "total_semantic_targets": 5,
+      "bundle": "/private/tmp/guided-missing/out/corpus/case-000000",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 12284583,
+        "semantic_ns": 754583,
+        "replay_ns": 2316507667,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 52570958,
+            "worker_capture_ns": 75179044,
+            "worker_encode_ns": 17660835,
+            "worker_decode_ns": 12058751,
+            "merge_ns": 15545666,
+            "parent_capture_ns": 19901583,
+            "parent_encode_ns": 9680167,
+            "worker_payload_bytes": 385965
+          },
+          "decode_ns": 6046166,
+          "evaluate_ns": 4810458,
+          "write_ns": 462708
+        },
+        "report_ns": 1437833,
+        "total_ns": 2383718625
+      }
+    },
+    {
+      "index": 1,
+      "seed": 2,
+      "parent": 0,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 0,
+      "total_region_entries": 11677,
+      "new_semantic_targets": 2,
+      "total_semantic_targets": 7,
+      "bundle": "/private/tmp/guided-missing/out/corpus/case-000001",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 6024625,
+        "semantic_ns": 431333,
+        "replay_ns": 290872917,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 50290334,
+            "worker_capture_ns": 76478958,
+            "worker_encode_ns": 22261333,
+            "worker_decode_ns": 12301959,
+            "merge_ns": 14685707,
+            "parent_capture_ns": 18222416,
+            "parent_encode_ns": 10753333,
+            "worker_payload_bytes": 386022
+          },
+          "decode_ns": 6216541,
+          "evaluate_ns": 4901167,
+          "write_ns": 519667
+        },
+        "report_ns": 611292,
+        "total_ns": 319485791
+      }
+    },
+    {
+      "index": 2,
+      "seed": 3,
+      "parent": 1,
+      "passed": true,
+      "outcome": "pass",
+      "retained": false,
+      "new_region_entries": 0,
+      "total_region_entries": 11677,
+      "new_semantic_targets": 0,
+      "total_semantic_targets": 7,
+      "bundle": null,
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 4989542,
+        "semantic_ns": 376625,
+        "replay_ns": 280159250,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 47929208,
+            "worker_capture_ns": 73983499,
+            "worker_encode_ns": 15645000,
+            "worker_decode_ns": 13019042,
+            "merge_ns": 13633292,
+            "parent_capture_ns": 17200625,
+            "parent_encode_ns": 9748500,
+            "worker_payload_bytes": 386022
+          },
+          "decode_ns": 5423708,
+          "evaluate_ns": 4635625,
+          "write_ns": 486916
+        },
+        "report_ns": 798125,
+        "total_ns": 302313875
+      }
+    }
+  ],
+  "build_cache": {
+    "key": "e3c9eb0a29bf10873fc177ec64cd9f7f747e3663fc67c32e46240349c77aeb3f",
+    "status": "miss",
+    "directory": "/private/tmp/guided-missing/cache",
+    "binary_blake3": "0599863f744fc9936e009b0bc45cbfc9e51bfc94383018588a9926ee7d5e9746",
+    "publication": "published",
+    "corruption": null
+  },
+  "preparation": {
+    "input_scan_ns": 28860726374,
+    "lookup_ns": 698375,
+    "build_ns": 108153664833,
+    "mapping_ns": 6918504416,
+    "install_ns": 9331165500,
+    "total_ns": 153313523083
+  },
+  "decisions": "/private/tmp/guided-missing/out/decisions.json",
+  "policy_actions_error": "The policy actions are absent at /tmp/absent-actions.json: No such file or directory (os error 2)",
+  "timing": {
+    "total_ns": 156362665625,
+    "generation_ns": 23298750,
+    "semantic_ns": 1562541,
+    "replay_ns": 2887539834,
+    "decode_ns": 17686415,
+    "evaluate_ns": 14347250,
+    "feedback_write_ns": 1469291,
+    "report_ns": 3854209,
+    "counters": {
+      "worker_engine_ns": 150790500,
+      "worker_capture_ns": 225641501,
+      "worker_encode_ns": 55567168,
+      "worker_decode_ns": 37379752,
+      "merge_ns": 43864665,
+      "parent_capture_ns": 55324624,
+      "parent_encode_ns": 30182000,
+      "worker_payload_bytes": 1158009
+    }
+  }
+}

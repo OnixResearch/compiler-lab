@@ -159,6 +159,8 @@ struct ActionCandidate {
 #[derive(Clone, Deserialize)]
 struct ActionTrial {
     trial: u32,
+    #[serde(default)]
+    timeout: bool,
     candidates: Vec<ActionCandidate>,
 }
 
@@ -220,6 +222,8 @@ struct Report {
     decisions: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     policy_actions_blake3: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    policy_actions_error: Option<String>,
     timing: CampaignTiming,
 }
 
@@ -477,38 +481,42 @@ fn choose_parent_with(
             let mut chosen = None;
             if let Some(actions) = actions {
                 if let Some(entry) = actions.actions.iter().find(|entry| entry.trial == trial) {
-                    reason = "no-eligible-action";
-                    let mut best: Option<(f64, &ActionCandidate)> = None;
-                    for candidate in &entry.candidates {
-                        let score = candidate
-                            .score
-                            .as_ref()
-                            .and_then(serde_json::Value::as_f64)
-                            .filter(|value| value.is_finite());
-                        let Some(score) = score else {
-                            reason = "invalid-score";
-                            continue;
-                        };
-                        let eligible = match candidate.action.as_str() {
-                            "fresh" => candidate.parent.is_none(),
-                            "mutate" => candidate.parent.is_some_and(|parent| {
-                                corpus.iter().any(|entry| entry.index == parent)
-                            }),
-                            _ => false,
-                        };
-                        if !eligible {
-                            reason = if candidate.action == "mutate" {
-                                "stale-parent"
-                            } else {
-                                "invalid-action"
+                    if entry.timeout {
+                        reason = "adapter-timeout";
+                    } else {
+                        reason = "no-eligible-action";
+                        let mut best: Option<(f64, &ActionCandidate)> = None;
+                        for candidate in &entry.candidates {
+                            let score = candidate
+                                .score
+                                .as_ref()
+                                .and_then(serde_json::Value::as_f64)
+                                .filter(|value| value.is_finite());
+                            let Some(score) = score else {
+                                reason = "invalid-score";
+                                continue;
                             };
-                            continue;
+                            let eligible = match candidate.action.as_str() {
+                                "fresh" => candidate.parent.is_none(),
+                                "mutate" => candidate.parent.is_some_and(|parent| {
+                                    corpus.iter().any(|entry| entry.index == parent)
+                                }),
+                                _ => false,
+                            };
+                            if !eligible {
+                                reason = if candidate.action == "mutate" {
+                                    "stale-parent"
+                                } else {
+                                    "invalid-action"
+                                };
+                                continue;
+                            }
+                            if best.is_none_or(|(best_score, _)| score > best_score) {
+                                best = Some((score, candidate));
+                            }
                         }
-                        if best.is_none_or(|(best_score, _)| score > best_score) {
-                            best = Some((score, candidate));
-                        }
+                        chosen = best.map(|(_, candidate)| candidate);
                     }
-                    chosen = best.map(|(_, candidate)| candidate);
                 } else {
                     reason = "missing-trial";
                 }
@@ -682,18 +690,16 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
     } else {
         (None, None)
     };
-    let (actions, actions_blake3) = if replay_decisions.is_some() {
-        (None, replay_actions_blake3)
+    let (actions, actions_blake3, actions_error) = if replay_decisions.is_some() {
+        (None, replay_actions_blake3, None)
     } else if let Some(path) = &settings.policy_actions {
-        let (actions, digest) = load_actions(path)?;
-        (Some(actions), Some(digest))
+        match load_actions(path) {
+            Ok((actions, digest)) => (Some(actions), Some(digest), None),
+            Err(error) => (None, None, Some(format!("{error:#}"))),
+        }
     } else {
-        (None, None)
+        (None, None, None)
     };
-    ensure!(
-        replay_decisions.is_some() || settings.policy != Policy::External || actions.is_some(),
-        "The external policy needs --policy-actions"
-    );
     ensure!(
         replay_decisions.is_some() || settings.policy == Policy::External || actions.is_none(),
         "The policy actions need --policy external"
@@ -764,6 +770,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         storage_limits: settings.storage_limits,
         results: Vec::with_capacity(settings.cases as usize),
         policy_actions_blake3: actions_blake3.clone(),
+        policy_actions_error: actions_error.clone(),
         ..Default::default()
     };
     let mut decisions = Vec::<Decision>::new();
@@ -1212,6 +1219,7 @@ fn the_external_policy_ranks_eligible_actions() {
         kind: "guided-policy-actions".to_owned(),
         actions: vec![ActionTrial {
             trial: 1,
+            timeout: false,
             candidates: vec![
                 ActionCandidate {
                     action: "mutate".to_owned(),
@@ -1246,6 +1254,7 @@ fn the_external_policy_falls_back_on_invalid_actions() {
         kind: "guided-policy-actions".to_owned(),
         actions: vec![ActionTrial {
             trial: 1,
+            timeout: false,
             candidates: vec![
                 ActionCandidate {
                     action: "mutate".to_owned(),
@@ -1264,6 +1273,33 @@ fn the_external_policy_falls_back_on_invalid_actions() {
         .expect("The external policy falls back");
     assert_eq!(choice.parent, Some(10));
     assert!(choice.reason.starts_with("fallback:"), "{}", choice.reason);
+}
+
+#[test]
+fn the_external_policy_falls_back_on_a_timeout() {
+    let corpus = policy_corpus();
+    let actions = PolicyActions {
+        schema: 1,
+        kind: "guided-policy-actions".to_owned(),
+        actions: vec![ActionTrial {
+            trial: 1,
+            timeout: true,
+            candidates: vec![],
+        }],
+    };
+    let choice = choose_parent_with(Policy::External, 1, 1, &corpus, Some(&actions))
+        .expect("The external policy falls back");
+    assert_eq!(choice.parent, Some(10));
+    assert_eq!(choice.reason, "fallback:adapter-timeout");
+}
+
+#[test]
+fn the_external_policy_falls_back_without_actions() {
+    let corpus = policy_corpus();
+    let choice = choose_parent_with(Policy::External, 1, 1, &corpus, None)
+        .expect("The external policy falls back");
+    assert_eq!(choice.parent, Some(10));
+    assert_eq!(choice.reason, "fallback:missing-actions");
 }
 
 #[test]
