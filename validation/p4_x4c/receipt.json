@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "compiler": {
+    "path": ".tools/x4c/bin/x4c",
+    "version": "x4c 0.1",
+    "sha256": "7888da6fe1fd4d72cf3cdf77eaa19d0467897388197bc5aa228043eecd51884b"
+  },
+  "revision": "89b725ca3d534089675ef59f1606882218b6a3c8",
+  "fixture": {
+    "path": "validation/p4_x4c/fixture.p4",
+    "sha256": "57be57330187332f58955dcff7e2c19625754ea2ce21ab3edeb345650ffcce31"
+  },
+  "results": {
+    "compile": {
+      "exit": 0,
+      "stderr": []
+    },
+    "generated": {
+      "path": "runs/p4-x4c/generated.rs",
+      "sha256": "52b4cdaa08bc665c057e428647d667976b8027aa993da11667865d17913af6fe"
+    },
+    "oracle": {
+      "exit": 0,
+      "stdout": [
+        "ok port 0 [(1, 2, 0)]",
+        "ok port 8 [(8, 0, 0)]",
+        "ok port 9 [(9, 0, 0)]",
+        "ok port 5 []",
+        "oracle ok"
+      ],
+      "stderr": [
+        "     |                                                        ^^^^^^^^^^^^^^^^^^^^^^^ not FFI-safe",
+        "     |",
+        "     = note: trait objects have no C equivalent",
+        "     = note: `#[warn(improper_ctypes_definitions)]` on by default"
+      ]
+    },
+    "outcome": "accepted",
+    "mutant": {
+      "compile": {
+        "exit": 0,
+        "stderr": []
+      },
+      "oracle": {
+        "exit": 1,
+        "stdout": [
+          "mismatch port 0 expected [(1, 2, 0)] observed [(1, 0, 0)]",
+          "ok port 8 [(8, 0, 0)]",
+          "ok port 9 [(9, 0, 0)]",
+          "ok port 5 []"
+        ],
+        "stderr": [
+          "     |                                                        ^^^^^^^^^^^^^^^^^^^^^^^ not FFI-safe",
+          "     |",
+          "     = note: trait objects have no C equivalent",
+          "     = note: `#[warn(improper_ctypes_definitions)]` on by default"
+        ]
+      }
+    }
+  },
+  "malformed": {
+    "outcome": "panic",
+    "exit": 101,
+    "stderr": [
+      "",
+      "thread 'main' (159859322) panicked at /Users/brittonr/git/compiler-lab/.tools/x4c/src/lang/p4rs/src/lib.rs:225:31:",
+      "range end index 14 out of range for slice of length 10",
+      "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+    ]
+  },
+  "mutant": {
+    "outcome": "rejected",
+    "sha256": "5041367bd954866a1cb8bd9221c09cb1cf4c45c071dedba0a476b266cdd5daba"
+  },
+  "summary": {
+    "compile": true,
+    "oracle": "accepted",
+    "malformed": "panic",
+    "mutant": "rejected",
+    "status": "pass"
+  },
+  "limits": [
+    "The fixture covers three ports, one table, and one 16-byte packet.",
+    "A truncated packet panics inside the p4rs runtime.",
+    "The lane claims this subset only."
+  ]
+}

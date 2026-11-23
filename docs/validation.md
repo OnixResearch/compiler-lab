@@ -736,6 +736,27 @@ The [receipt](../validation/wasm_fuzz/receipt.json) records the exports, profile
 Cranelift and Winch share Wasmtime. wasmi is the independent interpreter.
 The lane stays default off.
 
+### P4 to Rust pilot
+
+The opt-in lane compiles one authored P4 fixture with the pinned x4c and checks the emitted Rust against an authored oracle. The lane is default off.
+
+Run:
+
+```sh
+python3 nix/setup-x4c.py
+python3 validation/p4_x4c/run.py --out validation/p4_x4c/receipt.json
+```
+
+The checkout pins oxidecomputer/p4 at `89b725ca3d534089675ef59f1606882218b6a3c8` and builds with its Rust 1.92.0 toolchain.
+The fixture covers one exact-match table with const entries, an above-width shift, an overflow add, and one default drop.
+The oracle expects the egress port as the shift amount and the wrap to zero.
+A truncated packet panics inside the p4rs runtime. The lane records the panic as its own class.
+A shift-mutant fixture compiles and its outputs are rejected by the same oracle.
+The receipt keeps the compile, oracle, panic, and mutant outcomes distinct.
+
+The [receipt](../validation/p4_x4c/receipt.json) records the compiler identity, the fixture digest, and the outcomes.
+The lane claims the fixture subset only. The lane stays default off.
+
 ### LLVM pass pipelines
 
 The opt-in lane runs frozen pass pipelines over one integer function and submits each pair. The lane is default off.
