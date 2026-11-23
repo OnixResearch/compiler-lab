@@ -118,6 +118,35 @@
         "nanoda": "rejected"
       },
       "rationale": "The theorem type is its proof term."
+    },
+    {
+      "id": "proof-irrelevance-positive",
+      "category": "proof-irrelevance",
+      "kind": "positive",
+      "source": "proofIrrelevance.lean",
+      "declarations": [
+        "proofIrrelevancePositive"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "Any two proofs of one proposition are equal."
+    },
+    {
+      "id": "proof-irrelevance-negative",
+      "category": "proof-irrelevance",
+      "kind": "negative",
+      "source": "proofIrrelevance.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "proofIrrelevancePositive"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The theorem type is its proof term."
     }
   ]
 }
