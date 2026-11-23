@@ -1416,6 +1416,43 @@
     "exit": 0,
     "stderr": []
   },
+  "fuel": {
+    "outcome": "inconclusive",
+    "results": {
+      "cranelift": {
+        "exit": 134,
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/validation/wasm_fuzz/fixtures/loop.wat`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x23 - <unknown>!<wasm function 0>",
+          "    2: wasm trap: all fuel consumed by WebAssembly"
+        ]
+      },
+      "winch": {
+        "exit": 134,
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/validation/wasm_fuzz/fixtures/loop.wat`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x23 - <unknown>!<wasm function 0>",
+          "    2: wasm trap: all fuel consumed by WebAssembly"
+        ]
+      },
+      "wasmi": {
+        "exit": 1,
+        "stderr": [
+          "Error: failed during execution of f: all fuel consumed by WebAssembly"
+        ]
+      }
+    }
+  },
   "controls": {
     "malformed": "malformed",
     "missing_engine": "unavailable"
@@ -1425,6 +1462,7 @@
     "agreement": 12,
     "interpreter_agreement": 12,
     "fault": "shrunk",
+    "fuel": "inconclusive",
     "controls": {
       "malformed": "malformed",
       "missing_engine": "unavailable"

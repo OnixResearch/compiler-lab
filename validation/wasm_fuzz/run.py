@@ -182,6 +182,46 @@ def main():
             "stderr": shrink.stderr.strip().splitlines()[-2:],
         }
 
+    loop_module = lane / "fixtures" / "loop.wat"
+    fuel_results = {}
+    for name, compiler in (("cranelift", "cranelift"), ("winch", "winch")):
+        result = run(
+            [
+                args.wasmtime,
+                "run",
+                "-C",
+                f"compiler={compiler}",
+                "-W",
+                "fuel=1000",
+                "--invoke",
+                "f",
+                str(loop_module),
+                "3",
+                "5",
+            ],
+            args.timeout,
+        )
+        fuel_results[name] = {
+            "exit": result.returncode,
+            "stderr": result.stderr.strip().splitlines(),
+        }
+    wasmi_fuel = run(
+        [args.wasmi, "--fuel", "1000", "--invoke", "f", str(loop_module), "3", "5"],
+        args.timeout,
+    )
+    fuel_results["wasmi"] = {
+        "exit": wasmi_fuel.returncode,
+        "stderr": wasmi_fuel.stderr.strip().splitlines(),
+    }
+    exhausted = all(
+        "all fuel consumed" in " ".join(item["stderr"])
+        for item in fuel_results.values()
+    )
+    fuel = {
+        "outcome": "inconclusive" if exhausted else "unexpected",
+        "results": fuel_results,
+    }
+
     controls = {
         "malformed": "malformed"
         if run(
@@ -201,6 +241,7 @@ def main():
             1 for case in cases if case.get("interpreter_agreement")
         ),
         "fault": fault["outcome"],
+        "fuel": fuel["outcome"],
         "controls": controls,
     }
     summary["status"] = (
@@ -222,6 +263,7 @@ def main():
         "profile": PROFILE,
         "cases": cases,
         "fault": fault,
+        "fuel": fuel,
         "controls": controls,
         "summary": summary,
         "limits": [

@@ -713,6 +713,8 @@ wasmi 2.0.2 agrees on the same result and trap.
 The boundary `(0, 0)` call and the `g` export agree across the engines.
 A labeled faulty Winch adapter is shrunk under the same predicate.
 The minimized disagreement replays under the same predicate and engines.
+A loop module under a 1000-unit fuel budget stops with `all fuel consumed` on all three engines.
+The lane records that stop as inconclusive.
 The malformed and missing-engine controls are rejected.
 
 The [receipt](../validation/wasm_fuzz/receipt.json) records the exports, profile, cases, interpreter, fault, and controls.
