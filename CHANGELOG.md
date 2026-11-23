@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Record the guided held-out policy pilot.
+- Declare STOP for the three-case suite.
 - Add the seeded-random guided parent policy.
 - Add the default-off YARPGen differential corpus.
 - Record eight arm64 macOS seeds with matching O0 and O2 hashes.

@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "issue": 215,
+  "suite": {
+    "cases": 3,
+    "seed": 1,
+    "size": 8,
+    "retention": "semantic",
+    "budget": 1,
+    "cache": "warm",
+    "command": "compiler-lab guided --cases 3 --seed 1 --size 8 --retention semantic --budget 1"
+  },
+  "policies": {
+    "round-robin": {
+      "report": "round-robin/guided.json",
+      "decisions": "round-robin/decisions.json",
+      "outcome": "pass",
+      "retained": 2,
+      "regions": 11677,
+      "targets": 7,
+      "seconds": 25.0,
+      "parents": [
+        null,
+        0,
+        1
+      ],
+      "new_targets": [
+        5,
+        2,
+        0
+      ]
+    },
+    "seeded-random": {
+      "report": "seeded-random/guided.json",
+      "decisions": "seeded-random/decisions.json",
+      "outcome": "pass",
+      "retained": 3,
+      "regions": 11686,
+      "targets": 9,
+      "seconds": 26.4,
+      "parents": [
+        null,
+        0,
+        0
+      ],
+      "new_targets": [
+        5,
+        2,
+        2
+      ]
+    },
+    "novelty-per-cost": {
+      "report": "novelty-per-cost/guided.json",
+      "decisions": "novelty-per-cost/decisions.json",
+      "outcome": "pass",
+      "retained": 3,
+      "regions": 11686,
+      "targets": 9,
+      "seconds": 25.0,
+      "parents": [
+        null,
+        0,
+        0
+      ],
+      "new_targets": [
+        5,
+        2,
+        2
+      ]
+    },
+    "frozen-linear": {
+      "report": "frozen-linear/guided.json",
+      "decisions": "frozen-linear/decisions.json",
+      "outcome": "pass",
+      "retained": 3,
+      "regions": 11686,
+      "targets": 9,
+      "seconds": 25.4,
+      "parents": [
+        null,
+        0,
+        0
+      ],
+      "new_targets": [
+        5,
+        2,
+        2
+      ]
+    }
+  },
+  "decision": "stop",
+  "reason": "One warm three-case suite does not separate the policies. The learned scorer adds no measured coverage or cost benefit. No trial produced a compiler failure or semantic mismatch."
+}

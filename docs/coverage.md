@@ -129,7 +129,33 @@ It cannot choose a parent outside the current corpus.
 An empty corpus or an exploration trial chooses a fresh case.
 The novelty policy is a deterministic fixture, not a trained model.
 The policy digest binds the frozen weights.
-A held-out evaluation remains separate work.
+A held-out evaluation compares the policies below.
+
+### Held-out policy pilot
+
+The [pilot](../validation/guided/pilot.json) compares the four parent policies on one warm three-case suite.
+The suite uses seed 1, size 8, semantic retention, and witness-search budget 1.
+The [round-robin](../validation/guided/round-robin/guided.json),
+[seeded-random](../validation/guided/seeded-random/guided.json),
+[novelty-per-cost](../validation/guided/novelty-per-cost/guided.json), and
+[frozen-linear](../validation/guided/frozen-linear/guided.json) reports retain the
+denominators, coverage, and costs.
+
+| Policy | Retained | Regions | Targets | Seconds | Parents |
+| --- | ---: | ---: | ---: | ---: | --- |
+| round-robin | 2 | 11677 | 7 | 25.0 | fresh, 0, 1 |
+| seeded-random | 3 | 11686 | 9 | 26.4 | fresh, 0, 0 |
+| novelty-per-cost | 3 | 11686 | 9 | 25.0 | fresh, 0, 0 |
+| frozen-linear | 3 | 11686 | 9 | 25.4 | fresh, 0, 0 |
+
+The three policies that chose parent 0 retained a third case.
+Round-robin chose parent 1 and did not.
+The frozen-linear scorer matches the two simple controls.
+It adds no measured coverage or cost benefit.
+No trial produced a compiler failure or a semantic mismatch.
+The decision is STOP for this suite size. One seed and three cases cannot separate the policies.
+The full trial bundles were local. The retained reports are summaries.
+The external action boundary and model-failure controls remain unimplemented.
 
 `--replay-decisions <path>` reruns the campaign from a retained `decisions.json`.
 The replay uses the recorded policy and actions.
