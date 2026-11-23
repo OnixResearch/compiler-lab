@@ -20,6 +20,8 @@ DRIVERS = (
 TRACES = ("programs/array_tests.dfy", "programs/graph_tests.dfy")
 SUMMARY = re.compile(r"Dafny program verifier finished with (\d+) verified, (\d+) errors?")
 AUDIT = re.compile(r"Dafny auditor completed with (\d+) findings")
+RESOURCES = re.compile(r"The total consumed resources are (\d+)")
+TASK = re.compile(r"^(.+?):\s+(\d+)$")
 REPEATS = 3
 VACUITY = {
     "programs/array_find.dfy": "vacuity/array_find_vacuity.dfy",
@@ -31,7 +33,7 @@ LIMITATIONS = [
     "A token scan also flags an explicit ensures true.",
     "The graph fixture is a fixed three-node topology, not a general traversal.",
     "The trace tests check concrete postconditions, not loop invariants at every step.",
-    "No per-declaration verification-condition identity or solver profile ran.",
+    "The complexity metric is experimental and does not identify every assertion batch.",
     "The NFV controls and external benchmark pairs are out of scope.",
     "A verified pilot is not a proof of the native backend or runtime.",
 ]
@@ -146,6 +148,31 @@ def probe(dafny, path, root, timeout_ms):
         "outcome": outcome,
         "verified": int(match.group(1)) if match else None,
         "errors": int(match.group(2)) if match else None,
+        "exit": result["exit"],
+        "status": result["status"],
+        "stdout": result["stdout"],
+        "stderr": result["stderr"],
+    }
+
+
+def complexity(dafny, path, root, timeout_ms):
+    started = time.monotonic()
+    result = run([dafny, "measure-complexity", str(path)], root, timeout_ms)
+    elapsed = round((time.monotonic() - started) * 1000)
+    text = result["stdout"] + result["stderr"]
+    match = RESOURCES.search(text)
+    tasks = []
+    for line in text.splitlines():
+        item = TASK.match(line.strip())
+        if item is not None:
+            tasks.append({"location": item.group(1), "resources": int(item.group(2))})
+    outcome = "measured" if match else ("timeout" if result["status"] == "timeout" else "incomplete")
+    return {
+        "path": path,
+        "outcome": outcome,
+        "total_resources": int(match.group(1)) if match else None,
+        "tasks": tasks,
+        "elapsed_ms": elapsed,
         "exit": result["exit"],
         "status": result["status"],
         "stdout": result["stdout"],
@@ -365,6 +392,8 @@ def main():
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     programs = [verify(tool["path"], path, root, args.timeout_ms) for path in PROGRAMS]
+    for item in programs:
+        item["complexity"] = complexity(tool["path"], item["path"], root, args.timeout_ms)
     executions = [
         execute(tool["path"], path, expected, root, args.timeout_ms)
         for path, expected in DRIVERS

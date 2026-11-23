@@ -1247,9 +1247,11 @@ A tautology probe verifies and is refused.
 The probes are authored, not a general AST splitter.
 The verifier records per-symbol progress and three elapsed samples.
 The receipt records the sample range and stability.
+The pilot also records the experimental total resource count and per-task counts.
+Logical resource counts and physical elapsed time are separate measurements.
 The graph fixture is a fixed three-node topology, not a general traversal.
 The trace tests check concrete postconditions, not loop invariants at every step.
-No logical solver resource profiling ran.
+The complexity metric is experimental and does not identify every assertion batch.
 This pilot tracks [#245](https://github.com/brittonr/compiler-lab/issues/245).
 The default lanes stay unchanged.
 

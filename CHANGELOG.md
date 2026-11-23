@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Record Dafny logical resource counts.
 - Add Dafny trace tests for concrete inputs.
 - Add verifier-backed vacuity probes to the Dafny pilot.
 - Repeat Dafny verification and record elapsed samples.

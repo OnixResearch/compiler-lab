@@ -29,13 +29,13 @@
         "verified": 2,
         "errors": 0,
         "samples_ms": [
-          636,
-          627,
-          637
+          635,
+          630,
+          655
         ],
-        "min_ms": 627,
-        "median_ms": 636,
-        "max_ms": 637,
+        "min_ms": 630,
+        "median_ms": 635,
+        "max_ms": 655,
         "stable": true,
         "stdout": "Verified 0/1 symbols. Waiting for Find to verify.\n\nDafny program verifier finished with 2 verified, 0 errors\n",
         "stderr": ""
@@ -48,6 +48,26 @@
         "exit": 4,
         "status": "failure",
         "stdout": "vacuity/array_find_vacuity.dfy(4,0): Error: a postcondition could not be proved on this return path\n  |\n4 | {}\n  | ^\n\nvacuity/array_find_vacuity.dfy(2,22): Related location: this is the postcondition that could not be proved\n  |\n2 |   ensures index == -1 || (0 <= index < xs.Length && xs[index] == key)\n  |                       ^^\n\nvacuity/array_find_vacuity.dfy(4,0): Error: a postcondition could not be proved on this return path\n  |\n4 | {}\n  | ^\n\nvacuity/array_find_vacuity.dfy(3,26): Related location: this is the postcondition that could not be proved\n  |\n3 |   ensures index == -1 ==> forall j :: 0 <= j < xs.Length ==> xs[j] != key\n  |                           ^^^^^^\n\n\nDafny program verifier finished with 1 verified, 2 errors\n",
+        "stderr": ""
+      },
+      "complexity": {
+        "path": "programs/array_find.dfy",
+        "outcome": "measured",
+        "total_resources": 31155,
+        "tasks": [
+          {
+            "location": "programs/array_find.dfy(1,7)",
+            "resources": 20119
+          },
+          {
+            "location": "programs/array_find.dfy(1,7)",
+            "resources": 11036
+          }
+        ],
+        "elapsed_ms": 1870,
+        "exit": 0,
+        "status": "success",
+        "stdout": "Starting verification of mutation 1/1 with seed 0\nThe total consumed resources are 31155\nThe most demanding 10 verification tasks consumed these resources:\nprograms/array_find.dfy(1,7): 20119\nprograms/array_find.dfy(1,7): 11036\n",
         "stderr": ""
       }
     },
@@ -73,13 +93,13 @@
         "verified": 2,
         "errors": 0,
         "samples_ms": [
-          660,
-          635,
-          856
+          658,
+          639,
+          632
         ],
-        "min_ms": 635,
-        "median_ms": 660,
-        "max_ms": 856,
+        "min_ms": 632,
+        "median_ms": 639,
+        "max_ms": 658,
         "stable": true,
         "stdout": "Verified 0/1 symbols. Waiting for Reach to verify.\n\nDafny program verifier finished with 2 verified, 0 errors\n",
         "stderr": ""
@@ -92,6 +112,26 @@
         "exit": 4,
         "status": "failure",
         "stdout": "vacuity/graph_reach_vacuity.dfy(8,0): Error: a postcondition could not be proved on this return path\n  |\n8 | {}\n  | ^\n\nvacuity/graph_reach_vacuity.dfy(4,19): Related location: this is the postcondition that could not be proved\n  |\n4 |   ensures r.Length == 3\n  |                    ^^\n\nvacuity/graph_reach_vacuity.dfy(8,0): Error: a postcondition could not be proved on this return path\n  |\n8 | {}\n  | ^\n\nvacuity/graph_reach_vacuity.dfy(5,11): Related location: this is the postcondition that could not be proved\n  |\n5 |   ensures r[0]\n  |            ^\n\nvacuity/graph_reach_vacuity.dfy(8,0): Error: a postcondition could not be proved on this return path\n  |\n8 | {}\n  | ^\n\nvacuity/graph_reach_vacuity.dfy(6,15): Related location: this is the postcondition that could not be proved\n  |\n6 |   ensures r[1] == (adj[0][1] || (adj[0][2] && adj[2][1]))\n  |                ^^\n\nvacuity/graph_reach_vacuity.dfy(8,0): Error: a postcondition could not be proved on this return path\n  |\n8 | {}\n  | ^\n\nvacuity/graph_reach_vacuity.dfy(7,15): Related location: this is the postcondition that could not be proved\n  |\n7 |   ensures r[2] == (adj[0][2] || (adj[0][1] && adj[1][2]))\n  |                ^^\n\n\nDafny program verifier finished with 1 verified, 4 errors\n",
+        "stderr": ""
+      },
+      "complexity": {
+        "path": "programs/graph_reach.dfy",
+        "outcome": "measured",
+        "total_resources": 111164,
+        "tasks": [
+          {
+            "location": "programs/graph_reach.dfy(1,7)",
+            "resources": 89515
+          },
+          {
+            "location": "programs/graph_reach.dfy(1,7)",
+            "resources": 21649
+          }
+        ],
+        "elapsed_ms": 1498,
+        "exit": 0,
+        "status": "success",
+        "stdout": "Starting verification of mutation 1/1 with seed 0\nThe total consumed resources are 111164\nThe most demanding 10 verification tasks consumed these resources:\nprograms/graph_reach.dfy(1,7): 89515\nprograms/graph_reach.dfy(1,7): 21649\n",
         "stderr": ""
       }
     }
@@ -200,14 +240,14 @@
     },
     "status": "pass"
   },
-  "generated_at": "2026-11-23T14:26:27+00:00",
+  "generated_at": "2026-11-23T14:28:44+00:00",
   "limitations": [
     "The Dafny audit reports assumptions and verify-false attributes.",
     "The vacuity probes are authored, not a general AST splitter.",
     "A token scan also flags an explicit ensures true.",
     "The graph fixture is a fixed three-node topology, not a general traversal.",
     "The trace tests check concrete postconditions, not loop invariants at every step.",
-    "No per-declaration verification-condition identity or solver profile ran.",
+    "The complexity metric is experimental and does not identify every assertion batch.",
     "The NFV controls and external benchmark pairs are out of scope.",
     "A verified pilot is not a proof of the native backend or runtime."
   ],
