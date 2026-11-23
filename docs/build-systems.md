@@ -266,6 +266,28 @@ These procedures replace machine-specific campaign tables.
 They do not claim a current successful campaign on any platform.
 Use reports from your own selected host and pinned inputs as evidence.
 
+## Cargo 1.100 shared build directories
+
+The opt-in scenario alternates two worktrees through one Cargo 1.100 intermediate build directory. The scenario is default off.
+
+The [manifest](../validation/cargo_shared/manifest.json) pins the toolchain, target, steps, expected products, and controls. The fixtures are local path packages: an answer library, a proc-macro library, and a consumer with a build script.
+
+Run:
+
+```sh
+python3 validation/cargo_shared/run.py --out validation/cargo_shared/receipt.json
+```
+
+The runner resolves Cargo and rustc 1.100.0 with `rustup`. It generates the lockfile and copies the fixture to two worktrees. The shared build directory holds the intermediate state. Each worktree keeps its own target directory.
+
+The products are 49, 50, 149, and 54. The A steps restore 49. The source edit, the extra feature, and the build-script input each change one dimension. A no-op step repeats the base product.
+
+Four fresh private builds agree with the retained products. The stale control runs the A binary against the B feature expectation. It exits 0 with 49 and is rejected. The shared-target case runs A, B, A with one target directory and checks each immediate product.
+
+The [receipt](../validation/cargo_shared/receipt.json) records the toolchain, fixture and lock hashes, directories, commands, raw Cargo JSON, executables, products, and controls. The executable comes from the Cargo JSON `executable` field.
+
+The scenario covers one host target. The fixture uses local path dependencies only. The shared-target case checks immediate products, not concurrency. The stale control is a deliberate mismatch, not a compiler defect. The lane does not change the pinned 1.99 build-system baseline.
+
 ## Trust and licenses
 
 Tool bootstrap compilers stay separate from the compiler under test.

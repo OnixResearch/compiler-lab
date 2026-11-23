@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a default-off Cargo 1.100 shared build-directory scenario.
 - Add a default-off pinned ABI Cafe C ABI profile check.
 - Add a value-mismatch fixture and replay to the ABI Cafe lane.
 - Add a reordered-response control to the rust-analyzer pilot.

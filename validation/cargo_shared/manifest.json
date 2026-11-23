@@ -1,0 +1,37 @@
+{
+  "schema": "compiler-lab.cargo-shared-profile/v1",
+  "toolchain": "1.100.0",
+  "target": "aarch64-apple-darwin",
+  "profile": "release",
+  "fixture": "fixtures",
+  "steps": [
+    {"label": "A-base", "root": "A", "source": 42, "feature": false, "input": 0, "expected": 49},
+    {"label": "B-source", "root": "B", "source": 43, "feature": false, "input": 0, "expected": 50},
+    {"label": "A-revert-source", "root": "A", "source": 42, "feature": false, "input": 0, "expected": 49},
+    {"label": "B-feature", "root": "B", "source": 42, "feature": true, "input": 0, "expected": 149},
+    {"label": "A-revert-feature", "root": "A", "source": 42, "feature": false, "input": 0, "expected": 49},
+    {"label": "B-input", "root": "B", "source": 42, "feature": false, "input": 5, "expected": 54},
+    {"label": "A-revert-input", "root": "A", "source": 42, "feature": false, "input": 0, "expected": 49},
+    {"label": "A-noop", "root": "A", "source": 42, "feature": false, "input": 0, "expected": 49}
+  ],
+  "fresh": [
+    {"label": "fresh-A-base", "source": 42, "feature": false, "input": 0, "expected": 49},
+    {"label": "fresh-B-source", "source": 43, "feature": false, "input": 0, "expected": 50},
+    {"label": "fresh-B-feature", "source": 42, "feature": true, "input": 0, "expected": 149},
+    {"label": "fresh-B-input", "source": 42, "feature": false, "input": 5, "expected": 54}
+  ],
+  "stale": {"executable_from": "A-base", "expected": 149},
+  "shared_target": [
+    {"label": "shared-A-base", "root": "A", "source": 42, "feature": false, "input": 0, "expected": 49},
+    {"label": "shared-B-feature", "root": "B", "source": 42, "feature": true, "input": 0, "expected": 149},
+    {"label": "shared-A-revert", "root": "A", "source": 42, "feature": false, "input": 0, "expected": 49}
+  ],
+  "limits": [
+    "The scenario covers one host target and one Cargo toolchain.",
+    "The fixture uses local path dependencies only.",
+    "The executable comes from the Cargo JSON, not a constructed path.",
+    "A shared target directory case checks immediate products, not concurrency.",
+    "The stale control is a deliberate mismatch, not a compiler defect.",
+    "The pinned 1.99 build-system baseline stays separate."
+  ]
+}
