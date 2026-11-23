@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a default-off Wasm fuzz and shrink lane.
 - Add a default-off LLVM pipeline pair lane.
 - Add a replay mode to the LLVM pipeline lane.
 - Add object sizes, pipeline times, and the runtime limit to the LLVM pipeline lane.

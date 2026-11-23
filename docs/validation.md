@@ -694,6 +694,29 @@ The linker options are the ABI Cafe invocation.
 A failed pairing is an interoperability finding pending attribution.
 The lane does not add an ABI to the default `run` or `all` commands.
 
+### Wasm fuzz and shrink
+
+The opt-in lane generates integer modules with wasm-tools and executes them with Wasmtime's Cranelift and Winch backends. The lane is default off.
+
+Run:
+
+```sh
+python3 validation/wasm_fuzz/run.py \
+  --wasm-tools wasm-tools --wasmtime wasmtime \
+  --out validation/wasm_fuzz/receipt.json
+```
+
+The profile disables GC, reference types, SIMD, threads, exceptions, tail calls, memory64, and bulk memory.
+The export contract has an i32 `f` and an i64 `g`.
+Four seeds agree on the `f` result and the normalized trap.
+A labeled faulty Winch adapter is shrunk under the same predicate.
+The malformed and missing-engine controls are rejected.
+
+The [receipt](../validation/wasm_fuzz/receipt.json) records the exports, profile, cases, fault, and controls.
+Cranelift and Winch share Wasmtime.
+The lane does not run an independent interpreter.
+The lane stays default off.
+
 ### LLVM pass pipelines
 
 The opt-in lane runs frozen pass pipelines over one integer function and submits each pair. The lane is default off.

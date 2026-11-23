@@ -1,0 +1,164 @@
+{
+  "schema": "compiler-lab.wasm-fuzz-receipt/v1",
+  "exports": {
+    "path": "validation/wasm_fuzz/fixtures/exports.wat",
+    "sha256": "7b97235969c26a17bd826fc63fdec149b1941853823fcf5fd80c390352aeb7bc"
+  },
+  "profile": [
+    "--min-memories",
+    "0",
+    "--max-memories",
+    "0",
+    "--min-imports",
+    "0",
+    "--max-imports",
+    "0",
+    "--min-funcs",
+    "2",
+    "--max-funcs",
+    "2",
+    "--gc-enabled",
+    "false",
+    "--reference-types-enabled",
+    "false",
+    "--simd-enabled",
+    "false",
+    "--threads-enabled",
+    "false",
+    "--exceptions-enabled",
+    "false",
+    "--tail-call-enabled",
+    "false",
+    "--memory64-enabled",
+    "false",
+    "--bulk-memory-enabled",
+    "false"
+  ],
+  "cases": [
+    {
+      "seed": "compiler-lab",
+      "outcome": "completed",
+      "module": "runs/wasm-fuzz/compiler-lab.wasm",
+      "module_sha256": "edbdbdf14dbda843bf2bc2b36ceefe3e672842070fa5cb40a9b14a2def4d172c",
+      "cranelift": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "    0:     0x3d - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "    0:     0x3d - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "same_trap": true,
+      "agreement": true
+    },
+    {
+      "seed": "wasm-seed-1",
+      "outcome": "completed",
+      "module": "runs/wasm-fuzz/wasm-seed-1.wasm",
+      "module_sha256": "9c01e6dcba1712a97f7575daa0ba33816b2e20d3d97b02ab3a043088976dfa32",
+      "cranelift": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "same_trap": true,
+      "agreement": true
+    },
+    {
+      "seed": "wasm-seed-2",
+      "outcome": "completed",
+      "module": "runs/wasm-fuzz/wasm-seed-2.wasm",
+      "module_sha256": "015cc917da22c86a384c0e924de2e6ebea5df95a0e04e06a55ed4335a19034bd",
+      "cranelift": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "same_trap": true,
+      "agreement": true
+    },
+    {
+      "seed": "wasm-seed-3",
+      "outcome": "completed",
+      "module": "runs/wasm-fuzz/wasm-seed-3.wasm",
+      "module_sha256": "90def1745a81b57359132fd1c13578a2cedf8ad0a5d5dad6dcee67eeb93da099",
+      "cranelift": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "same_trap": true,
+      "agreement": true
+    }
+  ],
+  "fault": {
+    "outcome": "shrunk",
+    "original": "runs/wasm-fuzz/compiler-lab.wasm",
+    "original_sha256": "edbdbdf14dbda843bf2bc2b36ceefe3e672842070fa5cb40a9b14a2def4d172c",
+    "shrunken": "runs/wasm-fuzz/shrunken.wasm",
+    "shrunken_sha256": "58d4e9878f59a144aea27386fa0164cd110d8bbf420b640498a5d18223dc7ed9",
+    "exit": 0,
+    "stderr": []
+  },
+  "controls": {
+    "malformed": "malformed",
+    "missing_engine": "unavailable"
+  },
+  "summary": {
+    "cases": 4,
+    "agreement": 4,
+    "fault": "shrunk",
+    "controls": {
+      "malformed": "malformed",
+      "missing_engine": "unavailable"
+    },
+    "status": "pass"
+  },
+  "limits": [
+    "Cranelift and Winch share Wasmtime.",
+    "The profile covers integer arguments to the f export only.",
+    "A trap is normalized as the unreachable message.",
+    "The faulty adapter is synthetic and labeled."
+  ]
+}
