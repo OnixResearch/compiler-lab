@@ -611,6 +611,29 @@ It does not call ast-grep.
 The corpus is small and is not a coverage measurement.
 The default lanes stay unchanged.
 
+### rust-analyzer semantic proposals
+
+The opt-in pilot opens the pinned crate in rust-analyzer and requests references and a rename.
+It binds each request to the opened document version and the retained source hashes.
+
+```sh
+nix shell nixpkgs#rust-analyzer -c sh -c \
+  'python3 validation/rust_analyzer/run.py \
+     --rust-analyzer "$(command -v rust-analyzer)" \
+     --out validation/rust_analyzer'
+```
+
+The crate has two functions, and `target` has two references.
+The rename to `renamed` returns two edits.
+The rename to `caller` returns edits that create a duplicate name, and the pilot rejects them.
+A changed file on disk makes the opened snapshot stale, and the pilot rejects it.
+The [receipt](../validation/rust_analyzer/receipt.json) records the tool, sources, locations, edits, controls, and replay.
+
+The crate is one ASCII file.
+The pilot does not cover proc-macro, build-script, cancellation, or unresolved-symbol controls.
+The collision check is textual, not a full admission policy.
+The default lanes stay unchanged.
+
 ### YARPGen differential corpus
 
 Build the pinned generator:

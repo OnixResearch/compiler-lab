@@ -1,0 +1,369 @@
+#!/usr/bin/env python3
+"""Collect rust-analyzer references and rename proposals for one crate."""
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ISSUE = 204
+CRATE = "crate"
+SOURCE = "src/lib.rs"
+POSITION = {"line": 0, "character": 8}
+LIMITATIONS = [
+    "The crate is one ASCII Rust file.",
+    "The pilot covers references and rename, not every semantic action.",
+    "The collision check is textual, not a full admission policy.",
+    "The snapshot check sees an on-disk change, not a server-side stale state.",
+    "No proc-macro, build-script, or cancellation control ran.",
+]
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def identity(executable):
+    if not Path(executable).is_file():
+        raise SystemExit(f"The rust-analyzer executable is absent: {executable}")
+    result = subprocess.run(
+        [str(executable), "--version"], capture_output=True, text=True, timeout=60
+    )
+    if result.returncode != 0:
+        raise SystemExit(f"Cannot read the rust-analyzer version: {executable}")
+    return {
+        "path": str(Path(executable).resolve()),
+        "version": result.stdout.strip(),
+        "sha256": digest(Path(executable).read_bytes()),
+    }
+
+
+def offset(text, position):
+    lines = text.splitlines(keepends=True)
+    return sum(len(line) for line in lines[: position["line"]]) + position["character"]
+
+
+def apply_edits(text, edits):
+    spans = sorted(
+        (
+            offset(text, edit["range"]["start"]),
+            offset(text, edit["range"]["end"]),
+            edit["newText"],
+        )
+        for edit in edits
+    )
+    for left, right in zip(spans, spans[1:]):
+        if right[0] < left[1]:
+            raise ValueError("overlapping-edits")
+    for start, end, replacement in reversed(spans):
+        text = text[:start] + replacement + text[end:]
+    return text
+
+
+def rename_edits(result):
+    if not result:
+        return []
+    edits = []
+    changes = result.get("documentChanges")
+    if changes:
+        for change in changes:
+            edits.extend(change.get("edits", []))
+        return edits
+    for values in (result.get("changes") or {}).values():
+        edits.extend(values)
+    return edits
+
+
+class Server:
+    def __init__(self, executable, root):
+        self.process = subprocess.Popen(
+            [str(executable)],
+            cwd=root,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        self.next_id = 0
+        self.diagnostics = []
+
+    def send(self, message):
+        data = json.dumps(message).encode()
+        self.process.stdin.write(f"Content-Length: {len(data)}\r\n\r\n".encode() + data)
+        self.process.stdin.flush()
+
+    def read(self):
+        headers = b""
+        while b"\r\n\r\n" not in headers:
+            chunk = self.process.stdout.read(1)
+            if not chunk:
+                raise RuntimeError("server-closed")
+            headers += chunk
+        match = re.search(rb"Content-Length: (\d+)", headers)
+        if match is None:
+            raise ValueError("missing-content-length")
+        length = int(match.group(1))
+        body = self.process.stdout.read(length)
+        if len(body) != length:
+            raise ValueError("truncated-body")
+        return json.loads(body)
+
+    def request(self, method, params):
+        self.next_id += 1
+        identifier = self.next_id
+        self.send({"jsonrpc": "2.0", "id": identifier, "method": method, "params": params})
+        while True:
+            message = self.read()
+            if message.get("method") == "textDocument/publishDiagnostics":
+                self.diagnostics.append(message.get("params"))
+            if message.get("id") == identifier and "method" not in message:
+                return message
+            if "id" in message and "method" in message:
+                result = [] if message["method"] == "workspace/configuration" else None
+                self.send({"jsonrpc": "2.0", "id": message["id"], "result": result})
+
+    def notify(self, method, params):
+        self.send({"jsonrpc": "2.0", "method": method, "params": params})
+
+    def start(self, root, uri, text):
+        response = self.request(
+            "initialize",
+            {
+                "processId": None,
+                "rootPath": str(root),
+                "rootUri": root.as_uri(),
+                "capabilities": {},
+                "workspaceFolders": None,
+            },
+        )
+        self.notify("initialized", {})
+        self.notify(
+            "textDocument/didOpen",
+            {"textDocument": {"uri": uri, "languageId": "rust", "version": 1, "text": text}},
+        )
+        return response
+
+    def wait(self, uri):
+        for _ in range(120):
+            result = self.request(
+                "textDocument/documentSymbol", {"textDocument": {"uri": uri}}
+            ).get("result")
+            if result:
+                return result
+            time.sleep(0.25)
+        raise RuntimeError("analysis-timeout")
+
+    def stop(self):
+        try:
+            self.request("shutdown", None)
+        except (RuntimeError, ValueError, OSError):
+            pass
+        try:
+            self.notify("exit", None)
+            self.process.wait(timeout=10)
+        except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired):
+            self.process.kill()
+
+
+def session(executable):
+    workspace = Path(tempfile.mkdtemp(prefix="ra-proposal-"))
+    try:
+        shutil.copytree(Path(__file__).resolve().parent / CRATE, workspace, dirs_exist_ok=True)
+        source = workspace / SOURCE
+        text = source.read_text()
+        uri = source.as_uri()
+        server = Server(executable, workspace)
+        try:
+            server.start(workspace, uri, text)
+            server.wait(uri)
+            references = []
+            for _ in range(60):
+                references = server.request(
+                    "textDocument/references",
+                    {
+                        "textDocument": {"uri": uri},
+                        "position": POSITION,
+                        "context": {"includeDeclaration": True},
+                    },
+                ).get("result") or []
+                if references:
+                    break
+                time.sleep(0.5)
+            if not references:
+                raise RuntimeError("references-timeout")
+            rename = server.request(
+                "textDocument/rename",
+                {
+                    "textDocument": {"uri": uri},
+                    "position": POSITION,
+                    "newName": "renamed",
+                },
+            ).get("result")
+            edits = rename_edits(rename)
+            renamed = apply_edits(text, edits) if edits else text
+            collision = server.request(
+                "textDocument/rename",
+                {
+                    "textDocument": {"uri": uri},
+                    "position": POSITION,
+                    "newName": "caller",
+                },
+            ).get("result")
+            collision_edits = rename_edits(collision)
+            collision_text = apply_edits(text, collision_edits) if collision_edits else text
+            duplicate = collision_text.count("pub fn caller") > 1
+            source.write_text(text + "\n// changed\n")
+            stale = digest(source.read_bytes()) != digest(text.encode())
+        finally:
+            server.stop()
+        locations = sorted(
+            (
+                {
+                    "uri": item["uri"],
+                    "start": item["range"]["start"],
+                    "end": item["range"]["end"],
+                }
+                for item in references
+            ),
+            key=lambda item: (
+                item["uri"],
+                item["start"]["line"],
+                item["start"]["character"],
+                item["end"]["line"],
+                item["end"]["character"],
+            ),
+        )
+        return {
+            "references": {"count": len(references), "locations": locations},
+            "rename": {
+                "edits": len(edits),
+                "occurrences": renamed.count("renamed"),
+                "new_text_sha256": digest(renamed.encode()),
+            },
+            "collision": {
+                "edits": len(collision_edits),
+                "duplicate": duplicate,
+                "observed": "rejected" if (not collision_edits or duplicate) else "accepted",
+            },
+            "stale": stale,
+        }
+    finally:
+        shutil.rmtree(workspace, ignore_errors=True)
+
+
+def replay(receipt_path, executable):
+    receipt_path = receipt_path.resolve()
+    receipt = json.loads(receipt_path.read_text())
+    root = receipt_path.parent
+    problems = []
+    tool = identity(executable or receipt["tool"]["path"])
+    if tool["sha256"] != receipt["tool"]["sha256"]:
+        problems.append("tool-binary")
+    if tool["version"] != receipt["tool"]["version"]:
+        problems.append("tool-version")
+    for name, expected in receipt["sources"].items():
+        path = root / name
+        if not path.is_file() or digest(path.read_bytes()) != expected:
+            problems.append(f"stale-source: {name}")
+    result = session(tool["path"])
+    if result["references"]["count"] != receipt["references"]["count"]:
+        problems.append("references")
+    if result["rename"]["edits"] != receipt["rename"]["edits"]:
+        problems.append("rename")
+    if result["collision"]["observed"] != receipt["collision"]["observed"]:
+        problems.append("collision")
+    if result["stale"] != receipt["stale"]:
+        problems.append("stale")
+    return problems
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rust-analyzer", type=Path)
+    parser.add_argument("--out", type=Path, default=Path(__file__).parent)
+    parser.add_argument("--replay", type=Path)
+    args = parser.parse_args()
+    if args.replay is not None:
+        problems = replay(args.replay, args.rust_analyzer)
+        for problem in problems:
+            print(problem)
+        return 1 if problems else 0
+    if args.rust_analyzer is None:
+        raise SystemExit("--rust-analyzer is needed")
+    tool = identity(args.rust_analyzer)
+    args.out = args.out.resolve()
+    args.out.mkdir(parents=True, exist_ok=True)
+    sources = {
+        f"{CRATE}/Cargo.toml": digest((Path(__file__).parent / CRATE / "Cargo.toml").read_bytes()),
+        f"{CRATE}/{SOURCE}": digest((Path(__file__).parent / CRATE / SOURCE).read_bytes()),
+    }
+    result = session(tool["path"])
+    controls = {
+        "references": {
+            "expected": 2,
+            "observed": result["references"]["count"],
+            "match": result["references"]["count"] == 2,
+        },
+        "rename": {
+            "expected": 2,
+            "observed": result["rename"]["edits"],
+            "match": result["rename"]["edits"] == 2 and result["rename"]["occurrences"] == 2,
+        },
+        "collision": {
+            "expected": "rejected",
+            "observed": result["collision"]["observed"],
+            "match": result["collision"]["observed"] == "rejected",
+        },
+        "stale": {
+            "expected": True,
+            "observed": result["stale"],
+            "match": result["stale"],
+        },
+    }
+    controls["status"] = "pass" if all(item["match"] for item in controls.values()) else "fail"
+    receipt = {
+        "schema": 1,
+        "issue": ISSUE,
+        "tool": tool,
+        "sources": sources,
+        "references": result["references"],
+        "rename": result["rename"],
+        "collision": result["collision"],
+        "stale": result["stale"],
+        "controls": controls,
+        "generated_at": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
+        "limitations": LIMITATIONS,
+    }
+    receipt_path = args.out / "receipt.json"
+    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
+    replay_status = subprocess.run(
+        [
+            sys.executable,
+            str(Path(__file__).resolve()),
+            "--replay",
+            str(receipt_path),
+            "--rust-analyzer",
+            tool["path"],
+        ],
+        capture_output=True,
+        text=True,
+    ).returncode
+    receipt["replay"] = {"expected": 0, "observed": replay_status, "match": replay_status == 0}
+    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
+    passed = controls["status"] == "pass" and replay_status == 0
+    print(
+        f"references={result['references']['count']} rename={result['rename']['edits']} "
+        f"collision={result['collision']['observed']} stale={result['stale']} "
+        f"controls={controls['status']} replay={replay_status}"
+    )
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Add the default-off rust-analyzer proposal pilot.
+- Record references, rename edits, collision, and stale-snapshot controls.
 - Add a skipped-termination Dafny control.
 - Add a runtime failure control to the Dafny pilot.
 - Add bodyless and omitted-frame Dafny controls.
