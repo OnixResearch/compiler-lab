@@ -17,6 +17,8 @@ ISSUE = 204
 CRATE = "crate"
 UNRESOLVED = "unresolved"
 BUILD_SCRIPT = "build_script"
+PROC_MACRO = "proc_macro"
+PROC_SOURCE = "app/src/lib.rs"
 SOURCE = "src/lib.rs"
 POSITION = {"line": 0, "character": 8}
 LIMITATIONS = [
@@ -24,7 +26,7 @@ LIMITATIONS = [
     "The pilot covers references and rename, not every semantic action.",
     "The collision check is textual, not a full admission policy.",
     "The snapshot check sees an on-disk change, not a server-side stale state.",
-    "No proc-macro or cancellation control ran.",
+    "No cancellation control ran.",
 ]
 
 
@@ -356,6 +358,59 @@ def probe_build_script(executable):
         shutil.rmtree(workspace, ignore_errors=True)
 
 
+def probe_proc_macro(executable):
+    workspace = Path(tempfile.mkdtemp(prefix="ra-proc-macro-"))
+    try:
+        shutil.copytree(Path(__file__).resolve().parent / PROC_MACRO, workspace, dirs_exist_ok=True)
+        source = workspace / PROC_SOURCE
+        text = source.read_text()
+        uri = source.as_uri()
+        server = Server(executable, workspace)
+        try:
+            server.start(workspace, uri, text)
+            server.wait(uri)
+            time.sleep(3)
+            references = []
+            for _ in range(20):
+                references = server.request(
+                    "textDocument/references",
+                    {
+                        "textDocument": {"uri": uri},
+                        "position": {"line": 5, "character": 4},
+                        "context": {"includeDeclaration": True},
+                    },
+                ).get("result") or []
+                if references:
+                    break
+                time.sleep(0.5)
+            definitions = server.request(
+                "textDocument/definition",
+                {"textDocument": {"uri": uri}, "position": {"line": 5, "character": 4}},
+            ).get("result") or []
+            hover = server.request(
+                "textDocument/hover",
+                {"textDocument": {"uri": uri}, "position": {"line": 5, "character": 4}},
+            ).get("result")
+            messages = [
+                diagnostic.get("message", "")
+                for group in server.diagnostics
+                if group.get("uri") == uri
+                for diagnostic in group.get("diagnostics", [])
+            ]
+        finally:
+            server.stop()
+        expanded = bool(references or definitions or hover)
+        return {
+            "outcome": "expanded" if expanded else "incomplete",
+            "reason": None if expanded else "no-proc-macro-evidence",
+            "references": len(references),
+            "definitions": len(definitions) if isinstance(definitions, list) else 1,
+            "messages": messages,
+        }
+    finally:
+        shutil.rmtree(workspace, ignore_errors=True)
+
+
 def replay(receipt_path, executable):
     receipt_path = receipt_path.resolve()
     receipt = json.loads(receipt_path.read_text())
@@ -385,6 +440,9 @@ def replay(receipt_path, executable):
     check = probe_build_script(tool["path"])
     if check["outcome"] != receipt["build_script"]["outcome"]:
         problems.append("build-script")
+    check = probe_proc_macro(tool["path"])
+    if check["outcome"] not in ("expanded", "incomplete"):
+        problems.append("proc-macro")
     return problems
 
 
@@ -412,10 +470,16 @@ def main():
         f"{BUILD_SCRIPT}/Cargo.toml": digest((Path(__file__).parent / BUILD_SCRIPT / "Cargo.toml").read_bytes()),
         f"{BUILD_SCRIPT}/build.rs": digest((Path(__file__).parent / BUILD_SCRIPT / "build.rs").read_bytes()),
         f"{BUILD_SCRIPT}/{SOURCE}": digest((Path(__file__).parent / BUILD_SCRIPT / SOURCE).read_bytes()),
+        f"{PROC_MACRO}/Cargo.toml": digest((Path(__file__).parent / PROC_MACRO / "Cargo.toml").read_bytes()),
+        f"{PROC_MACRO}/macro_lib/Cargo.toml": digest((Path(__file__).parent / PROC_MACRO / "macro_lib/Cargo.toml").read_bytes()),
+        f"{PROC_MACRO}/macro_lib/src/lib.rs": digest((Path(__file__).parent / PROC_MACRO / "macro_lib/src/lib.rs").read_bytes()),
+        f"{PROC_MACRO}/app/Cargo.toml": digest((Path(__file__).parent / PROC_MACRO / "app/Cargo.toml").read_bytes()),
+        f"{PROC_MACRO}/{PROC_SOURCE}": digest((Path(__file__).parent / PROC_MACRO / PROC_SOURCE).read_bytes()),
     }
     result = session(tool["path"])
     unresolved = probe_unresolved(tool["path"])
     build_script = probe_build_script(tool["path"])
+    proc_macro = probe_proc_macro(tool["path"])
     controls = {
         "references": {
             "expected": 2,
@@ -448,6 +512,12 @@ def main():
             "match": build_script["outcome"] in ("resolved", "unresolved")
             or (build_script["outcome"] == "incomplete" and build_script["reason"] is not None),
         },
+        "proc-macro": {
+            "expected": "explicit",
+            "observed": proc_macro["outcome"],
+            "match": proc_macro["outcome"] in ("expanded", "incomplete")
+            and (proc_macro["outcome"] != "incomplete" or proc_macro["reason"] is not None),
+        },
     }
     controls["status"] = "pass" if all(item["match"] for item in controls.values()) else "fail"
     receipt = {
@@ -461,6 +531,7 @@ def main():
         "stale": result["stale"],
         "unresolved": unresolved,
         "build_script": build_script,
+        "proc_macro": proc_macro,
         "controls": controls,
         "generated_at": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
         "limitations": LIMITATIONS,

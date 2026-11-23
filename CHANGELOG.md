@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a proc-macro control to the rust-analyzer pilot.
 - Record the rust-analyzer build-script incomplete outcome.
 - Add an unresolved-import rust-analyzer control.
 - Add the default-off rust-analyzer proposal pilot.

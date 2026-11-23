@@ -13,13 +13,18 @@
     "unresolved/src/lib.rs": "ead5316fc5cd9b0e201ca1d7c77f5556a7a532de79b7be8cd4daa209b0574805",
     "build_script/Cargo.toml": "ee1b457e88d3ad7e5e19cac993259e20f6fd582d2ad22e71fef781979fcbf23a",
     "build_script/build.rs": "d6a9d825dd678b0a21cb3a96ef9067e4fbbe9e2a858d6282b6a7fc443c4f680e",
-    "build_script/src/lib.rs": "b15aaddcdbd64374cc3ecd55376cd17eab33a32efe57b98a94b523b166aaffeb"
+    "build_script/src/lib.rs": "b15aaddcdbd64374cc3ecd55376cd17eab33a32efe57b98a94b523b166aaffeb",
+    "proc_macro/Cargo.toml": "2429919f1a6f03c687f0c39e7ccce04249f98743d06d5fbb8a3e3f2214e268ce",
+    "proc_macro/macro_lib/Cargo.toml": "fc2bcb73da1c06248bfd195a84c7ef26e0d579ed160216006309c73a1e9baead",
+    "proc_macro/macro_lib/src/lib.rs": "897dab6df2094d8e569cfc835618ce73b617482bd6ff1634a1299e3ed493a90c",
+    "proc_macro/app/Cargo.toml": "1d054b8a9d5f5079b28a6b0ae10f22e7173ac6563c5f98037276e7549a9f69df",
+    "proc_macro/app/src/lib.rs": "34a00beeaaefa82b090fcef7b9b2e44f19ddf497c5204a8429eaef598c613c2f"
   },
   "references": {
     "count": 2,
     "locations": [
       {
-        "uri": "file:///tmp/ra-proposal-xqar2ph9/src/lib.rs",
+        "uri": "file:///tmp/ra-proposal-gnfgk4wp/src/lib.rs",
         "start": {
           "line": 0,
           "character": 7
@@ -30,7 +35,7 @@
         }
       },
       {
-        "uri": "file:///tmp/ra-proposal-xqar2ph9/src/lib.rs",
+        "uri": "file:///tmp/ra-proposal-gnfgk4wp/src/lib.rs",
         "start": {
           "line": 5,
           "character": 4
@@ -66,6 +71,13 @@
     "messages": [],
     "hover": null
   },
+  "proc_macro": {
+    "outcome": "expanded",
+    "reason": null,
+    "references": 3,
+    "definitions": 2,
+    "messages": []
+  },
   "controls": {
     "references": {
       "expected": 2,
@@ -97,15 +109,20 @@
       "observed": "incomplete",
       "match": true
     },
+    "proc-macro": {
+      "expected": "explicit",
+      "observed": "expanded",
+      "match": true
+    },
     "status": "pass"
   },
-  "generated_at": "2026-11-23T14:44:54+00:00",
+  "generated_at": "2026-11-23T14:46:48+00:00",
   "limitations": [
     "The crate is one ASCII Rust file.",
     "The pilot covers references and rename, not every semantic action.",
     "The collision check is textual, not a full admission policy.",
     "The snapshot check sees an on-disk change, not a server-side stale state.",
-    "No proc-macro or cancellation control ran."
+    "No cancellation control ran."
   ],
   "replay": {
     "expected": 0,
