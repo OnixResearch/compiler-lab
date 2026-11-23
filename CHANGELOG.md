@@ -115,6 +115,7 @@
 - Run the machine-code ELF on aspen1.
 - Run the Rust 1.100 conformance corpus.
 - Pin the Dive 0.1.0 binary on aspen1.
+- Run the Dive repair check on aspen1.
 - Record the hermetic LLVM pass and the earlier gate in the receipt.
 - Add `--replay` for retained debugger bundles without a debugger process.
 - Revalidate debugger source, executable, driver, commands, and decoded records.

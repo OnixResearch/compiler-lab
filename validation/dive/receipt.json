@@ -16,13 +16,23 @@
   },
   "checks": {
     "binary": true,
-    "tla_transcription": false,
-    "dive_check": false
+    "tla_transcription": true,
+    "dive_check": true
+  },
+  "result": {
+    "command": "dive check RepairAcceptance.tla --config RepairAcceptance.cfg --workers 1 --compat=tlc --output json",
+    "exit_code": 0,
+    "elapsed_ms": 16,
+    "exact_states": 0,
+    "liveness": "present",
+    "property": null
   },
   "outcome": "partial",
   "limitations": [
     "The release archive digest and binary version match the pin.",
-    "The TLA+ transcriptions and the dive check did not run.",
+    "The repair acceptance TLA+ check exits 0 in 16 ms.",
+    "The concurrent BuildCache transcription and its check did not run.",
+    "The exact_states metric is 0, so use the retained JSON for the count.",
     "The lane is default off.",
     "The default lanes stay unchanged."
   ]

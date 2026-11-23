@@ -2650,7 +2650,9 @@ The [Dive receipt](../validation/dive/receipt.json) pins the x86-64 Linux releas
 The tag commit is `94cbbed9ae02ad3d30bbe2191bd2619a839b8795`.
 The archive SHA-256 is `cf0a0e2ac8fdccc2c7c73ca563ee567703a64b9ebd7f418eca6a4102263ab65d`.
 The binary reports `dive 0.1.0 (v0.1.0-0-g94cbbed9)`.
-The TLA+ transcriptions and the `dive check` run did not run.
+The repair acceptance transcription and the `dive check` ran.
+The check exits 0 in 16 ms with liveness enabled.
+The concurrent BuildCache transcription did not run.
 The lane is default off.
 This record tracks [#264](https://github.com/brittonr/compiler-lab/issues/264).
 
