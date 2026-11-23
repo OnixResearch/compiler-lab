@@ -8,13 +8,15 @@
   },
   "sources": {
     "crate/Cargo.toml": "fea817bb434159ce3b9ea02fffeba045f4168d010db7d146b04b1960d23181a5",
-    "crate/src/lib.rs": "9b63a7ec1eac05636f433a4bad40388d10b1b5bba155f5fe4b0e8f0f2d9d1d84"
+    "crate/src/lib.rs": "9b63a7ec1eac05636f433a4bad40388d10b1b5bba155f5fe4b0e8f0f2d9d1d84",
+    "unresolved/Cargo.toml": "9afbbd6f0a6217966df0905d9289c2219925edbb8a22c1fc714e59efc1d5f66f",
+    "unresolved/src/lib.rs": "ead5316fc5cd9b0e201ca1d7c77f5556a7a532de79b7be8cd4daa209b0574805"
   },
   "references": {
     "count": 2,
     "locations": [
       {
-        "uri": "file:///tmp/ra-proposal-128_ims0/src/lib.rs",
+        "uri": "file:///tmp/ra-proposal-e9n8x2c0/src/lib.rs",
         "start": {
           "line": 0,
           "character": 7
@@ -25,7 +27,7 @@
         }
       },
       {
-        "uri": "file:///tmp/ra-proposal-128_ims0/src/lib.rs",
+        "uri": "file:///tmp/ra-proposal-e9n8x2c0/src/lib.rs",
         "start": {
           "line": 5,
           "character": 4
@@ -48,6 +50,13 @@
     "observed": "rejected"
   },
   "stale": true,
+  "unresolved": {
+    "references": 0,
+    "messages": [
+      "unresolved import `missing_crate`\nif you wanted to use a crate named `missing_crate`, use `cargo add missing_crate` to add it to your `Cargo.toml`"
+    ],
+    "unresolved": true
+  },
   "controls": {
     "references": {
       "expected": 2,
@@ -69,9 +78,14 @@
       "observed": true,
       "match": true
     },
+    "unresolved": {
+      "expected": true,
+      "observed": true,
+      "match": true
+    },
     "status": "pass"
   },
-  "generated_at": "2026-11-23T14:39:16+00:00",
+  "generated_at": "2026-11-23T14:42:16+00:00",
   "limitations": [
     "The crate is one ASCII Rust file.",
     "The pilot covers references and rename, not every semantic action.",

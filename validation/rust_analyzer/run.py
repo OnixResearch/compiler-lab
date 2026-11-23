@@ -15,6 +15,7 @@ from pathlib import Path
 
 ISSUE = 204
 CRATE = "crate"
+UNRESOLVED = "unresolved"
 SOURCE = "src/lib.rs"
 POSITION = {"line": 0, "character": 8}
 LIMITATIONS = [
@@ -197,25 +198,37 @@ def session(executable):
                 time.sleep(0.5)
             if not references:
                 raise RuntimeError("references-timeout")
-            rename = server.request(
-                "textDocument/rename",
-                {
-                    "textDocument": {"uri": uri},
-                    "position": POSITION,
-                    "newName": "renamed",
-                },
-            ).get("result")
-            edits = rename_edits(rename)
-            renamed = apply_edits(text, edits) if edits else text
-            collision = server.request(
-                "textDocument/rename",
-                {
-                    "textDocument": {"uri": uri},
-                    "position": POSITION,
-                    "newName": "caller",
-                },
-            ).get("result")
-            collision_edits = rename_edits(collision)
+            edits = []
+            for _ in range(60):
+                rename = server.request(
+                    "textDocument/rename",
+                    {
+                        "textDocument": {"uri": uri},
+                        "position": POSITION,
+                        "newName": "renamed",
+                    },
+                ).get("result")
+                edits = rename_edits(rename)
+                if edits:
+                    break
+                time.sleep(0.5)
+            if not edits:
+                raise RuntimeError("rename-timeout")
+            renamed = apply_edits(text, edits)
+            collision_edits = []
+            for _ in range(20):
+                collision = server.request(
+                    "textDocument/rename",
+                    {
+                        "textDocument": {"uri": uri},
+                        "position": POSITION,
+                        "newName": "caller",
+                    },
+                ).get("result")
+                collision_edits = rename_edits(collision)
+                if collision_edits:
+                    break
+                time.sleep(0.5)
             collision_text = apply_edits(text, collision_edits) if collision_edits else text
             duplicate = collision_text.count("pub fn caller") > 1
             source.write_text(text + "\n// changed\n")
@@ -257,6 +270,52 @@ def session(executable):
         shutil.rmtree(workspace, ignore_errors=True)
 
 
+def probe_unresolved(executable):
+    workspace = Path(tempfile.mkdtemp(prefix="ra-unresolved-"))
+    try:
+        shutil.copytree(Path(__file__).resolve().parent / UNRESOLVED, workspace, dirs_exist_ok=True)
+        source = workspace / SOURCE
+        text = source.read_text()
+        uri = source.as_uri()
+        server = Server(executable, workspace)
+        try:
+            server.start(workspace, uri, text)
+            server.wait(uri)
+            for _ in range(60):
+                if any(
+                    group.get("uri") == uri and group.get("diagnostics")
+                    for group in server.diagnostics
+                ):
+                    break
+                server.request("textDocument/documentSymbol", {"textDocument": {"uri": uri}})
+                time.sleep(0.5)
+            references = server.request(
+                "textDocument/references",
+                {
+                    "textDocument": {"uri": uri},
+                    "position": {"line": 0, "character": 20},
+                    "context": {"includeDeclaration": True},
+                },
+            ).get("result") or []
+            time.sleep(0.5)
+            server.request("textDocument/documentSymbol", {"textDocument": {"uri": uri}})
+            messages = [
+                diagnostic.get("message", "")
+                for group in server.diagnostics
+                if group.get("uri") == uri
+                for diagnostic in group.get("diagnostics", [])
+            ]
+        finally:
+            server.stop()
+        return {
+            "references": len(references),
+            "messages": messages,
+            "unresolved": any("unresolved" in message.lower() for message in messages),
+        }
+    finally:
+        shutil.rmtree(workspace, ignore_errors=True)
+
+
 def replay(receipt_path, executable):
     receipt_path = receipt_path.resolve()
     receipt = json.loads(receipt_path.read_text())
@@ -280,6 +339,9 @@ def replay(receipt_path, executable):
         problems.append("collision")
     if result["stale"] != receipt["stale"]:
         problems.append("stale")
+    check = probe_unresolved(tool["path"])
+    if check["unresolved"] != receipt["unresolved"]["unresolved"]:
+        problems.append("unresolved")
     return problems
 
 
@@ -302,8 +364,11 @@ def main():
     sources = {
         f"{CRATE}/Cargo.toml": digest((Path(__file__).parent / CRATE / "Cargo.toml").read_bytes()),
         f"{CRATE}/{SOURCE}": digest((Path(__file__).parent / CRATE / SOURCE).read_bytes()),
+        f"{UNRESOLVED}/Cargo.toml": digest((Path(__file__).parent / UNRESOLVED / "Cargo.toml").read_bytes()),
+        f"{UNRESOLVED}/{SOURCE}": digest((Path(__file__).parent / UNRESOLVED / SOURCE).read_bytes()),
     }
     result = session(tool["path"])
+    unresolved = probe_unresolved(tool["path"])
     controls = {
         "references": {
             "expected": 2,
@@ -325,6 +390,11 @@ def main():
             "observed": result["stale"],
             "match": result["stale"],
         },
+        "unresolved": {
+            "expected": True,
+            "observed": unresolved["unresolved"],
+            "match": unresolved["unresolved"],
+        },
     }
     controls["status"] = "pass" if all(item["match"] for item in controls.values()) else "fail"
     receipt = {
@@ -336,6 +406,7 @@ def main():
         "rename": result["rename"],
         "collision": result["collision"],
         "stale": result["stale"],
+        "unresolved": unresolved,
         "controls": controls,
         "generated_at": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
         "limitations": LIMITATIONS,

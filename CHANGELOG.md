@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add an unresolved-import rust-analyzer control.
 - Add the default-off rust-analyzer proposal pilot.
 - Record references, rename edits, collision, and stale-snapshot controls.
 - Add a skipped-termination Dafny control.

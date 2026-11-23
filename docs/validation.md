@@ -627,10 +627,11 @@ The crate has two functions, and `target` has two references.
 The rename to `renamed` returns two edits.
 The rename to `caller` returns edits that create a duplicate name, and the pilot rejects them.
 A changed file on disk makes the opened snapshot stale, and the pilot rejects it.
+An unresolved import returns no references and one `unresolved import` diagnostic.
 The [receipt](../validation/rust_analyzer/receipt.json) records the tool, sources, locations, edits, controls, and replay.
 
 The crate is one ASCII file.
-The pilot does not cover proc-macro, build-script, cancellation, or unresolved-symbol controls.
+The pilot does not cover proc-macro, build-script, or cancellation controls.
 The collision check is textual, not a full admission policy.
 The default lanes stay unchanged.
 
