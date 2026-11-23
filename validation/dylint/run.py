@@ -172,6 +172,7 @@ def cargo_run(cargo, fixture, env, timeout):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dylint-root", default=".tools/dylint")
+    parser.add_argument("--compiler-lab", default="target/debug/compiler-lab")
     parser.add_argument("--out", default="validation/dylint/receipt.json")
     parser.add_argument("--timeout", type=float, default=300)
     parser.add_argument("--replay", default="")
@@ -392,10 +393,25 @@ def main():
         malformed_rejected = False
     except json.JSONDecodeError:
         malformed_rejected = True
-    crash_rejected = not (
-        main_result["outcome"] == "complete"
-        and main_result["exit"] != 0
-        and findings
+    crash_script = work / "crash-cargo.sh"
+    crash_script.write_text(
+        "#!/bin/sh\n"
+        "printf '%s\\n' '{\"reason\":\"compiler-message\",\"message\":{\"level\":\"warning\",\"message\":\"manual answer expression\",\"code\":{\"code\":\"manual_answer\"},\"spans\":[],\"children\":[]}}'\n"
+        "exit 1\n"
+    )
+    crash_script.chmod(0o755)
+    crash_result = run_dylint(
+        str(crash_script),
+        template,
+        lints,
+        "*",
+        env,
+        args.timeout,
+        work / "reports",
+        "crash",
+    )
+    crash_rejected = (
+        crash_result["outcome"] != "complete" and bool(crash_result["findings"])
     )
 
     source = (template / "src" / "main.rs").read_text()
@@ -419,6 +435,64 @@ def main():
         wrong_exit, wrong_output = cargo_run(cargo, suggested_fixture, env, args.timeout)
         gate["wrong_output"] = wrong_output
         gate["wrong_rejected"] = wrong_output != "42"
+        source_fuzz = work / "gate" / "source-fuzz"
+        source_fuzz.mkdir(parents=True, exist_ok=True)
+        correct_fixture = work / "gate" / "correct"
+        shutil.copytree(template, correct_fixture)
+        (correct_fixture / "src" / "main.rs").write_text(suggested)
+        shutil.copytree(correct_fixture, source_fuzz / "suggested")
+        manifest = {
+            "schema": 1,
+            "seeds": [
+                {
+                    "id": "dylint-manual",
+                    "source": "suggested/src/main.rs",
+                    "origin": "compiler-lab",
+                    "revision": "local",
+                    "edition": "2024",
+                    "category": "ordinary",
+                    "flags": [],
+                    "dependencies": [],
+                }
+            ],
+        }
+        (source_fuzz / "manifest.json").write_text(json.dumps(manifest))
+        compiler_lab = Path(args.compiler_lab)
+        if not compiler_lab.is_absolute():
+            compiler_lab = ROOT / compiler_lab
+        fuzz_out = work / "gate" / "source-fuzz-out"
+        fuzz_result = subprocess.run(
+            [
+                str(compiler_lab),
+                "validate",
+                "source-fuzz",
+                "--out",
+                str(fuzz_out),
+                "campaign",
+                "--manifest",
+                str(source_fuzz / "manifest.json"),
+                "--trials",
+                "1",
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=args.timeout,
+            check=False,
+        )
+        report_path = fuzz_out / "report.json"
+        fuzz_report = json.loads(report_path.read_text()) if report_path.is_file() else {}
+        screens = fuzz_report.get("screens") or []
+        eligible = bool(screens and screens[0].get("eligible"))
+        fuzz_outcome = fuzz_report.get("outcome", "missing-report")
+        gate["source_fuzz"] = {
+            "exit": fuzz_result.returncode,
+            "outcome": fuzz_outcome,
+            "eligible": eligible,
+        }
+        gate["source_fuzz_accepted"] = (
+            fuzz_result.returncode == 0 and fuzz_outcome == "pass" and eligible
+        )
         stale_source = source + "\n// stale\n"
         stale_text, stale_error = apply_suggestion(stale_source, manual[0])
         gate["stale_rejected"] = (
@@ -434,6 +508,7 @@ def main():
             and gate["stale_rejected"]
             and gate.get("ambiguous_rejected")
             and gate["unicode_source"]
+            and gate.get("source_fuzz_accepted")
         ) else "fail"
     else:
         gate["status"] = "fail"

@@ -146,11 +146,11 @@
     "stderr": [
       "Checking with toolchain `nightly-2026-08-20-aarch64-apple-darwin`",
       "    Checking dylint-effect-fixture v0.1.0 (/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixture)",
-      "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.06s"
+      "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.71s"
     ]
   },
   "storage": {
-    "bytes": 172682143,
+    "bytes": 172763245,
     "limit_mib": 4096,
     "within": true
   },
@@ -406,7 +406,7 @@
     "crash": true,
     "storage": {
       "limit_mib": 1,
-      "bytes": 172682143,
+      "bytes": 172763245,
       "outcome": "storage-limit"
     }
   },
@@ -420,6 +420,12 @@
     "suggested_accepted": true,
     "wrong_output": "43",
     "wrong_rejected": true,
+    "source_fuzz": {
+      "exit": 0,
+      "outcome": "pass",
+      "eligible": true
+    },
+    "source_fuzz_accepted": true,
     "stale_rejected": true,
     "ambiguous_rejected": true,
     "unicode_source": true,

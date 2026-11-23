@@ -758,17 +758,19 @@ A one-MiB storage limit is a separate control.
 The empty library yields no effect or proposal findings, so the expected count fails.
 The denied severity exits nonzero and keeps the 5 effect findings.
 The proposal gate applies the manual suggestion to a copy with the Unicode prefix. The original and suggested programs print 42.
+The gate checks the source-fuzz screen on the suggested source.
 A `43` replacement prints 43 and is rejected.
 The parts diagnostic is rejected as ambiguous. The stale source is rejected.
+The crash control writes one valid message and exits nonzero, and the lane refuses it.
 
 `--replay <receipt>` reruns the diagnostics and checks the toolchain, library, profile, fixture, command, and findings identities.
 `--max-storage-mib 1` reports `storage-limit` for the work directory.
 The default limit is 4096 MiB.
 
 The effect lint's loop, cross-crate, and work-limit gaps remain outside the completeness claim.
-The proposal gate is this lane's behavior check, not the lab repair contract.
+The proposal gate uses the source-fuzz screen and this lane's behavior check.
 The lane does not run a bulk fix.
-The live and work-limit fixtures remain open.
+The live controls remain open.
 The source and fixture provenance are recorded in the [readme](../validation/dylint/README.md).
 
 ### YARPGen differential corpus
