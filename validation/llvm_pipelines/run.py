@@ -5,9 +5,11 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 SCHEMA = "compiler-lab.llvm-pipelines-receipt/v1"
@@ -75,6 +77,7 @@ def request_for(source, target, control=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--opt", default="opt")
+    parser.add_argument("--llc", default="llc")
     parser.add_argument("--compiler-lab", default="target/debug/compiler-lab")
     parser.add_argument("--out", default="validation/llvm_pipelines/receipt.json")
     parser.add_argument("--timeout", type=float, default=120)
@@ -97,16 +100,20 @@ def main():
     source = lane / "fixtures" / "add.ll"
     shutil.copy(source, pair_dir / "source.ll")
     outputs = {}
+    times = {}
     for name, pipeline in PIPELINES:
         target = pair_dir / f"{name}.ll"
         if pipeline is None:
             shutil.copy(source, target)
             outputs[name] = {"pipeline": "identity", "path": str(target.relative_to(ROOT))}
+            times[name] = {"opt_seconds": 0.0}
             continue
+        started = time.monotonic()
         result = run(
             [args.opt, "-passes=" + pipeline, "-S", str(source), "-o", str(target)],
             args.timeout,
         )
+        times[name] = {"opt_seconds": round(time.monotonic() - started, 4)}
         if result.returncode != 0:
             sys.exit(f"opt failed for {name}: {result.stderr.strip()[-300:]}")
         outputs[name] = {
@@ -114,6 +121,35 @@ def main():
             "path": str(target.relative_to(ROOT)),
             "sha256": digest(target),
         }
+
+    sizes = {}
+    for name in ("identity", "default-o2", "mem2reg-instcombine", "simplifycfg-instcombine"):
+        obj = work / f"{name}.o"
+        result = run(
+            [
+                args.llc,
+                "-filetype=obj",
+                str(pair_dir / f"{name}.ll"),
+                "-o",
+                str(obj),
+            ],
+            args.timeout,
+        )
+        sizes[name] = (
+            {
+                "path": str(obj.relative_to(ROOT)),
+                "bytes": obj.stat().st_size,
+            }
+            if result.returncode == 0 and obj.is_file()
+            else {"outcome": "tool-failure", "stderr": result.stderr.strip()[-200:]}
+        )
+
+    host = platform.machine()
+    runtime = {
+        "outcome": "supported" if host in ("x86_64", "x86-64") else "unsupported",
+        "host": host,
+        "detail": "The object target is x86_64.",
+    }
 
     pairs = []
     for name in ("identity", "default-o2", "mem2reg-instcombine", "simplifycfg-instcombine"):
@@ -205,6 +241,9 @@ def main():
         "schema": SCHEMA,
         "input": {"path": str(source.relative_to(ROOT)), "sha256": digest(source)},
         "outputs": outputs,
+        "times": times,
+        "sizes": sizes,
+        "runtime": runtime,
         "pairs": pairs,
         "control": control,
         "controls": controls,

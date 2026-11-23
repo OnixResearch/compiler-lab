@@ -25,6 +25,43 @@
       "sha256": "f3828fef4323f4acf31cfcf25e18f0fd00a0fc9583b0de15986e978cea687696"
     }
   },
+  "times": {
+    "identity": {
+      "opt_seconds": 0.0
+    },
+    "default-o2": {
+      "opt_seconds": 0.0213
+    },
+    "mem2reg-instcombine": {
+      "opt_seconds": 0.0114
+    },
+    "simplifycfg-instcombine": {
+      "opt_seconds": 0.0107
+    }
+  },
+  "sizes": {
+    "identity": {
+      "path": "runs/llvm-pipelines/identity.o",
+      "bytes": 760
+    },
+    "default-o2": {
+      "path": "runs/llvm-pipelines/default-o2.o",
+      "bytes": 520
+    },
+    "mem2reg-instcombine": {
+      "path": "runs/llvm-pipelines/mem2reg-instcombine.o",
+      "bytes": 760
+    },
+    "simplifycfg-instcombine": {
+      "path": "runs/llvm-pipelines/simplifycfg-instcombine.o",
+      "bytes": 760
+    }
+  },
+  "runtime": {
+    "outcome": "unsupported",
+    "host": "arm64",
+    "detail": "The object target is x86_64."
+  },
   "pairs": [
     {
       "name": "identity",

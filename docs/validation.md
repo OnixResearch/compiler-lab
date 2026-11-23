@@ -714,9 +714,11 @@ The default O2 pair is unsupported because the derived `local_unnamed_addr` attr
 The declared `sub` control is refuted as expected.
 The malformed IR and invalid pipeline controls are rejected.
 
-The [receipt](../validation/llvm_pipelines/receipt.json) records the pipelines, modules, requests, outcomes, and controls.
+The default O2 object is 520 bytes; the identity, mem2reg, and simplifycfg objects are 760 bytes.
+The O2 opt time is 0.021 s; the candidate times are about 0.011 s.
+The host is arm64, so the x86_64 runtime is unsupported.
+The [receipt](../validation/llvm_pipelines/receipt.json) records the pipelines, modules, requests, outcomes, controls, times, sizes, and runtime.
 A `--replay` run compares the input, outputs, pairs, control, and controls.
-The lane does not measure runtime or size.
 The lane does not run a held-out evaluation.
 The lane stays default off.
 
