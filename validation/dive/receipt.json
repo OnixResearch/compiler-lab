@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "issue": 264,
+  "tool": {
+    "name": "dive",
+    "version": "0.1.0",
+    "tag": "v0.1.0",
+    "commit": "94cbbed9ae02ad3d30bbe2191bd2619a839b8795",
+    "archive": "dive-v0.1.0-x86_64-unknown-linux-gnu.tar.gz",
+    "sha256": "cf0a0e2ac8fdccc2c7c73ca563ee567703a64b9ebd7f418eca6a4102263ab65d"
+  },
+  "host": {
+    "platform": "Linux",
+    "architecture": "x86_64",
+    "host": "aspen1"
+  },
+  "checks": {
+    "binary": true,
+    "tla_transcription": false,
+    "dive_check": false
+  },
+  "outcome": "partial",
+  "limitations": [
+    "The release archive digest and binary version match the pin.",
+    "The TLA+ transcriptions and the dive check did not run.",
+    "The lane is default off.",
+    "The default lanes stay unchanged."
+  ]
+}

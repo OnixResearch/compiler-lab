@@ -2643,6 +2643,17 @@ The control verdicts and state counts match the issue 52 table.
 The `#updr` result stays unsupported.
 The [re-pin receipt](../validation/veil/re-pin-276.json) records the result.
 The issue 52 evidence keeps its old pin and its separate output directory.
+
+#### Dive 0.1.0
+
+The [Dive receipt](../validation/dive/receipt.json) pins the x86-64 Linux release at `v0.1.0`.
+The tag commit is `94cbbed9ae02ad3d30bbe2191bd2619a839b8795`.
+The archive SHA-256 is `cf0a0e2ac8fdccc2c7c73ca563ee567703a64b9ebd7f418eca6a4102263ab65d`.
+The binary reports `dive 0.1.0 (v0.1.0-0-g94cbbed9)`.
+The TLA+ transcriptions and the `dive check` run did not run.
+The lane is default off.
+This record tracks [#264](https://github.com/brittonr/compiler-lab/issues/264).
+
 The models live in [`validation/veil`](../validation/veil).
 Each Veil action is named after one Stateright `Action` variant, and the
 guards, the ranks, and the bounds follow the Stateright model.
