@@ -1,0 +1,386 @@
+{
+  "schema": 6,
+  "requested_cases": 8,
+  "completed_cases": 8,
+  "passed_cases": 8,
+  "failed_cases": 0,
+  "coverage_failures": 0,
+  "baseline_region_entries": 11390,
+  "covered_region_entries": 12352,
+  "baseline_semantic_targets": 6,
+  "covered_semantic_targets": 16,
+  "corpus_size": 4,
+  "complete": true,
+  "passed": true,
+  "outcome": "pass",
+  "storage_limits": {
+    "max_bytes": 2147483648,
+    "min_free_bytes": 536870912
+  },
+  "storage_usage": {
+    "used_bytes": 204128653,
+    "free_bytes": 20116881408
+  },
+  "storage_limited": false,
+  "stop_reason": null,
+  "detail": "The 8 guided cases passed, and the retained corpus holds 4 cases and 12352 region entries.",
+  "results": [
+    {
+      "index": 0,
+      "seed": 2,
+      "parent": null,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 11390,
+      "total_region_entries": 11390,
+      "new_semantic_targets": 6,
+      "total_semantic_targets": 6,
+      "bundle": "/private/tmp/guided-suite2/frozen-linear/corpus/case-000000",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 6069208,
+        "semantic_ns": 623000,
+        "replay_ns": 2365869750,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 59391459,
+            "worker_capture_ns": 76052624,
+            "worker_encode_ns": 15139375,
+            "worker_decode_ns": 11734084,
+            "merge_ns": 14449959,
+            "parent_capture_ns": 24371583,
+            "parent_encode_ns": 11440125,
+            "worker_payload_bytes": 376464
+          },
+          "decode_ns": 5845542,
+          "evaluate_ns": 5158292,
+          "write_ns": 571666
+        },
+        "report_ns": 931916,
+        "total_ns": 2424081333
+      }
+    },
+    {
+      "index": 1,
+      "seed": 3,
+      "parent": 0,
+      "passed": true,
+      "outcome": "pass",
+      "retained": false,
+      "new_region_entries": 0,
+      "total_region_entries": 11390,
+      "new_semantic_targets": 0,
+      "total_semantic_targets": 6,
+      "bundle": null,
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 5208792,
+        "semantic_ns": 455500,
+        "replay_ns": 307618000,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 55420625,
+            "worker_capture_ns": 74992166,
+            "worker_encode_ns": 18567625,
+            "worker_decode_ns": 12668415,
+            "merge_ns": 14288043,
+            "parent_capture_ns": 18553209,
+            "parent_encode_ns": 11099542,
+            "worker_payload_bytes": 376463
+          },
+          "decode_ns": 5356000,
+          "evaluate_ns": 4335791,
+          "write_ns": 441750
+        },
+        "report_ns": 679333,
+        "total_ns": 328621041
+      }
+    },
+    {
+      "index": 2,
+      "seed": 4,
+      "parent": 0,
+      "passed": true,
+      "outcome": "pass",
+      "retained": false,
+      "new_region_entries": 0,
+      "total_region_entries": 11390,
+      "new_semantic_targets": 0,
+      "total_semantic_targets": 6,
+      "bundle": null,
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 4890041,
+        "semantic_ns": 484084,
+        "replay_ns": 300549167,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 54544790,
+            "worker_capture_ns": 73682499,
+            "worker_encode_ns": 24676417,
+            "worker_decode_ns": 12120458,
+            "merge_ns": 14221792,
+            "parent_capture_ns": 18085375,
+            "parent_encode_ns": 11376125,
+            "worker_payload_bytes": 376459
+          },
+          "decode_ns": 5418500,
+          "evaluate_ns": 4728792,
+          "write_ns": 545750
+        },
+        "report_ns": 643792,
+        "total_ns": 322298125
+      }
+    },
+    {
+      "index": 3,
+      "seed": 5,
+      "parent": 0,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 0,
+      "total_region_entries": 11390,
+      "new_semantic_targets": 5,
+      "total_semantic_targets": 11,
+      "bundle": "/private/tmp/guided-suite2/frozen-linear/corpus/case-000003",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 4510458,
+        "semantic_ns": 574291,
+        "replay_ns": 285520541,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 52352792,
+            "worker_capture_ns": 75644040,
+            "worker_encode_ns": 13761041,
+            "worker_decode_ns": 12328250,
+            "merge_ns": 14372375,
+            "parent_capture_ns": 17725376,
+            "parent_encode_ns": 14831167,
+            "worker_payload_bytes": 374865
+          },
+          "decode_ns": 5709458,
+          "evaluate_ns": 4570667,
+          "write_ns": 372250
+        },
+        "report_ns": 654875,
+        "total_ns": 311469750
+      }
+    },
+    {
+      "index": 4,
+      "seed": 6,
+      "parent": null,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 597,
+      "total_region_entries": 11987,
+      "new_semantic_targets": 4,
+      "total_semantic_targets": 15,
+      "bundle": "/private/tmp/guided-suite2/frozen-linear/corpus/case-000004",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 4848709,
+        "semantic_ns": 672708,
+        "replay_ns": 312433875,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 67140791,
+            "worker_capture_ns": 77372084,
+            "worker_encode_ns": 21310710,
+            "worker_decode_ns": 12819500,
+            "merge_ns": 16507458,
+            "parent_capture_ns": 18479167,
+            "parent_encode_ns": 9888583,
+            "worker_payload_bytes": 395264
+          },
+          "decode_ns": 6764500,
+          "evaluate_ns": 5873833,
+          "write_ns": 675042
+        },
+        "report_ns": 990208,
+        "total_ns": 345798833
+      }
+    },
+    {
+      "index": 5,
+      "seed": 7,
+      "parent": 0,
+      "passed": true,
+      "outcome": "pass",
+      "retained": false,
+      "new_region_entries": 0,
+      "total_region_entries": 11987,
+      "new_semantic_targets": 0,
+      "total_semantic_targets": 15,
+      "bundle": null,
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 6040208,
+        "semantic_ns": 442875,
+        "replay_ns": 302298500,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 58715459,
+            "worker_capture_ns": 77306208,
+            "worker_encode_ns": 18145000,
+            "worker_decode_ns": 11461959,
+            "merge_ns": 14694750,
+            "parent_capture_ns": 20320876,
+            "parent_encode_ns": 9938542,
+            "worker_payload_bytes": 376471
+          },
+          "decode_ns": 5163625,
+          "evaluate_ns": 4117625,
+          "write_ns": 554041
+        },
+        "report_ns": 789000,
+        "total_ns": 324646000
+      }
+    },
+    {
+      "index": 6,
+      "seed": 8,
+      "parent": 0,
+      "passed": true,
+      "outcome": "pass",
+      "retained": false,
+      "new_region_entries": 0,
+      "total_region_entries": 11987,
+      "new_semantic_targets": 0,
+      "total_semantic_targets": 15,
+      "bundle": null,
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 5033417,
+        "semantic_ns": 251000,
+        "replay_ns": 287439167,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 50892458,
+            "worker_capture_ns": 75364249,
+            "worker_encode_ns": 19509833,
+            "worker_decode_ns": 12445375,
+            "merge_ns": 14088626,
+            "parent_capture_ns": 16739750,
+            "parent_encode_ns": 13311583,
+            "worker_payload_bytes": 375779
+          },
+          "decode_ns": 2970084,
+          "evaluate_ns": 2426125,
+          "write_ns": 265833
+        },
+        "report_ns": 369125,
+        "total_ns": 301288500
+      }
+    },
+    {
+      "index": 7,
+      "seed": 9,
+      "parent": 0,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 365,
+      "total_region_entries": 12352,
+      "new_semantic_targets": 1,
+      "total_semantic_targets": 16,
+      "bundle": "/private/tmp/guided-suite2/frozen-linear/corpus/case-000007",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 2368875,
+        "semantic_ns": 248459,
+        "replay_ns": 177498458,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 30552874,
+            "worker_capture_ns": 37151126,
+            "worker_encode_ns": 13818666,
+            "worker_decode_ns": 6207543,
+            "merge_ns": 7700209,
+            "parent_capture_ns": 8550541,
+            "parent_encode_ns": 12675917,
+            "worker_payload_bytes": 385743
+          },
+          "decode_ns": 3073500,
+          "evaluate_ns": 2491083,
+          "write_ns": 295833
+        },
+        "report_ns": 383583,
+        "total_ns": 191709083
+      }
+    }
+  ],
+  "build_cache": {
+    "key": "8d6b2e6fd205cf0940c45be3135bb421034afd1b6b1ac42e0ec39cc7f1413a7a",
+    "status": "hit",
+    "directory": "/private/tmp/guided-suite2/cache",
+    "binary_blake3": "513ca5958a3bdd62c3930717f738380c6f9616ebeb8d611e80d8635d7a532a86",
+    "publication": "reused",
+    "corruption": null
+  },
+  "preparation": {
+    "input_scan_ns": 15139217333,
+    "lookup_ns": 5655399791,
+    "build_ns": 0,
+    "mapping_ns": 441592250,
+    "install_ns": 2199631500,
+    "total_ns": 23441229791
+  },
+  "decisions": "/private/tmp/guided-suite2/frozen-linear/decisions.json",
+  "timing": {
+    "total_ns": 28022058416,
+    "generation_ns": 38969708,
+    "semantic_ns": 3751917,
+    "replay_ns": 4339227458,
+    "decode_ns": 40301209,
+    "evaluate_ns": 33702208,
+    "feedback_write_ns": 3722165,
+    "report_ns": 8546914,
+    "counters": {
+      "worker_engine_ns": 429011248,
+      "worker_capture_ns": 567564996,
+      "worker_encode_ns": 144928667,
+      "worker_decode_ns": 91785584,
+      "merge_ns": 110323212,
+      "parent_capture_ns": 142825877,
+      "parent_encode_ns": 94561584,
+      "worker_payload_bytes": 3037508
+    }
+  }
+}

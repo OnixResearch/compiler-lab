@@ -153,8 +153,28 @@ Round-robin chose parent 1 and did not.
 The frozen-linear scorer matches the two simple controls.
 It adds no measured coverage or cost benefit.
 No trial produced a compiler failure or a semantic mismatch.
-The decision is STOP for this suite size. One seed and three cases cannot separate the policies.
+The decision is STOP for this suite size.
 The full trial bundles were local. The retained reports are summaries.
+
+A second [suite](../validation/guided/pilot-8.json) uses seed 2 and eight cases.
+The same warm cache holds all four runs.
+The [round-robin](../validation/guided/round-robin-8/guided.json),
+[seeded-random](../validation/guided/seeded-random-8/guided.json),
+[novelty-per-cost](../validation/guided/novelty-per-cost-8/guided.json), and
+[frozen-linear](../validation/guided/frozen-linear-8/guided.json) reports retain the evidence.
+
+| Policy | Retained | Regions | Targets | Seconds | Parents |
+| --- | ---: | ---: | ---: | ---: | --- |
+| round-robin | 4 | 12352 | 16 | 28.1 | fresh, 0, 0, 0, fresh, 3, 4, 0 |
+| seeded-random | 3 | 11987 | 15 | 26.2 | fresh, 0, 0, 0, fresh, 3, 4, 4 |
+| novelty-per-cost | 4 | 12352 | 16 | 26.3 | fresh, 0, 0, 0, fresh, 0, 0, 0 |
+| frozen-linear | 4 | 12352 | 16 | 28.0 | fresh, 0, 0, 0, fresh, 0, 0, 0 |
+
+The novelty and frozen policies match round-robin on coverage.
+Seeded-random retains fewer regions and targets.
+The learned scorer adds no unique benefit over the simple controls.
+The decision remains STOP. The suite is still one seed and eight cases.
+
 The live model adapter and model-failure controls remain unimplemented.
 
 ### External ranked actions

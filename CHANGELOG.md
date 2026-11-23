@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Record the eight-case guided policy suite.
+- Keep STOP after the learned scorer matches the simple controls.
 - Add the ranked external guided action boundary.
 - Fall back to round-robin on stale or invalid actions.
 - Replay external decisions without the action file.
