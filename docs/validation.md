@@ -2652,7 +2652,8 @@ The archive SHA-256 is `cf0a0e2ac8fdccc2c7c73ca563ee567703a64b9ebd7f418eca6a4102
 The binary reports `dive 0.1.0 (v0.1.0-0-g94cbbed9)`.
 The repair acceptance transcription and the `dive check` ran.
 The check exits 0 in 16 ms with liveness enabled.
-The concurrent BuildCache transcription did not run.
+The concurrent BuildCache check exits 0 in 163 ms with no counterexample.
+The cache decision model did not run.
 The lane is default off.
 This record tracks [#264](https://github.com/brittonr/compiler-lab/issues/264).
 

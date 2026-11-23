@@ -27,12 +27,21 @@
     "liveness": "present",
     "property": null
   },
+  "concurrent": {
+    "command": "dive check ConcurrentBuildCache.tla --config ConcurrentBuildCache.cfg --workers 1 --compat=tlc --output json",
+    "exit_code": 0,
+    "elapsed_ms": 163,
+    "counterexample": null,
+    "exact_states": 0,
+    "generated_states": null
+  },
   "outcome": "partial",
   "limitations": [
     "The release archive digest and binary version match the pin.",
     "The repair acceptance TLA+ check exits 0 in 16 ms.",
-    "The concurrent BuildCache transcription and its check did not run.",
-    "The exact_states metric is 0, so use the retained JSON for the count.",
+    "The concurrent BuildCache check exits 0 in 163 ms with no counterexample.",
+    "The exact_states metric is 0 for both checks, so use the retained JSON for counts.",
+    "The cache decision model is not translated.",
     "The lane is default off.",
     "The default lanes stay unchanged."
   ]
