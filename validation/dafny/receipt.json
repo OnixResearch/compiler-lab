@@ -28,7 +28,7 @@
         "status": "success",
         "verified": 2,
         "errors": 0,
-        "elapsed_ms": 1280,
+        "elapsed_ms": 1283,
         "stdout": "Verified 0/1 symbols. Waiting for Find to verify.\n\nDafny program verifier finished with 2 verified, 0 errors\n",
         "stderr": ""
       }
@@ -54,22 +54,48 @@
         "status": "success",
         "verified": 2,
         "errors": 0,
-        "elapsed_ms": 1363,
+        "elapsed_ms": 714,
         "stdout": "Verified 0/1 symbols. Waiting for Reach to verify.\n\nDafny program verifier finished with 2 verified, 0 errors\n",
         "stderr": ""
       }
     }
   ],
-  "execution": {
-    "path": "programs/driver.dfy",
-    "sha256": "9265d193664a2ad14e4b4679f429f9dca8678923754f0f9c0a191c304a204408",
-    "outcome": "executed",
-    "output": "1",
-    "stdout": "\nDafny program verifier finished with 1 verified, 0 errors\n1\n",
-    "stderr": "",
-    "exit": 0,
-    "status": "success"
-  },
+  "execution": [
+    {
+      "path": "programs/driver.dfy",
+      "sha256": "721b0a90acc4b4449bd33592771cb5949f414432fc414275eac429accc984e89",
+      "expected": [
+        "1",
+        "-1",
+        "-1"
+      ],
+      "observed": [
+        "1",
+        "-1",
+        "-1"
+      ],
+      "outcome": "executed",
+      "stdout": "\nDafny program verifier finished with 1 verified, 0 errors\n1\n-1\n-1\n",
+      "stderr": "",
+      "exit": 0,
+      "status": "success"
+    },
+    {
+      "path": "programs/driver_graph.dfy",
+      "sha256": "b34b015a575f14c374ac5665d23b33e65635361a5f2dccdf3e35a62e59b4f67c",
+      "expected": [
+        "true true true"
+      ],
+      "observed": [
+        "true true true"
+      ],
+      "outcome": "executed",
+      "stdout": "\nDafny program verifier finished with 1 verified, 0 errors\ntrue true true\n",
+      "stderr": "",
+      "exit": 0,
+      "status": "success"
+    }
+  ],
   "controls": {
     "failing_postcondition.dfy": {
       "expected": "failed",
@@ -103,7 +129,7 @@
     },
     "status": "pass"
   },
-  "generated_at": "2026-11-23T14:16:18+00:00",
+  "generated_at": "2026-11-23T14:19:08+00:00",
   "limitations": [
     "The Dafny audit reports assumptions and verify-false attributes.",
     "The tautology check is a token scan, not the Dafny AST.",

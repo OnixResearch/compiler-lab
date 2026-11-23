@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Run array and graph Dafny drivers with checked outputs.
 - Use the Dafny audit for assumption findings.
 - Record per-symbol progress and verifier time.
 - Add the default-off Dafny verification pilot.

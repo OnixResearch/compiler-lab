@@ -13,7 +13,10 @@ from pathlib import Path
 
 ISSUE = 245
 PROGRAMS = ("programs/array_find.dfy", "programs/graph_reach.dfy")
-DRIVER = "programs/driver.dfy"
+DRIVERS = (
+    ("programs/driver.dfy", ["1", "-1", "-1"]),
+    ("programs/driver_graph.dfy", ["true true true"]),
+)
 SUMMARY = re.compile(r"Dafny program verifier finished with (\d+) verified, (\d+) errors?")
 AUDIT = re.compile(r"Dafny auditor completed with (\d+) findings")
 LIMITATIONS = [
@@ -141,15 +144,19 @@ def verify(dafny, path, root, timeout_ms):
     return record
 
 
-def execute(dafny, root, timeout_ms):
-    result = run([dafny, "run", DRIVER], root, timeout_ms)
-    lines = [line for line in result["stdout"].splitlines() if line.strip()]
-    output = lines[-1] if lines else ""
+def execute(dafny, path, expected, root, timeout_ms):
+    result = run([dafny, "run", path], root, timeout_ms)
+    lines = [
+        line
+        for line in result["stdout"].splitlines()
+        if line.strip() and not line.startswith("Dafny program verifier finished")
+    ]
     return {
-        "path": DRIVER,
-        "sha256": digest((root / DRIVER).read_bytes()),
-        "outcome": "executed" if result["exit"] == 0 and output == "1" else "failed",
-        "output": output,
+        "path": path,
+        "sha256": digest((root / path).read_bytes()),
+        "expected": expected,
+        "observed": lines,
+        "outcome": "executed" if result["exit"] == 0 and lines == expected else "failed",
         "stdout": result["stdout"],
         "stderr": result["stderr"],
         "exit": result["exit"],
@@ -212,17 +219,21 @@ def replay(receipt_path, dafny, timeout_ms):
         record = next((item for item in receipt["programs"] if item["path"] == path), None)
         if record is None or record["sha256"] != digest(source):
             problems.append(f"stale-source: {path}")
-    driver = (root / DRIVER).read_bytes()
-    if digest(driver) != receipt["execution"]["sha256"]:
-        problems.append(f"stale-source: {DRIVER}")
+    for path, expected in DRIVERS:
+        driver = (root / path).read_bytes()
+        previous = next((item for item in receipt["execution"] if item["path"] == path), None)
+        if previous is None or digest(driver) != previous["sha256"]:
+            problems.append(f"stale-source: {path}")
+    for path, expected in DRIVERS:
+        execution = execute(tool["path"], path, expected, root, timeout_ms)
+        previous = next(item for item in receipt["execution"] if item["path"] == path)
+        if execution["outcome"] != previous["outcome"]:
+            problems.append(f"execution: {path}")
     for path in PROGRAMS:
         record = verify(tool["path"], path, root, timeout_ms)
         previous = next(item for item in receipt["programs"] if item["path"] == path)
         if record["verify"]["outcome"] != previous["verify"]["outcome"]:
             problems.append(f"outcome: {path}")
-    execution = execute(tool["path"], root, timeout_ms)
-    if execution["outcome"] != receipt["execution"]["outcome"]:
-        problems.append("execution")
     return problems
 
 
@@ -245,14 +256,17 @@ def main():
     args.out = args.out.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     programs = [verify(tool["path"], path, root, args.timeout_ms) for path in PROGRAMS]
-    execution = execute(tool["path"], root, args.timeout_ms)
+    executions = [
+        execute(tool["path"], path, expected, root, args.timeout_ms)
+        for path, expected in DRIVERS
+    ]
     check = controls(tool["path"], root, args.out, args.timeout_ms)
     receipt = {
         "schema": 1,
         "issue": ISSUE,
         "tool": tool,
         "programs": programs,
-        "execution": execution,
+        "execution": executions,
         "controls": check,
         "generated_at": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),
         "limitations": LIMITATIONS,
@@ -268,12 +282,12 @@ def main():
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n")
     passed = (
         all(program["verify"]["outcome"] == "verified" for program in programs)
-        and execution["outcome"] == "executed"
+        and all(item["outcome"] == "executed" for item in executions)
         and check["status"] == "pass"
         and replay_status == 0
     )
     print(
-        f"programs={len(programs)} execution={execution['outcome']} "
+        f"programs={len(programs)} executions={','.join(item['outcome'] for item in executions)} "
         f"controls={check['status']} replay={replay_status}"
     )
     return 0 if passed else 1

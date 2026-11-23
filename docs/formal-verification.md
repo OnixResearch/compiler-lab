@@ -1226,7 +1226,9 @@ This profile has no second checker. `second_opinion` was not evaluated, and no p
 The opt-in pilot verifies two authored programs with Dafny 4.11.0.
 The array program proves a linear search's postcondition.
 The graph program proves a bounded three-node reachability result.
-The driver executes the array program and prints `1`.
+The array driver runs the search on found, absent, and empty inputs.
+The graph driver runs one three-node topology.
+The expected outputs are `1, -1, -1` and `true true true`.
 
 ```sh
 nix shell nixpkgs#dafny -c sh -c \
