@@ -28,7 +28,7 @@
         "status": "success",
         "verified": 2,
         "errors": 0,
-        "elapsed_ms": 1283,
+        "elapsed_ms": 1252,
         "stdout": "Verified 0/1 symbols. Waiting for Find to verify.\n\nDafny program verifier finished with 2 verified, 0 errors\n",
         "stderr": ""
       }
@@ -54,7 +54,7 @@
         "status": "success",
         "verified": 2,
         "errors": 0,
-        "elapsed_ms": 714,
+        "elapsed_ms": 642,
         "stdout": "Verified 0/1 symbols. Waiting for Reach to verify.\n\nDafny program verifier finished with 2 verified, 0 errors\n",
         "stderr": ""
       }
@@ -102,6 +102,16 @@
       "observed": "failed",
       "match": true
     },
+    "false_invariant.dfy": {
+      "expected": "failed",
+      "observed": "failed",
+      "match": true
+    },
+    "off_by_one.dfy": {
+      "expected": "failed",
+      "observed": "failed",
+      "match": true
+    },
     "assume.dfy": {
       "expected": "refused",
       "observed": "refused",
@@ -129,7 +139,7 @@
     },
     "status": "pass"
   },
-  "generated_at": "2026-11-23T14:19:08+00:00",
+  "generated_at": "2026-11-23T14:20:43+00:00",
   "limitations": [
     "The Dafny audit reports assumptions and verify-false attributes.",
     "The tautology check is a token scan, not the Dafny AST.",

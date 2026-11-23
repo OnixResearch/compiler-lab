@@ -1236,7 +1236,7 @@ nix shell nixpkgs#dafny -c sh -c \
 ```
 
 The [receipt](../validation/dafny/receipt.json) records the tool identity, source hashes, verifier counts, raw output, execution, controls, and replay.
-The controls cover a failing postcondition, `assume`, `{:verify false}`, a tautological postcondition, a malformed tool output, and a missing tool.
+The controls cover a failing postcondition, `assume`, `{:verify false}`, a tautological postcondition, a false invariant, an off-by-one invariant, a malformed tool output, and a missing tool.
 
 The Dafny audit reports assumptions and `{:verify false}` attributes.
 The tautology check is a token scan, not the Dafny AST.

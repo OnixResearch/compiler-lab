@@ -167,6 +167,8 @@ def execute(dafny, path, expected, root, timeout_ms):
 def controls(dafny, root, out, timeout_ms):
     expected = {
         "failing_postcondition.dfy": "failed",
+        "false_invariant.dfy": "failed",
+        "off_by_one.dfy": "failed",
         "assume.dfy": "refused",
         "verify_false.dfy": "refused",
         "tautology.dfy": "refused",

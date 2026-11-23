@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add false-invariant and off-by-one Dafny controls.
 - Run array and graph Dafny drivers with checked outputs.
 - Use the Dafny audit for assumption findings.
 - Record per-symbol progress and verifier time.
