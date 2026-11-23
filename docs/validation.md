@@ -708,8 +708,9 @@ python3 validation/wasm_fuzz/run.py \
 
 The profile disables GC, reference types, SIMD, threads, exceptions, tail calls, memory64, and bulk memory.
 The export contract has an i32 `f` and an i64 `g`.
-Four seeds agree on the `f` result and the normalized trap.
+Twelve seeds agree on the `f` result and the normalized trap.
 wasmi 2.0.2 agrees on the same result and trap.
+The boundary `(0, 0)` call and the `g` export agree across the engines.
 A labeled faulty Winch adapter is shrunk under the same predicate.
 The minimized disagreement replays under the same predicate and engines.
 The malformed and missing-engine controls are rejected.

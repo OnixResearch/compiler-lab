@@ -11,7 +11,7 @@ from pathlib import Path
 
 SCHEMA = "compiler-lab.wasm-fuzz-receipt/v1"
 ROOT = Path(__file__).resolve().parent.parent.parent
-SEEDS = ["compiler-lab", "wasm-seed-1", "wasm-seed-2", "wasm-seed-3"]
+SEEDS = [f"wasm-seed-{index}" for index in range(12)]
 PROFILE = [
     "--min-memories", "0", "--max-memories", "0",
     "--min-imports", "0", "--max-imports", "0",
@@ -114,6 +114,12 @@ def main():
         cranelift = invoke(args.wasmtime, "cranelift", module, "f", [3, 5], args.timeout)
         winch = invoke(args.wasmtime, "winch", module, "f", [3, 5], args.timeout)
         wasmi = invoke_wasmi(args.wasmi, module, "f", [3, 5], args.timeout)
+        f_zero = invoke(args.wasmtime, "cranelift", module, "f", [0, 0], args.timeout)
+        f_zero_winch = invoke(args.wasmtime, "winch", module, "f", [0, 0], args.timeout)
+        f_zero_wasmi = invoke_wasmi(args.wasmi, module, "f", [0, 0], args.timeout)
+        g = invoke(args.wasmtime, "cranelift", module, "g", [7], args.timeout)
+        g_winch = invoke(args.wasmtime, "winch", module, "g", [7], args.timeout)
+        g_wasmi = invoke_wasmi(args.wasmi, module, "g", [7], args.timeout)
         same_trap = (
             "unreachable" in " ".join(cranelift["stderr"])
             and "unreachable" in " ".join(winch["stderr"])
@@ -128,11 +134,19 @@ def main():
                 "cranelift": cranelift,
                 "winch": winch,
                 "wasmi": wasmi,
+                "f_zero": f_zero,
+                "f_zero_winch": f_zero_winch,
+                "f_zero_wasmi": f_zero_wasmi,
+                "g": g,
+                "g_winch": g_winch,
+                "g_wasmi": g_wasmi,
                 "same_trap": same_trap,
                 "agreement": cranelift["stdout"] == winch["stdout"]
                 and cranelift["stdout"] == winch["stdout"]
                 and same_trap,
                 "interpreter_agreement": cranelift["stdout"] == wasmi["stdout"]
+                and f_zero["stdout"] == f_zero_wasmi["stdout"]
+                and g["stdout"] == g_wasmi["stdout"]
                 and cranelift["stdout"] == wasmi["stdout"]
                 and ("unreachable" in " ".join(wasmi["stderr"]))
                 == ("unreachable" in " ".join(cranelift["stderr"])),

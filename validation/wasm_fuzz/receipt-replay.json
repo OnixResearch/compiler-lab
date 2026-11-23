@@ -39,21 +39,21 @@
   ],
   "cases": [
     {
-      "seed": "compiler-lab",
+      "seed": "wasm-seed-0",
       "outcome": "completed",
-      "module": "runs/wasm-fuzz/compiler-lab.wasm",
-      "module_sha256": "edbdbdf14dbda843bf2bc2b36ceefe3e672842070fa5cb40a9b14a2def4d172c",
+      "module": "runs/wasm-fuzz/wasm-seed-0.wasm",
+      "module_sha256": "11ccb4ade7e2f1c26e7adecd0112fd90d17c121af280ec84ae9c4a7ad87b99e6",
       "cranelift": {
         "exit": 134,
         "stdout": "",
         "stderr": [
           "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
-          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/compiler-lab.wasm`",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-0.wasm`",
           "",
           "Caused by:",
           "    0: failed to invoke `f`",
           "    1: error while executing at wasm backtrace:",
-          "    0:     0x3d - <unknown>!<wasm function 2>",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
           "    2: wasm trap: wasm `unreachable` instruction executed"
         ]
       },
@@ -62,12 +62,12 @@
         "stdout": "",
         "stderr": [
           "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
-          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/compiler-lab.wasm`",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-0.wasm`",
           "",
           "Caused by:",
           "    0: failed to invoke `f`",
           "    1: error while executing at wasm backtrace:",
-          "    0:     0x3d - <unknown>!<wasm function 2>",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
           "    2: wasm trap: wasm `unreachable` instruction executed"
         ]
       },
@@ -76,6 +76,76 @@
         "stdout": "",
         "stderr": [
           "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-0.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-0.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-0.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-0.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of g: wasm `unreachable` instruction executed"
         ]
       },
       "same_trap": true,
@@ -122,6 +192,76 @@
           "Error: failed during execution of f: wasm `unreachable` instruction executed"
         ]
       },
+      "f_zero": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-1.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-1.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-1.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-1.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of g: wasm `unreachable` instruction executed"
+        ]
+      },
       "same_trap": true,
       "agreement": true,
       "interpreter_agreement": true
@@ -164,6 +304,76 @@
         "stdout": "",
         "stderr": [
           "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-2.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-2.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-2.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-2.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of g: wasm `unreachable` instruction executed"
         ]
       },
       "same_trap": true,
@@ -210,6 +420,988 @@
           "Error: failed during execution of f: wasm `unreachable` instruction executed"
         ]
       },
+      "f_zero": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-3.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-3.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-3.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-3.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of g: wasm `unreachable` instruction executed"
+        ]
+      },
+      "same_trap": true,
+      "agreement": true,
+      "interpreter_agreement": true
+    },
+    {
+      "seed": "wasm-seed-4",
+      "outcome": "completed",
+      "module": "runs/wasm-fuzz/wasm-seed-4.wasm",
+      "module_sha256": "11ccb4ade7e2f1c26e7adecd0112fd90d17c121af280ec84ae9c4a7ad87b99e6",
+      "cranelift": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-4.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-4.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-4.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-4.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-4.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-4.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of g: wasm `unreachable` instruction executed"
+        ]
+      },
+      "same_trap": true,
+      "agreement": true,
+      "interpreter_agreement": true
+    },
+    {
+      "seed": "wasm-seed-5",
+      "outcome": "completed",
+      "module": "runs/wasm-fuzz/wasm-seed-5.wasm",
+      "module_sha256": "9c01e6dcba1712a97f7575daa0ba33816b2e20d3d97b02ab3a043088976dfa32",
+      "cranelift": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-5.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-5.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-5.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-5.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-5.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-5.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of g: wasm `unreachable` instruction executed"
+        ]
+      },
+      "same_trap": true,
+      "agreement": true,
+      "interpreter_agreement": true
+    },
+    {
+      "seed": "wasm-seed-6",
+      "outcome": "completed",
+      "module": "runs/wasm-fuzz/wasm-seed-6.wasm",
+      "module_sha256": "015cc917da22c86a384c0e924de2e6ebea5df95a0e04e06a55ed4335a19034bd",
+      "cranelift": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-6.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-6.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-6.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-6.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-6.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-6.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of g: wasm `unreachable` instruction executed"
+        ]
+      },
+      "same_trap": true,
+      "agreement": true,
+      "interpreter_agreement": true
+    },
+    {
+      "seed": "wasm-seed-7",
+      "outcome": "completed",
+      "module": "runs/wasm-fuzz/wasm-seed-7.wasm",
+      "module_sha256": "90def1745a81b57359132fd1c13578a2cedf8ad0a5d5dad6dcee67eeb93da099",
+      "cranelift": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-7.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-7.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-7.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-7.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-7.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-7.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of g: wasm `unreachable` instruction executed"
+        ]
+      },
+      "same_trap": true,
+      "agreement": true,
+      "interpreter_agreement": true
+    },
+    {
+      "seed": "wasm-seed-8",
+      "outcome": "completed",
+      "module": "runs/wasm-fuzz/wasm-seed-8.wasm",
+      "module_sha256": "11ccb4ade7e2f1c26e7adecd0112fd90d17c121af280ec84ae9c4a7ad87b99e6",
+      "cranelift": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-8.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-8.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-8.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-8.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-8.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-8.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of g: wasm `unreachable` instruction executed"
+        ]
+      },
+      "same_trap": true,
+      "agreement": true,
+      "interpreter_agreement": true
+    },
+    {
+      "seed": "wasm-seed-9",
+      "outcome": "completed",
+      "module": "runs/wasm-fuzz/wasm-seed-9.wasm",
+      "module_sha256": "9c01e6dcba1712a97f7575daa0ba33816b2e20d3d97b02ab3a043088976dfa32",
+      "cranelift": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-9.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-9.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-9.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-9.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-9.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-9.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of g: wasm `unreachable` instruction executed"
+        ]
+      },
+      "same_trap": true,
+      "agreement": true,
+      "interpreter_agreement": true
+    },
+    {
+      "seed": "wasm-seed-10",
+      "outcome": "completed",
+      "module": "runs/wasm-fuzz/wasm-seed-10.wasm",
+      "module_sha256": "9c01e6dcba1712a97f7575daa0ba33816b2e20d3d97b02ab3a043088976dfa32",
+      "cranelift": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-10.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-10.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-10.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-10.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3b - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-10.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-10.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3f - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of g: wasm `unreachable` instruction executed"
+        ]
+      },
+      "same_trap": true,
+      "agreement": true,
+      "interpreter_agreement": true
+    },
+    {
+      "seed": "wasm-seed-11",
+      "outcome": "completed",
+      "module": "runs/wasm-fuzz/wasm-seed-11.wasm",
+      "module_sha256": "fba84fe34185bc3a8e9d4c412ea7de14dc4ae0799b5afc198b1ef82baa0b257c",
+      "cranelift": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-11.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3c - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-11.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3c - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-11.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3c - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-11.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `f`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x3c - <unknown>!<wasm function 2>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "f_zero_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of f: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-11.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x40 - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_winch": {
+        "exit": 134,
+        "stdout": "",
+        "stderr": [
+          "warning: using `--invoke` with a function that takes arguments is experimental and may break in the future",
+          "Error: failed to run main module `/Users/brittonr/git/compiler-lab/runs/wasm-fuzz/wasm-seed-11.wasm`",
+          "",
+          "Caused by:",
+          "    0: failed to invoke `g`",
+          "    1: error while executing at wasm backtrace:",
+          "    0:     0x40 - <unknown>!<wasm function 3>",
+          "    2: wasm trap: wasm `unreachable` instruction executed"
+        ]
+      },
+      "g_wasmi": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": [
+          "Error: failed during execution of g: wasm `unreachable` instruction executed"
+        ]
+      },
       "same_trap": true,
       "agreement": true,
       "interpreter_agreement": true
@@ -217,8 +1409,8 @@
   ],
   "fault": {
     "outcome": "shrunk",
-    "original": "runs/wasm-fuzz/compiler-lab.wasm",
-    "original_sha256": "edbdbdf14dbda843bf2bc2b36ceefe3e672842070fa5cb40a9b14a2def4d172c",
+    "original": "runs/wasm-fuzz/wasm-seed-0.wasm",
+    "original_sha256": "11ccb4ade7e2f1c26e7adecd0112fd90d17c121af280ec84ae9c4a7ad87b99e6",
     "shrunken": "runs/wasm-fuzz/shrunken.wasm",
     "shrunken_sha256": "58d4e9878f59a144aea27386fa0164cd110d8bbf420b640498a5d18223dc7ed9",
     "exit": 0,
@@ -229,9 +1421,9 @@
     "missing_engine": "unavailable"
   },
   "summary": {
-    "cases": 4,
-    "agreement": 4,
-    "interpreter_agreement": 4,
+    "cases": 12,
+    "agreement": 12,
+    "interpreter_agreement": 12,
     "fault": "shrunk",
     "controls": {
       "malformed": "malformed",

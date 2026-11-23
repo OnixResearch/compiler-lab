@@ -3,6 +3,7 @@
 ## Unreleased
 - Add a default-off Wasm fuzz and shrink lane.
 - Add the wasmi interpreter and minimized replay to the Wasm fuzz lane.
+- Widen the Wasm fuzz corpus to twelve seeds and both exports.
 - Add a default-off LLVM pipeline pair lane.
 - Add a replay mode to the LLVM pipeline lane.
 - Add object sizes, pipeline times, and the runtime limit to the LLVM pipeline lane.
