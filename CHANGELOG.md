@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Add a default-off pinned Dylint diagnostic and proposal pilot.
+- Extend the Dylint pilot with Unicode, multi-part, replay, and storage controls.
 - Add a default-off Cargo 1.100 shared build-directory scenario.
 - Add a default-off pinned ABI Cafe C ABI profile check.
 - Add a value-mismatch fixture and replay to the ABI Cafe lane.

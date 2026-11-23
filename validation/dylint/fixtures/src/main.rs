@@ -1,3 +1,4 @@
+// café
 #![allow(unused_must_use)]
 
 use std::env::VarError;
@@ -172,4 +173,8 @@ pub mod transitive {
 
 pub fn manual_answer() -> u32 {
     41 + 1
+}
+
+pub fn manual_parts() -> u32 {
+    1 + 1
 }

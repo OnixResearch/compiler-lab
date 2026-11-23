@@ -696,7 +696,7 @@ The lane does not add an ABI to the default `run` or `all` commands.
 
 ### Dylint effect and proposal pilot
 
-The opt-in lane runs a pinned Dylint effect lint and a small proposal lint. The lane is default off.
+The opt-in lane runs a pinned Dylint effect lint and two small proposal lints. The lane is default off.
 The source is the Dylint v6.4.0 example under Apache-2.0 or MIT. The [licenses](../validation/dylint/LICENSES/) are retained.
 
 Install the pinned toolchain and binaries:
@@ -712,22 +712,28 @@ python3 validation/dylint/run.py --dylint-root .tools/dylint \
   --out validation/dylint/receipt.json
 ```
 
-The [fixture](../validation/dylint/fixtures/src/main.rs) includes the upstream bad and good callers.
-The effect lint reports 5 warnings on the bad callers at lines 32, 37, 41, 97, and 103.
-The manual-answer lint reports one warning with a `42` suggestion at line 174.
-The [receipt](../validation/dylint/receipt.json) records the toolchain, library, commands, findings, suggestions, and controls.
+The [fixture](../validation/dylint/fixtures/src/main.rs) starts with a `café` comment and includes the upstream bad and good callers.
+The effect lint reports 5 warnings at lines 33, 38, 42, 98, and 104.
+The manual-answer lint reports one warning with a `42` suggestion at line 175.
+The parts lint reports one warning at line 179 with two `2` and `3` suggestions.
+The [receipt](../validation/dylint/receipt.json) records the toolchain, libraries, commands, findings, suggestions, storage, and controls.
 
 The controls cover an empty library, a compile failure, a denied severity, a timeout, an absent toolchain, a missing library, and malformed output.
-The empty library yields no effect or manual findings, so the expected count fails.
+A one-MiB storage limit is a separate control.
+The empty library yields no effect or proposal findings, so the expected count fails.
 The denied severity exits nonzero and keeps the 5 effect findings.
-The proposal gate applies the suggestion to a copy. The original and suggested programs print 42.
+The proposal gate applies the manual suggestion to a copy with the Unicode prefix. The original and suggested programs print 42.
 A `43` replacement prints 43 and is rejected.
-The stale and ambiguous suggestion controls are rejected.
+The parts diagnostic is rejected as ambiguous. The stale source is rejected.
+
+`--replay <receipt>` reruns the diagnostics and checks the toolchain, library, profile, fixture, command, and findings identities.
+`--max-storage-mib 1` reports `storage-limit` for the work directory.
+The default limit is 4096 MiB.
 
 The effect lint's loop, cross-crate, and work-limit gaps remain outside the completeness claim.
 The proposal gate is this lane's behavior check, not the lab repair contract.
 The lane does not run a bulk fix.
-The unicode, multi-part, live, and storage controls remain open.
+The live and work-limit fixtures remain open.
 The source and fixture provenance are recorded in the [readme](../validation/dylint/README.md).
 
 ### YARPGen differential corpus

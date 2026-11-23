@@ -19,6 +19,10 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def dir_size(path):
+    return sum(entry.stat().st_size for entry in Path(path).rglob("*") if entry.is_file())
+
+
 def parse_findings(stdout):
     findings = []
     for line in stdout.splitlines():
@@ -84,9 +88,14 @@ def apply_suggestion(source, finding):
     replacement = edit.get("replacement")
     if not isinstance(start, int) or not isinstance(end, int) or replacement is None:
         return None, "unmappable"
-    if start < 0 or end < start or end > len(source):
+    data = source.encode()
+    if start < 0 or end < start or end > len(data):
         return None, "unmappable"
-    return source[:start] + replacement + source[end:], None
+    try:
+        replacement_bytes = replacement.encode()
+    except UnicodeEncodeError:
+        return None, "unmappable"
+    return (data[:start] + replacement_bytes + data[end:]).decode(), None
 
 
 def run_dylint(cargo, fixture, lint_path, pattern, env, timeout, out_dir, label):
@@ -165,6 +174,8 @@ def main():
     parser.add_argument("--dylint-root", default=".tools/dylint")
     parser.add_argument("--out", default="validation/dylint/receipt.json")
     parser.add_argument("--timeout", type=float, default=300)
+    parser.add_argument("--replay", default="")
+    parser.add_argument("--max-storage-mib", type=int, default=4096)
     args = parser.parse_args()
 
     lane = Path(__file__).resolve().parent
@@ -245,6 +256,8 @@ def main():
         if manual and manual[0]["suggestions"]
         else None
     )
+    parts = [finding for finding in findings if finding["code"] == profile["lints"]["parts"]]
+    parts_suggestions = len(parts[0]["suggestions"]) if parts else 0
     accepted_main = (
         main_result["outcome"] == "complete"
         and len(effect) == profile["expected_effect"]
@@ -252,7 +265,34 @@ def main():
         and len(manual) == profile["expected_manual"]
         and manual[0]["line"] == profile["manual_line"]
         and manual_suggestion == "42"
+        and len(parts) == profile["expected_parts"]
+        and parts[0]["line"] == profile["parts_line"]
+        and parts_suggestions == 2
     )
+
+    if args.replay:
+        previous = json.loads(Path(args.replay).read_text())
+        checks = {
+            "schema": previous.get("schema") == SCHEMA,
+            "profile_sha256": previous["profile"]["sha256"]
+            == digest(lane / "profile.json"),
+            "fixture_sha256": previous["profile"]["fixture_sha256"]
+            == digest(lane / "fixtures" / "src" / "main.rs"),
+            "cargo_dylint_sha256": previous["toolchain"]["cargo_dylint_sha256"]
+            == digest(cargo_dylint),
+            "dylint_link_sha256": previous["toolchain"]["dylint_link_sha256"]
+            == digest(dylint_link),
+            "rustc": previous["toolchain"]["rustc"] == rustc_version,
+            "target": previous["toolchain"]["target"] == target,
+            "outcome": previous["main"]["outcome"] == main_result["outcome"],
+            "command": previous["main"]["command"] == main_result["command"],
+            "findings": previous["main"]["findings"] == main_result["findings"],
+        }
+        ok = all(checks.values())
+        print(f"replay: {ok}, checks={checks}")
+        if not ok:
+            sys.exit(1)
+        return
 
     empty_result = run_dylint(
         cargo,
@@ -385,17 +425,30 @@ def main():
             stale_text is None
             or hashlib.sha256(stale_source.encode()).hexdigest() != hashlib.sha256(source.encode()).hexdigest()
         )
-        ambiguous = manual[0]["suggestions"] + manual[0]["suggestions"]
-        _, ambiguous_error = apply_suggestion(source, {"suggestions": ambiguous})
+        _, ambiguous_error = apply_suggestion(source, parts[0]) if parts else (None, "missing")
         gate["ambiguous_rejected"] = ambiguous_error == "ambiguous"
+        gate["unicode_source"] = "café" in source
         gate["status"] = "pass" if (
             gate.get("suggested_accepted")
             and gate.get("wrong_rejected")
             and gate["stale_rejected"]
             and gate.get("ambiguous_rejected")
+            and gate["unicode_source"]
         ) else "fail"
     else:
         gate["status"] = "fail"
+
+    used = dir_size(work)
+    storage = {
+        "bytes": used,
+        "limit_mib": args.max_storage_mib,
+        "within": used <= args.max_storage_mib * 1024 * 1024,
+    }
+    storage_control = {
+        "limit_mib": 1,
+        "bytes": used,
+        "outcome": "storage-limit" if used > 1024 * 1024 else "accepted",
+    }
 
     summary = {
         "main_accepted": accepted_main,
@@ -407,6 +460,7 @@ def main():
         "missing_rejected": missing_rejected,
         "malformed_rejected": malformed_rejected,
         "crash_rejected": crash_rejected,
+        "storage_rejected": storage_control["outcome"] == "storage-limit",
         "gate": gate["status"],
     }
     summary["status"] = (
@@ -423,9 +477,11 @@ def main():
                 "missing_rejected",
                 "malformed_rejected",
                 "crash_rejected",
+                "storage_rejected",
             )
         )
         and summary["gate"] == "pass"
+        and storage["within"]
         else "fail"
     )
 
@@ -447,6 +503,7 @@ def main():
             "fixture_sha256": digest(lane / "fixtures" / "src" / "main.rs"),
         },
         "main": main_result,
+        "storage": storage,
         "controls": {
             "empty": empty_result,
             "compile": compile_result,
@@ -456,6 +513,7 @@ def main():
             "missing": missing_result,
             "malformed": malformed_rejected,
             "crash": crash_rejected,
+            "storage": storage_control,
         },
         "proposal_gate": gate,
         "summary": summary,

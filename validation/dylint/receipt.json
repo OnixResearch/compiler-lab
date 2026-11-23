@@ -17,12 +17,13 @@
   },
   "profile": {
     "path": "validation/dylint/profile.json",
-    "sha256": "1579f0b643ff8d32028e266fbd95d0134d971b67b330606a667e721e781f8a6c",
+    "sha256": "8d6bb0d876f402fffcfaa260632bf972f432b2ed4049dbaaaae75b3eb70ce450",
     "lints": {
       "effect": "non_local_effect_before_unhandled_error",
-      "manual": "manual_answer"
+      "manual": "manual_answer",
+      "parts": "manual_parts"
     },
-    "fixture_sha256": "35dee7a5eef282d4e2a8779a27a3c211c0712186525e9ac4797c33680ce75f9f"
+    "fixture_sha256": "ecdd648c399c3182996805ab400ed99c9854d38b9dc0b575466af736797aad06"
   },
   "main": {
     "label": "main",
@@ -34,7 +35,7 @@
         "code": "non_local_effect_before_unhandled_error",
         "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
         "file": "src/main.rs",
-        "line": 32,
+        "line": 33,
         "spans": 1,
         "suggestions": []
       },
@@ -43,7 +44,7 @@
         "code": "non_local_effect_before_unhandled_error",
         "message": "unhandled call to `non_local_effect_call_with_mut_ref`, which performs a non-local effect before returning an error",
         "file": "src/main.rs",
-        "line": 37,
+        "line": 38,
         "spans": 1,
         "suggestions": []
       },
@@ -52,7 +53,7 @@
         "code": "non_local_effect_before_unhandled_error",
         "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
         "file": "src/main.rs",
-        "line": 41,
+        "line": 42,
         "spans": 1,
         "suggestions": []
       },
@@ -61,7 +62,7 @@
         "code": "non_local_effect_before_unhandled_error",
         "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
         "file": "src/main.rs",
-        "line": 97,
+        "line": 98,
         "spans": 1,
         "suggestions": []
       },
@@ -70,7 +71,7 @@
         "code": "non_local_effect_before_unhandled_error",
         "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
         "file": "src/main.rs",
-        "line": 103,
+        "line": 104,
         "spans": 1,
         "suggestions": []
       },
@@ -79,17 +80,49 @@
         "code": "manual_answer",
         "message": "manual answer expression",
         "file": "src/main.rs",
-        "line": 174,
+        "line": 175,
         "spans": 1,
         "suggestions": [
           {
             "replacement": "42",
             "applicability": "MachineApplicable",
             "span": {
-              "byte_start": 4864,
-              "byte_end": 4870,
-              "line_start": 174,
-              "line_end": 174,
+              "byte_start": 4873,
+              "byte_end": 4879,
+              "line_start": 175,
+              "line_end": 175,
+              "file_name": "src/main.rs"
+            }
+          }
+        ]
+      },
+      {
+        "level": "warning",
+        "code": "manual_parts",
+        "message": "manual parts expression",
+        "file": "src/main.rs",
+        "line": 179,
+        "spans": 1,
+        "suggestions": [
+          {
+            "replacement": "2",
+            "applicability": "Unspecified",
+            "span": {
+              "byte_start": 4918,
+              "byte_end": 4923,
+              "line_start": 179,
+              "line_end": 179,
+              "file_name": "src/main.rs"
+            }
+          },
+          {
+            "replacement": "3",
+            "applicability": "Unspecified",
+            "span": {
+              "byte_start": 4918,
+              "byte_end": 4923,
+              "line_start": 179,
+              "line_end": 179,
               "file_name": "src/main.rs"
             }
           }
@@ -109,12 +142,17 @@
       "--message-format=json"
     ],
     "json": "runs/dylint/aarch64-apple-darwin/reports/main.json",
-    "json_sha256": "02617f8ce0e7ebb936695d76ec49af658ddb2a2c8a32c4c7821cf0e8f161d554",
+    "json_sha256": "a8e54171912697f13b81a4415de3dba839ae1759e5ba5d072b85583f54710362",
     "stderr": [
       "Checking with toolchain `nightly-2026-08-20-aarch64-apple-darwin`",
       "    Checking dylint-effect-fixture v0.1.0 (/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixture)",
-      "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.90s"
+      "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.06s"
     ]
+  },
+  "storage": {
+    "bytes": 172682143,
+    "limit_mib": 4096,
+    "within": true
   },
   "controls": {
     "empty": {
@@ -137,7 +175,7 @@
       "stderr": [
         "Checking with toolchain `nightly-2026-08-20-aarch64-apple-darwin`",
         "    Checking dylint-effect-fixture v0.1.0 (/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixture)",
-        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.27s"
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.14s"
       ]
     },
     "compile": {
@@ -150,7 +188,7 @@
           "code": null,
           "message": "expected expression, found `}`",
           "file": "src/main.rs",
-          "line": 175,
+          "line": 176,
           "spans": 1,
           "suggestions": []
         }
@@ -168,10 +206,10 @@
         "--message-format=json"
       ],
       "json": "runs/dylint/aarch64-apple-darwin/reports/compile.json",
-      "json_sha256": "a273dbc25abab78291f87272f91473c5e5cb5e4f809e54b0b900b07f7c48f063",
+      "json_sha256": "01474faa629e2f37929396ab6eb84a148732b6ef840f6e7aa4fb3e0a31b9800e",
       "stderr": [
         "    ::group::Full command",
-        "    env -u CARGO -u RUSTC CLIPPY_DISABLE_DOCS_LINKS=\"null\" DYLINT_LIBS=\"[\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libeffect_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libempty_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libmanual_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\"]\" DYLINT_METADATA=\"null\" DYLINT_NO_DEPS=\"0\" DYLINT_TOML_DIGEST=\"eaa87db9d14143b4\" RUSTC_WORKSPACE_WRAPPER=\"/Users/brittonr/.dylint_drivers/nightly-2026-08-20-aarch64-apple-darwin/dylint-driver\" RUSTUP_TOOLCHAIN=\"nightly-2026-08-20-aarch64-apple-darwin\" \"cargo\" \"check\" \"--target-dir\" \"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/target/nightly-2026-08-20-aarch64-apple-darwin\" \"--manifest-path\" \"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixtures/compile/Cargo.toml\" \"--message-format=json\"",
+        "    env -u CARGO -u RUSTC CLIPPY_DISABLE_DOCS_LINKS=\"null\" DYLINT_LIBS=\"[\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libeffect_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libempty_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libmanual_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libparts_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\"]\" DYLINT_METADATA=\"null\" DYLINT_NO_DEPS=\"0\" DYLINT_TOML_DIGEST=\"eaa87db9d14143b4\" RUSTC_WORKSPACE_WRAPPER=\"/Users/brittonr/.dylint_drivers/nightly-2026-08-20-aarch64-apple-darwin/dylint-driver\" RUSTUP_TOOLCHAIN=\"nightly-2026-08-20-aarch64-apple-darwin\" \"cargo\" \"check\" \"--target-dir\" \"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/target/nightly-2026-08-20-aarch64-apple-darwin\" \"--manifest-path\" \"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixtures/compile/Cargo.toml\" \"--message-format=json\"",
         "    ::endgroup::"
       ]
     },
@@ -185,7 +223,7 @@
           "code": "non_local_effect_before_unhandled_error",
           "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
           "file": "src/main.rs",
-          "line": 33,
+          "line": 34,
           "spans": 1,
           "suggestions": []
         },
@@ -194,7 +232,7 @@
           "code": "non_local_effect_before_unhandled_error",
           "message": "unhandled call to `non_local_effect_call_with_mut_ref`, which performs a non-local effect before returning an error",
           "file": "src/main.rs",
-          "line": 38,
+          "line": 39,
           "spans": 1,
           "suggestions": []
         },
@@ -203,7 +241,7 @@
           "code": "non_local_effect_before_unhandled_error",
           "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
           "file": "src/main.rs",
-          "line": 42,
+          "line": 43,
           "spans": 1,
           "suggestions": []
         },
@@ -212,7 +250,7 @@
           "code": "non_local_effect_before_unhandled_error",
           "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
           "file": "src/main.rs",
-          "line": 98,
+          "line": 99,
           "spans": 1,
           "suggestions": []
         },
@@ -221,7 +259,7 @@
           "code": "non_local_effect_before_unhandled_error",
           "message": "unhandled call to `non_local_effect_deref_assign`, which performs a non-local effect before returning an error",
           "file": "src/main.rs",
-          "line": 104,
+          "line": 105,
           "spans": 1,
           "suggestions": []
         },
@@ -230,17 +268,49 @@
           "code": "manual_answer",
           "message": "manual answer expression",
           "file": "src/main.rs",
-          "line": 175,
+          "line": 176,
           "spans": 1,
           "suggestions": [
             {
               "replacement": "42",
               "applicability": "MachineApplicable",
               "span": {
-                "byte_start": 4914,
-                "byte_end": 4920,
-                "line_start": 175,
-                "line_end": 175,
+                "byte_start": 4923,
+                "byte_end": 4929,
+                "line_start": 176,
+                "line_end": 176,
+                "file_name": "src/main.rs"
+              }
+            }
+          ]
+        },
+        {
+          "level": "warning",
+          "code": "manual_parts",
+          "message": "manual parts expression",
+          "file": "src/main.rs",
+          "line": 180,
+          "spans": 1,
+          "suggestions": [
+            {
+              "replacement": "2",
+              "applicability": "Unspecified",
+              "span": {
+                "byte_start": 4968,
+                "byte_end": 4973,
+                "line_start": 180,
+                "line_end": 180,
+                "file_name": "src/main.rs"
+              }
+            },
+            {
+              "replacement": "3",
+              "applicability": "Unspecified",
+              "span": {
+                "byte_start": 4968,
+                "byte_end": 4973,
+                "line_start": 180,
+                "line_end": 180,
                 "file_name": "src/main.rs"
               }
             }
@@ -260,10 +330,10 @@
         "--message-format=json"
       ],
       "json": "runs/dylint/aarch64-apple-darwin/reports/deny.json",
-      "json_sha256": "108facd90fea862723c90d5ff2e1743f495d29dc697e925f38b417015cc2082a",
+      "json_sha256": "40f2aa5caa857006d38be9f020eca461fc9109db4090b44058f261cf9634c5f6",
       "stderr": [
         "    ::group::Full command",
-        "    env -u CARGO -u RUSTC CLIPPY_DISABLE_DOCS_LINKS=\"null\" DYLINT_LIBS=\"[\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libeffect_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libempty_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libmanual_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\"]\" DYLINT_METADATA=\"null\" DYLINT_NO_DEPS=\"0\" DYLINT_TOML_DIGEST=\"eaa87db9d14143b4\" RUSTC_WORKSPACE_WRAPPER=\"/Users/brittonr/.dylint_drivers/nightly-2026-08-20-aarch64-apple-darwin/dylint-driver\" RUSTUP_TOOLCHAIN=\"nightly-2026-08-20-aarch64-apple-darwin\" \"cargo\" \"check\" \"--target-dir\" \"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/target/nightly-2026-08-20-aarch64-apple-darwin\" \"--manifest-path\" \"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixtures/deny/Cargo.toml\" \"--message-format=json\"",
+        "    env -u CARGO -u RUSTC CLIPPY_DISABLE_DOCS_LINKS=\"null\" DYLINT_LIBS=\"[\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libeffect_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libempty_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libmanual_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\",\\\"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/libraries/nightly-2026-08-20-aarch64-apple-darwin/release/libparts_lint@nightly-2026-08-20-aarch64-apple-darwin.dylib\\\"]\" DYLINT_METADATA=\"null\" DYLINT_NO_DEPS=\"0\" DYLINT_TOML_DIGEST=\"eaa87db9d14143b4\" RUSTC_WORKSPACE_WRAPPER=\"/Users/brittonr/.dylint_drivers/nightly-2026-08-20-aarch64-apple-darwin/dylint-driver\" RUSTUP_TOOLCHAIN=\"nightly-2026-08-20-aarch64-apple-darwin\" \"cargo\" \"check\" \"--target-dir\" \"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/cargo-target/dylint/target/nightly-2026-08-20-aarch64-apple-darwin\" \"--manifest-path\" \"/Users/brittonr/git/compiler-lab/runs/dylint/aarch64-apple-darwin/fixtures/deny/Cargo.toml\" \"--message-format=json\"",
         "    ::endgroup::"
       ]
     },
@@ -333,7 +403,12 @@
       ]
     },
     "malformed": true,
-    "crash": true
+    "crash": true,
+    "storage": {
+      "limit_mib": 1,
+      "bytes": 172682143,
+      "outcome": "storage-limit"
+    }
   },
   "proposal_gate": {
     "original_exit": 0,
@@ -347,6 +422,7 @@
     "wrong_rejected": true,
     "stale_rejected": true,
     "ambiguous_rejected": true,
+    "unicode_source": true,
     "status": "pass"
   },
   "summary": {
@@ -359,12 +435,15 @@
     "missing_rejected": true,
     "malformed_rejected": true,
     "crash_rejected": true,
+    "storage_rejected": true,
     "gate": "pass",
     "status": "pass"
   },
   "limits": [
-    "The pilot covers one pinned toolchain and one diagnostic library.",
-    "The upstream lint is diagnostic-only. The manual-answer lint supplies one suggestion.",
+    "The pilot covers one pinned toolchain and its diagnostic libraries.",
+    "The manual-answer lint emits one suggestion. The parts lint emits two.",
+    "The Unicode prefix exercises byte-offset suggestions.",
+    "The replay and storage modes cover recorded identities and the work size.",
     "The effect lint loop, cross-crate, and work-limit gaps stay outside the completeness claim.",
     "The proposal gate is this lane's behavior check, not the lab repair contract.",
     "The lane does not run a bulk fix on a user workspace.",
