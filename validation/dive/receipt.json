@@ -35,13 +35,20 @@
     "exact_states": 0,
     "generated_states": null
   },
+  "cache_decision": {
+    "command": "dive check CacheDecision.tla --config CacheDecision.cfg --workers 1 --compat=tlc --output json",
+    "exit_code": 13,
+    "elapsed_ms": 7,
+    "ending": "lasso",
+    "back_to": 1
+  },
   "outcome": "partial",
   "limitations": [
     "The release archive digest and binary version match the pin.",
     "The repair acceptance TLA+ check exits 0 in 16 ms.",
     "The concurrent BuildCache check exits 0 in 163 ms with no counterexample.",
-    "The exact_states metric is 0 for both checks, so use the retained JSON for counts.",
-    "The cache decision model is not translated.",
+    "The cache decision check exits 13 with a lasso counterexample.",
+    "The exact_states metric is 0 for the completed checks, so use the retained JSON for counts.",
     "The lane is default off.",
     "The default lanes stay unchanged."
   ]
