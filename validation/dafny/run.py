@@ -290,6 +290,7 @@ def controls(dafny, root, out, timeout_ms):
         "omitted_frame.dfy": "failed",
         "assume.dfy": "refused",
         "bodyless.dfy": "refused",
+        "skipped_termination.dfy": "refused",
         "verify_false.dfy": "refused",
         "tautology.dfy": "refused",
     }
