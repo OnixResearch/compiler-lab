@@ -567,6 +567,50 @@ A completed search does not establish global minimality.
 
 Compile limits do not create an OS sandbox.
 
+### ast-grep structural proposals
+
+```sh
+nix shell nixpkgs#ast-grep nixpkgs#python3 -c sh -c \
+  'python3 validation/ast_grep/run.py \
+     --ast-grep "$(command -v ast-grep)" \
+     --out validation/ast_grep/receipt.json'
+```
+
+The opt-in adapter enumerates structural matches and edit proposals with ast-grep.
+It keeps the existing `syn` mutation provider unchanged.
+The caller owns syntax admission, compilation, and oracle decisions.
+The adapter makes no semantic-equivalence claim.
+
+The [receipt](../validation/ast_grep/receipt.json) pins ast-grep 0.51.3
+and its binary digest.
+The six rules cover both shift directions and four comparison changes.
+Each rule has a positive fixture, a negative fixture, and an expected rewrite.
+The negative fixtures include generics, strings, and comments.
+The corpus holds four small Rust files, a Unicode comment, and a nested shift.
+
+The adapter sorts matches by file, byte range, and rule identity.
+It validates every replacement range against the source bytes.
+It records overlaps, removes byte-identical candidates, and applies one edit per candidate.
+The retained corpus yields 9 candidates, and the run selects all 9.
+
+The run also records ten controls.
+A malformed JSON stream reports `incomplete`.
+A nonzero tool exit reports `tool-failure`.
+A slow scan reports `timeout`.
+A nested shift records overlapping candidates.
+A budget of one records an exhausted selection.
+Replay accepts the unchanged corpus.
+A changed corpus file reports `stale-source`.
+An expanded replacement range changes only that span.
+An absent tool reports a refusal.
+A scan with exit status 1 and valid JSON keeps its findings.
+
+`--replay <receipt>` rechecks the retained source and candidate hashes.
+It does not call ast-grep.
+`--expect <receipt>` compares the tool, rules, and corpus identities before enumeration.
+The corpus is small and is not a coverage measurement.
+The default lanes stay unchanged.
+
 ### Memory validity
 
 ```sh

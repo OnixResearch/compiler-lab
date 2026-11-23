@@ -1,0 +1,7 @@
+id: ne-to-eq
+language: Rust
+severity: hint
+message: Propose an equality in place of an inequality.
+rule:
+  pattern: $A != $B
+fix: $A == $B

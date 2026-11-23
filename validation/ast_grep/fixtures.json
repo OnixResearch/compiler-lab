@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "issue": 108,
+  "language": "Rust",
+  "rules": {
+    "shift-left-to-right": {
+      "positive": "pub fn f(a: u32, b: u32) -> u32 { a << b }\n",
+      "negative": "pub fn f<T>(x: T) -> T { x }\npub const TEXT: &str = \"a << b\";\n// a << b in a comment.\npub fn g(a: u32, b: u32) -> u32 { a >> b }\n",
+      "replacement": "pub fn f(a: u32, b: u32) -> u32 { a << b }\n",
+      "expected": "pub fn f(a: u32, b: u32) -> u32 { a >> b }\n"
+    },
+    "shift-right-to-left": {
+      "positive": "pub fn f(a: u32, b: u32) -> u32 { a >> b }\n",
+      "negative": "pub fn f<T>(x: T) -> T { x }\npub const TEXT: &str = \"a >> b\";\n// a >> b in a comment.\npub fn g(a: u32, b: u32) -> u32 { a << b }\n",
+      "replacement": "pub fn f(a: u32, b: u32) -> u32 { a >> b }\n",
+      "expected": "pub fn f(a: u32, b: u32) -> u32 { a << b }\n"
+    },
+    "eq-to-ne": {
+      "positive": "pub fn f(a: i32, b: i32) -> bool { a == b }\n",
+      "negative": "pub fn f<T>(a: T, b: T) -> bool { a != b }\npub const TEXT: &str = \"a == b\";\n// a == b in a comment.\n",
+      "replacement": "pub fn f(a: i32, b: i32) -> bool { a == b }\n",
+      "expected": "pub fn f(a: i32, b: i32) -> bool { a != b }\n"
+    },
+    "ne-to-eq": {
+      "positive": "pub fn f(a: i32, b: i32) -> bool { a != b }\n",
+      "negative": "pub fn f<T>(a: T, b: T) -> bool { a == b }\npub const TEXT: &str = \"a != b\";\n// a != b in a comment.\n",
+      "replacement": "pub fn f(a: i32, b: i32) -> bool { a != b }\n",
+      "expected": "pub fn f(a: i32, b: i32) -> bool { a == b }\n"
+    },
+    "lt-to-le": {
+      "positive": "pub fn f(a: i32, b: i32) -> bool { a < b }\n",
+      "negative": "pub fn f<T>(a: T, b: T) -> bool { a <= b }\npub const TEXT: &str = \"a < b\";\n// a < b in a comment.\n",
+      "replacement": "pub fn f(a: i32, b: i32) -> bool { a < b }\n",
+      "expected": "pub fn f(a: i32, b: i32) -> bool { a <= b }\n"
+    },
+    "gt-to-ge": {
+      "positive": "pub fn f(a: i32, b: i32) -> bool { a > b }\n",
+      "negative": "pub fn f<T>(a: T, b: T) -> bool { a >= b }\npub const TEXT: &str = \"a > b\";\n// a > b in a comment.\n",
+      "replacement": "pub fn f(a: i32, b: i32) -> bool { a > b }\n",
+      "expected": "pub fn f(a: i32, b: i32) -> bool { a >= b }\n"
+    }
+  }
+}

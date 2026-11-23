@@ -1,0 +1,7 @@
+id: shift-left-to-right
+language: Rust
+severity: hint
+message: Propose a right shift in place of a left shift.
+rule:
+  pattern: $A << $B
+fix: $A >> $B

@@ -1,0 +1,7 @@
+id: gt-to-ge
+language: Rust
+severity: hint
+message: Propose a non-strict comparison in place of a strict one.
+rule:
+  pattern: $A > $B
+fix: $A >= $B

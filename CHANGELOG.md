@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Add the default-off ast-grep structural proposal adapter.
+- Validate six rules with positive, negative, and rewrite fixtures.
+- Record deterministic enumeration, replay, and ten failure controls.
 - Record the matrix-spacing decision as NO-GO for lack of a backend.
 - Write the compared faster-fork revision and change list in the trusted-base guard.
 - Drop the stale faster-fork unavailability text from the CompCert receipt.
