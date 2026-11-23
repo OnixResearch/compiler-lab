@@ -715,6 +715,9 @@ A labeled faulty Winch adapter is shrunk under the same predicate.
 The minimized disagreement replays under the same predicate and engines.
 A loop module under a 1000-unit fuel budget stops with `all fuel consumed` on all three engines.
 The lane records that stop as inconclusive.
+The 12 admitted modules contain no `br`, `br_if`, `br_table`, or `call` instructions.
+The export bodies are `unreachable`.
+The zero-branch result is the current corpus limit.
 The malformed and missing-engine controls are rejected.
 
 The [receipt](../validation/wasm_fuzz/receipt.json) records the exports, profile, cases, interpreter, fault, and controls.

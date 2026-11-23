@@ -125,9 +125,16 @@ def main():
             and "unreachable" in " ".join(winch["stderr"])
             and "unreachable" in " ".join(wasmi["stderr"])
         )
+        printed = run([args.wasm_tools, "print", str(module)], args.timeout)
+        wat = printed.stdout
+        coverage = {
+            name: wat.count("\n    " + name + " ")
+            for name in ("br", "br_if", "br_table", "call")
+        }
         cases.append(
             {
                 "seed": seed,
+                "coverage": coverage,
                 "outcome": "completed",
                 "module": str(module.relative_to(ROOT)),
                 "module_sha256": digest(module),
@@ -262,6 +269,10 @@ def main():
         "exports": {"path": str(exports.relative_to(ROOT)), "sha256": digest(exports)},
         "profile": PROFILE,
         "cases": cases,
+        "coverage": {
+            name: sum(case.get("coverage", {}).get(name, 0) for case in cases)
+            for name in ("br", "br_if", "br_table", "call")
+        },
         "fault": fault,
         "fuel": fuel,
         "controls": controls,
