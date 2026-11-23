@@ -720,7 +720,11 @@ The export bodies are `unreachable`.
 A dedicated branch fixture exercises one `br`, one `br_if`, and one internal call.
 Cranelift, Winch, and wasmi agree on its result 3.
 The 12 seed modules still carry the zero-branch limit.
-The malformed and missing-engine controls are rejected.
+The malformed, invalid, unsupported, and missing-engine controls are rejected.
+The malformed control is a missing file.
+The invalid control is a module with a broken binary header.
+The unsupported control is a valid SIMD module outside the lane profile.
+The four classes stay distinct in the receipt.
 
 The [receipt](../validation/wasm_fuzz/receipt.json) records the exports, profile, cases, interpreter, fault, and controls.
 Cranelift and Winch share Wasmtime. wasmi is the independent interpreter.

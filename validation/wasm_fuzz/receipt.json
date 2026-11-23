@@ -1563,6 +1563,8 @@
   },
   "controls": {
     "malformed": "malformed",
+    "invalid": "invalid",
+    "unsupported": "unsupported",
     "missing_engine": "unavailable"
   },
   "summary": {
@@ -1573,6 +1575,8 @@
     "fuel": "inconclusive",
     "controls": {
       "malformed": "malformed",
+      "invalid": "invalid",
+      "unsupported": "unsupported",
       "missing_engine": "unavailable"
     },
     "status": "pass"

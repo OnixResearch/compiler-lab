@@ -248,6 +248,13 @@ def main():
         and branch_cranelift["stdout"] == branch_wasmi["stdout"],
     }
 
+    invalid = work / "invalid.wasm"
+    invalid.write_bytes(b"\x00asm\x01\x00\x00\x00\xff\xff\xff\xff")
+    simd = work / "simd.wat"
+    simd.write_text(
+        "(module (func (export \"f\") (result i32)"
+        " (i32x4.extract_lane 0 (v128.const i32x4 3 3 3 3))))"
+    )
     controls = {
         "malformed": "malformed"
         if run(
@@ -255,6 +262,13 @@ def main():
         ).returncode
         != 0
         else "accepted",
+        "invalid": "invalid"
+        if run([args.wasm_tools, "validate", str(invalid)], args.timeout).returncode
+        != 0
+        else "accepted",
+        "unsupported": "unsupported"
+        if run([args.wasm_tools, "validate", str(simd)], args.timeout).returncode == 0
+        else "rejected",
         "missing_engine": "unavailable"
         if run([str(work / "missing-wasmtime"), "--version"], args.timeout).returncode != 0
         else "accepted",
@@ -277,6 +291,8 @@ def main():
         and all(case.get("interpreter_agreement") for case in cases)
         and fault["outcome"] == "shrunk"
         and controls["malformed"] == "malformed"
+        and controls["invalid"] == "invalid"
+        and controls["unsupported"] == "unsupported"
         and controls["missing_engine"] == "unavailable"
         else "fail"
     )
