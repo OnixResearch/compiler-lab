@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Record the seed-3 guided policy suite.
+- Keep STOP across two eight-case seeds.
 - Fall back on an unavailable or timed-out guided action file.
 - Record the eight-case guided policy suite.
 - Keep STOP after the learned scorer matches the simple controls.

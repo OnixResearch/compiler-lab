@@ -1,0 +1,386 @@
+{
+  "schema": 6,
+  "requested_cases": 8,
+  "completed_cases": 8,
+  "passed_cases": 8,
+  "failed_cases": 0,
+  "coverage_failures": 0,
+  "baseline_region_entries": 12041,
+  "covered_region_entries": 12214,
+  "baseline_semantic_targets": 2,
+  "covered_semantic_targets": 8,
+  "corpus_size": 5,
+  "complete": true,
+  "passed": true,
+  "outcome": "pass",
+  "storage_limits": {
+    "max_bytes": 2147483648,
+    "min_free_bytes": 536870912
+  },
+  "storage_usage": {
+    "used_bytes": 204287195,
+    "free_bytes": 19794800640
+  },
+  "storage_limited": false,
+  "stop_reason": null,
+  "detail": "The 8 guided cases passed, and the retained corpus holds 5 cases and 12214 region entries.",
+  "results": [
+    {
+      "index": 0,
+      "seed": 3,
+      "parent": null,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 12041,
+      "total_region_entries": 12041,
+      "new_semantic_targets": 2,
+      "total_semantic_targets": 2,
+      "bundle": "/private/tmp/guided-suite3/round-robin/corpus/case-000000",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 5946334,
+        "semantic_ns": 513583,
+        "replay_ns": 2343514375,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 48770791,
+            "worker_capture_ns": 79069084,
+            "worker_encode_ns": 24661042,
+            "worker_decode_ns": 12358460,
+            "merge_ns": 16226875,
+            "parent_capture_ns": 21975251,
+            "parent_encode_ns": 15662208,
+            "worker_payload_bytes": 398557
+          },
+          "decode_ns": 5778833,
+          "evaluate_ns": 4859417,
+          "write_ns": 603458
+        },
+        "report_ns": 1058625,
+        "total_ns": 2403799000
+      }
+    },
+    {
+      "index": 1,
+      "seed": 4,
+      "parent": 0,
+      "passed": true,
+      "outcome": "pass",
+      "retained": false,
+      "new_region_entries": 17,
+      "total_region_entries": 12041,
+      "new_semantic_targets": 0,
+      "total_semantic_targets": 2,
+      "bundle": null,
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 5009625,
+        "semantic_ns": 584042,
+        "replay_ns": 283214375,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 43420874,
+            "worker_capture_ns": 74468792,
+            "worker_encode_ns": 21210209,
+            "worker_decode_ns": 13272291,
+            "merge_ns": 14587542,
+            "parent_capture_ns": 18914250,
+            "parent_encode_ns": 8246958,
+            "worker_payload_bytes": 399036
+          },
+          "decode_ns": 6271834,
+          "evaluate_ns": 4653042,
+          "write_ns": 460875
+        },
+        "report_ns": 792750,
+        "total_ns": 306194333
+      }
+    },
+    {
+      "index": 2,
+      "seed": 5,
+      "parent": 0,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 34,
+      "total_region_entries": 12075,
+      "new_semantic_targets": 1,
+      "total_semantic_targets": 3,
+      "bundle": "/private/tmp/guided-suite3/round-robin/corpus/case-000002",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 5192042,
+        "semantic_ns": 224792,
+        "replay_ns": 221607833,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 34982709,
+            "worker_capture_ns": 46970668,
+            "worker_encode_ns": 18851249,
+            "worker_decode_ns": 6795833,
+            "merge_ns": 8058792,
+            "parent_capture_ns": 17830042,
+            "parent_encode_ns": 12377000,
+            "worker_payload_bytes": 402016
+          },
+          "decode_ns": 3306958,
+          "evaluate_ns": 2552250,
+          "write_ns": 264708
+        },
+        "report_ns": 366250,
+        "total_ns": 238417750
+      }
+    },
+    {
+      "index": 3,
+      "seed": 6,
+      "parent": 0,
+      "passed": true,
+      "outcome": "pass",
+      "retained": false,
+      "new_region_entries": 0,
+      "total_region_entries": 12075,
+      "new_semantic_targets": 0,
+      "total_semantic_targets": 3,
+      "bundle": null,
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 2171625,
+        "semantic_ns": 206542,
+        "replay_ns": 170367250,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 20164000,
+            "worker_capture_ns": 37052290,
+            "worker_encode_ns": 15849167,
+            "worker_decode_ns": 6831501,
+            "merge_ns": 8083876,
+            "parent_capture_ns": 9013209,
+            "parent_encode_ns": 14421250,
+            "worker_payload_bytes": 398552
+          },
+          "decode_ns": 3260292,
+          "evaluate_ns": 2519875,
+          "write_ns": 283042
+        },
+        "report_ns": 387458,
+        "total_ns": 181603666
+      }
+    },
+    {
+      "index": 4,
+      "seed": 7,
+      "parent": null,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 134,
+      "total_region_entries": 12209,
+      "new_semantic_targets": 1,
+      "total_semantic_targets": 4,
+      "bundle": "/private/tmp/guided-suite3/round-robin/corpus/case-000004",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 2132375,
+        "semantic_ns": 213708,
+        "replay_ns": 167985667,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 16922249,
+            "worker_capture_ns": 37112500,
+            "worker_encode_ns": 18811750,
+            "worker_decode_ns": 6516083,
+            "merge_ns": 7889583,
+            "parent_capture_ns": 8496917,
+            "parent_encode_ns": 6999791,
+            "worker_payload_bytes": 392126
+          },
+          "decode_ns": 3182250,
+          "evaluate_ns": 2444166,
+          "write_ns": 281167
+        },
+        "report_ns": 408083,
+        "total_ns": 181710000
+      }
+    },
+    {
+      "index": 5,
+      "seed": 8,
+      "parent": 2,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 2,
+      "total_region_entries": 12211,
+      "new_semantic_targets": 2,
+      "total_semantic_targets": 6,
+      "bundle": "/private/tmp/guided-suite3/round-robin/corpus/case-000005",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 2133042,
+        "semantic_ns": 205125,
+        "replay_ns": 171167875,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 19286459,
+            "worker_capture_ns": 37339626,
+            "worker_encode_ns": 15882124,
+            "worker_decode_ns": 6557791,
+            "merge_ns": 8050291,
+            "parent_capture_ns": 8411125,
+            "parent_encode_ns": 14431708,
+            "worker_payload_bytes": 395719
+          },
+          "decode_ns": 3575500,
+          "evaluate_ns": 2522375,
+          "write_ns": 281875
+        },
+        "report_ns": 367083,
+        "total_ns": 184912625
+      }
+    },
+    {
+      "index": 6,
+      "seed": 9,
+      "parent": 2,
+      "passed": true,
+      "outcome": "pass",
+      "retained": false,
+      "new_region_entries": 0,
+      "total_region_entries": 12211,
+      "new_semantic_targets": 0,
+      "total_semantic_targets": 6,
+      "bundle": null,
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 2310125,
+        "semantic_ns": 243334,
+        "replay_ns": 169889375,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 21001250,
+            "worker_capture_ns": 37110000,
+            "worker_encode_ns": 19269584,
+            "worker_decode_ns": 6684458,
+            "merge_ns": 8153084,
+            "parent_capture_ns": 8561583,
+            "parent_encode_ns": 10527584,
+            "worker_payload_bytes": 401818
+          },
+          "decode_ns": 3420958,
+          "evaluate_ns": 2529250,
+          "write_ns": 331708
+        },
+        "report_ns": 417125,
+        "total_ns": 182070000
+      }
+    },
+    {
+      "index": 7,
+      "seed": 10,
+      "parent": 4,
+      "passed": true,
+      "outcome": "pass",
+      "retained": true,
+      "new_region_entries": 3,
+      "total_region_entries": 12214,
+      "new_semantic_targets": 2,
+      "total_semantic_targets": 8,
+      "bundle": "/private/tmp/guided-suite3/round-robin/corpus/case-000007",
+      "failure": null,
+      "coverage_error": null,
+      "report_error": null,
+      "reduction": null,
+      "artifacts_removed": true,
+      "timing": {
+        "generation_ns": 2572666,
+        "semantic_ns": 198458,
+        "replay_ns": 166793959,
+        "feedback": {
+          "counters": {
+            "worker_engine_ns": 15058709,
+            "worker_capture_ns": 37996376,
+            "worker_encode_ns": 20374457,
+            "worker_decode_ns": 6382666,
+            "merge_ns": 7850666,
+            "parent_capture_ns": 8567958,
+            "parent_encode_ns": 15268167,
+            "worker_payload_bytes": 378806
+          },
+          "decode_ns": 3133125,
+          "evaluate_ns": 2569958,
+          "write_ns": 313750
+        },
+        "report_ns": 372750,
+        "total_ns": 181705167
+      }
+    }
+  ],
+  "build_cache": {
+    "key": "b28226aad51c35a28e334df7d5bb69043aa1a7a0cefcd3ac02c0ba0870ed8ba5",
+    "status": "hit",
+    "directory": "/private/tmp/guided-suite3/cache",
+    "binary_blake3": "8c01c2c16afb6f74b37f0abab66a4c3889cee9624fbd57a0314ded5882c311ea",
+    "publication": "reused",
+    "corruption": null
+  },
+  "preparation": {
+    "input_scan_ns": 15779901958,
+    "lookup_ns": 5074788875,
+    "build_ns": 0,
+    "mapping_ns": 442406375,
+    "install_ns": 3269279292,
+    "total_ns": 24572628166
+  },
+  "decisions": "/private/tmp/guided-suite3/round-robin/decisions.json",
+  "timing": {
+    "total_ns": 28459384208,
+    "generation_ns": 27467834,
+    "semantic_ns": 2389584,
+    "replay_ns": 3694540709,
+    "decode_ns": 31929750,
+    "evaluate_ns": 24650333,
+    "feedback_write_ns": 2820583,
+    "report_ns": 6018458,
+    "counters": {
+      "worker_engine_ns": 219607041,
+      "worker_capture_ns": 387119336,
+      "worker_encode_ns": 154909582,
+      "worker_decode_ns": 65399083,
+      "merge_ns": 78900709,
+      "parent_capture_ns": 101770335,
+      "parent_encode_ns": 97934666,
+      "worker_payload_bytes": 3166630
+    }
+  }
+}

@@ -173,7 +173,22 @@ The [round-robin](../validation/guided/round-robin-8/guided.json),
 The novelty and frozen policies match round-robin on coverage.
 Seeded-random retains fewer regions and targets.
 The learned scorer adds no unique benefit over the simple controls.
-The decision remains STOP. The suite is still one seed and eight cases.
+The decision remains STOP for this seed.
+
+A second eight-case [suite](../validation/guided/pilot-8-seed3.json) uses seed 3.
+The same warm cache holds all four runs.
+
+| Policy | Retained | Regions | Targets | Seconds |
+| --- | ---: | ---: | ---: | ---: |
+| round-robin | 5 | 12214 | 8 | 28.5 |
+| seeded-random | 5 | 12604 | 7 | 26.2 |
+| novelty-per-cost | 5 | 12579 | 6 | 26.6 |
+| frozen-linear | 5 | 12579 | 6 | 28.2 |
+
+The policies trade regions and targets.
+Seeded-random leads regions, and round-robin leads semantic targets.
+The learned scorer splits the result with the novelty control.
+No policy dominates, and the decision remains STOP across two seeds.
 
 A live model adapter and the guided compiler-failure controls remain unimplemented.
 
