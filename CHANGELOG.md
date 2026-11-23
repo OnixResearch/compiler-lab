@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add bodyless and omitted-frame Dafny controls.
 - Record Dafny logical resource counts.
 - Add Dafny trace tests for concrete inputs.
 - Add verifier-backed vacuity probes to the Dafny pilot.

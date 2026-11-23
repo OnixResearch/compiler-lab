@@ -1238,7 +1238,7 @@ nix shell nixpkgs#dafny -c sh -c \
 ```
 
 The [receipt](../validation/dafny/receipt.json) records the tool identity, source hashes, verifier counts, raw output, execution, controls, and replay.
-The controls cover a failing postcondition, `assume`, `{:verify false}`, a tautological postcondition, a false invariant, an off-by-one invariant, a vacuity probe, a malformed tool output, and a missing tool.
+The controls cover a failing postcondition, `assume`, `{:verify false}`, a tautological postcondition, a false invariant, an off-by-one invariant, a bodyless axiom, an omitted frame, a vacuity probe, a malformed tool output, and a missing tool.
 
 The Dafny audit reports assumptions and `{:verify false}` attributes.
 A declared vacuity probe checks each program's postcondition with an empty body.

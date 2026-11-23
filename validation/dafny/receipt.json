@@ -29,13 +29,13 @@
         "verified": 2,
         "errors": 0,
         "samples_ms": [
-          635,
-          630,
-          655
+          656,
+          629,
+          664
         ],
-        "min_ms": 630,
-        "median_ms": 635,
-        "max_ms": 655,
+        "min_ms": 629,
+        "median_ms": 656,
+        "max_ms": 664,
         "stable": true,
         "stdout": "Verified 0/1 symbols. Waiting for Find to verify.\n\nDafny program verifier finished with 2 verified, 0 errors\n",
         "stderr": ""
@@ -64,7 +64,7 @@
             "resources": 11036
           }
         ],
-        "elapsed_ms": 1870,
+        "elapsed_ms": 1005,
         "exit": 0,
         "status": "success",
         "stdout": "Starting verification of mutation 1/1 with seed 0\nThe total consumed resources are 31155\nThe most demanding 10 verification tasks consumed these resources:\nprograms/array_find.dfy(1,7): 20119\nprograms/array_find.dfy(1,7): 11036\n",
@@ -93,13 +93,13 @@
         "verified": 2,
         "errors": 0,
         "samples_ms": [
-          658,
-          639,
-          632
+          655,
+          640,
+          650
         ],
-        "min_ms": 632,
-        "median_ms": 639,
-        "max_ms": 658,
+        "min_ms": 640,
+        "median_ms": 650,
+        "max_ms": 655,
         "stable": true,
         "stdout": "Verified 0/1 symbols. Waiting for Reach to verify.\n\nDafny program verifier finished with 2 verified, 0 errors\n",
         "stderr": ""
@@ -128,7 +128,7 @@
             "resources": 21649
           }
         ],
-        "elapsed_ms": 1498,
+        "elapsed_ms": 1299,
         "exit": 0,
         "status": "success",
         "stdout": "Starting verification of mutation 1/1 with seed 0\nThe total consumed resources are 111164\nThe most demanding 10 verification tasks consumed these resources:\nprograms/graph_reach.dfy(1,7): 89515\nprograms/graph_reach.dfy(1,7): 21649\n",
@@ -208,7 +208,17 @@
       "observed": "failed",
       "match": true
     },
+    "omitted_frame.dfy": {
+      "expected": "failed",
+      "observed": "failed",
+      "match": true
+    },
     "assume.dfy": {
+      "expected": "refused",
+      "observed": "refused",
+      "match": true
+    },
+    "bodyless.dfy": {
       "expected": "refused",
       "observed": "refused",
       "match": true
@@ -240,7 +250,7 @@
     },
     "status": "pass"
   },
-  "generated_at": "2026-11-23T14:28:44+00:00",
+  "generated_at": "2026-11-23T14:30:42+00:00",
   "limitations": [
     "The Dafny audit reports assumptions and verify-false attributes.",
     "The vacuity probes are authored, not a general AST splitter.",
