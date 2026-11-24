@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Run the pinned VeriISLE checks and retain a receipt.
+
+The runner expects a wasmtime checkout at v50.0.0 and z3 plus cvc5 on PATH.
+It runs three bounded checks:
+
+* the integer simplify smoke,
+* the same check with one deliberately wrong rewrite,
+* a narrow AArch64 add family.
+
+The wrong-rewrite check patches one rule, runs, and restores the file.
+A refutation proves the verifier rejects a changed rule.
+"""
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+RULE = "cranelift/codegen/src/opts/arithmetic.isle"
+GOOD = """(rule iadd_x_plus_zero (simplify (iadd ty
+                      x
+                      (all_zero ty)))
+      (subsume x))"""
+BAD = """(rule iadd_x_plus_zero (simplify (iadd ty
+                      x
+                      (all_zero ty)))
+      (subsume (ineg ty x)))"""
+
+
+def parse_summary(text):
+    fields = {}
+    for line in text.splitlines():
+        match = re.match(r"^([A-Za-z ]+):\s+(\d+)$", line)
+        if match:
+            fields[match.group(1).strip().lower().replace(" ", "_")] = int(match.group(2))
+    return fields
+
+
+def run(binary, wasmtime, config, work_dir, filters, timeout):
+    work = Path(work_dir)
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    command = [
+        str(binary),
+        "--config",
+        str(wasmtime / config),
+        "--work-dir",
+        str(work),
+        "--filter",
+        filters,
+    ]
+    try:
+        done = subprocess.run(
+            command, cwd=wasmtime, capture_output=True, text=True, timeout=timeout
+        )
+        output = done.stdout + done.stderr
+        return {"exit": done.returncode, "summary": parse_summary(output), "output": output}
+    except subprocess.TimeoutExpired:
+        return {"exit": None, "summary": {}, "output": "timeout"}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--wasmtime", type=Path, required=True)
+    parser.add_argument("--binary", type=Path, help="The built veri binary")
+    parser.add_argument("--out", type=Path, default=ROOT / "validation/veriisle/receipt.json")
+    parser.add_argument("--work", type=Path, default=Path("/tmp/veriisle-work"))
+    parser.add_argument("--timeout", type=float, default=1800)
+    args = parser.parse_args()
+
+    wasmtime = args.wasmtime.resolve()
+    revision = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=wasmtime, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    tag = subprocess.run(
+        ["git", "describe", "--tags", "--exact-match"], cwd=wasmtime,
+        capture_output=True, text=True, check=True
+    ).stdout.strip()
+    binary = args.binary
+    if binary is None:
+        subprocess.run(
+            ["cargo", "build", "-p", "cranelift-isle-veri", "--bin", "veri"],
+            cwd=wasmtime, check=True
+        )
+        binary = wasmtime / "target/debug/veri"
+    binary = binary.resolve()
+    solvers = {}
+    for tool in ("z3", "cvc5"):
+        path = shutil.which(tool)
+        if path is None:
+            raise SystemExit(f"{tool} is not on PATH")
+        solvers[tool] = subprocess.run(
+            [tool, "--version"], capture_output=True, text=True
+        ).stdout.splitlines()[0]
+
+    checks = {}
+    checks["opt_smoke"] = run(
+        binary, wasmtime, "cranelift/isle/veri/configs/opt-fast.args",
+        args.work / "opt-smoke", "root:simplify,rule:iadd_x_plus_zero", args.timeout,
+    )
+
+    rule_path = wasmtime / RULE
+    original = rule_path.read_text()
+    if original.count(GOOD) != 1:
+        raise SystemExit("The pinned rule text differs from the receipt")
+    checks["opt_wrong_rule"] = None
+    try:
+        rule_path.write_text(original.replace(GOOD, BAD))
+        checks["opt_wrong_rule"] = run(
+            binary, wasmtime, "cranelift/isle/veri/configs/opt-fast.args",
+            args.work / "opt-wrong", "root:simplify,rule:iadd_x_plus_zero", args.timeout,
+        )
+    finally:
+        rule_path.write_text(original)
+
+    checks["aarch64_add"] = run(
+        binary, wasmtime, "cranelift/isle/veri/configs/aarch64-fast.args",
+        args.work / "aarch64-add", "root:aarch64_add_imm", args.timeout,
+    )
+
+    receipt = {
+        "schema": 1,
+        "tool": {"wasmtime": tag, "revision": revision, "binary": str(binary)},
+        "solvers": solvers,
+        "checks": {
+            name: {
+                "exit": result["exit"],
+                "summary": result["summary"],
+                "output_tail": result["output"].strip().splitlines()[-6:],
+            }
+            for name, result in checks.items()
+        },
+        "control": "The wrong-rewrite check must report a nonzero failure count and a nonzero exit.",
+    }
+    wrong = receipt["checks"]["opt_wrong_rule"]["summary"]
+    passed = (
+        receipt["checks"]["opt_smoke"]["summary"].get("verification_failed") == 0
+        and wrong.get("verification_failed", 0) > 0
+        and receipt["checks"]["aarch64_add"]["summary"].get("verification_failed") == 0
+    )
+    receipt["passed"] = passed
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(receipt, indent=2) + "\n")
+    print(json.dumps({"passed": passed, "checks": list(receipt["checks"])}, indent=2))
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

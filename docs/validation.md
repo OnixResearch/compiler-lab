@@ -609,6 +609,32 @@ A completed search does not establish global minimality.
 
 Compile limits do not create an OS sandbox.
 
+### VeriISLE rule checks
+
+The opt-in runner checks a pinned Cranelift rule cohort with the ISLE verifier:
+
+```sh
+python3 validation/veriisle/run.py --wasmtime .tools/veriisle/wasmtime
+```
+
+The runner needs the wasmtime `v50.0.0` checkout, the `cranelift-isle-veri` build, and `z3` plus `cvc5` on `PATH`.
+It runs three bounded checks and writes `validation/veriisle/receipt.json`.
+
+| Check | Config | Applicable | Passed | Refuted | Unknown |
+| --- | --- | --- | --- | --- | --- |
+| Integer simplify smoke | `opt-fast.args` | 5801 | 5785 | 0 | 16 |
+| Wrong rewrite control | `opt-fast.args` | 5801 | 5781 | 4 | 16 |
+| AArch64 add family | `aarch64-fast.args` | 532 | 528 | 0 | 4 |
+
+The wrong-rewrite check patches the `iadd_x_plus_zero` rule to negate its operand, runs, restores the file, and must report refutations.
+The runner fails when the smoke check refutes anything, when the control refutes nothing, or when the AArch64 add check refutes anything.
+
+The receipt pins the wasmtime tag and revision, the solver versions, and the summary of each check.
+The default exclusions skip vector, atomic, spectre, narrow-float, address-mode constant, and i128 tags, so the coverage is the selected cohort and not the complete compiler.
+Unknown results stay distinct from passes.
+The solvers, the specifications, and the ISLE tool are trusted components, and a pass is an SMT result for the checked expansions only.
+Reusing a query cache is not a fresh solver result.
+
 ### External pilot measurement
 
 The pilot freezes 16 seeds under `validation/external_pilot/seeds/` and runs the available arms at a declared budget.

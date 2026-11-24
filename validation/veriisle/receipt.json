@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "tool": {
+    "wasmtime": "v50.0.0",
+    "revision": "ebe5e8df1f4e12c5fc2f5954926881d8d61367d8",
+    "binary": "/Users/brittonr/git/compiler-lab/.tools/veriisle/wasmtime/target/debug/veri"
+  },
+  "solvers": {
+    "z3": "Z3 version 4.16.0 - 64 bit",
+    "cvc5": "cvc5 1.3.4"
+  },
+  "checks": {
+    "opt_smoke": {
+      "exit": 0,
+      "summary": {
+        "number_of_threads": 10,
+        "total_expansions": 1473,
+        "in_scope_expansions": 1189,
+        "type_instantiations": 5815,
+        "applicable": 5801,
+        "verification_passed": 5785,
+        "verification_failed": 0,
+        "verification_unknown": 16
+      },
+      "output_tail": [
+        "===============================================================================",
+        "Writing generated file: /tmp/veriisle-work/opt-smoke/numerics.isle",
+        "Writing generated file: /tmp/veriisle-work/opt-smoke/isle_numerics.rs",
+        "Writing generated file: /tmp/veriisle-work/opt-smoke/clif_opt.isle",
+        "Writing generated file: /tmp/veriisle-work/opt-smoke/clif_lower.isle",
+        "Writing generated file: /tmp/veriisle-work/opt-smoke/assembler.isle"
+      ]
+    },
+    "opt_wrong_rule": {
+      "exit": 1,
+      "summary": {
+        "number_of_threads": 10,
+        "total_expansions": 1473,
+        "in_scope_expansions": 1189,
+        "type_instantiations": 5815,
+        "applicable": 5801,
+        "verification_passed": 5781,
+        "verification_failed": 4,
+        "verification_unknown": 16
+      },
+      "output_tail": [
+        "=== VERIFICATION FAILURES (4) ===",
+        "FAILURE #0\tiadd_x_plus_zero\t(instantiation 0)\t.veriisle/expansions/00000/000/failure.out",
+        "FAILURE #0\tiadd_x_plus_zero\t(instantiation 14)\t.veriisle/expansions/00000/014/failure.out",
+        "FAILURE #0\tiadd_x_plus_zero\t(instantiation 28)\t.veriisle/expansions/00000/028/failure.out",
+        "FAILURE #0\tiadd_x_plus_zero\t(instantiation 42)\t.veriisle/expansions/00000/042/failure.out",
+        "Error: verification failures: 4, expansion errors: 0, spec type conflicts: 0"
+      ]
+    },
+    "aarch64_add": {
+      "exit": 0,
+      "summary": {
+        "number_of_threads": 10,
+        "total_expansions": 24398,
+        "in_scope_expansions": 386,
+        "type_instantiations": 745,
+        "applicable": 532,
+        "verification_passed": 528,
+        "verification_failed": 0,
+        "verification_unknown": 4
+      },
+      "output_tail": [
+        "Writing generated file: /tmp/veriisle-work/aarch64-add/numerics.isle",
+        "Writing generated file: /tmp/veriisle-work/aarch64-add/isle_numerics.rs",
+        "Writing generated file: /tmp/veriisle-work/aarch64-add/clif_opt.isle",
+        "Writing generated file: /tmp/veriisle-work/aarch64-add/clif_lower.isle",
+        "Writing generated file: /tmp/veriisle-work/aarch64-add/assembler.isle",
+        "Unreachable expansion warnings (21) (only reachable to the right of excluded rules; see .veriisle/unreachable_warnings.out)"
+      ]
+    }
+  },
+  "control": "The wrong-rewrite check must report a nonzero failure count and a nonzero exit.",
+  "passed": true
+}
