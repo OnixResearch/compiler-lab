@@ -548,6 +548,8 @@ fn execute_check(
             llvm_filecheck: None,
             llvm_config: None,
             solver_expect: None,
+            solver_replay: None,
+            solver_flag: Vec::new(),
             debugger: None,
             compiletest_control: Vec::new(),
             daemon: super::conformance::DaemonSelection::RaJit,
