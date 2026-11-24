@@ -1427,6 +1427,16 @@ The CLI retains the `unavailable` loop outcome and identifies the missing bridge
 These results prove no loop refinement, termination, or retained artifact contract.
 See the [verification record](https://github.com/brittonr/compiler-lab/blob/research/learned-compiler/evidence/continuation-verification-20261105D.json) for the exercised CLI results.
 
+### Related work: inductive refinement types
+
+[arXiv:2611.20867](https://arxiv.org/abs/2611.20867) presents CIRT, a calculus of inductive refinement types, by Ferrarini, Vazou, and Kavvos.
+The paper gives a semantic model for subtyping, SMT-style equality, impredicative polymorphism, and stratified inductive types together, using a realizability model over partial equivalence relations.
+
+The metatheory fits the Flux refinement-contract lane in #206 and the Creusot comparison in #241.
+The lab's contract checks already pair a discharged obligation with a wrong-contract control, and that pairing is the anti-vacuity measure.
+CIRT supplies no checker, so no obligation is derived from the paper.
+This note is related work only, and it adds no lane.
+
 ## Sources
 
 - [Kani](https://model-checking.github.io/kani/): bounded Rust verification through CBMC.
