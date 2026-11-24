@@ -753,6 +753,7 @@ The oracle expects the egress port as the shift amount and the wrap to zero.
 The broadcast output covers every egress port except the ingress port.
 The slice assignment keeps the low nibble of the shifted field.
 The packet ether type decodes in network order.
+The forwarded packet preserves the bytes after the parsed headers.
 A truncated packet panics inside the p4rs runtime. The lane records the panic as its own class.
 An unknown action id panics the generated pipeline. An unknown table id is ignored with a warning.
 The oracle drives table add, remove, and clear, and observes each state change.

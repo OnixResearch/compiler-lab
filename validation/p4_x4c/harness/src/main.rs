@@ -4,10 +4,21 @@ use p4rs::packet_in;
 
 include!("gen.rs");
 
-const PACKET: [u8; 17] = [
+const PACKET: [u8; 21] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0xaa, 0x00,
-    0x00, 0x5a,
+    0x00, 0x5a, 0xde, 0xad, 0xbe, 0xef,
 ];
+
+/// The forwarded packet preserves the bytes after the parsed headers.
+fn payload(port: u16) -> Vec<u8> {
+    let mut pipeline = main_pipeline::new(4);
+    let mut pkt = packet_in::new(&PACKET);
+    pipeline
+        .process_packet(port, &mut pkt)
+        .into_iter()
+        .flat_map(|(packet, _)| packet.payload_data.iter().copied())
+        .collect()
+}
 
 fn shifted(headers: &headers_t) -> u8 {
     headers.shift.shifted.load_le::<u8>()
@@ -175,6 +186,13 @@ fn main() {
         println!("ok ether type {read_type:#06x}");
     } else {
         println!("mismatch ether type {read_type:#06x}");
+        failed = true;
+    }
+    let forwarded = payload(0);
+    if forwarded == vec![0xde, 0xad, 0xbe, 0xef] {
+        println!("ok payload {forwarded:02x?}");
+    } else {
+        println!("mismatch payload {forwarded:02x?}");
         failed = true;
     }
     if failed {

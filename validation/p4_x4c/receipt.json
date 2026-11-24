@@ -17,7 +17,7 @@
     },
     "generated": {
       "path": "runs/p4-x4c/generated.rs",
-      "sha256": "2bad0cc6b583e4860f06968295736791fd57bf3d1028ae7948c154764f6d7dfc"
+      "sha256": "37e2e5e29dcc1db94348daab507f4284015c0c3b8b5d0444352a442b3ae1f97e"
     },
     "oracle": {
       "exit": 0,
@@ -28,6 +28,7 @@
         "ok port 5 []",
         "ok port 7 [(0, 1, 0, 1), (1, 2, 0, 2), (2, 4, 0, 4), (3, 8, 0, 8)]",
         "ok ether type 0x00aa",
+        "ok payload [de, ad, be, ef]",
         "oracle ok"
       ],
       "stderr": [
@@ -51,7 +52,8 @@
           "ok port 9 [(9, 0, 0, 0)]",
           "ok port 5 []",
           "mismatch port 7 expected [(0, 1, 0, 1), (1, 2, 0, 2), (2, 4, 0, 4), (3, 8, 0, 8)] observed [(0, 1, 0, 1), (1, 0, 0, 0), (2, 0, 0, 0), (3, 0, 0, 0)]",
-          "ok ether type 0x00aa"
+          "ok ether type 0x00aa",
+          "ok payload [de, ad, be, ef]"
         ],
         "stderr": [
           "     |                                                        ^^^^^^^^^^^^^^^^^^^^^^^ not FFI-safe",
@@ -67,14 +69,14 @@
     "exit": 101,
     "stderr": [
       "",
-      "thread 'main' (161268644) panicked at /Users/brittonr/git/compiler-lab/.tools/x4c/src/lang/p4rs/src/lib.rs:225:31:",
+      "thread 'main' (161272378) panicked at /Users/brittonr/git/compiler-lab/.tools/x4c/src/lang/p4rs/src/lib.rs:225:31:",
       "range end index 14 out of range for slice of length 10",
       "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
     ]
   },
   "mutant": {
     "outcome": "rejected",
-    "sha256": "fac548d94ec7333d58ca269f8d8437203682368f44dc748a6678d208bce3619e"
+    "sha256": "8c0ee5e0d4d8ca266197d520798c1b875bc728d93c2bafc825ec08f0bfe50fe4"
   },
   "table": {
     "outcome": "accepted",
@@ -93,7 +95,7 @@
     "outcome": "panic",
     "stderr": [
       "",
-      "thread 'main' (161268539) panicked at src/gen.rs:974:18:",
+      "thread 'main' (161272256) panicked at src/gen.rs:974:18:",
       "unknown ingress action id no_such_action",
       "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
     ]
