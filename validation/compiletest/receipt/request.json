@@ -23,7 +23,9 @@
   "rust_revision": "b940084d7eb6a299eb4bfeb8e34901bc051e7ac4",
   "suite_filters": [
     "tests/mir-opt/remove_never_const.rs",
+    "tests/mir-opt/byte_slice.rs",
     "tests/codegen-llvm/intrinsic-no-unnamed-attr.rs",
+    "tests/codegen-llvm/to_vec.rs",
     "tests/codegen-units/partitioning/incremental-merging.rs",
     "tests/coverage/assert_not.rs"
   ],

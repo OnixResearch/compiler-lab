@@ -781,8 +781,8 @@ The checkout pins `b940084d7eb6a299eb4bfeb8e34901bc051e7ac4` and its suite names
 The coverage cell uses the sysroot llvm-tools, because the profile raw format must match the compiler.
 The pinned checkout runs on the nix stage0 compiler.
 
-The pilot receipt holds one executed check in mir-opt, codegen-llvm, codegen-units, and coverage at O0 and O2.
-The four controls carry wrong expectations and fail under the same harness, and the checkout stays clean.
+The pilot receipt holds two mir-opt checks, two codegen-llvm checks, one codegen-units check, and one coverage check with both modes, each at O0 and O2.
+The six controls carry wrong expectations and fail under the same harness, and the checkout stays clean.
 The assembly-llvm suite has no native darwin fixture and is not admitted on this host.
 The debuginfo suite is unsupported here because the stage0 compiler emits no debug info.
 The coverage-run mode and the debugger checks need a compiler with matching tool support.
