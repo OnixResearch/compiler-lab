@@ -1,0 +1,30 @@
+{
+  "mode": "structured",
+  "transport": {
+    "status": "ok"
+  },
+  "process": {
+    "status": "exit",
+    "exit_code": 0
+  },
+  "cleanup": {
+    "status": "ok"
+  },
+  "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+  "artifact": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "tool": "lldb-21.1.8",
+  "trace": null,
+  "operation": {
+    "completed": true
+  },
+  "claim": {
+    "advisory": false
+  },
+  "domain": {
+    "defect": false
+  },
+  "isolation": {
+    "covered": true
+  },
+  "profile": "asan-o2"
+}

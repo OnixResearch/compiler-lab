@@ -99,6 +99,17 @@ fn classify(record: &Value, request: &Value) -> (String, Vec<String>) {
     {
         reasons.push("The tool identity differs from the request".to_owned());
     }
+    for (field, request_field) in [
+        ("query", "query_id"),
+        ("event", "event_id"),
+        ("profile", "profile"),
+    ] {
+        if let Some(expected) = request[request_field].as_str()
+            && record[field].as_str() != Some(expected)
+        {
+            reasons.push(format!("The {field} binding differs from the request"));
+        }
+    }
     if !reasons.is_empty() {
         return ("binding-mismatch".to_owned(), reasons);
     }
@@ -107,6 +118,24 @@ fn classify(record: &Value, request: &Value) -> (String, Vec<String>) {
     {
         reasons.push("The requested isolation boundary is absent".to_owned());
         return ("isolation-missing".to_owned(), reasons);
+    }
+    if request["instrumentation"].as_str() == Some("required") {
+        // A successful build and link-time flags do not instrument sources.
+        let status = record["instrumentation"]["status"].as_str().unwrap_or("missing");
+        if status != "complete" {
+            reasons.push(format!(
+                "The required instrumentation is {status}"
+            ));
+            return (
+                match status {
+                    "partial" | "weakened" => "instrumentation-partial",
+                    "unavailable" => "instrumentation-unavailable",
+                    _ => "instrumentation-missing",
+                }
+                .to_owned(),
+                reasons,
+            );
+        }
     }
     if record["operation"]["completed"].as_bool() != Some(true) {
         reasons.push("The requested operation did not complete".to_owned());
@@ -371,6 +400,58 @@ mod tests {
             "domain": {"defect": false}, "isolation": {"covered": false},
         });
         assert_eq!(classify(&record, &request).0, "isolation-missing");
+    }
+
+    #[test]
+    fn a_changed_query_is_a_binding_mismatch() {
+        let request = json!({
+            "artifact_blake3": "a", "subject": "s", "tool_version": "t",
+            "query_id": "q1", "event_id": "e1",
+        });
+        let record = json!({
+            "mode": "structured", "transport": {"status": "ok"},
+            "process": {"status": "exit", "exit_code": 0}, "cleanup": {"status": "ok"},
+            "subject": "s", "artifact": "a", "tool": "t", "trace": null,
+            "query": "q2", "event": "e1",
+            "operation": {"completed": true}, "claim": {"advisory": false},
+            "domain": {"defect": false},
+        });
+        assert_eq!(classify(&record, &request).0, "binding-mismatch");
+    }
+
+    #[test]
+    fn a_build_without_instrumentation_is_nonaccepting() {
+        let request = json!({"instrumentation": "required"});
+        let record = json!({
+            "mode": "structured", "transport": {"status": "ok"},
+            "process": {"status": "exit", "exit_code": 0}, "cleanup": {"status": "ok"},
+            "subject": "s", "artifact": "a", "tool": "t", "trace": null,
+            "operation": {"completed": true}, "claim": {"advisory": false},
+            "domain": {"defect": false}, "build": {"status": "ok"},
+        });
+        assert_eq!(classify(&record, &request).0, "instrumentation-missing");
+    }
+
+    #[test]
+    fn partial_and_weakened_instrumentation_stay_distinct() {
+        let request = json!({"instrumentation": "required"});
+        let base = json!({
+            "mode": "structured", "transport": {"status": "ok"},
+            "process": {"status": "exit", "exit_code": 0}, "cleanup": {"status": "ok"},
+            "subject": "s", "artifact": "a", "tool": "t", "trace": null,
+            "operation": {"completed": true}, "claim": {"advisory": false},
+            "domain": {"defect": false},
+        });
+        for (status, expected) in [
+            ("partial", "instrumentation-partial"),
+            ("weakened", "instrumentation-partial"),
+            ("unavailable", "instrumentation-unavailable"),
+            ("complete", "accepted"),
+        ] {
+            let mut record = base.clone();
+            record["instrumentation"] = json!({"status": status});
+            assert_eq!(classify(&record, &request).0, expected, "{status}");
+        }
     }
 
     #[test]

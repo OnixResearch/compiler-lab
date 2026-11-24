@@ -833,12 +833,13 @@ compiler-lab validate adapter-conformance \
   --out validation/adapter_conformance/receipt
 ```
 
-The manifest holds nineteen authored records across the debugger, replay, and sanitizer paths.
+The manifest holds twenty-seven authored records across the debugger, replay, and sanitizer paths.
 Each case names its expected interpretation.
 The classifier keeps these classes distinct: accepted, domain-failed, recording-retained, operation-incomplete, timeout, cancelled, unsupported-platform, cleanup-failed, tool-missing, incomplete, binding-mismatch, isolation-missing, and advisory.
 A text-only record is advisory. A transport success with a reported defect is a failed domain check.
-The bindings must match the frozen subject, artifact, trace, and tool identities.
+The bindings must match the frozen subject, artifact, trace, tool, query, event, and profile identities.
 A requested isolation boundary that the record does not cover is nonaccepting.
+A required instrumentation stays complete, partial, weakened, or unavailable, and a build without it is nonaccepting.
 `--verify` re-derives the classifications from a retained bundle and refuses a changed record.
 
 The [receipt](../validation/adapter_conformance/receipt/report.json) records each case, its stages, and the classification.

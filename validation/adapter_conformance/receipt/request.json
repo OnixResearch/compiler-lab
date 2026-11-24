@@ -1,6 +1,6 @@
 {
   "manifest": "validation/adapter_conformance/manifest.json",
-  "manifest_sha256": "7c3d272b3aaec6ef6c568d4822cb9918fc2bf0a99323af09ec251b35aa638f1b",
+  "manifest_sha256": "e8dafc38b560ae12d9cc9d2ec232891026053273f7cae5839fb359fabcf679fb",
   "schema": 1,
   "verify": null
 }
