@@ -9,6 +9,7 @@
 - Add the table operation and unknown error cases to the x4c pilot.
 - Add the broadcast output and the ether type endianness to the x4c pilot.
 - Add the slice assignment to the x4c pilot fixture.
+- Add the SoftNPU table-state management cases to the x4c pilot.
 - Add the compiletest suite profiles with a failing control per family.
 - Extend the compiletest pilot to two MIR and two codegen fixtures.
 - Widen the Wasm fuzz corpus to twelve seeds and both exports.

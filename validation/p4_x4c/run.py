@@ -108,6 +108,16 @@ def main():
             "stderr": run_unknown["stderr"],
         }
 
+    management = {"outcome": "unavailable"}
+    if generated.is_file():
+        run_mgmt = oracle("management")
+        management = {
+            "outcome": "accepted"
+            if run_mgmt["exit"] == 0 and "management ok" in run_mgmt["stdout"]
+            else "rejected",
+            "stdout": run_mgmt["stdout"],
+        }
+
     malformed = {"outcome": "unavailable"}
     if generated.is_file():
         run_malformed = oracle("malformed")
@@ -148,6 +158,7 @@ def main():
         "mutant": mutant,
         "table": table,
         "unknown_action": unknown_action,
+        "management": management,
         "summary": {
             "compile": compile_real["exit"] == 0,
             "oracle": oracle_real["outcome"],
@@ -155,6 +166,7 @@ def main():
             "mutant": mutant["outcome"],
             "table": table["outcome"],
             "unknown_action": unknown_action["outcome"],
+            "management": management["outcome"],
         },
         "limits": [
             "The fixture covers three ports, one table, and one 16-byte packet.",
@@ -173,6 +185,7 @@ def main():
         and summary["mutant"] == "rejected"
         and summary["table"] == "accepted"
         and summary["unknown_action"] == "panic"
+        and summary["management"] == "accepted"
         else "fail"
     )
     out.parent.mkdir(parents=True, exist_ok=True)

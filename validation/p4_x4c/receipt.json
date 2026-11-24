@@ -17,7 +17,7 @@
     },
     "generated": {
       "path": "runs/p4-x4c/generated.rs",
-      "sha256": "b4322335a371d8817c99c36f4f15884f0c4414911cf3ff308a0a6572447192f2"
+      "sha256": "2bad0cc6b583e4860f06968295736791fd57bf3d1028ae7948c154764f6d7dfc"
     },
     "oracle": {
       "exit": 0,
@@ -67,14 +67,14 @@
     "exit": 101,
     "stderr": [
       "",
-      "thread 'main' (161263105) panicked at /Users/brittonr/git/compiler-lab/.tools/x4c/src/lang/p4rs/src/lib.rs:225:31:",
+      "thread 'main' (161268644) panicked at /Users/brittonr/git/compiler-lab/.tools/x4c/src/lang/p4rs/src/lib.rs:225:31:",
       "range end index 14 out of range for slice of length 10",
       "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
     ]
   },
   "mutant": {
     "outcome": "rejected",
-    "sha256": "480e721c7d2277820353f7f60d4cccde586f62d9ad2f4b7a06da150acb0155cf"
+    "sha256": "fac548d94ec7333d58ca269f8d8437203682368f44dc748a6678d208bce3619e"
   },
   "table": {
     "outcome": "accepted",
@@ -93,9 +93,16 @@
     "outcome": "panic",
     "stderr": [
       "",
-      "thread 'main' (161263072) panicked at src/gen.rs:974:18:",
+      "thread 'main' (161268539) panicked at src/gen.rs:974:18:",
       "unknown ingress action id no_such_action",
       "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+    ]
+  },
+  "management": {
+    "outcome": "accepted",
+    "stdout": [
+      "clear table entries: unknown table id missing, ignoring",
+      "management ok"
     ]
   },
   "summary": {
@@ -105,6 +112,7 @@
     "mutant": "rejected",
     "table": "accepted",
     "unknown_action": "panic",
+    "management": "accepted",
     "status": "pass"
   },
   "limits": [

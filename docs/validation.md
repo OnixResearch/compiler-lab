@@ -756,6 +756,7 @@ The packet ether type decodes in network order.
 A truncated packet panics inside the p4rs runtime. The lane records the panic as its own class.
 An unknown action id panics the generated pipeline. An unknown table id is ignored with a warning.
 The oracle drives table add, remove, and clear, and observes each state change.
+The management mode mirrors the SoftNPU table-state examples with the qualified table ids.
 A shift-mutant fixture compiles and its outputs are rejected by the same oracle.
 The receipt keeps the compile, oracle, panic, and mutant outcomes distinct.
 

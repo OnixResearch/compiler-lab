@@ -84,6 +84,43 @@ fn table_mode() {
     println!("table ok");
 }
 
+fn management_mode() {
+    let mut pipeline = main_pipeline::new(4);
+    assert_eq!(pipeline.get_table_ids(), vec!["ingress.route"]);
+    assert_eq!(
+        pipeline.get_table_entries("ingress.route").map(|entries| entries.len()),
+        Some(4),
+        "the const entries are visible"
+    );
+    assert!(
+        pipeline.get_table_entries("missing").is_none(),
+        "an unknown table has no entry list"
+    );
+    pipeline.add_table_entry(
+        "ingress.route",
+        "forward",
+        &5u16.to_le_bytes(),
+        &2u16.to_le_bytes(),
+        0,
+    );
+    assert_eq!(
+        pipeline.get_table_entries("ingress.route").map(|entries| entries.len()),
+        Some(5),
+        "the added entry is visible"
+    );
+    assert!(!pipeline.clear_table_entries("missing"), "an unknown table clear reports false");
+    assert!(
+        pipeline.clear_table_entries("ingress.route"),
+        "the known table clear reports true"
+    );
+    assert_eq!(
+        pipeline.get_table_entries("ingress.route").map(|entries| entries.len()),
+        Some(0),
+        "the clear empties only the requested table"
+    );
+    println!("management ok");
+}
+
 fn main() {
     let malformed_only = std::env::args().any(|arg| arg == "malformed");
     if malformed_only {
@@ -104,6 +141,10 @@ fn main() {
     }
     if std::env::args().any(|arg| arg == "table") {
         table_mode();
+        return;
+    }
+    if std::env::args().any(|arg| arg == "management") {
+        management_mode();
         return;
     }
     let cases: Vec<(u16, Vec<(u16, u8, u8, u8)>)> = vec![
