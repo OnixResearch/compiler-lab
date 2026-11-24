@@ -782,6 +782,9 @@ The three strategies run the same tasks: identity, one greedy pass, and ten eggl
 The receipt records the search time per strategy, the emitted code size, and the extracted candidate.
 Every candidate pair passes the pinned checker and the sixteen boundary pairs agree with the wrapping oracle.
 The five controls must fail: an unsound rule, a wrong constant, an omitted final operation, width drift, and a stale retained module.
+The two held-out entries run the same frozen rules and costs after the selection.
+Their frozen candidates keep the verified relation, and the negative result stays recorded.
+The bounded continuation decision: more rules need their own tuning corpus first.
 
 The [receipt](../validation/egglog_candidates/receipt.json) records the candidates, outcomes, and limits.
 The LLVM-pair result does not prove the source-to-expression translation. The lane stays default off.

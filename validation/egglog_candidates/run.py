@@ -33,11 +33,20 @@ RULES = [
 ]
 
 # The frozen corpus. The expression trees hold wrapping u64 semantics.
+# The held-out entries stay out of every tuning step; the frozen rules and
+# costs come from the tuning corpus only.
 CORPUS = {
     "mul8": ("u64Add", ("u64Mul", "varA", ("c", "8")), "varB"),
     "selfsub": ("u64Add", ("u64Sub", "varA", "varA"), "varB"),
     "selfxor": ("u64Add", ("u64Xor", "varA", "varA"), "varB"),
     "maskand": ("u64Add", ("u64And", "varA", ("c", "all")), "varB"),
+}
+
+# The held-out corpus. The runner measures these entries after the frozen
+# selection, and the frozen rules never change for them.
+HOLDOUT = {
+    "xor-assoc": ("u64Xor", ("u64Xor", "varA", "varB"), "varA"),
+    "sub-zero": ("u64Mul", ("u64Sub", "varA", ("c", "0")), "varB"),
 }
 
 BINOPS = {
@@ -329,6 +338,7 @@ def main():
             }
             request_path = work / "request.json"
             request_path.write_text(json.dumps(request, indent=2) + "\n")
+            checked_start = time.monotonic()
             checked = run(
                 [
                     str(compiler_lab),
@@ -352,6 +362,9 @@ def main():
                 json.loads(report_path.read_text()) if report_path.is_file() else {}
             )
             case["pair"] = {
+                "checking_and_execution_ms": int(
+                    (time.monotonic() - checked_start) * 1000
+                ),
                 "exit": checked.returncode,
                 "outcome": pair_report.get("outcome"),
                 "detail": pair_report.get("detail"),
@@ -398,6 +411,68 @@ def main():
     summary["controls"] = {
         name: control["outcome"] for name, control in controls.items()
     }
+    heldout = []
+    for name, term in HOLDOUT.items():
+        work = Path(tempfile.mkdtemp(prefix=f"egglog-holdout-{name}-"))
+        program = work / "candidates.egg"
+        program.write_text(egg_program(term, 10, RULES))
+        search_start = time.monotonic()
+        result = run([str(egglog), str(program)], args.timeout)
+        search_ms = int((time.monotonic() - search_start) * 1000)
+        extracted_lines = [
+            line
+            for line in result.stdout.strip().splitlines()
+            if line.startswith("(")
+        ]
+        candidate = None
+        changed = None
+        agreement = None
+        if extracted_lines:
+            candidate = normalize_term(egg_to_term(extracted_lines[-1]))
+            changed = candidate != term
+            try:
+                agreement = [
+                    eval_term(candidate, pair[0], pair[1])
+                    for pair in boundary_pairs() + random_pairs()
+                ] == [
+                    eval_term(term, pair[0], pair[1])
+                    for pair in boundary_pairs() + random_pairs()
+                ]
+            except ValueError as error:
+                agreement = None
+        emit_start = time.monotonic()
+        source_text = emit_llvm(term)
+        codegen_ms = int((time.monotonic() - emit_start) * 1000)
+        entry = {
+            "name": name,
+            "search_ms": search_ms,
+            "codegen_ms": codegen_ms,
+            "candidate": candidate,
+            "changed": changed,
+            "boundary_and_random_agreement": agreement,
+        }
+        if candidate is not None and agreement:
+            checked = check_pair(
+                name,
+                source_text,
+                emit_llvm(candidate),
+                egglog,
+                alive_tv,
+                compiler_lab,
+                args.timeout,
+            )
+            entry["pair"] = checked
+        heldout.append(entry)
+
+    receipt = {**receipt, "heldout": heldout}
+    summary["heldout"] = {
+        entry["name"]: {
+            "changed": entry["changed"],
+            "agreement": entry["boundary_and_random_agreement"],
+            "pair": entry.get("pair", {}).get("outcome"),
+        }
+        for entry in heldout
+    }
     receipt["summary"] = summary
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(receipt, indent=2) + "\n")
@@ -407,6 +482,83 @@ def main():
 
 UNSOUND_RULE = "(rewrite (u64Add v w) $c0)"
 WRONG_CONSTANT_RULE = "(rewrite (u64Mul v $c8) (u64LShr v $c1))"
+
+
+def check_pair(
+    name, source_text, target_text, egglog, alive_tv, compiler_lab, timeout
+):
+    """Emit and check one pair through the llvm-pair lane."""
+    work = Path(tempfile.mkdtemp(prefix=f"egglog-check-{name}-"))
+    source = work / "source"
+    target = work / "target"
+    source.mkdir(parents=True, exist_ok=True)
+    target.mkdir(parents=True, exist_ok=True)
+    (source / "probe.ll").write_text(source_text)
+    (target / "probe.ll").write_text(target_text)
+    request = {
+        "schema": SCHEMA,
+        "kind": "compiler-lab-llvm-pair-request",
+        "source_module": {
+            "path": "source/probe.ll",
+            "entry": "probe",
+            "triple": "arm64-apple-macosx14.0.0",
+            "data_layout": "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32",
+        },
+        "target_module": {
+            "path": "target/probe.ll",
+            "entry": "probe",
+            "triple": "arm64-apple-macosx14.0.0",
+            "data_layout": "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32",
+        },
+        "relation": "refinement",
+        "direction": "source-to-target",
+        "triples": {
+            "source": "arm64-apple-macosx14.0.0",
+            "target": "arm64-apple-macosx14.0.0",
+        },
+        "data_layouts": {
+            "source": "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32",
+            "target": "e-m:o-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-n32:64-S128-Fn32",
+        },
+        "arguments": ["i64", "i64"],
+        "result": "i64",
+        "calling_convention": "ccc",
+        "attributes": [],
+        "input_domain": "all-u64-pairs",
+        "poison_policy": "exclude",
+        "permitted_externals": [],
+    }
+    request_path = work / "request.json"
+    request_path.write_text(json.dumps(request, indent=2) + "\n")
+    checked_start = time.monotonic()
+    checked = run(
+        [
+            str(compiler_lab),
+            "validate",
+            "llvm-pair",
+            "--request",
+            str(request_path),
+            "--alive-tv",
+            str(alive_tv),
+            "--timeout-ms",
+            "900000",
+            "--max-storage-mib",
+            "4096",
+            "--out",
+            str(work / "out"),
+        ],
+        timeout,
+    )
+    report_path = work / "out" / "report.json"
+    pair_report = json.loads(report_path.read_text()) if report_path.is_file() else {}
+    return {
+        "checking_and_execution_ms": int(
+            (time.monotonic() - checked_start) * 1000
+        ),
+        "exit": checked.returncode,
+        "outcome": pair_report.get("outcome"),
+        "detail": pair_report.get("detail"),
+    }
 
 
 def run_controls(egglog, alive_tv, compiler_lab, egg_program, emit_llvm, timeout):
@@ -428,7 +580,7 @@ def run_controls(egglog, alive_tv, compiler_lab, egg_program, emit_llvm, timeout
 
     mul8 = CORPUS["mul8"]
 
-    def check_pair(name, source_text, target_text, control=None):
+    def control_check_pair(name, source_text, target_text, control=None):
         case = work / f"{name}-case"
         source = case / "source"
         target = case / "target"
@@ -506,7 +658,7 @@ def run_controls(egglog, alive_tv, compiler_lab, egg_program, emit_llvm, timeout
     )
     if unsound_extracted:
         candidate = normalize_term(egg_to_term(unsound_extracted))
-        checked = check_pair(
+        checked = control_check_pair(
             "unsound", emit_llvm(mul8), emit_llvm(candidate), "unsound-rule"
         )
         controls["unsound_rule"] = {
@@ -529,7 +681,7 @@ def run_controls(egglog, alive_tv, compiler_lab, egg_program, emit_llvm, timeout
     wrong_extracted = egg_case("wrong-constant", mul8, wrong_rules)
     if wrong_extracted:
         candidate = normalize_term(egg_to_term(wrong_extracted))
-        checked = check_pair(
+        checked = control_check_pair(
             "wrong-constant", emit_llvm(mul8), emit_llvm(candidate), "wrong-constant"
         )
         controls["wrong_constant"] = {
@@ -548,7 +700,7 @@ def run_controls(egglog, alive_tv, compiler_lab, egg_program, emit_llvm, timeout
     truncated = emit_llvm(mul8).replace(
         "  ret i64 %t2", "  ret i64 %t1"
     )
-    checked = check_pair("omitted-final", emit_llvm(mul8), truncated, "omitted-final")
+    checked = control_check_pair("omitted-final", emit_llvm(mul8), truncated, "omitted-final")
     controls["omitted_final"] = {
         **checked,
         "expected": "rejected",
@@ -557,7 +709,7 @@ def run_controls(egglog, alive_tv, compiler_lab, egg_program, emit_llvm, timeout
 
     # 4. Width drift: the candidate computes in i32 and returns the wrong width.
     drifted = emit_llvm(mul8).replace("i64", "i32")
-    checked = check_pair("width-drift", emit_llvm(mul8), drifted, "width-drift")
+    checked = control_check_pair("width-drift", emit_llvm(mul8), drifted, "width-drift")
     controls["width_drift"] = {**checked, "expected": "rejected"}
 
     # 5. A stale candidate: a changed retained module invalidates the replay.
@@ -566,7 +718,9 @@ def run_controls(egglog, alive_tv, compiler_lab, egg_program, emit_llvm, timeout
     sound_extracted = egg_case("stale-sound", mul8, RULES)
     if sound_extracted:
         candidate = normalize_term(egg_to_term(sound_extracted))
-        checked = check_pair("stale-sound", emit_llvm(mul8), emit_llvm(candidate))
+        checked = control_check_pair(
+            "stale-sound", emit_llvm(mul8), emit_llvm(candidate)
+        )
         stale = work / "stale-sound-case" / "out"
         if checked["outcome"] == "pass" and stale.is_dir():
             retained = work / "stale-retained"
@@ -620,6 +774,23 @@ def run_controls(egglog, alive_tv, compiler_lab, egg_program, emit_llvm, timeout
 def boundary_pairs():
     words = [0, 1, 1 << 63, (1 << 64) - 1]
     return [[first, second] for first in words for second in words]
+
+
+def random_pairs():
+    """A fixed-seed generated input set for the frozen oracle."""
+    state = 0x5DEECE66D
+    pairs = []
+    for _ in range(16):
+        state = (state * 6364136223846793005 + 1442695040888963407) & (
+            (1 << 64) - 1
+        )
+        first = (state >> 17) & ((1 << 64) - 1)
+        state = (state * 6364136223846793005 + 1442695040888963407) & (
+            (1 << 64) - 1
+        )
+        second = (state >> 17) & ((1 << 64) - 1)
+        pairs.append([first, second])
+    return pairs
 
 
 if __name__ == "__main__":

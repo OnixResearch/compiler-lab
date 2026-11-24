@@ -12,6 +12,7 @@
 - Add the SoftNPU table-state management cases to the x4c pilot.
 - Add the payload preservation check to the x4c pilot.
 - Add the pinned egglog scalar-candidate experiment with pair checking.
+- Add the held-out measurement to the egglog experiment.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.
 - Extend the compiletest pilot to two MIR and two codegen fixtures.

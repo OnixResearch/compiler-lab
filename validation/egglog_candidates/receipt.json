@@ -53,7 +53,7 @@
           "search_ms": 7,
           "exit": 0,
           "stderr": [
-            "[WARN ] In 20:1-58 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-mul8-identity-bmahdrvn/candidates.egg: (let input (u64Add (u64Mul (varA) (u64Const \"8\")) (varB)))",
+            "[WARN ] In 20:1-58 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-mul8-identity-92q742_a/candidates.egg: (let input (u64Add (u64Mul (varA) (u64Const \"8\")) (varB)))",
             "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
           ],
           "extracted": "(u64Add (u64Mul (varA) (u64Const \"8\")) (varB))",
@@ -74,10 +74,10 @@
         },
         "greedy": {
           "iterations": 1,
-          "search_ms": 8,
+          "search_ms": 7,
           "exit": 0,
           "stderr": [
-            "[WARN ] In 27:1-58 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-mul8-greedy-vxbc98ar/candidates.egg: (let input (u64Add (u64Mul (varA) (u64Const \"8\")) (varB)))",
+            "[WARN ] In 27:1-58 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-mul8-greedy-aaagm7ia/candidates.egg: (let input (u64Add (u64Mul (varA) (u64Const \"8\")) (varB)))",
             "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
           ],
           "extracted": "(u64Add (u64Shl (varA) (u64Const \"3\")) (varB))",
@@ -98,10 +98,10 @@
         },
         "egglog": {
           "iterations": 10,
-          "search_ms": 8,
+          "search_ms": 7,
           "exit": 0,
           "stderr": [
-            "[WARN ] In 27:1-58 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-mul8-egglog-y_zhdimm/candidates.egg: (let input (u64Add (u64Mul (varA) (u64Const \"8\")) (varB)))",
+            "[WARN ] In 27:1-58 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-mul8-egglog-gem9kb35/candidates.egg: (let input (u64Add (u64Mul (varA) (u64Const \"8\")) (varB)))",
             "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
           ],
           "extracted": "(u64Add (u64Shl (varA) (u64Const \"3\")) (varB))",
@@ -122,10 +122,11 @@
         }
       },
       "pair": {
+        "checking_and_execution_ms": 842,
         "exit": 0,
         "outcome": "pass",
         "detail": "The pinned checker verifies the refinement on the retained modules.",
-        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-mul8-check-hszpt24z"
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-mul8-check-av06ps86"
       },
       "size": {
         "source_bytes": 236,
@@ -155,10 +156,10 @@
       "strategies": {
         "identity": {
           "iterations": 0,
-          "search_ms": 7,
+          "search_ms": 3,
           "exit": 0,
           "stderr": [
-            "[WARN ] In 20:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfsub-identity-ue1gzgun/candidates.egg: (let input (u64Add (u64Sub (varA) (varA)) (varB)))",
+            "[WARN ] In 20:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfsub-identity-m03tlx_f/candidates.egg: (let input (u64Add (u64Sub (varA) (varA)) (varB)))",
             "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
           ],
           "extracted": "(u64Add (u64Sub (varA) (varA)) (varB))",
@@ -176,10 +177,10 @@
         },
         "greedy": {
           "iterations": 1,
-          "search_ms": 7,
+          "search_ms": 3,
           "exit": 0,
           "stderr": [
-            "[WARN ] In 27:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfsub-greedy-pxjq8_bf/candidates.egg: (let input (u64Add (u64Sub (varA) (varA)) (varB)))",
+            "[WARN ] In 27:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfsub-greedy-ron9uh0m/candidates.egg: (let input (u64Add (u64Sub (varA) (varA)) (varB)))",
             "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
           ],
           "extracted": "(u64Add (u64Const \"0\") (varB))",
@@ -196,10 +197,10 @@
         },
         "egglog": {
           "iterations": 10,
-          "search_ms": 7,
+          "search_ms": 3,
           "exit": 0,
           "stderr": [
-            "[WARN ] In 27:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfsub-egglog-e8vt3ldz/candidates.egg: (let input (u64Add (u64Sub (varA) (varA)) (varB)))",
+            "[WARN ] In 27:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfsub-egglog-82w7qo15/candidates.egg: (let input (u64Add (u64Sub (varA) (varA)) (varB)))",
             "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
           ],
           "extracted": "(u64Add (u64Const \"0\") (varB))",
@@ -216,10 +217,11 @@
         }
       },
       "pair": {
+        "checking_and_execution_ms": 538,
         "exit": 0,
         "outcome": "pass",
         "detail": "The pinned checker verifies the refinement on the retained modules.",
-        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfsub-check-1kn3u205"
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfsub-check-wt2sh5kg"
       },
       "size": {
         "source_bytes": 237,
@@ -249,10 +251,10 @@
       "strategies": {
         "identity": {
           "iterations": 0,
-          "search_ms": 7,
+          "search_ms": 3,
           "exit": 0,
           "stderr": [
-            "[WARN ] In 20:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfxor-identity-no0ckj2d/candidates.egg: (let input (u64Add (u64Xor (varA) (varA)) (varB)))",
+            "[WARN ] In 20:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfxor-identity-mf63ff5y/candidates.egg: (let input (u64Add (u64Xor (varA) (varA)) (varB)))",
             "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
           ],
           "extracted": "(u64Add (u64Xor (varA) (varA)) (varB))",
@@ -270,10 +272,10 @@
         },
         "greedy": {
           "iterations": 1,
-          "search_ms": 8,
+          "search_ms": 3,
           "exit": 0,
           "stderr": [
-            "[WARN ] In 27:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfxor-greedy-xq0_uh5v/candidates.egg: (let input (u64Add (u64Xor (varA) (varA)) (varB)))",
+            "[WARN ] In 27:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfxor-greedy-wq65ne3b/candidates.egg: (let input (u64Add (u64Xor (varA) (varA)) (varB)))",
             "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
           ],
           "extracted": "(u64Add (u64Const \"0\") (varB))",
@@ -290,10 +292,10 @@
         },
         "egglog": {
           "iterations": 10,
-          "search_ms": 7,
+          "search_ms": 3,
           "exit": 0,
           "stderr": [
-            "[WARN ] In 27:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfxor-egglog-dtd8n9eq/candidates.egg: (let input (u64Add (u64Xor (varA) (varA)) (varB)))",
+            "[WARN ] In 27:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfxor-egglog-rq9sua_x/candidates.egg: (let input (u64Add (u64Xor (varA) (varA)) (varB)))",
             "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
           ],
           "extracted": "(u64Add (u64Const \"0\") (varB))",
@@ -310,10 +312,11 @@
         }
       },
       "pair": {
+        "checking_and_execution_ms": 539,
         "exit": 0,
         "outcome": "pass",
         "detail": "The pinned checker verifies the refinement on the retained modules.",
-        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfxor-check-hmf85nwn"
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfxor-check-_bhemm49"
       },
       "size": {
         "source_bytes": 237,
@@ -343,10 +346,10 @@
       "strategies": {
         "identity": {
           "iterations": 0,
-          "search_ms": 3,
+          "search_ms": 4,
           "exit": 0,
           "stderr": [
-            "[WARN ] In 20:1-77 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-maskand-identity-n5ddpbm3/candidates.egg: (let input (u64Add (u64And (varA) (u64Const \"18446744073709551615\")) (varB)))",
+            "[WARN ] In 20:1-77 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-maskand-identity-atauqfc0/candidates.egg: (let input (u64Add (u64And (varA) (u64Const \"18446744073709551615\")) (varB)))",
             "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
           ],
           "extracted": "(u64Add (u64And (varA) (u64Const \"18446744073709551615\")) (varB))",
@@ -370,7 +373,7 @@
           "search_ms": 3,
           "exit": 0,
           "stderr": [
-            "[WARN ] In 27:1-77 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-maskand-greedy-m82n0401/candidates.egg: (let input (u64Add (u64And (varA) (u64Const \"18446744073709551615\")) (varB)))",
+            "[WARN ] In 27:1-77 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-maskand-greedy-bwka1yis/candidates.egg: (let input (u64Add (u64And (varA) (u64Const \"18446744073709551615\")) (varB)))",
             "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
           ],
           "extracted": "(u64Add (varA) (varB))",
@@ -384,10 +387,10 @@
         },
         "egglog": {
           "iterations": 10,
-          "search_ms": 3,
+          "search_ms": 4,
           "exit": 0,
           "stderr": [
-            "[WARN ] In 27:1-77 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-maskand-egglog-y6xvs0p0/candidates.egg: (let input (u64Add (u64And (varA) (u64Const \"18446744073709551615\")) (varB)))",
+            "[WARN ] In 27:1-77 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-maskand-egglog-2vqa2m31/candidates.egg: (let input (u64Add (u64And (varA) (u64Const \"18446744073709551615\")) (varB)))",
             "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
           ],
           "extracted": "(u64Add (varA) (varB))",
@@ -401,10 +404,11 @@
         }
       },
       "pair": {
+        "checking_and_execution_ms": 532,
         "exit": 0,
         "outcome": "pass",
         "detail": "The pinned checker verifies the refinement on the retained modules.",
-        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-maskand-check-wqixpytf"
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-maskand-check-oyb9ptvq"
       },
       "size": {
         "source_bytes": 255,
@@ -471,6 +475,55 @@
       "rejected": true
     }
   },
+  "heldout": [
+    {
+      "name": "xor-assoc",
+      "search_ms": 3,
+      "codegen_ms": 0,
+      "candidate": [
+        "u64Xor",
+        [
+          "u64Xor",
+          "varA",
+          "varB"
+        ],
+        "varA"
+      ],
+      "changed": false,
+      "boundary_and_random_agreement": true,
+      "pair": {
+        "checking_and_execution_ms": 840,
+        "exit": 0,
+        "outcome": "pass",
+        "detail": "The pinned checker verifies the refinement on the retained modules."
+      }
+    },
+    {
+      "name": "sub-zero",
+      "search_ms": 7,
+      "codegen_ms": 0,
+      "candidate": [
+        "u64Mul",
+        [
+          "u64Sub",
+          "varA",
+          [
+            "c",
+            "0"
+          ]
+        ],
+        "varB"
+      ],
+      "changed": false,
+      "boundary_and_random_agreement": true,
+      "pair": {
+        "checking_and_execution_ms": 941,
+        "exit": 0,
+        "outcome": "pass",
+        "detail": "The pinned checker verifies the refinement on the retained modules."
+      }
+    }
+  ],
   "summary": {
     "mul8": {
       "identity": true,
@@ -506,6 +559,18 @@
       "omitted_final": "pass",
       "width_drift": "unsupported",
       "stale_candidate": "refused"
+    },
+    "heldout": {
+      "xor-assoc": {
+        "changed": false,
+        "agreement": true,
+        "pair": "pass"
+      },
+      "sub-zero": {
+        "changed": false,
+        "agreement": true,
+        "pair": "pass"
+      }
     }
   }
 }
