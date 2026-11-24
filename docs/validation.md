@@ -316,6 +316,9 @@ An operating-system kill reports `fail` with `compiler_signal` and the signal nu
 A slow compile reports `timeout` with no failure contract.
 The `compiler_signal` kind also covers an external kill, so its evidence can be empty.
 An admitted trial with a failure contract replays through the replay action and repeats the contract.
+The reducer accepts a named ICE text or a compiler signal.
+It compares the full failure record, so the kind, the termination, and the evidence fingerprint must match.
+On the allocation-failure bundle it tries five node removals, accepts the one that keeps the signal, and finishes with a final replay of the same contract.
 The producer identity stays untrusted metadata.
 Admitted candidates compile through the existing trial path, and the trial retains the process and failure evidence.
 The lane stays default off.

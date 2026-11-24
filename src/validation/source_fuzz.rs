@@ -1725,9 +1725,11 @@ fn reduce(
         .failure
         .as_ref()
         .context("Reduction needs a failure contract")?;
+    // A named ICE text and a compiler signal both carry a stable contract.
+    // The full record equality pins the kind, the termination, and the evidence fingerprint.
     ensure!(
-        expected.kind == "ice",
-        "Source reduction needs a named ICE signature"
+        matches!(expected.kind.as_str(), "ice" | "compiler_signal"),
+        "Source reduction needs a named ICE or compiler-signal signature"
     );
     let mut source = fs::read_to_string(directory.join("source.rs"))?;
     let mut candidate_index = 0;
@@ -1955,7 +1957,7 @@ fn replay(
         && replay
             .failure
             .as_ref()
-            .is_some_and(|failure| failure.kind == "ice")
+            .is_some_and(|failure| matches!(failure.kind.as_str(), "ice" | "compiler_signal"))
     {
         reductions.push(reduce(
             session,
