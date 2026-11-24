@@ -1488,6 +1488,19 @@ A retry waits for a host with more free disk.
 The `QuantumComputationSpecs` library allows `sorry` and is not a proof target.
 No comparator run is in scope.
 
+### Creusot contract lane status
+
+The opt-in lane would compare Creusot mutable-borrow contracts with the existing Rust verification approaches.
+The Creusot workspace at `a81df7816` (0.16.0-dev) builds `cargo-creusot` and `creusot-rustc` with `nightly-2026-10-26` and `rustc-dev`.
+
+The proof run needs an opam switch with OCaml 5.3.0, the why3 coma fork at `05bf4ddf`, `why3-ide`, and `why3find` at `89dd8721`.
+`./INSTALL --external z3` stopped at `conf-autoconf` and then needs the GTK conf packages.
+The upstream why3 1.8.2 cannot read Creusot's `.coma` output, so the fork is part of the closure.
+The host held 3.7 GB free.
+
+No contract is verified, and the [receipt](../validation/creusot/receipt.json) records the gate.
+The lane starts when the pinned opam closure builds or a prebuilt Creusot stack is available.
+
 ## Sources
 
 - [Kani](https://model-checking.github.io/kani/): bounded Rust verification through CBMC.

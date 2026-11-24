@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "issue": 241,
+  "repository": "https://github.com/creusot-rs/creusot",
+  "revision": "a81df7816",
+  "workspace_version": "0.16.0-dev",
+  "rust_toolchain": "nightly-2026-10-26",
+  "binaries_built": [
+    "cargo-creusot",
+    "creusot-rustc"
+  ],
+  "binaries_build_seconds": 32,
+  "verifier_requirements": {
+    "ocaml": "5.3.0",
+    "why3": "git 05bf4ddf, the coma fork",
+    "why3_ide": "git 05bf4ddf",
+    "why3find": "git 89dd8721",
+    "optional": [
+      "ocamlgraph",
+      "camlzip",
+      "zarith"
+    ]
+  },
+  "attempt": {
+    "command": "./INSTALL --external z3",
+    "outcome": "failed",
+    "reason": "opam switch create stopped at conf-autoconf, and the conf-gtk3 and conf-gtksourceview packages need a GTK development closure on PKG_CONFIG_PATH",
+    "log": "The switch plan lists why3, why3-ide, why3find, and the GTK conf packages."
+  },
+  "host": {
+    "free_disk_gb": 3.7
+  },
+  "claim": "No contract is verified. The Rust driver builds; the Coma-to-WhyML conversion and the proof run need the pinned why3 fork and why3find, and those are not installed."
+}
