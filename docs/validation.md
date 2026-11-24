@@ -630,6 +630,7 @@ The wrong-rewrite check patches the `iadd_x_plus_zero` rule to negate its operan
 The runner fails when the smoke check refutes anything, when the control refutes nothing, or when the AArch64 add check refutes anything.
 
 The receipt pins the wasmtime tag and revision, the solver versions, and the summary of each check.
+It also holds the SHA-256 digest of every ISLE rule file, every verifier config, and the ASL and ISA-spec sources, so a changed input invalidates the receipt.
 The default exclusions skip vector, atomic, spectre, narrow-float, address-mode constant, and i128 tags, so the coverage is the selected cohort and not the complete compiler.
 Unknown results stay distinct from passes.
 The solvers, the specifications, and the ISLE tool are trusted components, and a pass is an SMT result for the checked expansions only.

@@ -13,6 +13,7 @@ A refutation proves the verifier rejects a changed rule.
 """
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -30,6 +31,16 @@ BAD = """(rule iadd_x_plus_zero (simplify (iadd ty
                       x
                       (all_zero ty)))
       (subsume (ineg ty x)))"""
+
+
+def digests(base, patterns):
+    entries = []
+    for pattern in patterns:
+        for path in sorted(base.glob(pattern)):
+            if path.is_file():
+                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                entries.append({"path": str(path.relative_to(base)), "sha256": digest})
+    return entries
 
 
 def parse_summary(text):
@@ -124,10 +135,17 @@ def main() -> int:
         args.work / "aarch64-add", "root:aarch64_add_imm", args.timeout,
     )
 
+    sources = digests(wasmtime, [
+        "cranelift/codegen/src/**/*.isle",
+        "cranelift/isle/veri/configs/*.args",
+        "cranelift/isle/veri/aslp/src/**/*.rs",
+        "cranelift/isle/veri/isaspec/src/**/*.rs",
+    ])
     receipt = {
         "schema": 1,
         "tool": {"wasmtime": tag, "revision": revision, "binary": str(binary)},
         "solvers": solvers,
+        "sources": sources,
         "checks": {
             name: {
                 "exit": result["exit"],
