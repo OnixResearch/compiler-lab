@@ -816,6 +816,9 @@ The corpus holds nine acceptance expansions, three same-rejection controls, and 
 
 The [receipt](../validation/solver_compare/receipt/report.json) records the per-revision verdicts and the classifications.
 The [altered-classification control](../validation/solver_compare/receipt/control-altered-classification.json) fails as intended.
+The [missing-flag control](../validation/solver_compare/receipt/control-missing-flag.json) fails when a bogus flag reaches every cell.
+The [replay](../validation/solver_compare/receipt/replay.json) reproduces the classified relation from the retained request.
+The [identity mismatch](../validation/solver_compare/receipt/replay-identity-mismatch.json) is refused before execution.
 The corpus is finite. Passing does not establish borrow-checker or trait-solver soundness.
 
 ### LLVM pair checking

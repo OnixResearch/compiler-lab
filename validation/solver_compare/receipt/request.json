@@ -21,6 +21,7 @@
   "release": false,
   "rust_checkout": ".tools/rust-src-nightly-8",
   "rust_revision": "f7d782a3be46d6bb4b9792fe69a61db389ba1769",
+  "solver_expect": "validation/solver_compare/manifest.json",
   "suite_filters": [
     "tests/ui/nll/polonius"
   ],

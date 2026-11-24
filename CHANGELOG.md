@@ -15,6 +15,7 @@
 - Add the held-out measurement to the egglog experiment.
 - Add the borrow-checker revision comparison pilot.
 - Record the revision flags and add the truncated-output parse tests.
+- Add the solver comparison replay and missing-flag control.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.
 - Extend the compiletest pilot to two MIR and two codegen fixtures.

@@ -51,6 +51,12 @@ pub struct Options {
     /// Compare the per-revision results with this solver manifest.
     #[arg(long)]
     pub solver_expect: Option<PathBuf>,
+    /// Replay a retained solver comparison and require the same relation.
+    #[arg(long)]
+    pub solver_replay: Option<PathBuf>,
+    /// Add one compiler flag to every comparison cell. Used for controls.
+    #[arg(long)]
+    pub solver_flag: Vec<String>,
     /// Select an external FileCheck executable for bootstrap.
     #[arg(long)]
     pub llvm_filecheck: Option<PathBuf>,
@@ -341,6 +347,7 @@ pub fn run(options: Options) -> Result<bool> {
         "daemon": options.daemon, "daemon_tools": options.daemon_tools,
         "daemon_codegen": options.daemon_codegen,
         "optimizations": [0, 2], "timeout_ms": options.common.timeout_ms,
+        "solver_expect": options.solver_expect,
         "max_storage_mib": options.common.max_storage_mib, "min_free_mib": options.common.min_free_mib,
     });
     session.write("request.json", &request)?;
@@ -409,17 +416,19 @@ fn validate_options(options: &Options) -> Result<()> {
                 "Fixed fixtures need --mode builtin or daemon"
             );
             ensure!(
-                options.rust_checkout.is_some(),
-                "The compiletest mode needs --rust-checkout"
+                options.rust_checkout.is_some() || options.solver_replay.is_some(),
+                "The compiletest mode needs --rust-checkout or --solver-replay"
             );
-            validate_revision(
-                options
-                    .rust_revision
-                    .as_deref()
-                    .context("The compiletest mode needs --rust-revision")?,
-            )?;
+            if options.rust_revision.is_some() {
+                validate_revision(
+                    options
+                        .rust_revision
+                        .as_deref()
+                        .context("The compiletest mode needs --rust-revision")?,
+                )?;
+            }
             ensure!(
-                !options.suite_filter.is_empty(),
+                !options.suite_filter.is_empty() || options.solver_replay.is_some(),
                 "The compiletest mode needs at least one --suite-filter"
             );
             for path in options.suite_filter.iter().chain(&options.exclude) {
@@ -1599,6 +1608,51 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
             "passed": false,
         }), false);
     }
+    // A replay must match the retained request identity.
+    let mut retained_report: Option<Value> = None;
+    if let Some(retained) = &options.solver_replay {
+        let retained_request = retained.join("request.json");
+        let saved: Value = serde_json::from_slice(&fs::read(&retained_request).with_context(|| {
+            format!("Cannot read the retained request at {}", retained_request.display())
+        })?)
+        .with_context(|| {
+            format!("Cannot parse the retained request at {}", retained_request.display())
+        })?;
+        let mut differs = Vec::new();
+        if saved["rust_checkout"].as_str() != options.rust_checkout.as_ref().and_then(|path| path.to_str()) {
+            differs.push("rust_checkout");
+        }
+        if saved["rust_revision"].as_str() != options.rust_revision.as_deref() {
+            differs.push("rust_revision");
+        }
+        if saved["toolchain"].as_str() != Some(options.common.toolchain.as_str()) {
+            differs.push("toolchain");
+        }
+        if saved["suite_filters"] != json!(options.suite_filter) {
+            differs.push("suite_filters");
+        }
+        if saved["solver_expect"].as_str() != options.solver_expect.as_ref().and_then(|path| path.to_str()) {
+            differs.push("solver_expect");
+        }
+        if !differs.is_empty() {
+            let error = format!("The replay identity differs at {}", differs.join(", "));
+            return session.finish(&json!({
+                "schema": 1, "request": request, "checkout": checkout,
+                "actual_revision": actual_revision, "identity": identity, "status": status,
+                "outcome": Outcome::Fail, "error": error,
+                "detail": super::sentence(error.clone()), "passed": false,
+            }), false);
+        }
+        let report_path = retained.join("report.json");
+        retained_report = Some(
+            serde_json::from_slice(&fs::read(&report_path).with_context(|| {
+                format!("Cannot read the retained report at {}", report_path.display())
+            })?)
+            .with_context(|| {
+                format!("Cannot parse the retained report at {}", report_path.display())
+            })?,
+        );
+    }
     let bootstrap = checked_checkout_path(&checkout, Path::new("x.py"))?;
     let bootstrap_blake3 = hash_file(&bootstrap)?;
     for filter in options.suite_filter.iter().chain(&options.exclude) {
@@ -1852,6 +1906,10 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
             // shares a libLLVM with the test compiler fails to link.
             command.env("CC", &compiler.toolchain.cc);
             clean_environment(&mut command);
+            // The control flag reaches every comparison cell.
+            for flag in &options.solver_flag {
+                command.arg("--compiletest-rustc-args").arg(flag);
+            }
             // Bootstrap separates each compiler argument at whitespace.
             for argument in compiler_command.get_args() {
                 let argument = argument
@@ -2130,8 +2188,35 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                 "reasons": reasons,
             }));
         }
+        let mut replay_reproduced = None;
+        if let Some(saved) = &retained_report {
+            let saved_cells = saved["solver_comparison"]["cells"]
+                .as_array()
+                .map(|cells| cells.as_slice())
+                .unwrap_or(&[]);
+            for cell in &cells {
+                let filter = cell["filter"].as_str().unwrap_or_default();
+                let saved_cell = saved_cells
+                    .iter()
+                    .find(|saved| saved["filter"].as_str() == Some(filter));
+                let same = saved_cell.is_some_and(|saved| {
+                    saved["revisions"] == cell["revisions"]
+                        && saved["acceptance_difference"] == cell["acceptance_difference"]
+                });
+                if !same {
+                    matched = false;
+                    if first_failure.is_none() {
+                        first_failure = Some(format!(
+                            "The replay relation for {filter} differs from the retained report"
+                        ));
+                    }
+                }
+            }
+            replay_reproduced = Some(matched);
+        }
         solver_comparison = json!({
             "manifest": expect_path, "matched": matched, "cells": cells,
+            "replay_reproduced": replay_reproduced,
         });
         if !matched {
             first_failure = Some(format!(
@@ -2154,6 +2239,9 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
     let outcome = compiletest_outcome(&outcomes);
     let detail = match (first_failure, passed) {
         (Some(failure), _) => super::sentence(failure),
+        (None, true) if options.solver_replay.is_some() => {
+            super::sentence("The replay reproduced the classified relation".to_owned())
+        }
         (None, true) => super::sentence("Every requested compiletest filter passed".to_owned()),
         (None, false) => super::sentence(format!(
             "The compiletest run reported {}",
@@ -2624,6 +2712,8 @@ mod tests {
             rust_checkout: Some(checkout),
             rust_revision: Some("0000000000000000000000000000000000000000".into()),
             solver_expect: None,
+            solver_replay: None,
+            solver_flag: Vec::new(),
             suite_filter: vec![PathBuf::from("tests/ui/example.rs")],
             exclude: Vec::new(),
             python: None,

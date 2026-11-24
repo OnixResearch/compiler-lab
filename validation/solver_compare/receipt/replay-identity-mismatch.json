@@ -1,0 +1,73 @@
+{
+  "actual_revision": "f7d782a3be46d6bb4b9792fe69a61db389ba1769",
+  "checkout": "/Users/brittonr/git/compiler-lab/.tools/rust-src-nightly-8",
+  "detail": "The replay identity differs at suite_filters.",
+  "error": "The replay identity differs at suite_filters",
+  "host_arch": "aarch64",
+  "host_os": "macos",
+  "identity": {
+    "elapsed_ms": 7,
+    "exit_code": 0,
+    "status": "success",
+    "stderr": "",
+    "stderr_utf8": true,
+    "stdout": "f7d782a3be46d6bb4b9792fe69a61db389ba1769\n",
+    "stdout_utf8": true,
+    "termination": {
+      "schema": 1,
+      "state": {
+        "code": 0,
+        "kind": "exit"
+      }
+    }
+  },
+  "outcome": "fail",
+  "passed": false,
+  "request": {
+    "backend": "rustc",
+    "daemon": "ra-jit",
+    "daemon_codegen": "cranelift",
+    "daemon_tools": ".tools/bin",
+    "exclusions": [],
+    "fixtures": [],
+    "gcc_backend": null,
+    "gcc_library": null,
+    "gcc_sysroot": null,
+    "llvm_config": ".tools/lane-tools/llvm-merged/bin/llvm-config",
+    "llvm_filecheck": ".tools/lane-tools/llvm/bin/FileCheck",
+    "max_storage_mib": 16384,
+    "min_free_mib": 1024,
+    "mode": "compiletest",
+    "optimizations": [
+      0,
+      2
+    ],
+    "python": null,
+    "release": false,
+    "rust_checkout": ".tools/rust-src-nightly-8",
+    "rust_revision": "f7d782a3be46d6bb4b9792fe69a61db389ba1769",
+    "solver_expect": "validation/solver_compare/manifest.json",
+    "suite_filters": [
+      "tests/ui/nll"
+    ],
+    "timeout_ms": 900000,
+    "toolchain": "nightly-2026-08-20"
+  },
+  "schema": 1,
+  "status": {
+    "elapsed_ms": 367,
+    "exit_code": 0,
+    "status": "success",
+    "stderr": "",
+    "stderr_utf8": true,
+    "stdout": "",
+    "stdout_utf8": true,
+    "termination": {
+      "schema": 1,
+      "state": {
+        "code": 0,
+        "kind": "exit"
+      }
+    }
+  }
+}
