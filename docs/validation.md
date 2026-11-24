@@ -1381,6 +1381,28 @@ Scheduled Linux and Darwin jobs need four valid fixtures and rejection of the in
 CI retains setup logs and evidence for fourteen days.
 Miri checks selected executions under its memory model, not validity for all inputs.
 
+### Related work: concurrent correctness witnesses
+
+[arXiv:2611.23792](https://arxiv.org/abs/2611.23792) presents a framework for validating concurrent correctness witnesses with ghosts by thread-modular abstract interpretation.
+The framework separates a checking phase, which establishes the semantic content of the ghost instrumentation, from an exploitation phase that uses resource invariants and phase ghosts to guide validation.
+The paper's authors are Schwarz, Ang, and Mathur, and the extended version targets POPL '27.
+
+The claim complements the external proof admission in #160 and the proposed weak-memory litmus lane in #263.
+The arXiv record publishes no checker artifact link, so the lab pins no checker and runs no witness validation.
+A bounded check waits for public checker artifacts.
+This note is related work only, and it adds no lane.
+
+### Related work: concurrent correctness witnesses
+
+[arXiv:2611.23792](https://arxiv.org/abs/2611.23792) presents a framework for validating concurrent correctness witnesses with ghosts by thread-modular abstract interpretation.
+The framework separates a checking phase, which establishes the semantic content of the ghost instrumentation, from an exploitation phase that uses resource invariants and phase ghosts to guide validation.
+The paper's authors are Schwarz, Ang, and Mathur, and the extended version targets POPL '27.
+
+The claim complements the external proof admission in #160 and the proposed weak-memory litmus lane in #263.
+The arXiv record publishes no checker artifact link, so the lab pins no checker and runs no witness validation.
+A bounded check waits for public checker artifacts.
+This note is related work only, and it adds no lane.
+
 ### relibc
 
 Use `validate relibc` for concrete C-library comparisons on native Linux.

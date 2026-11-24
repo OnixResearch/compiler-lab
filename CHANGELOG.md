@@ -32,6 +32,8 @@
 - Reduce a compiler-signal contract from the external candidate intake.
 - Run the frozen final half of the external pilot.
 - Add the pinned VeriISLE rule-check runner and its controls.
+- Replay the VeriISLE counterexamples against the mutated rule.
+- Log the concurrent correctness witness paper as related work.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.
