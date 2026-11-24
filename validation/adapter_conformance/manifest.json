@@ -221,6 +221,124 @@
       "request": {
         "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
       }
+    },
+    {
+      "id": "instrumentation-complete",
+      "kind": "instrumentation",
+      "description": "all required sources instrumented",
+      "raw": "instrumentation-complete.json",
+      "expectation": "accepted",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "instrumentation-build-only",
+      "kind": "instrumentation",
+      "description": "build ok without instrumentation",
+      "raw": "instrumentation-build-only.json",
+      "expectation": "instrumentation-missing",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "instrumentation-partial",
+      "kind": "instrumentation",
+      "description": "partially instrumented",
+      "raw": "instrumentation-partial.json",
+      "expectation": "instrumentation-partial",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "instrumentation-weakened",
+      "kind": "instrumentation",
+      "description": "weakened coverage",
+      "raw": "instrumentation-weakened.json",
+      "expectation": "instrumentation-partial",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "instrumentation-unavailable",
+      "kind": "instrumentation",
+      "description": "runtime unavailable",
+      "raw": "instrumentation-unavailable.json",
+      "expectation": "instrumentation-unavailable",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "changed-query",
+      "kind": "instrumentation",
+      "description": "different query identity",
+      "raw": "changed-query.json",
+      "expectation": "binding-mismatch",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "changed-event",
+      "kind": "instrumentation",
+      "description": "different event identity",
+      "raw": "changed-event.json",
+      "expectation": "binding-mismatch",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "sanitizer-21.1.8",
+        "query_id": "q1",
+        "event_id": "e1",
+        "instrumentation": "required"
+      }
+    },
+    {
+      "id": "changed-profile",
+      "kind": "instrumentation",
+      "description": "different execution profile",
+      "raw": "changed-profile.json",
+      "expectation": "binding-mismatch",
+      "request": {
+        "subject": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss",
+        "artifact_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tool_version": "lldb-21.1.8",
+        "profile": "asan-o1"
+      }
     }
   ]
 }
