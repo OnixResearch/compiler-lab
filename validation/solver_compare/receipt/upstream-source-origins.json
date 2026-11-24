@@ -1,0 +1,8 @@
+[
+  {
+    "checkout": "/Users/brittonr/git/compiler-lab/.tools/rust-src-nightly-8",
+    "revision": "f7d782a3be46d6bb4b9792fe69a61db389ba1769",
+    "snapshot": "/private/tmp/sc-run2.json/upstream-inputs/tests/ui/nll/polonius",
+    "source": "/Users/brittonr/git/compiler-lab/.tools/rust-src-nightly-8/tests/ui/nll/polonius"
+  }
+]

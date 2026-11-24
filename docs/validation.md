@@ -789,6 +789,34 @@ The bounded continuation decision: more rules need their own tuning corpus first
 The [receipt](../validation/egglog_candidates/receipt.json) records the candidates, outcomes, and limits.
 The LLVM-pair result does not prove the source-to-expression translation. The lane stays default off.
 
+### Solver configuration comparison
+
+The opt-in comparison runs a curated upstream corpus whose fixtures carry the borrow-checker configurations as revisions. The lane is default off.
+
+Run:
+
+```sh
+compiler-lab validate conformance \
+  --mode compiletest \
+  --rust-checkout .tools/rust-src-nightly-8 \
+  --rust-revision f7d782a3be46d6bb4b9792fe69a61db389ba1769 \
+  --suite-filter tests/ui/nll/polonius \
+  --toolchain nightly-2026-08-20 \
+  --solver-expect validation/solver_compare/manifest.json \
+  --out validation/solver_compare/receipt
+```
+
+The nightly pin is 1.100.0-nightly at f7d782a3b. The checkout matches that nightly.
+Each fixture revision carries its own explicit flags, so the pinned harness owns the mode definitions.
+The manifest records the per-revision classification from the fixture's own check-pass evidence.
+The comparison demands the harness result ok for every declared revision.
+It also derives each classification from the fixture and refuses an altered manifest entry.
+The corpus holds nine acceptance expansions, three same-rejection controls, and two accepted baselines.
+
+The [receipt](../validation/solver_compare/receipt/report.json) records the per-revision verdicts and the classifications.
+The [altered-classification control](../validation/solver_compare/receipt/control-altered-classification.json) fails as intended.
+The corpus is finite. Passing does not establish borrow-checker or trait-solver soundness.
+
 ### LLVM pair checking
 
 The opt-in llvm-pair lane admits caller-supplied LLVM IR pairs and checks the requested relation with the pinned Alive2 checker. The lane is default off.

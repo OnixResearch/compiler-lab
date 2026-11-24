@@ -48,6 +48,9 @@ pub struct Options {
     /// Select the Python that runs the upstream bootstrap harness.
     #[arg(long)]
     pub python: Option<PathBuf>,
+    /// Compare the per-revision results with this solver manifest.
+    #[arg(long)]
+    pub solver_expect: Option<PathBuf>,
     /// Select an external FileCheck executable for bootstrap.
     #[arg(long)]
     pub llvm_filecheck: Option<PathBuf>,
@@ -1621,7 +1624,27 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
             None => missing.push(format!("The {} prerequisite is not set", name.to_lowercase())),
         }
     }
-    for optimization in [0, 2] {
+    // The solver corpus fixtures carry their configurations as revisions
+    // with their own compiler flags, so one plain cell runs every revision.
+    let solver_manifest: Option<Value> = match &options.solver_expect {
+        Some(expect_path) => Some(
+            serde_json::from_slice(
+                &fs::read(expect_path).with_context(|| {
+                    format!("Cannot read the solver manifest at {}", expect_path.display())
+                })?,
+            )
+            .with_context(|| {
+                format!("Cannot parse the solver manifest at {}", expect_path.display())
+            })?,
+        ),
+        None => None,
+    };
+    let runs: Vec<(String, u8)> = if solver_manifest.is_some() {
+        vec![("default".to_owned(), 0u8)]
+    } else {
+        vec![("default".to_owned(), 0u8), ("default".to_owned(), 2u8)]
+    };
+    for (mode_name, optimization) in runs {
         for (index, filter) in options.suite_filter.iter().enumerate() {
             let profile = profiles[index].clone();
             let unavailable = (profile.filecheck
@@ -1644,7 +1667,7 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                     "outcome": Outcome::Unavailable, "error": error, "suite": profile }));
                 continue;
             }
-            let label = format!("compiletest-O{optimization}-{index}");
+            let label = format!("compiletest-{mode_name}-O{optimization}-{index}");
             let build = session.root.join("upstream").join(&label);
             fs::create_dir_all(&build)
                 .with_context(|| format!("The {} build directory failed", build.display()))?;
@@ -1798,8 +1821,9 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                     }
                     outcomes.push(outcome);
                     results.push(json!({ "filter": filter, "optimization": optimization,
-                        "outcome": outcome, "process": process, "summaries": summaries,
-                        "stdout": stdout, "build": build, "config": config }));
+                        "mode": mode_name, "outcome": outcome, "process": process,
+                        "summaries": summaries, "stdout": stdout, "build": build,
+                        "config": config }));
                 }
                 Err(error) => {
                     let outcome = Outcome::from_error(&error);
@@ -1808,7 +1832,7 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                     }
                     outcomes.push(outcome);
                     results.push(json!({ "filter": filter, "optimization": optimization,
-                        "outcome": outcome, "error": format!("{error:#}"),
+                        "mode": mode_name, "outcome": outcome, "error": format!("{error:#}"),
                         "stdout": stdout, "build": build, "config": config }))
                 }
             }
@@ -1956,6 +1980,117 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
         controls.push(record);
         outcomes.push(if control_ok { Outcome::Pass } else { Outcome::Fail });
     }
+    // The solver comparison reads each fixture's per-revision verdicts and
+    // checks them against the manifest. Every declared revision needs the
+    // harness result ok, and the classifications name the observed relation.
+    let mut solver_comparison = Value::Null;
+    if let (Some(manifest), Some(expect_path)) = (&solver_manifest, &options.solver_expect) {
+        let mut cells = Vec::new();
+        let mut matched = true;
+        let mut parsed = Vec::new();
+        for result in &results {
+            let Some(stdout_path) = result["stdout"].as_str() else { continue };
+            let Ok(stdout_text) = fs::read_to_string(stdout_path) else { continue };
+            for line in stdout_text.lines() {
+                if !line.starts_with("test [") {
+                    continue;
+                }
+                let words: Vec<&str> = line.split_whitespace().collect();
+                if words.len() < 4 {
+                    continue;
+                }
+                let test_name = words[2];
+                let (base, suffix) = test_name
+                    .split_once('#')
+                    .map(|(base, suffix)| (base, Some(suffix)))
+                    .unwrap_or((test_name, None));
+                parsed.push(json!({
+                    "test": base,
+                    "revision": suffix.unwrap_or("default"),
+                    "result": *words.last().unwrap_or(&""),
+                }));
+            }
+        }
+        for fixture in manifest["fixtures"]
+            .as_array()
+            .map(|fixtures| fixtures.as_slice())
+            .unwrap_or(&[])
+        {
+            let filter = fixture["filter"].as_str().unwrap_or_default();
+            let short = filter.rsplit('/').next().unwrap_or_default();
+            let empty = serde_json::Map::new();
+            let classifications = fixture["classification"].as_object().unwrap_or(&empty);
+            let mut verdicts = Vec::new();
+            let mut reasons = Vec::new();
+            for (revision, classification) in classifications {
+                let observed = parsed.iter().find(|item| {
+                    item["test"]
+                        .as_str()
+                        .is_some_and(|test| test.ends_with(short))
+                        && item["revision"] == json!(revision)
+                });
+                let verdict = observed
+                    .map(|item| item["result"].as_str().unwrap_or_default().to_owned())
+                    .unwrap_or_else(|| "missing".to_owned());
+                if verdict != "ok" {
+                    reasons.push(format!(
+                        "The {revision} revision of {short} observed {verdict} and needs ok"
+                    ));
+                }
+                // The classification must match the fixture's own check-pass
+                // evidence, so an altered manifest entry cannot pass.
+                let fixture_path = checkout.join(filter);
+                if let Ok(source) = fs::read_to_string(&fixture_path) {
+                    let accepted = source.lines().any(|line| {
+                        let line = line.trim_start();
+                        line.starts_with("//@")
+                            && line.contains("check-pass")
+                            && (line.contains(&format!("[{revision}]"))
+                                || !line.contains('['))
+                    });
+                    let derived = if accepted { "accepted" } else { "rejected" };
+                    let declared = classification.as_str().unwrap_or_default();
+                    if derived != declared {
+                        reasons.push(format!(
+                            "The {revision} revision of {short} declares {declared} and the fixture shows {derived}"
+                        ));
+                    }
+                }
+                verdicts.push(json!({
+                    "revision": revision,
+                    "classification": classification,
+                    "observed": verdict,
+                }));
+            }
+            let values: std::collections::BTreeSet<&str> = classifications
+                .values()
+                .filter_map(|value| value.as_str())
+                .collect();
+            matched &= reasons.is_empty();
+            cells.push(json!({
+                "filter": filter,
+                "revisions": verdicts,
+                "acceptance_difference": values.len() > 1,
+                "matched": reasons.is_empty(),
+                "reasons": reasons,
+            }));
+        }
+        solver_comparison = json!({
+            "manifest": expect_path, "matched": matched, "cells": cells,
+        });
+        if !matched {
+            first_failure = Some(format!(
+                "The solver comparison mismatched: {}",
+                cells
+                    .iter()
+                    .find_map(|cell| cell["reasons"].as_array().and_then(|reasons| reasons
+                        .first()
+                        .map(|reason| reason.to_string())))
+                    .unwrap_or_else(|| "no cell reasons".to_owned())
+            ));
+            outcomes.push(Outcome::Fail);
+        }
+    }
     let passed = !results.is_empty()
         && results
             .iter()
@@ -1976,6 +2111,7 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
         "toolchain": compiler.toolchain, "results": results, "outcome": outcome, "detail": detail,
         "passed": passed, "exclusions": options.exclude,
         "suite_profiles": profiles, "prerequisites": prerequisites, "controls": controls,
+        "solver_comparison": solver_comparison,
         "source_origins": "upstream-source-origins.json",
         "limitations": [
             "The upstream harness owns directives and test expectations.",
@@ -2432,6 +2568,7 @@ mod tests {
             release: false,
             rust_checkout: Some(checkout),
             rust_revision: Some("0000000000000000000000000000000000000000".into()),
+            solver_expect: None,
             suite_filter: vec![PathBuf::from("tests/ui/example.rs")],
             exclude: Vec::new(),
             python: None,
