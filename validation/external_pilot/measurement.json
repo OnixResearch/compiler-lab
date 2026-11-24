@@ -7,24 +7,54 @@
     "compiler": "1.99.0",
     "ast_grep": "0.44.0",
     "evaluation": "compile only",
-    "partitions": "development only, no final partition",
+    "partitions": "development only. No final partition was frozen before the run.",
     "predeclared_limits": {
       "candidates": 128,
       "unique_candidates": 16,
       "seeds": 3,
       "compiler_invocations": 4096
-    }
+    },
+    "sampling_seeds_run": [
+      1,
+      2,
+      3
+    ]
   },
   "arms": {
     "builtin": {
-      "trials": 128,
-      "eligible_screens": 15,
-      "outcomes": {
-        "pass/accepted": 118,
-        "pass/expected_user_rejection": 10
+      "sampling_seeds": {
+        "1": {
+          "trials": 128,
+          "outcomes": {
+            "pass/accepted": 118,
+            "pass/expected_user_rejection": 10
+          },
+          "receipt": "report-builtin.json"
+        },
+        "2": {
+          "trials": 128,
+          "outcomes": {
+            "pass/accepted": 116,
+            "pass/expected_user_rejection": 12
+          },
+          "receipt": "report-builtin-seed2.json"
+        },
+        "3": {
+          "trials": 128,
+          "outcomes": {
+            "pass/accepted": 115,
+            "pass/expected_user_rejection": 13
+          },
+          "receipt": "report-builtin-seed3.json"
+        }
       },
-      "wall_seconds": 11.7,
-      "receipt": "report-builtin.json"
+      "eligible_screens": 15,
+      "declared_trials_per_seed": 128,
+      "receipts": [
+        "report-builtin.json",
+        "report-builtin-seed2.json",
+        "report-builtin-seed3.json"
+      ]
     },
     "ast_grep": {
       "candidates": 16,
