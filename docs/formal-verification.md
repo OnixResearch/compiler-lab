@@ -1448,6 +1448,19 @@ The lab's artifact proofs already bind a theorem to the current linked bytes, an
 No LeanNYC development, resource-algebra library, or talk artifact is pinned.
 This note is related work only, and it adds no lane.
 
+### Related work: external dependencies in a Lean development
+
+ZKLean proposes extending Lean verification across interconnected software with external packages and APIs.
+The [project announcement](https://x.com/boredGenius/status/2114907638379221260) is the public source, and the claims are the authors' own and unverified here.
+
+The relevant idea for the semantic dependency policy in #160 is representation, not trust.
+Each external package becomes a named assumption with a pinned identity, a declared interface, and an owner, and the admission report lists every assumption beside the checked theorem.
+An unresolved or unpinned dependency is a non-proof result, in the same way the Lean lane treats an unapproved axiom.
+The lab's pinned-closure checks already record toolchain and library versions, and the dependency policy extends that recording to semantic assumptions.
+
+No ZKLean development or artifact is pinned.
+This note is related work only, and it adds no lane.
+
 ## Sources
 
 - [Kani](https://model-checking.github.io/kani/): bounded Rust verification through CBMC.
