@@ -915,7 +915,9 @@ It rides the Lean corpus as `application-saturating-counter-positive`, and the o
 The paired type mutation is rejected by both checkers.
 The evidence entry binds the theorem source digest, the case ids, and both checker verdicts.
 `contracts.rs` carries the `fault_shift` control, and the other four controls are planned.
-The remaining four obligations stay unproved.
+A second entry is proved: `slice-range`.
+The three theorems pin the valid end and both rejection sentinels, and the corpus accepts all three through both checkers.
+The remaining three obligations stay unproved.
 Sampled agreement over the corpus is separate from a theorem over all admitted inputs, and the receipt says so.
 The [receipt](../extensions/determinism/obligations-receipt.json) keeps the counts.
 

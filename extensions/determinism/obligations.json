@@ -126,13 +126,26 @@
       "integer_semantics": "checked addition with distinct overflow and out-of-bounds sentinels",
       "error_semantics": "two distinct rejections: arithmetic overflow and slice-bound violation",
       "proof_profile": "compiler-lab lean-uint64, Lean 4.35.0",
-      "proof_status": "unproved",
+      "proof_status": "proved",
       "negative_control": {
         "name": "accept-overflow",
         "mutation": "return the wrapped sum instead of the overflow sentinel",
         "status": "planned"
       },
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "lean-theorem",
+          "case": "application-slice-range-positive",
+          "negative": "application-slice-range-negative",
+          "path": "src/validation/lean_recheck/corpus/applicationSlice.lean",
+          "sha256": "e0dc0a97889e3910cd4f7639613f5be8a7e51976acf6ea58412c76a3ca0b72b5",
+          "checkers": [
+            "official-export",
+            "nanoda"
+          ],
+          "verdict": "accepted by both, and the type mutation is rejected by both"
+        }
+      ]
     },
     {
       "id": "packed-fields",

@@ -205,6 +205,39 @@
         "nanoda": "rejected"
       },
       "rationale": "The type mutation turns the theorem statement into its proof term."
+    },
+    {
+      "id": "application-slice-range-positive",
+      "category": "application-slice-range",
+      "kind": "positive",
+      "source": "applicationSlice.lean",
+      "declarations": [
+        "boundedEnd_fits",
+        "boundedEnd_wraps",
+        "boundedEnd_over"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "The three branches pin the valid end and the two rejection sentinels."
+    },
+    {
+      "id": "application-slice-range-negative",
+      "category": "application-slice-range",
+      "kind": "negative",
+      "source": "applicationSlice.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "boundedEnd_fits",
+        "boundedEnd_wraps",
+        "boundedEnd_over"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The type mutation turns a theorem statement into its proof term."
     }
   ]
 }

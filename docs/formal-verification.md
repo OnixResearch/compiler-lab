@@ -475,6 +475,7 @@ Archives retain upstream notices and licenses.
 The `lean` lane emits each case as a Lean 4 file over `UInt64` and evaluates it in three ways.
 The conformance corpus also carries one application obligation: the capped-sum theorem in `application-saturating.lean`.
 Its positive case is accepted by the official export and Nanoda, and its type mutation is rejected by both.
+A second application case proves the slice-range branches: a fitting end, the wrap sentinel, and the over-bound sentinel.
 `lean-kernel` proves one theorem per input by ordinary kernel reduction, with no `native_decide`.
 `lean-interp` runs the same file through `lean --run`.
 `lean-native-O0` and `lean-native-O2` compile it with `leanc` and run the executable.
