@@ -8,7 +8,7 @@
   "revision": "89b725ca3d534089675ef59f1606882218b6a3c8",
   "fixture": {
     "path": "validation/p4_x4c/fixture.p4",
-    "sha256": "a20ab5eded6850970a32e7f9db3f1e977b738654866f4dabb162a128449e306d"
+    "sha256": "0351dc8e75dd624c630a023b3bcb0fbbb52752dff87a4f1a20aef6914a2446d0"
   },
   "results": {
     "compile": {
@@ -17,16 +17,16 @@
     },
     "generated": {
       "path": "runs/p4-x4c/generated.rs",
-      "sha256": "4b8150759fbb891da75d141ab66ef7e7be36741a4d7fcf116327dcb632339aa8"
+      "sha256": "b4322335a371d8817c99c36f4f15884f0c4414911cf3ff308a0a6572447192f2"
     },
     "oracle": {
       "exit": 0,
       "stdout": [
-        "ok port 0 [(1, 2, 0)]",
-        "ok port 8 [(8, 0, 0)]",
-        "ok port 9 [(9, 0, 0)]",
+        "ok port 0 [(1, 2, 0, 2)]",
+        "ok port 8 [(8, 0, 0, 0)]",
+        "ok port 9 [(9, 0, 0, 0)]",
         "ok port 5 []",
-        "ok port 7 [(0, 1, 0), (1, 2, 0), (2, 4, 0), (3, 8, 0)]",
+        "ok port 7 [(0, 1, 0, 1), (1, 2, 0, 2), (2, 4, 0, 4), (3, 8, 0, 8)]",
         "ok ether type 0x00aa",
         "oracle ok"
       ],
@@ -46,11 +46,11 @@
       "oracle": {
         "exit": 1,
         "stdout": [
-          "mismatch port 0 expected [(1, 2, 0)] observed [(1, 0, 0)]",
-          "ok port 8 [(8, 0, 0)]",
-          "ok port 9 [(9, 0, 0)]",
+          "mismatch port 0 expected [(1, 2, 0, 2)] observed [(1, 0, 0, 0)]",
+          "ok port 8 [(8, 0, 0, 0)]",
+          "ok port 9 [(9, 0, 0, 0)]",
           "ok port 5 []",
-          "mismatch port 7 expected [(0, 1, 0), (1, 2, 0), (2, 4, 0), (3, 8, 0)] observed []",
+          "mismatch port 7 expected [(0, 1, 0, 1), (1, 2, 0, 2), (2, 4, 0, 4), (3, 8, 0, 8)] observed [(0, 1, 0, 1), (1, 0, 0, 0), (2, 0, 0, 0), (3, 0, 0, 0)]",
           "ok ether type 0x00aa"
         ],
         "stderr": [
@@ -67,14 +67,14 @@
     "exit": 101,
     "stderr": [
       "",
-      "thread 'main' (161257801) panicked at /Users/brittonr/git/compiler-lab/.tools/x4c/src/lang/p4rs/src/lib.rs:225:31:",
+      "thread 'main' (161263105) panicked at /Users/brittonr/git/compiler-lab/.tools/x4c/src/lang/p4rs/src/lib.rs:225:31:",
       "range end index 14 out of range for slice of length 10",
       "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
     ]
   },
   "mutant": {
     "outcome": "rejected",
-    "sha256": "1de2accac5e42081e179c7866119f76a27836652c04786a4197bccf3b704d5ce"
+    "sha256": "480e721c7d2277820353f7f60d4cccde586f62d9ad2f4b7a06da150acb0155cf"
   },
   "table": {
     "outcome": "accepted",
@@ -93,7 +93,7 @@
     "outcome": "panic",
     "stderr": [
       "",
-      "thread 'main' (161257771) panicked at src/gen.rs:923:18:",
+      "thread 'main' (161263072) panicked at src/gen.rs:974:18:",
       "unknown ingress action id no_such_action",
       "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
     ]

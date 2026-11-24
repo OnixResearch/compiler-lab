@@ -4,9 +4,9 @@ use p4rs::packet_in;
 
 include!("gen.rs");
 
-const PACKET: [u8; 16] = [
+const PACKET: [u8; 17] = [
     0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0xaa, 0x00,
-    0x00,
+    0x00, 0x5a,
 ];
 
 fn shifted(headers: &headers_t) -> u8 {
@@ -17,13 +17,18 @@ fn truncated(headers: &headers_t) -> u8 {
     headers.shift.truncated.load_le::<u8>()
 }
 
-fn outcomes(port: u16, packet: &[u8]) -> Vec<(u16, u8, u8)> {
+/// The slice [3:0] keeps the low nibble of the shifted field.
+fn sliced(headers: &headers_t) -> u8 {
+    headers.shift.sliced.load_le::<u8>()
+}
+
+fn outcomes(port: u16, packet: &[u8]) -> Vec<(u16, u8, u8, u8)> {
     let mut pipeline = main_pipeline::new(4);
     let mut pkt = packet_in::new(packet);
     pipeline
         .process_packet_headers(port, &mut pkt)
         .into_iter()
-        .map(|(headers, out)| (out, shifted(&headers), truncated(&headers)))
+        .map(|(headers, out)| (out, shifted(&headers), truncated(&headers), sliced(&headers)))
         .collect()
 }
 
@@ -33,12 +38,12 @@ fn ether_type(headers: &headers_t) -> u16 {
     headers.ethernet.ether_type.load_le::<u16>()
 }
 
-fn outcomes_on(mut pipeline: main_pipeline, port: u16) -> Vec<(u16, u8, u8)> {
+fn outcomes_on(mut pipeline: main_pipeline, port: u16) -> Vec<(u16, u8, u8, u8)> {
     let mut pkt = packet_in::new(&PACKET);
     pipeline
         .process_packet_headers(port, &mut pkt)
         .into_iter()
-        .map(|(headers, out)| (out, shifted(&headers), truncated(&headers)))
+        .map(|(headers, out)| (out, shifted(&headers), truncated(&headers), sliced(&headers)))
         .collect()
 }
 
@@ -53,7 +58,7 @@ fn table_mode() {
     assert!(outcomes_on(main_pipeline::new(4), 5).is_empty(), "baseline port 5 drops");
     pipeline.add_ingress_route_entry("forward", &5u16.to_le_bytes(), &2u16.to_le_bytes(), 0);
     assert_eq!(outcomes_on(main_pipeline::new(4), 5).len(), 0, "a fresh pipeline has no entry");
-    assert_eq!(outcomes_on(pipeline, 5), vec![(2, 4, 0)], "the added entry forwards");
+    assert_eq!(outcomes_on(pipeline, 5), vec![(2, 4, 0, 4)], "the added entry forwards");
     println!("table add ok");
     let mut pipeline = main_pipeline::new(4);
     pipeline.add_ingress_route_entry("forward", &5u16.to_le_bytes(), &2u16.to_le_bytes(), 0);
@@ -74,7 +79,7 @@ fn table_mode() {
     println!("table get ok");
     let mut pipeline = main_pipeline::new(4);
     pipeline.add_table_entry("no_such_table", "forward", &5u16.to_le_bytes(), &2u16.to_le_bytes(), 0);
-    assert_eq!(outcomes_on(pipeline, 0), vec![(1, 2, 0)], "an unknown table id is ignored");
+    assert_eq!(outcomes_on(pipeline, 0), vec![(1, 2, 0, 2)], "an unknown table id is ignored");
     println!("unknown table id ok");
     println!("table ok");
 }
@@ -101,14 +106,14 @@ fn main() {
         table_mode();
         return;
     }
-    let cases: Vec<(u16, Vec<(u16, u8, u8)>)> = vec![
-        (0, vec![(1, 2, 0)]),
-        (8, vec![(8, 0, 0)]),
-        (9, vec![(9, 0, 0)]),
+    let cases: Vec<(u16, Vec<(u16, u8, u8, u8)>)> = vec![
+        (0, vec![(1, 2, 0, 2)]),
+        (8, vec![(8, 0, 0, 0)]),
+        (9, vec![(9, 0, 0, 0)]),
         (5, vec![]),
         (
             7,
-            vec![(0, 1, 0), (1, 2, 0), (2, 4, 0), (3, 8, 0)],
+            vec![(0, 1, 0, 1), (1, 2, 0, 2), (2, 4, 0, 4), (3, 8, 0, 8)],
         ),
     ];
     let mut failed = false;

@@ -9,6 +9,7 @@ header ethernet_h {
 header shift_h {
     bit<8> shifted;
     bit<8> truncated;
+    bit<8> sliced;
 }
 
 struct headers_t {
@@ -87,6 +88,7 @@ control egress(
     apply {
         hdr.shift.shifted = 8w1 << egress.port;
         hdr.shift.truncated = 8w255 + 8w1;
+        hdr.shift.sliced = hdr.shift.shifted[3:0];
     }
 }
 

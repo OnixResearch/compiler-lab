@@ -748,9 +748,10 @@ python3 validation/p4_x4c/run.py --out validation/p4_x4c/receipt.json
 ```
 
 The checkout pins oxidecomputer/p4 at `89b725ca3d534089675ef59f1606882218b6a3c8` and builds with its Rust 1.92.0 toolchain.
-The fixture covers one exact-match table with const entries, a broadcast action, an above-width shift, an overflow add, and one default drop.
+The fixture covers one exact-match table with const entries, a broadcast action, an above-width shift, an overflow add, a slice assignment, and one default drop.
 The oracle expects the egress port as the shift amount and the wrap to zero.
 The broadcast output covers every egress port except the ingress port.
+The slice assignment keeps the low nibble of the shifted field.
 The packet ether type decodes in network order.
 A truncated packet panics inside the p4rs runtime. The lane records the panic as its own class.
 An unknown action id panics the generated pipeline. An unknown table id is ignored with a warning.
