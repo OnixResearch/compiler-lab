@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "rule": "The families split before the run. The development half holds the arithmetic, control-flow, and const families. The final half holds the ownership, generic, and data-shape families.",
+  "development": [
+    "arithmetic",
+    "comparison",
+    "shifts",
+    "loops",
+    "consts",
+    "patterns",
+    "modules",
+    "results"
+  ],
+  "final": [
+    "generics",
+    "borrows",
+    "strings",
+    "closures",
+    "iterators",
+    "structs",
+    "enums",
+    "traits"
+  ],
+  "frozen_before_final_run": true
+}
