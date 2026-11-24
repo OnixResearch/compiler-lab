@@ -26,6 +26,7 @@
 - Add the stale-envelope and extra-field controls to the external candidate intake.
 - Declare the candidate and compile budget in the external manifest.
 - Refuse every entry of a conflicting duplicate identity.
+- Convert ast-grep proposals to external candidate manifests.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.

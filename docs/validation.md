@@ -606,6 +606,23 @@ A completed search does not establish global minimality.
 
 Compile limits do not create an OS sandbox.
 
+### External candidates from ast-grep
+
+The adapter receipt converts to external manifests:
+
+```sh
+python3 validation/ast_grep/to_external_manifest.py
+```
+
+The converter groups the retained proposals by corpus file.
+It freezes the file bytes as the seed, maps each proposal range to one envelope region, and writes one candidate per proposal.
+It rebuilds every candidate byte string and refuses a digest mismatch against the receipt.
+The manifests land under `validation/external_candidates/generated/`.
+
+The pilot run admits 9 proposals across three files, and all 9 compile to `pass`.
+The synonym and shift rules produce type-correct programs, so this arm measures admission and typecheck rates, not defect discovery.
+A missing optional provider is reported unavailable and is not replaced.
+
 ### ast-grep structural proposals
 
 ```sh
