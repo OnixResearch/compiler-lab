@@ -176,6 +176,52 @@
         "kind": "authored",
         "note": "wrong preimage"
       }
+    },
+    {
+      "id": "positive-adjacent",
+      "source": "positive-adjacent.rs",
+      "source_blake3": "9d4decb7dddd8ba5842a52d56df2ad7a5e5ac00c482089a28dc97f52089d5aa9",
+      "edits": [
+        {
+          "start": 24,
+          "end": 27,
+          "before": "1 +",
+          "after": "7 +"
+        },
+        {
+          "start": 27,
+          "end": 29,
+          "before": " 2",
+          "after": " 9"
+        }
+      ],
+      "producer": {
+        "kind": "authored",
+        "note": "adjacent spans"
+      }
+    },
+    {
+      "id": "negative-nested",
+      "source": "negative-nested.rs",
+      "source_blake3": "9d4decb7dddd8ba5842a52d56df2ad7a5e5ac00c482089a28dc97f52089d5aa9",
+      "edits": [
+        {
+          "start": 24,
+          "end": 29,
+          "before": "1 + 2",
+          "after": "7 + 9"
+        },
+        {
+          "start": 26,
+          "end": 28,
+          "before": "+ ",
+          "after": "- "
+        }
+      ],
+      "producer": {
+        "kind": "authored",
+        "note": "nested spans"
+      }
     }
   ]
 }

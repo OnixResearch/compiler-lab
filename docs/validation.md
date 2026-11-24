@@ -297,6 +297,10 @@ The manifest binds the seed source, the editable regions with their original dig
 The intake applies the edits to the frozen bytes and refuses anything that does not rebuild the claimed candidate.
 The refusals stay distinct: overlapping edits, edits outside the envelope, a changed preimage, candidate bytes that differ, stale region digests, duplicate identities, oversized and unreadable candidates.
 The candidate record holds no flags, dependencies, or auxiliary files, so a producer cannot widen the profile.
+Adjacent spans admit, and nested spans refuse with the overlap reason.
+Byte offsets admit a multi-byte seed, and char offsets refuse with the changed-preimage reason.
+The admitted trials keep `trial.json`, and the replay path reads them.
+A trial without a failure contract gets an explicit replay refusal.
 The producer identity stays untrusted metadata.
 Admitted candidates compile through the existing trial path, and the trial retains the process and failure evidence.
 The lane stays default off.

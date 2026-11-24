@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "seed": {
+    "id": "unicode-seed",
+    "source": "seed-unicode.rs",
+    "origin": "authored",
+    "revision": "0000000000000000000000000000000000000000",
+    "edition": "2021",
+    "crate_type": "bin",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "envelope": {
+    "regions": [
+      {
+        "start": 24,
+        "end": 32,
+        "original_blake3": "a11957ebb48c3b1e4df5098e90478f4e074ae7b92946eb6d5b4763c4e0b93f17"
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "id": "unicode-byte",
+      "source": "unicode-byte.rs",
+      "source_blake3": "645e9241b8a1e11a8c7170e9e4fb820d94b87b390ae923b809a3fb272803942d",
+      "edits": [
+        {
+          "start": 24,
+          "end": 32,
+          "before": "\"h\u00e9llo\"",
+          "after": "\"world\""
+        }
+      ],
+      "producer": {
+        "kind": "authored",
+        "note": "byte offsets"
+      }
+    },
+    {
+      "id": "unicode-char",
+      "source": "unicode-char.rs",
+      "source_blake3": "645e9241b8a1e11a8c7170e9e4fb820d94b87b390ae923b809a3fb272803942d",
+      "edits": [
+        {
+          "start": 24,
+          "end": 31,
+          "before": "\"h\u00e9llo\"",
+          "after": "\"world\""
+        }
+      ],
+      "producer": {
+        "kind": "authored",
+        "note": "char offsets"
+      }
+    }
+  ]
+}
