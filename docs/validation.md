@@ -764,6 +764,28 @@ The receipt keeps the compile, oracle, panic, and mutant outcomes distinct.
 The [receipt](../validation/p4_x4c/receipt.json) records the compiler identity, the fixture digest, and the outcomes.
 The lane claims the fixture subset only. The lane stays default off.
 
+### Egglog scalar candidates
+
+The opt-in egglog lane runs the frozen rewrite rules over a four-expression corpus, extracts one candidate per entry, and checks the original/candidate LLVM pair with the pinned Alive2 checker. The lane is default off.
+
+Run:
+
+```sh
+python3 nix/setup-egglog.py
+python3 validation/egglog_candidates/run.py \
+  --out validation/egglog_candidates/receipt.json
+```
+
+The egglog checkout pins `d89bc58a` and builds without the mimalloc allocator, which fails to link on this host.
+The frozen rules cover the wrapping equivalences: strength reduction, identities, and self-inverse operations.
+The three strategies run the same tasks: identity, one greedy pass, and ten egglog iterations.
+The receipt records the search time per strategy, the emitted code size, and the extracted candidate.
+Every candidate pair passes the pinned checker and the sixteen boundary pairs agree with the wrapping oracle.
+The five controls must fail: an unsound rule, a wrong constant, an omitted final operation, width drift, and a stale retained module.
+
+The [receipt](../validation/egglog_candidates/receipt.json) records the candidates, outcomes, and limits.
+The LLVM-pair result does not prove the source-to-expression translation. The lane stays default off.
+
 ### LLVM pair checking
 
 The opt-in llvm-pair lane admits caller-supplied LLVM IR pairs and checks the requested relation with the pinned Alive2 checker. The lane is default off.

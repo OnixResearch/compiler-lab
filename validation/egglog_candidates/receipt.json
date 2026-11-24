@@ -1,0 +1,511 @@
+{
+  "schema": 1,
+  "egglog": {
+    "path": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+    "version": "egglog 3.0.0_2026-11-24_d89bc58a",
+    "revision": "d89bc58adc9b9a87a8f571c5b9ad75d686d226e6",
+    "sha256": "4033cd008b2771c286bfb71d1ab4a675e941d1089f785bb96e43514c48d3ef6a"
+  },
+  "checker": {
+    "path": "/Users/brittonr/git/compiler-lab/.tools/llvm-translation/bin/alive-tv",
+    "sha256": "d1822308f8d2877e973dd51f9194cbdb7efd233b898bfee5801d94abaeca572d"
+  },
+  "rules": [
+    "(rewrite (u64Mul v $c8) (u64Shl v $c3))",
+    "(rewrite (u64Add v $c0) v)",
+    "(rewrite (u64Sub v v) $c0)",
+    "(rewrite (u64Xor v v) $c0)",
+    "(rewrite (u64Or v $c0) v)",
+    "(rewrite (u64And v $cAll) v)",
+    "(rewrite (u64Mul v $c1) v)",
+    "(rewrite (u64Shl v $c64) $c0)"
+  ],
+  "corpus": [
+    "mul8",
+    "selfsub",
+    "selfxor",
+    "maskand"
+  ],
+  "cases": [
+    {
+      "name": "mul8",
+      "expected": [
+        0,
+        1,
+        9223372036854775808,
+        18446744073709551615,
+        8,
+        9,
+        9223372036854775816,
+        7,
+        0,
+        1,
+        9223372036854775808,
+        18446744073709551615,
+        18446744073709551608,
+        18446744073709551609,
+        9223372036854775800,
+        18446744073709551607
+      ],
+      "strategies": {
+        "identity": {
+          "iterations": 0,
+          "search_ms": 7,
+          "exit": 0,
+          "stderr": [
+            "[WARN ] In 20:1-58 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-mul8-identity-bmahdrvn/candidates.egg: (let input (u64Add (u64Mul (varA) (u64Const \"8\")) (varB)))",
+            "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
+          ],
+          "extracted": "(u64Add (u64Mul (varA) (u64Const \"8\")) (varB))",
+          "candidate": [
+            "u64Add",
+            [
+              "u64Mul",
+              "varA",
+              [
+                "c",
+                "8"
+              ]
+            ],
+            "varB"
+          ],
+          "boundary_agreement": true,
+          "changed": false
+        },
+        "greedy": {
+          "iterations": 1,
+          "search_ms": 8,
+          "exit": 0,
+          "stderr": [
+            "[WARN ] In 27:1-58 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-mul8-greedy-vxbc98ar/candidates.egg: (let input (u64Add (u64Mul (varA) (u64Const \"8\")) (varB)))",
+            "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
+          ],
+          "extracted": "(u64Add (u64Shl (varA) (u64Const \"3\")) (varB))",
+          "candidate": [
+            "u64Add",
+            [
+              "u64Shl",
+              "varA",
+              [
+                "c",
+                "3"
+              ]
+            ],
+            "varB"
+          ],
+          "boundary_agreement": true,
+          "changed": true
+        },
+        "egglog": {
+          "iterations": 10,
+          "search_ms": 8,
+          "exit": 0,
+          "stderr": [
+            "[WARN ] In 27:1-58 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-mul8-egglog-y_zhdimm/candidates.egg: (let input (u64Add (u64Mul (varA) (u64Const \"8\")) (varB)))",
+            "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
+          ],
+          "extracted": "(u64Add (u64Shl (varA) (u64Const \"3\")) (varB))",
+          "candidate": [
+            "u64Add",
+            [
+              "u64Shl",
+              "varA",
+              [
+                "c",
+                "3"
+              ]
+            ],
+            "varB"
+          ],
+          "boundary_agreement": true,
+          "changed": true
+        }
+      },
+      "pair": {
+        "exit": 0,
+        "outcome": "pass",
+        "detail": "The pinned checker verifies the refinement on the retained modules.",
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-mul8-check-hszpt24z"
+      },
+      "size": {
+        "source_bytes": 236,
+        "candidate_bytes": 236
+      }
+    },
+    {
+      "name": "selfsub",
+      "expected": [
+        0,
+        1,
+        9223372036854775808,
+        18446744073709551615,
+        0,
+        1,
+        9223372036854775808,
+        18446744073709551615,
+        0,
+        1,
+        9223372036854775808,
+        18446744073709551615,
+        0,
+        1,
+        9223372036854775808,
+        18446744073709551615
+      ],
+      "strategies": {
+        "identity": {
+          "iterations": 0,
+          "search_ms": 7,
+          "exit": 0,
+          "stderr": [
+            "[WARN ] In 20:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfsub-identity-ue1gzgun/candidates.egg: (let input (u64Add (u64Sub (varA) (varA)) (varB)))",
+            "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
+          ],
+          "extracted": "(u64Add (u64Sub (varA) (varA)) (varB))",
+          "candidate": [
+            "u64Add",
+            [
+              "u64Sub",
+              "varA",
+              "varA"
+            ],
+            "varB"
+          ],
+          "boundary_agreement": true,
+          "changed": false
+        },
+        "greedy": {
+          "iterations": 1,
+          "search_ms": 7,
+          "exit": 0,
+          "stderr": [
+            "[WARN ] In 27:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfsub-greedy-pxjq8_bf/candidates.egg: (let input (u64Add (u64Sub (varA) (varA)) (varB)))",
+            "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
+          ],
+          "extracted": "(u64Add (u64Const \"0\") (varB))",
+          "candidate": [
+            "u64Add",
+            [
+              "c",
+              "0"
+            ],
+            "varB"
+          ],
+          "boundary_agreement": true,
+          "changed": true
+        },
+        "egglog": {
+          "iterations": 10,
+          "search_ms": 7,
+          "exit": 0,
+          "stderr": [
+            "[WARN ] In 27:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfsub-egglog-e8vt3ldz/candidates.egg: (let input (u64Add (u64Sub (varA) (varA)) (varB)))",
+            "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
+          ],
+          "extracted": "(u64Add (u64Const \"0\") (varB))",
+          "candidate": [
+            "u64Add",
+            [
+              "c",
+              "0"
+            ],
+            "varB"
+          ],
+          "boundary_agreement": true,
+          "changed": true
+        }
+      },
+      "pair": {
+        "exit": 0,
+        "outcome": "pass",
+        "detail": "The pinned checker verifies the refinement on the retained modules.",
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfsub-check-1kn3u205"
+      },
+      "size": {
+        "source_bytes": 237,
+        "candidate_bytes": 212
+      }
+    },
+    {
+      "name": "selfxor",
+      "expected": [
+        0,
+        1,
+        9223372036854775808,
+        18446744073709551615,
+        0,
+        1,
+        9223372036854775808,
+        18446744073709551615,
+        0,
+        1,
+        9223372036854775808,
+        18446744073709551615,
+        0,
+        1,
+        9223372036854775808,
+        18446744073709551615
+      ],
+      "strategies": {
+        "identity": {
+          "iterations": 0,
+          "search_ms": 7,
+          "exit": 0,
+          "stderr": [
+            "[WARN ] In 20:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfxor-identity-no0ckj2d/candidates.egg: (let input (u64Add (u64Xor (varA) (varA)) (varB)))",
+            "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
+          ],
+          "extracted": "(u64Add (u64Xor (varA) (varA)) (varB))",
+          "candidate": [
+            "u64Add",
+            [
+              "u64Xor",
+              "varA",
+              "varA"
+            ],
+            "varB"
+          ],
+          "boundary_agreement": true,
+          "changed": false
+        },
+        "greedy": {
+          "iterations": 1,
+          "search_ms": 8,
+          "exit": 0,
+          "stderr": [
+            "[WARN ] In 27:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfxor-greedy-xq0_uh5v/candidates.egg: (let input (u64Add (u64Xor (varA) (varA)) (varB)))",
+            "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
+          ],
+          "extracted": "(u64Add (u64Const \"0\") (varB))",
+          "candidate": [
+            "u64Add",
+            [
+              "c",
+              "0"
+            ],
+            "varB"
+          ],
+          "boundary_agreement": true,
+          "changed": true
+        },
+        "egglog": {
+          "iterations": 10,
+          "search_ms": 7,
+          "exit": 0,
+          "stderr": [
+            "[WARN ] In 27:1-50 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfxor-egglog-dtd8n9eq/candidates.egg: (let input (u64Add (u64Xor (varA) (varA)) (varB)))",
+            "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
+          ],
+          "extracted": "(u64Add (u64Const \"0\") (varB))",
+          "candidate": [
+            "u64Add",
+            [
+              "c",
+              "0"
+            ],
+            "varB"
+          ],
+          "boundary_agreement": true,
+          "changed": true
+        }
+      },
+      "pair": {
+        "exit": 0,
+        "outcome": "pass",
+        "detail": "The pinned checker verifies the refinement on the retained modules.",
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-selfxor-check-hmf85nwn"
+      },
+      "size": {
+        "source_bytes": 237,
+        "candidate_bytes": 212
+      }
+    },
+    {
+      "name": "maskand",
+      "expected": [
+        0,
+        1,
+        9223372036854775808,
+        18446744073709551615,
+        1,
+        2,
+        9223372036854775809,
+        0,
+        9223372036854775808,
+        9223372036854775809,
+        0,
+        9223372036854775807,
+        18446744073709551615,
+        0,
+        9223372036854775807,
+        18446744073709551614
+      ],
+      "strategies": {
+        "identity": {
+          "iterations": 0,
+          "search_ms": 3,
+          "exit": 0,
+          "stderr": [
+            "[WARN ] In 20:1-77 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-maskand-identity-n5ddpbm3/candidates.egg: (let input (u64Add (u64And (varA) (u64Const \"18446744073709551615\")) (varB)))",
+            "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
+          ],
+          "extracted": "(u64Add (u64And (varA) (u64Const \"18446744073709551615\")) (varB))",
+          "candidate": [
+            "u64Add",
+            [
+              "u64And",
+              "varA",
+              [
+                "c",
+                "18446744073709551615"
+              ]
+            ],
+            "varB"
+          ],
+          "boundary_agreement": true,
+          "changed": true
+        },
+        "greedy": {
+          "iterations": 1,
+          "search_ms": 3,
+          "exit": 0,
+          "stderr": [
+            "[WARN ] In 27:1-77 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-maskand-greedy-m82n0401/candidates.egg: (let input (u64Add (u64And (varA) (u64Const \"18446744073709551615\")) (varB)))",
+            "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
+          ],
+          "extracted": "(u64Add (varA) (varB))",
+          "candidate": [
+            "u64Add",
+            "varA",
+            "varB"
+          ],
+          "boundary_agreement": true,
+          "changed": true
+        },
+        "egglog": {
+          "iterations": 10,
+          "search_ms": 3,
+          "exit": 0,
+          "stderr": [
+            "[WARN ] In 27:1-77 of /var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-maskand-egglog-y6xvs0p0/candidates.egg: (let input (u64Add (u64And (varA) (u64Const \"18446744073709551615\")) (varB)))",
+            "    Global `input` should start with `$`. Enable `--strict-mode` to turn this warning into an error. Suppressing additional warnings of this type."
+          ],
+          "extracted": "(u64Add (varA) (varB))",
+          "candidate": [
+            "u64Add",
+            "varA",
+            "varB"
+          ],
+          "boundary_agreement": true,
+          "changed": true
+        }
+      },
+      "pair": {
+        "exit": 0,
+        "outcome": "pass",
+        "detail": "The pinned checker verifies the refinement on the retained modules.",
+        "work": "/var/folders/ls/smzh73jj5jxd7t3kw46_9cqr0000gn/T/egglog-maskand-check-wqixpytf"
+      },
+      "size": {
+        "source_bytes": 255,
+        "candidate_bytes": 213
+      }
+    }
+  ],
+  "limits": [
+    "The rules cover the wrapping equivalences frozen in this file.",
+    "The LLVM interface holds the two-i64-to-i64 probe only.",
+    "The LLVM-pair result does not prove the translation assumptions."
+  ],
+  "controls": {
+    "unsound_rule": {
+      "candidate": [
+        "c",
+        "0"
+      ],
+      "exit": 0,
+      "outcome": "pass",
+      "detail": "The declared control unsound-rule was refuted as expected.",
+      "expected": "rejected",
+      "control_declared": true,
+      "rejected": true
+    },
+    "wrong_constant": {
+      "candidate": [
+        "u64Add",
+        [
+          "u64LShr",
+          "varA",
+          [
+            "c",
+            "1"
+          ]
+        ],
+        "varB"
+      ],
+      "exit": 0,
+      "outcome": "pass",
+      "detail": "The declared control wrong-constant was refuted as expected.",
+      "expected": "rejected",
+      "control_declared": true,
+      "rejected": true
+    },
+    "omitted_final": {
+      "exit": 0,
+      "outcome": "pass",
+      "detail": "The declared control omitted-final was refuted as expected.",
+      "expected": "rejected",
+      "control_declared": true,
+      "rejected": true
+    },
+    "width_drift": {
+      "exit": 1,
+      "outcome": "unsupported",
+      "detail": "The pair admission refused the request: The target argument types (i32, i32) differ from the request (i64, i64).",
+      "expected": "rejected",
+      "rejected": true
+    },
+    "stale_candidate": {
+      "outcome": "refused",
+      "expected": "rejected",
+      "rejected": true
+    }
+  },
+  "summary": {
+    "mul8": {
+      "identity": true,
+      "greedy": true,
+      "egglog": true,
+      "egglog_changed": true,
+      "pair": "pass"
+    },
+    "selfsub": {
+      "identity": true,
+      "greedy": true,
+      "egglog": true,
+      "egglog_changed": true,
+      "pair": "pass"
+    },
+    "selfxor": {
+      "identity": true,
+      "greedy": true,
+      "egglog": true,
+      "egglog_changed": true,
+      "pair": "pass"
+    },
+    "maskand": {
+      "identity": true,
+      "greedy": true,
+      "egglog": true,
+      "egglog_changed": true,
+      "pair": "pass"
+    },
+    "controls": {
+      "unsound_rule": "pass",
+      "wrong_constant": "pass",
+      "omitted_final": "pass",
+      "width_drift": "unsupported",
+      "stale_candidate": "refused"
+    }
+  }
+}
