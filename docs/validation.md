@@ -917,7 +917,9 @@ The evidence entry binds the theorem source digest, the case ids, and both check
 `contracts.rs` carries the `fault_shift` control, and the other four controls are planned.
 A second entry is proved: `slice-range`.
 The three theorems pin the valid end and both rejection sentinels, and the corpus accepts all three through both checkers.
-The remaining three obligations stay unproved.
+A third entry is proved: `packed-fields`.
+The high and low decoders recover the masked fields, and the packed word fits 64 bits.
+The remaining two obligations stay unproved.
 Sampled agreement over the corpus is separate from a theorem over all admitted inputs, and the receipt says so.
 The [receipt](../extensions/determinism/obligations-receipt.json) keeps the counts.
 

@@ -238,6 +238,39 @@
         "nanoda": "rejected"
       },
       "rationale": "The type mutation turns a theorem statement into its proof term."
+    },
+    {
+      "id": "application-packed-fields-positive",
+      "category": "application-packed-fields",
+      "kind": "positive",
+      "source": "applicationPacked.lean",
+      "declarations": [
+        "pack_high",
+        "pack_low",
+        "pack_bounded"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "The high and low decoders recover the masked fields, and the packed word fits 64 bits."
+    },
+    {
+      "id": "application-packed-fields-negative",
+      "category": "application-packed-fields",
+      "kind": "negative",
+      "source": "applicationPacked.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "pack_high",
+        "pack_low",
+        "pack_bounded"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The type mutation turns a theorem statement into its proof term."
     }
   ]
 }

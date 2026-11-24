@@ -614,7 +614,7 @@ fn lean_conformance_manifest_is_complete() {
         assert!(source.is_file(), "{}", source.display());
     }
     for category in ["function-eta", "structure-eta", "application-saturating-counter",
-                     "application-slice-range"] {
+                     "application-slice-range", "application-packed-fields"] {
         assert!(cases.iter().any(|case| case["category"] == category));
     }
 }
