@@ -1472,6 +1472,22 @@ A bounded check would seed one buggy x86 or ELF fixture, turn the stuck obligati
 No V12 artifact or checker is public, so no fixture or pin is added.
 This note is related work only, and it adds no lane.
 
+### Formal quantum computation
+
+[arXiv:2611.09822v3](https://arxiv.org/abs/2611.09822v3) reports agent-synthesized quantum programs proved in Lean against frozen specifications, with the library under [google-deepmind/formal-quantum-computation](https://github.com/google-deepmind/formal-quantum-computation).
+The lab records the paper and the pinned library at `489edc7`, which pins Lean v4.35.0, Mathlib `56a0058`, and Physlib `af04d60`.
+
+A bounded attempt ran `lake exe cache get` in a fresh work directory and stopped there.
+The host held 5.6 GB free, and the mathlib cache exceeded that space, so the decompression failed with `No space left on device`.
+The library build did not start. The [receipt](../validation/formal_quantum/receipt.json) keeps the pin, the manifest entries, the command, and the failure.
+
+The result is paperwork plus a host limit.
+It is not a proof admission, not a semantic-dependency comparison under #160, and not a Physlib result under #274.
+The toolchains stay separate: #274 pins Lean v4.36.0, and this repository pins v4.35.0.
+A retry waits for a host with more free disk.
+The `QuantumComputationSpecs` library allows `sorry` and is not a proof target.
+No comparator run is in scope.
+
 ## Sources
 
 - [Kani](https://model-checking.github.io/kani/): bounded Rust verification through CBMC.

@@ -39,6 +39,7 @@
 - Log ZKLean and the external-dependency policy idea as related work.
 - Log the Harmonic C-to-Rust equivalence workflow as related work.
 - Log the V12 failing-proof localization findings as related work.
+- Attempt the pinned formal-quantum library build and record the disk limit.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.
