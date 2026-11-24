@@ -38,6 +38,7 @@
 - Log the LeanNYC refinement and resource-algebra talks as related work.
 - Log ZKLean and the external-dependency policy idea as related work.
 - Log the Harmonic C-to-Rust equivalence workflow as related work.
+- Log the V12 failing-proof localization findings as related work.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.

@@ -1461,6 +1461,17 @@ The lab's pinned-closure checks already record toolchain and library versions, a
 No ZKLean development or artifact is pinned.
 This note is related work only, and it adds no lane.
 
+### Related work: failing proofs as bug localizers
+
+V12 reports that failing x86 proof attempts on real C libraries localize implementation bugs.
+The [announcement](https://x.com/v12sec/status/2123488956356644920) is the public source, and the findings are the authors' own and unverified here.
+
+The finding complements the kernel-checked refutations in #161, the ELF observation relations in #166, and the proof-localized diagnostics in #248.
+The lab's refutation control already turns a failed obligation into a checked negation with an identity-bound record, and the V12 report suggests reading a stuck obligation as a located defect instead.
+A bounded check would seed one buggy x86 or ELF fixture, turn the stuck obligation into a structured counterexample diagnostic, and replay it independently.
+No V12 artifact or checker is public, so no fixture or pin is added.
+This note is related work only, and it adds no lane.
+
 ## Sources
 
 - [Kani](https://model-checking.github.io/kani/): bounded Rust verification through CBMC.
