@@ -18,6 +18,7 @@
 - Add the solver comparison replay and missing-flag control.
 - Add the native-tool adapter conformance check.
 - Add the compiletest bundle replay.
+- Add the external candidate intake to the source fuzz lane.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.

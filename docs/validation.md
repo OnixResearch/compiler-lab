@@ -281,6 +281,26 @@ On macOS, bootstrap sets `DYLD_LIBRARY_PATH` to stage0 compiler libraries.
 The C compiler must match stage0 LLVM.
 The validation shell places the host compiler first for this reason.
 
+### External candidate intake
+
+The opt-in `external` action admits retained candidate bytes against one frozen seed and an editable envelope. It then compiles the admitted candidates through the compile-only trial path.
+
+Run:
+
+```sh
+compiler-lab validate source-fuzz \
+  --toolchain 1.99.0 --out runs/validation-external \
+  external --manifest validation/external_candidates/manifest.json
+```
+
+The manifest binds the seed source, the editable regions with their original digests, and each candidate with its source digest and exact edits.
+The intake applies the edits to the frozen bytes and refuses anything that does not rebuild the claimed candidate.
+The refusals stay distinct: overlapping edits, edits outside the envelope, a changed preimage, candidate bytes that differ, stale region digests, duplicate identities, oversized and unreadable candidates.
+The candidate record holds no flags, dependencies, or auxiliary files, so a producer cannot widen the profile.
+The producer identity stays untrusted metadata.
+Admitted candidates compile through the existing trial path, and the trial retains the process and failure evidence.
+The lane stays default off.
+
 ### Regression and corpus
 
 `regression` accepts lab, reduction, or source-fuzz bundles.

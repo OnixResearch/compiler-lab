@@ -49,6 +49,16 @@ pub enum Action {
         #[arg(long, default_value_t = 0)]
         reduce_steps: u32,
     },
+    /// Compile retained external candidates under a frozen seed and envelope.
+    External {
+        /// A schema-1 external candidate manifest.
+        #[arg(long)]
+        manifest: PathBuf,
+        #[arg(long, default_value_t = 262144)]
+        max_source_bytes: usize,
+        #[arg(long, default_value = crate::PINNED_RUST)]
+        reference_toolchain: String,
+    },
     /// Compile an exact trial artifact with its original failure contract.
     Replay {
         #[arg(long)]
@@ -93,6 +103,49 @@ struct Seed {
     category: Category,
     dependencies: Vec<Dependency>,
     flags: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExternalManifest {
+    schema: u32,
+    seed: Seed,
+    envelope: Envelope,
+    candidates: Vec<Candidate>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Envelope {
+    regions: Vec<Region>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Region {
+    start: usize,
+    end: usize,
+    original_blake3: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Candidate {
+    id: String,
+    source: PathBuf,
+    source_blake3: String,
+    edits: Vec<Edit>,
+    #[serde(default)]
+    producer: serde_json::Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Edit {
+    start: usize,
+    end: usize,
+    before: String,
+    after: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -427,6 +480,104 @@ pub fn run(options: Options) -> Result<bool> {
             }
             session.finish(&report, report.passed)
         }
+        Action::External {
+            manifest,
+            max_source_bytes,
+            reference_toolchain,
+        } => {
+            // The external intake validates the frozen seed and the envelope,
+            // admits each candidate or names the refusal, then compiles the
+            // admitted candidates through the bounded trial path.
+            let reference = Toolchain::resolve(&mut session, reference_toolchain)?;
+            let manifest_path = manifest.clone();
+            let manifest_bytes = fs::read(&manifest_path)?;
+            let external: ExternalManifest = serde_json::from_slice(&manifest_bytes)?;
+            session.write("external-manifest.json", &external)?;
+            let base = manifest_path
+                .parent()
+                .unwrap_or_else(|| Path::new("."))
+                .to_path_buf();
+            let (input, admitted) = load_external(&base, &external, *max_source_bytes)?;
+            let mut report = Report {
+                schema: 3,
+                mode: "external".into(),
+                request: serde_json::json!({"manifest": manifest_path, "max_source_bytes": max_source_bytes,
+                    "reference_toolchain": reference_toolchain,
+                    "isolation": "bounded child processes, not an OS sandbox",
+                    "execution": "compile only"}),
+                compiler: compiler.toolchain.clone(),
+                backend: compiler.backend,
+                reference: reference.clone(),
+                screens: Vec::new(),
+                trials: Vec::new(),
+                reductions: Vec::new(),
+                outcome: Outcome::Pass,
+                detail: None,
+                passed: true,
+            };
+            let seed_directory = session.root.join("external");
+            prepare_trial(&seed_directory, &input, &session.root, &input.original_source)?;
+            let mut records = Vec::new();
+            let mut compile_failures = 0;
+            for (index, (id, producer, verdict)) in admitted.iter().enumerate() {
+                let record = match verdict {
+                    Ok(source) => {
+                        let relative = PathBuf::from(format!("external/{index:06}"));
+                        let trial_directory = session.root.join(&relative);
+                        prepare_trial(&trial_directory, &input, &session.root, source)?;
+                        let trial = compile_trial(
+                            &mut session,
+                            &compiler,
+                            &reference,
+                            &input,
+                            0,
+                            index as u32,
+                            Vec::new(),
+                            &trial_directory,
+                            source,
+                            None,
+                        )?;
+                        let failure = trial.failure.clone();
+                        if failure.is_some() {
+                            compile_failures += 1;
+                        }
+                        serde_json::json!({
+                            "id": id, "producer": producer, "admitted": true,
+                            "outcome": trial.outcome, "failure": failure,
+                            "trial": relative,
+                        })
+                    }
+                    Err(reason) => serde_json::json!({
+                        "id": id, "producer": producer, "admitted": false,
+                        "reason": reason,
+                    }),
+                };
+                records.push(record);
+            }
+            let admitted_count = records.iter().filter(|record| record["admitted"] == serde_json::json!(true)).count();
+            let rejected = records.len() - admitted_count;
+            report.outcome = if admitted_count == 0 {
+                Outcome::Unverified
+            } else {
+                Outcome::Pass
+            };
+            report.passed = admitted_count > 0;
+            report.detail = Some(super::sentence(format!(
+                "Admitted {admitted_count} external candidates and refused {rejected}"
+            )));
+            session.finish(
+                &serde_json::json!({
+                    "schema": 3, "request": report.request, "compiler": report.compiler,
+                    "backend": report.backend, "reference": report.reference,
+                    "admitted": admitted_count, "refused": rejected,
+                    "refusals": records.iter().filter(|record| record["admitted"] == serde_json::json!(false)).collect::<Vec<_>>(),
+                    "compiled_failures": compile_failures,
+                    "records": records, "outcome": report.outcome,
+                    "detail": report.detail, "passed": report.passed,
+                }),
+                report.passed,
+            )
+        }
         Action::Replay {
             bundle,
             reduce_steps,
@@ -730,6 +881,103 @@ fn set_compile_environment(command: &mut Command) {
         .env_remove("RUSTC_BOOTSTRAP")
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_ENCODED_RUSTFLAGS");
+}
+
+/// Check one candidate against the frozen source and the envelope.
+///
+/// The edits must apply exactly to the frozen bytes, must stay inside the
+/// declared regions, must not overlap, and must rebuild the claimed bytes.
+fn admit_candidate(
+    original: &str,
+    envelope: &Envelope,
+    candidate: &Candidate,
+    bytes: &str,
+) -> std::result::Result<(), String> {
+    if digest(bytes) != candidate.source_blake3 {
+        return Err("candidate_digest_mismatch".into());
+    }
+    let mut edits = candidate.edits.clone();
+    edits.sort_by_key(|edit| (edit.start, edit.end));
+    for pair in edits.windows(2) {
+        if pair[0].end > pair[1].start {
+            return Err("overlapping_edits".into());
+        }
+    }
+    for edit in &edits {
+        let inside = envelope
+            .regions
+            .iter()
+            .any(|region| edit.start >= region.start && edit.end <= region.end);
+        if !inside {
+            return Err("edit_outside_envelope".into());
+        }
+        if !original
+            .get(edit.start..edit.end)
+            .is_some_and(|slice| slice == edit.before)
+        {
+            return Err("changed_preimage".into());
+        }
+    }
+    let mut rebuilt = original.to_owned();
+    for edit in edits.iter().rev() {
+        rebuilt.replace_range(edit.start..edit.end, &edit.after);
+    }
+    if rebuilt != bytes {
+        return Err("candidate_bytes_differ".into());
+    }
+    Ok(())
+}
+
+fn load_external(
+    base: &Path,
+    manifest: &ExternalManifest,
+    max_source_bytes: usize,
+) -> Result<(Input, Vec<(String, serde_json::Value, std::result::Result<String, String>)>)> {
+    ensure!(manifest.schema == 1, "The external manifest names schema {}", manifest.schema);
+    validate_seed(&manifest.seed)?;
+    let original = load_source(base, &manifest.seed.source, max_source_bytes)?;
+    for region in &manifest.envelope.regions {
+        ensure!(
+            region.end <= original.len() && region.start <= region.end,
+            "The envelope region {}..{} exceeds the frozen source",
+            region.start,
+            region.end
+        );
+        ensure!(
+            digest(original.get(region.start..region.end).unwrap_or_default())
+                == region.original_blake3,
+            "The envelope region {}..{} differs from its identity",
+            region.start,
+            region.end
+        );
+    }
+    let category = effective_category(&manifest.seed, &original);
+    let mut ids = BTreeSet::new();
+    let mut admitted = Vec::new();
+    for candidate in &manifest.candidates {
+        let verdict = if !ids.insert(candidate.id.clone()) {
+            Err("duplicate_identity".into())
+        } else {
+            let path = base.join(&candidate.source);
+            match fs::read_to_string(&path) {
+                Ok(bytes) if bytes.len() <= max_source_bytes => {
+                    admit_candidate(&original, &manifest.envelope, candidate, &bytes)
+                        .map(|_| bytes)
+                }
+                Ok(_) => Err("candidate_too_large".into()),
+                Err(_) => Err("candidate_unreadable".into()),
+            }
+        };
+        admitted.push((candidate.id.clone(), candidate.producer.clone(), verdict));
+    }
+    let input = Input {
+        original_blake3: digest(&original),
+        original_source: original,
+        manifest: manifest.seed.clone(),
+        dependencies: Vec::new(),
+        category,
+    };
+    Ok((input, admitted))
 }
 
 fn prepare_trial(
