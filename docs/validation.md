@@ -909,8 +909,13 @@ python3 extensions/determinism/check_obligations.py
 The checker refuses a missing entry, a stale source digest, an unknown proof status, a proved entry without evidence, and an incomplete control.
 A stale digest reports `reference.py: stale digest` and the run exits nonzero.
 
-The catalog status is honest: zero entries are proved.
+One entry is proved: `saturating-counter`.
+The theorem `satAdd_capped` states that the capped sum equals the minimum of the sum and the maximum word.
+It rides the Lean corpus as `application-saturating-counter-positive`, and the official export and Nanoda both accept it.
+The paired type mutation is rejected by both checkers.
+The evidence entry binds the theorem source digest, the case ids, and both checker verdicts.
 `contracts.rs` carries the `fault_shift` control, and the other four controls are planned.
+The remaining four obligations stay unproved.
 Sampled agreement over the corpus is separate from a theorem over all admitted inputs, and the receipt says so.
 The [receipt](../extensions/determinism/obligations-receipt.json) keeps the counts.
 

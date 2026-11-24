@@ -193,13 +193,26 @@
       "integer_semantics": "saturating addition over the 64-bit domain",
       "error_semantics": null,
       "proof_profile": "compiler-lab lean-uint64, Lean 4.35.0",
-      "proof_status": "unproved",
+      "proof_status": "proved",
       "negative_control": {
         "name": "wrap-instead-of-saturate",
         "mutation": "return the wrapped sum",
         "status": "planned"
       },
-      "evidence": []
+      "evidence": [
+        {
+          "kind": "lean-theorem",
+          "case": "application-saturating-counter-positive",
+          "negative": "application-saturating-counter-negative",
+          "path": "src/validation/lean_recheck/corpus/applicationSaturating.lean",
+          "sha256": "0e5a505cc0d52e2cbbb14ad3d26e2261d1db3b7cc192cbd66b66038ae94cc1cc",
+          "checkers": [
+            "official-export",
+            "nanoda"
+          ],
+          "verdict": "accepted by both, and the type mutation is rejected by both"
+        }
+      ]
     }
   ]
 }

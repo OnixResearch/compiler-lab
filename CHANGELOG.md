@@ -42,6 +42,7 @@
 - Attempt the pinned formal-quantum library build and record the disk limit.
 - Record the Creusot tool-chain gate for the contract lane.
 - Add the application obligation catalog and its checker.
+- Prove the saturating-counter obligation through the Lean corpus.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.

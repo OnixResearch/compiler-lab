@@ -176,6 +176,35 @@
         "nanoda": "rejected"
       },
       "rationale": "A two-constructor inductive type; the theorem closure carries it."
+    },
+    {
+      "id": "application-saturating-counter-positive",
+      "category": "application-saturating-counter",
+      "kind": "positive",
+      "source": "applicationSaturating.lean",
+      "declarations": [
+        "satAdd_capped"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "The capped sum matches the minimum of the sum and the maximum word."
+    },
+    {
+      "id": "application-saturating-counter-negative",
+      "category": "application-saturating-counter",
+      "kind": "negative",
+      "source": "applicationSaturating.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "satAdd_capped"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The type mutation turns the theorem statement into its proof term."
     }
   ]
 }

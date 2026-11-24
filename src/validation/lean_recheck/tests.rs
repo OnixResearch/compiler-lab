@@ -613,7 +613,7 @@ fn lean_conformance_manifest_is_complete() {
             .join(case["source"].as_str().unwrap());
         assert!(source.is_file(), "{}", source.display());
     }
-    for category in ["function-eta", "structure-eta"] {
+    for category in ["function-eta", "structure-eta", "application-saturating-counter"] {
         assert!(cases.iter().any(|case| case["category"] == category));
     }
 }

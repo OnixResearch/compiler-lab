@@ -61,6 +61,12 @@ def main() -> int:
             problems.append(f"{item['id']}: unknown proof status {item['proof_status']}")
         if item["proof_status"] == "proved" and not item["evidence"]:
             problems.append(f"{item['id']}: proved without evidence")
+        for evidence in item.get("evidence", []):
+            path = root.parent.parent / evidence["path"]
+            if not path.is_file():
+                problems.append(f"{item['id']}: evidence absent at {evidence['path']}")
+            elif digest(path) != evidence["sha256"]:
+                problems.append(f"{item['id']}: evidence digest differs")
         control = item["negative_control"]
         if not control.get("mutation") or control.get("status") not in CONTROL_STATUS:
             problems.append(f"{item['id']}: incomplete negative control")
