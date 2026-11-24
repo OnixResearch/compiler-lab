@@ -901,6 +901,9 @@ The debuginfo suite is unsupported here because the stage0 compiler emits no deb
 The coverage-run mode and the debugger checks need a compiler with matching tool support.
 
 The [receipt](../validation/compiletest/receipt/report.json) records the results, profiles, prerequisites, and controls.
+A `--compiletest-replay <dir>` run checks the checkout, revision, toolchain, filters, and controls against the retained request.
+It compares every cell outcome, summary, and control with the retained report.
+A mismatched identity is refused before execution.
 The mode does not claim complete upstream coverage. The lane stays default off.
 
 ### LLVM pass pipelines

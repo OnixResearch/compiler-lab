@@ -549,6 +549,7 @@ fn execute_check(
             llvm_config: None,
             solver_expect: None,
             solver_replay: None,
+            compiletest_replay: None,
             solver_flag: Vec::new(),
             debugger: None,
             compiletest_control: Vec::new(),
