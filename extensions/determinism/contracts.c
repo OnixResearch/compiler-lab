@@ -23,6 +23,22 @@ static uint64_t mix64(uint64_t x, uint64_t y) {
     return z ^ (z >> 31u);
 }
 
+static uint64_t slice_end(uint64_t start, uint64_t length) {
+    uint64_t end = start + length;
+    if (end < start) return UINT64_MAX;
+    if (end > (UINT64_C(1) << 63) - 1u) return UINT64_MAX - 1u;
+    return end;
+}
+
+static uint64_t packed_fields(uint64_t x, uint64_t y) {
+    return ((x & UINT64_C(0xffffffff)) << 32) | (y & UINT64_C(0xffffffff));
+}
+
+static uint64_t saturating_counter(uint64_t x, uint64_t y) {
+    uint64_t sum = x + y;
+    return sum < x ? UINT64_MAX : sum;
+}
+
 int main(int argc, char **argv) {
     if (argc != 2) return 2;
     FILE *input = fopen(argv[1], "r");
@@ -34,6 +50,9 @@ int main(int argc, char **argv) {
         uint64_t value;
         if (strcmp(name, "signed-scale") == 0) value = signed_scale(x, y);
         else if (strcmp(name, "mix64") == 0) value = mix64(x, y);
+        else if (strcmp(name, "slice-range") == 0) value = slice_end(x, y);
+        else if (strcmp(name, "packed-fields") == 0) value = packed_fields(x, y);
+        else if (strcmp(name, "saturating-counter") == 0) value = saturating_counter(x, y);
         else { fclose(input); return 2; }
         if (printf("%" PRIu64 "\n", value) < 0) { fclose(input); return 2; }
     }

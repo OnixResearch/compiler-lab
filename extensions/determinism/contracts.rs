@@ -14,6 +14,22 @@ fn mix64(x: u64, y: u64) -> u64 {
     z ^ (z >> 31)
 }
 
+fn slice_end(start: u64, length: u64) -> u64 {
+    match start.checked_add(length) {
+        None => u64::MAX,
+        Some(end) if end > (1u64 << 63) - 1 => u64::MAX - 1,
+        Some(end) => end,
+    }
+}
+
+fn packed_fields(x: u64, y: u64) -> u64 {
+    ((x & 0xffff_ffff) << 32) | (y & 0xffff_ffff)
+}
+
+fn saturating_counter(x: u64, y: u64) -> u64 {
+    x.saturating_add(y)
+}
+
 fn main() {
     let input = fs::read_to_string(env::args().nth(1).expect("Input path is absent"))
         .expect("Input file is not available");
@@ -26,6 +42,9 @@ fn main() {
         let value = match name {
             "signed-scale" => signed_scale(x, y),
             "mix64" => mix64(x, y),
+            "slice-range" => slice_end(x, y),
+            "packed-fields" => packed_fields(x, y),
+            "saturating-counter" => saturating_counter(x, y),
             _ => panic!("Unknown scalar contract"),
         };
         println!("{value}");

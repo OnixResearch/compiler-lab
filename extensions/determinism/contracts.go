@@ -18,6 +18,23 @@ func mix64(x uint64, y uint64) uint64 {
     return z ^ (z >> 31)
 }
 
+func sliceEnd(start uint64, length uint64) uint64 {
+    end := start + length
+    if end < start { return ^uint64(0) }
+    if end > (uint64(1) << 63) - 1 { return ^uint64(0) - 1 }
+    return end
+}
+
+func packedFields(x uint64, y uint64) uint64 {
+    return ((x & 0xffffffff) << 32) | (y & 0xffffffff)
+}
+
+func saturatingCounter(x uint64, y uint64) uint64 {
+    sum := x + y
+    if sum < x { return ^uint64(0) }
+    return sum
+}
+
 func main() {
     if len(os.Args) != 2 { os.Exit(2) }
     input, err := os.Open(os.Args[1])
@@ -35,6 +52,9 @@ func main() {
         switch name {
         case "signed-scale": value = signedScale(x, y)
         case "mix64": value = mix64(x, y)
+        case "slice-range": value = sliceEnd(x, y)
+        case "packed-fields": value = packedFields(x, y)
+        case "saturating-counter": value = saturatingCounter(x, y)
         default: fmt.Fprintln(os.Stderr, "Unknown scalar contract"); os.Exit(2)
         }
         if _, err := fmt.Fprintln(writer, value); err != nil { os.Exit(2) }

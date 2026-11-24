@@ -214,7 +214,8 @@ def inputs_from_corpus(corpus):
     require(type(corpus.get("schema")) is int and corpus["schema"] == SCHEMA, "Unsupported corpus schema")
     groups = corpus.get("contracts")
     require(isinstance(groups, list) and [group.get("name") for group in groups]
-            == ["signed-scale", "mix64"], "The corpus contract order differs")
+            == ["signed-scale", "mix64", "slice-range", "packed-fields", "saturating-counter"],
+            "The corpus contract order differs")
     result = []
     for group in groups:
         for argument in ("x", "y"):

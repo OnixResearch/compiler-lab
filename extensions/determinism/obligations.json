@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "issue": 76,
+  "kind": "compiler-lab-application-obligations",
+  "sources": {
+    "manifest.json": {
+      "path": "manifest.json",
+      "sha256": "94303c3a799def38b7d9034e8ae5d09739227044da5c3e44224043b3d13d515f"
+    },
+    "contracts.rs": {
+      "path": "contracts.rs",
+      "sha256": "d1ec5fb46439b4a7d8b3a12419c5d7a87ee347552c47c5f275c377c431b7f1fe"
+    },
+    "contracts.c": {
+      "path": "contracts.c",
+      "sha256": "a81880036aa7aef68822d631f0aa324c5800b30bc270766321bb993c540509eb"
+    },
+    "contracts.go": {
+      "path": "contracts.go",
+      "sha256": "dc8260e7cc14b9c5d7621ad0e24d4a995f47bde3201ee8de49ff00c631f6e9e6"
+    },
+    "reference.py": {
+      "path": "reference.py",
+      "sha256": "b5a3a787982142bff2f14b4f060e55cbc24cff508f3d3ef955d047853e5c3da6"
+    },
+    "corpus.json": {
+      "path": "corpus.json",
+      "sha256": "6f56f0ff2061d6bc549bf17efbcca38b29385900919578ad54d5524042d9825b"
+    }
+  },
+  "obligations": [
+    {
+      "id": "signed-scale",
+      "source": {
+        "language": "rust",
+        "path": "contracts.rs",
+        "sha256": "d1ec5fb46439b4a7d8b3a12419c5d7a87ee347552c47c5f275c377c431b7f1fe"
+      },
+      "reference": {
+        "path": "reference.py",
+        "sha256": "b5a3a787982142bff2f14b4f060e55cbc24cff508f3d3ef955d047853e5c3da6"
+      },
+      "corpus": {
+        "path": "corpus.json",
+        "sha256": "6f56f0ff2061d6bc549bf17efbcca38b29385900919578ad54d5524042d9825b"
+      },
+      "purpose": "Scale a signed fixed-point quantity with a masked exponent.",
+      "preconditions": [
+        "x is any 64-bit word read as a two-complement integer",
+        "y is any 64-bit word"
+      ],
+      "postconditions": [
+        "the result is floor(x / 2^(y mod 64)) as a 64-bit word"
+      ],
+      "admitted_inputs": "every ordered pair of 64-bit words in the corpus groups",
+      "integer_semantics": "arithmetic right shift by the masked amount, modulo 2^64",
+      "error_semantics": null,
+      "proof_profile": "compiler-lab lean-uint64, Lean 4.35.0",
+      "proof_status": "unproved",
+      "negative_control": {
+        "name": "fault_shift",
+        "mutation": "shift the unsigned words logically",
+        "status": "implemented",
+        "consumer": "the rust fault_shift configuration"
+      },
+      "evidence": []
+    },
+    {
+      "id": "mix64",
+      "source": {
+        "language": "rust",
+        "path": "contracts.rs",
+        "sha256": "d1ec5fb46439b4a7d8b3a12419c5d7a87ee347552c47c5f275c377c431b7f1fe"
+      },
+      "reference": {
+        "path": "reference.py",
+        "sha256": "b5a3a787982142bff2f14b4f060e55cbc24cff508f3d3ef955d047853e5c3da6"
+      },
+      "corpus": {
+        "path": "corpus.json",
+        "sha256": "6f56f0ff2061d6bc549bf17efbcca38b29385900919578ad54d5524042d9825b"
+      },
+      "purpose": "Mix a scalar key and salt with the SplitMix64 finalizer.",
+      "preconditions": [],
+      "postconditions": [
+        "every add and multiply wraps modulo 2^64",
+        "every shift is logical by the stated amount"
+      ],
+      "admitted_inputs": "every ordered pair of 64-bit words in the corpus groups",
+      "integer_semantics": "modulo 2^64 with logical shifts",
+      "error_semantics": null,
+      "proof_profile": "compiler-lab lean-uint64, Lean 4.35.0",
+      "proof_status": "unproved",
+      "negative_control": {
+        "name": "drop-final-xor",
+        "mutation": "drop the final exclusive-OR with z shifted right by 31",
+        "status": "planned"
+      },
+      "evidence": []
+    },
+    {
+      "id": "slice-range",
+      "source": {
+        "language": "rust",
+        "path": "contracts.rs",
+        "sha256": "d1ec5fb46439b4a7d8b3a12419c5d7a87ee347552c47c5f275c377c431b7f1fe"
+      },
+      "reference": {
+        "path": "reference.py",
+        "sha256": "b5a3a787982142bff2f14b4f060e55cbc24cff508f3d3ef955d047853e5c3da6"
+      },
+      "corpus": {
+        "path": "corpus.json",
+        "sha256": "6f56f0ff2061d6bc549bf17efbcca38b29385900919578ad54d5524042d9825b"
+      },
+      "purpose": "Return a valid end offset exactly when a requested range fits under the 2^63 slice bound.",
+      "preconditions": [
+        "start and length are any 64-bit words"
+      ],
+      "postconditions": [
+        "a valid end is at most 2^63 - 1",
+        "the result is u64::MAX when the sum wraps",
+        "the result is u64::MAX - 1 when the sum exceeds the slice bound"
+      ],
+      "admitted_inputs": "every ordered pair of 64-bit words in the corpus groups",
+      "integer_semantics": "checked addition with distinct overflow and out-of-bounds sentinels",
+      "error_semantics": "two distinct rejections: arithmetic overflow and slice-bound violation",
+      "proof_profile": "compiler-lab lean-uint64, Lean 4.35.0",
+      "proof_status": "unproved",
+      "negative_control": {
+        "name": "accept-overflow",
+        "mutation": "return the wrapped sum instead of the overflow sentinel",
+        "status": "planned"
+      },
+      "evidence": []
+    },
+    {
+      "id": "packed-fields",
+      "source": {
+        "language": "rust",
+        "path": "contracts.rs",
+        "sha256": "d1ec5fb46439b4a7d8b3a12419c5d7a87ee347552c47c5f275c377c431b7f1fe"
+      },
+      "reference": {
+        "path": "reference.py",
+        "sha256": "b5a3a787982142bff2f14b4f060e55cbc24cff508f3d3ef955d047853e5c3da6"
+      },
+      "corpus": {
+        "path": "corpus.json",
+        "sha256": "6f56f0ff2061d6bc549bf17efbcca38b29385900919578ad54d5524042d9825b"
+      },
+      "purpose": "Pack two 32-bit fields into one 64-bit word.",
+      "preconditions": [],
+      "postconditions": [
+        "the high half holds the low 32 bits of x",
+        "the low half holds the low 32 bits of y",
+        "decoding both halves recovers the admitted fields"
+      ],
+      "admitted_inputs": "every ordered pair of 64-bit words in the corpus groups",
+      "integer_semantics": "masked 32-bit fields, or, and shift",
+      "error_semantics": null,
+      "proof_profile": "compiler-lab lean-uint64, Lean 4.35.0",
+      "proof_status": "unproved",
+      "negative_control": {
+        "name": "swap-fields",
+        "mutation": "write x into the low half and y into the high half",
+        "status": "planned"
+      },
+      "evidence": []
+    },
+    {
+      "id": "saturating-counter",
+      "source": {
+        "language": "rust",
+        "path": "contracts.rs",
+        "sha256": "d1ec5fb46439b4a7d8b3a12419c5d7a87ee347552c47c5f275c377c431b7f1fe"
+      },
+      "reference": {
+        "path": "reference.py",
+        "sha256": "b5a3a787982142bff2f14b4f060e55cbc24cff508f3d3ef955d047853e5c3da6"
+      },
+      "corpus": {
+        "path": "corpus.json",
+        "sha256": "6f56f0ff2061d6bc549bf17efbcca38b29385900919578ad54d5524042d9825b"
+      },
+      "purpose": "Return the mathematical sum of two words capped at the unsigned 64-bit maximum.",
+      "preconditions": [],
+      "postconditions": [
+        "the result is x + y when the sum fits",
+        "the result is u64::MAX when the sum exceeds the domain"
+      ],
+      "admitted_inputs": "every ordered pair of 64-bit words in the corpus groups",
+      "integer_semantics": "saturating addition over the 64-bit domain",
+      "error_semantics": null,
+      "proof_profile": "compiler-lab lean-uint64, Lean 4.35.0",
+      "proof_status": "unproved",
+      "negative_control": {
+        "name": "wrap-instead-of-saturate",
+        "mutation": "return the wrapped sum",
+        "status": "planned"
+      },
+      "evidence": []
+    }
+  ]
+}

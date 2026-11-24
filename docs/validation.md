@@ -893,6 +893,27 @@ The reported workflow needs the hosted Aristotle service, which the lab does not
 No fixture, proof, or service pin is added.
 This note is related work only, and it adds no lane.
 
+### Application obligation catalog
+
+The determinism extension carries five application obligations in `extensions/determinism/obligations.json`.
+Each entry binds the implementation source digest, the reference and corpus digests, the caller purpose, the preconditions and postconditions, the admitted inputs, the integer and error semantics, the proof profile, the negative control, and the evidence list.
+The five entries are `signed-scale`, `mix64`, `slice-range`, `packed-fields`, and `saturating-counter`.
+The last three are new kernels added to the Rust, C, and Go implementations and to the Python reference, and the corpus covers five-by-five boundary inputs for each.
+
+Check the catalog:
+
+```sh
+python3 extensions/determinism/check_obligations.py
+```
+
+The checker refuses a missing entry, a stale source digest, an unknown proof status, a proved entry without evidence, and an incomplete control.
+A stale digest reports `reference.py: stale digest` and the run exits nonzero.
+
+The catalog status is honest: zero entries are proved.
+`contracts.rs` carries the `fault_shift` control, and the other four controls are planned.
+Sampled agreement over the corpus is separate from a theorem over all admitted inputs, and the receipt says so.
+The [receipt](../extensions/determinism/obligations-receipt.json) keeps the counts.
+
 ### Egglog scalar candidates
 
 The opt-in egglog lane runs the frozen rewrite rules over a four-expression corpus, extracts one candidate per entry, and checks the original/candidate LLVM pair with the pinned Alive2 checker. The lane is default off.
