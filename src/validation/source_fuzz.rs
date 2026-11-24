@@ -794,6 +794,26 @@ fn import_dependencies(
     Ok(identities)
 }
 
+/// The largest bracket nesting the untrusted intake parses.
+const MAX_NESTING: usize = 512;
+
+/// Count the deepest bracket nesting without recursion.
+fn nesting_depth(source: &str) -> usize {
+    let mut depth = 0usize;
+    let mut deepest = 0usize;
+    for byte in source.bytes() {
+        match byte {
+            b'(' | b'[' | b'{' => {
+                depth += 1;
+                deepest = deepest.max(depth);
+            }
+            b')' | b']' | b'}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    deepest
+}
+
 fn effective_category(seed: &Seed, source: &str) -> Category {
     let internal = syn::parse_file(source).ok().is_some_and(|file| {
         file.attrs.iter().any(|attribute| {
@@ -936,6 +956,11 @@ fn load_external(
     ensure!(manifest.schema == 1, "The external manifest names schema {}", manifest.schema);
     validate_seed(&manifest.seed)?;
     let original = load_source(base, &manifest.seed.source, max_source_bytes)?;
+    ensure!(
+        nesting_depth(&original) <= MAX_NESTING,
+        "The seed source nests brackets deeper than {}",
+        MAX_NESTING
+    );
     for region in &manifest.envelope.regions {
         ensure!(
             region.end <= original.len() && region.start <= region.end,
@@ -961,8 +986,12 @@ fn load_external(
             let path = base.join(&candidate.source);
             match fs::read_to_string(&path) {
                 Ok(bytes) if bytes.len() <= max_source_bytes => {
-                    admit_candidate(&original, &manifest.envelope, candidate, &bytes)
-                        .map(|_| bytes)
+                    if nesting_depth(&bytes) > MAX_NESTING {
+                        Err("candidate_nesting".into())
+                    } else {
+                        admit_candidate(&original, &manifest.envelope, candidate, &bytes)
+                            .map(|_| bytes)
+                    }
                 }
                 Ok(_) => Err("candidate_too_large".into()),
                 Err(_) => Err("candidate_unreadable".into()),
@@ -2024,6 +2053,15 @@ fn default_crate_type() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nesting_depth_counts_brackets_without_recursion() {
+        assert_eq!(nesting_depth("fn main() {}"), 1);
+        assert_eq!(nesting_depth("fn main() { let x = (1 + 2) * 3; }"), 2);
+        let deep = format!("{}1{}", "(".repeat(20_000), ")".repeat(20_000));
+        assert_eq!(nesting_depth(&deep), 20_000);
+        assert!(nesting_depth(&deep) > MAX_NESTING);
+    }
 
     fn input(source: &str) -> Input {
         let (manifest, _) = load_manifest(None).unwrap();

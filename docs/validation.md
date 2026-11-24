@@ -301,6 +301,9 @@ Adjacent spans admit, and nested spans refuse with the overlap reason.
 Byte offsets admit a multi-byte seed, and char offsets refuse with the changed-preimage reason.
 The admitted trials keep `trial.json`, and the replay path reads them.
 A trial without a failure contract gets an explicit replay refusal.
+The intake bounds the bracket nesting at 512 before any syntax parse, so a deep source cannot overflow the validator.
+A seed over the bound is an invalid argument, and a candidate over the bound refuses with the nesting reason.
+An ordinary compile rejection stays distinct from the accepted outcome, and the trial records it as an expected user rejection.
 The producer identity stays untrusted metadata.
 Admitted candidates compile through the existing trial path, and the trial retains the process and failure evidence.
 The lane stays default off.
