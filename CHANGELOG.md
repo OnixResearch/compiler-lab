@@ -35,6 +35,7 @@
 - Replay the VeriISLE counterexamples against the mutated rule.
 - Log the concurrent correctness witness paper as related work.
 - Log the CIRT refinement-type paper as related work.
+- Log the LeanNYC refinement and resource-algebra talks as related work.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.

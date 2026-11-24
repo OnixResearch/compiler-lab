@@ -1437,6 +1437,17 @@ The lab's contract checks already pair a discharged obligation with a wrong-cont
 CIRT supplies no checker, so no obligation is derived from the paper.
 This note is related work only, and it adds no lane.
 
+### Related work: assembly-equivalent refinement and resource algebras
+
+Two talk formulations inform the artifact-proof lanes in #129 and #130 and the process-semantics lane in #162.
+The first formulates refinement theorems in Lean that connect a program's formal semantics to the executed assembly.
+The second develops separating conjunctions over unital resource algebras for modular reasoning.
+Both come from talks by Kiran, and the [talk announcement](https://x.com/Jack______M/status/2114494270623363101) and [follow-up post](https://x.com/kirancodes/status/2122526789918753113) are the public sources.
+The claims are the speakers' own and unverified in this repository.
+The lab's artifact proofs already bind a theorem to the current linked bytes, and the process semantics fixes the ELF behavior, so the two formulations point at the same boundary.
+No LeanNYC development, resource-algebra library, or talk artifact is pinned.
+This note is related work only, and it adds no lane.
+
 ## Sources
 
 - [Kani](https://model-checking.github.io/kani/): bounded Rust verification through CBMC.
