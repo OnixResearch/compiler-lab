@@ -1,0 +1,580 @@
+{
+  "backend": "rustc",
+  "compiler": {
+    "cargo": "/Users/brittonr/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/cargo",
+    "cargo_blake3": "41ef718b1856a7b1f2eec80ef7b6320e8a435a175d32857827f8224c98160414",
+    "cc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc",
+    "host": "aarch64-apple-darwin",
+    "linker": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+    "name": "1.99.0",
+    "rustc": "/Users/brittonr/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/rustc",
+    "rustc_blake3": "fc40dc9aa4020f920c791676fb99cba446473a9f9fb1e5807b0a1a83888d0c46",
+    "sysroot": "/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0",
+    "tool_paths": [
+      "/Users/brittonr/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin",
+      "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin",
+      "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin",
+      "/usr/bin",
+      "/bin",
+      "/usr/sbin",
+      "/sbin"
+    ],
+    "version": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n"
+  },
+  "detail": "Every one of the 128 mutation trials ran from 15 eligible screens, and no trial recorded a failure.",
+  "host_arch": "aarch64",
+  "host_os": "macos",
+  "mode": "campaign",
+  "outcome": "pass",
+  "passed": true,
+  "reductions": [],
+  "reference": {
+    "cargo": "/Users/brittonr/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/cargo",
+    "cargo_blake3": "41ef718b1856a7b1f2eec80ef7b6320e8a435a175d32857827f8224c98160414",
+    "cc": "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin/gcc",
+    "host": "aarch64-apple-darwin",
+    "linker": "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin/cc",
+    "name": "1.99.0",
+    "rustc": "/Users/brittonr/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin/rustc",
+    "rustc_blake3": "fc40dc9aa4020f920c791676fb99cba446473a9f9fb1e5807b0a1a83888d0c46",
+    "sysroot": "/nix/store/jk5appy8xmr8jkqk633mhcl6zzb9n0hi-rust-minimal-1.99.0",
+    "tool_paths": [
+      "/Users/brittonr/git/compiler-lab/.devenv/state/rustup/toolchains/1.99.0-aarch64-apple-darwin/bin",
+      "/nix/store/46q5yc4cxiyhbfhgff77hqwis7kky0yw-gcc-wrapper-15.2.0/bin",
+      "/nix/store/qndx79izh6lanm535xj9pbayy6j8fz5n-clang-wrapper-21.1.8/bin",
+      "/usr/bin",
+      "/bin",
+      "/usr/sbin",
+      "/sbin"
+    ],
+    "version": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n"
+  },
+  "request": {
+    "execution": "compile only",
+    "include_internal": false,
+    "isolation": "bounded child processes, not an OS sandbox",
+    "manifest": "validation/external_pilot/manifest.json",
+    "max_source_bytes": 262144,
+    "reduce_steps": 0,
+    "reference_toolchain": "1.99.0",
+    "seed": 1,
+    "trials": 128
+  },
+  "schema": 2,
+  "screens": [
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 32,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "arithmetic"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 29,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "borrows"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 38,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "closures"
+    },
+    {
+      "category": "ordinary",
+      "eligible": false,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 31,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "no_supported_syntax_mutation",
+      "seed": "comparison"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 31,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "consts"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 31,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "warning: variants `Line` and `Empty` are never constructed\n --> source.rs:2:27\n  |\n2 | enum Shape { Square(u32), Line(u32), Empty }\n  |      -----                ^^^^       ^^^^^\n  |      |\n  |      variants in this enum\n  |\n  = note: `Shape` has a derived impl for the trait `Debug`, but this is intentionally ignored during dead code analysis\n  = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default\n\nwarning: 1 warning emitted\n\n",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "enums"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 32,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "generics"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 37,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "iterators"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 32,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "loops"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 32,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "modules"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 28,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "patterns"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 34,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "results"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 33,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "shifts"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 33,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "strings"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 33,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "structs"
+    },
+    {
+      "category": "ordinary",
+      "eligible": true,
+      "failure": null,
+      "outcome": "pass",
+      "process": {
+        "elapsed_ms": 33,
+        "exit_code": 0,
+        "status": "success",
+        "stderr": "",
+        "stderr_utf8": true,
+        "stdout": "",
+        "stdout_utf8": true,
+        "termination": {
+          "schema": 1,
+          "state": {
+            "code": 0,
+            "kind": "exit"
+          }
+        }
+      },
+      "reason": "eligible",
+      "seed": "traits"
+    }
+  ],
+  "trials": [
+    "trials/000000",
+    "trials/000001",
+    "trials/000002",
+    "trials/000003",
+    "trials/000004",
+    "trials/000005",
+    "trials/000006",
+    "trials/000007",
+    "trials/000008",
+    "trials/000009",
+    "trials/000010",
+    "trials/000011",
+    "trials/000012",
+    "trials/000013",
+    "trials/000014",
+    "trials/000015",
+    "trials/000016",
+    "trials/000017",
+    "trials/000018",
+    "trials/000019",
+    "trials/000020",
+    "trials/000021",
+    "trials/000022",
+    "trials/000023",
+    "trials/000024",
+    "trials/000025",
+    "trials/000026",
+    "trials/000027",
+    "trials/000028",
+    "trials/000029",
+    "trials/000030",
+    "trials/000031",
+    "trials/000032",
+    "trials/000033",
+    "trials/000034",
+    "trials/000035",
+    "trials/000036",
+    "trials/000037",
+    "trials/000038",
+    "trials/000039",
+    "trials/000040",
+    "trials/000041",
+    "trials/000042",
+    "trials/000043",
+    "trials/000044",
+    "trials/000045",
+    "trials/000046",
+    "trials/000047",
+    "trials/000048",
+    "trials/000049",
+    "trials/000050",
+    "trials/000051",
+    "trials/000052",
+    "trials/000053",
+    "trials/000054",
+    "trials/000055",
+    "trials/000056",
+    "trials/000057",
+    "trials/000058",
+    "trials/000059",
+    "trials/000060",
+    "trials/000061",
+    "trials/000062",
+    "trials/000063",
+    "trials/000064",
+    "trials/000065",
+    "trials/000066",
+    "trials/000067",
+    "trials/000068",
+    "trials/000069",
+    "trials/000070",
+    "trials/000071",
+    "trials/000072",
+    "trials/000073",
+    "trials/000074",
+    "trials/000075",
+    "trials/000076",
+    "trials/000077",
+    "trials/000078",
+    "trials/000079",
+    "trials/000080",
+    "trials/000081",
+    "trials/000082",
+    "trials/000083",
+    "trials/000084",
+    "trials/000085",
+    "trials/000086",
+    "trials/000087",
+    "trials/000088",
+    "trials/000089",
+    "trials/000090",
+    "trials/000091",
+    "trials/000092",
+    "trials/000093",
+    "trials/000094",
+    "trials/000095",
+    "trials/000096",
+    "trials/000097",
+    "trials/000098",
+    "trials/000099",
+    "trials/000100",
+    "trials/000101",
+    "trials/000102",
+    "trials/000103",
+    "trials/000104",
+    "trials/000105",
+    "trials/000106",
+    "trials/000107",
+    "trials/000108",
+    "trials/000109",
+    "trials/000110",
+    "trials/000111",
+    "trials/000112",
+    "trials/000113",
+    "trials/000114",
+    "trials/000115",
+    "trials/000116",
+    "trials/000117",
+    "trials/000118",
+    "trials/000119",
+    "trials/000120",
+    "trials/000121",
+    "trials/000122",
+    "trials/000123",
+    "trials/000124",
+    "trials/000125",
+    "trials/000126",
+    "trials/000127"
+  ]
+}

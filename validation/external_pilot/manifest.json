@@ -1,0 +1,165 @@
+{
+  "schema": 1,
+  "seeds": [
+    {
+      "id": "arithmetic",
+      "source": "seeds/arithmetic.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "borrows",
+      "source": "seeds/borrows.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "closures",
+      "source": "seeds/closures.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "comparison",
+      "source": "seeds/comparison.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "consts",
+      "source": "seeds/consts.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "enums",
+      "source": "seeds/enums.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "generics",
+      "source": "seeds/generics.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "iterators",
+      "source": "seeds/iterators.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "loops",
+      "source": "seeds/loops.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "modules",
+      "source": "seeds/modules.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "patterns",
+      "source": "seeds/patterns.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "results",
+      "source": "seeds/results.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "shifts",
+      "source": "seeds/shifts.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "strings",
+      "source": "seeds/strings.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "structs",
+      "source": "seeds/structs.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "traits",
+      "source": "seeds/traits.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    }
+  ]
+}

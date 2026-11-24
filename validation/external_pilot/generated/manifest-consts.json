@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "seed": {
+    "id": "ast-grep-consts",
+    "source": "seed-consts.rs",
+    "origin": "ast-grep corpus",
+    "revision": "0000000000000000000000000000000000000000",
+    "edition": "2021",
+    "crate_type": "lib",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "envelope": {
+    "regions": [
+      {
+        "start": 36,
+        "end": 46,
+        "original_blake3": "97f7ebe6282ab4b67f18bbddf3f18f4c6add9aef847e5db9c93e82e35fd8f39b"
+      }
+    ]
+  },
+  "budget": {
+    "candidates": 1,
+    "compiles": 1
+  },
+  "candidates": [
+    {
+      "id": "consts.rs-36-46-shift-left-to-right",
+      "source": "consts.rs-36-46-shift-left-to-right.rs",
+      "source_blake3": "8f7ccd76daad4f18b19581e6eddd9980b20f97d67fdde3cb8ef1583853de41c9",
+      "edits": [
+        {
+          "start": 36,
+          "end": 46,
+          "before": "value << 1",
+          "after": "value >> 1"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "rule": "shift-left-to-right",
+        "receipt": "validation/external_pilot/ast-grep-receipt.json"
+      }
+    }
+  ]
+}

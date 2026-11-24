@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "seed": {
+    "id": "ast-grep-comparison",
+    "source": "seed-comparison.rs",
+    "origin": "ast-grep corpus",
+    "revision": "0000000000000000000000000000000000000000",
+    "edition": "2021",
+    "crate_type": "lib",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "envelope": {
+    "regions": [
+      {
+        "start": 60,
+        "end": 66,
+        "original_blake3": "a8b4b5ffa6f21be1fc31c234fa0dc013ea4ab11e8d92a3e66cc9c23116c6822b"
+      },
+      {
+        "start": 68,
+        "end": 74,
+        "original_blake3": "8efddcbad9e8d9c19f174c8a2e9605f7b5eac6cc826eb53ec9440d5dc2b09908"
+      },
+      {
+        "start": 76,
+        "end": 81,
+        "original_blake3": "715ae735a14a688f892fa6dc7a1c9a4257b168c45251e168461181caec72f98f"
+      }
+    ]
+  },
+  "budget": {
+    "candidates": 3,
+    "compiles": 3
+  },
+  "candidates": [
+    {
+      "id": "comparison.rs-60-66-eq-to-ne",
+      "source": "comparison.rs-60-66-eq-to-ne.rs",
+      "source_blake3": "70b50c9f329a84abad57d04fe29305b61f6c035ff4bae16c3703a5d320db95ed",
+      "edits": [
+        {
+          "start": 60,
+          "end": 66,
+          "before": "a == b",
+          "after": "a != b"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "rule": "eq-to-ne",
+        "receipt": "validation/external_pilot/ast-grep-receipt.json"
+      }
+    },
+    {
+      "id": "comparison.rs-68-74-ne-to-eq",
+      "source": "comparison.rs-68-74-ne-to-eq.rs",
+      "source_blake3": "0cf9b2547786714e64142cf7452173b817d94ef79cfb9bf449be2b59abc10244",
+      "edits": [
+        {
+          "start": 68,
+          "end": 74,
+          "before": "a != b",
+          "after": "a == b"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "rule": "ne-to-eq",
+        "receipt": "validation/external_pilot/ast-grep-receipt.json"
+      }
+    },
+    {
+      "id": "comparison.rs-76-81-lt-to-le",
+      "source": "comparison.rs-76-81-lt-to-le.rs",
+      "source_blake3": "7dae452592bb34ae941a4648396a7233d508d264b2c8ca2d75ac655829968607",
+      "edits": [
+        {
+          "start": 76,
+          "end": 81,
+          "before": "a < b",
+          "after": "a <= b"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "rule": "lt-to-le",
+        "receipt": "validation/external_pilot/ast-grep-receipt.json"
+      }
+    }
+  ]
+}

@@ -606,6 +606,24 @@ A completed search does not establish global minimality.
 
 Compile limits do not create an OS sandbox.
 
+### External pilot measurement
+
+The pilot freezes 16 seeds under `validation/external_pilot/seeds/` and runs the available arms at a declared budget.
+
+| Arm | Candidates | Admitted | Accepted | User rejection | Failure | Wall |
+| --- | --- | --- | --- | --- | --- | --- |
+| Built-in `syn` mutation | 128 | 128 | 118 | 10 | 0 | 11.7 s |
+| ast-grep 0.44.0 | 16 | 16 | 16 | 0 | 0 | 5 s |
+
+The built-in arm runs eight mutation trials per seed with generator seed 1.
+The ast-grep arm enumerates its six rules over the same seeds with a candidate budget of 128.
+The rules match one site per seed, so the vocabulary exhausts at 16 candidates.
+The run records the exhaustion and does not pad the list with duplicates.
+The causal and masked diffusion arms are unavailable, and the summary names them so.
+
+The pilot publishes a null result. Neither available arm recorded a compiler failure, so no defect claim follows.
+The measurement file is `validation/external_pilot/measurement.json`, and the arm receipts sit beside it.
+
 ### External candidates from ast-grep
 
 The adapter receipt converts to external manifests:

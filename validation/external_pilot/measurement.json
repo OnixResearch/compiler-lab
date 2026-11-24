@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "design": {
+    "seeds": 16,
+    "declared_per_seed_per_arm": 8,
+    "generator_seed": 1,
+    "compiler": "1.99.0",
+    "ast_grep": "0.44.0",
+    "evaluation": "compile only",
+    "partitions": "development only, no final partition",
+    "predeclared_limits": {
+      "candidates": 128,
+      "unique_candidates": 16,
+      "seeds": 3,
+      "compiler_invocations": 4096
+    }
+  },
+  "arms": {
+    "builtin": {
+      "trials": 128,
+      "eligible_screens": 15,
+      "outcomes": {
+        "pass/accepted": 118,
+        "pass/expected_user_rejection": 10
+      },
+      "wall_seconds": 11.7,
+      "receipt": "report-builtin.json"
+    },
+    "ast_grep": {
+      "candidates": 16,
+      "outcomes": {
+        "pass/admitted": 16
+      },
+      "vocabulary_exhausted": true,
+      "wall_seconds": 5,
+      "receipt": "generated/report-*.json"
+    },
+    "causal": "unavailable",
+    "masked_diffusion": "unavailable"
+  },
+  "result": "Both available arms recorded no compiler failure, so the pilot publishes a null result. The ast-grep vocabulary exhausted at 16 candidates, one per seed, and was not padded."
+}

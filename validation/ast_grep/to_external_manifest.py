@@ -33,7 +33,8 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=ROOT / "validation/external_candidates/generated")
     args = parser.parse_args()
 
-    receipt = json.loads(args.receipt.read_text())
+    receipt_path = args.receipt.resolve()
+    receipt = json.loads(receipt_path.read_text())
     args.out.mkdir(parents=True, exist_ok=True)
 
     by_file = {}
@@ -75,7 +76,7 @@ def main() -> int:
                 "producer": {
                     "kind": "ast-grep",
                     "rule": candidate["rule"],
-                    "receipt": str(args.receipt.relative_to(ROOT)),
+                    "receipt": str(receipt_path.relative_to(ROOT)),
                 },
             })
         manifest = {
@@ -100,7 +101,7 @@ def main() -> int:
         written.append((target, len(entries)))
 
     for target, count in written:
-        print(f"{target.relative_to(ROOT)}: {count} candidates")
+        print(f"{target.resolve().relative_to(ROOT)}: {count} candidates")
     return 0
 
 
