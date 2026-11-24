@@ -764,6 +764,31 @@ The receipt keeps the compile, oracle, panic, and mutant outcomes distinct.
 The [receipt](../validation/p4_x4c/receipt.json) records the compiler identity, the fixture digest, and the outcomes.
 The lane claims the fixture subset only. The lane stays default off.
 
+### LLVM pair checking
+
+The opt-in llvm-pair lane admits caller-supplied LLVM IR pairs and checks the requested relation with the pinned Alive2 checker. The lane is default off.
+
+Run:
+
+```sh
+compiler-lab validate llvm-pair \
+  --request validation/llvm_pair/pilot/sound/request.json \
+  --alive-tv .tools/llvm-translation/bin/alive-tv \
+  --out validation/llvm_pair/pilot/sound/retained
+```
+
+The checker runs on the exact retained modules in the requested direction.
+An equivalence request checks both directions.
+The exclude policy bounds the obligation to concrete inputs, and the checker skips undef and poison inputs.
+The preserve-symbolic policy keeps them in the obligation and skips the native replay.
+The symbolic profile waives only the shapes the native replay alone refuses.
+A checker refutation with a concrete counterexample replays on both retained modules.
+A symbolic witness stays symbolic, and the lane never fabricates its inputs.
+The pilot holds a sound pair, a refuted control with a fresh replay, and one directional pair checked both ways.
+
+The [pilot receipts](../validation/llvm_pair/pilot/) retain the requests, bindings, modules, and reports.
+The mode does not claim preprocessing or machine-code correctness. The lane stays default off.
+
 ### Upstream compiletest suite profiles
 
 The opt-in compiletest mode admits the suite families mir-opt, codegen-llvm, assembly-llvm, codegen-units, debuginfo, and coverage beside the existing ui, incremental, and run-make filters. The lane is default off.

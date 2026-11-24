@@ -1,0 +1,8 @@
+{
+  "binding_sha256": "58a3d35f7cba763b2512b7f1a23f407357a24411fc65856f556a707c76337f6f",
+  "modules_sha256": "73e348f02e8887746d86322d6de1b68e25ee66368f7d92759672126d1d5ffd1a",
+  "profile": "llvm-pair-v1",
+  "reasons": [],
+  "request_sha256": "befa76fbeeabe0d95764a848189caf9d1f4ce19aea10ee3de18f5372a59ed869",
+  "schema": 1
+}

@@ -6,6 +6,8 @@
 //! No independent pair checker exists on this host, so the relation stays unproved.
 
 use super::sentence;
+use super::llvm_translation::alive;
+use super::llvm_translation::Verdict;
 use super::{CommonOptions, Outcome, Session, hash_file, process_passed, tools};
 use crate::process::ProcessStatus;
 use anyhow::{Context, Result, ensure};
@@ -119,6 +121,9 @@ pub struct Options {
     /// Replay a retained pair and its copied modules
     #[arg(long)]
     pub replay: Option<PathBuf>,
+    /// Pinned alive2 checker for the requested relation
+    #[arg(long)]
+    pub alive_tv: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -176,6 +181,12 @@ struct Report {
     /// The retained bundle that this run replayed, when it replayed one.
     #[serde(skip_serializing_if = "Option::is_none")]
     replay_of: Option<std::path::PathBuf>,
+    /// The pinned checker verdict on the retained modules, when one ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    checker: Option<Value>,
+    /// The fresh counterexample replay, when the checker refuted the relation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    checker_replay: Option<Value>,
     trust_boundary: &'static str,
 }
 
@@ -321,7 +332,13 @@ fn read_module(path: &Path, role: &str) -> Result<Vec<u8>> {
         ("source", &request.source_module, &source),
         ("target", &request.target_module, &target),
     ] {
-        reasons.extend(module_reasons(side, module, bytes, &request));
+        let mut module_reasons_list = module_reasons(side, module, bytes, &request);
+        if request.poison_policy == "preserve-symbolic" {
+            // The symbolic profile admits the shapes the native replay alone
+            // refuses, and skips that replay. The profile-shape refusals stay.
+            module_reasons_list.retain(|reason| !reason.contains("native replay"));
+        }
+        reasons.extend(module_reasons_list);
     }
 
     reasons.extend(shape_reasons(&request));
@@ -337,6 +354,8 @@ fn read_module(path: &Path, role: &str) -> Result<Vec<u8>> {
         reasons: reasons.clone(),
         replay: None,
         replay_of: options.replay.clone(),
+        checker: None,
+        checker_replay: None,
         modules: vec![
             json!({"side": "source", "path": request.source_module.path,
                    "blake3": hash_file(&source_path)?, "entry": request.source_module.entry}),
@@ -369,8 +388,119 @@ fn read_module(path: &Path, role: &str) -> Result<Vec<u8>> {
         return session.finish(&report, false);
     }
     let mut session = session;
-    let replay = replay(&mut session, &request, &source_path, &target_path)?;
+    let replay = if request.poison_policy == "preserve-symbolic" {
+        json!({
+            "outcome": "symbolic",
+            "reason": "The poison policy preserves symbolic witnesses, and this profile runs no native replay.",
+        })
+    } else {
+        replay(&mut session, &request, &source_path, &target_path)?
+    };
     report.replay = Some(replay.clone());
+    if let Some(alive_tv) = &options.alive_tv {
+        let checker = check_relation(
+            &mut session,
+            &request,
+            alive_tv,
+            &source_path,
+            &target_path,
+            &source,
+            &target,
+        )?;
+        report.checker = Some(checker.clone());
+        if let Some(control) = &request.control {
+            let refuted = checker["outcome"] == json!("refuted");
+            let mut fresh = None;
+            if refuted && let Some(pair) = checker_counterexample(&checker) {
+                let replayed =
+                    replay_counterexample(&mut session, &request, &source_path, &target_path, &pair)?;
+                report.checker_replay = Some(replayed.clone());
+                fresh = Some(replayed);
+            }
+            report.checker_replay = fresh;
+            let refused = refuted || replay["outcome"] == json!("disagreement");
+            report.outcome = if refused { Outcome::Pass } else { Outcome::Fail };
+            report.detail = control_detail(control, refuted);
+            return session.finish(&report, refused);
+        }
+        match checker["outcome"].as_str() {
+            Some("sound") => {
+                report.outcome = Outcome::Pass;
+                report.detail = sentence(format!(
+                    "The pinned checker verifies the {} on the retained modules",
+                    request.relation
+                ));
+            }
+            Some("refuted") => {
+                report.outcome = Outcome::Fail;
+                let witness = checker["directions"]
+                    .as_array()
+                    .and_then(|directions| directions.iter().find(|record| {
+                        record["verdict"] == json!(Verdict::CounterexampleUnreproduced)
+                    }))
+                    .map(|record| record["witness_kind"].clone())
+                    .unwrap_or(json!("none"));
+                if witness == json!("symbolic") {
+                    report.detail = sentence(
+                        "The checker refuted the relation with a symbolic input witness, and this lane keeps it symbolic"
+                            .to_owned(),
+                    );
+                } else {
+                    let pair = checker_counterexample(&checker);
+                    match pair {
+                        Some(pair) => {
+                            let fresh = replay_counterexample(
+                                &mut session,
+                                &request,
+                                &source_path,
+                                &target_path,
+                                &pair,
+                            )?;
+                            report.checker_replay = Some(fresh.clone());
+                            report.detail = match fresh["outcome"].as_str() {
+                                Some("defined-disagreement") => sentence(format!(
+                                    "The checker refuted the relation, and the counterexample {pair:?} reproduced as a defined-output disagreement"
+                                )),
+                                Some("target-crash") => sentence(format!(
+                                    "The checker refuted the relation, and the target crashed at the counterexample {pair:?}"
+                                )),
+                                Some("timeout") => sentence(format!(
+                                    "The checker refuted the relation, and the counterexample {pair:?} replay timed out"
+                                )),
+                                _ => sentence(format!(
+                                    "The checker refuted the relation, and the counterexample {pair:?} did not reproduce on the retained modules"
+                                )),
+                            };
+                        }
+                        None => {
+                            report.detail = sentence(
+                                "The checker refuted the relation without a concrete counterexample"
+                                    .to_owned(),
+                            );
+                        }
+                    }
+                }
+            }
+            Some("unproved") => {
+                report.outcome = Outcome::Unverified;
+                report.detail =
+                    sentence("The checker did not prove the requested relation".to_owned());
+            }
+            _ => {
+                report.outcome = Outcome::Unsupported;
+                report.detail =
+                    sentence("The checker could not check the requested relation".to_owned());
+            }
+        }
+        return session.finish(&report, report.outcome == Outcome::Pass);
+    }
+    if replay["outcome"] == json!("symbolic") {
+        report.outcome = Outcome::Unverified;
+        report.detail = sentence(
+            "The poison policy preserves symbolic witnesses, and no checker ran".to_owned(),
+        );
+        return session.finish(&report, false);
+    }
     if let Some(control) = &request.control
         && matches!(
             replay["outcome"].as_str(),
@@ -595,6 +725,189 @@ fn replay(
         json!({"outcome": if disagreement.is_some() { "disagreement" } else { "agreement" },
         "samples": samples, "identities": identities, "tool": clang}),
     )
+}
+
+/// Run the pinned checker on the exact retained modules in the requested
+/// direction. Equivalence needs both directions to read as sound.
+fn check_relation(
+    session: &mut Session,
+    request: &Request,
+    checker: &Path,
+    source_path: &Path,
+    target_path: &Path,
+    source: &[u8],
+    target: &[u8],
+) -> Result<Value> {
+    let directions: Vec<(&str, &Path, &Path, &[u8], &str)> = match request.direction.as_str() {
+        "both" => vec![
+            (
+                "source-to-target",
+                source_path,
+                target_path,
+                source,
+                request.source_module.entry.as_str(),
+            ),
+            (
+                "target-to-source",
+                target_path,
+                source_path,
+                target,
+                request.target_module.entry.as_str(),
+            ),
+        ],
+        "target-to-source" => vec![(
+            "target-to-source",
+            target_path,
+            source_path,
+            target,
+            request.target_module.entry.as_str(),
+        )],
+        _ => vec![(
+            "source-to-target",
+            source_path,
+            target_path,
+            source,
+            request.source_module.entry.as_str(),
+        )],
+    };
+    let mut records = Vec::new();
+    let mut all_sound = true;
+    let mut any_refuted = false;
+    for (direction, first, second, first_ir, first_entry) in directions {
+        let mut command = Command::new(checker);
+        command.arg(first).arg(second);
+        // The exclude policy bounds the obligation to concrete inputs, so the
+        // checker skips undef and poison inputs. The preserve-symbolic policy
+        // keeps them in the obligation.
+        if request.poison_policy == "exclude" {
+            command.arg("--disable-undef-input");
+            command.arg("--disable-poison-input");
+        }
+        command.arg("--smt-to=120000");
+        let label = format!("llvm-pair-checker-{direction}");
+        let output = session.run(&label, &mut command)?;
+        let verdict = alive::classify(&output, false);
+        let checker_text = String::from_utf8_lossy(output.stdout.as_bytes()).to_string();
+        let counterexample = if verdict == Verdict::CounterexampleUnreproduced {
+            alive::counterexample(
+                &String::from_utf8_lossy(first_ir),
+                &checker_text,
+                first_entry,
+            )
+        } else {
+            None
+        };
+        let witness_kind = if counterexample.is_some() {
+            "concrete"
+        } else if verdict == Verdict::CounterexampleUnreproduced
+            && checker_text.contains("Example:")
+        {
+            // The witness holds a poison or undef input, which no concrete
+            // replay can fabricate.
+            "symbolic"
+        } else {
+            "none"
+        };
+        all_sound &= verdict == Verdict::Correct;
+        any_refuted |= verdict == Verdict::CounterexampleUnreproduced;
+        records.push(json!({
+            "direction": direction, "verdict": verdict, "counterexample": counterexample,
+            "witness_kind": witness_kind, "process": output,
+        }));
+    }
+    let outcome = if all_sound {
+        "sound"
+    } else if any_refuted {
+        "refuted"
+    } else {
+        "unproved"
+    };
+    Ok(json!({"outcome": outcome, "directions": records, "tool": checker}))
+}
+
+/// The first concrete counterexample the checker reported, if one exists.
+fn checker_counterexample(checker: &Value) -> Option<[u64; 2]> {
+    checker["directions"]
+        .as_array()?
+        .iter()
+        .find_map(|record| {
+            let values = record["counterexample"].as_array()?;
+            Some((
+                values.first().and_then(Value::as_u64)?,
+                values.get(1).and_then(Value::as_u64)?,
+            ))
+        })
+        .map(|(first, second)| [first, second])
+}
+
+/// Replay one concrete counterexample pair on both retained modules.
+fn replay_counterexample(
+    session: &mut Session,
+    request: &Request,
+    source_path: &Path,
+    target_path: &Path,
+    pair: &[u64; 2],
+) -> Result<Value> {
+    let Ok(clang) = tools::locate(None, "clang") else {
+        return Ok(json!({"outcome": "unavailable"}));
+    };
+    let mut outputs = Vec::with_capacity(2);
+    for (label, module, entry) in [
+        ("source", source_path, request.source_module.entry.as_str()),
+        ("target", target_path, request.target_module.entry.as_str()),
+    ] {
+        let harness = format!(
+            "#include <stdint.h>\n#include <inttypes.h>\n#include <stdio.h>\nextern uint64_t {}(uint64_t, uint64_t);\nint main(void) {{\n  printf(\"%\" PRIu64 \"\\n\", {}(UINT64_C({}), UINT64_C({})));\n  return 0;\n}}\n",
+            entry, entry, pair[0], pair[1]
+        );
+        let harness_path = session.root.join(format!("counterexample-{label}.c"));
+        fs::write(&harness_path, harness)?;
+        let binary = session.root.join(format!("counterexample-{label}"));
+        let mut command = Command::new(&clang);
+        command
+            .arg("-O2")
+            .arg("-Wno-override-module")
+            .arg(module)
+            .arg(&harness_path)
+            .arg("-o")
+            .arg(&binary);
+        let compiled = session.run(
+            &format!("llvm-pair-counterexample-{label}-compile"),
+            &mut command,
+        )?;
+        if !process_passed(&compiled) {
+            return Ok(
+                json!({"outcome": failure_name(&compiled.status), "stage": label, "compile": compiled}),
+            );
+        }
+        let executed = session.run(
+            &format!("llvm-pair-counterexample-{label}-execute"),
+            &mut Command::new(&binary),
+        )?;
+        if !process_passed(&executed) {
+            let kind = if executed.status == ProcessStatus::Timeout {
+                "timeout"
+            } else if label == "target" {
+                // The target crashed on the counterexample: the witness of the
+                // undefined behavior reproduced as a process failure.
+                "target-crash"
+            } else {
+                "source-crash"
+            };
+            return Ok(
+                json!({"outcome": kind, "stage": label, "execute": executed,
+                "disagreement": kind == "target-crash", "tool": clang}),
+            );
+        }
+        outputs.push(executed.stdout.trim().to_owned());
+    }
+    Ok(json!({
+        "outcome": if outputs[0] != outputs[1] { "defined-disagreement" } else { "agreement" },
+        "input": pair,
+        "source": outputs[0], "target": outputs[1],
+        "disagreement": outputs[0] != outputs[1],
+        "tool": clang,
+    }))
 }
 
 fn replay_values<'a>(side: &str, stdout: &'a str, expected: usize) -> Result<Vec<(&'a str, u64)>> {
@@ -2266,12 +2579,16 @@ fn a_replayed_report_names_its_bundle() {
         modules: Vec::new(),
         replay: None,
         replay_of: Some(std::path::PathBuf::from("/tmp/retained")),
+        checker: None,
+        checker_replay: None,
         trust_boundary: "",
     };
     let value = serde_json::to_value(&report).unwrap();
     assert_eq!(value["replay_of"], "/tmp/retained");
     let fresh = Report {
         replay_of: None,
+        checker: None,
+        checker_replay: None,
         ..report
     };
     let value = serde_json::to_value(&fresh).unwrap();
@@ -2500,14 +2817,31 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
                         let report: Value =
                             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                        if policy == "preserve-symbolic" {
+                            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                            assert_eq!(
+                                report["replay"]["outcome"], "symbolic",
+                                "{name}: {report}"
+                            );
+                        } else {
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
+                        }
                     }
                 }
             }
@@ -2555,14 +2889,31 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
                         let report: Value =
                             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                        if policy == "preserve-symbolic" {
+                            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                            assert_eq!(
+                                report["replay"]["outcome"], "symbolic",
+                                "{name}: {report}"
+                            );
+                        } else {
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
+                        }
                     }
                 }
             }
@@ -2631,14 +2982,31 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
                         let report: Value =
                             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                        if policy == "preserve-symbolic" {
+                            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                            assert_eq!(
+                                report["replay"]["outcome"], "symbolic",
+                                "{name}: {report}"
+                            );
+                        } else {
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
+                        }
                     }
                 }
             }
@@ -2684,6 +3052,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
+            alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -2783,14 +3152,23 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
                     let report: Value =
                         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                             .unwrap();
-                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                    if policy == "preserve-symbolic" {
+                        assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                        assert_eq!(
+                            report["replay"]["outcome"], "symbolic",
+                            "{name}: {report}"
+                        );
+                    } else {
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
                 }
             }
         }
@@ -2866,14 +3244,31 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
                         let report: Value =
                             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                        if policy == "preserve-symbolic" {
+                            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                            assert_eq!(
+                                report["replay"]["outcome"], "symbolic",
+                                "{name}: {report}"
+                            );
+                        } else {
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
+                        }
                     }
                 }
             }
@@ -2943,14 +3338,23 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
+            alive_tv: None,
                                 })
                                 .unwrap()
                             );
                             let report: Value =
                                 serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                     .unwrap();
-                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
                         }
                     }
                 }
@@ -3058,6 +3462,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
+            alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -3162,14 +3567,31 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
                         let report: Value =
                             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                        if policy == "preserve-symbolic" {
+                            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                            assert_eq!(
+                                report["replay"]["outcome"], "symbolic",
+                                "{name}: {report}"
+                            );
+                        } else {
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
+                        }
                     }
                 }
             }
@@ -3244,6 +3666,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
+            alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -3343,14 +3766,23 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
+            alive_tv: None,
                                 })
                                 .unwrap()
                             );
                             let report: Value =
                                 serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                     .unwrap();
-                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
                         }
                     }
                 }
@@ -3429,14 +3861,23 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
                     let report: Value =
                         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                             .unwrap();
-                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                    if policy == "preserve-symbolic" {
+                        assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                        assert_eq!(
+                            report["replay"]["outcome"], "symbolic",
+                            "{name}: {report}"
+                        );
+                    } else {
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
                 }
             }
         }
@@ -3529,14 +3970,23 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
+            alive_tv: None,
                                 })
                                 .unwrap()
                             );
                             let report: Value =
                                 serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                     .unwrap();
-                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
                         }
                     }
                 }
@@ -3620,14 +4070,31 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
                         let report: Value =
                             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                        if policy == "preserve-symbolic" {
+                            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                            assert_eq!(
+                                report["replay"]["outcome"], "symbolic",
+                                "{name}: {report}"
+                            );
+                        } else {
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
+                        }
                     }
                 }
             }
@@ -3704,14 +4171,23 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
                     let report: Value =
                         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                             .unwrap();
-                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                    if policy == "preserve-symbolic" {
+                        assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                        assert_eq!(
+                            report["replay"]["outcome"], "symbolic",
+                            "{name}: {report}"
+                        );
+                    } else {
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
                 }
             }
         }
@@ -3784,14 +4260,23 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
                     let report: Value =
                         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                             .unwrap();
-                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                    if policy == "preserve-symbolic" {
+                        assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                        assert_eq!(
+                            report["replay"]["outcome"], "symbolic",
+                            "{name}: {report}"
+                        );
+                    } else {
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
                 }
             }
         }
@@ -3906,14 +4391,31 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
                         let report: Value =
                             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                        if policy == "preserve-symbolic" {
+                            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                            assert_eq!(
+                                report["replay"]["outcome"], "symbolic",
+                                "{name}: {report}"
+                            );
+                        } else {
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
+                        }
                     }
                 }
             }
@@ -3998,14 +4500,23 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
+            alive_tv: None,
                                 })
                                 .unwrap()
                             );
                             let report: Value =
                                 serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                     .unwrap();
-                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
                         }
                     }
                 }
@@ -4098,14 +4609,23 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
+            alive_tv: None,
                                 })
                                 .unwrap()
                             );
                             let report: Value =
                                 serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                     .unwrap();
-                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
                         }
                     }
                 }
@@ -4187,14 +4707,23 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
+            alive_tv: None,
                                 })
                                 .unwrap()
                             );
                             let report: Value =
                                 serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                     .unwrap();
-                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
                         }
                     }
                 }
@@ -4280,6 +4809,7 @@ mod tests {
                                         },
                                         request: Some(request_path),
                                         replay: None,
+            alive_tv: None,
                                     })
                                     .unwrap()
                                 );
@@ -4287,8 +4817,16 @@ mod tests {
                                     &fs::read(out.join("report.json")).unwrap(),
                                 )
                                 .unwrap();
-                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                                if policy == "preserve-symbolic" {
+                                    assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                    assert_eq!(
+                                        report["replay"]["outcome"], "symbolic",
+                                        "{name}: {report}"
+                                    );
+                                } else {
+                                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                                }
                             }
                         }
                     }
@@ -4399,6 +4937,7 @@ mod tests {
                                         },
                                         request: Some(request_path),
                                         replay: None,
+            alive_tv: None,
                                     })
                                     .unwrap()
                                 );
@@ -4406,8 +4945,16 @@ mod tests {
                                     &fs::read(out.join("report.json")).unwrap(),
                                 )
                                 .unwrap();
-                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                                if policy == "preserve-symbolic" {
+                                    assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                    assert_eq!(
+                                        report["replay"]["outcome"], "symbolic",
+                                        "{name}: {report}"
+                                    );
+                                } else {
+                                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                                }
                             }
                         }
                     }
@@ -4559,14 +5106,31 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
                         let report: Value =
                             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                        if policy == "preserve-symbolic" {
+                            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                            assert_eq!(
+                                report["replay"]["outcome"], "symbolic",
+                                "{name}: {report}"
+                            );
+                        } else {
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
+                        }
                     }
                 }
             }
@@ -4634,6 +5198,7 @@ mod tests {
                     },
                     request: Some(request_path),
                     replay: None,
+            alive_tv: None,
                 })
                 .unwrap();
                 let report: Value =
@@ -4724,14 +5289,23 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
+            alive_tv: None,
                                 })
                                 .unwrap()
                             );
                             let report: Value =
                                 serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                     .unwrap();
-                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                            assert!(report.get("replay").is_none(), "{name}: {report}");
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
                         }
                     }
                 }
@@ -4824,14 +5398,23 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
                     let report: Value =
                         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                             .unwrap();
-                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                    if policy == "preserve-symbolic" {
+                        assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                        assert_eq!(
+                            report["replay"]["outcome"], "symbolic",
+                            "{name}: {report}"
+                        );
+                    } else {
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
                 }
             }
         }
@@ -4893,14 +5476,31 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
                         let report: Value =
                             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                        if policy == "preserve-symbolic" {
+                            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                            assert_eq!(
+                                report["replay"]["outcome"], "symbolic",
+                                "{name}: {report}"
+                            );
+                        } else {
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
+                        }
                     }
                 }
             }
@@ -4970,14 +5570,31 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
                         let report: Value =
                             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                        if policy == "preserve-symbolic" {
+                            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                            assert_eq!(
+                                report["replay"]["outcome"], "symbolic",
+                                "{name}: {report}"
+                            );
+                        } else {
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
+                        }
                     }
                 }
             }
@@ -5044,14 +5661,31 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
                         let report: Value =
                             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                        if policy == "preserve-symbolic" {
+                            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                            assert_eq!(
+                                report["replay"]["outcome"], "symbolic",
+                                "{name}: {report}"
+                            );
+                        } else {
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
+                        }
                     }
                 }
             }
@@ -5105,14 +5739,23 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
                     let report: Value =
                         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                             .unwrap();
-                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                    if policy == "preserve-symbolic" {
+                        assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                        assert_eq!(
+                            report["replay"]["outcome"], "symbolic",
+                            "{name}: {report}"
+                        );
+                    } else {
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
                 }
             }
         }
@@ -5196,14 +5839,23 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
                     let report: Value =
                         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                             .unwrap();
-                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                    if policy == "preserve-symbolic" {
+                        assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                        assert_eq!(
+                            report["replay"]["outcome"], "symbolic",
+                            "{name}: {report}"
+                        );
+                    } else {
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
                 }
             }
         }
@@ -5261,14 +5913,32 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
                     let report: Value =
                         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                             .unwrap();
-                    assert_eq!(report["outcome"], "unsupported", "{index}-{side}: {report}");
-                    assert!(report.get("replay").is_none(), "{index}-{side}: {report}");
+                    if policy == "preserve-symbolic" {
+                        assert_eq!(
+                            report["outcome"], "unverified",
+                            "{index}-{side}: {report}"
+                        );
+                        assert_eq!(
+                            report["replay"]["outcome"], "symbolic",
+                            "{index}-{side}: {report}"
+                        );
+                    } else {
+                        assert_eq!(
+                            report["outcome"], "unsupported",
+                            "{index}-{side}: {report}"
+                        );
+                        assert!(
+                            report.get("replay").is_none(),
+                            "{index}-{side}: {report}"
+                        );
+                    }
                 }
             }
         }
@@ -5327,14 +5997,23 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
                     let report: Value =
                         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                             .unwrap();
-                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                    if policy == "preserve-symbolic" {
+                        assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                        assert_eq!(
+                            report["replay"]["outcome"], "symbolic",
+                            "{name}: {report}"
+                        );
+                    } else {
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
                 }
             }
         }
@@ -5402,14 +6081,31 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
                         let report: Value =
                             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                        if policy == "preserve-symbolic" {
+                            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                            assert_eq!(
+                                report["replay"]["outcome"], "symbolic",
+                                "{name}: {report}"
+                            );
+                        } else {
+                            if policy == "preserve-symbolic" {
+                                assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                                assert_eq!(
+                                    report["replay"]["outcome"], "symbolic",
+                                    "{name}: {report}"
+                                );
+                            } else {
+                                assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                assert!(report.get("replay").is_none(), "{name}: {report}");
+                            }
+                        }
                     }
                 }
             }
@@ -5459,14 +6155,23 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
                     let report: Value =
                         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                             .unwrap();
-                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                    assert!(report.get("replay").is_none(), "{name}: {report}");
+                    if policy == "preserve-symbolic" {
+                        assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                        assert_eq!(
+                            report["replay"]["outcome"], "symbolic",
+                            "{name}: {report}"
+                        );
+                    } else {
+                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                        assert!(report.get("replay").is_none(), "{name}: {report}");
+                    }
                 }
             }
         }
@@ -5517,14 +6222,23 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
                         let report: Value =
                             serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                                 .unwrap();
-                        assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
-                        assert!(report.get("replay").is_none());
+                        if policy == "preserve-symbolic" {
+                            assert_eq!(report["outcome"], "unverified", "{name}: {report}");
+                            assert_eq!(
+                                report["replay"]["outcome"], "symbolic",
+                                "{name}: {report}"
+                            );
+                        } else {
+                            assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                            assert!(report.get("replay").is_none());
+                        }
                     }
                 }
             }
@@ -5591,6 +6305,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
+            alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -5672,6 +6387,7 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
+            alive_tv: None,
                                 })
                                 .unwrap()
                             );
@@ -5751,6 +6467,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -5807,6 +6524,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
+            alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -5855,6 +6573,7 @@ mod tests {
                     },
                     request: Some(request_path),
                     replay: None,
+            alive_tv: None,
                 })
                 .unwrap()
             );
@@ -5924,6 +6643,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
+            alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -5976,6 +6696,7 @@ mod tests {
                     },
                     request: Some(request_path),
                     replay: None,
+            alive_tv: None,
                 })
                 .unwrap()
             );
@@ -6062,6 +6783,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -6125,6 +6847,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
+            alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -6260,6 +6983,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -6331,6 +7055,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
+            alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -6440,6 +7165,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
+            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -6553,6 +7279,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
+            alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -6612,6 +7339,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
+            alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -6715,6 +7443,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
+            alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -7610,6 +8339,7 @@ mod tests {
                     },
                     request: Some(request_path),
                     replay: None,
+            alive_tv: None,
                 })
                 .unwrap()
             );
@@ -7670,6 +8400,7 @@ mod tests {
                 },
                 request: Some(request_path),
                 replay: None,
+            alive_tv: None,
             })
             .unwrap()
         );
@@ -7767,6 +8498,7 @@ mod tests {
                     },
                     request: Some(request_path),
                     replay: None,
+            alive_tv: None,
                 })
                 .unwrap()
             );
@@ -7862,6 +8594,7 @@ mod tests {
                     },
                     request: Some(request_path),
                     replay: None,
+            alive_tv: None,
                 })
                 .unwrap()
             );
