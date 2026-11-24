@@ -304,6 +304,12 @@ A trial without a failure contract gets an explicit replay refusal.
 The intake bounds the bracket nesting at 512 before any syntax parse, so a deep source cannot overflow the validator.
 A seed over the bound is an invalid argument, and a candidate over the bound refuses with the nesting reason.
 An ordinary compile rejection stays distinct from the accepted outcome, and the trial records it as an expected user rejection.
+Each control keeps its own outcome.
+An accepted input reports `pass` with `accepted`.
+An ordinary rejection reports `pass` with `expected_user_rejection`.
+An operating-system kill reports `fail` with `compiler_signal` and the signal number.
+A slow compile reports `timeout` with no failure contract.
+The `compiler_signal` kind also covers an external kill, so its evidence can be empty.
 The producer identity stays untrusted metadata.
 Admitted candidates compile through the existing trial path, and the trial retains the process and failure evidence.
 The lane stays default off.

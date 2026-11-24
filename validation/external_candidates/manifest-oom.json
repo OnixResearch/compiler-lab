@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "seed": {
+    "id": "oom-seed",
+    "source": "seed-oom.rs",
+    "origin": "authored",
+    "revision": "0000000000000000000000000000000000000000",
+    "edition": "2021",
+    "crate_type": "bin",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "envelope": {
+    "regions": [
+      {
+        "start": 41,
+        "end": 48,
+        "original_blake3": "591bd201be79e117fefa0e6b24b7052fc7d2bf1591803760b86db84ac0a58f17"
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "id": "crash-oom",
+      "source": "crash-oom.rs",
+      "source_blake3": "202fcbc29e7965a05691a8027c09c872a4476a8efaf39a6404ff483fa4de5d51",
+      "edits": [
+        {
+          "start": 41,
+          "end": 48,
+          "before": "fn main",
+          "after": "fn  main"
+        }
+      ],
+      "producer": {
+        "kind": "authored",
+        "note": "allocation failure"
+      }
+    }
+  ]
+}
