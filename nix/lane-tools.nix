@@ -33,6 +33,33 @@ rec {
     nodejs = pkgs.nodejs;
     gcc = pkgs.gcc;
     clang = pkgs.llvmPackages.clang;
+    llvm = pkgs.llvm;
+    llvm-dev = pkgs.llvmPackages.llvm.dev;
+    # The coverage lane resolves llvm-profdata and llvm-cov from llvm-config --bindir.
+    # The dev output alone has llvm-config, so one merged out-link joins both bins
+    # and the wrapped llvm-config reports the merged bindir.
+    llvm-merged = pkgs.runCommand "llvm-merged" {} ''
+      mkdir -p $out/bin
+      for file in ${pkgs.llvm}/bin/*; do
+        ln -s "$file" "$out/bin/$(basename "$file")"
+      done
+      for file in ${pkgs.llvmPackages.llvm.dev}/bin/*; do
+        ln -sf "$file" "$out/bin/$(basename "$file")"
+      done
+      rm $out/bin/llvm-config
+      cat > $out/bin/llvm-config <<'WRAPPER'
+      #!${pkgs.bash}/bin/bash
+      if [ "''${1:-}" = "--bindir" ]; then
+        dirname "$(readlink -f "$0")"
+        exit 0
+      fi
+      exec ${pkgs.llvmPackages.llvm.dev}/bin/llvm-config "$@"
+      WRAPPER
+      chmod +x $out/bin/llvm-config
+    '';
+    cmake = pkgs.cmake;
+    ninja = pkgs.ninja;
+    lldb = pkgs.lldb;
     bend = bend;
     iverilog = verilog.iverilog;
     verilator = verilog.verilator;

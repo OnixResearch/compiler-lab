@@ -1,0 +1,32 @@
+{
+  "backend": "rustc",
+  "daemon": "ra-jit",
+  "daemon_codegen": "cranelift",
+  "daemon_tools": ".tools/bin",
+  "exclusions": [],
+  "fixtures": [],
+  "gcc_backend": null,
+  "gcc_library": null,
+  "gcc_sysroot": null,
+  "llvm_config": ".tools/lane-tools/llvm-merged/bin/llvm-config",
+  "llvm_filecheck": ".tools/lane-tools/llvm/bin/FileCheck",
+  "max_storage_mib": 16384,
+  "min_free_mib": 1024,
+  "mode": "compiletest",
+  "optimizations": [
+    0,
+    2
+  ],
+  "python": null,
+  "release": false,
+  "rust_checkout": ".tools/rust-src",
+  "rust_revision": "b940084d7eb6a299eb4bfeb8e34901bc051e7ac4",
+  "suite_filters": [
+    "tests/mir-opt/remove_never_const.rs",
+    "tests/codegen-llvm/intrinsic-no-unnamed-attr.rs",
+    "tests/codegen-units/partitioning/incremental-merging.rs",
+    "tests/coverage/assert_not.rs"
+  ],
+  "timeout_ms": 900000,
+  "toolchain": "1.99.0"
+}

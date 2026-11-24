@@ -1094,11 +1094,25 @@ fn tool_directories() -> Vec<PathBuf> {
     }
     if let Ok(directory) = std::env::current_dir() {
         directories.push(directory.join(".tools/bin"));
+        // The pinned lane tools come last, so the ambient PATH keeps priority
+        // and a missing tool still resolves from its pinned out-link.
+        if let Ok(entries) = fs::read_dir(directory.join(".tools/lane-tools")) {
+            let mut bins: Vec<PathBuf> = entries
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|entry| entry.path().is_dir())
+                .map(|entry| entry.path().join("bin"))
+                .filter(|bin| bin.is_dir())
+                .collect();
+            bins.sort();
+            directories.append(&mut bins);
+        }
     }
     directories
 }
 
-fn clean_environment(command: &mut Command) {
+pub(crate) fn clean_environment(command: &mut Command) {
     for (key, _) in std::env::vars_os() {
         let name = key.to_string_lossy();
         if matches!(

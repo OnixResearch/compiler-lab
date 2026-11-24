@@ -6,6 +6,7 @@
 - Add the invalid-module and unsupported-feature controls to the Wasm fuzz lane.
 - Add the pinned Wasm tool setup script under .tools.
 - Add the pinned x4c P4-to-Rust pilot lane with an authored oracle.
+- Add the compiletest suite profiles with a failing control per family.
 - Widen the Wasm fuzz corpus to twelve seeds and both exports.
 - Add the Wasm fuel exhaustion control.
 - Record Wasm branch coverage.

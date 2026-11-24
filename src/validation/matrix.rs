@@ -547,6 +547,8 @@ fn execute_check(
             python: None,
             llvm_filecheck: None,
             llvm_config: None,
+            debugger: None,
+            compiletest_control: Vec::new(),
             daemon: super::conformance::DaemonSelection::RaJit,
             daemon_tools: PathBuf::from(".tools/bin"),
             daemon_codegen: super::conformance::DaemonCodegen::Cranelift,

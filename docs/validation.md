@@ -757,6 +757,39 @@ The receipt keeps the compile, oracle, panic, and mutant outcomes distinct.
 The [receipt](../validation/p4_x4c/receipt.json) records the compiler identity, the fixture digest, and the outcomes.
 The lane claims the fixture subset only. The lane stays default off.
 
+### Upstream compiletest suite profiles
+
+The opt-in compiletest mode admits the suite families mir-opt, codegen-llvm, assembly-llvm, codegen-units, debuginfo, and coverage beside the existing ui, incremental, and run-make filters. The lane is default off.
+
+Run:
+
+```sh
+LINKER=<pinned gcc wrapper> compiler-lab validate conformance \
+  --mode compiletest \
+  --rust-checkout .tools/rust-src \
+  --rust-revision <40 character commit> \
+  --suite-filter tests/mir-opt/remove_never_const.rs \
+  --compiletest-control validation/compiletest-controls/mir-opt/remove_never_const.rs \
+  --llvm-filecheck .tools/lane-tools/llvm/bin/FileCheck \
+  --llvm-config .tools/lane-tools/llvm-merged/bin/llvm-config \
+  --out validation/compiletest/receipt
+```
+
+Each suite declares an evidence kind and its prerequisite tools.
+The probe records each required tool path and version. A missing tool yields an explicit unavailable cell.
+The checkout pins `b940084d7eb6a299eb4bfeb8e34901bc051e7ac4` and its suite names come from that checkout, not from the guide.
+The coverage cell uses the sysroot llvm-tools, because the profile raw format must match the compiler.
+The pinned checkout runs on the nix stage0 compiler.
+
+The pilot receipt holds one executed check in mir-opt, codegen-llvm, codegen-units, and coverage at O0 and O2.
+The four controls carry wrong expectations and fail under the same harness, and the checkout stays clean.
+The assembly-llvm suite has no native darwin fixture and is not admitted on this host.
+The debuginfo suite is unsupported here because the stage0 compiler emits no debug info.
+The coverage-run mode and the debugger checks need a compiler with matching tool support.
+
+The [receipt](../validation/compiletest/receipt/report.json) records the results, profiles, prerequisites, and controls.
+The mode does not claim complete upstream coverage. The lane stays default off.
+
 ### LLVM pass pipelines
 
 The opt-in lane runs frozen pass pipelines over one integer function and submits each pair. The lane is default off.

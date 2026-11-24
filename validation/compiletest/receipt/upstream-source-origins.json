@@ -1,0 +1,26 @@
+[
+  {
+    "checkout": "/Users/brittonr/git/compiler-lab/.tools/rust-src",
+    "revision": "b940084d7eb6a299eb4bfeb8e34901bc051e7ac4",
+    "snapshot": "/private/tmp/ct-final.json/upstream-inputs/tests/codegen-llvm",
+    "source": "/Users/brittonr/git/compiler-lab/.tools/rust-src/tests/codegen-llvm"
+  },
+  {
+    "checkout": "/Users/brittonr/git/compiler-lab/.tools/rust-src",
+    "revision": "b940084d7eb6a299eb4bfeb8e34901bc051e7ac4",
+    "snapshot": "/private/tmp/ct-final.json/upstream-inputs/tests/codegen-units/partitioning",
+    "source": "/Users/brittonr/git/compiler-lab/.tools/rust-src/tests/codegen-units/partitioning"
+  },
+  {
+    "checkout": "/Users/brittonr/git/compiler-lab/.tools/rust-src",
+    "revision": "b940084d7eb6a299eb4bfeb8e34901bc051e7ac4",
+    "snapshot": "/private/tmp/ct-final.json/upstream-inputs/tests/coverage",
+    "source": "/Users/brittonr/git/compiler-lab/.tools/rust-src/tests/coverage"
+  },
+  {
+    "checkout": "/Users/brittonr/git/compiler-lab/.tools/rust-src",
+    "revision": "b940084d7eb6a299eb4bfeb8e34901bc051e7ac4",
+    "snapshot": "/private/tmp/ct-final.json/upstream-inputs/tests/mir-opt",
+    "source": "/Users/brittonr/git/compiler-lab/.tools/rust-src/tests/mir-opt"
+  }
+]

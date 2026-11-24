@@ -1,6 +1,6 @@
 use super::{
-    Backend, CommonOptions, Compiler, CompilerOptions, Outcome, Session, find_tool, hash_file,
-    process_passed, safe_relative,
+    Backend, CommonOptions, Compiler, CompilerOptions, Outcome, Session, clean_environment,
+    find_tool, hash_file, process_passed, safe_relative,
 };
 use crate::process::ProcessOutput;
 use anyhow::{Context, Result, ensure};
@@ -54,6 +54,12 @@ pub struct Options {
     /// Select external LLVM for bootstrap prerequisites.
     #[arg(long)]
     pub llvm_config: Option<PathBuf>,
+    /// Select the external debugger executable for the debuginfo suite.
+    #[arg(long)]
+    pub debugger: Option<PathBuf>,
+    /// Run each declared control corpus file once and expect its failure.
+    #[arg(long)]
+    pub compiletest_control: Vec<PathBuf>,
     #[arg(long, value_enum, default_value_t = DaemonSelection::RaJit)]
     pub daemon: DaemonSelection,
     #[arg(long, default_value = ".tools/bin")]
@@ -364,6 +370,8 @@ fn validate_options(options: &Options) -> Result<()> {
                 ("exclude list", !options.exclude.is_empty()),
                 ("LLVM config", options.llvm_config.is_some()),
                 ("FileCheck binary", options.llvm_filecheck.is_some()),
+                ("Debugger binary", options.debugger.is_some()),
+                ("Control corpus", !options.compiletest_control.is_empty()),
                 ("Python interpreter", options.python.is_some()),
             ];
             let named: Vec<&str> = compiletest_only
@@ -413,6 +421,17 @@ fn validate_options(options: &Options) -> Result<()> {
             );
             for path in options.suite_filter.iter().chain(&options.exclude) {
                 validate_filter(path)?;
+            }
+            for path in &options.compiletest_control {
+                safe_relative(path).with_context(|| {
+                    format!("Validate the control path {}", path.display())
+                })?;
+                let parts: Vec<_> = path.components().collect();
+                ensure!(
+                    parts.len() >= 3 && parts[0].as_os_str() == "validation",
+                    "The control path {} must live under validation",
+                    path.display()
+                );
             }
         }
     }
@@ -1077,9 +1096,12 @@ fn validate_filter(path: &Path) -> Result<()> {
             && components[0].as_os_str() == "tests"
             && matches!(
                 components[1].as_os_str().to_str(),
-                Some("ui" | "incremental" | "run-make")
+                Some(
+                    "ui" | "incremental" | "run-make" | "mir-opt" | "codegen-llvm"
+                        | "assembly-llvm" | "codegen-units" | "debuginfo" | "coverage"
+                )
             ),
-        "Use a specific path beneath tests/ui, tests/incremental, or tests/run-make: {}",
+        "Use a specific path beneath one admitted tests suite: {}",
         path.display()
     );
     ensure!(
@@ -1093,6 +1115,76 @@ fn validate_filter(path: &Path) -> Result<()> {
     );
     Ok(())
 }
+
+/// One admitted suite family with its evidence kind and prerequisite tools.
+///
+/// The suite directory names come from the pinned checkout, not from the guide.
+/// The tuple order is suite, evidence, FileCheck, LLVM config, debugger, profiler.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+struct SuiteProfile {
+    suite: String,
+    evidence: &'static str,
+    filecheck: bool,
+    llvm_config: bool,
+    debugger: bool,
+    profiler: bool,
+}
+
+const SUITE_PROFILES: &[(&str, &str, bool, bool, bool, bool)] = &[
+    ("mir-opt", "mir-snapshot", false, false, false, false),
+    ("codegen-llvm", "filecheck", true, true, false, false),
+    ("assembly-llvm", "filecheck", true, false, false, false),
+    ("codegen-units", "unit-partition", false, false, false, false),
+    ("debuginfo", "debugger", false, false, true, false),
+    ("coverage", "coverage", false, true, false, true),
+];
+
+fn owned_profile(
+    suite: &str,
+    evidence: &'static str,
+    filecheck: bool,
+    llvm_config: bool,
+    debugger: bool,
+    profiler: bool,
+) -> SuiteProfile {
+    SuiteProfile {
+        suite: suite.to_owned(),
+        evidence,
+        filecheck,
+        llvm_config,
+        debugger,
+        profiler,
+    }
+}
+
+fn suite_profile(filter: &Path) -> SuiteProfile {
+    let components: Vec<_> = filter.components().collect();
+    let suite = components
+        .get(1)
+        .and_then(|part| part.as_os_str().to_str())
+        .unwrap_or_default();
+    let (evidence, filecheck, llvm_config, debugger, profiler) = SUITE_PROFILES
+        .iter()
+        .find(|(name, ..)| *name == suite)
+        .map_or(
+            (
+                match suite {
+                    "ui" => "compile-fail",
+                    "incremental" => "incremental",
+                    _ => "run-make",
+                },
+                false,
+                false,
+                false,
+                false,
+            ),
+            |(_, evidence, filecheck, llvm_config, debugger, profiler)| {
+                (*evidence, *filecheck, *llvm_config, *debugger, *profiler)
+            },
+        );
+    owned_profile(suite, evidence, filecheck, llvm_config, debugger, profiler)
+}
+
 
 #[derive(Debug, Default, Serialize)]
 struct HarnessSummary {
@@ -1478,11 +1570,84 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
     let mut results = Vec::new();
     let mut outcomes = Vec::new();
     let mut first_failure: Option<String> = None;
+    // Probe each required prerequisite once and record its identity. A missing
+    // tool yields an explicit unavailable cell, never a silent skip.
+    let mut profiles = Vec::new();
+    for filter in &options.suite_filter {
+        profiles.push(suite_profile(filter));
+    }
+    let mut prerequisites = Vec::new();
+    let mut missing: Vec<String> = Vec::new();
+    for (name, option, arguments) in [
+        ("FileCheck", &options.llvm_filecheck, &["--version".to_owned()][..]),
+        ("LLVM config", &options.llvm_config, &["--version".to_owned()][..]),
+        ("Debugger", &options.debugger, &["--version".to_owned()][..]),
+    ] {
+        let needed = profiles
+            .iter()
+            .any(|profile| match name {
+                "FileCheck" => profile.filecheck,
+                "LLVM config" => profile.llvm_config,
+                _ => profile.debugger,
+            });
+        if !needed {
+            continue;
+        }
+        match option {
+            Some(path) => {
+                let path = path.canonicalize()?;
+                if !path.is_file() {
+                    missing.push(format!("{name} is absent at {}", path.display()));
+                    continue;
+                }
+                let mut version_command = Command::new(&path);
+                version_command.args(arguments);
+                let version = session.run(
+                    &format!("compiletest-probe-{name}"),
+                    &mut version_command,
+                );
+                let Ok(version) = version else {
+                    missing.push(format!("{name} at {} has no version", path.display()));
+                    continue;
+                };
+                if !process_passed(&version) {
+                    missing.push(format!("{name} at {} has no version", path.display()));
+                    continue;
+                }
+                prerequisites.push(json!({
+                    "tool": name, "path": path, "version": version.stdout.trim()
+                }));
+            }
+            None => missing.push(format!("The {} prerequisite is not set", name.to_lowercase())),
+        }
+    }
     for optimization in [0, 2] {
         for (index, filter) in options.suite_filter.iter().enumerate() {
+            let profile = profiles[index].clone();
+            let unavailable = (profile.filecheck
+                && !prerequisites.iter().any(|item| item["tool"] == "FileCheck"))
+                || (profile.llvm_config
+                    && !prerequisites.iter().any(|item| item["tool"] == "LLVM config"))
+                || (profile.debugger
+                    && !prerequisites.iter().any(|item| item["tool"] == "Debugger"));
+            if unavailable {
+                let error = format!(
+                    "The {} suite needs an unavailable prerequisite: {}",
+                    profile.suite,
+                    missing.join(", ")
+                );
+                if first_failure.is_none() {
+                    first_failure = Some(error.clone());
+                }
+                outcomes.push(Outcome::Unavailable);
+                results.push(json!({ "filter": filter, "optimization": optimization,
+                    "outcome": Outcome::Unavailable, "error": error, "suite": profile }));
+                continue;
+            }
             let label = format!("compiletest-O{optimization}-{index}");
             let build = session.root.join("upstream").join(&label);
-            fs::create_dir_all(&build)?;
+            fs::create_dir_all(&build)
+                .with_context(|| format!("The {} build directory failed", build.display()))?;
             let config = build.join("bootstrap.toml");
             let mut configuration = json!({
                 "change-id": "ignore",
@@ -1493,12 +1658,73 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                 },
                 "rust": { "download-rustc": false, "verbose-tests": true },
             });
+            // The external LLVM tools need download-ci-llvm off, or bootstrap refuses the config.
+            configuration["llvm"] = json!({ "download-ci-llvm": false });
+            if let Some(debugger) = &options.debugger {
+                configuration["build"]["lldb"] = json!(debugger.canonicalize()?);
+            }
             let mut target = serde_json::Map::new();
             if let Some(filecheck) = &options.llvm_filecheck {
-                target.insert("llvm-filecheck".into(), json!(filecheck.canonicalize()?));
+                target.insert(
+                    "llvm-filecheck".into(),
+                    json!(filecheck
+                        .canonicalize()
+                        .with_context(|| format!("The FileCheck path failed: {}", filecheck.display()))?),
+                );
             }
             if let Some(llvm_config) = &options.llvm_config {
-                target.insert("llvm-config".into(), json!(llvm_config.canonicalize()?));
+                target.insert(
+                    "llvm-config".into(),
+                    json!(llvm_config
+                        .canonicalize()
+                        .with_context(|| format!("The LLVM config path failed: {}", llvm_config.display()))?),
+                );
+            }
+            if profile.profiler {
+                target.insert("profiler".into(), json!(true));
+                // The coverage tools must match the compiler's LLVM. The sysroot
+                // ships its own llvm-tools, so the wrapped llvm-config reports
+                // that bindir and the raw external llvm-config stays out.
+                let bindir = compiler
+                    .toolchain
+                    .sysroot
+                    .join("lib/rustlib")
+                    .join(&compiler.toolchain.host)
+                    .join("bin");
+                ensure!(
+                    bindir.join("llvm-profdata").is_file(),
+                    "The sysroot llvm-tools are absent at {}",
+                    bindir.display()
+                );
+                // Bootstrap derives the coverage tool bindir from the llvm-config
+                // parent, so the wrapper lives inside a staged bin that links the
+                // matching sysroot llvm-tools.
+                let staged = build.join("llvm-wrapped").join("bin");
+                fs::create_dir_all(&staged)?;
+                for name in ["llvm-profdata", "llvm-cov"] {
+                    let link = staged.join(name);
+                    if !link.exists() {
+                        std::os::unix::fs::symlink(bindir.join(name), &link)
+                            .with_context(|| format!("The {} link failed", link.display()))?;
+                    }
+                }
+                let wrapper = staged.join("llvm-config");
+                // The bootstrap version parser wants a bare release line, so
+                // the wrapper reduces the shipped profdata version to 23.1.1.
+                fs::write(
+                    &wrapper,
+                    format!(
+                        "#!/bin/bash\nif [ \"$1\" = \"--bindir\" ]; then dirname \"$0\"; exit 0; fi\nif [ \"$1\" = \"--version\" ]; then '{}/llvm-profdata' --version | sed -n 's/.*version \\([0-9.]*\\).*/\\1/p'; exit 0; fi\nexit 0\n",
+                        staged.display(),
+                    ),
+                )
+                .with_context(|| format!("The {} wrapper write failed", wrapper.display()))?;
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755))?;
+                }
+                target.insert("llvm-config".into(), json!(wrapper));
             }
             if !target.is_empty() {
                 configuration["target"] = Value::Object(serde_json::Map::from_iter([(
@@ -1506,8 +1732,11 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                     Value::Object(target),
                 )]));
             }
-            fs::write(&config, toml::to_string_pretty(&configuration)?)?;
-            let compiler_command = compiler.command(optimization)?;
+            fs::write(&config, toml::to_string_pretty(&configuration)?)
+                .with_context(|| format!("The {} config write failed", config.display()))?;
+            let compiler_command = compiler
+                .command(optimization)
+                .with_context(|| format!("The {} compiler selection failed", label))?;
             let mut command = Command::new(&python);
             command
                 .arg(&bootstrap)
@@ -1526,6 +1755,10 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                 .env("CARGO_HOME", session.root.join("cargo-home"))
                 .env("CARGO_TARGET_DIR", build.join("cargo-target"))
                 .env("RUST_TEST_THREADS", "1");
+            // The bootstrap tool build uses the ambient cc. A clang wrapper that
+            // shares a libLLVM with the test compiler fails to link.
+            command.env("CC", &compiler.toolchain.cc);
+            clean_environment(&mut command);
             // Bootstrap separates each compiler argument at whitespace.
             for argument in compiler_command.get_args() {
                 let argument = argument
@@ -1581,10 +1814,153 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
             }
         }
     }
+    // Run each declared control once and expect its recorded failure. The
+    // checkout holds the staged control only for the run and loses it after.
+    let mut controls = Vec::new();
+    for control in &options.compiletest_control {
+        let corpus = control.canonicalize()?;
+        let parts: Vec<_> = corpus.components().collect();
+        let suite = parts
+            .iter()
+            .rev()
+            .nth(1)
+            .and_then(|part| part.as_os_str().to_str())
+            .context("The control corpus path needs a suite parent")?
+            .to_owned();
+        let stem = corpus
+            .file_stem()
+            .context("The control corpus path needs a file stem")?
+            .to_owned();
+        let destination = checkout.join("tests").join(&suite);
+        ensure!(
+            destination.is_dir(),
+            "The control suite directory is absent at {}",
+            destination.display()
+        );
+        let staged: Vec<PathBuf> = fs::read_dir(corpus.parent().with_context(|| {
+            format!("The control corpus has no parent {}", corpus.display())
+        })?)?
+        .collect::<Result<Vec<_>, _>>()?
+        .iter()
+        .filter(|entry| entry.path().file_stem() == Some(stem.as_os_str()))
+        .map(|entry| entry.path())
+        .collect();
+        ensure!(
+            staged.iter().any(|path| path.extension() == Some("rs".as_ref())),
+            "The control corpus has no Rust source for {}",
+            stem.to_string_lossy()
+        );
+        let mut staged_names = Vec::new();
+        for path in &staged {
+            let mut name = format!("zz-lab-control-{}", stem.to_string_lossy());
+            if let Some(extension) = path.extension().and_then(|part| part.to_str()) {
+                name.push('.');
+                name.push_str(extension);
+            }
+            let target = destination.join(&name);
+            fs::copy(path, &target)?;
+            staged_names.push(target);
+        }
+        let filter = staged_names
+            .iter()
+            .find(|path| path.extension() == Some("rs".as_ref()))
+            .cloned()
+            .context("The control corpus has no Rust source")?;
+        let optimization = 0;
+        let index = options.suite_filter.len();
+        let label = format!("compiletest-control-{}", stem.to_string_lossy());
+        let build = session.root.join("upstream").join(&label);
+        fs::create_dir_all(&build)?;
+        let config = build.join("bootstrap.toml");
+        let mut configuration = json!({
+            "change-id": "ignore",
+            "build": {
+                "rustc": compiler.toolchain.rustc, "cargo": compiler.toolchain.cargo,
+                "build-dir": build, "bootstrap-cache-path": session.root.join("bootstrap-cache"),
+                "compiletest-allow-stage0": true, "submodules": false, "vendor": false,
+            },
+            "rust": { "download-rustc": false, "verbose-tests": true },
+        });
+        configuration["llvm"] = json!({ "download-ci-llvm": false });
+        if let Some(debugger) = &options.debugger {
+            configuration["build"]["lldb"] = json!(debugger.canonicalize()?);
+        }
+        if suite_profile(&filter).profiler {
+            let mut target = serde_json::Map::new();
+            if let Some(llvm_config) = &options.llvm_config {
+                target.insert("llvm-config".into(), json!(llvm_config.canonicalize()?));
+            }
+            target.insert("profiler".into(), json!(true));
+            configuration["target"] = Value::Object(serde_json::Map::from_iter([(
+                compiler.toolchain.host.clone(),
+                Value::Object(target),
+            )]));
+        } else if let Some(filecheck) = &options.llvm_filecheck {
+            let mut target = serde_json::Map::new();
+            target.insert("llvm-filecheck".into(), json!(filecheck.canonicalize()?));
+            configuration["target"] = Value::Object(serde_json::Map::from_iter([(
+                compiler.toolchain.host.clone(),
+                Value::Object(target),
+            )]));
+        }
+        fs::write(&config, toml::to_string_pretty(&configuration)?)?;
+        let mut command = Command::new(&python);
+        command
+            .arg(&bootstrap)
+            .arg("test")
+            .arg("--stage=0")
+            .arg("--config")
+            .arg(&config)
+            .arg("--build-dir")
+            .arg(&build)
+            .arg("--jobs=1")
+            .arg("--force-rerun")
+            .arg("--color=never")
+            .arg(&filter)
+            .current_dir(&checkout)
+            .env("CARGO_HOME", session.root.join("cargo-home"))
+            .env("CARGO_TARGET_DIR", build.join("cargo-target"))
+            .env("RUST_TEST_THREADS", "1")
+            .env("CC", &compiler.toolchain.cc);
+        clean_environment(&mut command);
+        let stdout = build.join("bootstrap.stdout");
+        let observed = match session.run_to_file(&label, &mut command, &stdout) {
+            Ok(process) => {
+                let summaries = read_harness_summaries(&stdout).unwrap_or_default();
+                harness_outcome(&process, &summaries)
+            }
+            Err(error) => Outcome::from_error(&error),
+        };
+        for path in &staged_names {
+            let _ = fs::remove_file(path);
+        }
+        let mut clean = Command::new(&git);
+        clean
+            .arg("-C")
+            .arg(&checkout)
+            .args(["status", "--porcelain", "--untracked-files=all"]);
+        let clean = session.run("compiletest-control-clean", &mut clean)?;
+        let clean_ok = process_passed(&clean) && clean.stdout.is_empty();
+        let control_ok = observed == Outcome::Fail && clean_ok;
+        let record = json!({
+            "control": corpus, "stem": stem.to_string_lossy(), "suite": suite,
+            "staged": staged_names, "observed": observed,
+            "outcome": if control_ok { Outcome::Pass } else { Outcome::Fail },
+            "clean": clean_ok,
+            "clean_status": clean.stdout,
+        });
+        if !control_ok && first_failure.is_none() {
+            first_failure =
+                Some(format!("The {} control reported {}", stem.to_string_lossy(), observed.label()));
+        }
+        controls.push(record);
+        outcomes.push(if control_ok { Outcome::Pass } else { Outcome::Fail });
+    }
     let passed = !results.is_empty()
         && results
             .iter()
-            .all(|result| result["outcome"] == json!(Outcome::Pass));
+            .all(|result| result["outcome"] == json!(Outcome::Pass))
+        && controls.iter().all(|record| record["outcome"] == json!(Outcome::Pass));
     let outcome = compiletest_outcome(&outcomes);
     let detail = match (first_failure, passed) {
         (Some(failure), _) => super::sentence(failure),
@@ -1599,10 +1975,11 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
         "identity": identity, "status": status, "bootstrap_blake3": bootstrap_blake3,
         "toolchain": compiler.toolchain, "results": results, "outcome": outcome, "detail": detail,
         "passed": passed, "exclusions": options.exclude,
+        "suite_profiles": profiles, "prerequisites": prerequisites, "controls": controls,
         "source_origins": "upstream-source-origins.json",
         "limitations": [
             "The upstream harness owns directives and test expectations.",
-            "Only specific UI, incremental, and run-make filters are accepted. LLVM IR suites are not semantic oracles.",
+            "Only specific filters in the admitted suites are accepted. LLVM IR suites are not semantic oracles.",
             "Each filter and optimization uses a new build directory. --force-rerun disables successful-test reuse.",
             "Upstream directives can override optimization flags. The command records the requested optimization.",
             "A file filter snapshots its parent directory. This retains auxiliary sources and expected result files.",
@@ -2060,6 +2437,8 @@ mod tests {
             python: None,
             llvm_filecheck: None,
             llvm_config: None,
+            debugger: None,
+            compiletest_control: Vec::new(),
             daemon: DaemonSelection::RaJit,
             daemon_tools: PathBuf::from(".tools/bin"),
             daemon_codegen: DaemonCodegen::Cranelift,
@@ -2097,5 +2476,28 @@ mod tests {
         std::os::unix::fs::symlink(outside.path(), checkout.path().join("escape"))?;
         assert!(checked_checkout_path(checkout.path(), Path::new("escape/fixture.rs")).is_err());
         Ok(())
+    }
+
+    #[test]
+    fn a_suite_profile_names_its_family_and_prerequisites() {
+        let mir = suite_profile(Path::new("tests/mir-opt/simple.rs"));
+        assert_eq!(mir.suite, "mir-opt");
+        assert_eq!(mir.evidence, "mir-snapshot");
+        assert!(!mir.filecheck && !mir.debugger && !mir.profiler);
+        let codegen = suite_profile(Path::new("tests/codegen-llvm/simple.rs"));
+        assert_eq!(codegen.evidence, "filecheck");
+        assert!(codegen.filecheck && codegen.llvm_config);
+        let assembly = suite_profile(Path::new("tests/assembly-llvm/simple.rs"));
+        assert!(assembly.filecheck && !assembly.llvm_config);
+        let units = suite_profile(Path::new("tests/codegen-units/simple.rs"));
+        assert_eq!(units.evidence, "unit-partition");
+        let debuginfo = suite_profile(Path::new("tests/debuginfo/simple.rs"));
+        assert_eq!(debuginfo.evidence, "debugger");
+        assert!(debuginfo.debugger);
+        let coverage = suite_profile(Path::new("tests/coverage/simple.rs"));
+        assert!(coverage.profiler && coverage.llvm_config);
+        let ui = suite_profile(Path::new("tests/ui/simple.rs"));
+        assert_eq!(ui.evidence, "compile-fail");
+        assert!(!ui.filecheck && !ui.llvm_config);
     }
 }
