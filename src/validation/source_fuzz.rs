@@ -111,7 +111,15 @@ struct ExternalManifest {
     schema: u32,
     seed: Seed,
     envelope: Envelope,
+    budget: Budget,
     candidates: Vec<Candidate>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Budget {
+    candidates: usize,
+    compiles: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -954,6 +962,12 @@ fn load_external(
     max_source_bytes: usize,
 ) -> Result<(Input, Vec<(String, serde_json::Value, std::result::Result<String, String>)>)> {
     ensure!(manifest.schema == 1, "The external manifest names schema {}", manifest.schema);
+    ensure!(
+        manifest.candidates.len() <= manifest.budget.candidates,
+        "The manifest holds {} candidates and declares a budget of {}",
+        manifest.candidates.len(),
+        manifest.budget.candidates
+    );
     validate_seed(&manifest.seed)?;
     let original = load_source(base, &manifest.seed.source, max_source_bytes)?;
     ensure!(
@@ -999,6 +1013,15 @@ fn load_external(
         };
         admitted.push((candidate.id.clone(), candidate.producer.clone(), verdict));
     }
+    ensure!(
+        admitted
+            .iter()
+            .filter(|(_, _, verdict)| verdict.is_ok())
+            .count()
+            <= manifest.budget.compiles,
+        "The admitted candidates exceed the declared compile budget of {}",
+        manifest.budget.compiles
+    );
     let input = Input {
         original_blake3: digest(&original),
         original_source: original,

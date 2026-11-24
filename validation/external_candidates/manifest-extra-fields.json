@@ -25,6 +25,10 @@
       }
     ]
   },
+  "budget": {
+    "candidates": 1,
+    "compiles": 1
+  },
   "candidates": [
     {
       "id": "positive-multi",

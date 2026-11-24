@@ -20,6 +20,10 @@
       }
     ]
   },
+  "budget": {
+    "candidates": 2,
+    "compiles": 1
+  },
   "candidates": [
     {
       "id": "unicode-byte",

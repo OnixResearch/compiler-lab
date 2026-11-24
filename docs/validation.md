@@ -294,6 +294,9 @@ compiler-lab validate source-fuzz \
 ```
 
 The manifest binds the seed source, the editable regions with their original digests, and each candidate with its source digest and exact edits.
+The manifest also declares a budget with the candidate count and the compile count.
+A candidate list over the declared count is an invalid argument.
+An admitted list over the declared compile budget is an invalid argument.
 The intake applies the edits to the frozen bytes and refuses anything that does not rebuild the claimed candidate.
 The refusals stay distinct: overlapping edits, edits outside the envelope, a changed preimage, candidate bytes that differ, stale region digests, duplicate identities, oversized and unreadable candidates.
 The candidate record holds only the identity, the bytes, the edits, and the provenance. Any other field is a parse error that names the permitted fields.
