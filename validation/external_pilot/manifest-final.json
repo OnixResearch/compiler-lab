@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "seeds": [
+    {
+      "id": "borrows",
+      "source": "seeds/borrows.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "closures",
+      "source": "seeds/closures.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "enums",
+      "source": "seeds/enums.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "generics",
+      "source": "seeds/generics.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "iterators",
+      "source": "seeds/iterators.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "strings",
+      "source": "seeds/strings.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "structs",
+      "source": "seeds/structs.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    },
+    {
+      "id": "traits",
+      "source": "seeds/traits.rs",
+      "origin": "compiler-lab external pilot",
+      "revision": "1",
+      "edition": "2021",
+      "category": "ordinary",
+      "dependencies": [],
+      "flags": []
+    }
+  ]
+}

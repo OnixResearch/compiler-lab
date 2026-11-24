@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "seed": {
+    "id": "ast-grep-iterators",
+    "source": "seed-iterators.rs",
+    "origin": "ast-grep corpus",
+    "revision": "0000000000000000000000000000000000000000",
+    "edition": "2021",
+    "crate_type": "lib",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "envelope": {
+    "regions": [
+      {
+        "start": 81,
+        "end": 95,
+        "original_blake3": "1c4bb90a304d5f48e1ac74c6d3caf2a7b0ae02bedc5fdbc7e9ef9b7889c213af"
+      },
+      {
+        "start": 109,
+        "end": 119,
+        "original_blake3": "97f7ebe6282ab4b67f18bbddf3f18f4c6add9aef847e5db9c93e82e35fd8f39b"
+      }
+    ]
+  },
+  "budget": {
+    "candidates": 2,
+    "compiles": 2
+  },
+  "candidates": [
+    {
+      "id": "iterators.rs-81-95-eq-to-ne",
+      "source": "iterators.rs-81-95-eq-to-ne.rs",
+      "source_blake3": "f2ede92081b70d939de2e93ff6dffffc1b90aed9ce1ecedd1c89ca96b7431843",
+      "edits": [
+        {
+          "start": 81,
+          "end": 95,
+          "before": "value % 2 == 0",
+          "after": "value % 2 != 0"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "rule": "eq-to-ne",
+        "receipt": "validation/external_pilot/ast-grep-final-receipt.json"
+      }
+    },
+    {
+      "id": "iterators.rs-109-119-shift-left-to-right",
+      "source": "iterators.rs-109-119-shift-left-to-right.rs",
+      "source_blake3": "228a55688f84bf2666a487a9724455712c8015db198046e192027395895f0dcd",
+      "edits": [
+        {
+          "start": 109,
+          "end": 119,
+          "before": "value << 1",
+          "after": "value >> 1"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "rule": "shift-left-to-right",
+        "receipt": "validation/external_pilot/ast-grep-final-receipt.json"
+      }
+    }
+  ]
+}

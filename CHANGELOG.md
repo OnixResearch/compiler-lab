@@ -30,6 +30,7 @@
 - Record the 16-seed external pilot with a null result.
 - Run the built-in pilot arm at three sampling seeds.
 - Reduce a compiler-signal contract from the external candidate intake.
+- Run the frozen final half of the external pilot.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.

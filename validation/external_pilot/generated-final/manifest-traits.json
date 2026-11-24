@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "seed": {
+    "id": "ast-grep-traits",
+    "source": "seed-traits.rs",
+    "origin": "ast-grep corpus",
+    "revision": "0000000000000000000000000000000000000000",
+    "edition": "2021",
+    "crate_type": "lib",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "envelope": {
+    "regions": [
+      {
+        "start": 63,
+        "end": 79,
+        "original_blake3": "0ef6bec90671b2d214e1fc7bd24e39c2c31f1b211c912c6c9e58f01f177370f5"
+      }
+    ]
+  },
+  "budget": {
+    "candidates": 1,
+    "compiles": 1
+  },
+  "candidates": [
+    {
+      "id": "traits.rs-63-79-shift-left-to-right",
+      "source": "traits.rs-63-79-shift-left-to-right.rs",
+      "source_blake3": "a4d6d91970ba613c703d6d3cb42a0431be813ecb6115a74eca0131f660be1515",
+      "edits": [
+        {
+          "start": 63,
+          "end": 79,
+          "before": "self.area() << 1",
+          "after": "self.area() >> 1"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "rule": "shift-left-to-right",
+        "receipt": "validation/external_pilot/ast-grep-final-receipt.json"
+      }
+    }
+  ]
+}

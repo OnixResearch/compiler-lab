@@ -619,6 +619,10 @@ The pilot freezes 16 seeds under `validation/external_pilot/seeds/` and runs the
 | Built-in `syn` mutation | 2 | 128 | 128 | 116 | 12 | 0 |
 | Built-in `syn` mutation | 3 | 128 | 128 | 115 | 13 | 0 |
 | ast-grep 0.44.0 | none | 16 | 16 | 16 | 0 | 0 |
+| Built-in, final half | 1 | 64 | 64 | 58 | 6 | 0 |
+| Built-in, final half | 2 | 64 | 64 | 57 | 7 | 0 |
+| Built-in, final half | 3 | 64 | 64 | 61 | 3 | 0 |
+| ast-grep, final half | none | 4 | 4 | 4 | 0 | 0 |
 
 The built-in arm runs eight mutation trials per seed at three sampling seeds.
 The ast-grep arm is deterministic, so its one run covers every sampling seed.
@@ -628,7 +632,8 @@ The run records the exhaustion and does not pad the list with duplicates.
 The causal and masked diffusion arms are unavailable, and the summary names them so.
 
 The pilot publishes a null result. Neither available arm recorded a compiler failure, so no defect claim follows.
-The pilot ran a development partition only. No final partition was frozen before the run, so the run cannot support a held-out claim.
+The development half and the final half split in `partition.json`, and the split was committed before the final run.
+The final half repeats the null result at every sampling seed.
 The measurement file is `validation/external_pilot/measurement.json`, and the arm receipts sit beside it.
 
 ### External candidates from ast-grep
