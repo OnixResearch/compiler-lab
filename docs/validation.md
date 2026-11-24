@@ -882,6 +882,17 @@ The receipt keeps the compile, oracle, panic, and mutant outcomes distinct.
 The [receipt](../validation/p4_x4c/receipt.json) records the compiler identity, the fixture digest, and the outcomes.
 The lane claims the fixture subset only. The lane stays default off.
 
+### Related work: C-to-Rust equivalence proofs
+
+Harmonic reports an Aristotle workflow that rewrites Bitcoin Core's C signature parser in Rust and proves the Rust implementation equivalent to the C reference.
+The [announcement](https://x.com/HarmonicMath/status/2123095534433141160) is the public source, and the claims are the authors' own and unverified here.
+
+The claim extends the hosted RTL adapter in #91 and the C-to-Rust migration checks in #117.
+Both lanes freeze the build inputs and state the translation coverage, so the reported workflow would map to a bounded fixture: one pinned C parser or codec with an equivalence-proof replay under an independent audit.
+The reported workflow needs the hosted Aristotle service, which the lab does not call.
+No fixture, proof, or service pin is added.
+This note is related work only, and it adds no lane.
+
 ### Egglog scalar candidates
 
 The opt-in egglog lane runs the frozen rewrite rules over a four-expression corpus, extracts one candidate per entry, and checks the original/candidate LLVM pair with the pinned Alive2 checker. The lane is default off.
