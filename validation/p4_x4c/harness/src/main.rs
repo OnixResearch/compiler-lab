@@ -27,6 +27,12 @@ fn outcomes(port: u16, packet: &[u8]) -> Vec<(u16, u8, u8)> {
         .collect()
 }
 
+/// The p4rs field convention loads u8 elements little-endian, so the packet
+/// bytes 0x00, 0xaa decode as the ether type 0x00aa in network order.
+fn ether_type(headers: &headers_t) -> u16 {
+    headers.ethernet.ether_type.load_le::<u16>()
+}
+
 fn outcomes_on(mut pipeline: main_pipeline, port: u16) -> Vec<(u16, u8, u8)> {
     let mut pkt = packet_in::new(&PACKET);
     pipeline
@@ -64,7 +70,7 @@ fn table_mode() {
     println!("table const remove ok");
     let mut pipeline = main_pipeline::new(4);
     pipeline.add_ingress_route_entry("forward", &5u16.to_le_bytes(), &2u16.to_le_bytes(), 0);
-    assert_eq!(pipeline.get_ingress_route_entries().len(), 4, "three const entries plus one");
+    assert_eq!(pipeline.get_ingress_route_entries().len(), 5, "four const entries plus one");
     println!("table get ok");
     let mut pipeline = main_pipeline::new(4);
     pipeline.add_table_entry("no_such_table", "forward", &5u16.to_le_bytes(), &2u16.to_le_bytes(), 0);
@@ -100,6 +106,10 @@ fn main() {
         (8, vec![(8, 0, 0)]),
         (9, vec![(9, 0, 0)]),
         (5, vec![]),
+        (
+            7,
+            vec![(0, 1, 0), (1, 2, 0), (2, 4, 0), (3, 8, 0)],
+        ),
     ];
     let mut failed = false;
     for (port, expected) in cases {
@@ -110,6 +120,16 @@ fn main() {
             println!("mismatch port {port} expected {expected:?} observed {observed:?}");
             failed = true;
         }
+    }
+    let mut pipeline = main_pipeline::new(4);
+    let mut pkt = packet_in::new(&PACKET);
+    let parsed = pipeline.process_packet_headers(0, &mut pkt);
+    let read_type = parsed.first().map(|(headers, _)| ether_type(headers)).unwrap_or(0);
+    if read_type == 0x00aa {
+        println!("ok ether type {read_type:#06x}");
+    } else {
+        println!("mismatch ether type {read_type:#06x}");
+        failed = true;
     }
     if failed {
         std::process::exit(1);

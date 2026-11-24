@@ -8,7 +8,7 @@
   "revision": "89b725ca3d534089675ef59f1606882218b6a3c8",
   "fixture": {
     "path": "validation/p4_x4c/fixture.p4",
-    "sha256": "57be57330187332f58955dcff7e2c19625754ea2ce21ab3edeb345650ffcce31"
+    "sha256": "a20ab5eded6850970a32e7f9db3f1e977b738654866f4dabb162a128449e306d"
   },
   "results": {
     "compile": {
@@ -17,7 +17,7 @@
     },
     "generated": {
       "path": "runs/p4-x4c/generated.rs",
-      "sha256": "722cd0b4210987bcded56c1da811e8d5acd5c4114b9e2315e8eb5437d7a5a2ad"
+      "sha256": "4b8150759fbb891da75d141ab66ef7e7be36741a4d7fcf116327dcb632339aa8"
     },
     "oracle": {
       "exit": 0,
@@ -26,6 +26,8 @@
         "ok port 8 [(8, 0, 0)]",
         "ok port 9 [(9, 0, 0)]",
         "ok port 5 []",
+        "ok port 7 [(0, 1, 0), (1, 2, 0), (2, 4, 0), (3, 8, 0)]",
+        "ok ether type 0x00aa",
         "oracle ok"
       ],
       "stderr": [
@@ -47,7 +49,9 @@
           "mismatch port 0 expected [(1, 2, 0)] observed [(1, 0, 0)]",
           "ok port 8 [(8, 0, 0)]",
           "ok port 9 [(9, 0, 0)]",
-          "ok port 5 []"
+          "ok port 5 []",
+          "mismatch port 7 expected [(0, 1, 0), (1, 2, 0), (2, 4, 0), (3, 8, 0)] observed []",
+          "ok ether type 0x00aa"
         ],
         "stderr": [
           "     |                                                        ^^^^^^^^^^^^^^^^^^^^^^^ not FFI-safe",
@@ -63,14 +67,14 @@
     "exit": 101,
     "stderr": [
       "",
-      "thread 'main' (161251412) panicked at /Users/brittonr/git/compiler-lab/.tools/x4c/src/lang/p4rs/src/lib.rs:225:31:",
+      "thread 'main' (161257801) panicked at /Users/brittonr/git/compiler-lab/.tools/x4c/src/lang/p4rs/src/lib.rs:225:31:",
       "range end index 14 out of range for slice of length 10",
       "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
     ]
   },
   "mutant": {
     "outcome": "rejected",
-    "sha256": "97a7c340a1c54a421d077b89c7af955fcca3fe66459d1df039e46935372eeba3"
+    "sha256": "1de2accac5e42081e179c7866119f76a27836652c04786a4197bccf3b704d5ce"
   },
   "table": {
     "outcome": "accepted",
@@ -89,7 +93,7 @@
     "outcome": "panic",
     "stderr": [
       "",
-      "thread 'main' (161251384) panicked at src/gen.rs:846:18:",
+      "thread 'main' (161257771) panicked at src/gen.rs:923:18:",
       "unknown ingress action id no_such_action",
       "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
     ]
