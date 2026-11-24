@@ -310,6 +310,7 @@ An ordinary rejection reports `pass` with `expected_user_rejection`.
 An operating-system kill reports `fail` with `compiler_signal` and the signal number.
 A slow compile reports `timeout` with no failure contract.
 The `compiler_signal` kind also covers an external kill, so its evidence can be empty.
+An admitted trial with a failure contract replays through the replay action and repeats the contract.
 The producer identity stays untrusted metadata.
 Admitted candidates compile through the existing trial path, and the trial retains the process and failure evidence.
 The lane stays default off.
