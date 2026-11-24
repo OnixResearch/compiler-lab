@@ -1,0 +1,20 @@
+{
+  "program": "/nix/store/q5c491pajlwpnrili1wzn9xdmywxw6xh-llvm-merged/bin/llvm-config",
+  "arguments": [
+    {
+      "Unix": [
+        45,
+        45,
+        118,
+        101,
+        114,
+        115,
+        105,
+        111,
+        110
+      ]
+    }
+  ],
+  "directory": null,
+  "environment_blake3": {}
+}
