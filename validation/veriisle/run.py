@@ -52,7 +52,31 @@ def parse_summary(text):
     return fields
 
 
-def run(binary, wasmtime, config, work_dir, filters, timeout):
+WITNESS = re.compile(
+    r"iadd\(\{bits: (\d+)\}, #x([0-9a-f]+), #x([0-9a-f]+)\) -> #x([0-9a-f]+)"
+)
+
+
+def replay_witnesses(output):
+    """Interpret each retained model against the mutated rule."""
+    witnesses = []
+    for line in output.splitlines():
+        match = WITNESS.search(line)
+        if match is None:
+            continue
+        bits, left, right, result = match.groups()
+        mask = (1 << int(bits)) - 1
+        value, other, sum_result = int(left, 16), int(right, 16), int(result, 16)
+        witnesses.append({
+            "line": line.strip(),
+            "bits": int(bits),
+            "sum_matches": (value + other) & mask == sum_result,
+            "mutated_side_differs": (-sum_result) & mask != sum_result,
+        })
+    return witnesses
+
+
+def run(binary, wasmtime, config, work_dir, filters, timeout, extra=()):
     work = Path(work_dir)
     if work.exists():
         shutil.rmtree(work)
@@ -65,6 +89,7 @@ def run(binary, wasmtime, config, work_dir, filters, timeout):
         str(work),
         "--filter",
         filters,
+        *extra,
     ]
     try:
         done = subprocess.run(
@@ -126,6 +151,7 @@ def main() -> int:
         checks["opt_wrong_rule"] = run(
             binary, wasmtime, "cranelift/isle/veri/configs/opt-fast.args",
             args.work / "opt-wrong", "root:simplify,rule:iadd_x_plus_zero", args.timeout,
+            extra=("--print-counterexample",),
         )
     finally:
         rule_path.write_text(original)
@@ -141,8 +167,15 @@ def main() -> int:
         "cranelift/isle/veri/aslp/src/**/*.rs",
         "cranelift/isle/veri/isaspec/src/**/*.rs",
     ])
+    witnesses = replay_witnesses(checks["opt_wrong_rule"]["output"])
     receipt = {
         "schema": 1,
+        "witness_replay": {
+            "count": len(witnesses),
+            "all_consistent": bool(witnesses)
+            and all(w["sum_matches"] and w["mutated_side_differs"] for w in witnesses),
+            "witnesses": witnesses[:8],
+        },
         "tool": {"wasmtime": tag, "revision": revision, "binary": str(binary)},
         "solvers": solvers,
         "sources": sources,
@@ -161,6 +194,7 @@ def main() -> int:
         receipt["checks"]["opt_smoke"]["summary"].get("verification_failed") == 0
         and wrong.get("verification_failed", 0) > 0
         and receipt["checks"]["aarch64_add"]["summary"].get("verification_failed") == 0
+        and receipt["witness_replay"]["all_consistent"]
     )
     receipt["passed"] = passed
     args.out.parent.mkdir(parents=True, exist_ok=True)

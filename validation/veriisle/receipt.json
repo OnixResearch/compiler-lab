@@ -1,5 +1,35 @@
 {
   "schema": 1,
+  "witness_replay": {
+    "count": 4,
+    "all_consistent": true,
+    "witnesses": [
+      {
+        "line": "iadd({bits: 8}, #x40, #x00) -> #x40",
+        "bits": 8,
+        "sum_matches": true,
+        "mutated_side_differs": true
+      },
+      {
+        "line": "iadd({bits: 16}, #x4000, #x0000) -> #x4000",
+        "bits": 16,
+        "sum_matches": true,
+        "mutated_side_differs": true
+      },
+      {
+        "line": "iadd({bits: 32}, #x40000000, #x00000000) -> #x40000000",
+        "bits": 32,
+        "sum_matches": true,
+        "mutated_side_differs": true
+      },
+      {
+        "line": "iadd({bits: 64}, #x4000000000000000, #x0000000000000000) -> #x4000000000000000",
+        "bits": 64,
+        "sum_matches": true,
+        "mutated_side_differs": true
+      }
+    ]
+  },
   "tool": {
     "wasmtime": "v50.0.0",
     "revision": "ebe5e8df1f4e12c5fc2f5954926881d8d61367d8",
@@ -402,11 +432,11 @@
         "verification_unknown": 16
       },
       "output_tail": [
-        "=== VERIFICATION FAILURES (4) ===",
-        "FAILURE #0\tiadd_x_plus_zero\t(instantiation 0)\t.veriisle/expansions/00000/000/failure.out",
-        "FAILURE #0\tiadd_x_plus_zero\t(instantiation 14)\t.veriisle/expansions/00000/014/failure.out",
-        "FAILURE #0\tiadd_x_plus_zero\t(instantiation 28)\t.veriisle/expansions/00000/028/failure.out",
-        "FAILURE #0\tiadd_x_plus_zero\t(instantiation 42)\t.veriisle/expansions/00000/042/failure.out",
+        "iadd({bits: 64}, #x4000000000000000, #x0000000000000000) -> #x4000000000000000",
+        "all_zero({bits: 64}) -> #x0000000000000000",
+        "ineg({bits: 64}, #x4000000000000000) -> #xc000000000000000",
+        "subsume(#xc000000000000000) -> #xc000000000000000",
+        "simplify(#x4000000000000000) -> #xc000000000000000",
         "Error: verification failures: 4, expansion errors: 0, spec type conflicts: 0"
       ]
     },

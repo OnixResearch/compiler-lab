@@ -627,6 +627,10 @@ It runs three bounded checks and writes `validation/veriisle/receipt.json`.
 | AArch64 add family | `aarch64-fast.args` | 532 | 528 | 0 | 4 |
 
 The wrong-rewrite check patches the `iadd_x_plus_zero` rule to negate its operand, runs, restores the file, and must report refutations.
+The check runs with `--print-counterexample`, and the runner reads each model back.
+Each retained model names an 8-bit `iadd` input and the result of the original rule.
+The runner recomputes the sum and the mutated side, and the receipt records four consistent witnesses.
+A model whose sum or mutated side disagrees with the retained line fails the run.
 The runner fails when the smoke check refutes anything, when the control refutes nothing, or when the AArch64 add check refutes anything.
 
 The receipt pins the wasmtime tag and revision, the solver versions, and the summary of each check.
@@ -634,6 +638,7 @@ It also holds the SHA-256 digest of every ISLE rule file, every verifier config,
 The default exclusions skip vector, atomic, spectre, narrow-float, address-mode constant, and i128 tags, so the coverage is the selected cohort and not the complete compiler.
 Unknown results stay distinct from passes.
 The solvers, the specifications, and the ISLE tool are trusted components, and a pass is an SMT result for the checked expansions only.
+The checked cohort is the mid-end simplify rules and one AArch64 add family, and the lab consumes Cranelift 0.137.0 through its pinned codegen dependency. The lane does not claim that every generated function exercises every checked rule.
 Reusing a query cache is not a fresh solver result.
 
 ### External pilot measurement
