@@ -298,7 +298,8 @@ The manifest also declares a budget with the candidate count and the compile cou
 A candidate list over the declared count is an invalid argument.
 An admitted list over the declared compile budget is an invalid argument.
 The intake applies the edits to the frozen bytes and refuses anything that does not rebuild the claimed candidate.
-The refusals stay distinct: overlapping edits, edits outside the envelope, a changed preimage, candidate bytes that differ, stale region digests, duplicate identities, oversized and unreadable candidates.
+The refusals stay distinct: overlapping edits, edits outside the envelope, a changed preimage, candidate bytes that differ, stale region digests, duplicate identities, a unicode char offset, a deep syntax nesting, oversized and unreadable candidates.
+A repeated identity with different bytes refuses every entry for that id, so the manifest order cannot select the survivor.
 The candidate record holds only the identity, the bytes, the edits, and the provenance. Any other field is a parse error that names the permitted fields.
 Adjacent spans admit, and nested spans refuse with the overlap reason.
 Byte offsets admit a multi-byte seed, and char offsets refuse with the changed-preimage reason.

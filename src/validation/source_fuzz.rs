@@ -991,10 +991,27 @@ fn load_external(
         );
     }
     let category = effective_category(&manifest.seed, &original);
+    // A repeated identity with different bytes makes every entry for that id unusable.
+    let mut seen: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut conflicted = BTreeSet::new();
+    for candidate in &manifest.candidates {
+        match seen.entry(&candidate.id) {
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                entry.insert(&candidate.source_blake3);
+            }
+            std::collections::btree_map::Entry::Occupied(entry) => {
+                if *entry.get() != candidate.source_blake3 {
+                    conflicted.insert(candidate.id.clone());
+                }
+            }
+        }
+    }
     let mut ids = BTreeSet::new();
     let mut admitted = Vec::new();
     for candidate in &manifest.candidates {
-        let verdict = if !ids.insert(candidate.id.clone()) {
+        let verdict = if !ids.insert(candidate.id.clone())
+            || conflicted.contains(&candidate.id)
+        {
             Err("duplicate_identity".into())
         } else {
             let path = base.join(&candidate.source);

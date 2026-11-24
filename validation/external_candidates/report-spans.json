@@ -1,5 +1,5 @@
 {
-  "admitted": 2,
+  "admitted": 1,
   "backend": "rustc",
   "compiled_failures": 0,
   "compiler": {
@@ -23,22 +23,20 @@
     ],
     "version": "rustc 1.99.0 (b940084d7 2026-09-28)\nbinary: rustc\ncommit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4\ncommit-date: 2026-09-28\nhost: aarch64-apple-darwin\nrelease: 1.99.0\nLLVM version: 23.1.1\n"
   },
-  "detail": "Admitted 2 external candidates and refused 7.",
+  "detail": "Admitted 1 external candidates and refused 8.",
   "host_arch": "aarch64",
   "host_os": "macos",
   "outcome": "pass",
   "passed": true,
   "records": [
     {
-      "admitted": true,
-      "failure": null,
+      "admitted": false,
       "id": "positive-multi",
-      "outcome": "pass",
       "producer": {
         "kind": "authored",
         "note": "two regions"
       },
-      "trial": "external/000000"
+      "reason": "duplicate_identity"
     },
     {
       "admitted": false,
@@ -135,6 +133,15 @@
   "refusals": [
     {
       "admitted": false,
+      "id": "positive-multi",
+      "producer": {
+        "kind": "authored",
+        "note": "two regions"
+      },
+      "reason": "duplicate_identity"
+    },
+    {
+      "admitted": false,
       "id": "negative-overlap",
       "producer": {
         "kind": "authored"
@@ -193,7 +200,7 @@
       "reason": "overlapping_edits"
     }
   ],
-  "refused": 7,
+  "refused": 8,
   "request": {
     "execution": "compile only",
     "isolation": "bounded child processes, not an OS sandbox",
