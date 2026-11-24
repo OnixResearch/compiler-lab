@@ -809,6 +809,7 @@ compiler-lab validate conformance \
 The nightly pin is 1.100.0-nightly at f7d782a3b. The checkout matches that nightly.
 Each fixture revision carries its own explicit flags, so the pinned harness owns the mode definitions.
 The manifest records the per-revision classification from the fixture's own check-pass evidence.
+The report records each revision's explicit flags, classification, and harness verdict.
 The comparison demands the harness result ok for every declared revision.
 It also derives each classification from the fixture and refuses an altered manifest entry.
 The corpus holds nine acceptance expansions, three same-rejection controls, and two accepted baselines.
@@ -976,14 +977,6 @@ The gate checks the source-fuzz screen on the suggested source.
 A `43` replacement prints 43 and is rejected.
 The parts diagnostic is rejected as ambiguous. The stale source is rejected.
 The crash control writes one valid message and exits nonzero, and the lane refuses it.
-
-`--replay <receipt>` reruns the diagnostics and checks the toolchain, library, profile, fixture, command, and findings identities.
-`--max-storage-mib 1` reports `storage-limit` for the work directory.
-The default limit is 4096 MiB.
-
-`--replay <receipt>` reruns the diagnostics and checks the toolchain, library, profile, fixture, command, and findings identities.
-`--max-storage-mib 1` reports `storage-limit` for the work directory.
-The default limit is 4096 MiB.
 
 `--replay <receipt>` reruns the diagnostics and checks the toolchain, library, profile, fixture, command, and findings identities.
 `--max-storage-mib 1` reports `storage-limit` for the work directory.
