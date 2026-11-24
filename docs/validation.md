@@ -821,6 +821,29 @@ The [replay](../validation/solver_compare/receipt/replay.json) reproduces the cl
 The [identity mismatch](../validation/solver_compare/receipt/replay-identity-mismatch.json) is refused before execution.
 The corpus is finite. Passing does not establish borrow-checker or trait-solver soundness.
 
+### Native-tool adapter conformance
+
+The opt-in check classifies native-tool adapter records from their transport, process, operation, evidence, and binding state. It never reads a producer PASS string as acceptance.
+
+Run:
+
+```sh
+compiler-lab validate adapter-conformance \
+  --manifest validation/adapter_conformance/manifest.json \
+  --out validation/adapter_conformance/receipt
+```
+
+The manifest holds nineteen authored records across the debugger, replay, and sanitizer paths.
+Each case names its expected interpretation.
+The classifier keeps these classes distinct: accepted, domain-failed, recording-retained, operation-incomplete, timeout, cancelled, unsupported-platform, cleanup-failed, tool-missing, incomplete, binding-mismatch, isolation-missing, and advisory.
+A text-only record is advisory. A transport success with a reported defect is a failed domain check.
+The bindings must match the frozen subject, artifact, trace, and tool identities.
+A requested isolation boundary that the record does not cover is nonaccepting.
+`--verify` re-derives the classifications from a retained bundle and refuses a changed record.
+
+The [receipt](../validation/adapter_conformance/receipt/report.json) records each case, its stages, and the classification.
+The fixtures are authored from the pinned source observations, not from reproduced upstream defects. The lane stays default off.
+
 ### LLVM pair checking
 
 The opt-in llvm-pair lane admits caller-supplied LLVM IR pairs and checks the requested relation with the pinned Alive2 checker. The lane is default off.

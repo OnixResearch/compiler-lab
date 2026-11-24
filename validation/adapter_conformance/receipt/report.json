@@ -1,0 +1,400 @@
+{
+  "cases": [
+    {
+      "expected": "accepted",
+      "id": "debugger-complete",
+      "interpretation": "accepted",
+      "kind": "debugger",
+      "matched": true,
+      "raw": {
+        "path": "debugger-complete.json",
+        "sha256": "7011795653b9040dea0b457b61b67fbfc00b5f7dd6d2d195dd42e47d01c6801a"
+      },
+      "reasons": [],
+      "stages": {
+        "cleanup": "ok",
+        "mode": "structured",
+        "operation": true,
+        "process": "exit",
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "operation-incomplete",
+      "id": "debugger-dead-session",
+      "interpretation": "operation-incomplete",
+      "kind": "debugger",
+      "matched": true,
+      "raw": {
+        "path": "debugger-dead-session.json",
+        "sha256": "9b04a2acca50d322adc14835a7fafbdd563f35996e8ef3702b4219eb825d8a33"
+      },
+      "reasons": [
+        "The requested operation did not complete"
+      ],
+      "stages": {
+        "cleanup": "ok",
+        "mode": "structured",
+        "operation": false,
+        "process": "exit",
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "operation-incomplete",
+      "id": "debugger-channel-closed",
+      "interpretation": "operation-incomplete",
+      "kind": "debugger",
+      "matched": true,
+      "raw": {
+        "path": "debugger-channel-closed.json",
+        "sha256": "252122a75718a2d2ecb983ce6f8581f217a96c95b888435616bdafb50f499334"
+      },
+      "reasons": [
+        "The requested operation did not complete"
+      ],
+      "stages": {
+        "cleanup": "ok",
+        "mode": "structured",
+        "operation": false,
+        "process": "exit",
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "accepted",
+      "id": "replay-complete",
+      "interpretation": "accepted",
+      "kind": "replay",
+      "matched": true,
+      "raw": {
+        "path": "replay-complete.json",
+        "sha256": "ae3eaaec2fe537d2e3263965f13a317dd726e823796b8cd14571ddd01e350c11"
+      },
+      "reasons": [],
+      "stages": {
+        "cleanup": "ok",
+        "mode": "structured",
+        "operation": true,
+        "process": "exit",
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "recording-retained",
+      "id": "replay-record-failed",
+      "interpretation": "recording-retained",
+      "kind": "replay",
+      "matched": true,
+      "raw": {
+        "path": "replay-record-failed.json",
+        "sha256": "c614bb147ec2f5571166f92c48e021eb85e34652897d906d91d95320798faffd"
+      },
+      "reasons": [
+        "The replay exited nonzero after a successful recording"
+      ],
+      "stages": {
+        "cleanup": "ok",
+        "mode": "structured",
+        "operation": true,
+        "process": "exit",
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "domain-failed",
+      "id": "sanitizer-defect",
+      "interpretation": "domain-failed",
+      "kind": "sanitizer",
+      "matched": true,
+      "raw": {
+        "path": "sanitizer-defect.json",
+        "sha256": "9bc0d02d70bf5b73b9a3d31af62958de4aed89f14c9bcc7c9deb35458fc77890"
+      },
+      "reasons": [
+        "The domain check reported a defect"
+      ],
+      "stages": {
+        "cleanup": "ok",
+        "mode": "structured",
+        "operation": true,
+        "process": "exit",
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "accepted",
+      "id": "sanitizer-clean",
+      "interpretation": "accepted",
+      "kind": "sanitizer",
+      "matched": true,
+      "raw": {
+        "path": "sanitizer-clean.json",
+        "sha256": "7011795653b9040dea0b457b61b67fbfc00b5f7dd6d2d195dd42e47d01c6801a"
+      },
+      "reasons": [],
+      "stages": {
+        "cleanup": "ok",
+        "mode": "structured",
+        "operation": true,
+        "process": "exit",
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "advisory",
+      "id": "text-only",
+      "interpretation": "advisory",
+      "kind": "adapter",
+      "matched": true,
+      "raw": {
+        "path": "text-only.json",
+        "sha256": "ed6221c4fce4e94e8fada978c09abf148441a3a69e5b4853583540589a18ead4"
+      },
+      "reasons": [
+        "The record is a text reconstruction without bindings"
+      ],
+      "stages": {
+        "cleanup": null,
+        "mode": "text",
+        "operation": null,
+        "process": null,
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "timeout",
+      "id": "timeout",
+      "interpretation": "timeout",
+      "kind": "adapter",
+      "matched": true,
+      "raw": {
+        "path": "timeout.json",
+        "sha256": "a5caacd90f2497c819a03a012b246b7e75e979c1c2a357176cc4a8a73c334ba8"
+      },
+      "reasons": [],
+      "stages": {
+        "cleanup": null,
+        "mode": "structured",
+        "operation": null,
+        "process": null,
+        "transport": "timeout"
+      }
+    },
+    {
+      "expected": "incomplete",
+      "id": "truncated",
+      "interpretation": "incomplete",
+      "kind": "adapter",
+      "matched": true,
+      "raw": {
+        "path": "truncated.json",
+        "sha256": "104f70e8b5097b2063037b2b7407336b35bd14a084d33e1d76da7daabb5a4d92"
+      },
+      "reasons": [
+        "The record omits the artifact binding"
+      ],
+      "stages": {
+        "cleanup": "ok",
+        "mode": "structured",
+        "operation": true,
+        "process": "exit",
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "binding-mismatch",
+      "id": "wrong-artifact",
+      "interpretation": "binding-mismatch",
+      "kind": "adapter",
+      "matched": true,
+      "raw": {
+        "path": "wrong-artifact.json",
+        "sha256": "abd82a61c9a5e45d3831b51cdc6c5a8017a2a8118337ab45177b4d82ef7ac625"
+      },
+      "reasons": [
+        "The artifact binding differs from the request"
+      ],
+      "stages": {
+        "cleanup": "ok",
+        "mode": "structured",
+        "operation": true,
+        "process": "exit",
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "binding-mismatch",
+      "id": "substituted-trace",
+      "interpretation": "binding-mismatch",
+      "kind": "adapter",
+      "matched": true,
+      "raw": {
+        "path": "substituted-trace.json",
+        "sha256": "c65671024745075c07fb92d754b765dca0cc2a43118f2c58e733a53fc729b405"
+      },
+      "reasons": [
+        "The trace binding differs from the request"
+      ],
+      "stages": {
+        "cleanup": "ok",
+        "mode": "structured",
+        "operation": true,
+        "process": "exit",
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "binding-mismatch",
+      "id": "stale-tool",
+      "interpretation": "binding-mismatch",
+      "kind": "adapter",
+      "matched": true,
+      "raw": {
+        "path": "stale-tool.json",
+        "sha256": "b179a2a7a4ff2267afe0258eeecd23c4d660bfe036054fa4aa9bbe5332030ae6"
+      },
+      "reasons": [
+        "The tool identity differs from the request"
+      ],
+      "stages": {
+        "cleanup": "ok",
+        "mode": "structured",
+        "operation": true,
+        "process": "exit",
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "isolation-missing",
+      "id": "isolation-missing",
+      "interpretation": "isolation-missing",
+      "kind": "adapter",
+      "matched": true,
+      "raw": {
+        "path": "isolation-missing.json",
+        "sha256": "680cfd057e9f25c621390e6cca65812d4387346c3ac0044308d94e4b55db16ba"
+      },
+      "reasons": [
+        "The requested isolation boundary is absent"
+      ],
+      "stages": {
+        "cleanup": "ok",
+        "mode": "structured",
+        "operation": true,
+        "process": "exit",
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "advisory",
+      "id": "partial-heuristic",
+      "interpretation": "advisory",
+      "kind": "adapter",
+      "matched": true,
+      "raw": {
+        "path": "partial-heuristic.json",
+        "sha256": "a44fe3b3f95423fb929246af8f5aa65bf63cc89e768c112525e361a23fc18eb9"
+      },
+      "reasons": [
+        "The claim is advisory"
+      ],
+      "stages": {
+        "cleanup": "ok",
+        "mode": "structured",
+        "operation": true,
+        "process": "exit",
+        "transport": "ok"
+      }
+    },
+    {
+      "expected": "tool-missing",
+      "id": "tool-missing",
+      "interpretation": "tool-missing",
+      "kind": "adapter",
+      "matched": true,
+      "raw": {
+        "path": "tool-missing.json",
+        "sha256": "e3af8a95036a36c53cfaf3d99b3dc92a5627989ba266b330c1b8eeb95ef8fd35"
+      },
+      "reasons": [],
+      "stages": {
+        "cleanup": null,
+        "mode": "structured",
+        "operation": null,
+        "process": null,
+        "transport": "error"
+      }
+    },
+    {
+      "expected": "cancelled",
+      "id": "cancelled",
+      "interpretation": "cancelled",
+      "kind": "adapter",
+      "matched": true,
+      "raw": {
+        "path": "cancelled.json",
+        "sha256": "cd91143765594d8a44dd5a325c1a05e1c31874b16b8d2ee03c394f297d101bbc"
+      },
+      "reasons": [],
+      "stages": {
+        "cleanup": null,
+        "mode": "structured",
+        "operation": null,
+        "process": null,
+        "transport": "cancelled"
+      }
+    },
+    {
+      "expected": "unsupported-platform",
+      "id": "unsupported-platform",
+      "interpretation": "unsupported-platform",
+      "kind": "adapter",
+      "matched": true,
+      "raw": {
+        "path": "unsupported-platform.json",
+        "sha256": "66e7a09cb878fb8ff209c59dc008b94d406b42096889514cb1378713d74c304b"
+      },
+      "reasons": [],
+      "stages": {
+        "cleanup": null,
+        "mode": "structured",
+        "operation": null,
+        "process": null,
+        "transport": "unsupported"
+      }
+    },
+    {
+      "expected": "cleanup-failed",
+      "id": "cleanup-failed",
+      "interpretation": "cleanup-failed",
+      "kind": "adapter",
+      "matched": true,
+      "raw": {
+        "path": "cleanup-failed.json",
+        "sha256": "34790695204fc8692b8476f52cbad9615f852bcaa0fae26947abc13897571f4c"
+      },
+      "reasons": [],
+      "stages": {
+        "cleanup": "failed",
+        "mode": "structured",
+        "operation": null,
+        "process": "exit",
+        "transport": "ok"
+      }
+    }
+  ],
+  "detail": "Every adapter case classified as the manifest expects.",
+  "host_arch": "aarch64",
+  "host_os": "macos",
+  "outcome": "pass",
+  "passed": true,
+  "request": {
+    "manifest": "validation/adapter_conformance/manifest.json",
+    "manifest_sha256": "7c3d272b3aaec6ef6c568d4822cb9918fc2bf0a99323af09ec251b35aa638f1b",
+    "schema": 1,
+    "verify": null
+  },
+  "schema": 1,
+  "verification": null
+}

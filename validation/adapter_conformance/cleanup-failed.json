@@ -1,0 +1,13 @@
+{
+  "mode": "structured",
+  "transport": {
+    "status": "ok"
+  },
+  "process": {
+    "status": "exit",
+    "exit_code": 0
+  },
+  "cleanup": {
+    "status": "failed"
+  }
+}

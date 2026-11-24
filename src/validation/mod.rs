@@ -8,6 +8,7 @@ pub mod clif_checker;
 pub mod conformance;
 pub mod corpus;
 pub mod daemon;
+pub mod adapter_conformance;
 pub mod debugger;
 pub mod ecosystem;
 pub mod elf_facts;
@@ -113,6 +114,8 @@ pub enum Checks {
     Pipeline(pipeline::Options),
     /// Check a finite process network against a compiled net and bounded channels.
     ProcessNet(process_net::Options),
+    /// Classify native-tool adapter records and their bindings.
+    AdapterConformance(adapter_conformance::Options),
     /// Capture or compare versioned MIR snapshots.
     Snapshots(snapshots::Options),
     /// Record identities for the external compiler and proof tools.
@@ -210,6 +213,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::Mca(options) => mca::run(options),
         Checks::Pipeline(options) => pipeline::run(options),
         Checks::ProcessNet(options) => process_net::run(options),
+        Checks::AdapterConformance(options) => adapter_conformance::run(options),
         Checks::Snapshots(options) => snapshots::run(options),
         Checks::Tools(options) => tools::run(options),
         Checks::Ecosystem(options) => ecosystem::run(options),
