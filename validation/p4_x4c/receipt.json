@@ -17,7 +17,7 @@
     },
     "generated": {
       "path": "runs/p4-x4c/generated.rs",
-      "sha256": "52b4cdaa08bc665c057e428647d667976b8027aa993da11667865d17913af6fe"
+      "sha256": "722cd0b4210987bcded56c1da811e8d5acd5c4114b9e2315e8eb5437d7a5a2ad"
     },
     "oracle": {
       "exit": 0,
@@ -63,25 +63,51 @@
     "exit": 101,
     "stderr": [
       "",
-      "thread 'main' (159859322) panicked at /Users/brittonr/git/compiler-lab/.tools/x4c/src/lang/p4rs/src/lib.rs:225:31:",
+      "thread 'main' (161251412) panicked at /Users/brittonr/git/compiler-lab/.tools/x4c/src/lang/p4rs/src/lib.rs:225:31:",
       "range end index 14 out of range for slice of length 10",
       "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
     ]
   },
   "mutant": {
     "outcome": "rejected",
-    "sha256": "5041367bd954866a1cb8bd9221c09cb1cf4c45c071dedba0a476b266cdd5daba"
+    "sha256": "97a7c340a1c54a421d077b89c7af955fcca3fe66459d1df039e46935372eeba3"
+  },
+  "table": {
+    "outcome": "accepted",
+    "stdout": [
+      "table add ok",
+      "table remove ok",
+      "table clear ok",
+      "table const remove ok",
+      "table get ok",
+      "add table entry: unknown table id no_such_table, ignoring",
+      "unknown table id ok",
+      "table ok"
+    ]
+  },
+  "unknown_action": {
+    "outcome": "panic",
+    "stderr": [
+      "",
+      "thread 'main' (161251384) panicked at src/gen.rs:846:18:",
+      "unknown ingress action id no_such_action",
+      "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+    ]
   },
   "summary": {
     "compile": true,
     "oracle": "accepted",
     "malformed": "panic",
     "mutant": "rejected",
+    "table": "accepted",
+    "unknown_action": "panic",
     "status": "pass"
   },
   "limits": [
     "The fixture covers three ports, one table, and one 16-byte packet.",
     "A truncated packet panics inside the p4rs runtime.",
+    "An unknown action id panics the generated pipeline.",
+    "An unknown table id is ignored with a printed warning.",
     "The lane claims this subset only."
   ]
 }

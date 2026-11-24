@@ -90,6 +90,24 @@ def main():
     results["oracle"] = results.get("oracle", {})
     results["outcome"] = oracle_real["outcome"]
 
+    table = {"outcome": "unavailable"}
+    if generated.is_file():
+        run_table = oracle("table")
+        table = {
+            "outcome": "accepted"
+            if run_table["exit"] == 0 and "table ok" in run_table["stdout"]
+            else "rejected",
+            "stdout": run_table["stdout"],
+        }
+
+    unknown_action = {"outcome": "unavailable"}
+    if generated.is_file():
+        run_unknown = oracle("unknown-action")
+        unknown_action = {
+            "outcome": "panic" if run_unknown["exit"] != 0 else "returned",
+            "stderr": run_unknown["stderr"],
+        }
+
     malformed = {"outcome": "unavailable"}
     if generated.is_file():
         run_malformed = oracle("malformed")
@@ -128,15 +146,21 @@ def main():
         "results": results,
         "malformed": malformed,
         "mutant": mutant,
+        "table": table,
+        "unknown_action": unknown_action,
         "summary": {
             "compile": compile_real["exit"] == 0,
             "oracle": oracle_real["outcome"],
             "malformed": malformed["outcome"],
             "mutant": mutant["outcome"],
+            "table": table["outcome"],
+            "unknown_action": unknown_action["outcome"],
         },
         "limits": [
             "The fixture covers three ports, one table, and one 16-byte packet.",
             "A truncated packet panics inside the p4rs runtime.",
+            "An unknown action id panics the generated pipeline.",
+            "An unknown table id is ignored with a printed warning.",
             "The lane claims this subset only.",
         ],
     }
@@ -147,6 +171,8 @@ def main():
         and summary["oracle"] == "accepted"
         and summary["malformed"] == "panic"
         and summary["mutant"] == "rejected"
+        and summary["table"] == "accepted"
+        and summary["unknown_action"] == "panic"
         else "fail"
     )
     out.parent.mkdir(parents=True, exist_ok=True)

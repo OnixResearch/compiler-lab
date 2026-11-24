@@ -751,6 +751,8 @@ The checkout pins oxidecomputer/p4 at `89b725ca3d534089675ef59f1606882218b6a3c8`
 The fixture covers one exact-match table with const entries, an above-width shift, an overflow add, and one default drop.
 The oracle expects the egress port as the shift amount and the wrap to zero.
 A truncated packet panics inside the p4rs runtime. The lane records the panic as its own class.
+An unknown action id panics the generated pipeline. An unknown table id is ignored with a warning.
+The oracle drives table add, remove, and clear, and observes each state change.
 A shift-mutant fixture compiles and its outputs are rejected by the same oracle.
 The receipt keeps the compile, oracle, panic, and mutant outcomes distinct.
 

@@ -6,6 +6,7 @@
 - Add the invalid-module and unsupported-feature controls to the Wasm fuzz lane.
 - Add the pinned Wasm tool setup script under .tools.
 - Add the pinned x4c P4-to-Rust pilot lane with an authored oracle.
+- Add the table operation and unknown error cases to the x4c pilot.
 - Add the compiletest suite profiles with a failing control per family.
 - Extend the compiletest pilot to two MIR and two codegen fixtures.
 - Widen the Wasm fuzz corpus to twelve seeds and both exports.
