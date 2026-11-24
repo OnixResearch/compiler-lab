@@ -1247,6 +1247,76 @@ fn read_harness_summaries(path: &Path) -> Result<Vec<HarnessSummary>> {
     Ok(summaries)
 }
 
+/// Read the per-test verdicts from one harness stdout. A missing or
+/// truncated line yields no record for that test.
+fn revision_verdicts(stdout_text: &str) -> Vec<Value> {
+    let mut records = Vec::new();
+    for line in stdout_text.lines() {
+        if !line.starts_with("test [") {
+            continue;
+        }
+        let words: Vec<&str> = line.split_whitespace().collect();
+        if words.len() < 4 {
+            continue;
+        }
+        let test_name = words[2];
+        let (base, suffix) = test_name
+            .split_once('#')
+            .map(|(base, suffix)| (base, Some(suffix)))
+            .unwrap_or((test_name, None));
+        records.push(json!({
+            "test": base,
+            "revision": suffix.unwrap_or("default"),
+            "result": *words.last().unwrap_or(&""),
+        }));
+    }
+    records
+}
+
+/// Read the explicit compiler flags for one revision from a fixture.
+fn revision_flags(source: &str, revision: &str) -> Vec<String> {
+    let mut flags = Vec::new();
+    for line in source.lines() {
+        let Some(directive) = line.trim_start().strip_prefix("//@") else {
+            continue;
+        };
+        let mut directive = directive.trim_start();
+        if let Some(after) = directive.strip_prefix('[') {
+            let Some((name, tail)) = after.split_once(']') else {
+                continue;
+            };
+            if name != revision {
+                continue;
+            }
+            directive = tail.trim_start();
+        }
+        let Some(rest) = directive.strip_prefix("compile-flags:") else {
+            continue;
+        };
+        flags.extend(rest.split_whitespace().map(str::to_owned));
+    }
+    flags
+}
+
+#[test]
+fn a_truncated_harness_line_leaves_no_record() {
+    let stdout = "test [ui] tests/ui/x.rs#nll ... ok\n";
+    assert_eq!(revision_verdicts(stdout).len(), 1);
+    assert_eq!(revision_verdicts("").len(), 0);
+    assert_eq!(revision_verdicts("test [ui] tests/ui/x.rs#nll").len(), 0);
+    let record = &revision_verdicts(stdout)[0];
+    assert_eq!(record["revision"], "nll");
+    assert_eq!(record["result"], "ok");
+}
+
+#[test]
+fn a_revision_flag_reads_only_its_own_directives() {
+    let source = "//@ revisions: nll polonius\n//@ [nll] compile-flags: -Z polonius=off\n//@ [polonius] compile-flags: -Z polonius=next\n";
+    assert_eq!(revision_flags(source, "nll"), vec!["-Z", "polonius=off"]);
+    assert_eq!(revision_flags(source, "polonius"), vec!["-Z", "polonius=next"]);
+    assert_eq!(revision_flags(source, "legacy"), Vec::<String>::new());
+}
+
 fn compiletest_outcome(outcomes: &[Outcome]) -> Outcome {
     if outcomes.is_empty() {
         return Outcome::Unverified;
@@ -1991,25 +2061,7 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
         for result in &results {
             let Some(stdout_path) = result["stdout"].as_str() else { continue };
             let Ok(stdout_text) = fs::read_to_string(stdout_path) else { continue };
-            for line in stdout_text.lines() {
-                if !line.starts_with("test [") {
-                    continue;
-                }
-                let words: Vec<&str> = line.split_whitespace().collect();
-                if words.len() < 4 {
-                    continue;
-                }
-                let test_name = words[2];
-                let (base, suffix) = test_name
-                    .split_once('#')
-                    .map(|(base, suffix)| (base, Some(suffix)))
-                    .unwrap_or((test_name, None));
-                parsed.push(json!({
-                    "test": base,
-                    "revision": suffix.unwrap_or("default"),
-                    "result": *words.last().unwrap_or(&""),
-                }));
-            }
+            parsed.extend(revision_verdicts(&stdout_text));
         }
         for fixture in manifest["fixtures"]
             .as_array()
@@ -2040,7 +2092,9 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                 // The classification must match the fixture's own check-pass
                 // evidence, so an altered manifest entry cannot pass.
                 let fixture_path = checkout.join(filter);
+                let mut fixture_path_source = String::new();
                 if let Ok(source) = fs::read_to_string(&fixture_path) {
+                    fixture_path_source = source.clone();
                     let accepted = source.lines().any(|line| {
                         let line = line.trim_start();
                         line.starts_with("//@")
@@ -2060,6 +2114,7 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                     "revision": revision,
                     "classification": classification,
                     "observed": verdict,
+                    "flags": revision_flags(&fixture_path_source, revision),
                 }));
             }
             let values: std::collections::BTreeSet<&str> = classifications

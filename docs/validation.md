@@ -981,6 +981,10 @@ The crash control writes one valid message and exits nonzero, and the lane refus
 `--max-storage-mib 1` reports `storage-limit` for the work directory.
 The default limit is 4096 MiB.
 
+`--replay <receipt>` reruns the diagnostics and checks the toolchain, library, profile, fixture, command, and findings identities.
+`--max-storage-mib 1` reports `storage-limit` for the work directory.
+The default limit is 4096 MiB.
+
 The effect lint's loop, cross-crate, and work-limit gaps remain outside the completeness claim.
 The proposal gate uses the source-fuzz screen and this lane's behavior check.
 The lane does not run a bulk fix.
