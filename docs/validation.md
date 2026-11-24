@@ -296,12 +296,13 @@ compiler-lab validate source-fuzz \
 The manifest binds the seed source, the editable regions with their original digests, and each candidate with its source digest and exact edits.
 The intake applies the edits to the frozen bytes and refuses anything that does not rebuild the claimed candidate.
 The refusals stay distinct: overlapping edits, edits outside the envelope, a changed preimage, candidate bytes that differ, stale region digests, duplicate identities, oversized and unreadable candidates.
-The candidate record holds no flags, dependencies, or auxiliary files, so a producer cannot widen the profile.
+The candidate record holds only the identity, the bytes, the edits, and the provenance. Any other field is a parse error that names the permitted fields.
 Adjacent spans admit, and nested spans refuse with the overlap reason.
 Byte offsets admit a multi-byte seed, and char offsets refuse with the changed-preimage reason.
 The admitted trials keep `trial.json`, and the replay path reads them.
 A trial without a failure contract gets an explicit replay refusal.
 The intake bounds the bracket nesting at 512 before any syntax parse, so a deep source cannot overflow the validator.
+A stale envelope digest refuses with the differing region range.
 A seed over the bound is an invalid argument, and a candidate over the bound refuses with the nesting reason.
 An ordinary compile rejection stays distinct from the accepted outcome, and the trial records it as an expected user rejection.
 Each control keeps its own outcome.
