@@ -89,20 +89,70 @@ def main():
                 "tail": output.strip().splitlines()[-3:],
             }
     law = runs["law_suite"]
+    negative = {"outcome": "not_run"}
+    with tempfile.TemporaryDirectory(prefix="soteria-negative-") as scratch:
+        import shutil as _shutil
+        copy = Path(scratch) / "iddqd"
+        _shutil.copytree(IDDQD, copy, symlinks=True,
+                         ignore=_shutil.ignore_patterns("target"))
+        fixture = copy / "crates/iddqd/tests/soteria/id_hash_map.rs"
+        text = fixture.read_text()
+        changed = text.replace(
+            "map.get(&1u8).map(|i| i.value) == Some(10),",
+            "map.get(&1u8).map(|i| i.value) == Some(11),",
+            1,
+        )
+        if changed == text:
+            negative = {"outcome": "fixture_changed"}
+        else:
+            fixture.write_text(changed)
+            wrapper = Path(scratch) / "cc"
+            wrapper.write_text(
+                "#!/bin/sh\n"
+                f"exec env -u DYLD_FALLBACK_LIBRARY_PATH DYLD_LIBRARY_PATH={LLVM_LIB} "
+                f"{CLANG} \"$@\"\n"
+            )
+            wrapper.chmod(0o755)
+            environment = dict(os.environ)
+            environment["PATH"] = f"{scratch}:{environment['PATH']}"
+            environment["SOTERIA_HOME"] = str(SOTERIA_HOME)
+            run = subprocess.run(
+                ["bash", "scripts/soteria-rust", "exec", "crates/iddqd",
+                 "--test", "soteria", "--no-color", "--ignore-leaks",
+                 "--filter", "lawful_roundtrip"],
+                cwd=copy, capture_output=True, text=True, timeout=3600, env=environment,
+            )
+            output = run.stdout + run.stderr
+            rejected = run.returncode != 0 and "Failed assertion" in output
+            negative = {
+                "outcome": "rejected" if rejected else "accepted",
+                "detail": "A changed expected value must fail the assertion.",
+                "exit_code": run.returncode,
+                "tail": output.strip().splitlines()[-3:],
+            }
     ok = (runs["library_proof"]["exit_code"] == 0
           and law["exit_code"] == 0
           and law["proofs"] == EXPECTED_PROOFS
-          and "error" not in "\n".join(law["tail"]))
+          and "error" not in "\n".join(law["tail"])
+          and negative["outcome"] == "rejected")
     receipt = {
         "outcome": "pass" if ok else "failed",
         "pin": {"iddqd": actual, "clang": str(CLANG), "llvm_lib": str(LLVM_LIB)},
         "soteria": {"home": str(SOTERIA_HOME), "binary": str(soteria_bin())},
         "runs": runs,
+        "negative_control": negative,
         "trust": {
             "checked": [
                 "The Soteria Rust symbolic executor and its Z3 solver",
                 "charon and obol for the ULLBC build",
                 "The pinned iddqd harness at the recorded commit",
+            ],
+            "disclosures": [
+                "Each law exercises one leaf configuration.",
+                "The Ord arm uses a lawful Hash.",
+                "Drop and leak behaviour are omitted.",
+                "Overwrite unwind coverage is limited to the exercised cases.",
+                "Atomic intrinsics run as sequential code.",
             ],
             "limit": "Atomic intrinsics run as sequential code, so concurrent behaviour is not modeled. The laws are bounded symbolic checks, not a universal collection proof.",
         },

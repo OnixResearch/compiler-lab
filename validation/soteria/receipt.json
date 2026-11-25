@@ -21,13 +21,13 @@
         "::item_set_insert_assigns_dense_indexes$"
       ],
       "exit_code": 0,
-      "wall_s": 6.27,
+      "wall_s": 4.88,
       "proofs": 1,
       "sequential_atomics": false,
       "tail": [
-        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 18.21ms, ran 1 branch",
+        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 38.12ms, ran 1 branch",
         "",
-        "Compiling... done in 6.16s"
+        "Compiling... done in 4.74s"
       ]
     },
     "law_suite": {
@@ -41,21 +41,38 @@
         "--ignore-leaks"
       ],
       "exit_code": 0,
-      "wall_s": 43.72,
+      "wall_s": 45.44,
       "proofs": 12,
       "sequential_atomics": true,
       "tail": [
         "note: soteria::tri_hash_map::overwrite_fail_fast_is_sound#1: done in 0.21s, ran 1 branch",
         "",
-        "Compiling... done in 14.54s"
+        "Compiling... done in 15.93s"
       ]
     }
+  },
+  "negative_control": {
+    "outcome": "rejected",
+    "detail": "A changed expected value must fail the assertion.",
+    "exit_code": 1,
+    "tail": [
+      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.76s, ran 1 branch",
+      "",
+      "Compiling... done in 15.17s"
+    ]
   },
   "trust": {
     "checked": [
       "The Soteria Rust symbolic executor and its Z3 solver",
       "charon and obol for the ULLBC build",
       "The pinned iddqd harness at the recorded commit"
+    ],
+    "disclosures": [
+      "Each law exercises one leaf configuration.",
+      "The Ord arm uses a lawful Hash.",
+      "Drop and leak behaviour are omitted.",
+      "Overwrite unwind coverage is limited to the exercised cases.",
+      "Atomic intrinsics run as sequential code."
     ],
     "limit": "Atomic intrinsics run as sequential code, so concurrent behaviour is not modeled. The laws are bounded symbolic checks, not a universal collection proof."
   }
