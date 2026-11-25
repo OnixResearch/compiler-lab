@@ -84,6 +84,7 @@
 - Add the recent-results belt RTL lane.
 - Recheck the scalar contract composition for the obligation catalog.
 - Add a default-off Isabelle session lane for one integer module.
+- Add an opt-in x4c shift cohort with a model mutant control.
 - Add the capacity-4 belt variant and four more controls.
 - Add the Boolean circuit emission controls.
 - Complete the Boolean circuit emission control set.

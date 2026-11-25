@@ -60,6 +60,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `ecosystem`, `pipeline`, `provenance`, `oracle-matrix`, `repair` | See [proof workflows](proof-workflows.md). |
 | `pipeline` without Charon, Eurydice, or a C compiler | `unavailable` with one error per missing tool |
 | [Isabelle session](#isabelle-session) | Extracted Isabelle Wasm interpreter on one retained integer module |
+| [x4c cohort](#x4c-shift-cohort) | Pinned P4-to-Rust shifts with an independent model and a mutant control |
 
 ## Reports
 
@@ -4604,6 +4605,15 @@ The session enables `quick_and_dirty`, so the build does not check the soundness
 The module uses only integer instructions.
 Float, SIMD, and host-call facilities are unused and named as such.
 The extracted OCaml, the reference parser, OCaml and Zarith, the AFP sessions, and Nix form the trust boundary.
+
+## x4c shift cohort
+
+`validation/x4c/run.py` runs the pinned x4c shift tests against the hand-derived bitmap model.
+The tree pins `89b725c`, and the tool is built by `nix/setup-x4c.py`.
+The run records the cohort output, the oracle values, and one mutant control.
+The mutant changes the expected shift and must fail the pipeline comparison.
+The run reports `unavailable` when the tree or tool is absent.
+Passing does not imply full P4, P4 Runtime, or hardware forwarding.
 
 ## Snapshots
 

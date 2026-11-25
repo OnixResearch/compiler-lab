@@ -1,18 +1,66 @@
 {
-  "schema": 1,
-  "issue": 251,
-  "tool": "x4c",
-  "checks": {
-    "binary": false,
-    "p4_source": false,
-    "rust_output": false
+  "outcome": "pass",
+  "pin": {
+    "commit": "89b725ca3d534089675ef59f1606882218b6a3c8",
+    "tool_sha256": "7888da6fe1fd4d72cf3cdf77eaa19d0467897388197bc5aa228043eecd51884b",
+    "ports": [
+      1,
+      2
+    ],
+    "width": 128
   },
-  "outcome": "blocked",
-  "run": false,
-  "limitations": [
-    "No x4c binary is available.",
-    "No frozen P4 source was selected.",
-    "No P4-to-Rust output ran.",
-    "The default lanes stay unchanged."
-  ]
+  "oracle": {
+    "source": "Hand-derived from the shift.p4 bitmap table and the eager egress shift.",
+    "expected": [
+      [
+        1,
+        2,
+        1
+      ],
+      [
+        2,
+        4,
+        1
+      ]
+    ]
+  },
+  "cohort": {
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "tests",
+      "shift"
+    ],
+    "exit_code": 0,
+    "wall_s": 0.21,
+    "tail": [
+      "test shift::counts::wide_variable_counts ... ok",
+      "",
+      "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 56 filtered out; finished in 0.00s"
+    ]
+  },
+  "mutant": {
+    "outcome": "rejected",
+    "detail": "The wrong shift model must fail the pipeline comparison.",
+    "run": {
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "tests",
+        "shift::shift_by_egress_port"
+      ],
+      "exit_code": 101,
+      "wall_s": 28.16,
+      "tail": [
+        "    shift::shift_by_egress_port",
+        "",
+        "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 65 filtered out; finished in 0.00s"
+      ]
+    }
+  },
+  "limit": "The cohort exercises the pinned upstream tests. Passing does not imply full P4, P4 Runtime, or hardware forwarding."
 }
