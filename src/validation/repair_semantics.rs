@@ -128,6 +128,13 @@ pub fn refuse_defect(input: &[u8]) -> Observation {
     original(input)
 }
 
+pub fn panic_on_defect(input: &[u8]) -> Observation {
+    if input.len() >= 2 && input[1] > 127 {
+        panic!("the defect path is unimplemented");
+    }
+    original(input)
+}
+
 pub fn outside_change(input: &[u8]) -> Observation {
     if input.len() >= 2 && input[0] != 1 {
         return Observation::Ok { bytes: vec![0] };
@@ -145,6 +152,7 @@ pub struct Manifest {
     pub candidate_blake3: String,
     pub domain: Domain,
     pub defect: Defect,
+    pub requires_termination: bool,
     pub permitted_changes: String,
     pub checker: String,
     pub dependencies: Vec<String>,
@@ -170,7 +178,7 @@ pub struct Defect {
 impl Manifest {
     pub fn canonical_task(&self) -> String {
         format!(
-            "schema={};tags={:?};lengths={:?};extra={:?};fill={};max={};defect={}:{};spec=length-prefixed-v1;observations=output-or-error",
+            "schema={};tags={:?};lengths={:?};extra={:?};fill={};max={};defect={}:{};termination={};spec=length-prefixed-v1;observations=output-or-error",
             self.schema,
             self.domain.tags,
             self.domain.lengths,
@@ -179,6 +187,7 @@ impl Manifest {
             self.domain.max_size,
             self.defect.kind,
             self.defect.threshold,
+            self.requires_termination,
         )
     }
 
@@ -275,6 +284,8 @@ struct Report {
     domain_inputs: usize,
     defect_region_inputs: usize,
     termination: &'static str,
+    termination_checked: bool,
+    safety: &'static str,
     cases: Vec<Case>,
     detail: Option<String>,
 }
@@ -298,6 +309,8 @@ pub fn run(options: Options) -> Result<bool> {
         domain_inputs: 0,
         defect_region_inputs: 0,
         termination: "bounded-by-enumeration",
+        termination_checked: true,
+        safety: "no-panic-in-enumerated-domain",
         cases: Vec::new(),
         detail: None,
     };
@@ -334,6 +347,12 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         blake3: hash_file(&options.manifest)?,
     });
     report.task_blake3 = Some(manifest.task_blake3.clone());
+    report.termination_checked = manifest.requires_termination;
+    report.safety = if manifest.requires_termination {
+        "no-panic-in-enumerated-domain"
+    } else {
+        "not-required"
+    };
     let inputs = manifest.inputs()?;
     report.domain_inputs = inputs.len();
     report.defect_region_inputs = inputs.iter().filter(|i| manifest.inside(i)).count();
@@ -353,6 +372,7 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         ("truncate_output", truncate_output as fn(&[u8]) -> Observation, "preservation"),
         ("refuse_defect", refuse_defect as fn(&[u8]) -> Observation, "correction"),
         ("outside_change", outside_change as fn(&[u8]) -> Observation, "preservation"),
+        ("panic_on_defect", panic_on_defect as fn(&[u8]) -> Observation, "correction"),
     ] {
         let check = verdict(&manifest, &inputs, control);
         let passed = match required {
@@ -388,7 +408,17 @@ fn verdict(
     for input in inputs {
         let expected = spec(input);
         let original_observation = original(input);
-        let observed = candidate(input);
+        let observed = match std::panic::catch_unwind(|| candidate(input)) {
+            Ok(observation) => observation,
+            Err(_) => {
+                inside_failures.push(Failure {
+                    input: describe(input),
+                    expected: expected.clone(),
+                    observed: Observation::Err { code: Error::BadTag },
+                });
+                continue;
+            }
+        };
         if manifest.inside(input) {
             if observed != expected {
                 inside_failures.push(Failure {
@@ -450,6 +480,7 @@ mod tests {
             candidate_blake3: blake3_text(REPAIRED_SOURCE),
             domain,
             defect,
+            requires_termination: true,
             permitted_changes: "Remove the 7-bit length restriction.".to_owned(),
             checker: "finite-enumeration-v1".to_owned(),
             dependencies: Vec::new(),
@@ -507,4 +538,5 @@ mod tests {
         assert!(manifest.validate().is_err());
     }
 }
+
 

@@ -216,6 +216,8 @@ A changed domain, defect predicate, or observation relation changes the task dig
 A positive repair and six controls run: `reject_all`, `constant_empty`, `swallow_errors`, `truncate_output`, `refuse_defect`, and `outside_change`.
 Each control must fail its required obligation.
 Termination is reported separately as bounded by enumeration.
+A manifest that requires termination sets the termination status to checked by construction.
+The safety status reports any panic in the enumerated domain, and the `panic_on_defect` control must fail its obligation.
 The profile covers the enumerated inputs only, and it does not authorize a different compiled artifact.
 
 ```sh
