@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a policy-call budget and exhaustion fallback to the live adapter.
 - Add compiler-failure controls for every guided policy.
 - Record the Soteria retain-current decision and its measured cost.
 - Add a live policy adapter and retained replay to the guided lane.

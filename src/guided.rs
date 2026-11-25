@@ -86,6 +86,7 @@ pub struct Settings {
     pub policy_actions: Option<PathBuf>,
     pub policy_adapter: Option<PathBuf>,
     pub policy_timeout_ms: u64,
+    pub policy_budget: Option<u32>,
     pub replay_decisions: Option<PathBuf>,
     /// Test aid: replace the instrumented compiler with this program.
     pub compiler_fault: Option<PathBuf>,
@@ -244,6 +245,8 @@ struct Report {
     policy_adapter_blake3: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     policy_adapter_error: Option<String>,
+    policy_budget: u32,
+    policy_calls: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     compiler_fault: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -446,6 +449,20 @@ struct AdapterRun {
     response: Option<PathBuf>,
     detail: Option<String>,
     fallback: Option<String>,
+}
+
+impl AdapterRun {
+    fn budget_exhausted() -> Self {
+        Self {
+            actions: None,
+            outcome: "adapter-budget-exhausted".to_owned(),
+            elapsed_ms: None,
+            request: None,
+            response: None,
+            detail: Some("The policy adapter call budget is exhausted".to_owned()),
+            fallback: Some("policy-budget-exhausted".to_owned()),
+        }
+    }
 }
 
 fn bounded_text(text: &str) -> String {
@@ -958,6 +975,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         .as_ref()
         .and_then(|path| fs::read(path).ok())
         .map(|bytes| blake3::hash(&bytes).to_hex().to_string());
+    let policy_budget = settings.policy_budget.unwrap_or(settings.cases);
     ensure!(
         replay_decisions.is_some() || settings.policy == Policy::External || actions.is_none(),
         "The policy actions need --policy external"
@@ -1031,11 +1049,14 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         policy_actions_error: actions_error.clone(),
         policy_adapter_blake3: adapter_blake3.clone(),
         policy_adapter_error: adapter_error.clone(),
+        policy_budget,
+        policy_calls: 0,
         compiler_fault: settings.compiler_fault.clone(),
         compiler_fault_blake3: fault_blake3.clone(),
         ..Default::default()
     };
     let mut decisions = Vec::<Decision>::new();
+    let mut adapter_calls = 0u32;
     let policy_blake3 = policy_blake3(
         settings.policy,
         actions_blake3.as_deref(),
@@ -1069,15 +1090,20 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                     && !index.is_multiple_of(4)
                     && !corpus.is_empty()
                 {
-                    let request = adapter_request(&settings, index, &corpus);
-                    adapter_run = Some(run_adapter(
-                        program,
-                        &request,
-                        index,
-                        &out,
-                        &budget,
-                        Duration::from_millis(settings.policy_timeout_ms),
-                    ));
+                    if adapter_calls < policy_budget {
+                        adapter_calls += 1;
+                        let request = adapter_request(&settings, index, &corpus);
+                        adapter_run = Some(run_adapter(
+                            program,
+                            &request,
+                            index,
+                            &out,
+                            &budget,
+                            Duration::from_millis(settings.policy_timeout_ms),
+                        ));
+                    } else {
+                        adapter_run = Some(AdapterRun::budget_exhausted());
+                    }
                 }
                 let selected = adapter_run
                     .as_ref()
@@ -1429,6 +1455,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             decisions,
         },
     )?;
+    report.policy_calls = adapter_calls;
     report.decisions = Some(out.join("decisions.json"));
     report.complete =
         report.completed_cases == report.requested_cases && report.stop_reason.is_none();
@@ -1968,6 +1995,7 @@ mod tests {
                 policy_actions: None,
                 policy_adapter: None,
                 policy_timeout_ms: 5000,
+                policy_budget: None,
                 replay_decisions: None,
                 compiler_fault: Some(fault.clone()),
             },
@@ -2006,6 +2034,7 @@ mod tests {
                 policy_actions: None,
                 policy_adapter: None,
                 policy_timeout_ms: 5000,
+                policy_budget: None,
                 replay_decisions: None,
                 compiler_fault: None,
             },
@@ -2052,6 +2081,7 @@ mod tests {
                         policy_actions: None,
                         policy_adapter: None,
                         policy_timeout_ms: 5000,
+                        policy_budget: None,
                         replay_decisions: None,
                         compiler_fault: None,
                     },

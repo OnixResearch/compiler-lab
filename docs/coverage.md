@@ -239,10 +239,14 @@ The request holds the feature version, trial, seed, eligible set, allowed action
 The adapter writes an action trial with a matching `trial` number.
 The candidate format matches the action file.
 The host bounds the process with `--policy-timeout-ms`, which defaults to 5000.
+The host bounds adapter calls with `--policy-budget`, which defaults to the case count.
+A zero budget disables the adapter.
+An exhausted budget records `fallback:policy-budget-exhausted`.
 A missing, timed-out, malformed, oversized, or mismatched response falls back to round-robin.
 The decision records `fallback:<reason>` and keeps the adapter outcome, elapsed time, request path, response path, and detail.
-The run keeps the adapter digest and the request, response, and process evidence.
+The run keeps the adapter digest, the call count, the budget, and the request, response, and process evidence.
 A replay uses `decisions.json` and needs no adapter.
+The [budget run](../validation/guided/external-adapter-budget/guided.json) records zero adapter calls and two completed cases.
 The [live run](../validation/guided/external-adapter/guided.json) and [replay](../validation/guided/external-adapter-replay/guided.json) retain the evidence.
 
 ```sh

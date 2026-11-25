@@ -138,6 +138,9 @@ enum Commands {
         /// Policy adapter process budget in milliseconds.
         #[arg(long, default_value_t = 5000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
         policy_timeout_ms: u64,
+        /// Maximum adapter calls. The default equals the case count.
+        #[arg(long, value_parser = clap::value_parser!(u32).range(0..=100000))]
+        policy_budget: Option<u32>,
         /// Replay retained parent decisions from a decisions.json file.
         #[arg(long)]
         replay_decisions: Option<PathBuf>,
@@ -825,6 +828,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             policy_actions,
             policy_adapter,
             policy_timeout_ms,
+            policy_budget,
             replay_decisions,
             compiler_fault,
             manifest_path,
@@ -853,6 +857,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                     policy_actions,
                     policy_adapter,
                     policy_timeout_ms,
+                    policy_budget,
                     replay_decisions,
                     compiler_fault,
                 },
