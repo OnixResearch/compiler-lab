@@ -26,11 +26,20 @@
       "outcome": "pass",
       "cycles": 2,
       "problems": []
+    },
+    "cap4-fill": {
+      "outcome": "pass",
+      "cycles": 4,
+      "problems": []
     }
   },
   "controls": {
     "shift-one": "detected",
-    "insert-at-tail": "detected"
+    "insert-at-tail": "detected",
+    "advance-without-completion": "detected",
+    "reversed-simultaneous": "detected",
+    "off-by-one-read": "detected",
+    "stale-after-reset": "detected"
   },
   "outcome": "pass",
   "limit": "Single-clock simulation only. Reads observe the pre-edge state. No throughput, timing, or physical claim."

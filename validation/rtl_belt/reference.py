@@ -5,17 +5,17 @@ valid completions insert in port order and older entries advance.
 """
 
 
-def initial():
-    return {"entries": [(0, 0)] * 8}  # (valid, data)
+def initial(capacity=8):
+    return {"entries": [(0, 0)] * capacity}  # (valid, data)
 
 
-def reset(state):
-    return initial()
+def reset(state, capacity=8):
+    return initial(capacity)
 
 
-def step(state, commit_en, c0, c1, rst=0):
+def step(state, commit_en, c0, c1, rst=0, capacity=8):
     if rst:
-        return initial()
+        return initial(capacity)
     entries = list(state["entries"])
     if not commit_en:
         return {"entries": entries}
@@ -23,14 +23,14 @@ def step(state, commit_en, c0, c1, rst=0):
     inserted = [item for item in inserts if item[0]]
     if not inserted:
         return {"entries": entries}
-    shifted = [(0, 0)] * len(inserted) + entries[: 8 - len(inserted)]
+    shifted = [(0, 0)] * len(inserted) + entries[: capacity - len(inserted)]
     for index, item in enumerate(inserted):
         shifted[index] = item
     return {"entries": shifted}
 
 
 def read(state, sel):
-    if 0 <= sel < 8:
+    if 0 <= sel < len(state["entries"]):
         valid, data = state["entries"][sel]
         return valid, (data if valid else 0)
     return 0, 0

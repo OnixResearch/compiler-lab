@@ -14,8 +14,7 @@ from reference import initial, read, step
 
 LINE = re.compile(
     r"cycle (\d+) rst=(\d) in en=(\d) c0=(\d)(\d+) c1=(\d)(\d+) sel=(\d),(\d) \| "
-    r"e=([01x])([01x])([01x])([01x])([01x])([01x])([01x])([01x]) \| "
-    r"r0=([01x])([0-9x]+) r1=([01x])([0-9x]+)"
+    r"e=([01x]+) \| r0=([01x])([0-9x]+) r1=([01x])([0-9x]+)"
 )
 
 SCHEDULES = {
@@ -35,28 +34,40 @@ SCHEDULES = {
         "cycles": [[0, 1, 1, 70000, 1, 80000, 0, 1], [0, 0, 0, 0, 0, 0, 2, 0]],
         "width": 64,
     },
+    "cap4-fill": {
+        "cycles": [[0, 1, 1, 41, 1, 42, 0, 3], [0, 1, 1, 43, 0, 0, 1, 2],
+                   [0, 1, 1, 44, 1, 45, 0, 3], [0, 0, 0, 0, 0, 0, 2, 0]],
+        "width": 8, "capacity": 4, "module": "belt4", "tb": "tb4.v",
+    },
 }
 
 CONTROLS = [
-    ("shift-one", "v7 <= v6; v6 <= v5;", "v7 <= v6; v6 <= v6;", "state mismatch"),
+    ("shift-one", "v7 <= v6; v6 <= v5;", "v7 <= v6; v6 <= v6;", "fill-overflow"),
     ("insert-at-tail", "if (insert0) begin v0 <= 1; data0 <= c0_data; end",
-     "if (insert0) begin v7 <= 1; data7 <= c0_data; end", "state mismatch"),
+     "if (insert0) begin v7 <= 1; data7 <= c0_data; end", "fill-overflow"),
+    ("advance-without-completion", "end else if (inserts != 2'd0) begin",
+     "end else if (1'b1) begin", "frozen-and-reset"),
+    ("reversed-simultaneous", "if (insert0) begin v0 <= 1; data0 <= c0_data; end\n      else begin v0 <= 0; data0 <= data0; end\n      if (insert1) begin\n        if (insert0) begin v1 <= 1; data1 <= c1_data; end",
+     "if (insert1) begin v0 <= 1; data0 <= c1_data; end\n      else begin v0 <= 0; data0 <= data0; end\n      if (insert0) begin\n        if (insert1) begin v1 <= 1; data1 <= c0_data; end", "paired-insert"),
+    ("off-by-one-read", "assign r0_valid = (r0_sel == 0) ? v0", "assign r0_valid = (r0_sel == 0) ? v1", "fill-overflow"),
+    ("stale-after-reset", "v0 <= 0; v1 <= 0; v2 <= 0; v3 <= 0; v4 <= 0; v5 <= 0; v6 <= 0; v7 <= 0;",
+     "v1 <= 0; v2 <= 0; v3 <= 0; v4 <= 0; v5 <= 0; v6 <= 0; v7 <= 0;", "frozen-and-reset"),
 ]
 
 
-def check(schedule, output, width):
+def check(schedule, output, width, capacity=8):
     rows = [LINE.match(line) for line in output.splitlines()]
     rows = [match.groups() for match in rows if match]
     if not rows:
         return [{"problem": "no parsed simulation rows"}]
-    state = initial()
+    state = initial(capacity)
     problems = []
     mask = (1 << width) - 1
     for groups in rows:
         cycle = int(groups[0])
-        valid_bits = groups[9:17]
-        r0 = groups[17:19]
-        r1 = groups[19:21]
+        valid_bits = list(groups[9])
+        r0 = groups[10:12]
+        r1 = groups[12:14]
 
         expected_r0 = read(state, int(groups[7]))
         expected_r1 = read(state, int(groups[8]))
@@ -71,7 +82,7 @@ def check(schedule, output, width):
             elif expected[0] == 1 and recorded_data != (expected[1] & mask):
                 problems.append({"cycle": cycle, "port": port, "expected": expected[1],
                                  "recorded": recorded_data})
-        for index in range(8):
+        for index in range(len(state["entries"])):
             if valid_bits[index] == "x":
                 continue
             if int(valid_bits[index]) != state["entries"][index][0]:
@@ -79,11 +90,11 @@ def check(schedule, output, width):
                                  "recorded": int(valid_bits[index])})
         rst_bit, commit, c0v, c0d, c1v, c1d = (int(groups[1]), int(groups[2]), int(groups[3]),
                                                int(groups[4]), int(groups[5]), int(groups[6]))
-        state = step(state, commit, (c0v, c0d), (c1v, c1d), rst_bit)
+        state = step(state, commit, (c0v, c0d), (c1v, c1d), rst_bit, capacity)
     return problems
 
 
-def simulate(iverilog, vvp, source, tb, schedule, width):
+def simulate(iverilog, vvp, source, tb, schedule, width, capacity=8):
     work = Path(tempfile.mkdtemp())
     schedule_file = work / "schedule.txt"
     schedule_file.write_text("\n".join(" ".join(str(item) for item in cycle) for cycle in schedule["cycles"]) + "\n")
@@ -105,27 +116,30 @@ def main() -> int:
     root = Path(__file__).resolve().parent
     results = {}
     for name, schedule in SCHEDULES.items():
-        output, error = simulate(args.iverilog, args.vvp, root / "belt.v", root / "tb.v",
+        module = schedule.get("module", "belt")
+        bench = schedule.get("tb", "tb.v")
+        output, error = simulate(args.iverilog, args.vvp, root / f"{module}.v", root / bench,
                                  schedule, schedule["width"])
         if output is None:
             results[name] = {"outcome": "tool-failure", "error": error[-200:]}
             continue
-        problems = check(schedule, output, schedule["width"])
+        problems = check(schedule, output, schedule["width"], schedule.get("capacity", 8))
         results[name] = {"outcome": "pass" if not problems else "fail",
                          "cycles": len(schedule["cycles"]), "problems": problems[:4]}
 
     controls = {}
     source = (root / "belt.v").read_text()
-    for name, find, replace, _ in CONTROLS:
+    for name, find, replace, schedule_name in CONTROLS:
         if source.count(find) != 1:
             controls[name] = "skipped"
             continue
         mutant = root / f"mutant-{name}.v"
         mutant.write_text(source.replace(find, replace))
+        schedule = SCHEDULES[schedule_name]
         try:
             output, _ = simulate(args.iverilog, args.vvp, mutant, root / "tb.v",
-                                 SCHEDULES["fill-overflow"], 8)
-            detected = output is not None and bool(check(SCHEDULES["fill-overflow"], output, 8))
+                                 schedule, schedule["width"])
+            detected = output is not None and bool(check(schedule, output, schedule["width"]))
             controls[name] = "detected" if detected else ("compile-failure" if output is None else "missed")
         finally:
             mutant.unlink(missing_ok=True)

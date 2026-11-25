@@ -996,10 +996,11 @@ The runner drives a schedule through iverilog and compares every entry and both 
 | `paired-insert` | Two completions in one edge and a single completion after them |
 | `frozen-and-reset` | A disabled commit with pending completions, then a reset in the same edge as a commit |
 | `wide-64` | The 64-bit configuration |
+| `cap4-fill` | The four-entry capacity variant with its own module and two-bit selects |
 
-Two controls are detected: a broken shift chain and an insert into the tail slot.
+Six controls are detected: a broken shift chain, an insert into the tail slot, an advance without a completion, a reversed simultaneous order, an off-by-one age read, and a stale entry that survives reset.
 
-The lane covers the eight-entry capacity only, and it makes no throughput, timing, or physical claim.
+The results are simulation results only. The lane makes no throughput, timing, or physical claim.
 
 ### Boolean circuit profile
 
