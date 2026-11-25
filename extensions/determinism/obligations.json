@@ -9,7 +9,7 @@
     },
     "contracts.rs": {
       "path": "contracts.rs",
-      "sha256": "d1ec5fb46439b4a7d8b3a12419c5d7a87ee347552c47c5f275c377c431b7f1fe"
+      "sha256": "3e9021be62ad88a76e0b27350dd60e1c61ea2b0a60c3b261a34187b5c0bc9582"
     },
     "contracts.c": {
       "path": "contracts.c",
@@ -34,7 +34,7 @@
       "source": {
         "language": "rust",
         "path": "contracts.rs",
-        "sha256": "d1ec5fb46439b4a7d8b3a12419c5d7a87ee347552c47c5f275c377c431b7f1fe"
+        "sha256": "3e9021be62ad88a76e0b27350dd60e1c61ea2b0a60c3b261a34187b5c0bc9582"
       },
       "reference": {
         "path": "reference.py",
@@ -70,7 +70,7 @@
       "source": {
         "language": "rust",
         "path": "contracts.rs",
-        "sha256": "d1ec5fb46439b4a7d8b3a12419c5d7a87ee347552c47c5f275c377c431b7f1fe"
+        "sha256": "3e9021be62ad88a76e0b27350dd60e1c61ea2b0a60c3b261a34187b5c0bc9582"
       },
       "reference": {
         "path": "reference.py",
@@ -94,7 +94,9 @@
       "negative_control": {
         "name": "drop-final-xor",
         "mutation": "drop the final exclusive-OR with z shifted right by 31",
-        "status": "planned"
+        "status": "implemented",
+        "consumer": "the rust fault_mix configuration",
+        "differences": 36
       },
       "evidence": []
     },
@@ -103,7 +105,7 @@
       "source": {
         "language": "rust",
         "path": "contracts.rs",
-        "sha256": "d1ec5fb46439b4a7d8b3a12419c5d7a87ee347552c47c5f275c377c431b7f1fe"
+        "sha256": "3e9021be62ad88a76e0b27350dd60e1c61ea2b0a60c3b261a34187b5c0bc9582"
       },
       "reference": {
         "path": "reference.py",
@@ -130,7 +132,9 @@
       "negative_control": {
         "name": "accept-overflow",
         "mutation": "return the wrapped sum instead of the overflow sentinel",
-        "status": "planned"
+        "status": "implemented",
+        "consumer": "the rust fault_slice configuration",
+        "differences": 18
       },
       "evidence": [
         {
@@ -152,7 +156,7 @@
       "source": {
         "language": "rust",
         "path": "contracts.rs",
-        "sha256": "d1ec5fb46439b4a7d8b3a12419c5d7a87ee347552c47c5f275c377c431b7f1fe"
+        "sha256": "3e9021be62ad88a76e0b27350dd60e1c61ea2b0a60c3b261a34187b5c0bc9582"
       },
       "reference": {
         "path": "reference.py",
@@ -177,7 +181,9 @@
       "negative_control": {
         "name": "swap-fields",
         "mutation": "write x into the low half and y into the high half",
-        "status": "planned"
+        "status": "implemented",
+        "consumer": "the rust fault_pack configuration",
+        "differences": 16
       },
       "evidence": [
         {
@@ -199,7 +205,7 @@
       "source": {
         "language": "rust",
         "path": "contracts.rs",
-        "sha256": "d1ec5fb46439b4a7d8b3a12419c5d7a87ee347552c47c5f275c377c431b7f1fe"
+        "sha256": "3e9021be62ad88a76e0b27350dd60e1c61ea2b0a60c3b261a34187b5c0bc9582"
       },
       "reference": {
         "path": "reference.py",
@@ -223,7 +229,9 @@
       "negative_control": {
         "name": "wrap-instead-of-saturate",
         "mutation": "return the wrapped sum",
-        "status": "planned"
+        "status": "implemented",
+        "consumer": "the rust fault_saturate configuration",
+        "differences": 10
       },
       "evidence": [
         {

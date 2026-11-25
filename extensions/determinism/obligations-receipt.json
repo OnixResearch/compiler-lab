@@ -6,7 +6,7 @@
   "obligations": 5,
   "proved": 3,
   "unproved": 2,
-  "controls_implemented": 1,
+  "controls_implemented": 5,
   "problems": [],
   "outcome": "pass",
   "limit": "A proved status needs a source theorem and a replayable bundle. Sampled agreement is not proof."

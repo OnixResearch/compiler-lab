@@ -914,7 +914,10 @@ The theorem `satAdd_capped` states that the capped sum equals the minimum of the
 It rides the Lean corpus as `application-saturating-counter-positive`, and the official export and Nanoda both accept it.
 The paired type mutation is rejected by both checkers.
 The evidence entry binds the theorem source digest, the case ids, and both checker verdicts.
-`contracts.rs` carries the `fault_shift` control, and the other four controls are planned.
+All five negative controls are implemented.
+`contracts.rs` carries one fault configuration per kernel: `fault_shift`, `fault_mix`, `fault_slice`, `fault_pack`, and `fault_saturate`.
+Run a control with `--fault <mode>`, and each run reports a mismatch against the reference.
+The mismatch counts are 24, 36, 18, 16, and 10.
 A second entry is proved: `slice-range`.
 The three theorems pin the valid end and both rejection sentinels, and the corpus accepts all three through both checkers.
 A third entry is proved: `packed-fields`.

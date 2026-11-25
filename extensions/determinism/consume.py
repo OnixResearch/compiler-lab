@@ -16,6 +16,7 @@ import sys
 import time
 
 SCHEMA = 1
+FAULTS = ["shift", "mix", "slice", "pack", "saturate"]
 KIND = "compiler-lab-determinism"
 WORD_LIMIT = 1 << 64
 OUTPUT_LIMIT = 1024 * 1024
@@ -338,8 +339,10 @@ def run(root, config, sources=None):
         artifact = root / f"{language}.bin"
         compilation = execution = None
         command = {
-            "rust": [compiler, "--edition=2021", "-C", "opt-level=3", "--check-cfg", "cfg(fault_shift)",
-                     *(["--cfg", "fault_shift"] if config["fault_shift"] else []), root / "contracts.rs", "-o", artifact],
+            "rust": [compiler, "--edition=2021", "-C", "opt-level=3",
+                     *[part for mode in FAULTS for part in ("--check-cfg", f"cfg(fault_{mode})")],
+                     *(["--cfg", f"fault_{config['fault']}"] if config["fault"] else []),
+                     root / "contracts.rs", "-o", artifact],
             "c": [compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", root / "contracts.c", "-o", artifact],
             "go": [compiler, "build", "-trimpath", "-o", artifact, root / "contracts.go"],
         }[language]
@@ -354,7 +357,7 @@ def run(root, config, sources=None):
                "tool": identity, "probes": probes, "assumptions_checked": assumptions,
                "compile_process": compilation, "process": execution, "outcome": outcome, "values": actual,
                "differences": differences(inputs, expected, actual) if actual is not None else [],
-               "fault_control": language == "rust" and config["fault_shift"]}
+               "fault_control": language == "rust" and bool(config["fault"])}
         report["implementations"].append(row)
         report["completed_implementations"] += 1
         checkpoint()
@@ -482,6 +485,7 @@ def main():
     runner.add_argument("--rustc", default="rustc")
     runner.add_argument("--cc", default="cc")
     runner.add_argument("--go", default="go")
+    runner.add_argument("--fault", choices=FAULTS)
     runner.add_argument("--fault-shift", action="store_true")
     runner.add_argument("--timeout-ms", type=int, default=120000)
     runner.add_argument("--max-bytes", type=int, default=1024 * 1024 * 1024)
@@ -499,8 +503,9 @@ def main():
         if args.action == "run":
             require(1 <= args.timeout_ms <= 3600000 and args.max_bytes > 0 and args.min_free_bytes >= 0,
                     "Resource limits are invalid")
+            fault = "shift" if args.fault_shift else args.fault
             report = run(args.out, {"compilers": {"rust": args.rustc, "c": args.cc, "go": args.go},
-                                    "fault_shift": args.fault_shift, "timeout_ms": args.timeout_ms,
+                                    "fault": fault, "timeout_ms": args.timeout_ms,
                                     "max_bytes": args.max_bytes, "min_free_bytes": args.min_free_bytes})
             outcome = report["outcome"]
         elif args.action == "repeat":

@@ -11,23 +11,39 @@ fn mix64(x: u64, y: u64) -> u64 {
     let mut z = x.wrapping_add(y);
     z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
-    z ^ (z >> 31)
+    #[cfg(not(fault_mix))]
+    { z ^ (z >> 31) }
+    #[cfg(fault_mix)]
+    { z }
 }
 
 fn slice_end(start: u64, length: u64) -> u64 {
-    match start.checked_add(length) {
-        None => u64::MAX,
-        Some(end) if end > (1u64 << 63) - 1 => u64::MAX - 1,
-        Some(end) => end,
+    #[cfg(not(fault_slice))]
+    {
+        match start.checked_add(length) {
+            None => u64::MAX,
+            Some(end) if end > (1u64 << 63) - 1 => u64::MAX - 1,
+            Some(end) => end,
+        }
+    }
+    #[cfg(fault_slice)]
+    {
+        start.wrapping_add(length)
     }
 }
 
 fn packed_fields(x: u64, y: u64) -> u64 {
-    ((x & 0xffff_ffff) << 32) | (y & 0xffff_ffff)
+    #[cfg(not(fault_pack))]
+    { ((x & 0xffff_ffff) << 32) | (y & 0xffff_ffff) }
+    #[cfg(fault_pack)]
+    { ((y & 0xffff_ffff) << 32) | (x & 0xffff_ffff) }
 }
 
 fn saturating_counter(x: u64, y: u64) -> u64 {
-    x.saturating_add(y)
+    #[cfg(not(fault_saturate))]
+    { x.saturating_add(y) }
+    #[cfg(fault_saturate)]
+    { x.wrapping_add(y) }
 }
 
 fn main() {
