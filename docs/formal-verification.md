@@ -1535,6 +1535,9 @@ The target reports zero errors, and the lane pass condition includes it.
 The real chain is proved: under weak fairness of the three phase transitions, the protocol reaches the reported phase from the initial state.
 Each step uses `wf1` against the same transition relation, and `leads_to_trans_n` composes start to bound, bound to published, and published to reported.
 The fairness assumptions are explicit inputs, so an unfair schedule proves nothing.
+The Stateright model in `src/validation/cache_protocol` checks a declared request count.
+The Verus chain is unbounded over the phase sequence, so it covers every request count for the modeled transitions.
+The safety invariants are unbounded over the state space in the same way.
 A separate phase-only skeleton keeps the repair-example shape for the rule chain.
 
 Verus, the bundled SMT solver, and `vstd` remain trusted.
