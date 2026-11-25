@@ -141,6 +141,9 @@ enum Commands {
         /// Replay retained parent decisions from a decisions.json file.
         #[arg(long)]
         replay_decisions: Option<PathBuf>,
+        /// Test aid: replace the instrumented compiler with this program.
+        #[arg(long, hide = true)]
+        compiler_fault: Option<PathBuf>,
         #[arg(long, default_value = "Cargo.toml")]
         manifest_path: PathBuf,
         #[arg(long)]
@@ -823,6 +826,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             policy_adapter,
             policy_timeout_ms,
             replay_decisions,
+            compiler_fault,
             manifest_path,
             out,
             storage,
@@ -850,6 +854,7 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                     policy_adapter,
                     policy_timeout_ms,
                     replay_decisions,
+                    compiler_fault,
                 },
             )
         }

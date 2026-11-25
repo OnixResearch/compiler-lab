@@ -191,7 +191,17 @@ The learned scorer splits the result with the novelty control.
 No policy dominates, and the decision remains STOP across two seeds.
 
 A live model adapter is available through `--policy-adapter`.
-The guided compiler-failure controls remain unimplemented.
+The guided compiler-failure controls use a hidden `--compiler-fault <program>` test aid.
+
+### Compiler-failure controls
+
+The hidden `--compiler-fault <program>` flag replaces the instrumented compiler for each trial.
+The program must exist.
+The replay and reduction commands use the fault program.
+Each trial records a non-pass outcome and retains its failure bundle.
+The report records the fault path and the fault digest.
+The [round-robin](../validation/guided/fault-round-robin/guided.json), [seeded-random](../validation/guided/fault-seeded-random/guided.json), [novelty-per-cost](../validation/guided/fault-novelty-per-cost/guided.json), and [frozen-linear](../validation/guided/fault-frozen-linear/guided.json) controls all report `unverified`.
+No policy bypasses the retained failure.
 
 ### External ranked actions
 

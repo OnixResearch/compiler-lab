@@ -87,6 +87,8 @@ pub struct Settings {
     pub policy_adapter: Option<PathBuf>,
     pub policy_timeout_ms: u64,
     pub replay_decisions: Option<PathBuf>,
+    /// Test aid: replace the instrumented compiler with this program.
+    pub compiler_fault: Option<PathBuf>,
 }
 
 #[derive(Serialize)]
@@ -242,6 +244,10 @@ struct Report {
     policy_adapter_blake3: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     policy_adapter_error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    compiler_fault: Option<PathBuf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    compiler_fault_blake3: Option<String>,
     timing: CampaignTiming,
 }
 
@@ -882,6 +888,13 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         settings.policy_adapter.is_none() || settings.policy_actions.is_none(),
         "The policy actions and adapter are exclusive"
     );
+    if let Some(fault) = &settings.compiler_fault {
+        ensure!(
+            fault.is_file(),
+            "The compiler fault program is absent at {}",
+            fault.display()
+        );
+    }
     let (replay_decisions, replay_actions_blake3, replay_adapter_blake3) = if let Some(path) =
         &settings.replay_decisions
     {
@@ -940,6 +953,11 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             .filter(|path| !path.is_file())
             .map(|path| format!("The policy adapter is absent at {}", path.display()))
     };
+    let fault_blake3 = settings
+        .compiler_fault
+        .as_ref()
+        .and_then(|path| fs::read(path).ok())
+        .map(|bytes| blake3::hash(&bytes).to_hex().to_string());
     ensure!(
         replay_decisions.is_some() || settings.policy == Policy::External || actions.is_none(),
         "The policy actions need --policy external"
@@ -1013,6 +1031,8 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         policy_actions_error: actions_error.clone(),
         policy_adapter_blake3: adapter_blake3.clone(),
         policy_adapter_error: adapter_error.clone(),
+        compiler_fault: settings.compiler_fault.clone(),
+        compiler_fault_blake3: fault_blake3.clone(),
         ..Default::default()
     };
     let mut decisions = Vec::<Decision>::new();
@@ -1035,6 +1055,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             .context("The instrumented compiler is absent")?;
         report.build_cache = Some(compiler.cache.clone());
         report.preparation = Some(compiler.preparation.clone());
+        let compiler_program = settings.compiler_fault.as_ref().unwrap_or(&compiler.binary);
         for index in 0..settings.cases {
             budget.check()?;
             let trial_started = Instant::now();
@@ -1111,7 +1132,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             lab::save_bundle(&input, &case, &config, None)?;
             let generation_ns = elapsed_ns(generation_started);
             let result_path = trial.join("result");
-            let mut command = Command::new(&compiler.binary);
+            let mut command = Command::new(compiler_program);
             command
                 .arg("replay")
                 .arg(&input)
@@ -1195,7 +1216,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                         .as_ref()
                         .is_some_and(|result| reduce::supported(&case, &config, result))
                 {
-                    let mut command = Command::new(&compiler.binary);
+                    let mut command = Command::new(compiler_program);
                     command
                         .arg("reduce")
                         .arg(&failure)
@@ -1918,6 +1939,45 @@ mod tests {
     use super::*;
 
     #[test]
+    fn an_absent_compiler_fault_names_the_path() {
+        let directory = tempfile::tempdir().unwrap();
+        let out = directory.path().join("guided");
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        let fault = directory.path().join("absent-fault.sh");
+        let result = run(
+            &manifest,
+            &out,
+            Settings {
+                cases: 1,
+                seed: 1,
+                size: 8,
+                generation: GenerationProfile::Scalar,
+                timeout_ms: 10_000,
+                max_reduction_evaluations: 1,
+                storage_limits: StorageLimits {
+                    max_bytes: 2 * 1024 * 1024 * 1024,
+                    min_free_bytes: 0,
+                },
+                cache: CacheSettings {
+                    min_free_bytes: 0,
+                    ..Default::default()
+                },
+                semantic_budget: 0,
+                retention: Retention::CompilerRegion,
+                policy: Policy::RoundRobin,
+                policy_actions: None,
+                policy_adapter: None,
+                policy_timeout_ms: 5000,
+                replay_decisions: None,
+                compiler_fault: Some(fault.clone()),
+            },
+        );
+        assert!(result.is_err());
+        assert!(format!("{:#}", result.unwrap_err()).contains(&fault.display().to_string()));
+        assert!(!out.exists());
+    }
+
+    #[test]
     fn semantic_retention_without_search_refuses_before_output_creation() {
         let directory = tempfile::tempdir().unwrap();
         let out = directory.path().join("guided");
@@ -1947,6 +2007,7 @@ mod tests {
                 policy_adapter: None,
                 policy_timeout_ms: 5000,
                 replay_decisions: None,
+                compiler_fault: None,
             },
         );
         assert!(result.is_err());
@@ -1992,6 +2053,7 @@ mod tests {
                         policy_adapter: None,
                         policy_timeout_ms: 5000,
                         replay_decisions: None,
+                        compiler_fault: None,
                     },
                 )
                 .unwrap(),
