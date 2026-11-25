@@ -119,6 +119,34 @@ fn submit_rejects_a_mode_flag_mismatch() {
 }
 
 #[test]
+fn submit_rejects_an_artifact_claim() {
+    let directory = root().join("target/repair-submit-artifact");
+    let _ = fs::remove_dir_all(&directory);
+    fs::create_dir_all(&directory).unwrap();
+    let mut value: Value = serde_json::from_slice(&fs::read(manifest()).unwrap()).unwrap();
+    value["artifact"] = serde_json::json!({"report": "artifact-proof.json"});
+    for name in ["original.rs", "candidate.rs"] {
+        fs::copy(
+            root().join("src/validation/repair/submissions").join(name),
+            directory.join(name),
+        )
+        .unwrap();
+    }
+    let submission = directory.join("submission.json");
+    fs::write(&submission, serde_json::to_vec(&value).unwrap()).unwrap();
+    let (success, report) =
+        run_submission(&directory.join("out"), &submission, None, false);
+    assert!(!success);
+    assert_eq!(report["outcome"], "harness_error");
+    assert!(
+        report["detail"]
+            .as_str()
+            .unwrap()
+            .contains("artifact proof path")
+    );
+}
+
+#[test]
 fn implementation_submission_requires_a_semantic_policy() {
     let directory = root().join("target/repair-submit-semantic-missing");
     let _ = fs::remove_dir_all(&directory);

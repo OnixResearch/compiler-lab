@@ -295,6 +295,8 @@ struct Submission {
     candidate: SubmissionCandidate,
     #[serde(default)]
     semantic: Option<SubmissionSemantic>,
+    #[serde(default)]
+    artifact: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -569,6 +571,17 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
                 "runner": "repair-submit",
                 "outcome": Outcome::HarnessError,
                 "detail": "The submission schema is not 1",
+            }),
+            false,
+        );
+    }
+    if submission.artifact.is_some() {
+        return session.finish(
+            &serde_json::json!({
+                "schema": 1,
+                "runner": "repair-submit",
+                "outcome": Outcome::HarnessError,
+                "detail": "Artifact authorization needs the separate artifact proof path.",
             }),
             false,
         );

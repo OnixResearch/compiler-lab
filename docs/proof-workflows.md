@@ -247,6 +247,8 @@ The edit mode and the command flag must agree, and a disagreement is an invalid 
 The report separates the process outcome, the candidate acceptance, the proof status, and the generator note.
 An absent pinned verifier reports `unavailable`.
 This is source-level contract evidence. An artifact claim still needs the separate artifact proof path.
+The submission action rejects an `artifact` section with `harness_error`.
+Artifact authorization does not enter through this manifest.
 The submission report also keeps the production admission core digest and its finite refinement theorem.
 The `repair-protocol` check enumerates every typed evidence record and compares the core decision with the protocol decision.
 

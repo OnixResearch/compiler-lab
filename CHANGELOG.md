@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Reject artifact claims in repair submissions.
 - Retain the ast-grep proposal compilation pilot.
 - Add opt-in shift and comparison mutations to source-fuzz.
 - Add a policy-call budget and exhaustion fallback to the live adapter.
