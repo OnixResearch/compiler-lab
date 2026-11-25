@@ -4,6 +4,7 @@
 The lane is opt-in. It reports unavailable when a pinned tool is absent.
 """
 
+import argparse
 import json
 import os
 import re
@@ -44,6 +45,9 @@ def soteria_bin():
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--timeout-s", type=int, default=3600)
+    options = parser.parse_args()
     if not IDDQD.is_dir():
         return unavailable("The pinned iddqd tree is absent")
     actual = head()
@@ -74,10 +78,25 @@ def main():
             import shutil as _shutil
             _shutil.rmtree(IDDQD / "target/soteria", ignore_errors=True)
             started = time.monotonic()
-            run = subprocess.run(
-                ["bash", "scripts/soteria-rust", *arguments], cwd=IDDQD,
-                capture_output=True, text=True, timeout=3600, env=environment,
-            )
+            try:
+                run = subprocess.run(
+                    ["bash", "scripts/soteria-rust", *arguments], cwd=IDDQD,
+                    capture_output=True, text=True, timeout=options.timeout_s,
+                    env=environment,
+                )
+            except subprocess.TimeoutExpired:
+                runs[name] = {
+                    "command": ["scripts/soteria-rust", *arguments],
+                    "outcome": "timeout",
+                    "timeout_s": options.timeout_s,
+                }
+                (LANE / "receipt.json").write_text(json.dumps({
+                    "outcome": "timeout",
+                    "runs": runs,
+                    "detail": f"The run exceeded {options.timeout_s} seconds.",
+                }, indent=2) + "\n")
+                print(json.dumps({"outcome": "timeout"}))
+                return 1
             output = run.stdout + run.stderr
             proofs = len(re.findall(r"done in [0-9.]+ ?m?s, ran [0-9]+ branch(?:es)?", output))
             runs[name] = {
@@ -120,7 +139,8 @@ def main():
                 ["bash", "scripts/soteria-rust", "exec", "crates/iddqd",
                  "--test", "soteria", "--no-color", "--ignore-leaks",
                  "--filter", "lawful_roundtrip"],
-                cwd=copy, capture_output=True, text=True, timeout=3600, env=environment,
+                cwd=copy, capture_output=True, text=True,
+                timeout=options.timeout_s, env=environment,
             )
             output = run.stdout + run.stderr
             rejected = run.returncode != 0 and "Failed assertion" in output

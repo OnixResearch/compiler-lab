@@ -4634,6 +4634,7 @@ The laws are bounded symbolic checks, not a universal collection proof.
 A negative control changes one expected value and must fail its assertion.
 The receipt discloses single-leaf coverage, the lawful Hash in the Ord arm, omitted Drop and leak behaviour, and limited overwrite unwind coverage.
 The runner reports `unavailable` when the tree, the Soteria install, or the clang paths are absent.
+A `--timeout-s` budget turns an overrun into a distinct `timeout` outcome.
 
 ## Snapshots
 

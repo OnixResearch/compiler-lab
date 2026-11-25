@@ -21,13 +21,13 @@
         "::item_set_insert_assigns_dense_indexes$"
       ],
       "exit_code": 0,
-      "wall_s": 4.88,
+      "wall_s": 5.56,
       "proofs": 1,
       "sequential_atomics": false,
       "tail": [
-        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 38.12ms, ran 1 branch",
+        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 0.07s, ran 1 branch",
         "",
-        "Compiling... done in 4.74s"
+        "Compiling... done in 5.41s"
       ]
     },
     "law_suite": {
@@ -41,13 +41,13 @@
         "--ignore-leaks"
       ],
       "exit_code": 0,
-      "wall_s": 45.44,
+      "wall_s": 44.39,
       "proofs": 12,
       "sequential_atomics": true,
       "tail": [
-        "note: soteria::tri_hash_map::overwrite_fail_fast_is_sound#1: done in 0.21s, ran 1 branch",
+        "note: soteria::tri_hash_map::overwrite_fail_fast_is_sound#1: done in 0.41s, ran 1 branch",
         "",
-        "Compiling... done in 15.93s"
+        "Compiling... done in 15.64s"
       ]
     }
   },
@@ -56,9 +56,9 @@
     "detail": "A changed expected value must fail the assertion.",
     "exit_code": 1,
     "tail": [
-      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.76s, ran 1 branch",
+      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.47s, ran 1 branch",
       "",
-      "Compiling... done in 15.17s"
+      "Compiling... done in 16.06s"
     ]
   },
   "trust": {
