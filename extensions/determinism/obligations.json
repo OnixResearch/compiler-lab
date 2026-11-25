@@ -274,5 +274,22 @@
         }
       ]
     }
-  ]
+  ],
+  "composition": {
+    "fixture": "src/validation/assembly_proof/scalar.json",
+    "contract": "src/validation/assembly_proof/contracts/scalar-case.json",
+    "claim": "universal-lab-eval-result-termination-abi-event-memory-v2",
+    "run": "runs/assembly-proof-scalar",
+    "outcome": "pass",
+    "modes": [
+      "none",
+      "speed",
+      "speed_and_size"
+    ],
+    "controls_per_mode": 35,
+    "recheck": "runs/assembly-proof-scalar-recheck",
+    "recheck_outcome": "pass",
+    "trust_boundary": "The retained lab_eval semantics, the pinned HOL kernel and libraries, the s2n model, the checker closure, and the execution environment.",
+    "mapping": "The scalar contract fixture proves the lab's own scalar add with a universal range predicate. It demonstrates the composition and replay machinery and is not a theorem about any obligation kernel."
+  }
 }

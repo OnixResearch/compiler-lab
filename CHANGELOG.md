@@ -82,6 +82,7 @@
 - Add the deliberate Rustlantis observation-difference fixture.
 - Add the Boolean circuit packing-boundary check.
 - Add the recent-results belt RTL lane.
+- Recheck the scalar contract composition for the obligation catalog.
 - Add the capacity-4 belt variant and four more controls.
 - Add the Boolean circuit emission controls.
 - Complete the Boolean circuit emission control set.

@@ -348,6 +348,10 @@ The range contract replay passes from the retained proof script and composition.
 
 See the [range](../src/validation/assembly_proof/contracts/scalar-case.json) and [parity](../src/validation/assembly_proof/contracts/xor-case.json) examples.
 `--supplement FILE` accepts bounded JSON tactic actions and proved lemmas, not arbitrary OCaml.
+The application-obligation catalog reuses this machinery for its composition record.
+The `scalar-case` fixture passes in all three optimization modes with 35 controls per mode, and the retained evidence rechecks in a separate pass.
+The scalar fixture is not an obligation kernel, and both the catalog and this section say so.
+The receipts sit under [validation/assembly-evidence](../validation/assembly-evidence/scalar-composition.json).
 An absent supplement, case, or contract file is an invalid argument, and the lane reports exit `2` before any proof run.
 External metadata gives no proof authority.
 
