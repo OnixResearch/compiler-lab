@@ -87,6 +87,7 @@
 - Add an opt-in x4c shift cohort with a model mutant control.
 - Add an opt-in Soteria lane for the pinned iddqd laws.
 - Add an opt-in egglog expression pilot with a wrong-rule control.
+- Add a repair-semantics profile with a finite codec domain and six controls.
 - Add the capacity-4 belt variant and four more controls.
 - Add the Boolean circuit emission controls.
 - Complete the Boolean circuit emission control set.

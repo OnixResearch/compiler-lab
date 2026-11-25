@@ -58,6 +58,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [`optimization-pilot`](#retained-optimization-pilot) | Producer graph rewrites, graph-to-LLVM claims, Alive2 relations, and pinned native artifacts as separate claim edges |
 | [`mm0-certificate`](formal-verification.md#mm0-certificate-admission) | Caller-frozen MM0 certificate admission with the pinned parser-enabled `mm0-c` and required controls |
 | `ecosystem`, `pipeline`, `provenance`, `oracle-matrix`, `repair` | See [proof workflows](proof-workflows.md). |
+| [`repair-semantics`](proof-workflows.md#semantic-non-regression) | A repair-policy manifest over a finite codec domain with six controls |
 | `pipeline` without Charon, Eurydice, or a C compiler | `unavailable` with one error per missing tool |
 | [Isabelle session](#isabelle-session) | Extracted Isabelle Wasm interpreter on one retained integer module |
 | [x4c cohort](#x4c-shift-cohort) | Pinned P4-to-Rust shifts with an independent model and a mutant control |

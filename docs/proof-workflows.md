@@ -206,6 +206,24 @@ A surviving mutant does not establish the property.
 
 ## Repair
 
+### Semantic non-regression
+
+`repair-semantics` checks a caller-owned repair policy against a finite codec domain.
+The manifest binds both implementations, the domain axes, the defect predicate, and the checker profile.
+Inside the defect region, the candidate must match the independent specification.
+Outside it, the candidate must preserve the original observation, and the original must match the specification.
+A changed domain, defect predicate, or observation relation changes the task digest, and the run stops as a task change.
+A positive repair and six controls run: `reject_all`, `constant_empty`, `swallow_errors`, `truncate_output`, `refuse_defect`, and `outside_change`.
+Each control must fail its required obligation.
+Termination is reported separately as bounded by enumeration.
+The profile covers the enumerated inputs only, and it does not authorize a different compiled artifact.
+
+```sh
+./target/debug/compiler-lab validate repair-semantics \
+  --manifest src/validation/repair_semantics/policy.json \
+  --out runs/repair-semantics
+```
+
 ### Inputs and setup
 
 `repair` drives ExVerus counterexample-guided repair as a separate program.

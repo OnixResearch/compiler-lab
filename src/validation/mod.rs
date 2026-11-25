@@ -43,6 +43,7 @@ mod repair_audit;
 mod repair_checker;
 mod repair_contract;
 pub mod repair_protocol;
+pub mod repair_semantics;
 mod repair_provenance;
 mod repair_support;
 pub mod revisions;
@@ -130,6 +131,8 @@ pub enum Checks {
     Repair(repair::Options),
     /// Check repair acceptance models and recorded verifier events.
     RepairProtocol(repair_protocol::Options),
+    /// Check a repair policy against a finite codec domain.
+    RepairSemantics(repair_semantics::Options),
     /// Compare optional Rust build systems with direct Cargo products.
     BuildSystem(build_system::Options),
     /// Audit frozen Lean statements with isolated SemantEq checks.
@@ -221,6 +224,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::OracleMatrix(options) => oracle_matrix::run(options),
         Checks::Repair(options) => repair::run(options),
         Checks::RepairProtocol(options) => repair_protocol::run(options),
+        Checks::RepairSemantics(options) => repair_semantics::run(options),
         Checks::BinaryProof(options) => binary_proof::run(options),
         Checks::AssemblyProof(options) => assembly_proof::run(options),
         Checks::VerusArtifact(options) => verus_artifact::run(options),
