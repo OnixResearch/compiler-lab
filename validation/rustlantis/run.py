@@ -68,6 +68,7 @@ def main() -> int:
     parser.add_argument("--checkout", type=Path, default=ROOT / ".tools/rustlantis")
     parser.add_argument("--seeds", default="1-7")
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "receipt.json")
+    parser.add_argument("--replay", type=Path)
     args = parser.parse_args()
     start, _, end = args.seeds.partition("-")
     seeds = range(int(start), int(end or start) + 1)
@@ -83,6 +84,13 @@ def main() -> int:
         print(json.dumps({"outcome": "build-failure"}))
         return 1
 
+    replay_expected = {}
+    if args.replay is not None:
+        previous = json.loads(args.replay.read_text())
+        replay_expected = {item["seed"]: item for item in previous["results"]
+                           if item["outcome"] == "disagreement"}
+        seeds = sorted(replay_expected)
+
     results = []
     for seed in seeds:
         generated = subprocess.run(["./target/release/generate", str(seed)], cwd=checkout,
@@ -93,7 +101,9 @@ def main() -> int:
                               capture_output=True, text=True, env=env, timeout=1800)
         log = done.stdout + done.stderr
         outcome = classify(log, done.returncode)
-        record = {"seed": seed, "outcome": outcome, "bytes": len(generated.stdout)}
+        import hashlib
+        record = {"seed": seed, "outcome": outcome, "bytes": len(generated.stdout),
+                  "source_sha256": hashlib.sha256(generated.stdout.encode()).hexdigest()}
         if outcome == "disagreement":
             record["reason"] = ("Miri tree-borrows reports undefined behavior while the other backends agree"
                                 if "Undefined Behavior" in log else "backend outputs differ")
@@ -101,6 +111,14 @@ def main() -> int:
         if outcome == "unsupported":
             missing = re.findall(r"cannot find (?:function|value) `([A-Za-z0-9_]+)`", log)
             record["missing"] = sorted(set(missing))[:4]
+        if seed in replay_expected:
+            expected = replay_expected[seed]
+            if expected["source_sha256"] != record["source_sha256"]:
+                record["replay"] = "source-changed"
+            elif expected["outcome"] != record["outcome"]:
+                record["replay"] = "outcome-changed"
+            else:
+                record["replay"] = "reproduced"
         results.append(record)
 
     summary = {}
@@ -115,6 +133,8 @@ def main() -> int:
         "seeds": list(seeds),
         "results": results,
         "summary": summary,
+        "replay": (None if args.replay is None
+                   else {str(item["seed"]): item.get("replay") for item in results}),
         "outcome": "pass" if results else "empty",
         "limit": ("Backend agreement is not a compiler-defect claim. "
                   "Tree-borrows stays experimental. An unsupported intrinsic is not a program defect."),

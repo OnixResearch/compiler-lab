@@ -907,6 +907,8 @@ The backends are Miri (three flag sets), LLVM (two optimization levels), and Cra
 Both disagreements are Miri tree-borrows reports of undefined behavior while the other backends agree on one hash.
 The unsupported seeds hit `core::intrinsics::fmaf64`, which this nightly no longer provides.
 
+Each record pins the generated source digest, so the repro regenerates from its seed.
+`--replay <receipt>` regenerates every recorded disagreement, checks the digest, and requires the same outcome. Both seeds reproduced.
 The lane claims a disagreement record only.
 Agreement is not a compiler-defect claim, tree borrows stays experimental, and an unsupported intrinsic is not a program defect.
 The retained source for each seed sits under `/tmp/rustlantis-<seed>.rs`.
