@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Bind implementation repair submissions to the declared repair-semantics policy digest.
 - Require the semantic gate on run and recheck implementation repairs.
 - Require a fresh repair-semantics report for implementation repair submissions.
 - Route production repair admission through a typed core and check its finite refinement against the protocol model.

@@ -20,6 +20,11 @@ fn manifest() -> PathBuf {
 fn implementation_manifest(directory: &Path) -> PathBuf {
     let mut value: Value = serde_json::from_slice(&fs::read(manifest()).unwrap()).unwrap();
     value["edit_mode"] = Value::from("implementation");
+    let policy = root().join("src/validation/repair_semantics/policy.json");
+    let digest = blake3::hash(&fs::read(policy).unwrap())
+        .to_hex()
+        .to_string();
+    value["semantic"] = serde_json::json!({ "policy_blake3": digest });
     for name in ["original.rs", "candidate.rs"] {
         fs::copy(
             root().join("src/validation/repair/submissions").join(name),
@@ -152,6 +157,24 @@ fn stale_semantic_policy_is_rejected() {
     assert_eq!(report["outcome"], "harness_error");
     assert_eq!(report["semantic"]["passed"], false);
     assert!(report["detail"].as_str().unwrap().contains("task digest"));
+}
+
+#[test]
+fn implementation_submission_rejects_a_changed_policy_identity() {
+    let directory = root().join("target/repair-submit-semantic-identity");
+    let _ = fs::remove_dir_all(&directory);
+    fs::create_dir_all(&directory).unwrap();
+    let submission = implementation_manifest(&directory);
+    let mut value: Value = serde_json::from_slice(&fs::read(&submission).unwrap()).unwrap();
+    value["semantic"]["policy_blake3"] =
+        Value::from(blake3::hash(b"other policy").to_hex().to_string());
+    fs::write(&submission, serde_json::to_vec(&value).unwrap()).unwrap();
+    let policy = root().join("src/validation/repair_semantics/policy.json");
+    let (success, report) =
+        run_submission(&directory.join("out"), &submission, Some(&policy), true);
+    assert!(!success);
+    assert_eq!(report["outcome"], "harness_error");
+    assert!(report["detail"].as_str().unwrap().contains("policy digest"));
 }
 
 #[test]

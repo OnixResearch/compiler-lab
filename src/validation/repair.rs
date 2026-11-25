@@ -284,7 +284,7 @@ pub fn run(options: Options) -> Result<bool> {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Submission {
     schema: u32,
@@ -292,9 +292,17 @@ struct Submission {
     original: SubmissionOriginal,
     edit_mode: String,
     candidate: SubmissionCandidate,
+    #[serde(default)]
+    semantic: Option<SubmissionSemantic>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SubmissionSemantic {
+    policy_blake3: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SubmissionOriginal {
     source: PathBuf,
@@ -304,7 +312,7 @@ struct SubmissionOriginal {
     postcondition_style: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SubmissionCandidate {
     source: PathBuf,
@@ -467,6 +475,21 @@ fn is_digest(value: Option<&str>) -> bool {
     })
 }
 
+impl SemanticEvidence {
+    /// Bind the fresh report to the caller-declared policy identity.
+    fn bind_policy(&mut self, expected: &str) {
+        if self.policy_blake3.as_deref() == Some(expected) {
+            return;
+        }
+        self.passed = false;
+        let detail = "The repair-semantics policy digest does not match the submission";
+        self.detail = Some(match self.detail.take() {
+            Some(existing) => format!("{existing}. {detail}"),
+            None => detail.to_owned(),
+        });
+    }
+}
+
 fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
     let bytes = match fs::read(&options.manifest) {
         Ok(bytes) => bytes,
@@ -499,6 +522,7 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
             );
         }
     };
+    session.write("submission.json", &submission)?;
     let implementation = match submission.edit_mode.as_str() {
         "proof-only" => false,
         "implementation" => true,
@@ -536,6 +560,44 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
             false,
         );
     }
+    let semantic_binding = if implementation {
+        let Some(semantic) = submission.semantic.as_ref() else {
+            return session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "runner": "repair-submit",
+                    "outcome": Outcome::HarnessError,
+                    "detail": "Implementation repair requires a semantic policy digest.",
+                }),
+                false,
+            );
+        };
+        if !is_digest(Some(&semantic.policy_blake3)) {
+            return session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "runner": "repair-submit",
+                    "outcome": Outcome::HarnessError,
+                    "detail": "The semantic policy digest is not a BLAKE3 digest.",
+                }),
+                false,
+            );
+        }
+        Some(semantic.policy_blake3.clone())
+    } else {
+        if submission.semantic.is_some() {
+            return session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "runner": "repair-submit",
+                    "outcome": Outcome::HarnessError,
+                    "detail": "The semantic policy digest applies only to implementation repair.",
+                }),
+                false,
+            );
+        }
+        None
+    };
     let refinement = repair_protocol::admission::check();
     session.write("admission-refinement.json", &refinement)?;
     if !refinement.passed {
@@ -568,7 +630,10 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
             );
         };
         let policy = base.join(policy);
-        let evidence = run_semantic_gate(session, Some(&policy));
+        let mut evidence = run_semantic_gate(session, Some(&policy));
+        if let Some(expected) = &semantic_binding {
+            evidence.bind_policy(expected);
+        }
         if !evidence.passed {
             let outcome = if evidence.valid && evidence.outcome.as_deref() == Some("fail") {
                 Outcome::Fail
