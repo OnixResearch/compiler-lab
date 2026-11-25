@@ -89,7 +89,7 @@ fn main() {
         let options: Vec<String> = args.iter().skip(2)
             .filter(|arg| arg.starts_with('-') || arg.contains('='))
             .cloned().collect();
-        let mut text = String::from("{\"schema\":1,\"options\":\"");
+        let mut text = String::from("{\"schema\":1,\"mir_phase\":\"optimized\",\"options\":\"");
         text.push_str(&escape(&options.join(" ")));
         text.push_str("\",\"crates\":\"");
         text.push_str(&escape(&crates.join(",")));

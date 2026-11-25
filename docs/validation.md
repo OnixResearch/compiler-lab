@@ -894,6 +894,7 @@ The extractor runs on `nightly-2026-10-26` with `rustc-dev` and `rustc_public`, 
 It lives in the lane, outside the main crate.
 
 The record keeps item names, block and local counts, statement counts, terminator kinds, call target names, and spans.
+The MIR phase is recorded as `optimized`: `rustc_public` exposes the post-pass body at this pin, and the extractor never substitutes it for a pre-optimization representation.
 It also keeps the compiler flags and the external crate names, so a feature or dependency change is visible in the identity.
 Numeric compiler ids never leave the process.
 The fixture covers a cross-module call (`inner::helper`), a generic `wrap` instance, a struct, a branch, and a tuple return.

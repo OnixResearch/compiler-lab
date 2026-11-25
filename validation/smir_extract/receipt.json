@@ -3,11 +3,12 @@
   "issue": 196,
   "toolchain": "nightly-2026-10-26",
   "compiler": "rustc 1.101.0-nightly (76456a688 2026-10-25)",
-  "extractor_sha256": "b7db9a65fa2e7c8ffed59a36d6bc79d3ec10d4987ce2fa1932e12617e6a25c73",
+  "extractor_sha256": "d5a7aa62f55df4f01c296952d22e461900adb72562792a72148c66d05a8ba9d2",
   "target": "aarch64-apple-darwin",
   "fixture": "fixture.rs",
   "record": {
     "schema": 1,
+    "mir_phase": "optimized",
     "options": "--crate-type --out-dir",
     "crates": "addr2line,adler2,alloc,cfg_if,compiler_builtins,core,gimli,hashbrown,libc,memchr,miniz_oxide,object,panic_unwind,rustc_demangle,rustc_std_workspace_alloc,rustc_std_workspace_core,std,std_detect,unwind",
     "crate": "fixture",
