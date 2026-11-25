@@ -1504,6 +1504,33 @@ The host held 3.7 GB free.
 No contract is verified, and the [receipt](../validation/creusot/receipt.json) records the gate.
 The lane starts when the pinned opam closure builds or a prebuilt Creusot stack is available.
 
+### TLA-Verus temporal proofs
+
+The opt-in lane verifies a pinned Verus embedding of TLA temporal logic.
+
+```sh
+python3 validation/verus_tla/run.py \
+  --checkout .tools/verus-tla --verus .tools/verus
+```
+
+The checkout is `anvil-verifier/verus-tla` at `3390e18`. The Verus release is `0.2026.11.02.8bf68ee`, which matches the pinned `vstd` revision.
+
+| Target | Verified | Errors |
+| --- | --- | --- |
+| Library: defs, rules, state machine | 141 | 0 |
+| `mutex_example` | 143 | 0 |
+| `repair_example` | 143 | 0 |
+| `cache_example` | 146 | 3 |
+
+The counts include the library that each target depends on.
+The cache example reports three errors on this Verus build, and the receipt records it as a finding.
+
+The control inserts `assert(false)` into the first library proof body. The run reports one error, so a broken proof cannot pass.
+
+Verus, the bundled SMT solver, and `vstd` remain trusted.
+The examples prove the temporal-logic machinery and two small protocols, not the lab's cache and repair protocol.
+That instantiation stays open.
+
 ## Sources
 
 - [Kani](https://model-checking.github.io/kani/): bounded Rust verification through CBMC.
