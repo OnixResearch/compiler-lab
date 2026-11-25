@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "issue": 198,
+  "checkout": "cbeuw/rustlantis",
+  "toolchain": "nightly-2026-10-26",
+  "patches": {
+    "box_patterns_removed": true,
+    "toolchain": "nightly-2026-10-26",
+    "backends": [
+      "miri",
+      "miri-opt",
+      "miri-unchecked",
+      "llvm",
+      "llvm-opt",
+      "cranelift"
+    ],
+    "env_preserved": [
+      "RUSTUP_HOME",
+      "MIRI_SYSROOT",
+      "HOME"
+    ]
+  },
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "results": [
+    {
+      "seed": 1,
+      "outcome": "disagreement",
+      "bytes": 290636,
+      "reason": "Miri tree-borrows reports undefined behavior while the other backends agree",
+      "groups": 2
+    },
+    {
+      "seed": 2,
+      "outcome": "unsupported",
+      "bytes": 289148,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 3,
+      "outcome": "disagreement",
+      "bytes": 320936,
+      "reason": "Miri tree-borrows reports undefined behavior while the other backends agree",
+      "groups": 3
+    },
+    {
+      "seed": 4,
+      "outcome": "unsupported",
+      "bytes": 270087,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 5,
+      "outcome": "unsupported",
+      "bytes": 635335,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 6,
+      "outcome": "unsupported",
+      "bytes": 381824,
+      "missing": [
+        "fmaf64"
+      ]
+    },
+    {
+      "seed": 7,
+      "outcome": "unsupported",
+      "bytes": 283582,
+      "missing": [
+        "fmaf64"
+      ]
+    }
+  ],
+  "summary": {
+    "disagreement": 2,
+    "unsupported": 5
+  },
+  "outcome": "pass",
+  "limit": "Backend agreement is not a compiler-defect claim. Tree-borrows stays experimental. An unsupported intrinsic is not a program defect."
+}

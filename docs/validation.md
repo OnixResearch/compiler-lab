@@ -882,6 +882,35 @@ The receipt keeps the compile, oracle, panic, and mutant outcomes distinct.
 The [receipt](../validation/p4_x4c/receipt.json) records the compiler identity, the fixture digest, and the outcomes.
 The lane claims the fixture subset only. The lane stays default off.
 
+### Rustlantis custom-MIR seeds
+
+The opt-in lane runs a pinned Rustlantis seed batch against six backends.
+
+```sh
+python3 validation/rustlantis/run.py
+```
+
+The checkout is `cbeuw/rustlantis`, built on `nightly-2026-10-26` after three local patches:
+
+- the removed `box_patterns` feature is dropped,
+- the config names the pinned toolchain and removes the abandoned backend entries,
+- the difftest environment keeps `RUSTUP_HOME`, `MIRI_SYSROOT`, and `HOME`.
+
+The backends are Miri (three flag sets), LLVM (two optimization levels), and Cranelift.
+
+| Outcome | Seeds 1 to 7 |
+| --- | --- |
+| Disagreement | 2 |
+| Unsupported | 5 |
+| Pass | 0 |
+
+Both disagreements are Miri tree-borrows reports of undefined behavior while the other backends agree on one hash.
+The unsupported seeds hit `core::intrinsics::fmaf64`, which this nightly no longer provides.
+
+The lane claims a disagreement record only.
+Agreement is not a compiler-defect claim, tree borrows stays experimental, and an unsupported intrinsic is not a program defect.
+The retained source for each seed sits under `/tmp/rustlantis-<seed>.rs`.
+
 ### MIR extraction
 
 The opt-in lane extracts a portable record of local MIR facts with `rustc_public`.
