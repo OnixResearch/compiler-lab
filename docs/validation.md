@@ -4636,7 +4636,12 @@ Passing does not imply full P4, P4 Runtime, or hardware forwarding.
 `validation/soteria/run.py` runs the pinned iddqd law suite under Soteria.
 The tree pins `a794b0a`, and the Soteria install comes from `cargo soteria setup`.
 The runner wraps the pinned clang so the wrapper loads its own LLVM library.
-One library proof and 12 law proofs complete with symbolic branches.
+One library proof and 12 named law proofs complete with symbolic branches.
+The runner requires the library proof name and all 12 law names.
+A missing name, a skipped test, or fewer proofs records `partial`.
+An unsupported-feature marker records `unsupported`.
+A resource-exhaustion marker records `exhausted`.
+Only a complete run with a rejected negative control returns `pass`.
 Atomic intrinsics run as sequential code, so concurrent behaviour is not modeled.
 The laws are bounded symbolic checks, not a universal collection proof.
 A negative control changes one expected value and must fail its assertion.

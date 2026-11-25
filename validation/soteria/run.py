@@ -22,6 +22,58 @@ SOTERIA_HOME = Path.home() / ".soteria"
 CLANG = Path("/nix/store/qsl14qgcaf1y526f6an28kp1s8pal3h1-clang-21.1.8/bin/clang")
 LLVM_LIB = Path("/nix/store/a4diviv95h6165dydslhz01mi5wyg4am-llvm-21.1.8-lib/lib")
 EXPECTED_PROOFS = 12
+LIBRARY_PROOF = "item_set_insert_assigns_dense_indexes"
+EXPECTED_LAWS = [
+    f"soteria::{map_name}::{law}"
+    for map_name in ("id_ord_map", "id_hash_map", "bi_hash_map", "tri_hash_map")
+    for law in (
+        "lawful_roundtrip",
+        "lawless_operation_sequence",
+        "overwrite_fail_fast_is_sound",
+    )
+]
+UNSUPPORTED_MARKERS = ("unsupported", "not supported")
+SKIP_MARKERS = ("skipped", "ignored test", "ignoring test")
+EXHAUSTED_MARKERS = (
+    "out of memory",
+    "exhausted",
+    "resource limit",
+    "stack overflow",
+    "sigkill",
+)
+
+
+def lines_with(output, markers):
+    return [
+        line.strip()
+        for line in output.splitlines()
+        if any(marker in line.lower() for marker in markers)
+    ]
+
+
+def output_coverage(output, required):
+    return {
+        "unsupported": lines_with(output, UNSUPPORTED_MARKERS),
+        "skipped": lines_with(output, SKIP_MARKERS),
+        "exhausted": lines_with(output, EXHAUSTED_MARKERS),
+        "missing": [name for name in required if name not in output],
+    }
+
+
+def run_outcome(exit_code, proofs, expected_proofs, coverage):
+    if coverage["unsupported"]:
+        return "unsupported"
+    if coverage["exhausted"]:
+        return "exhausted"
+    if exit_code != 0:
+        return "failed"
+    if (
+        coverage["skipped"]
+        or coverage["missing"]
+        or proofs < expected_proofs
+    ):
+        return "partial"
+    return "pass"
 
 
 def unavailable(reason):
@@ -69,11 +121,13 @@ def main():
         environment["PATH"] = f"{scratch}:{environment['PATH']}"
         environment["SOTERIA_HOME"] = str(SOTERIA_HOME)
         runs = {}
-        for name, arguments in (
+        for name, arguments, required, expected in (
             ("library_proof", ["exec", "crates/iddqd", "--no-color", "--ignore-leaks",
-                               "--filter", "::item_set_insert_assigns_dense_indexes$"]),
+                               "--filter", "::item_set_insert_assigns_dense_indexes$"],
+             [LIBRARY_PROOF], 1),
             ("law_suite", ["exec", "crates/iddqd", "--test", "soteria",
-                           "--no-color", "--ignore-leaks"]),
+                           "--no-color", "--ignore-leaks"],
+             EXPECTED_LAWS, EXPECTED_PROOFS),
         ):
             import shutil as _shutil
             _shutil.rmtree(IDDQD / "target/soteria", ignore_errors=True)
@@ -99,11 +153,14 @@ def main():
                 return 1
             output = run.stdout + run.stderr
             proofs = len(re.findall(r"done in [0-9.]+ ?m?s, ran [0-9]+ branch(?:es)?", output))
+            coverage = output_coverage(output, required)
             runs[name] = {
                 "command": ["scripts/soteria-rust", *arguments],
                 "exit_code": run.returncode,
                 "wall_s": round(time.monotonic() - started, 2),
                 "proofs": proofs,
+                "outcome": run_outcome(run.returncode, proofs, expected, coverage),
+                "coverage": coverage,
                 "sequential_atomics": "An atomic intrinsic was encountered" in output,
                 "tail": output.strip().splitlines()[-3:],
             }
@@ -144,8 +201,20 @@ def main():
             )
             output = run.stdout + run.stderr
             rejected = run.returncode != 0 and "Failed assertion" in output
+            negative_coverage = output_coverage(output, [])
+            if negative_coverage["unsupported"]:
+                negative_outcome = "unsupported"
+            elif negative_coverage["exhausted"]:
+                negative_outcome = "exhausted"
+            elif rejected:
+                negative_outcome = "rejected"
+            elif negative_coverage["skipped"]:
+                negative_outcome = "partial"
+            else:
+                negative_outcome = "accepted"
             negative = {
-                "outcome": "rejected" if rejected else "accepted",
+                "outcome": negative_outcome,
+                "coverage": negative_coverage,
                 "detail": "A changed expected value must fail the assertion.",
                 "exit_code": run.returncode,
                 "tail": output.strip().splitlines()[-3:],
@@ -153,17 +222,36 @@ def main():
                                    "--test", "soteria", "--filter", "lawful_roundtrip"],
                 "replay_note": "The failing law is one deterministic branch, so the same command replays it without a model or generator call.",
             }
-    ok = (runs["library_proof"]["exit_code"] == 0
-          and law["exit_code"] == 0
-          and law["proofs"] == EXPECTED_PROOFS
-          and "error" not in "\n".join(law["tail"])
-          and negative["outcome"] == "rejected")
+    outcomes = [runs[name]["outcome"] for name in ("library_proof", "law_suite")]
+    if all(outcome == "pass" for outcome in outcomes) and negative["outcome"] == "rejected":
+        overall = "pass"
+    elif any(outcome == "unsupported" for outcome in outcomes) or negative["outcome"] == "unsupported":
+        overall = "unsupported"
+    elif any(outcome == "exhausted" for outcome in outcomes) or negative["outcome"] == "exhausted":
+        overall = "exhausted"
+    elif any(outcome == "failed" for outcome in outcomes) or negative["outcome"] == "accepted":
+        overall = "failed"
+    elif any(outcome == "partial" for outcome in outcomes) or negative["outcome"] == "partial":
+        overall = "partial"
+    else:
+        overall = "failed"
+    ok = overall == "pass"
     receipt = {
-        "outcome": "pass" if ok else "failed",
+        "outcome": overall,
         "pin": {"iddqd": actual, "clang": str(CLANG), "llvm_lib": str(LLVM_LIB)},
         "soteria": {"home": str(SOTERIA_HOME), "binary": str(soteria_bin())},
         "runs": runs,
         "negative_control": negative,
+        "coverage": {
+            "expected_proofs": {"library_proof": 1, "law_suite": EXPECTED_PROOFS},
+            "observed_proofs": {
+                "library_proof": runs["library_proof"]["proofs"],
+                "law_suite": law["proofs"],
+            },
+            "required_laws": EXPECTED_LAWS,
+            "missing_laws": law["coverage"]["missing"],
+            "missing_library_proof": runs["library_proof"]["coverage"]["missing"],
+        },
         "trust": {
             "checked": [
                 "The Soteria Rust symbolic executor and its Z3 solver",
