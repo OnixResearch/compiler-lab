@@ -48,6 +48,7 @@
 - Add the five fault controls to the determinism lane.
 - Prove the signed-scale obligation through the Lean corpus.
 - Prove the mix64 obligation through the Lean corpus.
+- Add the Boolean interaction fabric pilot.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.

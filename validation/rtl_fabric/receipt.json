@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "issue": 182,
+  "scenarios": [
+    {
+      "cycles": "41",
+      "state_problems": [],
+      "published_count": 1,
+      "outputs": [
+        1
+      ],
+      "result_ok": true,
+      "bound_ok": true,
+      "name": "both-one",
+      "outcome": "pass"
+    },
+    {
+      "cycles": "43",
+      "state_problems": [],
+      "published_count": 1,
+      "outputs": [
+        0
+      ],
+      "result_ok": true,
+      "bound_ok": true,
+      "name": "x-only",
+      "outcome": "pass"
+    },
+    {
+      "cycles": "41",
+      "state_problems": [],
+      "published_count": 1,
+      "outputs": [
+        0
+      ],
+      "result_ok": true,
+      "bound_ok": true,
+      "name": "y-only",
+      "outcome": "pass"
+    },
+    {
+      "cycles": "43",
+      "state_problems": [],
+      "published_count": 1,
+      "outputs": [
+        1
+      ],
+      "result_ok": true,
+      "bound_ok": true,
+      "name": "y-first",
+      "outcome": "pass"
+    },
+    {
+      "cycles": "41",
+      "state_problems": [],
+      "published_count": 1,
+      "outputs": [
+        0
+      ],
+      "result_ok": true,
+      "bound_ok": true,
+      "name": "both-zero",
+      "outcome": "pass"
+    },
+    {
+      "cycles": "46",
+      "state_problems": [],
+      "published_count": 0,
+      "outputs": [],
+      "result_ok": true,
+      "bound_ok": true,
+      "name": "reset-mid-job",
+      "outcome": "pass"
+    }
+  ],
+  "controls": [
+    {
+      "name": "wrong-nand",
+      "detected": true,
+      "outcome": "pass"
+    },
+    {
+      "name": "omitted-duplication",
+      "detected": true,
+      "outcome": "pass"
+    },
+    {
+      "name": "changed-adjacency",
+      "detected": true,
+      "outcome": "pass"
+    }
+  ],
+  "outcome": "pass",
+  "limit": "Bounded single-clock simulation only. No synthesis, timing, energy, or physical claim."
+}

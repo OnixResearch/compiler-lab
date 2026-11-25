@@ -930,6 +930,35 @@ All five obligations are proved, and all five controls are implemented.
 Sampled agreement over the corpus is separate from a theorem over all admitted inputs, and the receipt says so.
 The [receipt](../extensions/determinism/obligations-receipt.json) keeps the counts.
 
+### Boolean interaction fabric pilot
+
+The opt-in lane runs a fixed-topology synchronous fabric: two input channels, a NAND cell, a duplication cell, a rendezvous NAND, and an output sink.
+The wiring never changes during a job.
+One arbiter commit runs per clock cycle.
+
+```sh
+python3 validation/rtl_fabric/run.py
+```
+
+The runner compiles `fabric.v` and `tb2.v` with iverilog, runs six scenarios, and compares every printed register against `reference.py`, an independent transition model.
+The model reads the recorded input columns and applies its own rules, so a wrong RTL state update cannot pass.
+
+| Scenario | Inputs | Result |
+| --- | --- | --- |
+| both-one | 1 and 1 together | 1 |
+| x-only | 1 then 0 | 0 |
+| y-only | 0 and 1 together | 0 |
+| y-first | 1 after 0 | 1 |
+| both-zero | 0 and 0 together | 0 |
+| reset-mid-job | reset during the job | no result |
+
+The controls rebuild the fabric with one change and require detection: a wrong NAND result, an omitted duplication, and a changed adjacency.
+All three are detected through a state mismatch or a missing result.
+
+The [receipt](../validation/rtl_fabric/receipt.json) keeps the scenarios, the controls, and the cycle counts.
+The lane covers single-clock simulation only, and it makes no synthesis, timing, energy, or physical claim.
+Premature and duplicate output, dropped input, stale-state-after-reset, dishonest instrumentation, and principal-port selection changes remain open.
+
 ### Egglog scalar candidates
 
 The opt-in egglog lane runs the frozen rewrite rules over a four-expression corpus, extracts one candidate per entry, and checks the original/candidate LLVM pair with the pinned Alive2 checker. The lane is default off.
