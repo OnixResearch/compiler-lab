@@ -162,7 +162,7 @@ def main():
                 "first": first,
                 "stderr_tail": run.stderr.strip().splitlines()[-2:],
             }
-        expected_cases = {"accepted": "8:3", "table_miss": "8:0", "table_removed": "8:0"}
+        expected_cases = {"accepted": "8:4", "table_miss": "8:0", "table_removed": "8:0"}
         matched = all(cases[name]["first"] == value and cases[name]["exit_code"] == 0
                       for name, value in expected_cases.items())
         finding = None
@@ -180,9 +180,45 @@ def main():
             "cases": cases,
             "finding": finding,
         }
+    output_mutant = {"outcome": "not_run"}
+    if harness["outcome"] == "pass":
+        import shutil as _shutil
+        with tempfile.TemporaryDirectory(prefix="x4c-output-") as scratch:
+            copy = Path(scratch) / "harness"
+            _shutil.copytree(harness_dir, copy, symlinks=True,
+                             ignore=_shutil.ignore_patterns("target"))
+            manifest = copy / "Cargo.toml"
+            absolute = str(TREE / "lang")
+            manifest.write_text(
+                manifest.read_text().replace("../../../.tools/x4c/src/lang", absolute)
+            )
+            fixture = copy / "src/add.p4"
+            text = fixture.read_text()
+            changed = text.replace("hdr.h.c = hdr.h.a + hdr.h.b;",
+                                   "hdr.h.c = hdr.h.a ^ hdr.h.b;")
+            if changed == text:
+                output_mutant = {"outcome": "fixture_changed"}
+            else:
+                fixture.write_text(changed)
+                run = subprocess.run(
+                    ["cargo", "run", "--release", "--quiet", "--", "accepted"],
+                    cwd=copy, capture_output=True, text=True, timeout=1800,
+                )
+                first = "none"
+                for line in run.stdout.splitlines():
+                    if line.startswith('{"case"'):
+                        first = json.loads(line)["first"]
+                rejected = run.returncode == 0 and first != expected_cases["accepted"]
+                output_mutant = {
+                    "outcome": "rejected" if rejected else "accepted",
+                    "detail": "The xor model must differ from the sum for the (1, 3) input.",
+                    "first": first,
+                    "expected": expected_cases["accepted"],
+                }
     ok = (passed and mutated["outcome"] == "rejected"
           and front["outcome"] == "pass" and full_passed
           and coverage_ok and harness["outcome"] == "pass"
+          and output_mutant["outcome"] == "rejected"
           and prebuild["outcome"] != "failed")
     receipt = {
         "outcome": "pass" if ok else "failed",
@@ -196,6 +232,7 @@ def main():
         "full_suite": full,
         "coverage": coverage,
         "harness": harness,
+        "output_mutant": output_mutant,
         "mutant": mutated,
         "front_end": front,
         "limit": "The cohort exercises the pinned upstream tests. Passing does not imply full P4, P4 Runtime, or hardware forwarding.",

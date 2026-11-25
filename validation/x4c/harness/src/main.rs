@@ -34,7 +34,7 @@ fn run_case(name: &str, bytes: &[u8], table: bool, remove: bool) {
 
 fn main() {
     let name = std::env::args().nth(1).unwrap_or_default();
-    let input = [0u8, 1, 0, 2, 0, 0, 0, 0];
+    let input = [0u8, 1, 0, 3, 0, 0, 0, 0];
     match name.as_str() {
         "accepted" => run_case("accepted", &input, true, false),
         "truncated" => run_case("truncated", &input[..7], true, false),

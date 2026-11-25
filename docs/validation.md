@@ -4616,6 +4616,7 @@ A coverage map binds each acceptance category to named upstream tests and checks
 A small harness crate runs four packet cases against a header-add pipeline.
 It records an accepted packet, a table miss, and a removed entry against the model.
 A truncated packet panics inside the runtime instead of dropping, and the receipt retains that finding.
+A second mutant changes the P4 addition to xor, and the packet case rejects the changed output.
 The mutant changes the expected shift and must fail the pipeline comparison.
 A front-end control accepts an example program and rejects a malformed lexer fixture.
 The run reports `unavailable` when the tree or tool is absent.
