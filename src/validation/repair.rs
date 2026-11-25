@@ -39,6 +39,8 @@ pub enum Action {
     Recheck(RecheckOptions),
     /// Check a fixed corpus of saved repairs, references, and controls.
     Corpus(corpus::Options),
+    /// Submit one caller-owned source candidate through the frozen gate.
+    Submit(SubmitOptions),
 }
 
 #[derive(Args, Debug, Clone)]
@@ -99,6 +101,18 @@ pub struct RecheckOptions {
     /// Maximum candidates to recheck.
     #[arg(long, default_value_t = 16, value_parser = clap::value_parser!(u32).range(1..=512))]
     pub limit: u32,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct SubmitOptions {
+    #[command(flatten)]
+    pub verifier: VerifierOptions,
+    /// Caller-owned submission manifest.
+    #[arg(long)]
+    pub manifest: PathBuf,
+    /// Permit implementation repair for a manifest that declares it.
+    #[arg(long)]
+    pub allow_implementation_repair: bool,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -230,7 +244,179 @@ pub fn run(options: Options) -> Result<bool> {
             finish(&session, false, None, None, rows, files, &context)
         }
         Action::Corpus(options) => corpus::run(&mut session, options),
+        Action::Submit(options) => submit(&mut session, options),
     }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Submission {
+    schema: u32,
+    task: String,
+    original: SubmissionOriginal,
+    edit_mode: String,
+    candidate: SubmissionCandidate,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SubmissionOriginal {
+    source: PathBuf,
+    #[serde(default)]
+    harness: Option<PathBuf>,
+    #[serde(default)]
+    postcondition_style: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SubmissionCandidate {
+    source: PathBuf,
+    #[serde(default)]
+    provenance: Option<serde_json::Value>,
+}
+
+fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
+    let bytes = match fs::read(&options.manifest) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            return session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "runner": "repair-submit",
+                    "outcome": Outcome::Unavailable,
+                    "detail": format!(
+                        "The submission manifest is absent at {}: {error}",
+                        options.manifest.display()
+                    ),
+                }),
+                false,
+            );
+        }
+    };
+    let submission: Submission = match serde_json::from_slice(&bytes) {
+        Ok(submission) => submission,
+        Err(error) => {
+            return session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "runner": "repair-submit",
+                    "outcome": Outcome::HarnessError,
+                    "detail": format!("The submission manifest is invalid: {error}"),
+                }),
+                false,
+            );
+        }
+    };
+    let implementation = match submission.edit_mode.as_str() {
+        "proof-only" => false,
+        "implementation" => true,
+        other => {
+            return session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "runner": "repair-submit",
+                    "outcome": Outcome::HarnessError,
+                    "detail": format!("The edit mode {other} is unsupported"),
+                }),
+                false,
+            );
+        }
+    };
+    if submission.schema != 1 {
+        return session.finish(
+            &serde_json::json!({
+                "schema": 1,
+                "runner": "repair-submit",
+                "outcome": Outcome::HarnessError,
+                "detail": "The submission schema is not 1",
+            }),
+            false,
+        );
+    }
+    if implementation != options.allow_implementation_repair {
+        return session.finish(
+            &serde_json::json!({
+                "schema": 1,
+                "runner": "repair-submit",
+                "outcome": Outcome::HarnessError,
+                "detail": "The edit mode and the command flag disagree",
+            }),
+            false,
+        );
+    }
+    let base = options
+        .manifest
+        .parent()
+        .unwrap_or_else(|| Path::new("."));
+    let original = base.join(&submission.original.source);
+    let candidate = base.join(&submission.candidate.source);
+    let harness = submission.original.harness.as_ref().map(|path| base.join(path));
+    let style = submission
+        .original
+        .postcondition_style
+        .clone()
+        .unwrap_or_else(|| "native".to_owned());
+    let originals_manifest = session.root.join("originals-input.json");
+    let mut task = serde_json::Map::new();
+    task.insert("source".to_owned(), original.display().to_string().into());
+    if let Some(harness) = &harness {
+        task.insert("harness".to_owned(), harness.display().to_string().into());
+    }
+    task.insert("postcondition_style".to_owned(), style.clone().into());
+    let manifest = serde_json::json!({
+        "schema": 1,
+        "tasks": { submission.task.clone(): task },
+    });
+    fs::write(&originals_manifest, serde_json::to_vec_pretty(&manifest)?)?;
+    let acceptance = AcceptanceOptions {
+        verifier: options.verifier.clone(),
+        originals: originals_manifest,
+        allow_implementation_repair: implementation,
+    };
+    if let Err(error) = acceptance.verifier.validate() {
+        return unavailable(session, &format!("{error:#}"));
+    }
+    let context = match prepare_context(session, &acceptance, None) {
+        Ok(context) => context,
+        Err(error) => return unavailable(session, &format!("{error:#}")),
+    };
+    let row = Row::new(submission.task.clone(), "submitted".to_owned());
+    let row = match check_candidate(session, &acceptance, &context, row, &candidate, 0) {
+        Ok(row) => row,
+        Err(error) => {
+            let mut row = Row::new(submission.task.clone(), "submitted".to_owned());
+            row.proof_status = "checker-error".to_owned();
+            row.reason = format!("{error:#}");
+            row
+        }
+    };
+    context.checker.verify_identity()?;
+    let passed = row.accepted;
+    session.finish(
+        &serde_json::json!({
+            "schema": 1,
+            "runner": "repair-submit",
+            "scope": "Source-level contract evidence for one submitted candidate. An artifact claim still needs the separate artifact proof path.",
+            "outcome": if passed { Outcome::Pass } else { Outcome::Fail },
+            "task": submission.task,
+            "edit_mode": submission.edit_mode,
+            "original": original.display().to_string(),
+            "candidate": candidate.display().to_string(),
+            "generator": submission.candidate.provenance,
+            "check": {
+                "verus": row.verus,
+                "lean": row.lean,
+                "accepted": row.accepted,
+                "proof_status": row.proof_status,
+                "reason": row.reason,
+                "detail": row.detail,
+                "candidate_copy": row.candidate,
+            },
+            "acceptance_trace": row.acceptance_trace,
+        }),
+        passed,
+    )
 }
 
 fn invoke(session: &mut Session, options: RunOptions) -> Result<bool> {

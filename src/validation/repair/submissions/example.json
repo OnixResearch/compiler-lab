@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "task": "bounded-add",
+  "original": {
+    "source": "original.rs",
+    "postcondition_style": "native"
+  },
+  "edit_mode": "proof-only",
+  "candidate": {
+    "source": "candidate.rs",
+    "provenance": {
+      "tool": "hand",
+      "note": "Informational only. Provenance never substitutes for checking."
+    }
+  }
+}

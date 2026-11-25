@@ -234,6 +234,23 @@ A matching artifact is an observation, not a translation theorem.
   --out runs/repair-semantics
 ```
 
+### Generator-neutral submission
+
+`repair submit` accepts one caller-owned source candidate without an ExVerus installation or status files.
+The manifest binds the task, the original source, an optional harness, the edit mode, the candidate source, and informational generator provenance.
+Paths resolve against the manifest directory.
+The action delegates to the same frozen gate as the corpus path, so both intakes produce the same per-candidate decision and retained evidence.
+The edit mode and the command flag must agree, and a disagreement is an invalid argument.
+The report separates the process outcome, the candidate acceptance, the proof status, and the generator note.
+An absent pinned verifier reports `unavailable`.
+This is source-level contract evidence. An artifact claim still needs the separate artifact proof path.
+
+```sh
+./target/debug/compiler-lab validate repair --out runs/repair-submit submit \
+  --rust-verify .tools/verus/verus --vermilion-root .tools/verus \
+  --manifest src/validation/repair/submissions/example.json
+```
+
 ### Inputs and setup
 
 `repair` drives ExVerus counterexample-guided repair as a separate program.
