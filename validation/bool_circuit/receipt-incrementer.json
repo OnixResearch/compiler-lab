@@ -3,7 +3,7 @@
   "issue": 191,
   "fixture": "incrementer.json",
   "fixture_sha256": "e59c2a3af018f548a9652a9742be7433865e42f449c205222691a11ff4f95e8c",
-  "runner_sha256": "88b9bb69e61f06e5d76beaac95482472b9a5ae00c67bca19df2d0dc6d9542654",
+  "runner_sha256": "b55b2f2ab2255fbfc2852f932e8af140fe57d8a71d98d5d58ba76a3532663ab6",
   "schema_revision": "1",
   "interface": {
     "input_encoding": "bit 0 is the least significant input bit",
@@ -90,7 +90,10 @@
   "emission_controls": {
     "swapped-truth-index": "absent",
     "swapped-ports": "absent",
-    "omitted-output": "detected"
+    "omitted-output": "detected",
+    "cross-lane": "detected",
+    "incorrect-not-masking": "detected",
+    "single-gate": "detected"
   },
   "boundaries_ok": true,
   "rtl": [

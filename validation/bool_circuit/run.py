@@ -429,32 +429,61 @@ def main() -> int:
 
     emissions = {}
     emitted = (work / "circuit.c").read_text()
-    mutations = {
-        "swapped-truth-index": ("u >> ((a << 1) | b)", "u >> ((b << 1) | a)"),
-        "swapped-ports": ("uint8_t a = (in >> 0) & 1;", "uint8_t a = (in >> 1) & 1;"),
-        "omitted-output": ("    uint16_t out = 0;", "    uint16_t out = 0; /* drop last */"),
-    }
-    for name, (find, replace) in mutations.items():
-        if emitted.count(find) == 0:
+    boundaries_source = (work / "boundaries.c").read_text()
+    gates = [node for node in order(graph) if node["kind"] == "gate"]
+
+    def run_leg(name, source, leg):
+        if source.count("@@") != 0:
             emissions[name] = "absent"
-            continue
+            return
         mutated = work / f"mutant-{name}.c"
-        text = emitted.replace(find, replace)
-        if name == "omitted-output":
-            last = f"out |= ((uint16_t){graph['bindings'][graph['outputs'][-1]]}) << {len(graph['outputs']) - 1};"
-            text = text.replace(last, "")
-        mutated.write_text(text)
+        mutated.write_text(source)
         built = subprocess.run([args.cc, "-O2", "-std=c11", str(mutated), "-o", str(work / f"mutant-{name}")],
                                capture_output=True, text=True)
         if built.returncode != 0:
             emissions[name] = "compile-failure"
-            continue
+            return
         done = subprocess.run([str(work / f"mutant-{name}")], capture_output=True, text=True)
-        try:
-            values = [int(line) for line in done.stdout.splitlines() if line.strip().isdigit()]
-        except ValueError:
-            values = []
+        lines = [line for line in done.stdout.splitlines() if line.strip().isdigit()]
+        if leg == "boundaries":
+            problems = int(lines[0]) if lines else 0
+            emissions[name] = "detected" if problems > 0 else "missed"
+            return
+        values = [int(line) for line in lines]
         emissions[name] = "detected" if values != expected else "missed"
+
+    mutations = [
+        ("swapped-truth-index", "u >> ((a << 1) | b)", "u >> ((b << 1) | a)", "scalar"),
+        ("swapped-ports", "uint8_t a = (in >> 0) & 1;", "uint8_t a = (in >> 1) & 1;", "scalar"),
+        ("omitted-output", "    uint16_t out = 0;", "    uint16_t out = 0; /* drop last */", "scalar"),
+        ("cross-lane", ")) << lane;", ")) << (lane + 1);", "boundaries"),
+    ]
+    for name, find, replace, leg in mutations:
+        source = emitted if leg != "boundaries" else boundaries_source
+        if source.count(find) == 0:
+            emissions[name] = "absent"
+            continue
+        text = source.replace(find, replace)
+        if name == "omitted-output":
+            last = f"out |= ((uint16_t){graph['bindings'][graph['outputs'][-1]]}) << {len(graph['outputs']) - 1};"
+            text = text.replace(last, "")
+        run_leg(name, text, leg)
+    not_gate = next((node for node in gates if node["op"] == 3), None)
+    if not_gate is not None and emitted.count(f"uint8_t {not_gate['id']} = ((0x3u >>") == 1:
+        run_leg("incorrect-not-masking",
+                emitted.replace(f"uint8_t {not_gate['id']} = ((0x3u >>",
+                                f"uint8_t {not_gate['id']} = ((0x1u >>"), "scalar")
+    else:
+        emissions["incorrect-not-masking"] = "absent"
+    if gates:
+        target = gates[-1]
+        needle = f"uint8_t {target['id']} = ((0x{target['op']:x}u >>"
+        if emitted.count(needle) == 1:
+            run_leg("single-gate", emitted.replace(needle, f"uint8_t {target['id']} = ((0x{target['op'] ^ 1:x}u >>"), "scalar")
+        else:
+            emissions["single-gate"] = "absent"
+    else:
+        emissions["single-gate"] = "absent"
 
     miter = None
     if not args.skip_miter:
