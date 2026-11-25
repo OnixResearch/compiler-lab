@@ -79,7 +79,21 @@ fn main() {
             }
             items.push(record);
         }
-        let mut text = String::from("{\"schema\":1,\"crate\":\"");
+        let mut crates: Vec<String> = Vec::new();
+        for krate in rustc_public::external_crates() {
+            if !crates.contains(&krate.name) {
+                crates.push(krate.name.clone());
+            }
+        }
+        crates.sort();
+        let options: Vec<String> = args.iter().skip(2)
+            .filter(|arg| arg.starts_with('-') || arg.contains('='))
+            .cloned().collect();
+        let mut text = String::from("{\"schema\":1,\"options\":\"");
+        text.push_str(&escape(&options.join(" ")));
+        text.push_str("\",\"crates\":\"");
+        text.push_str(&escape(&crates.join(",")));
+        text.push_str("\",\"crate\":\"");
         text.push_str(&escape(&krate.name));
         text.push_str("\",\"items\":[");
         let mut first = true;

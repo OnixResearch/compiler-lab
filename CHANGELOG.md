@@ -65,6 +65,7 @@
 - Add the rustc_public MIR extraction lane.
 - Pin the extractor build identity and refuse a stale one.
 - Compare the extractor inventory with Charon on the fixture.
+- Record the compiler flags and dependency names in the extractor record.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.

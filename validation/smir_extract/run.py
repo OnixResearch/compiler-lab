@@ -73,6 +73,10 @@ def main() -> int:
                     item["spans"] = ";".join(span.split(": ", 1)[-1] for span in item["spans"].split(";"))
         if first != second:
             problems.append("two extractions differ")
+        if "core" not in first.get("crates", "").split(","):
+            problems.append("dependency list misses core")
+        if not first.get("options"):
+            problems.append("options are not recorded")
         names = {item["name"] for item in first["items"]}
         for expected in ("inner::helper", "combine", "wrap", "run"):
             if not any(name.endswith(expected) for name in names):
