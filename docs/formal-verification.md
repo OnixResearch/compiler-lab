@@ -1531,7 +1531,10 @@ The lane also holds a lab-authored spec for the cache protocol in `src/cache_pro
 It keeps the publication and reuse state, the four safety properties, and the report gate from `src/validation/cache_protocol/model.rs`.
 Four per-action preservation lemmas discharge the invariants: successful reports require matching inputs, a matching artifact, the current epoch, and a passing verified build or a cache reuse.
 The target reports zero errors, and the lane pass condition includes it.
-The liveness property is not proved.
+
+The liveness skeleton follows the repair example: the phase-only state relaxes the transition relation to any non-reported successor or a stutter at the reported phase, and weak fairness of the finish action yields \`eventually reported\`.
+The skeleton shows the liveness rule chain on this protocol's phase shape.
+It does not prove that the real protocol reaches the published phase under fair scheduling; that chain stays open.
 
 Verus, the bundled SMT solver, and `vstd` remain trusted.
 The examples prove the temporal-logic machinery and two small protocols, not the lab's cache and repair protocol.
