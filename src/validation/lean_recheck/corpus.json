@@ -300,6 +300,35 @@
         "nanoda": "rejected"
       },
       "rationale": "The type mutation turns the theorem statement into its proof term."
+    },
+    {
+      "id": "application-mix64-positive",
+      "category": "application-mix64",
+      "kind": "positive",
+      "source": "applicationMix.lean",
+      "declarations": [
+        "mix_matches_spec"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "The 64-bit finalizer matches the explicit wrapping specification. No cryptographic-strength claim."
+    },
+    {
+      "id": "application-mix64-negative",
+      "category": "application-mix64",
+      "kind": "negative",
+      "source": "applicationMix.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "mix_matches_spec"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The type mutation turns the theorem statement into its proof term."
     }
   ]
 }

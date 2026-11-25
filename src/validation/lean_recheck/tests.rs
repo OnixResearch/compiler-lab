@@ -615,7 +615,7 @@ fn lean_conformance_manifest_is_complete() {
     }
     for category in ["function-eta", "structure-eta", "application-saturating-counter",
                      "application-slice-range", "application-packed-fields",
-                     "application-signed-scale"] {
+                     "application-signed-scale", "application-mix64"] {
         assert!(cases.iter().any(|case| case["category"] == category));
     }
 }

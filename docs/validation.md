@@ -924,7 +924,9 @@ A third entry is proved: `packed-fields`.
 The high and low decoders recover the masked fields, and the packed word fits 64 bits.
 A fourth entry is proved: `signed-scale`.
 The theorem `shiftRight_fdiv` states that an arithmetic shift equals floor division by the power of two, and `scaleWord_eq_fdiv` applies it to the two's-complement value.
-The remaining obligation stays unproved.
+A fifth entry is proved: `mix64`.
+The theorem `mix_matches_spec` links the 64-bit finalizer to an explicit wrapping specification in `Nat`.
+All five obligations are proved, and all five controls are implemented.
 Sampled agreement over the corpus is separate from a theorem over all admitted inputs, and the receipt says so.
 The [receipt](../extensions/determinism/obligations-receipt.json) keeps the counts.
 
