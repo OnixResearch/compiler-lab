@@ -909,6 +909,7 @@ The unsupported seeds hit `core::intrinsics::fmaf64`, which this nightly no long
 
 Each record pins the generated source digest, so the repro regenerates from its seed.
 `--replay <receipt>` regenerates every recorded disagreement, checks the digest, and needs the same outcome. Both seeds reproduced.
+The classifier has five unit controls: a two-group log is a disagreement, a one-group compile failure is unsupported, an empty log is a harness error, a clean exit is a pass, and a timeout text stays a disagreement because the outputs split.
 The lane claims a disagreement record only.
 Agreement is not a compiler-defect claim, tree borrows stays experimental, and an unsupported intrinsic is not a program defect.
 The retained source for each seed sits under `/tmp/rustlantis-<seed>.rs`.

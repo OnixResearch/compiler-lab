@@ -126,6 +126,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "receipt.json")
     parser.add_argument("--replay", type=Path)
     parser.add_argument("--reduce", type=int)
+    parser.add_argument("--controls", action="store_true")
     args = parser.parse_args()
     start, _, end = args.seeds.partition("-")
     seeds = range(int(start), int(end or start) + 1)
@@ -147,6 +148,31 @@ def main() -> int:
         replay_expected = {item["seed"]: item for item in previous["results"]
                            if item["outcome"] == "disagreement"}
         seeds = sorted(replay_expected)
+
+    if args.controls:
+        cases = {
+            "two-groups": (("A, B produced the following output:\n"
+                            "    stdout:\n    hash: 1\n"
+                            "C produced the following output:\n"
+                            "    status: exit status: 1\n"
+                            "    stderr:\n    error: Undefined Behavior: x\n"), 1, "disagreement"),
+            "one-group": ("A, B, C produced the following output:\n"
+                          "    status: exit status: 1\n"
+                          "    stderr:\n    error: cannot find function `fmaf64`\n", 1, "unsupported"),
+            "empty": ("", 1, "harness-error"),
+            "pass": ("", 0, "pass"),
+            "timeout-text": ("A produced the following output:\n"
+                             "    status: timeout\n"
+                             "B produced the following output:\n"
+                             "    status: success\n", 1, "disagreement"),
+        }
+        results = {name: classify(log, code) == expected
+                   for name, (log, code, expected) in cases.items()}
+        receipt = {"schema": 1, "issue": 198, "controls": results,
+                   "outcome": "pass" if all(results.values()) else "fail"}
+        args.out.write_text(json.dumps(receipt, indent=2) + "\n")
+        print(json.dumps(receipt, indent=2))
+        return 0 if receipt["outcome"] == "pass" else 1
 
     if args.reduce is not None:
         seed = args.reduce

@@ -73,6 +73,7 @@
 - Add the Rustlantis custom-MIR seed lane.
 - Replay the recorded Rustlantis disagreements from their seeds.
 - Try the whole-function reduction on the Rustlantis disagreements.
+- Add the Rustlantis classifier controls.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.
