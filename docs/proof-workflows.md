@@ -223,6 +223,7 @@ Each candidate runs in a child process under the session process timeout, so a c
 The `--hostile` worker flag exercises that path and must not be used in a normal run.
 The safety status reports any panic in the enumerated domain, and the `panic_on_defect` control must fail its obligation.
 The profile covers the enumerated inputs only, and it does not authorize a different compiled artifact.
+The report keeps both identities, the task digest, and separate useful-behavior, preservation, correction, safety, and termination statuses.
 
 ```sh
 ./target/debug/compiler-lab validate repair-semantics \

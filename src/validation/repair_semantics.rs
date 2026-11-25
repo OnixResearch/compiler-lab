@@ -408,6 +408,11 @@ struct Report {
     executable: Option<Artifact>,
     manifest: Option<Artifact>,
     task_blake3: Option<String>,
+    original_blake3: Option<String>,
+    candidate_blake3: Option<String>,
+    useful_behavior: bool,
+    preservation: bool,
+    correction: bool,
     domain_inputs: usize,
     defect_region_inputs: usize,
     termination: &'static str,
@@ -433,6 +438,11 @@ pub fn run(options: Options) -> Result<bool> {
         executable: None,
         manifest: None,
         task_blake3: None,
+        original_blake3: None,
+        candidate_blake3: None,
+        useful_behavior: false,
+        preservation: false,
+        correction: false,
         domain_inputs: 0,
         defect_region_inputs: 0,
         termination: "bounded-by-enumeration",
@@ -474,6 +484,8 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         blake3: hash_file(&options.manifest)?,
     });
     report.task_blake3 = Some(manifest.task_blake3.clone());
+    report.original_blake3 = Some(manifest.original_blake3.clone());
+    report.candidate_blake3 = Some(manifest.candidate_blake3.clone());
     report.termination_checked = manifest.requires_termination;
     report.safety = if manifest.requires_termination {
         "no-panic-in-enumerated-domain"
@@ -512,6 +524,11 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
     }
     let accepted = cases.iter().all(|case| case.passed);
     report.termination = cases[0].termination;
+    if let Some(positive) = cases.first() {
+        report.useful_behavior = positive.verdict.useful;
+        report.preservation = positive.verdict.preserved;
+        report.correction = positive.verdict.corrected;
+    }
     report.outcome = if accepted {
         Outcome::Pass
     } else {
