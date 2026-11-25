@@ -71,22 +71,153 @@
       "bound_ok": true,
       "name": "reset-mid-job",
       "outcome": "pass"
+    },
+    {
+      "cycles": "45",
+      "state_problems": [],
+      "published_count": 0,
+      "outputs": [],
+      "result_ok": true,
+      "bound_ok": true,
+      "name": "reset-after-nand",
+      "outcome": "pass"
     }
   ],
   "controls": [
     {
       "name": "wrong-nand",
       "detected": true,
+      "reason": {
+        "cycle": 5,
+        "field": "t",
+        "expected": [
+          1,
+          0
+        ],
+        "recorded": [
+          1,
+          1
+        ]
+      },
       "outcome": "pass"
     },
     {
       "name": "omitted-duplication",
       "detected": true,
+      "reason": {
+        "cycle": 6,
+        "field": "c",
+        "expected": [
+          1,
+          0
+        ],
+        "recorded": [
+          0,
+          0
+        ]
+      },
       "outcome": "pass"
     },
     {
       "name": "changed-adjacency",
       "detected": true,
+      "reason": {
+        "cycle": 6,
+        "field": "d",
+        "expected": [
+          1,
+          0
+        ],
+        "recorded": [
+          1,
+          1
+        ]
+      },
+      "outcome": "pass"
+    },
+    {
+      "name": "premature-output",
+      "detected": true,
+      "reason": {
+        "cycle": 5,
+        "field": "out",
+        "expected": [
+          0,
+          0
+        ],
+        "recorded": [
+          1,
+          0
+        ]
+      },
+      "outcome": "pass"
+    },
+    {
+      "name": "duplicate-output",
+      "detected": true,
+      "reason": {
+        "cycle": 8,
+        "field": "s",
+        "expected": [
+          0,
+          1
+        ],
+        "recorded": [
+          1,
+          1
+        ]
+      },
+      "outcome": "pass"
+    },
+    {
+      "name": "dropped-input",
+      "detected": true,
+      "reason": {
+        "cycle": 8,
+        "field": "a",
+        "expected": [
+          0,
+          1
+        ],
+        "recorded": [
+          1,
+          1
+        ]
+      },
+      "outcome": "pass"
+    },
+    {
+      "name": "stale-after-reset",
+      "detected": true,
+      "reason": {
+        "cycle": 6,
+        "field": "t",
+        "expected": [
+          0,
+          "x"
+        ],
+        "recorded": [
+          "x",
+          "x"
+        ]
+      },
+      "outcome": "pass"
+    },
+    {
+      "name": "dishonest-display",
+      "detected": true,
+      "reason": {
+        "cycle": 1,
+        "field": "a",
+        "expected": [
+          0,
+          0
+        ],
+        "recorded": [
+          1,
+          1
+        ]
+      },
       "outcome": "pass"
     }
   ],

@@ -25,15 +25,27 @@ SCENARIOS = [
     {"name": "y-first", "xv": 1, "yv": 1, "xd": 2, "yd": 0, "rst_at": 0, "expect": 1},
     {"name": "both-zero", "xv": 0, "yv": 0, "xd": 0, "yd": 0, "rst_at": 0, "expect": 0},
     {"name": "reset-mid-job", "xv": 1, "yv": 1, "xd": 0, "yd": 2, "rst_at": 4, "expect": None},
+    {"name": "reset-after-nand", "xv": 1, "yv": 1, "xd": 0, "yd": 0, "rst_at": 3, "expect": None},
 ]
 
 CONTROLS = [
-    {"name": "wrong-nand", "find": "t_val <= ~(a_val & b_val);",
-     "replace": "t_val <= (a_val | b_val);", "expect": "state mismatch"},
-    {"name": "omitted-duplication", "find": "c_have <= 1; c_val <= t_val;",
-     "replace": "c_have <= 0; c_val <= t_val;", "expect": "no result"},
-    {"name": "changed-adjacency", "find": "d_val <= t_val;",
-     "replace": "d_val <= a_val;", "expect": "state mismatch"},
+    {"name": "wrong-nand", "file": "fabric", "find": "t_val <= ~(a_val & b_val);",
+     "replace": "t_val <= (a_val | b_val);"},
+    {"name": "omitted-duplication", "file": "fabric", "find": "c_have <= 1; c_val <= t_val;",
+     "replace": "c_have <= 0; c_val <= t_val;"},
+    {"name": "changed-adjacency", "file": "fabric", "find": "d_val <= t_val;",
+     "replace": "d_val <= a_val;"},
+    {"name": "premature-output", "file": "fabric", "find": "t_have <= 1; t_val <= ~(a_val & b_val);",
+     "replace": "t_have <= 1; t_val <= ~(a_val & b_val); out_bit <= ~(a_val & b_val); out_valid <= 1;"},
+    {"name": "duplicate-output", "file": "fabric", "find": "s_have <= 0;\n        a_have <= 0;",
+     "replace": "a_have <= 0;"},
+    {"name": "dropped-input", "file": "fabric", "find": "end else if (!b_have && y_valid) begin",
+     "replace": "end else if (1'b0) begin"},
+    {"name": "stale-after-reset", "file": "fabric", "scenario": 6,
+     "find": "a_have <= 0; b_have <= 0; t_have <= 0; c_have <= 0; d_have <= 0; s_have <= 0;",
+     "replace": "a_have <= 0; b_have <= 0; c_have <= 0; d_have <= 0; s_have <= 0;"},
+    {"name": "dishonest-display", "file": "tb", "find": "dut.a_have, dut.a_val",
+     "replace": "1'b1, 1'b1"},
 ]
 
 
@@ -74,13 +86,22 @@ def check_trace(output, expect, scenario_reset=0):
         rst = 1 if cycle == 1 else 0
         if scenario_reset and cycle == scenario_reset + 2:
             rst = 1
-        for name, value in recorded.items():
-            if "x" in value:
-                continue
-            numeric = tuple(int(item) for item in value)
-            if numeric != state[name]:
-                problems.append({"cycle": cycle, "field": name,
-                                 "expected": state[name], "recorded": numeric})
+        if scenario_reset and cycle >= scenario_reset + 3:
+            # After the reset edge, every occupancy bit must be clear.
+            for name in ("a", "b", "t", "c", "d", "s"):
+                if recorded[name][0] != "0":
+                    problems.append({"cycle": cycle, "field": name,
+                                     "expected": [0, recorded[name][1]],
+                                     "recorded": list(recorded[name])})
+            state = initial()
+        if not (scenario_reset and cycle >= scenario_reset + 3):
+            for name, value in recorded.items():
+                if "x" in value:
+                    continue
+                numeric = tuple(int(item) for item in value)
+                if numeric != state[name]:
+                    problems.append({"cycle": cycle, "field": name,
+                                     "expected": state[name], "recorded": numeric})
         state = step(state, x_in, x_valid, y_in, y_valid, rst)
     outputs = [int(groups[17]) for groups in rows if groups[18] == "1"]
     publish_cycles = [int(groups[0]) for groups in rows if groups[18] == "1"]
@@ -122,24 +143,33 @@ def main() -> int:
         results.append(checked)
 
     controls = []
-    source = (root / "fabric.v").read_text()
+    fabric_source = (root / "fabric.v").read_text()
+    tb_source = (root / "tb2.v").read_text()
     for control in CONTROLS:
+        source = fabric_source if control["file"] == "fabric" else tb_source
         if source.count(control["find"]) != 1:
             controls.append({"name": control["name"], "outcome": "skipped"})
             continue
-        mutant = root / f"mutant-{control['name']}.v"
-        mutant.write_text(source.replace(control["find"], control["replace"]))
+        mutated = source.replace(control["find"], control["replace"])
+        target = root / (f"mutant-{control['name']}.v" if control["file"] == "fabric"
+                         else f"mutant-{control['name']}-tb.v")
+        target.write_text(mutated)
         try:
-            output, error = run_rtl(args.iverilog, args.vvp, mutant, root / "tb2.v", SCENARIOS[0])
+            fabric = target if control["file"] == "fabric" else root / "fabric.v"
+            bench = root / "tb2.v" if control["file"] == "fabric" else target
+            scenario = SCENARIOS[control.get("scenario", 0)]
+            output, error = run_rtl(args.iverilog, args.vvp, fabric, bench, scenario)
             if output is None:
                 controls.append({"name": control["name"], "outcome": "tool-failure", "error": error})
                 continue
-            checked = check_trace(output, SCENARIOS[0]["expect"], SCENARIOS[0]["rst_at"])
-            detected = bool(checked["state_problems"]) or not checked["result_ok"]
+            checked = check_trace(output, scenario["expect"], scenario["rst_at"])
+            problem = checked["state_problems"][0] if checked["state_problems"] else None
+            detected = bool(problem) or not checked["result_ok"]
             controls.append({"name": control["name"], "detected": detected,
+                             "reason": problem or ({"outputs": checked["outputs"]} if not checked["result_ok"] else None),
                              "outcome": "pass" if detected else "fail"})
         finally:
-            mutant.unlink(missing_ok=True)
+            target.unlink(missing_ok=True)
 
     receipt = {
         "schema": 1,

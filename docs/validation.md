@@ -951,13 +951,17 @@ The model reads the recorded input columns and applies its own rules, so a wrong
 | y-first | 1 after 0 | 1 |
 | both-zero | 0 and 0 together | 0 |
 | reset-mid-job | reset during the job | no result |
+| reset-after-nand | reset after the NAND commit | no result |
 
-The controls rebuild the fabric with one change and require detection: a wrong NAND result, an omitted duplication, and a changed adjacency.
-All three are detected through a state mismatch or a missing result.
+After a reset edge, every occupancy bit must be clear, and the reference is not applied to the post-reset remainder.
+
+The controls rebuild the fabric or the harness with one change and require detection.
+Eight controls are detected: a wrong NAND, an omitted duplication, a changed adjacency, a premature output, a duplicate output, a dropped input, a stale state after reset, and a lying display.
+Each detection names the first differing field or the wrong output sequence.
 
 The [receipt](../validation/rtl_fabric/receipt.json) keeps the scenarios, the controls, and the cycle counts.
 The lane covers single-clock simulation only, and it makes no synthesis, timing, energy, or physical claim.
-Premature and duplicate output, dropped input, stale-state-after-reset, dishonest instrumentation, and principal-port selection changes remain open.
+A principal-port selection cover and the retained fabric revision record remain open.
 
 ### Egglog scalar candidates
 
