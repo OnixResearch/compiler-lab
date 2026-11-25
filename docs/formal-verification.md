@@ -1532,9 +1532,10 @@ It keeps the publication and reuse state, the four safety properties, and the re
 Four per-action preservation lemmas discharge the invariants: successful reports require matching inputs, a matching artifact, the current epoch, and a passing verified build or a cache reuse.
 The target reports zero errors, and the lane pass condition includes it.
 
-The liveness skeleton follows the repair example: the phase-only state relaxes the transition relation to any non-reported successor or a stutter at the reported phase, and weak fairness of the finish action yields \`eventually reported\`.
-The skeleton shows the liveness rule chain on this protocol's phase shape.
-It does not prove that the real protocol reaches the published phase under fair scheduling; that chain stays open.
+The real chain is proved: under weak fairness of the three phase transitions, the protocol reaches the reported phase from the initial state.
+Each step uses `wf1` against the same transition relation, and `leads_to_trans_n` composes start to bound, bound to published, and published to reported.
+The fairness assumptions are explicit inputs, so an unfair schedule proves nothing.
+A separate phase-only skeleton keeps the repair-example shape for the rule chain.
 
 Verus, the bundled SMT solver, and `vstd` remain trusted.
 The examples prove the temporal-logic machinery and two small protocols, not the lab's cache and repair protocol.
