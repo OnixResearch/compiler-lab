@@ -122,7 +122,7 @@ def classify(log, exit_code):
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--checkout", type=Path, default=ROOT / ".tools/rustlantis")
-    parser.add_argument("--seeds", default="1-7")
+    parser.add_argument("--seeds", default="1-16")
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "receipt.json")
     parser.add_argument("--replay", type=Path)
     parser.add_argument("--reduce", type=int)
@@ -210,8 +210,18 @@ def main() -> int:
         log = done.stdout + done.stderr
         outcome = classify(log, done.returncode)
         import hashlib
-        record = {"seed": seed, "outcome": outcome, "bytes": len(generated.stdout),
-                  "source_sha256": hashlib.sha256(generated.stdout.encode()).hexdigest()}
+        source_text = generated.stdout
+        features = {
+            "scalar": "fn " in source_text,
+            "aggregate": any(token in source_text for token in ("Tuple(", "Array(", "Adt(")),
+            "control_flow": "SwitchInt(" in source_text or "goto(" in source_text,
+            "pointer": any(token in source_text for token in ("*const", "*mut", "ref(")),
+            "call": "Call(" in source_text,
+        }
+        hashes = re.findall(r"hash: (\d+)", log)
+        record = {"seed": seed, "outcome": outcome, "bytes": len(source_text),
+                  "source_sha256": hashlib.sha256(source_text.encode()).hexdigest(),
+                  "features": features, "agreement_hash": hashes[0] if hashes else None}
         if outcome == "disagreement":
             record["reason"] = ("Miri tree-borrows reports undefined behavior while the other backends agree"
                                 if "Undefined Behavior" in log else "backend outputs differ")
@@ -232,6 +242,11 @@ def main() -> int:
     summary = {}
     for record in results:
         summary[record["outcome"]] = summary.get(record["outcome"], 0) + 1
+    coverage = {}
+    for record in results:
+        for feature, present in record.get("features", {}).items():
+            if present:
+                coverage[feature] = coverage.get(feature, 0) + 1
     receipt = {
         "schema": 1,
         "issue": 198,
@@ -241,6 +256,7 @@ def main() -> int:
         "seeds": list(seeds),
         "results": results,
         "summary": summary,
+        "coverage": coverage,
         "replay": (None if args.replay is None
                    else {str(item["seed"]): item.get("replay") for item in results}),
         "outcome": "pass" if results else "empty",

@@ -898,14 +898,19 @@ The checkout is `cbeuw/rustlantis`, built on `nightly-2026-10-26` after three lo
 
 The backends are Miri (three flag sets), LLVM (two optimization levels), and Cranelift.
 
-| Outcome | Seeds 1 to 7 |
+| Outcome | Seeds 1 to 40 |
 | --- | --- |
-| Disagreement | 2 |
-| Unsupported | 5 |
-| Pass | 0 |
+| Disagreement | 11 |
+| Unsupported | 26 |
+| Pass | 3 |
 
-Both disagreements are Miri tree-borrows reports of undefined behavior while the other backends agree on one hash.
+The disagreements are Miri tree-borrows reports of undefined behavior while the other backends agree on one hash.
 The unsupported seeds hit `core::intrinsics::fmaf64`, which this nightly no longer provides.
+The passing seeds are 25, 32, and 34.
+
+The corpus keeps every seed, its source digest, its per-backend class, the agreement hash where present, and the observed feature markers.
+Across the 40 seeds the generator produced scalar, pointer, and call forms in every program.
+No aggregate or switch form appeared, so the corpus's aggregate and control-flow coverage is a recorded vocabulary limit.
 
 Each record pins the generated source digest, so the repro regenerates from its seed.
 `--replay <receipt>` regenerates every recorded disagreement, checks the digest, and needs the same outcome. Both seeds reproduced.
