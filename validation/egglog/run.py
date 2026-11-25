@@ -124,6 +124,56 @@ def evaluate(term, a, b):
     return evaluate_ast(parse_term(term), a, b)
 
 
+def render_term(node):
+    head = node[0]
+    if head == "num":
+        value = node[1] - (1 << 64) if node[1] > (1 << 63) - 1 else node[1]
+        return f"(Num {value})"
+    if head == "var":
+        return f'(Var "{node[1]}")'
+    return f"({head} {render_term(node[1])} {render_term(node[2])})"
+
+
+def node_count(node):
+    if node[0] in ("num", "var"):
+        return 1
+    return 1 + node_count(node[1]) + node_count(node[2])
+
+
+def is_num(node, value):
+    return node[0] == "num" and node[1] == value
+
+
+def greedy(node):
+    if node[0] in ("num", "var"):
+        return node
+    left = greedy(node[1])
+    right = greedy(node[2])
+    head = node[0]
+    if head == "Add" and is_num(right, 0):
+        return left
+    if head == "Sub" and is_num(right, 0):
+        return left
+    if head == "Mul" and is_num(right, 1):
+        return left
+    if head == "Xor":
+        if is_num(right, 0) or is_num(left, 0):
+            return left if is_num(right, 0) else right
+        if left == right:
+            return ("num", 0)
+    if head == "And" and is_num(right, MASK):
+        return left
+    if head == "Or" and is_num(right, 0):
+        return left
+    if head == "Shl" and is_num(right, 0):
+        return left
+    if head == "Shr" and is_num(right, 0):
+        return left
+    if head == "Sub" and left == right:
+        return ("num", 0)
+    return (head, left, right)
+
+
 LLI = Path("/nix/store/3kng3lq3x887gb3f3ml6c95yqndp1igh-llvm-21.1.8/bin/lli")
 
 
@@ -250,8 +300,28 @@ def main():
             }
     module_ok = all(entry["observed_matches"] == entry["total"]
                     and entry["exit_code"] == 0 for entry in module_runs.values())
+    baselines = {"identity": {}, "greedy": {}}
+    for name in CASES:
+        original = parse_term(CASES[name])
+        rewritten = greedy(original)
+        for label, tree in (("identity", original), ("greedy", rewritten)):
+            term_text = render_term(tree)
+            matches = sum(
+                1 for a, b in inputs if evaluate_ast(tree, a, b) == evaluate_ast(original, a, b)
+            )
+            baselines[label][name] = {
+                "term": term_text,
+                "nodes": node_count(rewritten if label == "greedy" else original),
+                "matches": matches,
+                "total": len(inputs),
+            }
+    baseline_ok = all(
+        entry["matches"] == entry["total"]
+        for group in baselines.values() for entry in group.values()
+    )
     receipt = {
-        "outcome": "pass" if accepted and mutant_rejected and (not module_runs or module_ok) else "failed",
+        "outcome": "pass" if (accepted and mutant_rejected and baseline_ok
+                              and (not module_runs or module_ok)) else "failed",
         "pin": {"binary": str(EGGLOG), "version": version},
         "rules": RULES,
         "iterations": 5,
@@ -259,6 +329,7 @@ def main():
         "extracted": extracted,
         "inputs": len(inputs),
         "comparisons": comparisons,
+        "baselines": baselines,
         "modules": modules,
         "module_runs": module_runs,
         "mutant": {
