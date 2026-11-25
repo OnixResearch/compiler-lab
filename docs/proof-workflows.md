@@ -224,6 +224,9 @@ The `--hostile` worker flag exercises that path and must not be used in a normal
 The safety status reports any panic in the enumerated domain, and the `panic_on_defect` control must fail its obligation.
 The profile covers the enumerated inputs only, and it does not authorize a different compiled artifact.
 The report keeps both identities, the task digest, and separate useful-behavior, preservation, correction, safety, and termination statuses.
+The run also compiles a small artifact from a frozen C source and compares its output with the model on every input.
+The report records the compiler name, the artifact digest, and the match count.
+A matching artifact is an observation, not a translation theorem.
 
 ```sh
 ./target/debug/compiler-lab validate repair-semantics \

@@ -367,6 +367,14 @@ struct CandidateOutcome {
 }
 
 #[derive(Serialize)]
+struct ArtifactRun {
+    compiler: String,
+    binary_blake3: String,
+    matches: usize,
+    total: usize,
+}
+
+#[derive(Serialize)]
 struct Artifact {
     path: PathBuf,
     blake3: String,
@@ -407,6 +415,7 @@ struct Report {
     assumptions: [&'static str; 4],
     executable: Option<Artifact>,
     manifest: Option<Artifact>,
+    artifact: Option<ArtifactRun>,
     task_blake3: Option<String>,
     original_blake3: Option<String>,
     candidate_blake3: Option<String>,
@@ -437,6 +446,7 @@ pub fn run(options: Options) -> Result<bool> {
         ],
         executable: None,
         manifest: None,
+        artifact: None,
         task_blake3: None,
         original_blake3: None,
         candidate_blake3: None,
@@ -495,6 +505,7 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
     let inputs = manifest.inputs()?;
     report.domain_inputs = inputs.len();
     report.defect_region_inputs = inputs.iter().filter(|i| manifest.inside(i)).count();
+    artifact_probe(session, &manifest, &inputs, report)?;
     let mut cases = Vec::new();
     for name in std::iter::once("repaired".to_owned())
         .chain(corpus().into_iter().map(|(name, _, _)| name.to_owned()))
@@ -595,6 +606,94 @@ fn verdict(
         outside_failures,
         inside_failures,
     }
+}
+
+const ARTIFACT_SOURCE: &str = r#"#include <stdint.h>
+#include <stdio.h>
+
+static int fail(int code) {
+    putchar(code);
+    return 0;
+}
+
+int main(void) {
+    uint8_t buffer[512];
+    size_t size = fread(buffer, 1, sizeof buffer, stdin);
+    if (size < 2) { return fail(2); }
+    uint8_t tag = buffer[0];
+    size_t declared = buffer[1];
+    if (tag != 1) { return fail(1); }
+    if (size != 2 + declared) { return fail(2); }
+    putchar(0);
+    fwrite(buffer + 2, 1, declared, stdout);
+    return 0;
+}
+"#;
+
+fn artifact_probe(
+    session: &mut Session,
+    manifest: &Manifest,
+    inputs: &[Vec<u8>],
+    report: &mut Report,
+) -> Result<()> {
+    let directory = session.root.join("artifact");
+    std::fs::create_dir_all(&directory)?;
+    let source = directory.join("codec.c");
+    std::fs::write(&source, ARTIFACT_SOURCE)?;
+    let binary = directory.join("codec");
+    let compiler = std::env::var("CC").unwrap_or_else(|_| "cc".to_owned());
+    let mut command = std::process::Command::new(&compiler);
+    command
+        .arg("-O2")
+        .arg("-o")
+        .arg(&binary)
+        .arg(&source);
+    let archive = session.command_archive("artifact-build", &command)?;
+    let output = session.capture(&mut command, &archive, None)?;
+    ensure!(
+        output.status == super::ProcessStatus::Success,
+        "The artifact build failed: {}",
+        output.stderr
+    );
+    let mut matches = 0;
+    for input in inputs {
+        let mut run = std::process::Command::new(&binary);
+        run.stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped());
+        let mut child = run.spawn()?;
+        use std::io::Write;
+        child
+            .stdin
+            .as_mut()
+            .context("Open the artifact input")?
+            .write_all(input)?;
+        let result = child.wait_with_output()?;
+        let observed = match result.stdout.first() {
+            Some(0) => Observation::Ok {
+                bytes: result.stdout[1..].to_vec(),
+            },
+            Some(1) => Observation::Err { code: Error::BadTag },
+            _ => Observation::Err {
+                code: Error::BadLength,
+            },
+        };
+        if observed == spec(input) {
+            matches += 1;
+        }
+    }
+    report.artifact = Some(ArtifactRun {
+        compiler: compiler.clone(),
+        binary_blake3: hash_file(&binary)?,
+        matches,
+        total: inputs.len(),
+    });
+    ensure!(
+        matches == inputs.len(),
+        "The artifact matched {matches} of {} domain inputs",
+        inputs.len()
+    );
+    let _ = manifest;
+    Ok(())
 }
 
 fn spawn_candidate(
