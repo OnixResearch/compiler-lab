@@ -961,7 +961,12 @@ Each detection names the first differing field or the wrong output sequence.
 
 The [receipt](../validation/rtl_fabric/receipt.json) keeps the scenarios, the controls, and the cycle counts.
 The lane covers single-clock simulation only, and it makes no synthesis, timing, energy, or physical claim.
-A principal-port selection cover and the retained fabric revision record remain open.
+The commit sequence is part of the check.
+`both-one` must commit `load-a`, `load-b`, `nand`, `dup`, `join`, `publish`.
+`y-first` commits `load-b` first, so the port selection follows the arrival order.
+A swapped-priority control is detected through that sequence.
+
+The receipt pins the SHA-256 of the fabric, the testbench, and the reference, the arbiter rule text, the clock and reset parameters, the cycle bound, and the iverilog version.
 
 ### Egglog scalar candidates
 
