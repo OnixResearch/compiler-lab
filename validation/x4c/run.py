@@ -84,7 +84,26 @@ def main():
                 "detail": "The wrong shift model must fail the pipeline comparison.",
                 "run": control,
             }
-    ok = passed and mutated["outcome"] == "rejected"
+    front = {"outcome": "not_run"}
+    good = TREE / "p4/examples/expressions.p4"
+    bad = TREE / "p4/examples/bad/lexer/constants.p4"
+    if good.is_file() and bad.is_file():
+        accepted = subprocess.run(
+            [str(TOOL), "--check", str(good)], capture_output=True, text=True
+        )
+        rejected = subprocess.run(
+            [str(TOOL), "--check", str(bad)], capture_output=True, text=True
+        )
+        front = {
+            "outcome": "pass" if accepted.returncode == 0 and rejected.returncode != 0 else "failed",
+            "accepted": {"exit_code": accepted.returncode, "input": "p4/examples/expressions.p4"},
+            "rejected": {
+                "exit_code": rejected.returncode,
+                "input": "p4/examples/bad/lexer/constants.p4",
+                "tail": rejected.stderr.strip().splitlines()[-2:],
+            },
+        }
+    ok = passed and mutated["outcome"] == "rejected" and front["outcome"] == "pass"
     receipt = {
         "outcome": "pass" if ok else "failed",
         "pin": {"commit": actual, "tool_sha256": digest, "ports": PORTS, "width": WIDTH},
@@ -94,6 +113,7 @@ def main():
         },
         "cohort": cohort,
         "mutant": mutated,
+        "front_end": front,
         "limit": "The cohort exercises the pinned upstream tests. Passing does not imply full P4, P4 Runtime, or hardware forwarding.",
     }
     (LANE / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")

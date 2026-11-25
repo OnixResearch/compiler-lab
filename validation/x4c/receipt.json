@@ -34,7 +34,7 @@
       "shift"
     ],
     "exit_code": 0,
-    "wall_s": 0.21,
+    "wall_s": 0.11,
     "tail": [
       "test shift::counts::wide_variable_counts ... ok",
       "",
@@ -54,12 +54,24 @@
         "shift::shift_by_egress_port"
       ],
       "exit_code": 101,
-      "wall_s": 28.16,
+      "wall_s": 27.59,
       "tail": [
         "    shift::shift_by_egress_port",
         "",
         "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 65 filtered out; finished in 0.00s"
       ]
+    }
+  },
+  "front_end": {
+    "outcome": "pass",
+    "accepted": {
+      "exit_code": 0,
+      "input": "p4/examples/expressions.p4"
+    },
+    "rejected": {
+      "exit_code": 1,
+      "input": "p4/examples/bad/lexer/constants.p4",
+      "tail": []
     }
   },
   "limit": "The cohort exercises the pinned upstream tests. Passing does not imply full P4, P4 Runtime, or hardware forwarding."

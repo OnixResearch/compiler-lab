@@ -4612,6 +4612,7 @@ The extracted OCaml, the reference parser, OCaml and Zarith, the AFP sessions, a
 The tree pins `89b725c`, and the tool is built by `nix/setup-x4c.py`.
 The run records the cohort output, the oracle values, and one mutant control.
 The mutant changes the expected shift and must fail the pipeline comparison.
+A front-end control accepts an example program and rejects a malformed lexer fixture.
 The run reports `unavailable` when the tree or tool is absent.
 Passing does not imply full P4, P4 Runtime, or hardware forwarding.
 
