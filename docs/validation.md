@@ -915,6 +915,10 @@ No aggregate or switch form appeared, so the corpus's aggregate and control-flow
 Each record pins the generated source digest, so the repro regenerates from its seed.
 `--replay <receipt>` regenerates every recorded disagreement, checks the digest, and needs the same outcome. Both seeds reproduced.
 The classifier has five unit controls: a two-group log is a disagreement, a one-group compile failure is unsupported, an empty log is a harness error, a clean exit is a pass, and a timeout text stays a disagreement because the outputs split.
+
+The lane also runs the checkout's own deliberate fixtures through `cargo test -p difftest`.
+`correct_mir` requires one output across the backends, `invalid_mir` requires one uniform rejection with no UB, and `ub` requires the UB report.
+All three pass, and the receipt keeps their names beside the seed batch.
 The lane claims a disagreement record only.
 Agreement is not a compiler-defect claim, tree borrows stays experimental, and an unsupported intrinsic is not a program defect.
 The retained source for each seed sits under `/tmp/rustlantis-<seed>.rs`.

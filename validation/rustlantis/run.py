@@ -199,6 +199,16 @@ def main() -> int:
                           "bytes": [receipt["original_bytes"], receipt["reduced_bytes"]]}, indent=2))
         return 0
 
+    control = subprocess.run(["cargo", f"+{TOOLCHAIN}", "test", "-p", "difftest"], cwd=checkout,
+                             capture_output=True, text=True, env=env, timeout=1800)
+    control_log = control.stdout + control.stderr
+    control_record = {
+        "outcome": "pass" if control.returncode == 0 else "fail",
+        "tests": [line.split(" ... ")[0].strip().removeprefix("test ")
+                  for line in control_log.splitlines() if line.strip().startswith("test ") and " ... " in line],
+        "tail": control_log.strip().splitlines()[-3:],
+    }
+
     results = []
     for seed in seeds:
         generated = subprocess.run(["./target/release/generate", str(seed)], cwd=checkout,
@@ -255,6 +265,7 @@ def main() -> int:
         "patches": patches,
         "seeds": list(seeds),
         "results": results,
+        "controls": control_record,
         "summary": summary,
         "coverage": coverage,
         "replay": (None if args.replay is None

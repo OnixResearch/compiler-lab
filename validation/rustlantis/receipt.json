@@ -724,6 +724,19 @@
       ]
     }
   ],
+  "controls": {
+    "outcome": "pass",
+    "tests": [
+      "invalid_mir",
+      "correct_mir",
+      "ub"
+    ],
+    "tail": [
+      "     Running unittests src/main.rs (target/debug/build/difftest/9f7faa761d21f596/out/difftest-9f7faa761d21f596)",
+      "     Running tests/test.rs (target/debug/build/difftest/c718a1238f41d4c2/out/test-c718a1238f41d4c2)",
+      "   Doc-tests difftest"
+    ]
+  },
   "summary": {
     "disagreement": 11,
     "unsupported": 26,
