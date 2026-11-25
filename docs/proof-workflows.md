@@ -287,6 +287,10 @@ Before ExVerus starts, the checker freezes contracts, specification definitions,
 Lynette compares executable code.
 `--allow-implementation-repair` allows executable changes only with a frozen harness.
 This option belongs to the ExVerus program, not to `compiler-lab validate`.
+With `--allow-implementation-repair`, also supply `--semantic-policy`.
+The command runs the repair-semantics profile once before ExVerus.
+A missing or failing report stops the run before any candidate check.
+Each candidate row keeps the semantic evidence.
 Contracts, specification definitions, and original assertions must remain unchanged.
 
 Assertion checks preserve scope and previous statements and use the original harness.

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Require the semantic gate on run and recheck implementation repairs.
 - Require a fresh repair-semantics report for implementation repair submissions.
 - Route production repair admission through a typed core and check its finite refinement against the protocol model.
 - Add a default-off Wasm fuzz and shrink lane.

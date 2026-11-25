@@ -131,6 +131,12 @@ pub struct AcceptanceOptions {
     /// Let repair change executable code under the frozen contract and harness.
     #[arg(long)]
     pub allow_implementation_repair: bool,
+    /// Caller-owned repair-semantics policy for implementation repair.
+    #[arg(long)]
+    pub semantic_policy: Option<PathBuf>,
+    /// Checked semantic evidence for the current run.
+    #[arg(skip)]
+    pub(crate) semantic: Option<SemanticEvidence>,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -222,8 +228,8 @@ struct ClaimEvidence {
     admission_core_blake3: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
-struct SemanticEvidence {
+#[derive(Debug, Clone, Serialize, Default)]
+pub(crate) struct SemanticEvidence {
     policy: PathBuf,
     policy_blake3: Option<String>,
     report: Option<PathBuf>,
@@ -244,6 +250,7 @@ struct CheckContext {
     checker: Checker,
     lynette: PathBuf,
     sysroot: PathBuf,
+    semantic: Option<SemanticEvidence>,
 }
 
 pub fn run(options: Options) -> Result<bool> {
@@ -305,9 +312,9 @@ struct SubmissionCandidate {
     provenance: Option<serde_json::Value>,
 }
 
-fn run_semantic_gate(session: &mut Session, policy: &Path) -> SemanticEvidence {
+fn run_semantic_gate(session: &mut Session, policy: Option<&Path>) -> SemanticEvidence {
     let mut evidence = SemanticEvidence {
-        policy: policy.to_owned(),
+        policy: policy.map(Path::to_owned).unwrap_or_default(),
         policy_blake3: None,
         report: None,
         report_blake3: None,
@@ -320,6 +327,11 @@ fn run_semantic_gate(session: &mut Session, policy: &Path) -> SemanticEvidence {
         valid: false,
         passed: false,
         detail: None,
+    };
+    let Some(policy) = policy else {
+        evidence.detail =
+            Some("Implementation repair requires a repair-semantics policy".to_owned());
+        return evidence;
     };
     if !policy.is_file() {
         evidence.detail = Some(format!(
@@ -555,7 +567,8 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
                 false,
             );
         };
-        let evidence = run_semantic_gate(session, &base.join(policy));
+        let policy = base.join(policy);
+        let evidence = run_semantic_gate(session, Some(&policy));
         if !evidence.passed {
             let outcome = if evidence.valid && evidence.outcome.as_deref() == Some("fail") {
                 Outcome::Fail
@@ -645,6 +658,8 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
         verifier: options.verifier.clone(),
         originals: originals_manifest,
         allow_implementation_repair: implementation,
+        semantic_policy: None,
+        semantic: semantic.clone(),
     };
     if let Err(error) = acceptance.verifier.validate() {
         return unavailable(session, &format!("{error:#}"), semantic.as_ref());
@@ -723,6 +738,9 @@ fn invoke(session: &mut Session, options: RunOptions) -> Result<bool> {
         return unavailable(session, &missing.join(". "), None);
     }
     let context = prepare_context(session, &options.acceptance, Some(&options.exverus_root))?;
+    if context.semantic.as_ref().is_some_and(|value| !value.passed) {
+        return finish(session, true, None, None, Vec::new(), 0, &context);
+    }
     let started = SystemTime::now();
     let mut command = Command::new(uv);
     command
@@ -872,6 +890,17 @@ fn prepare_context(
     acceptance: &AcceptanceOptions,
     exverus: Option<&Path>,
 ) -> Result<CheckContext> {
+    let semantic = if acceptance.allow_implementation_repair {
+        match acceptance.semantic.clone() {
+            Some(evidence) => Some(evidence),
+            None => Some(run_semantic_gate(
+                session,
+                acceptance.semantic_policy.as_deref(),
+            )),
+        }
+    } else {
+        None
+    };
     let originals = Originals::load(&acceptance.originals, &session.root.join("originals"))?;
     session.write("originals.json", &originals)?;
     let lynette = match (&acceptance.verifier.lynette, exverus) {
@@ -900,6 +929,7 @@ fn prepare_context(
         checker,
         lynette,
         sysroot,
+        semantic,
     })
 }
 
@@ -911,6 +941,9 @@ fn collect_rows(
     limit: u32,
     context: &CheckContext,
 ) -> Result<(Vec<Row>, usize)> {
+    if context.semantic.as_ref().is_some_and(|value| !value.passed) {
+        return Ok((Vec::new(), 0));
+    }
     let files = status_files(results, since)?;
     let file_count = files.len();
     let mut rows = Vec::new();
@@ -994,6 +1027,7 @@ fn check_candidate(
                 &trace,
                 row.accepted,
             )?);
+            row.semantic = context.semantic.clone();
             Ok(row)
         }
         Err(error) => {
@@ -1405,9 +1439,19 @@ fn finish(
         summary.contract_rejected += usize::from(row.proof_status == "contract-rejected");
     }
     let external_failed = invoking && external_exit_code.is_some_and(|code| code != 0);
+    let semantic_detail = context
+        .semantic
+        .as_ref()
+        .filter(|value| !value.passed)
+        .and_then(|value| value.detail.clone());
+    let detail = semantic_detail.clone().or(external_detail.clone());
     let outcome = if !refinement.passed {
         Outcome::HarnessError
-    } else if rows.is_empty() || external_failed || summary.contract_rejected > 0 {
+    } else if context.semantic.as_ref().is_some_and(|value| !value.passed)
+        || rows.is_empty()
+        || external_failed
+        || summary.contract_rejected > 0
+    {
         Outcome::Fail
     } else if rows.iter().any(|row| row.proof_status == "checker-error") {
         Outcome::HarnessError
@@ -1429,14 +1473,14 @@ fn finish(
         .to_owned(),
         invoking,
         external_exit_code,
-        detail: external_detail.clone(),
+        detail,
         external_detail,
         summary,
         candidates: rows,
         checker_blake3: Some(context.checker.evidence.closure_blake3.clone()),
         originals_manifest_blake3: Some(context.originals.manifest_blake3.clone()),
         refinement: Some(refinement),
-        semantic: None,
+        semantic: context.semantic.clone(),
     };
     session.finish(&report, outcome == Outcome::Pass)
 }
@@ -1543,6 +1587,24 @@ mod tests {
         }
         assert!(reason("fail", "pass").contains("Verus"));
         assert!(reason("pass", "unknown").contains("goal"));
+    }
+
+    #[test]
+    fn a_missing_semantic_policy_is_a_failure() {
+        let directory = tempfile::tempdir().unwrap();
+        let common = CommonOptions {
+            out: directory.path().join("out"),
+            toolchain: crate::PINNED_RUST.to_owned(),
+            timeout_ms: 1000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        };
+        let mut session = common.session().unwrap();
+        let evidence = run_semantic_gate(&mut session, None);
+        assert!(!evidence.valid);
+        assert!(!evidence.passed);
+        assert!(evidence.detail.unwrap().contains("repair-semantics"));
     }
 
     /// The cause reaches the top level beside external_detail.

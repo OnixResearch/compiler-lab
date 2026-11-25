@@ -233,6 +233,8 @@ pub(super) fn run(session: &mut Session, options: Options) -> Result<bool> {
         verifier: options.verifier,
         originals: inputs.originals.clone(),
         allow_implementation_repair: false,
+        semantic_policy: None,
+        semantic: None,
     };
     let context = prepare_context(session, &acceptance, None)?;
     let mut summary = Summary::default();
