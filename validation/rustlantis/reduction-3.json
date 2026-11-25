@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "issue": 198,
+  "seed": 3,
+  "original_bytes": 320936,
+  "reduced_bytes": 320936,
+  "removed_functions": [],
+  "outcome": "no-reduction",
+  "limit": "Whole-function removal only. A lost disagreement keeps the original."
+}

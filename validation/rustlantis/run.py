@@ -52,6 +52,62 @@ def patch(checkout):
     }
 
 
+def blocks(source):
+    """Return (name, start, end) for each top-level fn block."""
+    result = []
+    for match in re.finditer(r"(?m)^fn ([A-Za-z0-9_]+)\(", source):
+        name = match.group(1)
+        start = match.start()
+        index = source.find("{", match.end())
+        depth = 0
+        end = None
+        while index < len(source):
+            char = source[index]
+            if char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    end = index + 1
+                    break
+            index += 1
+        if end is None:
+            continue
+        result.append((name, start, end))
+    return result
+
+
+def disagreement(log, exit_code):
+    return exit_code != 0 and "Undefined Behavior" in log and len(
+        re.findall(r"produced the following output", log)) >= 2
+
+
+def reduce_source(checkout, env, seed, attempts=40):
+    source = Path(f"/tmp/rustlantis-{seed}.rs").read_text()
+    current = source
+    kept_removed = []
+    for _ in range(attempts):
+        candidates = [block for block in blocks(current) if block[0] != "main"]
+        if not candidates:
+            break
+        progressed = False
+        for name, start, end in candidates:
+            candidate = current[:start] + current[end:]
+            path = Path(f"/tmp/rustlantis-{seed}-candidate.rs")
+            path.write_text(candidate)
+            done = subprocess.run(["./target/release/difftest", str(path)], cwd=checkout,
+                                  capture_output=True, text=True, env=env, timeout=1800)
+            log = done.stdout + done.stderr
+            if disagreement(log, done.returncode):
+                current = candidate
+                kept_removed.append(name)
+                progressed = True
+                break
+        if not progressed:
+            break
+    return current, kept_removed
+
+
 def classify(log, exit_code):
     if exit_code == 0:
         return "pass"
@@ -69,6 +125,7 @@ def main() -> int:
     parser.add_argument("--seeds", default="1-7")
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "receipt.json")
     parser.add_argument("--replay", type=Path)
+    parser.add_argument("--reduce", type=int)
     args = parser.parse_args()
     start, _, end = args.seeds.partition("-")
     seeds = range(int(start), int(end or start) + 1)
@@ -90,6 +147,31 @@ def main() -> int:
         replay_expected = {item["seed"]: item for item in previous["results"]
                            if item["outcome"] == "disagreement"}
         seeds = sorted(replay_expected)
+
+    if args.reduce is not None:
+        seed = args.reduce
+        generated = subprocess.run(["./target/release/generate", str(seed)], cwd=checkout,
+                                   capture_output=True, text=True, env=env, timeout=1800)
+        Path(f"/tmp/rustlantis-{seed}.rs").write_text(generated.stdout)
+        reduced, removed = reduce_source(checkout, env, seed)
+        reduced_path = Path(f"/tmp/rustlantis-{seed}-reduced.rs")
+        reduced_path.write_text(reduced)
+        done = subprocess.run(["./target/release/difftest", str(reduced_path)], cwd=checkout,
+                              capture_output=True, text=True, env=env, timeout=1800)
+        log = done.stdout + done.stderr
+        receipt = {
+            "schema": 1, "issue": 198, "seed": seed,
+            "original_bytes": len(Path(f"/tmp/rustlantis-{seed}.rs").read_text()),
+            "reduced_bytes": len(reduced), "removed_functions": removed,
+            "outcome": ("no-reduction" if not removed
+                        else ("disagreement-preserved" if disagreement(log, done.returncode)
+                              else "reduction-lost")),
+            "limit": "Whole-function removal only. A lost disagreement keeps the original.",
+        }
+        args.out.write_text(json.dumps(receipt, indent=2) + "\n")
+        print(json.dumps({"outcome": receipt["outcome"], "removed": removed,
+                          "bytes": [receipt["original_bytes"], receipt["reduced_bytes"]]}, indent=2))
+        return 0
 
     results = []
     for seed in seeds:
