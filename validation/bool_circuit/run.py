@@ -127,6 +127,56 @@ def emit_c(graph, path):
     path.write_text("\n".join(lines) + "\n")
 
 
+def emit_c_batch(graph, path):
+    """Emit a 64-lane bit-packed batch evaluator.
+
+    Lane i of a 64-bit word carries input i of the batch. The output words use
+    the same lane order. A zero-length batch returns immediately.
+    """
+    lines = ["#include <stdio.h>", "#include <stdint.h>", "#include <stddef.h>", "",
+             "/* Lane i of every word carries batch item i. */",
+             "static void eval_batch(const uint8_t *in, uint16_t *out, size_t lanes) {",
+             "    for (size_t base = 0; base < lanes; base += 64) {",
+             "        uint64_t mask = 0;",
+             "        if (lanes - base >= 64) mask = ~(uint64_t)0;",
+             "        else mask = (((uint64_t)1) << (lanes - base)) - 1;"]
+    for index, name in enumerate(graph["inputs"]):
+        lines.append(f"        uint64_t {name} = 0;")
+        lines.append(f"        for (size_t lane = 0; lane < 64; lane++)")
+        lines.append(f"            if (lane < lanes - base)")
+        lines.append(f"                {name} |= ((uint64_t)((in[base + lane] >> {index}) & 1)) << lane;")
+    for node in order(graph):
+        if node["kind"] == "constant":
+            value = "~(uint64_t)0" if node["value"] else "(uint64_t)0"
+            lines.append(f"        uint64_t {node['id']} = {value};")
+        else:
+            op = node["op"]
+            terms = [f"(~{node['a']} & ~{node['b']})", f"(~{node['a']} & {node['b']})",
+                     f"({node['a']} & ~{node['b']})", f"({node['a']} & {node['b']})"]
+            chosen = [term for index, term in enumerate(terms) if (op >> index) & 1]
+            body = " | ".join(chosen) if chosen else "(uint64_t)0"
+            lines.append(f"        uint64_t {node['id']} = {body};")
+    for index, output in enumerate(graph["outputs"]):
+        ref = graph["bindings"][output]
+        lines.append(f"        for (size_t lane = 0; lane < 64; lane++)")
+        lines.append(f"            if (lane < lanes - base)")
+        lines.append(f"                out[base + lane] |= (({ref} >> lane) & 1) << {index};")
+    lines.append("    }")
+    lines.append("}")
+    lines.append("")
+    lines.append("int main(void) {")
+    lines.append(f"    enum {{ TOTAL = {1 << len(graph['inputs'])} }};")
+    lines.append("    uint8_t in[TOTAL];")
+    lines.append("    uint16_t out[TOTAL];")
+    lines.append("    for (unsigned i = 0; i < TOTAL; i++) { in[i] = (uint8_t)i; out[i] = 0; }")
+    lines.append("    eval_batch(in, out, TOTAL);")
+    lines.append("    eval_batch(in, out, 0);")
+    lines.append('    for (unsigned i = 0; i < TOTAL; i++) printf("%u\\n", out[i]);')
+    lines.append("    return 0;")
+    lines.append("}")
+    path.write_text("\n".join(lines) + "\n")
+
+
 def emit_verilog(graph, path):
     width_in = len(graph["inputs"])
     width_out = len(graph["outputs"])
@@ -273,6 +323,14 @@ def main() -> int:
     c_run = subprocess.run([str(work / "circuit")], capture_output=True, text=True, check=True)
     c_values = [int(line) for line in c_run.stdout.split()]
 
+    emit_c_batch(graph, work / "batch.c")
+    wide = "uint16_t" if len(graph["outputs"]) > 8 else "uint8_t"
+    subprocess.run([args.cc, "-O2", "-std=c11", "-Wall", "-Wextra", "-Werror",
+                    "-Wno-unused", str(work / "batch.c"), "-o", str(work / "batch")],
+                   check=True)
+    batch_run = subprocess.run([str(work / "batch")], capture_output=True, text=True, check=True)
+    batch_values = [int(line) for line in batch_run.stdout.splitlines() if line.strip().isdigit()]
+
     emit_verilog(graph, work / "circuit.v")
     emit_tb(graph, work / "tb.v")
     subprocess.run([args.iverilog, "-o", str(work / "sim.vvp"),
@@ -288,10 +346,13 @@ def main() -> int:
         "miter": miter,
         "expected": expected,
         "c": c_values,
+        "batch": batch_values,
+        "batch_matches": batch_values == expected,
         "rtl": rtl_values,
         "c_matches": c_values == expected,
         "rtl_matches": rtl_values == expected,
         "outcome": ("pass" if c_values == expected and rtl_values == expected
+                    and batch_values == expected
                     else "mismatch"),
         "miter_status": None if miter is None else miter["status"],
         "limit": ("Exhaustive over the declared inputs only. The profile is the frozen discrete function. "
