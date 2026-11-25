@@ -4644,6 +4644,8 @@ A `--timeout-s` budget turns an overrun into a distinct `timeout` outcome.
 It applies eleven conservative identities, saturates for five iterations, and extracts the cheapest term.
 The extracted terms are compared with the original expressions on 25 inputs, including boundary values.
 A wrong rule `(And x (Num 1)) -> x` extracts a wrong term, and the input comparison rejects it.
+Each extracted term also becomes a two-i64 LLVM function, and `lli` returns the modeled value on every input.
+Shift counts wrap to zero above the word width, and the emitted module guards that case with a select.
 The run records the rules, the iterations, the cases, the extracted terms, and the comparisons.
 E-graph equality and extraction cost do not prove machine semantics.
 The all-input relation still needs #124.

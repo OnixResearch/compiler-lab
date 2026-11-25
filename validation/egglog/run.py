@@ -64,7 +64,7 @@ def program(rules, cases, iterations):
     return "\n".join(lines) + "\n"
 
 
-def evaluate(term, a, b):
+def parse_term(term):
     tokens = term.replace("(", " ( ").replace(")", " ) ").split()
     position = 0
 
@@ -86,38 +86,97 @@ def evaluate(term, a, b):
             return ("var", name)
         left = parse()
         right = parse()
-        while tokens[position] == ")":
+        if tokens[position] == ")":
             position += 1
-            break
         return (head, left, right)
 
-    def walk(node):
+    return parse()
+
+
+def evaluate_ast(node, a, b):
+    head = node[0]
+    if head == "num":
+        return node[1]
+    if head == "var":
+        return a if node[1] == "a" else b
+    left = evaluate_ast(node[1], a, b)
+    right = evaluate_ast(node[2], a, b)
+    if head == "Add":
+        return (left + right) & MASK
+    if head == "Sub":
+        return (left - right) & MASK
+    if head == "Mul":
+        return (left * right) & MASK
+    if head == "Xor":
+        return left ^ right
+    if head == "And":
+        return left & right
+    if head == "Or":
+        return left | right
+    if head == "Shl":
+        return (left << right) & MASK if right < 64 else 0
+    if head == "Shr":
+        return (left >> right) if right < 64 else 0
+    raise ValueError(f"Unknown operator {head}")
+
+
+def evaluate(term, a, b):
+    return evaluate_ast(parse_term(term), a, b)
+
+
+LLI = Path("/nix/store/3kng3lq3x887gb3f3ml6c95yqndp1igh-llvm-21.1.8/bin/lli")
+
+
+def emit_module(name, node, inputs):
+    lines = ['@fmt = private constant [6 x i8] c"%llu\\0A\\00"',
+             "declare i32 @printf(ptr, ...)"]
+    body = []
+    counter = 0
+
+    def fresh(prefix):
+        nonlocal counter
+        counter += 1
+        return f"%{prefix}{counter}"
+
+    def render(node):
         head = node[0]
         if head == "num":
-            return node[1]
+            return str(node[1])
         if head == "var":
-            return a if node[1] == "a" else b
-        left = walk(node[1])
-        right = walk(node[2])
-        if head == "Add":
-            return (left + right) & MASK
-        if head == "Sub":
-            return (left - right) & MASK
-        if head == "Mul":
-            return (left * right) & MASK
-        if head == "Xor":
-            return left ^ right
-        if head == "And":
-            return left & right
-        if head == "Or":
-            return left | right
+            return f"%arg_{node[1]}"
+        left = render(node[1])
+        right = render(node[2])
+        target = fresh("t")
         if head == "Shl":
-            return (left << right) & MASK if right < 64 else 0
+            body.append(f"  %cmp{counter} = icmp ult i64 {right}, 64")
+            body.append(f"  {target} = shl i64 {left}, {right}")
+            body.append(f"  %sel{counter} = select i1 %cmp{counter}, i64 {target}, i64 0")
+            return f"%sel{counter}"
         if head == "Shr":
-            return (left >> right) if right < 64 else 0
-        raise ValueError(f"Unknown operator {head}")
+            body.append(f"  %cmp{counter} = icmp ult i64 {right}, 64")
+            body.append(f"  {target} = lshr i64 {left}, {right}")
+            body.append(f"  %sel{counter} = select i1 %cmp{counter}, i64 {target}, i64 0")
+            return f"%sel{counter}"
+        instruction = {"Add": "add", "Sub": "sub", "Mul": "mul",
+                       "Xor": "xor", "And": "and", "Or": "or"}[head]
+        body.append(f"  {target} = {instruction} i64 {left}, {right}")
+        return target
 
-    return walk(parse())
+    result = render(node)
+    lines.append(f"define i64 @{name}(i64 %arg_a, i64 %arg_b) {{")
+    lines.append("entry:")
+    lines.extend(body)
+    lines.append(f"  ret i64 {result}")
+    lines.append("}")
+    lines.append("define i32 @main() {")
+    lines.append("entry:")
+    for a, b in inputs:
+        call = fresh("call")
+        lines.append(f"  {call} = call i64 @{name}(i64 {a}, i64 {b})")
+        lines.append(f"  %p{call[2:]} = call i32 (ptr, ...) @printf(ptr @fmt, i64 {call})")
+    lines.append("  ret i32 0")
+    lines.append("}")
+    return "\n".join(lines) + "\n"
 
 
 def run_egglog(text):
@@ -169,8 +228,30 @@ def main():
         if evaluate(MUTANT_CASE[1], a, b) == evaluate(mutant_extracted[MUTANT_CASE[0]], a, b)
     )
     mutant_rejected = mutant_matches < len(inputs)
+    modules = {}
+    module_runs = {}
+    if LLI.is_file():
+        for name in cases:
+            term = extracted[name]
+            text = emit_module(name, parse_term(term), inputs)
+            with tempfile.TemporaryDirectory(prefix="egglog-llvm-") as scratch:
+                path = Path(scratch) / f"{name}.ll"
+                path.write_text(text)
+                run = subprocess.run(
+                    [str(LLI), str(path)], capture_output=True, text=True, timeout=600
+                )
+            observed = [int(line) for line in run.stdout.split() if line.isdigit()]
+            modules[name] = text
+            expected = [evaluate(cases[name], a, b) for a, b in inputs]
+            module_runs[name] = {
+                "exit_code": run.returncode,
+                "observed_matches": sum(1 for o, e in zip(observed, expected) if o == e),
+                "total": len(inputs),
+            }
+    module_ok = all(entry["observed_matches"] == entry["total"]
+                    and entry["exit_code"] == 0 for entry in module_runs.values())
     receipt = {
-        "outcome": "pass" if accepted and mutant_rejected else "failed",
+        "outcome": "pass" if accepted and mutant_rejected and (not module_runs or module_ok) else "failed",
         "pin": {"binary": str(EGGLOG), "version": version},
         "rules": RULES,
         "iterations": 5,
@@ -178,6 +259,8 @@ def main():
         "extracted": extracted,
         "inputs": len(inputs),
         "comparisons": comparisons,
+        "modules": modules,
+        "module_runs": module_runs,
         "mutant": {
             "rule": MUTANT_RULE,
             "case": MUTANT_CASE[0],
