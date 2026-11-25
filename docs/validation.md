@@ -882,6 +882,29 @@ The receipt keeps the compile, oracle, panic, and mutant outcomes distinct.
 The [receipt](../validation/p4_x4c/receipt.json) records the compiler identity, the fixture digest, and the outcomes.
 The lane claims the fixture subset only. The lane stays default off.
 
+### MIR extraction
+
+The opt-in lane extracts a portable record of local MIR facts with `rustc_public`.
+
+```sh
+python3 validation/smir_extract/run.py
+```
+
+The extractor runs on `nightly-2026-10-26` with `rustc-dev` and `rustc_public`, built with `-L <toolchain>/lib/rustlib/aarch64-apple-darwin/lib` and run with `DYLD_LIBRARY_PATH` for the driver library.
+It lives in the lane, outside the main crate.
+
+The record keeps item names, block and local counts, statement counts, terminator kinds, call target names, and spans.
+Numeric compiler ids never leave the process.
+The fixture covers a cross-module call (`inner::helper`), a generic `wrap` instance, a struct, a branch, and a tuple return.
+
+The runner extracts twice and requires identical records.
+The inventory check requires `inner::helper`, `combine`, `wrap`, and `run`, and the call edges from `run` to `inner::helper` and `combine`.
+A corrupted record that renames `combine` is refused.
+
+The record is definition-level only.
+Generic instances, optimized bodies, and external bodies are not covered.
+The Charon comparison is not wired yet.
+
 ### Boolean circuit profile
 
 The opt-in lane admits a frozen acyclic graph of two-input Boolean gates.

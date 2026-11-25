@@ -62,6 +62,7 @@
 - Add the frozen Boolean circuit profile with C and RTL checks.
 - Add the bit-packed batch path to the Boolean circuit lane.
 - Retain the circuit fixture, schema, runner, and tool identities.
+- Add the rustc_public MIR extraction lane.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.
