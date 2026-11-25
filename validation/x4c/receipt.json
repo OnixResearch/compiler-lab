@@ -37,7 +37,7 @@
       "shift"
     ],
     "exit_code": 0,
-    "wall_s": 0.09,
+    "wall_s": 0.22,
     "tail": [
       "test shift::counts::wide_variable_counts ... ok",
       "",
@@ -54,12 +54,70 @@
       ""
     ],
     "exit_code": 0,
-    "wall_s": 0.18,
+    "wall_s": 0.4,
     "tail": [
-      "test vrf_router::vrf_router ... ok",
+      "test vlan_trunk::vlan_trunk ... ok",
       "",
-      "test result: ok. 66 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s"
+      "test result: ok. 66 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s"
     ]
+  },
+  "coverage": {
+    "drop": {
+      "tests": [
+        "hub::drop_precedes_broadcast",
+        "hub::drop_precedes_unicast",
+        "mcast::drop_precedes_nonempty_bitmap"
+      ],
+      "present": true
+    },
+    "multicast": {
+      "tests": [
+        "mcast::bitmap_all_ports",
+        "mcast::bitmap_no_self_replication",
+        "mcast::bitmap_ports_beyond_radix_ignored",
+        "mcast::empty_bitmap_falls_back_to_broadcast"
+      ],
+      "present": true
+    },
+    "table_add": {
+      "tests": [
+        "double_instantiation::instance_tables_hold_separate_entries"
+      ],
+      "present": true
+    },
+    "table_clear": {
+      "tests": [
+        "table_clear::clear_table_entries"
+      ],
+      "present": true
+    },
+    "table_miss": {
+      "tests": [
+        "mcast::no_table_match_yields_no_egress"
+      ],
+      "present": true
+    },
+    "shifts": {
+      "tests": [
+        "shift::counts::wide_variable_counts",
+        "shift::counts::narrow_variable_counts"
+      ],
+      "present": true
+    },
+    "slices": {
+      "tests": [
+        "slice_read::slice_read_across_bytes",
+        "slice_assign_empty::cross_byte_egress_port"
+      ],
+      "present": true
+    },
+    "endianness": {
+      "tests": [
+        "headers::ipv6_header_read_write",
+        "vlan::test_vlan_parse"
+      ],
+      "present": true
+    }
   },
   "mutant": {
     "outcome": "rejected",
@@ -74,7 +132,7 @@
         "shift::shift_by_egress_port"
       ],
       "exit_code": 101,
-      "wall_s": 28.22,
+      "wall_s": 27.73,
       "tail": [
         "    shift::shift_by_egress_port",
         "",

@@ -20,6 +20,20 @@ TREE = ROOT / ".tools/x4c/src"
 TOOL = ROOT / ".tools/x4c/bin/x4c"
 PORTS = [1, 2]
 WIDTH = 128
+COVERAGE = {
+    "drop": ["hub::drop_precedes_broadcast", "hub::drop_precedes_unicast",
+             "mcast::drop_precedes_nonempty_bitmap"],
+    "multicast": ["mcast::bitmap_all_ports", "mcast::bitmap_no_self_replication",
+                  "mcast::bitmap_ports_beyond_radix_ignored",
+                  "mcast::empty_bitmap_falls_back_to_broadcast"],
+    "table_add": ["double_instantiation::instance_tables_hold_separate_entries"],
+    "table_clear": ["table_clear::clear_table_entries"],
+    "table_miss": ["mcast::no_table_match_yields_no_egress"],
+    "shifts": ["shift::counts::wide_variable_counts", "shift::counts::narrow_variable_counts"],
+    "slices": ["slice_read::slice_read_across_bytes",
+               "slice_assign_empty::cross_byte_egress_port"],
+    "endianness": ["headers::ipv6_header_read_write", "vlan::test_vlan_parse"],
+}
 
 
 def unavailable(reason):
@@ -75,6 +89,16 @@ def main():
     cohort = run_tests(TREE, "shift")
     full = run_tests(TREE, "")
     full_passed = full["exit_code"] == 0 and "test result: ok" in "\n".join(full["tail"])
+    listed = subprocess.run(
+        ["cargo", "test", "--release", "-p", "tests", "--", "--list"],
+        cwd=TREE, capture_output=True, text=True, timeout=1800,
+    )
+    names = {line[:-len(": test")] for line in listed.stdout.splitlines() if line.endswith(": test")}
+    coverage = {
+        category: {"tests": tests, "present": all(name in names for name in tests)}
+        for category, tests in COVERAGE.items()
+    }
+    coverage_ok = all(entry["present"] for entry in coverage.values())
     passed = cohort["exit_code"] == 0 and "test result: ok" in "\n".join(cohort["tail"])
     mutated = {"outcome": "not_run"}
     with tempfile.TemporaryDirectory(prefix="x4c-mutant-") as scratch:
@@ -118,7 +142,7 @@ def main():
         }
     ok = (passed and mutated["outcome"] == "rejected"
           and front["outcome"] == "pass" and full_passed
-          and prebuild["outcome"] != "failed")
+          and coverage_ok and prebuild["outcome"] != "failed")
     receipt = {
         "outcome": "pass" if ok else "failed",
         "pin": {"commit": actual, "tool_sha256": digest, "ports": PORTS, "width": WIDTH},
@@ -129,6 +153,7 @@ def main():
         "prebuild": prebuild,
         "cohort": cohort,
         "full_suite": full,
+        "coverage": coverage,
         "mutant": mutated,
         "front_end": front,
         "limit": "The cohort exercises the pinned upstream tests. Passing does not imply full P4, P4 Runtime, or hardware forwarding.",
