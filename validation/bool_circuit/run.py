@@ -276,6 +276,11 @@ def yosys_miter(graph, values, work, yosys):
     return {"exit": done.returncode, "status": status, "stderr": done.stderr[-300:]}
 
 
+def tool_version(command, flag):
+    done = subprocess.run([command, flag], capture_output=True, text=True)
+    return (done.stdout + done.stderr).strip().splitlines()[0] if (done.stdout + done.stderr).strip() else "unknown"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--fixture", type=Path, required=True)
@@ -288,7 +293,15 @@ def main() -> int:
     args = parser.parse_args()
     graph = json.loads(args.fixture.read_text())
     problems = validate(graph)
+    import hashlib
     receipt = {"schema": 1, "issue": 191, "fixture": str(args.fixture.name),
+               "fixture_sha256": hashlib.sha256(args.fixture.read_bytes()).hexdigest(),
+               "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+               "schema_revision": graph.get("revision"),
+               "interface": graph.get("interface"),
+               "tools": {"cc": tool_version(args.cc, "--version"),
+                         "iverilog": tool_version(args.iverilog, "-V"),
+                         "yosys": "yosys 0.62" if args.skip_miter else tool_version(args.yosys, "-V")},
                "inputs": len(graph["inputs"]), "outputs": len(graph["outputs"]),
                "nodes": len(graph["nodes"]), "validation": problems}
     if problems:

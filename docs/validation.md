@@ -910,7 +910,13 @@ Every Boolean input is checked for the scalar C, the bit-packed batch C, and the
 Six invalid controls are refused: a duplicate id, a missing reference, a cycle, an invalid truth table, a binding drift, and an over-bound input list.
 The Yosys miter is separate evidence: `all-gates` is proven, and `incrementer` is unproven and reported as unknown.
 
-The lane covers the frozen discrete function only. Export parity is not a claim about any training model.
+The receipt pins the fixture digest, the schema revision, the runner digest, the declared interface encodings, and the compiler, simulator, and Yosys versions.
+The lane covers the frozen discrete function only.
+Export parity is not a claim about any training model.
+
+The hardware/source-closure integration in the RTL equivalence lane is not wired yet.
+That lane fixes a 64-bit port interface, and a Boolean-network profile needs a parametrized port check and a new contract function.
+The CIRCT route belongs to #126.
 
 ### Related work: C-to-Rust equivalence proofs
 

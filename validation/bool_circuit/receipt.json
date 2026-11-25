@@ -2,6 +2,18 @@
   "schema": 1,
   "issue": 191,
   "fixture": "all-gates.json",
+  "fixture_sha256": "6d80fcf78b58565b0471b704db72d94e452ebfbbb8bc69c981ad30d32783f0c8",
+  "runner_sha256": "fbe98e3c1fb674b2f210d362c35c76d8a52495dcedfe5dc0d4409863662e28bb",
+  "schema_revision": "1",
+  "interface": {
+    "input_encoding": "bit 0 is the first input",
+    "output_encoding": "bit i is the i-th output"
+  },
+  "tools": {
+    "cc": "clang version 21.1.8",
+    "iverilog": "Icarus Verilog version 13.0 (stable) (v13_0)",
+    "yosys": "Yosys 0.62 (git sha1 v0.62, clang++ 21.1.8 -fPIC -O3)"
+  },
   "inputs": 2,
   "outputs": 16,
   "nodes": 16,
