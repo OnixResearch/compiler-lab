@@ -33,7 +33,10 @@ def build(extractor, binary):
 
 def extract(binary, fixture):
     env = dict(os.environ, DYLD_LIBRARY_PATH=str(LIB))
-    done = subprocess.run([str(binary), "--edition", "2021", str(fixture), "--crate-type", "lib"],
+    import tempfile
+    out_dir = tempfile.mkdtemp()
+    done = subprocess.run([str(binary), "--edition", "2021", str(fixture), "--crate-type", "lib",
+                           "--out-dir", out_dir],
                           capture_output=True, text=True, env=env, timeout=1800)
     lines = [line for line in done.stdout.splitlines() if line.strip().startswith("{")]
     return (json.loads(lines[-1]) if lines else None), done.stderr[-400:]
