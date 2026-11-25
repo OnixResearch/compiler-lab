@@ -524,6 +524,11 @@ This check does not expand arbitrary macros.
 
 `--max-source-bytes` defaults to 262,144 and accepts `1` or more.
 `--trials` defaults to 100 and `--seed` defaults to 1.
+`--structural-operators` adds shift and comparison edits to the default `syn` family.
+The default family stays unchanged.
+The flag records the exact operator edit in each trial.
+The [structural control](../validation/source_fuzz/structural/run/report.json) compiles four trials with shift and comparison edits.
+This is a bounded `syn` pilot. It is not the ast-grep adapter from #108.
 A campaign needs at least one trial, and a zero count is an invalid argument.
 Internal-feature seeds need `--include-internal`.
 Each failure has an explicit contract, such as an ICE marker or assertion.

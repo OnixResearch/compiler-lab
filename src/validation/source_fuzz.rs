@@ -48,6 +48,9 @@ pub enum Action {
         /// Maximum proposal attempts per failure, plus one bounded final replay.
         #[arg(long, default_value_t = 0)]
         reduce_steps: u32,
+        /// Include shift and comparison operators in the mutation family.
+        #[arg(long)]
+        structural_operators: bool,
     },
     /// Compile retained external candidates under a frozen seed and envelope.
     External {
@@ -270,6 +273,7 @@ pub fn run(options: Options) -> Result<bool> {
             include_internal,
             max_source_bytes,
             reduce_steps,
+            structural_operators,
         } => {
             ensure!(*trials > 0, "A campaign needs at least one trial");
             ensure!(
@@ -282,6 +286,7 @@ pub fn run(options: Options) -> Result<bool> {
             let request = serde_json::json!({"manifest": manifest, "trials": trials, "seed": seed,
                 "include_internal": include_internal, "max_source_bytes": max_source_bytes,
                 "reduce_steps": reduce_steps, "reference_toolchain": reference_toolchain,
+                "structural_operators": structural_operators,
                 "isolation": "bounded child processes, not an OS sandbox", "execution": "compile only"});
             let mut report = Report {
                 schema: 2,
@@ -389,7 +394,7 @@ pub fn run(options: Options) -> Result<bool> {
                         .into()
                     });
                     if screen.eligible {
-                        match mutation_sites(&input.original_source) {
+                        match mutation_sites(&input.original_source, *structural_operators) {
                             Ok(0) => {
                                 screen.eligible = false;
                                 screen.reason = "no_supported_syntax_mutation".into();
@@ -434,7 +439,8 @@ pub fn run(options: Options) -> Result<bool> {
                 for trial_index in 0..*trials {
                     let (input, original_directory) =
                         &eligible[trial_index as usize % eligible.len()];
-                    let (source, mutations) = mutate(&input.original_source, &mut rng)?;
+                    let (source, mutations) =
+                        mutate(&input.original_source, &mut rng, *structural_operators)?;
                     let relative = PathBuf::from(format!("trials/{trial_index:06}"));
                     let directory = session.root.join(&relative);
                     prepare_trial(&directory, input, original_directory, &source)?;
@@ -1583,12 +1589,16 @@ struct Mutator {
     target: usize,
     seen: usize,
     replacement: u64,
+    structural: bool,
     change: Option<String>,
 }
 impl VisitMut for Mutator {
     fn visit_expr_mut(&mut self, expression: &mut syn::Expr) {
-        let candidate = matches!(expression, syn::Expr::Lit(value) if matches!(value.lit, syn::Lit::Int(_) | syn::Lit::Bool(_)))
+        let mut candidate = matches!(expression, syn::Expr::Lit(value) if matches!(value.lit, syn::Lit::Int(_) | syn::Lit::Bool(_)))
             || matches!(expression, syn::Expr::Binary(value) if matches!(value.op, syn::BinOp::Add(_) | syn::BinOp::Sub(_) | syn::BinOp::Mul(_) | syn::BinOp::BitXor(_) | syn::BinOp::BitOr(_) | syn::BinOp::BitAnd(_)));
+        if self.structural {
+            candidate |= matches!(expression, syn::Expr::Binary(value) if matches!(value.op, syn::BinOp::Shl(_) | syn::BinOp::Shr(_) | syn::BinOp::Eq(_) | syn::BinOp::Ne(_) | syn::BinOp::Lt(_) | syn::BinOp::Le(_) | syn::BinOp::Gt(_) | syn::BinOp::Ge(_)));
+        }
         if candidate {
             let current = self.seen;
             self.seen += 1;
@@ -1619,6 +1629,14 @@ impl VisitMut for Mutator {
                             syn::BinOp::Mul(_) => syn::parse_quote!(^),
                             syn::BinOp::BitXor(_) => syn::parse_quote!(|),
                             syn::BinOp::BitOr(_) => syn::parse_quote!(&),
+                            syn::BinOp::Shl(_) => syn::parse_quote!(>>),
+                            syn::BinOp::Shr(_) => syn::parse_quote!(<<),
+                            syn::BinOp::Eq(_) => syn::parse_quote!(!=),
+                            syn::BinOp::Ne(_) => syn::parse_quote!(==),
+                            syn::BinOp::Lt(_) => syn::parse_quote!(<=),
+                            syn::BinOp::Le(_) => syn::parse_quote!(<),
+                            syn::BinOp::Gt(_) => syn::parse_quote!(>=),
+                            syn::BinOp::Ge(_) => syn::parse_quote!(>),
                             _ => syn::parse_quote!(^),
                         };
                     }
@@ -1634,19 +1652,20 @@ impl VisitMut for Mutator {
     }
 }
 
-fn mutation_sites(source: &str) -> Result<usize> {
+fn mutation_sites(source: &str, structural: bool) -> Result<usize> {
     let mut file = syn::parse_file(source)?;
     let mut counter = Mutator {
         target: usize::MAX,
         seen: 0,
         replacement: 0,
+        structural,
         change: None,
     };
     counter.visit_file_mut(&mut file);
     Ok(counter.seen)
 }
 
-fn mutate(source: &str, rng: &mut Random) -> Result<(String, Vec<String>)> {
+fn mutate(source: &str, rng: &mut Random, structural: bool) -> Result<(String, Vec<String>)> {
     let mut file = syn::parse_file(source)?;
     let mut changes = Vec::new();
     for _ in 0..1 + rng.next() % 4 {
@@ -1654,6 +1673,7 @@ fn mutate(source: &str, rng: &mut Random) -> Result<(String, Vec<String>)> {
             target: usize::MAX,
             seen: 0,
             replacement: 0,
+            structural,
             change: None,
         };
         counter.visit_file_mut(&mut file);
@@ -1665,6 +1685,7 @@ fn mutate(source: &str, rng: &mut Random) -> Result<(String, Vec<String>)> {
             target: (rng.next() % counter.seen as u64) as usize,
             seen: 0,
             replacement: rng.next(),
+            structural,
             change: None,
         };
         mutation.visit_file_mut(&mut file);
@@ -2465,14 +2486,43 @@ mod tests {
     }
 
     #[test]
+    fn structural_operators_add_shift_and_comparison_sites() {
+        let source = "fn f(x: u64, y: u64) -> bool { (x << y) == x && x < y }";
+        assert_eq!(mutation_sites(source, false).unwrap(), 0);
+        assert_eq!(mutation_sites(source, true).unwrap(), 3);
+        let mut rng = Random(1);
+        let (mutated, changes) = mutate(source, &mut rng, true).unwrap();
+        assert!(!changes.is_empty());
+        assert_ne!(mutated, source);
+        syn::parse_file(&mutated).unwrap();
+    }
+
+    #[test]
+    fn structural_operators_ignore_strings_comments_and_generic_arguments() {
+        let source = "// x << y\nfn f<T: Ord>(x: T, y: T) -> bool { let _ = \"a == b\"; x < y }";
+        assert_eq!(mutation_sites(source, true).unwrap(), 1);
+    }
+
+    #[test]
+    fn structural_mutations_are_deterministic() {
+        let source = "fn f(x: u64, y: u64) -> bool { (x << y) == x }";
+        let mut first = Random(9);
+        let mut second = Random(9);
+        assert_eq!(
+            mutate(source, &mut first, true).unwrap(),
+            mutate(source, &mut second, true).unwrap()
+        );
+    }
+
+    #[test]
     fn deterministic_mutations_change_multiple_source_families() {
         let (manifest, base) = load_manifest(None).unwrap();
         let mut first = Random(7123);
         let mut second = Random(7123);
         for seed in manifest.seeds.iter().take(5) {
             let source = load_source(&base, &seed.source, 65536).unwrap();
-            let a = mutate(&source, &mut first).unwrap();
-            let b = mutate(&source, &mut second).unwrap();
+            let a = mutate(&source, &mut first, false).unwrap();
+            let b = mutate(&source, &mut second, false).unwrap();
             assert_eq!(a, b);
             assert!(!a.1.is_empty());
             syn::parse_file(&a.0).unwrap();
@@ -3096,6 +3146,7 @@ mod tests {
                     include_internal: false,
                     max_source_bytes: 1024,
                     reduce_steps: 0,
+                    structural_operators: false,
                 },
             })
             .unwrap()

@@ -1,0 +1,17 @@
+{
+  "manifest": {
+    "id": "structural",
+    "source": "structural.rs",
+    "origin": "compiler-lab structural control",
+    "revision": "1",
+    "edition": "2024",
+    "crate_type": "lib",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "original_source": "pub fn structural(x: u64, y: u64) -> bool {\n    (x << y) == x\n}\n",
+  "original_blake3": "4b4706a91b4d21463e7586aac36f6b40655141df07dd611538d4c09dc68cacfa",
+  "dependencies": [],
+  "category": "ordinary"
+}
