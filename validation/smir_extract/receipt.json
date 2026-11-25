@@ -123,8 +123,10 @@
   "problems": [],
   "control": {
     "mutated": "call target and item name",
-    "refused": true
+    "refused": true,
+    "truncation": "refused"
   },
+  "record_limit": 4194304,
   "outcome": "pass",
   "limit": "Definition-level records only. Generic instances and optimized bodies are not covered. Numeric compiler ids are not retained."
 }

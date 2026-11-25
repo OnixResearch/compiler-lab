@@ -69,6 +69,7 @@
 - Record the MIR phase in the extractor record.
 - Record the monomorphized instances beside the definition items.
 - Check the opaque callee and the record-field staleness.
+- Refuse a truncated or oversized extractor record.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.

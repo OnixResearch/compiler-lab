@@ -906,6 +906,7 @@ The inventory check requires `inner::helper`, `combine`, `wrap`, and `run`, and 
 A corrupted record that renames `combine` is refused.
 An opaque `extern "C"` callee appears in `run`'s call targets without a local definition, which keeps the unresolved target visible.
 `--expect <receipt>` also refuses a changed flag list, dependency list, or MIR phase.
+A record over the 4 MiB limit or a truncated record is refused, and a half-cut copy of the valid record is used as the control.
 
 The record is definition-level only.
 Generic instances, optimized bodies, and external bodies are not covered.

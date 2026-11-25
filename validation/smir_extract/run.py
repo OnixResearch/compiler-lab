@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+RECORD_LIMIT = 4 * 1024 * 1024
 RUSTUP_HOME = ROOT / ".devenv/state/rustup"
 TOOLCHAIN = "nightly-2026-10-26"
 LIB = RUSTUP_HOME / f"toolchains/{TOOLCHAIN}-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/lib"
@@ -39,7 +40,15 @@ def extract(binary, fixture):
                            "--out-dir", out_dir],
                           capture_output=True, text=True, env=env, timeout=1800)
     lines = [line for line in done.stdout.splitlines() if line.strip().startswith("{")]
-    return (json.loads(lines[-1]) if lines else None), done.stderr[-400:]
+    if not lines:
+        return None, done.stderr[-400:]
+    raw = lines[-1]
+    if len(raw.encode()) > RECORD_LIMIT:
+        return None, "record over the size limit"
+    try:
+        return json.loads(raw), done.stderr[-400:]
+    except json.JSONDecodeError:
+        return None, "record is truncated or malformed"
 
 
 def main() -> int:
@@ -147,6 +156,17 @@ def main() -> int:
                 if expected not in charon["overlap"]:
                     problems.append(f"charon overlap missing {expected}")
 
+    truncated = None
+    if first is not None:
+        raw = json.dumps(first)[: len(json.dumps(first)) // 2]
+        try:
+            json.loads(raw)
+            truncated = "parsed"
+        except json.JSONDecodeError:
+            truncated = "refused"
+    if truncated != "refused":
+        problems.append("truncated-record control was accepted")
+
     import copy
     control = copy.deepcopy(first) if first else None
     control_problems = []
@@ -175,7 +195,9 @@ def main() -> int:
         "record": first,
         "charon": charon,
         "problems": problems,
-        "control": {"mutated": "call target and item name", "refused": bool(control_problems)},
+        "control": {"mutated": "call target and item name", "refused": bool(control_problems),
+                    "truncation": truncated},
+        "record_limit": RECORD_LIMIT,
         "outcome": "pass" if not problems else "fail",
         "limit": ("Definition-level records only. Generic instances and optimized bodies are not covered. "
                   "Numeric compiler ids are not retained."),
