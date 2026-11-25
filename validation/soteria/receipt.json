@@ -1,54 +1,62 @@
 {
-  "schema": 1,
-  "issue": 252,
-  "tool": {
-    "name": "cargo-soteria",
-    "version": "0.2.1",
-    "source": "https://github.com/sunshowers/cargo-soteria",
-    "revision": "ccc525591ab91af9fee8728db9074903ae0a6e20",
-    "owner_patch": "REPO_OWNER changed from soteria-tools to N1ark"
+  "outcome": "pass",
+  "pin": {
+    "iddqd": "a794b0a57d18ca3ef5cc261cfbcb6b970301acb4",
+    "clang": "/nix/store/qsl14qgcaf1y526f6an28kp1s8pal3h1-clang-21.1.8/bin/clang",
+    "llvm_lib": "/nix/store/a4diviv95h6165dydslhz01mi5wyg4am-llvm-21.1.8-lib/lib"
   },
-  "iddqd": {
-    "source": "https://github.com/oxidecomputer/iddqd",
-    "revision": "a794b0a57d18ca3ef5cc261cfbcb6b970301acb4",
-    "harness": "crates/iddqd/tests/soteria"
+  "soteria": {
+    "home": "/Users/brittonr/.soteria",
+    "binary": "/Users/brittonr/.soteria/0.2.1/bin/soteria-rust"
   },
-  "setup": {
-    "command": "cargo soteria setup",
-    "exit_code": 0,
-    "note": "The bundle installed after the owner patch."
+  "runs": {
+    "library_proof": {
+      "command": [
+        "scripts/soteria-rust",
+        "exec",
+        "crates/iddqd",
+        "--no-color",
+        "--ignore-leaks",
+        "--filter",
+        "::item_set_insert_assigns_dense_indexes$"
+      ],
+      "exit_code": 0,
+      "wall_s": 6.27,
+      "proofs": 1,
+      "sequential_atomics": false,
+      "tail": [
+        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 18.21ms, ran 1 branch",
+        "",
+        "Compiling... done in 6.16s"
+      ]
+    },
+    "law_suite": {
+      "command": [
+        "scripts/soteria-rust",
+        "exec",
+        "crates/iddqd",
+        "--test",
+        "soteria",
+        "--no-color",
+        "--ignore-leaks"
+      ],
+      "exit_code": 0,
+      "wall_s": 43.72,
+      "proofs": 12,
+      "sequential_atomics": true,
+      "tail": [
+        "note: soteria::tri_hash_map::overwrite_fail_fast_is_sound#1: done in 0.21s, ran 1 branch",
+        "",
+        "Compiling... done in 14.54s"
+      ]
+    }
   },
-  "outcome": "incompatible",
-  "analysis_ran": false,
-  "limitations": [
-    "The public nightly bundle installs.",
-    "The library ULLBC compile passed.",
-    "The iddqd test-target ULLBC compile found no Soteria entry points.",
-    "No ordered-map obligation was evaluated.",
-    "The iddqd pin and harness stay out of the default path.",
-    "The default lanes stay unchanged.",
-    "Removing the cfg gate did not expose any entry point."
-  ],
-  "bundle": {
-    "repository": "https://github.com/N1ark/soteria",
-    "release": "nightly",
-    "published": "2026-10-02T08:19:09Z",
-    "asset": "soteria-rust-macos-arm64.zip",
-    "asset_sha256": "d8452b27c27ab7c2e584149b6eb7f97e94a0058745de887d1e718ffab81ce578",
-    "installed": "/Users/brittonr/.soteria/0.2.1",
-    "gmp_patch": "install_name_tool rewrote the Homebrew GMP path to the Nix GMP"
-  },
-  "run": {
-    "command": "cargo nextest run -p iddqd-soteria-runner --profile soteria --run-ignored all -E 'binary_id(iddqd-soteria-runner::runner)'",
-    "environment": "CC=/usr/bin/clang; CXX=/usr/bin/clang++; CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER=/usr/bin/clang",
-    "exit_code": 105,
-    "library_ullbc": "pass",
-    "test_target_ullbc": "fail: No entry points found"
-  },
-  "probe": {
-    "change": "Removed #![cfg(soteria)] from tests/soteria/main.rs in a copy.",
-    "command": "scripts/soteria-rust exec crates/iddqd --test soteria --filter ::id_ord_map::lawful_roundtrip$",
-    "exit_code": 2,
-    "result": "No entry points found"
+  "trust": {
+    "checked": [
+      "The Soteria Rust symbolic executor and its Z3 solver",
+      "charon and obol for the ULLBC build",
+      "The pinned iddqd harness at the recorded commit"
+    ],
+    "limit": "Atomic intrinsics run as sequential code, so concurrent behaviour is not modeled. The laws are bounded symbolic checks, not a universal collection proof."
   }
 }

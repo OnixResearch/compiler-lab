@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Run the pinned Soteria law suite on the iddqd harness.
+
+The lane is opt-in. It reports unavailable when a pinned tool is absent.
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+LANE = Path(__file__).resolve().parent
+IDDQD = ROOT / ".tools/iddqd"
+PIN = "a794b0a57d18ca3ef5cc261cfbcb6b970301acb4"
+SOTERIA_HOME = Path.home() / ".soteria"
+CLANG = Path("/nix/store/qsl14qgcaf1y526f6an28kp1s8pal3h1-clang-21.1.8/bin/clang")
+LLVM_LIB = Path("/nix/store/a4diviv95h6165dydslhz01mi5wyg4am-llvm-21.1.8-lib/lib")
+EXPECTED_PROOFS = 12
+
+
+def unavailable(reason):
+    receipt = {"outcome": "unavailable", "detail": reason}
+    (LANE / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    print(json.dumps(receipt))
+    return 1
+
+
+def head():
+    run = subprocess.run(
+        ["git", "-C", str(IDDQD), "rev-parse", "HEAD"],
+        capture_output=True, text=True, check=False,
+    )
+    return run.stdout.strip()
+
+
+def soteria_bin():
+    candidates = sorted(SOTERIA_HOME.glob("*/bin/soteria-rust"), reverse=True)
+    return candidates[0] if candidates else None
+
+
+def main():
+    if not IDDQD.is_dir():
+        return unavailable("The pinned iddqd tree is absent")
+    actual = head()
+    if actual != PIN:
+        return unavailable(f"The pinned iddqd commit changed: {actual}")
+    if soteria_bin() is None:
+        return unavailable("The Soteria install is absent")
+    if not CLANG.is_file() or not LLVM_LIB.is_dir():
+        return unavailable("The pinned clang and LLVM library are absent")
+    with tempfile.TemporaryDirectory(prefix="soteria-cc-") as scratch:
+        wrapper = Path(scratch) / "cc"
+        wrapper.write_text(
+            "#!/bin/sh\n"
+            f"exec env -u DYLD_FALLBACK_LIBRARY_PATH DYLD_LIBRARY_PATH={LLVM_LIB} "
+            f"{CLANG} \"$@\"\n"
+        )
+        wrapper.chmod(0o755)
+        environment = dict(os.environ)
+        environment["PATH"] = f"{scratch}:{environment['PATH']}"
+        environment["SOTERIA_HOME"] = str(SOTERIA_HOME)
+        runs = {}
+        for name, arguments in (
+            ("library_proof", ["exec", "crates/iddqd", "--no-color", "--ignore-leaks",
+                               "--filter", "::item_set_insert_assigns_dense_indexes$"]),
+            ("law_suite", ["exec", "crates/iddqd", "--test", "soteria",
+                           "--no-color", "--ignore-leaks"]),
+        ):
+            import shutil as _shutil
+            _shutil.rmtree(IDDQD / "target/soteria", ignore_errors=True)
+            started = time.monotonic()
+            run = subprocess.run(
+                ["bash", "scripts/soteria-rust", *arguments], cwd=IDDQD,
+                capture_output=True, text=True, timeout=3600, env=environment,
+            )
+            output = run.stdout + run.stderr
+            proofs = len(re.findall(r"done in [0-9.]+ ?m?s, ran [0-9]+ branch(?:es)?", output))
+            runs[name] = {
+                "command": ["scripts/soteria-rust", *arguments],
+                "exit_code": run.returncode,
+                "wall_s": round(time.monotonic() - started, 2),
+                "proofs": proofs,
+                "sequential_atomics": "An atomic intrinsic was encountered" in output,
+                "tail": output.strip().splitlines()[-3:],
+            }
+    law = runs["law_suite"]
+    ok = (runs["library_proof"]["exit_code"] == 0
+          and law["exit_code"] == 0
+          and law["proofs"] == EXPECTED_PROOFS
+          and "error" not in "\n".join(law["tail"]))
+    receipt = {
+        "outcome": "pass" if ok else "failed",
+        "pin": {"iddqd": actual, "clang": str(CLANG), "llvm_lib": str(LLVM_LIB)},
+        "soteria": {"home": str(SOTERIA_HOME), "binary": str(soteria_bin())},
+        "runs": runs,
+        "trust": {
+            "checked": [
+                "The Soteria Rust symbolic executor and its Z3 solver",
+                "charon and obol for the ULLBC build",
+                "The pinned iddqd harness at the recorded commit",
+            ],
+            "limit": "Atomic intrinsics run as sequential code, so concurrent behaviour is not modeled. The laws are bounded symbolic checks, not a universal collection proof.",
+        },
+    }
+    (LANE / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    print(json.dumps({"outcome": receipt["outcome"], "proofs": law["proofs"]}))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

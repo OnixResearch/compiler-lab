@@ -61,6 +61,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `pipeline` without Charon, Eurydice, or a C compiler | `unavailable` with one error per missing tool |
 | [Isabelle session](#isabelle-session) | Extracted Isabelle Wasm interpreter on one retained integer module |
 | [x4c cohort](#x4c-shift-cohort) | Pinned P4-to-Rust shifts with an independent model and a mutant control |
+| [Soteria laws](#soteria-law-checks) | Pinned iddqd laws under the Soteria symbolic executor |
 
 ## Reports
 
@@ -4621,6 +4622,16 @@ The mutant changes the expected shift and must fail the pipeline comparison.
 A front-end control accepts an example program and rejects a malformed lexer fixture.
 The run reports `unavailable` when the tree or tool is absent.
 Passing does not imply full P4, P4 Runtime, or hardware forwarding.
+
+## Soteria law checks
+
+`validation/soteria/run.py` runs the pinned iddqd law suite under Soteria.
+The tree pins `a794b0a`, and the Soteria install comes from `cargo soteria setup`.
+The runner wraps the pinned clang so the wrapper loads its own LLVM library.
+One library proof and 12 law proofs complete with symbolic branches.
+Atomic intrinsics run as sequential code, so concurrent behaviour is not modeled.
+The laws are bounded symbolic checks, not a universal collection proof.
+The runner reports `unavailable` when the tree, the Soteria install, or the clang paths are absent.
 
 ## Snapshots
 
