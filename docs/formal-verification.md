@@ -105,10 +105,12 @@ Capture needs native AArch64. Linux can recheck retained certificates without co
 
 Setup needs Nix with flakes, Python 3, initial network access, and a new setup directory.
 It authenticates upstream archives and the complete checker closure.
+If a configured binary cache does not answer, `--option substituters https://cache.nixos.org` limits substitutes to the public cache and lets the setup finish.
 The build declares Bash and patches script interpreters. Linux needs no `/bin/bash` sandbox bind.
 
 ```sh
-nix develop .#build-system --command python3 nix/setup-assembly-proof.py \
+nix develop .#build-system --option substituters https://cache.nixos.org \
+  --command python3 nix/setup-assembly-proof.py \
   --out .tools/assembly-proof-checker
 nix develop --command cargo build --locked
 ./target/debug/compiler-lab validate assembly-proof \
