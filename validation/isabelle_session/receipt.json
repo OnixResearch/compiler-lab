@@ -1,0 +1,70 @@
+{
+  "outcome": "pass",
+  "host": {
+    "os": "Darwin",
+    "arch": "arm64"
+  },
+  "module": {
+    "path": "validation/isabelle_session/scalar.wasm",
+    "sha256": "67a82008a868fad84ddf4cbdd43ccfcab0f3d294145d7046bdecba4ffad53a4d"
+  },
+  "coq_lane": {
+    "case": "src/validation/wasm_proof/scalar.json",
+    "outcome": "pass",
+    "detail": "Two fresh kernels accepted the exact-module theorem."
+  },
+  "results": [
+    {
+      "input": [
+        0,
+        0
+      ],
+      "outcome": "pass",
+      "value": 0,
+      "wall_ms": 7.826,
+      "peak_rss_mib": 20.8,
+      "command": [
+        "/Users/brittonr/git/compiler-lab/validation/isabelle_session/scalar.wasm",
+        "-e",
+        "(invoke \"generated\" (i64.const 0) (i64.const 0))"
+      ],
+      "stderr": ""
+    },
+    {
+      "input": [
+        18446744073709551615,
+        1
+      ],
+      "outcome": "pass",
+      "value": 131072,
+      "wall_ms": 7.365,
+      "peak_rss_mib": 20.8,
+      "command": [
+        "/Users/brittonr/git/compiler-lab/validation/isabelle_session/scalar.wasm",
+        "-e",
+        "(invoke \"generated\" (i64.const 18446744073709551615) (i64.const 1))"
+      ],
+      "stderr": ""
+    }
+  ],
+  "expected": [
+    0,
+    131072
+  ],
+  "trust": {
+    "checked": [
+      "The Isabelle/HOL kernel and the pinned WasmCert-Isabelle model",
+      "The extracted OCaml definitions from WasmCert-Isabelle d9b4659",
+      "The reference-interpreter parser and numerics",
+      "OCaml and Zarith",
+      "The AFP sessions and Nix"
+    ],
+    "unused": [
+      "Float operations",
+      "SIMD operations",
+      "Host calls"
+    ],
+    "limit": "The session enables quick_and_dirty, so the build does not check the soundness proofs soundly."
+  },
+  "agreement": true
+}

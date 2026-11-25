@@ -59,6 +59,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [`mm0-certificate`](formal-verification.md#mm0-certificate-admission) | Caller-frozen MM0 certificate admission with the pinned parser-enabled `mm0-c` and required controls |
 | `ecosystem`, `pipeline`, `provenance`, `oracle-matrix`, `repair` | See [proof workflows](proof-workflows.md). |
 | `pipeline` without Charon, Eurydice, or a C compiler | `unavailable` with one error per missing tool |
+| [Isabelle session](#isabelle-session) | Extracted Isabelle Wasm interpreter on one retained integer module |
 
 ## Reports
 
@@ -4591,6 +4592,18 @@ Compilation alone does not prove target execution.
 Emulator and runtime evidence do not establish native hardware behavior.
 A target detail and each observation detail end with one full stop.
 A target pass names its stages.
+
+## Isabelle session
+
+The `validation/isabelle_session/run.py` script runs the extracted Isabelle Wasm interpreter on the retained scalar module.
+It is opt-in and needs the pinned Isabelle heap, the extracted interpreter, and the module bytes.
+The script reports `unavailable` when a pinned tool is absent.
+It records wall time, peak memory, the exact command, and the outcome for each input.
+The run agrees with the Coq lane for the same module.
+The session enables `quick_and_dirty`, so the build does not check the soundness proofs soundly.
+The module uses only integer instructions.
+Float, SIMD, and host-call facilities are unused and named as such.
+The extracted OCaml, the reference parser, OCaml and Zarith, the AFP sessions, and Nix form the trust boundary.
 
 ## Snapshots
 
