@@ -3,7 +3,7 @@
   "issue": 191,
   "fixture": "incrementer.json",
   "fixture_sha256": "e59c2a3af018f548a9652a9742be7433865e42f449c205222691a11ff4f95e8c",
-  "runner_sha256": "fbe98e3c1fb674b2f210d362c35c76d8a52495dcedfe5dc0d4409863662e28bb",
+  "runner_sha256": "f9e762d017df1bf7005c291c648d95b6b6bf03fa9c33fb870a48d02067dd08e5",
   "schema_revision": "1",
   "interface": {
     "input_encoding": "bit 0 is the least significant input bit",
@@ -86,6 +86,8 @@
     0
   ],
   "batch_matches": true,
+  "boundary_problems": 0,
+  "boundaries_ok": true,
   "rtl": [
     1,
     2,

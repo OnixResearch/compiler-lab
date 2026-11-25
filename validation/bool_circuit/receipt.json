@@ -3,7 +3,7 @@
   "issue": 191,
   "fixture": "all-gates.json",
   "fixture_sha256": "6d80fcf78b58565b0471b704db72d94e452ebfbbb8bc69c981ad30d32783f0c8",
-  "runner_sha256": "fbe98e3c1fb674b2f210d362c35c76d8a52495dcedfe5dc0d4409863662e28bb",
+  "runner_sha256": "f9e762d017df1bf7005c291c648d95b6b6bf03fa9c33fb870a48d02067dd08e5",
   "schema_revision": "1",
   "interface": {
     "input_encoding": "bit 0 is the first input",
@@ -50,6 +50,8 @@
     65280
   ],
   "batch_matches": true,
+  "boundary_problems": 0,
+  "boundaries_ok": true,
   "rtl": [
     43690,
     61680,

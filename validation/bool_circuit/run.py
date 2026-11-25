@@ -177,6 +177,76 @@ def emit_c_batch(graph, path):
     path.write_text("\n".join(lines) + "\n")
 
 
+def emit_c_boundaries(graph, path):
+    """Emit a scalar-vs-batch comparison across packing boundaries."""
+    ctype = "uint8_t" if len(graph["outputs"]) <= 8 else "uint16_t"
+    lines = ["#include <stdio.h>", "#include <stdint.h>", "#include <stddef.h>", "",
+             f"static {ctype} eval(uint8_t in) {{"]
+    for index, name in enumerate(graph["inputs"]):
+        lines.append(f"    uint8_t {name} = (in >> {index}) & 1;")
+    for node in order(graph):
+        if node["kind"] == "constant":
+            lines.append(f"    uint8_t {node['id']} = {node['value']};")
+        else:
+            lines.append(f"    uint8_t {node['id']} = ((0x{node['op']:x}u >> "
+                         f"(({node['a']} << 1) | {node['b']})) & 1);")
+    lines.append("    uint16_t out = 0;")
+    for index, output in enumerate(graph["outputs"]):
+        lines.append(f"    out |= ((uint16_t){graph['bindings'][output]}) << {index};")
+    lines.append(f"    return ({ctype})out;")
+    lines.append("}")
+    lines.append("")
+    lines.append("static void eval_batch(const uint8_t *in, uint16_t *out, size_t lanes) {")
+    lines.append("    for (size_t base = 0; base < lanes; base += 64) {")
+    for index, name in enumerate(graph["inputs"]):
+        lines.append(f"        uint64_t {name} = 0;")
+        lines.append("        for (size_t lane = 0; lane < 64; lane++)")
+        lines.append("            if (lane < lanes - base)")
+        lines.append(f"                {name} |= ((uint64_t)((in[base + lane] >> {index}) & 1)) << lane;")
+    for node in order(graph):
+        if node["kind"] == "constant":
+            value = "~(uint64_t)0" if node["value"] else "(uint64_t)0"
+            lines.append(f"        uint64_t {node['id']} = {value};")
+        else:
+            op = node["op"]
+            terms = [f"(~{node['a']} & ~{node['b']})", f"(~{node['a']} & {node['b']})",
+                     f"({node['a']} & ~{node['b']})", f"({node['a']} & {node['b']})"]
+            chosen = [term for idx, term in enumerate(terms) if (op >> idx) & 1]
+            body = " | ".join(chosen) if chosen else "(uint64_t)0"
+            lines.append(f"        uint64_t {node['id']} = {body};")
+    for index, output in enumerate(graph["outputs"]):
+        ref = graph["bindings"][output]
+        lines.append("        for (size_t lane = 0; lane < 64; lane++)")
+        lines.append("            if (lane < lanes - base)")
+        lines.append(f"                out[base + lane] |= (({ref} >> lane) & 1) << {index};")
+    lines.append("    }")
+    lines.append("}")
+    lines.append("")
+    lines.append(f"#define DOMAIN {1 << len(graph['inputs'])}")
+    lines.append("static int check(size_t lanes) {")
+    lines.append("    uint8_t in[128];")
+    lines.append("    uint16_t out[128];")
+    lines.append("    int problems = 0;")
+    lines.append("    for (size_t index = 0; index < 128; index++) { out[index] = 0; in[index] = (uint8_t)(index % DOMAIN); }")
+    lines.append("    eval_batch(in, out, lanes);")
+    lines.append("    for (size_t index = 0; index < lanes; index++)")
+    lines.append("        if (out[index] != eval(in[index])) { problems++; }")
+    lines.append("    for (size_t index = lanes; index < 128; index++)")
+    lines.append("        if (out[index] != 0) { problems++; }")
+    lines.append("    return problems;")
+    lines.append("}")
+    lines.append("int main(void) {")
+    lines.append("    int problems = 0;")
+    lines.append("    for (size_t lanes = 0; lanes <= 65; lanes++) {")
+    lines.append("        if (lanes == 0 || lanes == 1 || lanes == 63 || lanes == 64 || lanes == 65)")
+    lines.append("            problems += check(lanes);")
+    lines.append("    }")
+    lines.append('    printf("%d\\n", problems);')
+    lines.append("    return problems == 0 ? 0 : 1;")
+    lines.append("}")
+    path.write_text("\n".join(lines) + "\n")
+
+
 def emit_verilog(graph, path):
     width_in = len(graph["inputs"])
     width_out = len(graph["outputs"])
@@ -344,6 +414,12 @@ def main() -> int:
     batch_run = subprocess.run([str(work / "batch")], capture_output=True, text=True, check=True)
     batch_values = [int(line) for line in batch_run.stdout.splitlines() if line.strip().isdigit()]
 
+    emit_c_boundaries(graph, work / "boundaries.c")
+    subprocess.run([args.cc, "-O2", "-std=c11", "-Wall", "-Wextra", "-Werror",
+                    str(work / "boundaries.c"), "-o", str(work / "boundaries")], check=True)
+    boundary_run = subprocess.run([str(work / "boundaries")], capture_output=True, text=True, check=True)
+    boundary_problems = int(boundary_run.stdout.strip() or 0)
+
     emit_verilog(graph, work / "circuit.v")
     emit_tb(graph, work / "tb.v")
     subprocess.run([args.iverilog, "-o", str(work / "sim.vvp"),
@@ -361,11 +437,13 @@ def main() -> int:
         "c": c_values,
         "batch": batch_values,
         "batch_matches": batch_values == expected,
+        "boundary_problems": boundary_problems,
+        "boundaries_ok": boundary_problems == 0,
         "rtl": rtl_values,
         "c_matches": c_values == expected,
         "rtl_matches": rtl_values == expected,
         "outcome": ("pass" if c_values == expected and rtl_values == expected
-                    and batch_values == expected
+                    and batch_values == expected and boundary_problems == 0
                     else "mismatch"),
         "miter_status": None if miter is None else miter["status"],
         "limit": ("Exhaustive over the declared inputs only. The profile is the frozen discrete function. "

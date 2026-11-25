@@ -80,6 +80,7 @@
 - Add the statement-level Rustlantis reduction.
 - Add the Rustlantis bisection fixture.
 - Add the deliberate Rustlantis observation-difference fixture.
+- Add the Boolean circuit packing-boundary check.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.
