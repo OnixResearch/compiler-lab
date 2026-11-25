@@ -59,6 +59,7 @@
 - State the unbounded cache-protocol result beside the bounded Stateright model.
 - Add the retained Lean export replay lane.
 - Measure the cold compile and export cost beside the warm checks.
+- Add the frozen Boolean circuit profile with C and RTL checks.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.

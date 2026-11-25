@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""Check frozen Boolean circuits with a reference evaluator, C and RTL.
+
+The profile is a bounded acyclic graph of two-input gates, each with an
+explicit four-bit truth table indexed by (a << 1) | b. The runner validates a
+fixture, evaluates it in Python, emits and compiles C, emits Verilog and
+simulates it, and compares every Boolean input.
+"""
+
+import argparse
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+
+MAX_INPUTS = 12
+MAX_OUTPUTS = 16
+MAX_NODES = 64
+
+
+def validate(graph):
+    problems = []
+    inputs = graph["inputs"]
+    outputs = graph["outputs"]
+    nodes = graph["nodes"]
+    if len(inputs) > MAX_INPUTS:
+        problems.append("input count over the bound")
+    if len(outputs) > MAX_OUTPUTS:
+        problems.append("output count over the bound")
+    if len(nodes) > MAX_NODES:
+        problems.append("node count over the bound")
+    ids = set(inputs)
+    if len(ids) != len(inputs):
+        problems.append("duplicate input")
+    for node in nodes:
+        node_id = node["id"]
+        if node_id in ids:
+            problems.append(f"duplicate node {node_id}")
+            continue
+        ids.add(node_id)
+        if node["kind"] == "constant":
+            if node["value"] not in (0, 1):
+                problems.append(f"{node_id}: invalid constant")
+        elif node["kind"] == "gate":
+            if not 0 <= node["op"] <= 15:
+                problems.append(f"{node_id}: invalid truth table")
+            for ref in (node["a"], node["b"]):
+                if ref not in ids:
+                    problems.append(f"{node_id}: missing reference {ref}")
+        else:
+            problems.append(f"{node_id}: unknown kind")
+    bindings = graph["bindings"]
+    if sorted(bindings) != sorted(outputs):
+        problems.append("output bindings differ from the output list")
+    for output, ref in bindings.items():
+        if ref not in ids:
+            problems.append(f"output {output}: missing reference {ref}")
+    # A cycle check by evaluating an order.
+    if not problems:
+        try:
+            order(graph)
+        except ValueError as error:
+            problems.append(str(error))
+    return problems
+
+
+def order(graph):
+    available = set(graph["inputs"])
+    pending = list(graph["nodes"])
+    result = []
+    while pending:
+        ready = [node for node in pending
+                 if node["kind"] == "constant" or (node["a"] in available and node["b"] in available)]
+        if not ready:
+            raise ValueError("cycle in the graph")
+        ready.sort(key=lambda node: node["id"])
+        for node in ready:
+            available.add(node["id"])
+            result.append(node)
+            pending.remove(node)
+    return result
+
+
+def evaluate(graph, assignment):
+    values = dict(assignment)
+    for node in order(graph):
+        if node["kind"] == "constant":
+            values[node["id"]] = node["value"]
+        else:
+            index = (values[node["a"]] << 1) | values[node["b"]]
+            values[node["id"]] = (node["op"] >> index) & 1
+    return {output: values[ref] for output, ref in graph["bindings"].items()}
+
+
+def emit_c(graph, path):
+    ctype = "uint8_t" if len(graph["outputs"]) <= 8 else "uint16_t"
+    lines = ["#include <stdio.h>", "#include <stdint.h>", "",
+             f"static {ctype} eval(uint8_t in) {{"]
+    for index, name in enumerate(graph["inputs"]):
+        lines.append(f"    uint8_t {name} = (in >> {index}) & 1;")
+    for node in order(graph):
+        if node["kind"] == "constant":
+            lines.append(f"    uint8_t {node['id']} = {node['value']};")
+        else:
+            lines.append(f"    uint8_t {node['id']} = ((0x{node['op']:x}u >> "
+                         f"(({node['a']} << 1) | {node['b']})) & 1);")
+    mask = 0
+    for index, output in enumerate(graph["outputs"]):
+        ref = graph["bindings"][output]
+        lines.append(f"    uint16_t out = 0;")
+        break
+    lines.pop()
+    lines.append("    uint16_t out = 0;")
+    for index, output in enumerate(graph["outputs"]):
+        ref = graph["bindings"][output]
+        lines.append(f"    out |= ((uint16_t){ref}) << {index};")
+    ctype = "uint8_t" if len(graph["outputs"]) <= 8 else "uint16_t"
+    lines.append(f"    return ({ctype})out;")
+    lines.append("}")
+    lines.append("")
+    lines.append("int main(void) {")
+    lines.append(f"    for (unsigned in = 0; in < {1 << len(graph['inputs'])}; in++) {{")
+    lines.append('        printf("%u\\n", eval((uint8_t)in));')
+    lines.append("    }")
+    lines.append("    return 0;")
+    lines.append("}")
+    path.write_text("\n".join(lines) + "\n")
+
+
+def emit_verilog(graph, path):
+    width_in = len(graph["inputs"])
+    width_out = len(graph["outputs"])
+    lines = ["module circuit(input [%d:0] in, output [%d:0] out);" % (width_in - 1, width_out - 1)]
+    for index, name in enumerate(graph["inputs"]):
+        lines.append(f"  wire {name};")
+        lines.append(f"  assign {name} = in[{index}];")
+    for node in order(graph):
+        if node["kind"] == "constant":
+            lines.append(f"  wire {node['id']};")
+            lines.append(f"  assign {node['id']} = 1'b{node['value']};")
+        else:
+            lines.append(f"  wire {node['id']};")
+            lines.append(f"  assign {node['id']} = 4'b{node['op']:04b} >> "
+                         f"{{{{{node['a']}, {node['b']}}}}} & 1'b1;")
+    lines.append(f"  reg [{width_out - 1}:0] value;")
+    lines.append("  always @* begin")
+    lines.append("    value = 0;")
+    for index, output in enumerate(graph["outputs"]):
+        lines.append(f"    value[{index}] = {graph['bindings'][output]};")
+    lines.append("  end")
+    lines.append("  assign out = value;")
+    lines.append("endmodule")
+    path.write_text("\n".join(lines) + "\n")
+
+
+def emit_tb(graph, path):
+    width_in = len(graph["inputs"])
+    total = 1 << width_in
+    lines = ["`timescale 1ns/1ps", "module tb;", f"  reg [{width_in - 1}:0] in = 0;",
+             "  wire [%d:0] out;" % (len(graph["outputs"]) - 1),
+             "  circuit dut(.in(in), .out(out));",
+             "  integer i;", "  initial begin",
+             f"    for (i = 0; i < {total}; i = i + 1) begin",
+             "      in = i[%d:0];" % (width_in - 1), "      #1 $display(\"%0d\", out);",
+             "    end", "    $finish;", "  end", "endmodule"]
+    path.write_text("\n".join(lines) + "\n")
+
+
+def control_graphs(graph):
+    import copy
+    cases = {}
+
+    duplicate = copy.deepcopy(graph)
+    duplicate["nodes"].append(dict(duplicate["nodes"][0]))
+    cases["duplicate-id"] = duplicate
+
+    missing = copy.deepcopy(graph)
+    missing["nodes"].append({"kind": "gate", "id": "ghost", "op": 1, "a": "absent", "b": "a"})
+    cases["missing-reference"] = missing
+
+    cycle = copy.deepcopy(graph)
+    cycle["nodes"].extend([
+        {"kind": "gate", "id": "loop1", "op": 6, "a": "loop2", "b": "a"},
+        {"kind": "gate", "id": "loop2", "op": 6, "a": "loop1", "b": "b"},
+    ])
+    cases["cycle"] = cycle
+
+    table = copy.deepcopy(graph)
+    gate = next(node for node in table["nodes"] if node["kind"] == "gate")
+    gate["op"] = 16
+    cases["invalid-truth-table"] = table
+
+    ports = copy.deepcopy(graph)
+    ports["bindings"]["extra"] = "g0"
+    cases["binding-drift"] = ports
+
+    wide = copy.deepcopy(graph)
+    wide["inputs"] = [f"i{index}" for index in range(MAX_INPUTS + 1)]
+    cases["input-bound"] = wide
+    return cases
+
+
+def emit_reference_rtl(graph, values, path):
+    width_in = len(graph["inputs"])
+    width_out = len(graph["outputs"])
+    lines = ["module reference(input [%d:0] in, output reg [%d:0] out);"
+             % (width_in - 1, width_out - 1), "  always @* begin", "    case (in)"]
+    for index, value in enumerate(values):
+        lines.append(f"      {width_in}'d{index}: out = {width_out}'d{value};")
+    lines.append("      default: out = 0;")
+    lines.append("    endcase")
+    lines.append("  end")
+    lines.append("endmodule")
+    path.write_text("\n".join(lines) + "\n")
+
+
+def yosys_miter(graph, values, work, yosys):
+    emit_reference_rtl(graph, values, work / "reference.v")
+    script = " ".join([
+        "read_verilog", str(work / "circuit.v"), str(work / "reference.v"), ";",
+        "prep;", "equiv_make circuit reference equiv;",
+        "hierarchy -top equiv;", "equiv_simple;", "equiv_status -assert;",
+    ])
+    done = subprocess.run([yosys, "-q", "-p", script], capture_output=True, text=True)
+    status = "proven" if done.returncode == 0 else "unproven"
+    return {"exit": done.returncode, "status": status, "stderr": done.stderr[-300:]}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--fixture", type=Path, required=True)
+    parser.add_argument("--cc", default="cc")
+    parser.add_argument("--iverilog", default="iverilog")
+    parser.add_argument("--vvp", default="vvp")
+    parser.add_argument("--yosys", default="yosys")
+    parser.add_argument("--skip-miter", action="store_true")
+    parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "receipt.json")
+    args = parser.parse_args()
+    graph = json.loads(args.fixture.read_text())
+    problems = validate(graph)
+    receipt = {"schema": 1, "issue": 191, "fixture": str(args.fixture.name),
+               "inputs": len(graph["inputs"]), "outputs": len(graph["outputs"]),
+               "nodes": len(graph["nodes"]), "validation": problems}
+    if problems:
+        receipt["outcome"] = "invalid"
+        args.out.write_text(json.dumps(receipt, indent=2) + "\n")
+        print(json.dumps({"outcome": "invalid", "problems": problems}))
+        return 1
+    controls = {}
+    for name, mutated in control_graphs(graph).items():
+        problems = validate(mutated)
+        controls[name] = {"problems": problems, "refused": bool(problems)}
+    if not all(item["refused"] for item in controls.values()):
+        receipt["controls"] = controls
+        receipt["outcome"] = "control-miss"
+        args.out.write_text(json.dumps(receipt, indent=2) + "\n")
+        print(json.dumps({"outcome": "control-miss", "controls": controls}))
+        return 1
+    receipt["controls"] = {name: "refused" for name in controls}
+
+    total = 1 << len(graph["inputs"])
+    expected = []
+    for value in range(total):
+        assignment = {name: (value >> index) & 1 for index, name in enumerate(graph["inputs"])}
+        outputs = evaluate(graph, assignment)
+        word = sum(outputs[output] << index for index, output in enumerate(graph["outputs"]))
+        expected.append(word)
+
+    work = Path(tempfile.mkdtemp())
+    emit_c(graph, work / "circuit.c")
+    subprocess.run([args.cc, "-O2", "-std=c11", "-Wall", "-Wextra", "-Werror",
+                    str(work / "circuit.c"), "-o", str(work / "circuit")], check=True)
+    c_run = subprocess.run([str(work / "circuit")], capture_output=True, text=True, check=True)
+    c_values = [int(line) for line in c_run.stdout.split()]
+
+    emit_verilog(graph, work / "circuit.v")
+    emit_tb(graph, work / "tb.v")
+    subprocess.run([args.iverilog, "-o", str(work / "sim.vvp"),
+                    str(work / "circuit.v"), str(work / "tb.v")], check=True)
+    rtl_run = subprocess.run([args.vvp, str(work / "sim.vvp")], capture_output=True, text=True, check=True)
+    rtl_values = [int(line) for line in rtl_run.stdout.splitlines() if line.strip().isdigit()]
+
+    miter = None
+    if not args.skip_miter:
+        miter = yosys_miter(graph, expected, work, args.yosys)
+
+    receipt.update({
+        "miter": miter,
+        "expected": expected,
+        "c": c_values,
+        "rtl": rtl_values,
+        "c_matches": c_values == expected,
+        "rtl_matches": rtl_values == expected,
+        "outcome": ("pass" if c_values == expected and rtl_values == expected
+                    else "mismatch"),
+        "miter_status": None if miter is None else miter["status"],
+        "limit": ("Exhaustive over the declared inputs only. The profile is the frozen discrete function. "
+                  "The Yosys miter is separate evidence: proven, unproven, or skipped."),
+    })
+    args.out.write_text(json.dumps(receipt, indent=2) + "\n")
+    print(json.dumps({"outcome": receipt["outcome"], "inputs": total,
+                      "c_matches": receipt["c_matches"], "rtl_matches": receipt["rtl_matches"]}, indent=2))
+    return 0 if receipt["outcome"] == "pass" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

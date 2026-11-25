@@ -882,6 +882,34 @@ The receipt keeps the compile, oracle, panic, and mutant outcomes distinct.
 The [receipt](../validation/p4_x4c/receipt.json) records the compiler identity, the fixture digest, and the outcomes.
 The lane claims the fixture subset only. The lane stays default off.
 
+### Boolean circuit profile
+
+The opt-in lane admits a frozen acyclic graph of two-input Boolean gates.
+
+```sh
+python3 validation/bool_circuit/run.py --fixture validation/bool_circuit/all-gates.json
+python3 validation/bool_circuit/run.py --fixture validation/bool_circuit/incrementer.json \
+  --out validation/bool_circuit/receipt-incrementer.json
+```
+
+Each gate carries a four-bit truth table, and the lookup index is `(a << 1) | b`.
+Constants, fanout, reconvergence, and ordered outputs are part of the schema.
+The bounds are 12 inputs, 16 outputs, and 64 nodes.
+
+| Fixture | Inputs | Outputs | Nodes | Result |
+| --- | --- | --- | --- | --- |
+| `all-gates.json` | 2 | 16 | 16 | C and RTL match the reference on every input |
+| `incrementer.json` | 4 | 4 | 8 | C and RTL match the reference on every input |
+
+The reference evaluator in Python is separate from both emitters.
+The emitters compile real C with the host compiler and simulate real Verilog with iverilog.
+Every Boolean input is checked, so the executable conformance is exhaustive for the profile.
+
+Six invalid controls are refused: a duplicate id, a missing reference, a cycle, an invalid truth table, a binding drift, and an over-bound input list.
+The Yosys miter is separate evidence: `all-gates` is proven, and `incrementer` is unproven and reported as unknown.
+
+The lane covers the frozen discrete function only. Export parity is not a claim about any training model.
+
 ### Related work: C-to-Rust equivalence proofs
 
 Harmonic reports an Aristotle workflow that rewrites Bitcoin Core's C signature parser in Rust and proves the Rust implementation equivalent to the C reference.

@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "issue": 191,
+  "fixture": "all-gates.json",
+  "inputs": 2,
+  "outputs": 16,
+  "nodes": 16,
+  "validation": [],
+  "controls": {
+    "duplicate-id": "refused",
+    "missing-reference": "refused",
+    "cycle": "refused",
+    "invalid-truth-table": "refused",
+    "binding-drift": "refused",
+    "input-bound": "refused"
+  },
+  "miter": {
+    "exit": 0,
+    "status": "proven",
+    "stderr": ""
+  },
+  "expected": [
+    43690,
+    61680,
+    52428,
+    65280
+  ],
+  "c": [
+    43690,
+    61680,
+    52428,
+    65280
+  ],
+  "rtl": [
+    43690,
+    61680,
+    52428,
+    65280
+  ],
+  "c_matches": true,
+  "rtl_matches": true,
+  "outcome": "pass",
+  "miter_status": "proven",
+  "limit": "Exhaustive over the declared inputs only. The profile is the frozen discrete function. The Yosys miter is separate evidence: proven, unproven, or skipped."
+}
