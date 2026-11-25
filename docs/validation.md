@@ -683,13 +683,16 @@ The measurement file is `validation/external_pilot/measurement.json`, and the ar
 The adapter receipt converts to external manifests:
 
 ```sh
-python3 validation/ast_grep/to_external_manifest.py
+nix shell nixpkgs#b3sum nixpkgs#python3 -c sh -c \
+  'python3 validation/ast_grep/to_external_manifest.py \
+     --out validation/source_fuzz/ast_grep'
 ```
 
+The converter needs `b3sum` on `PATH`.
 The converter groups the retained proposals by corpus file.
 It freezes the file bytes as the seed, maps each proposal range to one envelope region, and writes one candidate per proposal.
 It rebuilds every candidate byte string and refuses a digest mismatch against the receipt.
-The manifests land under `validation/external_candidates/generated/`.
+The pilot wrote the manifests under `validation/source_fuzz/ast_grep/`.
 
 The pilot run admits 9 proposals across three files, and all 9 compile to `pass`.
 The [comparison](../validation/source_fuzz/ast_grep/run-comparisons/report.json), [shift](../validation/source_fuzz/ast_grep/run-shifts/report.json), and [unicode](../validation/source_fuzz/ast_grep/run-unicode/report.json) reports retain the three external runs.
