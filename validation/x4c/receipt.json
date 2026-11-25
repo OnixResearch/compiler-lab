@@ -24,6 +24,9 @@
       ]
     ]
   },
+  "prebuild": {
+    "outcome": "present"
+  },
   "cohort": {
     "command": [
       "cargo",
@@ -34,11 +37,28 @@
       "shift"
     ],
     "exit_code": 0,
-    "wall_s": 0.11,
+    "wall_s": 0.09,
     "tail": [
       "test shift::counts::wide_variable_counts ... ok",
       "",
       "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 56 filtered out; finished in 0.00s"
+    ]
+  },
+  "full_suite": {
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "tests",
+      ""
+    ],
+    "exit_code": 0,
+    "wall_s": 0.18,
+    "tail": [
+      "test vrf_router::vrf_router ... ok",
+      "",
+      "test result: ok. 66 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s"
     ]
   },
   "mutant": {
@@ -54,7 +74,7 @@
         "shift::shift_by_egress_port"
       ],
       "exit_code": 101,
-      "wall_s": 27.59,
+      "wall_s": 28.22,
       "tail": [
         "    shift::shift_by_egress_port",
         "",

@@ -61,7 +61,20 @@ def main():
         return unavailable(f"The pinned commit changed: {actual}")
     digest = hashlib.sha256(TOOL.read_bytes()).hexdigest()
     expected = [[port, 1 << port, 1] for port in PORTS]
+    sidecar = TREE / "target/debug/libsidecar_lite.dylib"
+    prebuild = {"outcome": "present"}
+    if not sidecar.is_file():
+        started = time.monotonic()
+        build = subprocess.run(
+            ["cargo", "build"], cwd=TREE, capture_output=True, text=True, timeout=1800
+        )
+        prebuild = {
+            "outcome": "pass" if build.returncode == 0 else "failed",
+            "wall_s": round(time.monotonic() - started, 2),
+        }
     cohort = run_tests(TREE, "shift")
+    full = run_tests(TREE, "")
+    full_passed = full["exit_code"] == 0 and "test result: ok" in "\n".join(full["tail"])
     passed = cohort["exit_code"] == 0 and "test result: ok" in "\n".join(cohort["tail"])
     mutated = {"outcome": "not_run"}
     with tempfile.TemporaryDirectory(prefix="x4c-mutant-") as scratch:
@@ -103,7 +116,9 @@ def main():
                 "tail": rejected.stderr.strip().splitlines()[-2:],
             },
         }
-    ok = passed and mutated["outcome"] == "rejected" and front["outcome"] == "pass"
+    ok = (passed and mutated["outcome"] == "rejected"
+          and front["outcome"] == "pass" and full_passed
+          and prebuild["outcome"] != "failed")
     receipt = {
         "outcome": "pass" if ok else "failed",
         "pin": {"commit": actual, "tool_sha256": digest, "ports": PORTS, "width": WIDTH},
@@ -111,7 +126,9 @@ def main():
             "source": "Hand-derived from the shift.p4 bitmap table and the eager egress shift.",
             "expected": expected,
         },
+        "prebuild": prebuild,
         "cohort": cohort,
+        "full_suite": full,
         "mutant": mutated,
         "front_end": front,
         "limit": "The cohort exercises the pinned upstream tests. Passing does not imply full P4, P4 Runtime, or hardware forwarding.",
