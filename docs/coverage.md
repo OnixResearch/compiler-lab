@@ -190,7 +190,8 @@ Seeded-random leads regions, and round-robin leads semantic targets.
 The learned scorer splits the result with the novelty control.
 No policy dominates, and the decision remains STOP across two seeds.
 
-A live model adapter and the guided compiler-failure controls remain unimplemented.
+A live model adapter is available through `--policy-adapter`.
+The guided compiler-failure controls remain unimplemented.
 
 ### External ranked actions
 
@@ -219,6 +220,27 @@ It checks each action against the stable eligible set and observation digest.
 A missing trial, changed action, stale parent, or changed corpus stops the replay.
 The observation hash uses novelty features, not run timing.
 The feature version is `guided-parent-v3`.
+
+### Live policy adapter
+
+`--policy external --policy-adapter <program>` runs one adapter process per eligible trial.
+The host writes `<out>/policy/<trial>-request.json` and passes the request and response paths.
+The request holds the feature version, trial, seed, eligible set, allowed actions, campaign size, and timeout.
+The adapter writes an action trial with a matching `trial` number.
+The candidate format matches the action file.
+The host bounds the process with `--policy-timeout-ms`, which defaults to 5000.
+A missing, timed-out, malformed, oversized, or mismatched response falls back to round-robin.
+The decision records `fallback:<reason>` and keeps the adapter outcome, elapsed time, request path, response path, and detail.
+The run keeps the adapter digest and the request, response, and process evidence.
+A replay uses `decisions.json` and needs no adapter.
+The [live run](../validation/guided/external-adapter/guided.json) and [replay](../validation/guided/external-adapter-replay/guided.json) retain the evidence.
+
+```sh
+./target/debug/compiler-lab guided --cases 2 --seed 1 --size 8 \
+  --retention semantic --budget 1 --policy external \
+  --policy-adapter validation/guided/external-adapter/adapter.sh \
+  --out runs/guided-adapter --build-cache runs/guided-cache
+```
 
 ## Interpret live feedback
 

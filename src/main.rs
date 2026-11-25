@@ -132,6 +132,12 @@ enum Commands {
         /// Read ranked parent actions from a JSON policy file.
         #[arg(long)]
         policy_actions: Option<PathBuf>,
+        /// Run a live parent-policy adapter with request and response paths.
+        #[arg(long, conflicts_with = "policy_actions")]
+        policy_adapter: Option<PathBuf>,
+        /// Policy adapter process budget in milliseconds.
+        #[arg(long, default_value_t = 5000, value_parser = clap::value_parser!(u64).range(1..=3600000))]
+        policy_timeout_ms: u64,
         /// Replay retained parent decisions from a decisions.json file.
         #[arg(long)]
         replay_decisions: Option<PathBuf>,
@@ -814,6 +820,8 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
             semantics,
             policy,
             policy_actions,
+            policy_adapter,
+            policy_timeout_ms,
             replay_decisions,
             manifest_path,
             out,
@@ -839,6 +847,8 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
                     retention: semantics.retention,
                     policy,
                     policy_actions,
+                    policy_adapter,
+                    policy_timeout_ms,
                     replay_decisions,
                 },
             )

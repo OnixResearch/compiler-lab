@@ -84,6 +84,8 @@ pub struct Settings {
     pub retention: Retention,
     pub policy: Policy,
     pub policy_actions: Option<PathBuf>,
+    pub policy_adapter: Option<PathBuf>,
+    pub policy_timeout_ms: u64,
     pub replay_decisions: Option<PathBuf>,
 }
 
@@ -120,13 +122,23 @@ struct CorpusCase {
     total_ns: u64,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, Default)]
 struct Decision {
     trial: u32,
     action: String,
     parent: Option<u32>,
     reason: String,
     observation_blake3: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    adapter_outcome: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    adapter_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    adapter_detail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    request: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    response: Option<PathBuf>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -137,6 +149,8 @@ struct DecisionLog {
     policy_blake3: String,
     #[serde(default)]
     policy_actions_blake3: Option<String>,
+    #[serde(default)]
+    policy_adapter_blake3: Option<String>,
     decisions: Vec<Decision>,
 }
 
@@ -224,6 +238,10 @@ struct Report {
     policy_actions_blake3: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     policy_actions_error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    policy_adapter_blake3: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    policy_adapter_error: Option<String>,
     timing: CampaignTiming,
 }
 
@@ -339,12 +357,7 @@ fn elapsed_ns(started: Instant) -> u64 {
     started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64
 }
 
-fn observation_hash(
-    policy: Policy,
-    trial: u32,
-    seed: u64,
-    corpus: &[CorpusCase],
-) -> Result<String> {
+fn observation(policy: Policy, trial: u32, seed: u64, corpus: &[CorpusCase]) -> serde_json::Value {
     let eligible: Vec<serde_json::Value> = corpus
         .iter()
         .map(|parent| {
@@ -355,7 +368,7 @@ fn observation_hash(
             })
         })
         .collect();
-    let observation = serde_json::json!({
+    serde_json::json!({
         "schema": 1,
         "feature_version": FEATURE_VERSION,
         "policy": policy,
@@ -363,18 +376,36 @@ fn observation_hash(
         "seed": seed,
         "exploration_every": 4,
         "eligible": eligible,
-    });
-    Ok(blake3::hash(&serde_json::to_vec(&observation)?)
-        .to_hex()
-        .to_string())
+    })
 }
 
-fn policy_blake3(policy: Policy, actions_blake3: Option<&str>) -> Result<String> {
+fn observation_hash(
+    policy: Policy,
+    trial: u32,
+    seed: u64,
+    corpus: &[CorpusCase],
+) -> Result<String> {
+    Ok(blake3::hash(&serde_json::to_vec(&observation(
+        policy, trial, seed, corpus,
+    ))?)
+    .to_hex()
+    .to_string())
+}
+
+fn policy_blake3(
+    policy: Policy,
+    actions_blake3: Option<&str>,
+    adapter_blake3: Option<&str>,
+) -> Result<String> {
     let parameters = if policy == Policy::External {
-        serde_json::json!({
+        let mut value = serde_json::json!({
             "parameters": policy_parameters(policy),
             "actions_blake3": actions_blake3,
-        })
+        });
+        if let Some(adapter_blake3) = adapter_blake3 {
+            value["adapter_blake3"] = serde_json::Value::from(adapter_blake3);
+        }
+        value
     } else {
         policy_parameters(policy)
     };
@@ -401,6 +432,168 @@ fn load_actions(path: &Path) -> Result<(PolicyActions, String)> {
     Ok((actions, digest))
 }
 
+struct AdapterRun {
+    actions: Option<PolicyActions>,
+    outcome: String,
+    elapsed_ms: Option<u64>,
+    request: Option<PathBuf>,
+    response: Option<PathBuf>,
+    detail: Option<String>,
+    fallback: Option<String>,
+}
+
+fn bounded_text(text: &str) -> String {
+    text.chars().take(4096).collect()
+}
+
+fn adapter_request(settings: &Settings, trial: u32, corpus: &[CorpusCase]) -> serde_json::Value {
+    let mut request = observation(settings.policy, trial, settings.seed, corpus);
+    request["kind"] = serde_json::Value::from("guided-policy-request");
+    request["allowed_actions"] = serde_json::json!(["fresh", "mutate"]);
+    request["campaign_cases"] = serde_json::Value::from(settings.cases);
+    request["storage_limits"] = serde_json::to_value(settings.storage_limits).unwrap_or_default();
+    request["policy_timeout_ms"] = serde_json::Value::from(settings.policy_timeout_ms);
+    request["eligible"] = corpus
+        .iter()
+        .map(|parent| {
+            serde_json::json!({
+                "parent": parent.index,
+                "new_regions": parent.new_regions,
+                "new_targets": parent.new_targets,
+                "total_ns": parent.total_ns,
+            })
+        })
+        .collect();
+    request
+}
+
+fn run_adapter(
+    program: &Path,
+    request: &serde_json::Value,
+    trial: u32,
+    out: &Path,
+    budget: &StorageBudget,
+    timeout: Duration,
+) -> AdapterRun {
+    let directory = out.join("policy");
+    let request_path = directory.join(format!("{trial:04}-request.json"));
+    let response_path = directory.join(format!("{trial:04}-response.json"));
+    let process_path = directory.join(format!("{trial:04}-process.json"));
+    let mut run = AdapterRun {
+        actions: None,
+        outcome: "adapter-error".to_owned(),
+        elapsed_ms: None,
+        request: Some(request_path.clone()),
+        response: Some(response_path.clone()),
+        detail: None,
+        fallback: Some("adapter-error".to_owned()),
+    };
+    if let Err(error) = fs::create_dir_all(&directory) {
+        run.outcome = "adapter-request-error".to_owned();
+        run.detail = Some(format!("{error:#}"));
+        run.fallback = Some("adapter-request-error".to_owned());
+        return run;
+    }
+    if let Err(error) = fs::write(
+        &request_path,
+        serde_json::to_vec_pretty(request).unwrap_or_default(),
+    ) {
+        run.outcome = "adapter-request-error".to_owned();
+        run.detail = Some(format!("{error:#}"));
+        run.fallback = Some("adapter-request-error".to_owned());
+        return run;
+    }
+    if !program.is_file() {
+        run.outcome = "adapter-unavailable".to_owned();
+        run.detail = Some(format!(
+            "The policy adapter is absent at {}",
+            program.display()
+        ));
+        run.fallback = Some("adapter-unavailable".to_owned());
+        return run;
+    }
+    let mut command = Command::new(program);
+    command.arg(&request_path).arg(&response_path);
+    let output = match run_command_with_budget(&mut command, timeout, budget) {
+        Ok(output) => output,
+        Err(error) => {
+            run.detail = Some(format!("{error:#}"));
+            return run;
+        }
+    };
+    run.elapsed_ms = Some(output.elapsed_ms);
+    run.detail = Some(bounded_text(&output.stderr));
+    let _ = fs::write(
+        &process_path,
+        serde_json::to_vec_pretty(&serde_json::json!({
+            "program": program,
+            "request": request_path,
+            "response": response_path,
+            "status": output.status,
+            "exit_code": output.exit_code,
+            "elapsed_ms": output.elapsed_ms,
+            "stdout": bounded_text(&output.stdout),
+            "stderr": bounded_text(&output.stderr),
+        }))
+        .unwrap_or_default(),
+    );
+    if output.status == ProcessStatus::Timeout {
+        run.outcome = "adapter-timeout".to_owned();
+        run.fallback = Some("adapter-timeout".to_owned());
+        return run;
+    }
+    if output.status == ProcessStatus::StorageLimit {
+        run.outcome = "adapter-storage-limit".to_owned();
+        run.fallback = Some("adapter-storage-limit".to_owned());
+        return run;
+    }
+    if output.exit_code != Some(0) {
+        return run;
+    }
+    let bytes = match fs::read(&response_path) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            run.outcome = "adapter-no-response".to_owned();
+            run.detail = Some(format!("{error:#}"));
+            run.fallback = Some("adapter-no-response".to_owned());
+            return run;
+        }
+    };
+    if bytes.len() > 1024 * 1024 {
+        run.outcome = "adapter-response-too-large".to_owned();
+        run.detail = Some("The policy response exceeds 1 MiB".to_owned());
+        run.fallback = Some("adapter-response-too-large".to_owned());
+        return run;
+    }
+    let response: ActionTrial = match serde_json::from_slice(&bytes) {
+        Ok(response) => response,
+        Err(error) => {
+            run.outcome = "adapter-invalid-response".to_owned();
+            run.detail = Some(format!("{error:#}"));
+            run.fallback = Some("adapter-invalid-response".to_owned());
+            return run;
+        }
+    };
+    if response.trial != trial {
+        run.outcome = "adapter-trial-mismatch".to_owned();
+        run.detail = Some(format!(
+            "The policy response names trial {} rather than {trial}",
+            response.trial
+        ));
+        run.fallback = Some("adapter-trial-mismatch".to_owned());
+        return run;
+    }
+    run.actions = Some(PolicyActions {
+        schema: 1,
+        kind: "guided-policy-actions".to_owned(),
+        actions: vec![response],
+    });
+    run.outcome = "adapter-response".to_owned();
+    run.detail = None;
+    run.fallback = None;
+    run
+}
+
 fn policy_parameters(policy: Policy) -> serde_json::Value {
     match policy {
         Policy::FrozenLinear => serde_json::json!({
@@ -419,12 +612,7 @@ fn policy_parameters(policy: Policy) -> serde_json::Value {
 }
 
 #[cfg(test)]
-fn choose_parent(
-    policy: Policy,
-    trial: u32,
-    seed: u64,
-    corpus: &[CorpusCase],
-) -> Result<Choice> {
+fn choose_parent(policy: Policy, trial: u32, seed: u64, corpus: &[CorpusCase]) -> Result<Choice> {
     choose_parent_with(policy, trial, seed, corpus, None)
 }
 
@@ -434,6 +622,17 @@ fn choose_parent_with(
     seed: u64,
     corpus: &[CorpusCase],
     actions: Option<&PolicyActions>,
+) -> Result<Choice> {
+    choose_parent_with_fallback(policy, trial, seed, corpus, actions, None)
+}
+
+fn choose_parent_with_fallback(
+    policy: Policy,
+    trial: u32,
+    seed: u64,
+    corpus: &[CorpusCase],
+    actions: Option<&PolicyActions>,
+    fallback_reason: Option<&str>,
 ) -> Result<Choice> {
     let observation_blake3 = observation_hash(policy, trial, seed, corpus)?;
     if trial.is_multiple_of(4) {
@@ -477,7 +676,7 @@ fn choose_parent_with(
             .map(|parent| parent.index)
             .context("The corpus is empty")?,
         Policy::External => {
-            let mut reason = "missing-actions";
+            let mut reason = fallback_reason.unwrap_or("missing-actions");
             let mut chosen = None;
             if let Some(actions) = actions {
                 if let Some(entry) = actions.actions.iter().find(|entry| entry.trial == trial) {
@@ -518,7 +717,7 @@ fn choose_parent_with(
                         chosen = best.map(|(_, candidate)| candidate);
                     }
                 } else {
-                    reason = "missing-trial";
+                    reason = fallback_reason.unwrap_or("missing-trial");
                 }
             }
             if let Some(candidate) = chosen {
@@ -671,7 +870,21 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         settings.retention != Retention::Semantic || settings.semantic_budget > 0,
         "Semantic retention needs a positive --budget"
     );
-    let (replay_decisions, replay_actions_blake3) = if let Some(path) = &settings.replay_decisions {
+    ensure!(
+        (1..=3_600_000).contains(&settings.policy_timeout_ms),
+        "Invalid policy adapter timeout"
+    );
+    ensure!(
+        settings.policy_adapter.is_none() || settings.policy == Policy::External,
+        "The policy adapter needs --policy external"
+    );
+    ensure!(
+        settings.policy_adapter.is_none() || settings.policy_actions.is_none(),
+        "The policy actions and adapter are exclusive"
+    );
+    let (replay_decisions, replay_actions_blake3, replay_adapter_blake3) = if let Some(path) =
+        &settings.replay_decisions
+    {
         let bytes = fs::read(path)
             .with_context(|| format!("The retained decisions are absent at {}", path.display()))?;
         let log: DecisionLog =
@@ -682,13 +895,22 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             "The retained decision feature version differs"
         );
         ensure!(
-            log.policy_blake3 == policy_blake3(log.policy, log.policy_actions_blake3.as_deref())?,
+            log.policy_blake3
+                == policy_blake3(
+                    log.policy,
+                    log.policy_actions_blake3.as_deref(),
+                    log.policy_adapter_blake3.as_deref(),
+                )?,
             "The retained decision policy digest differs"
         );
         settings.policy = log.policy;
-        (Some(log.decisions), log.policy_actions_blake3)
+        (
+            Some(log.decisions),
+            log.policy_actions_blake3,
+            log.policy_adapter_blake3,
+        )
     } else {
-        (None, None)
+        (None, None, None)
     };
     let (actions, actions_blake3, actions_error) = if replay_decisions.is_some() {
         (None, replay_actions_blake3, None)
@@ -699,6 +921,24 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         }
     } else {
         (None, None, None)
+    };
+    let adapter_blake3 = if replay_decisions.is_some() {
+        replay_adapter_blake3
+    } else {
+        settings
+            .policy_adapter
+            .as_ref()
+            .and_then(|path| fs::read(path).ok())
+            .map(|bytes| blake3::hash(&bytes).to_hex().to_string())
+    };
+    let adapter_error = if replay_decisions.is_some() {
+        None
+    } else {
+        settings
+            .policy_adapter
+            .as_ref()
+            .filter(|path| !path.is_file())
+            .map(|path| format!("The policy adapter is absent at {}", path.display()))
     };
     ensure!(
         replay_decisions.is_some() || settings.policy == Policy::External || actions.is_none(),
@@ -771,10 +1011,16 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
         results: Vec::with_capacity(settings.cases as usize),
         policy_actions_blake3: actions_blake3.clone(),
         policy_actions_error: actions_error.clone(),
+        policy_adapter_blake3: adapter_blake3.clone(),
+        policy_adapter_error: adapter_error.clone(),
         ..Default::default()
     };
     let mut decisions = Vec::<Decision>::new();
-    let policy_blake3 = policy_blake3(settings.policy, actions_blake3.as_deref())?;
+    let policy_blake3 = policy_blake3(
+        settings.policy,
+        actions_blake3.as_deref(),
+        adapter_blake3.as_deref(),
+    )?;
     lab::write_json(&out.join("guided.json"), &report)?;
     let campaign = (|| -> Result<()> {
         budget.check()?;
@@ -794,15 +1040,36 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             let trial_started = Instant::now();
             let generation_started = Instant::now();
             let seed = settings.seed.wrapping_add(u64::from(index));
+            let mut adapter_run = None;
             let choice = if let Some(decisions) = &replay_decisions {
                 replay_decision(decisions, index, settings.policy, settings.seed, &corpus)?
             } else {
-                choose_parent_with(
+                if let Some(program) = &settings.policy_adapter
+                    && !index.is_multiple_of(4)
+                    && !corpus.is_empty()
+                {
+                    let request = adapter_request(&settings, index, &corpus);
+                    adapter_run = Some(run_adapter(
+                        program,
+                        &request,
+                        index,
+                        &out,
+                        &budget,
+                        Duration::from_millis(settings.policy_timeout_ms),
+                    ));
+                }
+                let selected = adapter_run
+                    .as_ref()
+                    .and_then(|run| run.actions.as_ref())
+                    .or(actions.as_ref());
+                let fallback = adapter_run.as_ref().and_then(|run| run.fallback.as_deref());
+                choose_parent_with_fallback(
                     settings.policy,
                     index,
                     settings.seed,
                     &corpus,
-                    actions.as_ref(),
+                    selected,
+                    fallback,
                 )?
             };
             let Choice {
@@ -830,6 +1097,11 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
                 parent,
                 reason,
                 observation_blake3,
+                adapter_outcome: adapter_run.as_ref().map(|run| run.outcome.clone()),
+                adapter_ms: adapter_run.as_ref().and_then(|run| run.elapsed_ms),
+                adapter_detail: adapter_run.as_ref().and_then(|run| run.detail.clone()),
+                request: adapter_run.as_ref().and_then(|run| run.request.clone()),
+                response: adapter_run.as_ref().and_then(|run| run.response.clone()),
             });
             let name = format!("case-{index:06}");
             let trial = out.join("trials").join(&name);
@@ -1132,6 +1404,7 @@ pub fn run(manifest: &Path, out: &Path, settings: Settings) -> Result<bool> {
             feature_version: FEATURE_VERSION.to_owned(),
             policy_blake3,
             policy_actions_blake3: actions_blake3.clone(),
+            policy_adapter_blake3: adapter_blake3.clone(),
             decisions,
         },
     )?;
@@ -1205,8 +1478,8 @@ fn the_seeded_random_policy_is_stable_and_eligible() {
         assert_eq!(first.parent, repeat.parent);
         assert!(matches!(first.parent, Some(10) | Some(20)));
     }
-    let fresh = choose_parent(Policy::SeededRandom, 4, 7, &corpus)
-        .expect("The seeded policy explores");
+    let fresh =
+        choose_parent(Policy::SeededRandom, 4, 7, &corpus).expect("The seeded policy explores");
     assert_eq!(fresh.action, "fresh");
     assert_eq!(fresh.parent, None);
 }
@@ -1300,6 +1573,153 @@ fn the_external_policy_falls_back_without_actions() {
         .expect("The external policy falls back");
     assert_eq!(choice.parent, Some(10));
     assert_eq!(choice.reason, "fallback:missing-actions");
+}
+
+#[test]
+fn the_external_policy_keeps_the_live_fallback_reason() {
+    let corpus = policy_corpus();
+    let choice = choose_parent_with_fallback(
+        Policy::External,
+        1,
+        1,
+        &corpus,
+        None,
+        Some("adapter-timeout"),
+    )
+    .expect("The external policy falls back");
+    assert_eq!(choice.parent, Some(10));
+    assert_eq!(choice.reason, "fallback:adapter-timeout");
+}
+
+#[cfg(unix)]
+fn adapter_script(directory: &Path, body: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let path = directory.join("adapter.sh");
+    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+    let mut permissions = fs::metadata(&path).unwrap().permissions();
+    permissions.set_mode(0o755);
+    fs::set_permissions(&path, permissions).unwrap();
+    path
+}
+
+#[cfg(unix)]
+fn adapter_budget(directory: &Path) -> StorageBudget {
+    StorageBudget::new(
+        directory,
+        StorageLimits {
+            max_bytes: 2 * 1024 * 1024,
+            min_free_bytes: 0,
+        },
+    )
+    .unwrap()
+}
+
+#[cfg(unix)]
+#[test]
+fn a_live_adapter_supplies_a_trial() {
+    let directory = tempfile::tempdir().unwrap();
+    let out = directory.path().join("out");
+    fs::create_dir(&out).unwrap();
+    let script = adapter_script(
+        directory.path(),
+        r#"printf '%s' '{"trial":1,"candidates":[{"action":"mutate","parent":10,"score":0.5}]}' > "$2""#,
+    );
+    let budget = adapter_budget(&out);
+    let run = run_adapter(
+        &script,
+        &serde_json::json!({"trial": 1}),
+        1,
+        &out,
+        &budget,
+        Duration::from_secs(5),
+    );
+    assert_eq!(run.outcome, "adapter-response");
+    let actions = run.actions.expect("The adapter supplies an action");
+    assert_eq!(actions.actions.len(), 1);
+    assert!(run.request.unwrap().is_file());
+    assert!(run.response.unwrap().is_file());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_live_adapter_timeout_falls_back() {
+    let directory = tempfile::tempdir().unwrap();
+    let out = directory.path().join("out");
+    fs::create_dir(&out).unwrap();
+    let script = adapter_script(directory.path(), "sleep 5");
+    let budget = adapter_budget(&out);
+    let run = run_adapter(
+        &script,
+        &serde_json::json!({"trial": 1}),
+        1,
+        &out,
+        &budget,
+        Duration::from_millis(50),
+    );
+    assert_eq!(run.outcome, "adapter-timeout");
+    assert_eq!(run.fallback.as_deref(), Some("adapter-timeout"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_missing_live_adapter_is_unavailable() {
+    let directory = tempfile::tempdir().unwrap();
+    let out = directory.path().join("out");
+    fs::create_dir(&out).unwrap();
+    let budget = adapter_budget(&out);
+    let run = run_adapter(
+        &directory.path().join("absent"),
+        &serde_json::json!({"trial": 1}),
+        1,
+        &out,
+        &budget,
+        Duration::from_secs(1),
+    );
+    assert_eq!(run.outcome, "adapter-unavailable");
+    assert_eq!(run.fallback.as_deref(), Some("adapter-unavailable"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_malformed_live_response_falls_back() {
+    let directory = tempfile::tempdir().unwrap();
+    let out = directory.path().join("out");
+    fs::create_dir(&out).unwrap();
+    let script = adapter_script(directory.path(), r#"printf '%s' 'not-json' > "$2""#);
+    let budget = adapter_budget(&out);
+    let run = run_adapter(
+        &script,
+        &serde_json::json!({"trial": 1}),
+        1,
+        &out,
+        &budget,
+        Duration::from_secs(5),
+    );
+    assert_eq!(run.outcome, "adapter-invalid-response");
+    assert_eq!(run.fallback.as_deref(), Some("adapter-invalid-response"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_live_response_for_another_trial_falls_back() {
+    let directory = tempfile::tempdir().unwrap();
+    let out = directory.path().join("out");
+    fs::create_dir(&out).unwrap();
+    let script = adapter_script(
+        directory.path(),
+        r#"printf '%s' '{"trial":2,"candidates":[]}' > "$2""#,
+    );
+    let budget = adapter_budget(&out);
+    let run = run_adapter(
+        &script,
+        &serde_json::json!({"trial": 1}),
+        1,
+        &out,
+        &budget,
+        Duration::from_secs(5),
+    );
+    assert_eq!(run.outcome, "adapter-trial-mismatch");
+    assert_eq!(run.fallback.as_deref(), Some("adapter-trial-mismatch"));
 }
 
 #[test]
@@ -1402,6 +1822,28 @@ fn frozen_policy_corpus() -> Vec<CorpusCase> {
 }
 
 #[test]
+fn retained_external_digests_match_the_current_rule() {
+    for path in [
+        "validation/guided/external/decisions.json",
+        "validation/guided/external-adapter/decisions.json",
+    ] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+        let log: DecisionLog = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(
+            log.policy_blake3,
+            policy_blake3(
+                log.policy,
+                log.policy_actions_blake3.as_deref(),
+                log.policy_adapter_blake3.as_deref(),
+            )
+            .unwrap(),
+            "{}",
+            path.display()
+        );
+    }
+}
+
+#[test]
 fn a_decision_replay_rejects_a_changed_corpus() {
     let corpus = policy_corpus();
     let choice =
@@ -1412,6 +1854,7 @@ fn a_decision_replay_rejects_a_changed_corpus() {
         parent: choice.parent,
         reason: choice.reason.clone(),
         observation_blake3: choice.observation_blake3.clone(),
+        ..Default::default()
     };
     let replay = replay_decision(&[decision.clone()], 1, Policy::NoveltyPerCost, 1, &corpus)
         .expect("The decision replays");
@@ -1501,6 +1944,8 @@ mod tests {
                 retention: Retention::Semantic,
                 policy: Policy::RoundRobin,
                 policy_actions: None,
+                policy_adapter: None,
+                policy_timeout_ms: 5000,
                 replay_decisions: None,
             },
         );
@@ -1544,6 +1989,8 @@ mod tests {
                         retention,
                         policy: Policy::RoundRobin,
                         policy_actions: None,
+                        policy_adapter: None,
+                        policy_timeout_ms: 5000,
                         replay_decisions: None,
                     },
                 )
@@ -1671,7 +2118,9 @@ mod tests {
         counted.passed_cases = 1;
         assert_eq!(
             report_detail(&counted),
-            Some("The guided campaign ended with timeout, and 1 of 2 cases did not pass.".to_owned())
+            Some(
+                "The guided campaign ended with timeout, and 1 of 2 cases did not pass.".to_owned()
+            )
         );
         assert_eq!(report_detail(&Report::default()), None);
     }
