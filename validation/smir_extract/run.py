@@ -45,9 +45,13 @@ def extract(binary, fixture):
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "receipt.json")
+    parser.add_argument("--expect", type=Path)
     args = parser.parse_args()
     source = Path(__file__).resolve().parent
     binary = Path("/tmp/smir_extract_bin")
+    version = subprocess.run(
+        [str(RUSTUP_HOME / f"toolchains/{TOOLCHAIN}-aarch64-apple-darwin/bin/rustc"), "--version"],
+        capture_output=True, text=True).stdout.strip()
     built, error = build(source / "extractor.rs", binary)
     if not built:
         args.out.write_text(json.dumps({"schema": 1, "issue": 196, "outcome": "build-failure",
@@ -78,6 +82,20 @@ def main() -> int:
         if "combine" not in calls:
             problems.append("run does not name combine")
 
+    if args.expect is not None:
+        previous = json.loads(args.expect.read_text())
+        stale = []
+        if previous.get("compiler") != version:
+            stale.append("compiler")
+        if previous.get("extractor_sha256") != __import__("hashlib").sha256(
+                (source / "extractor.rs").read_bytes()).hexdigest():
+            stale.append("extractor")
+        if stale:
+            args.out.write_text(json.dumps({"schema": 1, "issue": 196, "outcome": "stale-identity",
+                                            "stale": stale}, indent=2) + "\n")
+            print(json.dumps({"outcome": "stale-identity", "stale": stale}))
+            return 1
+
     import copy
     control = copy.deepcopy(first) if first else None
     control_problems = []
@@ -98,6 +116,10 @@ def main() -> int:
         "schema": 1,
         "issue": 196,
         "toolchain": TOOLCHAIN,
+        "compiler": version,
+        "extractor_sha256": __import__("hashlib").sha256(
+            (source / "extractor.rs").read_bytes()).hexdigest(),
+        "target": "aarch64-apple-darwin",
         "fixture": "fixture.rs",
         "record": first,
         "problems": problems,

@@ -905,6 +905,9 @@ The record is definition-level only.
 Generic instances, optimized bodies, and external bodies are not covered.
 The Charon comparison is not wired yet.
 
+The receipt pins the compiler version, the target, and the extractor digest.
+\`--expect <receipt>\` refuses a record whose compiler or extractor differs, with outcome \`stale-identity\`.
+
 ### Boolean circuit profile
 
 The opt-in lane admits a frozen acyclic graph of two-input Boolean gates.
