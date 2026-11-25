@@ -78,6 +78,19 @@ class OutcomeClassTest(unittest.TestCase):
             coverage["missing"], ["soteria::id_hash_map::lawful_roundtrip"]
         )
 
+    def test_the_frozen_bounds_must_match(self):
+        text = (
+            "pub(crate) const SEQ_OPS: usize = 3;\n"
+            "pub(crate) const TRI_SEQ_OPS: usize = 2;\n"
+            "pub(crate) const SEQ_KEYS: u8 = 2;\n"
+        )
+        self.assertEqual(self.runner.missing_bounds(text), [])
+        changed = text.replace("SEQ_OPS: usize = 3", "SEQ_OPS: usize = 4")
+        self.assertEqual(
+            self.runner.missing_bounds(changed),
+            ["pub(crate) const SEQ_OPS: usize = 3;"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

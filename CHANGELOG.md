@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Check the frozen Soteria bounds and record the Soteria binary digest.
 - Add named-law coverage and unsupported, exhausted, and partial outcomes to the Soteria lane.
 - Retain the exact repair-semantics policy bytes with each implementation submission.
 - Bind implementation repair submissions to the declared repair-semantics policy digest.

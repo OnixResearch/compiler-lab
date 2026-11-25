@@ -7,7 +7,18 @@
   },
   "soteria": {
     "home": "/Users/brittonr/.soteria",
-    "binary": "/Users/brittonr/.soteria/0.2.1/bin/soteria-rust"
+    "binary": "/Users/brittonr/.soteria/0.2.1/bin/soteria-rust",
+    "binary_sha256": "591fac8d868cd0d109d48a929b6480f9e22125f41b59a53f419878d87b9fb2e5"
+  },
+  "bounds": {
+    "path": "/Users/brittonr/git/compiler-lab/.tools/iddqd/crates/iddqd/tests/soteria/params.rs",
+    "sha256": "45a6c794ced06edb1af7d258ad78f1fa10bff0302c68ed3d9c69dcca4b2c4c4c",
+    "required": [
+      "pub(crate) const SEQ_OPS: usize = 3;",
+      "pub(crate) const TRI_SEQ_OPS: usize = 2;",
+      "pub(crate) const SEQ_KEYS: u8 = 2;"
+    ],
+    "missing": []
   },
   "runs": {
     "library_proof": {
@@ -21,7 +32,7 @@
         "::item_set_insert_assigns_dense_indexes$"
       ],
       "exit_code": 0,
-      "wall_s": 6.48,
+      "wall_s": 5.31,
       "proofs": 1,
       "outcome": "pass",
       "coverage": {
@@ -32,9 +43,9 @@
       },
       "sequential_atomics": false,
       "tail": [
-        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 0.07s, ran 1 branch",
+        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 18.08ms, ran 1 branch",
         "",
-        "Compiling... done in 6.26s"
+        "Compiling... done in 5.15s"
       ]
     },
     "law_suite": {
@@ -48,7 +59,7 @@
         "--ignore-leaks"
       ],
       "exit_code": 0,
-      "wall_s": 45.29,
+      "wall_s": 44.57,
       "proofs": 12,
       "outcome": "pass",
       "coverage": {
@@ -61,7 +72,7 @@
       "tail": [
         "note: soteria::tri_hash_map::overwrite_fail_fast_is_sound#1: done in 0.21s, ran 1 branch",
         "",
-        "Compiling... done in 15.35s"
+        "Compiling... done in 15.02s"
       ]
     }
   },
@@ -76,9 +87,9 @@
     "detail": "A changed expected value must fail the assertion.",
     "exit_code": 1,
     "tail": [
-      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.81s, ran 1 branch",
+      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.85s, ran 1 branch",
       "",
-      "Compiling... done in 15.03s"
+      "Compiling... done in 16.45s"
     ],
     "replay_command": [
       "scripts/soteria-rust",

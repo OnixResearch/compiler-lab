@@ -5,6 +5,7 @@ The lane is opt-in. It reports unavailable when a pinned tool is absent.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -23,6 +24,12 @@ CLANG = Path("/nix/store/qsl14qgcaf1y526f6an28kp1s8pal3h1-clang-21.1.8/bin/clang
 LLVM_LIB = Path("/nix/store/a4diviv95h6165dydslhz01mi5wyg4am-llvm-21.1.8-lib/lib")
 EXPECTED_PROOFS = 12
 LIBRARY_PROOF = "item_set_insert_assigns_dense_indexes"
+PARAMS = IDDQD / "crates/iddqd/tests/soteria/params.rs"
+REQUIRED_BOUNDS = (
+    "pub(crate) const SEQ_OPS: usize = 3;",
+    "pub(crate) const TRI_SEQ_OPS: usize = 2;",
+    "pub(crate) const SEQ_KEYS: u8 = 2;",
+)
 EXPECTED_LAWS = [
     f"soteria::{map_name}::{law}"
     for map_name in ("id_ord_map", "id_hash_map", "bi_hash_map", "tri_hash_map")
@@ -58,6 +65,10 @@ def output_coverage(output, required):
         "exhausted": lines_with(output, EXHAUSTED_MARKERS),
         "missing": [name for name in required if name not in output],
     }
+
+
+def missing_bounds(text):
+    return [line for line in REQUIRED_BOUNDS if line not in text]
 
 
 def run_outcome(exit_code, proofs, expected_proofs, coverage):
@@ -105,10 +116,37 @@ def main():
     actual = head()
     if actual != PIN:
         return unavailable(f"The pinned iddqd commit changed: {actual}")
-    if soteria_bin() is None:
+    binary = soteria_bin()
+    if binary is None:
         return unavailable("The Soteria install is absent")
     if not CLANG.is_file() or not LLVM_LIB.is_dir():
         return unavailable("The pinned clang and LLVM library are absent")
+    if not PARAMS.is_file():
+        return unavailable("The pinned Soteria bounds are absent")
+    params_text = PARAMS.read_text()
+    missing = missing_bounds(params_text)
+    bounds = {
+        "path": str(PARAMS),
+        "sha256": hashlib.sha256(params_text.encode()).hexdigest(),
+        "required": list(REQUIRED_BOUNDS),
+        "missing": missing,
+    }
+    binary_sha256 = hashlib.sha256(binary.read_bytes()).hexdigest()
+    if missing:
+        receipt = {
+            "outcome": "configuration_changed",
+            "detail": "The pinned Soteria bounds changed.",
+            "pin": {"iddqd": actual, "clang": str(CLANG), "llvm_lib": str(LLVM_LIB)},
+            "soteria": {
+                "home": str(SOTERIA_HOME),
+                "binary": str(binary),
+                "binary_sha256": binary_sha256,
+            },
+            "bounds": bounds,
+        }
+        (LANE / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+        print(json.dumps({"outcome": receipt["outcome"]}))
+        return 1
     with tempfile.TemporaryDirectory(prefix="soteria-cc-") as scratch:
         wrapper = Path(scratch) / "cc"
         wrapper.write_text(
@@ -239,7 +277,12 @@ def main():
     receipt = {
         "outcome": overall,
         "pin": {"iddqd": actual, "clang": str(CLANG), "llvm_lib": str(LLVM_LIB)},
-        "soteria": {"home": str(SOTERIA_HOME), "binary": str(soteria_bin())},
+        "soteria": {
+            "home": str(SOTERIA_HOME),
+            "binary": str(binary),
+            "binary_sha256": binary_sha256,
+        },
+        "bounds": bounds,
         "runs": runs,
         "negative_control": negative,
         "coverage": {
