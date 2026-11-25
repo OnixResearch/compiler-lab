@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Record the Soteria retain-current decision and its measured cost.
 - Add a live policy adapter and retained replay to the guided lane.
 - Freeze the Soteria harness files by a combined digest.
 - Check the frozen Soteria bounds and record the Soteria binary digest.

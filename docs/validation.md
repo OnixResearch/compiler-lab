@@ -4653,6 +4653,8 @@ Its replay is the same filtered command on one deterministic branch, so no model
 The receipt discloses single-leaf coverage, the lawful Hash in the Ord arm, omitted Drop and leak behaviour, and limited overwrite unwind coverage.
 The runner reports `unavailable` when the tree, the Soteria install, or the clang paths are absent.
 A `--timeout-s` budget turns an overrun into a distinct `timeout` outcome.
+The receipt records a `retain-current` decision and the measured wall times.
+A same-case Miri or ASan comparison is unavailable because the laws use symbolic nondeterminism.
 
 ## egglog expression pilot
 

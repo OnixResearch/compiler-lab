@@ -348,6 +348,21 @@ def main():
             "missing_laws": law["coverage"]["missing"],
             "missing_library_proof": runs["library_proof"]["coverage"]["missing"],
         },
+        "decision": {
+            "status": "retain-current",
+            "reason": "The bounded symbolic laws stay opt-in. The concrete Miri lane does not execute this symbolic harness.",
+            "measured": {
+                "library_proof_wall_s": runs["library_proof"]["wall_s"],
+                "law_suite_wall_s": law["wall_s"],
+                "total_wall_s": round(
+                    runs["library_proof"]["wall_s"] + law["wall_s"], 2
+                ),
+            },
+            "unmeasured": [
+                "A same-case Miri or ASan comparison is unavailable because the laws use symbolic nondeterminism.",
+            ],
+            "scope": "Bounded symbolic law checks only. No universal collection proof.",
+        },
         "trust": {
             "checked": [
                 "The Soteria Rust symbolic executor and its Z3 solver",
