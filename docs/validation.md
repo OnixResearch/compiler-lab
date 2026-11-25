@@ -895,6 +895,8 @@ It lives in the lane, outside the main crate.
 
 The record keeps item names, block and local counts, statement counts, terminator kinds, call target names, and spans.
 The MIR phase is recorded as `optimized`: `rustc_public` exposes the post-pass body at this pin, and the extractor never substitutes it for a pre-optimization representation.
+The record also holds monomorphized instances beside the definition-level items: each kept instance names its definition, block count, and local count.
+The `wrap::<u32>` instance is required, so a generic static call resolves to a real body.
 It also keeps the compiler flags and the external crate names, so a feature or dependency change is visible in the identity.
 Numeric compiler ids never leave the process.
 The fixture covers a cross-module call (`inner::helper`), a generic `wrap` instance, a struct, a branch, and a tuple return.

@@ -12,6 +12,9 @@ extern crate rustc_public;
 use std::collections::BTreeMap;
 use std::ops::ControlFlow;
 
+use rustc_public::mir::mono::Instance;
+use rustc_public::ty::{GenericArgKind, GenericArgs, RigidTy, Ty, TyKind, UintTy};
+
 fn escape(text: &str) -> String {
     text.chars().flat_map(|c| match c {
         '"' => "\\\"".chars().collect::<Vec<_>>(),
@@ -113,7 +116,32 @@ fn main() {
             }
             text.push('}');
         }
-        text.push_str("]}");
+        text.push(']');
+        text.push_str(",\"instances\":[");
+        let mut first_instance = true;
+        for item in rustc_public::all_local_items() {
+            let ty = item.ty();
+            let TyKind::RigidTy(RigidTy::FnDef(def, _)) = ty.kind() else { continue };
+            let args = GenericArgs(vec![GenericArgKind::Type(
+                Ty::from_rigid_kind(RigidTy::Uint(UintTy::U32)))]);
+            let Ok(instance) = Instance::resolve(def, &args) else { continue };
+            if !instance.has_body() {
+                continue;
+            }
+            if !first_instance {
+                text.push(',');
+            }
+            first_instance = false;
+            let body = instance.body();
+            let name = name_of(&format!("{:?}", item)).unwrap_or_default();
+            let blocks = body.as_ref().map(|body| body.blocks.len()).unwrap_or(0);
+            let locals = body.as_ref().map(|body| body.locals().len()).unwrap_or(0);
+            text.push_str(&format!(
+                "{{\"definition\":\"{}\",\"blocks\":\"{}\",\"locals\":\"{}\"}}",
+                escape(&name), blocks, locals));
+        }
+        text.push(']');
+        text.push('}');
         *json.lock().unwrap() = text;
         ControlFlow::Continue(())
     });

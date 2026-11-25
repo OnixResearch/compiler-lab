@@ -73,6 +73,9 @@ def main() -> int:
                     item["spans"] = ";".join(span.split(": ", 1)[-1] for span in item["spans"].split(";"))
         if first != second:
             problems.append("two extractions differ")
+        instances = [item.get("definition", "") for item in first.get("instances", [])]
+        if not any(name.endswith("wrap") for name in instances):
+            problems.append("monomorphized wrap instance is missing")
         if "core" not in first.get("crates", "").split(","):
             problems.append("dependency list misses core")
         if not first.get("options"):
