@@ -254,6 +254,7 @@ An implementation repair also requires `--semantic-policy`.
 The policy path resolves against the submission manifest directory.
 The manifest declares the policy digest in `semantic.policy_blake3`.
 The action retains `submission.json` in the run directory.
+It also retains the exact policy bytes in `semantic-policy.json`.
 A changed policy digest rejects the submission as a task change.
 The submission manifest names the digest in this form:
 

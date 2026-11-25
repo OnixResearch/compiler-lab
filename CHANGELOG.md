@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Retain the exact repair-semantics policy bytes with each implementation submission.
 - Bind implementation repair submissions to the declared repair-semantics policy digest.
 - Require the semantic gate on run and recheck implementation repairs.
 - Require a fresh repair-semantics report for implementation repair submissions.

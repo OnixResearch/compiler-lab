@@ -232,6 +232,7 @@ struct ClaimEvidence {
 pub(crate) struct SemanticEvidence {
     policy: PathBuf,
     policy_blake3: Option<String>,
+    retained_policy: Option<PathBuf>,
     report: Option<PathBuf>,
     report_blake3: Option<String>,
     task_blake3: Option<String>,
@@ -324,6 +325,7 @@ fn run_semantic_gate(session: &mut Session, policy: Option<&Path>) -> SemanticEv
     let mut evidence = SemanticEvidence {
         policy: policy.map(Path::to_owned).unwrap_or_default(),
         policy_blake3: None,
+        retained_policy: None,
         report: None,
         report_blake3: None,
         task_blake3: None,
@@ -348,7 +350,29 @@ fn run_semantic_gate(session: &mut Session, policy: Option<&Path>) -> SemanticEv
         ));
         return evidence;
     }
-    evidence.policy_blake3 = hash_file(policy).ok();
+    let bytes = match fs::read(policy) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            evidence.detail = Some(format!(
+                "Read the repair-semantics policy at {}: {error:#}",
+                policy.display()
+            ));
+            return evidence;
+        }
+    };
+    evidence.policy_blake3 = Some(blake3::hash(&bytes).to_hex().to_string());
+    let retained = session.root.join("semantic-policy.json");
+    let copy = (|| -> Result<()> {
+        use std::io::Write;
+        let mut file = session.budget.create_stdout(&retained)?;
+        file.write_all(&bytes)?;
+        Ok(())
+    })();
+    if let Err(error) = copy {
+        evidence.detail = Some(format!("Retain the repair-semantics policy: {error:#}"));
+        return evidence;
+    }
+    evidence.retained_policy = Some(retained);
     let out = session.root.join("repair-semantics");
     let common = CommonOptions {
         out,

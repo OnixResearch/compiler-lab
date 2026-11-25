@@ -184,11 +184,19 @@ fn a_passing_semantic_policy_precedes_the_verifier_gate() {
     fs::create_dir_all(&directory).unwrap();
     let submission = implementation_manifest(&directory);
     let policy = root().join("src/validation/repair_semantics/policy.json");
-    let (success, report) =
-        run_submission(&directory.join("out"), &submission, Some(&policy), true);
+    let out = directory.join("out");
+    let (success, report) = run_submission(&out, &submission, Some(&policy), true);
     assert!(!success);
     assert_eq!(report["outcome"], "unavailable");
     assert_eq!(report["semantic"]["passed"], true);
     assert_eq!(report["semantic"]["outcome"], "pass");
     assert!(report["semantic"]["report_blake3"].is_string());
+    let retained = out.join("semantic-policy.json");
+    assert!(retained.is_file());
+    assert_eq!(
+        blake3::hash(&fs::read(&retained).unwrap())
+            .to_hex()
+            .to_string(),
+        report["semantic"]["policy_blake3"].as_str().unwrap()
+    );
 }
