@@ -49,7 +49,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | `tools` | Tool identities without translation |
 | `lifecycle` | Finite process models and observed traces |
 | `isolation` | Installed filesystem and network probes |
-| `repair-protocol` | Finite acceptance models and verifier event traces |
+| `repair-protocol` | Finite acceptance models, verifier event traces, and the production admission refinement |
 | `kani`, `terrane` | See [formal verification](formal-verification.md). |
 | `assembly-proof`, `wasm-proof`, `riscv-proof`, `verus-artifact` | See [formal verification](formal-verification.md). |
 | `wasm-proof` on a refused case | `unsupported` at once with the named rule, and no kernel runs |
@@ -3478,6 +3478,12 @@ The report holds `cases`, `executables`, and `source_snapshots`.
 
 This finite Stateright lane checks acceptance models and concrete event traces.
 It produces no new proofs.
+
+The same run enumerates 50,176 typed production evidence records.
+It checks that the production admission decision equals the protocol decision for each record.
+The report keeps the theorem `production_admission_refines_finite_repair_protocol_v1`, the core source digest, and the accepted and rejected counts.
+The check covers the finite decision abstraction only.
+It does not prove the verifier implementations, the checker closure, or host behavior.
 
 | Property | Acceptance rule |
 | --- | --- |

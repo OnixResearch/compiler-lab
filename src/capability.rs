@@ -1140,9 +1140,9 @@ const PROFILES: &[ProfileFact] = &[
     },
     ProfileFact {
         id: "repair-protocol",
-        purpose: "Check repair acceptance models and recorded verifier events.",
+        purpose: "Check repair acceptance models, verifier event traces, and the production admission refinement.",
         tools: &[],
-        prerequisites: &["A Stateright repair acceptance model."],
+        prerequisites: &["The production admission core and a Stateright repair acceptance model."],
         host_constraints: &[],
         unsupported_case_features: &[],
         restrictions: &[],

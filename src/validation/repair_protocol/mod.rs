@@ -1,5 +1,6 @@
 //! Check a finite Rust repair-acceptance protocol and recorded verifier events.
 
+pub(crate) mod admission;
 mod engine;
 mod model;
 
@@ -328,6 +329,7 @@ struct Report {
     executable: Option<Artifact>,
     sources: Vec<Artifact>,
     cases: Vec<Case>,
+    refinement: Option<admission::Refinement>,
     detail: Option<String>,
 }
 
@@ -358,6 +360,7 @@ pub fn run(options: Options) -> Result<bool> {
         executable: None,
         sources: Vec::new(),
         cases: Vec::new(),
+        refinement: None,
         detail: None,
     };
     if let Err(error) = execute(&mut session, &options, &mut report) {
@@ -374,6 +377,14 @@ pub fn run(options: Options) -> Result<bool> {
             case.name,
             case.check.outcome.label()
         )));
+    } else if report.detail.is_none()
+        && let Some(refinement) = report.refinement.as_ref().filter(|value| !value.passed)
+    {
+        let detail = refinement
+            .detail
+            .clone()
+            .unwrap_or_else(|| "The production admission refinement check failed".to_owned());
+        report.detail = Some(super::sentence(detail));
     }
     session.finish(&report, report.outcome == Outcome::Pass)
 }
@@ -395,6 +406,10 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         (
             "repair-protocol-engine.rs",
             include_bytes!("engine.rs").as_slice(),
+        ),
+        (
+            "repair-admission.rs",
+            include_bytes!("admission.rs").as_slice(),
         ),
         ("repair.rs", include_bytes!("../repair.rs").as_slice()),
         (
@@ -432,6 +447,9 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         file.write_all(bytes)?;
         report.sources.push(artifact(&path)?);
     }
+    let refinement = admission::check();
+    session.write("admission/refinement.json", &refinement)?;
+    report.refinement = Some(refinement);
     for (name, unsafe_control) in [
         ("acceptance-model", false),
         ("unsafe-acceptance-control", true),
@@ -502,7 +520,13 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
             check,
         });
     }
-    report.outcome = if report.cases.iter().all(|case| case.matched) {
+    report.outcome = if !report
+        .refinement
+        .as_ref()
+        .is_some_and(|refinement| refinement.passed)
+    {
+        Outcome::Fail
+    } else if report.cases.iter().all(|case| case.matched) {
         Outcome::Pass
     } else {
         report

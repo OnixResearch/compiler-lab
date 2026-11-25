@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Route production repair admission through a typed core and check its finite refinement against the protocol model.
 - Add a default-off Wasm fuzz and shrink lane.
 - Add the wasmi interpreter and minimized replay to the Wasm fuzz lane.
 - Add the invalid-module and unsupported-feature controls to the Wasm fuzz lane.

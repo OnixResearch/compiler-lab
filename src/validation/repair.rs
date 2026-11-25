@@ -10,7 +10,10 @@ use super::{
     CommonOptions, Outcome, Session, process_passed, repair_audit,
     repair_checker::{Checker, Sandbox},
     repair_contract::{ContractEvidence, Originals},
-    repair_protocol::{self, Event, FrozenBindings, Subject, Trace, Verdict},
+    repair_protocol::{
+        self, Event, FrozenBindings, Subject, Trace, Verdict,
+        admission::{CheckedVerdict, Evidence},
+    },
     tools,
 };
 use crate::process::ProcessStatus;
@@ -164,6 +167,7 @@ struct Report {
     candidates: Vec<Row>,
     checker_blake3: Option<String>,
     originals_manifest_blake3: Option<String>,
+    refinement: Option<repair_protocol::admission::Refinement>,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -208,6 +212,9 @@ struct ClaimEvidence {
     checker_blake3: String,
     runtime_policy: &'static str,
     lean_audit: Option<repair_audit::Audit>,
+    admission: Evidence,
+    admission_theorem: &'static str,
+    admission_core_blake3: String,
 }
 
 struct CheckContext {
@@ -345,6 +352,24 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
             false,
         );
     }
+    let refinement = repair_protocol::admission::check();
+    session.write("admission-refinement.json", &refinement)?;
+    if !refinement.passed {
+        let detail = refinement
+            .detail
+            .clone()
+            .unwrap_or_else(|| "The production admission refinement check failed".to_owned());
+        return session.finish(
+            &serde_json::json!({
+                "schema": 1,
+                "runner": "repair-submit",
+                "outcome": Outcome::HarnessError,
+                "detail": super::sentence(detail),
+                "refinement": refinement,
+            }),
+            false,
+        );
+    }
     let base = options
         .manifest
         .parent()
@@ -414,6 +439,7 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
                 "candidate_copy": row.candidate,
             },
             "acceptance_trace": row.acceptance_trace,
+            "refinement": refinement,
         }),
         passed,
     )
@@ -569,6 +595,7 @@ fn unavailable(session: &Session, detail: &str) -> Result<bool> {
             candidates: Vec::new(),
             checker_blake3: None,
             originals_manifest_blake3: None,
+            refinement: None,
         },
         false,
     )
@@ -779,7 +806,7 @@ fn check_candidate_inner(
     };
     trace.events.push(Event::FrozenClaims {
         matched: true,
-        bindings,
+        bindings: bindings.clone(),
     });
     if acceptance.allow_implementation_repair {
         if original.harness.is_none() {
@@ -819,60 +846,69 @@ fn check_candidate_inner(
         subject: subject.clone(),
     });
     let verus_subject = candidate_subject(&copy, &checked_path, context)?;
-    let mut identity_matches = verus_subject == subject;
+    let verus_identity = verus_subject == subject;
     let (verus, verus_detail, verus_status) =
         verus_verdict(session, acceptance, context, &checked_path, task)?;
-    trace.events.push(Event::Verus {
+    let verus_checked = CheckedVerdict {
         verdict: protocol_verdict(&verus, verus_status),
-        subject: verus_subject,
-    });
+        identity_matches: verus_identity,
+    };
     let lean_subject = candidate_subject(&copy, &checked_path, context)?;
-    identity_matches &= lean_subject == subject;
+    let lean_identity = lean_subject == subject;
     let (lean, lean_detail, lean_status) = lean_verdict(session, acceptance, context, &case, task)?;
-    trace.events.push(Event::Lean {
+    let lean_checked = CheckedVerdict {
         verdict: protocol_verdict(&lean, lean_status),
-        subject: lean_subject,
-    });
+        identity_matches: lean_identity,
+    };
     let audit = if lean == "pass" {
         let audit_subject = candidate_subject(&copy, &checked_path, context)?;
-        identity_matches &= audit_subject == subject;
+        let audit_identity = audit_subject == subject;
         let audit = repair_audit::run(session, &context.checker, &case)?;
-        trace.events.push(Event::Audit {
+        let checked = CheckedVerdict {
             verdict: if audit.passed {
                 Verdict::Pass
             } else {
                 Verdict::CheckerError
             },
-            subject: audit_subject,
-        });
-        Some(audit)
+            identity_matches: audit_identity,
+        };
+        Some((audit, checked, audit_subject))
     } else {
         None
     };
-    let audit_passed = audit.as_ref().is_some_and(|audit| audit.passed);
+    let audit_passed = audit.as_ref().is_some_and(|(audit, _, _)| audit.passed);
     original.check_frozen()?;
     let final_subject = candidate_subject(&copy, &checked_path, context)?;
-    let final_identity_matches = final_subject == subject;
-    identity_matches &= final_identity_matches;
-    trace.events.push(Event::FinalIdentity {
-        matched: final_identity_matches,
-        subject: final_subject,
-    });
-    let (accepted, reason) = decide(&verus, &lean);
-    row.accepted = accepted && audit_passed && identity_matches;
-    row.reason = if !identity_matches {
+    let evidence = Evidence {
+        frozen_claims: true,
+        executable_policy: true,
+        source_bound: true,
+        verus: verus_checked,
+        lean: lean_checked,
+        audit: audit.as_ref().map(|(_, checked, _)| *checked),
+        final_identity: final_subject == subject,
+    };
+    let trace_subjects = repair_protocol::admission::TraceSubjects {
+        verus: Some(verus_subject),
+        lean: Some(lean_subject),
+        audit: audit.as_ref().map(|(_, _, subject)| subject.clone()),
+        final_identity: Some(final_subject),
+    };
+    *trace = evidence.trace(task, bindings, subject.clone(), Some(&trace_subjects));
+    row.accepted = evidence.accepted();
+    row.reason = if !evidence.identities_match() {
         "The candidate identity changed during verification".to_owned()
-    } else if accepted && !audit_passed {
+    } else if verus == "pass" && lean == "pass" && !audit_passed {
         audit
             .as_ref()
-            .and_then(|audit| audit.detail.clone())
+            .and_then(|(audit, _, _)| audit.detail.clone())
             .unwrap_or_else(|| "The native Lean assumption audit did not pass".to_owned())
     } else {
-        reason
+        reason(&verus, &lean)
     };
     row.proof_status = if row.accepted {
         "proved"
-    } else if !identity_matches
+    } else if !evidence.identities_match()
         || verus == "toolchain-error"
         || lean == "error"
         || (lean == "pass" && !audit_passed)
@@ -888,7 +924,7 @@ fn check_candidate_inner(
     row.lean = lean;
     row.detail = verus_detail
         .or(lean_detail)
-        .or_else(|| audit.as_ref().and_then(|audit| audit.detail.clone()));
+        .or_else(|| audit.as_ref().and_then(|(audit, _, _)| audit.detail.clone()));
     row.claim = Some(ClaimEvidence {
         contract,
         checked_source_blake3: subject.checked_source_blake3,
@@ -898,7 +934,10 @@ fn check_candidate_inner(
         } else {
             "proof-only-lynette-comparison"
         },
-        lean_audit: audit,
+        lean_audit: audit.map(|(audit, _, _)| audit),
+        admission: evidence,
+        admission_theorem: repair_protocol::admission::THEOREM,
+        admission_core_blake3: repair_protocol::admission::core_blake3(),
     });
     Ok(row)
 }
@@ -971,28 +1010,16 @@ fn decode_statuses(path: &Path) -> Result<BTreeMap<String, ExternalStatus>> {
     Ok(statuses)
 }
 
-fn decide(verus: &str, lean: &str) -> (bool, String) {
+fn reason(verus: &str, lean: &str) -> String {
     if verus != "pass" {
-        return (
-            false,
-            "The pinned Verus run rejected the candidate".to_owned(),
-        );
+        return "The pinned Verus run rejected the candidate".to_owned();
     }
     match lean {
-        "pass" => (
-            true,
-            "Both independent provers accept the candidate".to_owned(),
-        ),
-        "unknown" => (
-            false,
-            "Lean automation left a goal open. The proof is unverified.".to_owned(),
-        ),
-        "unsupported" => (
-            false,
-            "The Vermilion adapter refused the candidate".to_owned(),
-        ),
-        "translation" => (false, "The Vermilion translation stopped".to_owned()),
-        _ => (false, format!("The Lean run reports {lean}")),
+        "pass" => "Both independent provers accept the candidate".to_owned(),
+        "unknown" => "Lean automation left a goal open. The proof is unverified.".to_owned(),
+        "unsupported" => "The Vermilion adapter refused the candidate".to_owned(),
+        "translation" => "The Vermilion translation stopped".to_owned(),
+        other => format!("The Lean run reports {other}"),
     }
 }
 
@@ -1103,6 +1130,8 @@ fn finish(
     status_files: usize,
     context: &CheckContext,
 ) -> Result<bool> {
+    let refinement = repair_protocol::admission::check();
+    session.write("admission-refinement.json", &refinement)?;
     let mut summary = Summary {
         status_files,
         checked: rows.len(),
@@ -1119,7 +1148,9 @@ fn finish(
         summary.contract_rejected += usize::from(row.proof_status == "contract-rejected");
     }
     let external_failed = invoking && external_exit_code.is_some_and(|code| code != 0);
-    let outcome = if rows.is_empty() || external_failed || summary.contract_rejected > 0 {
+    let outcome = if !refinement.passed {
+        Outcome::HarnessError
+    } else if rows.is_empty() || external_failed || summary.contract_rejected > 0 {
         Outcome::Fail
     } else if rows.iter().any(|row| row.proof_status == "checker-error") {
         Outcome::HarnessError
@@ -1147,6 +1178,7 @@ fn finish(
         candidates: rows,
         checker_blake3: Some(context.checker.evidence.closure_blake3.clone()),
         originals_manifest_blake3: Some(context.originals.manifest_blake3.clone()),
+        refinement: Some(refinement),
     };
     session.finish(&report, outcome == Outcome::Pass)
 }
@@ -1202,11 +1234,57 @@ mod tests {
     use super::*;
 
     #[test]
-    fn acceptance_needs_both_provers() {
-        assert!(decide("pass", "pass").0);
-        assert!(!decide("fail", "pass").0);
-        assert!(!decide("pass", "unknown").0);
-        assert!(!decide("pass", "unsupported").0);
+    fn admission_needs_every_gate() {
+        let base = Evidence {
+            frozen_claims: true,
+            executable_policy: true,
+            source_bound: true,
+            verus: CheckedVerdict {
+                verdict: Verdict::Pass,
+                identity_matches: true,
+            },
+            lean: CheckedVerdict {
+                verdict: Verdict::Pass,
+                identity_matches: true,
+            },
+            audit: Some(CheckedVerdict {
+                verdict: Verdict::Pass,
+                identity_matches: true,
+            }),
+            final_identity: true,
+        };
+        assert!(base.accepted());
+        for evidence in [
+            Evidence {
+                verus: CheckedVerdict {
+                    verdict: Verdict::Fail,
+                    identity_matches: true,
+                },
+                ..base
+            },
+            Evidence {
+                lean: CheckedVerdict {
+                    verdict: Verdict::Unknown,
+                    identity_matches: true,
+                },
+                ..base
+            },
+            Evidence {
+                audit: Some(CheckedVerdict {
+                    verdict: Verdict::CheckerError,
+                    identity_matches: true,
+                }),
+                ..base
+            },
+            Evidence {
+                final_identity: false,
+                ..base
+            },
+        ] {
+            assert!(!evidence.accepted(), "{evidence:?}");
+        }
+        assert!(reason("fail", "pass").contains("Verus"));
+        assert!(reason("pass", "unknown").contains("goal"));
     }
 
     /// The cause reaches the top level beside external_detail.
@@ -1230,6 +1308,7 @@ mod tests {
             candidates: Vec::new(),
             checker_blake3: None,
             originals_manifest_blake3: None,
+            refinement: None,
         };
         let value = serde_json::to_value(&report).unwrap();
         assert_eq!(value["detail"], value["external_detail"]);
