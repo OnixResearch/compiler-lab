@@ -15,7 +15,7 @@
         "   Compiling verus_state_machines_macros v0.0.0-2026-11-01-0251 (https://github.com/verus-lang/verus.git?rev=8bf68ee741df833ea5d0fe6a2255126fdea87e47#8bf68ee7)",
         "   Compiling verus_builtin_macros v0.0.0-2026-11-01-0251 (https://github.com/verus-lang/verus.git?rev=8bf68ee741df833ea5d0fe6a2255126fdea87e47#8bf68ee7)",
         "    Checking verus_temporal_logic v0.1.0 (/Users/brittonr/git/compiler-lab/.tools/verus-tla)",
-        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 30.54s"
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 28.47s"
       ]
     },
     "mutex_example": {
@@ -26,7 +26,7 @@
         "verification results:: 141 verified, 0 errors",
         "verification results:: 2 verified, 0 errors",
         "    Checking verus_temporal_logic v0.1.0 (/Users/brittonr/git/compiler-lab/.tools/verus-tla)",
-        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.66s"
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.21s"
       ]
     },
     "repair_example": {
@@ -37,7 +37,7 @@
         "verification results:: 141 verified, 0 errors",
         "verification results:: 2 verified, 0 errors",
         "    Checking verus_temporal_logic v0.1.0 (/Users/brittonr/git/compiler-lab/.tools/verus-tla)",
-        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.35s"
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.33s"
       ]
     },
     "cache_example": {
@@ -52,14 +52,14 @@
       ]
     },
     "cache_protocol_example": {
-      "exit": 101,
-      "verified": 142,
-      "errors": 2,
+      "exit": 0,
+      "verified": 147,
+      "errors": 0,
       "tail": [
-        "1567 |         forall |s, s_prime: T| inv(s) && #[trigger] next(s, s_prime) ==> inv(s_prime),",
-        "     |         ----------------------------------------------------------------------------- failed precondition",
+        "    = help: if you didn't mean to assume the antecedent, we're very curious to hear why! To tell us, please open an issue on the Verus issue tracker on github with the title `Don't always make assert forall assume the antecedent`. If no one opens such an issue, we'll soon change the behavior of Verus to always assume the antecedent of the outermost implication",
         "",
-        "error: could not compile `verus_temporal_logic` (bin \"cache_protocol_example\") due to 4 previous errors"
+        "warning: `verus_temporal_logic` (bin \"cache_protocol_example\") generated 4 warnings",
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.36s"
       ]
     }
   },
@@ -78,7 +78,7 @@
     }
   },
   "passed": true,
-  "finding": "cache_example reports errors on this Verus build. The library, the mutex example, and the repair example verify. cache_protocol_example is the lab protocol spec; it compiles and its safety preservation proof is open.",
+  "finding": "cache_example reports errors on this Verus build. The library, the mutex example, and the repair example verify. cache_protocol_example proves the four cache-protocol safety invariants through per-action preservation lemmas.",
   "trusted": [
     "Verus",
     "the SMT solver shipped with Verus",

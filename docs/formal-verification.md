@@ -1529,8 +1529,9 @@ The control inserts `assert(false)` into the first library proof body. The run r
 
 The lane also holds a lab-authored spec for the cache protocol in `src/cache_protocol_example.rs`, added to the tool checkout.
 It keeps the publication and reuse state, the four safety properties, and the report gate from `src/validation/cache_protocol/model.rs`.
-The spec compiles and reports two open obligations: the four safety invariants are stated, and the preservation proof does not yet discharge.
-The receipt records that state, and the file is excluded from the lane's pass condition.
+Four per-action preservation lemmas discharge the invariants: successful reports require matching inputs, a matching artifact, the current epoch, and a passing verified build or a cache reuse.
+The target reports zero errors, and the lane pass condition includes it.
+The liveness property is not proved.
 
 Verus, the bundled SMT solver, and `vstd` remain trusted.
 The examples prove the temporal-logic machinery and two small protocols, not the lab's cache and repair protocol.

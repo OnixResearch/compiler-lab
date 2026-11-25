@@ -82,11 +82,12 @@ def main() -> int:
         "passed": (checks["lib"]["errors"] == 0
                    and checks["mutex_example"]["errors"] == 0
                    and checks["repair_example"]["errors"] == 0
+                   and checks["cache_protocol_example"]["errors"] == 0
                    and bool(control) and control["errors"] > 0),
         "finding": ("cache_example reports errors on this Verus build. "
                     "The library, the mutex example, and the repair example verify. "
-                    "cache_protocol_example is the lab protocol spec; it compiles and its "
-                    "safety preservation proof is open."),
+                    "cache_protocol_example proves the four cache-protocol safety "
+                    "invariants through per-action preservation lemmas."),
         "trusted": ["Verus", "the SMT solver shipped with Verus", "vstd at the pinned revision"],
     }
     args.out.write_text(json.dumps(receipt, indent=2) + "\n")
