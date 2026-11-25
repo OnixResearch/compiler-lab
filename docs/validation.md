@@ -976,6 +976,31 @@ Neither extractor is claimed to be correct, and the facts beyond the shared func
 The receipt pins the compiler version, the target, and the extractor digest.
 \`--expect <receipt>\` refuses a record whose compiler or extractor differs, with outcome \`stale-identity\`.
 
+### Recent-results belt component
+
+The opt-in lane checks a bounded belt component: completed results enter at the front, any live position is readable, and old entries displace.
+
+```sh
+python3 validation/rtl_belt/run.py
+```
+
+The component has one clock, an explicit reset, two completion ports with a frozen priority, two read ports, and a global commit enable.
+At an enabled edge, only valid completions insert, older entries advance by the number inserted, and overflow past the eight entries is discarded.
+Reads observe the pre-edge state, and a disabled commit freezes every entry.
+
+The runner drives a schedule through iverilog and compares every entry and both read ports against `reference.py`, an independent transition model.
+
+| Schedule | Coverage |
+| --- | --- |
+| `fill-overflow` | Nine inserts into eight entries and the discarded oldest value |
+| `paired-insert` | Two completions in one edge and a single completion after them |
+| `frozen-and-reset` | A disabled commit with pending completions, then a reset in the same edge as a commit |
+| `wide-64` | The 64-bit configuration |
+
+Two controls are detected: a broken shift chain and an insert into the tail slot.
+
+The lane covers the eight-entry capacity only, and it makes no throughput, timing, or physical claim.
+
 ### Boolean circuit profile
 
 The opt-in lane admits a frozen acyclic graph of two-input Boolean gates.

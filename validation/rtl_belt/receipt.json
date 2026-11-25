@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "issue": 185,
+  "component": "belt",
+  "widths": [
+    8,
+    64
+  ],
+  "schedules": {
+    "fill-overflow": {
+      "outcome": "pass",
+      "cycles": 10,
+      "problems": []
+    },
+    "paired-insert": {
+      "outcome": "pass",
+      "cycles": 3,
+      "problems": []
+    },
+    "frozen-and-reset": {
+      "outcome": "pass",
+      "cycles": 4,
+      "problems": []
+    },
+    "wide-64": {
+      "outcome": "pass",
+      "cycles": 2,
+      "problems": []
+    }
+  },
+  "controls": {
+    "shift-one": "detected",
+    "insert-at-tail": "detected"
+  },
+  "outcome": "pass",
+  "limit": "Single-clock simulation only. Reads observe the pre-edge state. No throughput, timing, or physical claim."
+}
