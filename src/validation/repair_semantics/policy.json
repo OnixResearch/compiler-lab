@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "task": "length-prefixed codec",
-  "task_blake3": "12f1815fbfc701d71635cf0d1e63b620696d8f361ad1d73b7d55052cd824e657",
+  "task_blake3": "28509d03d2d27d3ea0309dfc11912039cabd70feec9c2fccd9a9399f314d401a",
   "original_blake3": "afc1227b4b0cc952417aec107228415a48d8b4c243734bb781afcc4110243606",
   "candidate_blake3": "af3a9d94476453ce2d06424cf318ea2abf9f0c8fb7e1de24aa6faa791cb24a1a",
   "domain": {
@@ -33,5 +33,6 @@
   "permitted_changes": "Remove the 7-bit length restriction.",
   "checker": "finite-enumeration-v1",
   "dependencies": [],
-  "requires_termination": true
+  "requires_termination": true,
+  "step_budget": 100000
 }

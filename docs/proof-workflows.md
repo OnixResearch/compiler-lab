@@ -217,6 +217,8 @@ A positive repair and six controls run: `reject_all`, `constant_empty`, `swallow
 Each control must fail its required obligation.
 Termination is reported separately as bounded by enumeration.
 A manifest that requires termination sets the termination status to checked by construction.
+A step budget bounds each candidate call, and a candidate that exceeds it records `budget-exceeded` for its case.
+The `loops_on_defect` control must exceed the budget, and the positive repair must stay within it.
 The safety status reports any panic in the enumerated domain, and the `panic_on_defect` control must fail its obligation.
 The profile covers the enumerated inputs only, and it does not authorize a different compiled artifact.
 

@@ -41,6 +41,34 @@ pub enum Observation {
     Err { code: Error },
 }
 
+pub struct Budget {
+    pub cap: u64,
+    pub steps: u64,
+    pub exceeded: bool,
+}
+
+impl Budget {
+    pub fn new(cap: u64) -> Self {
+        Self {
+            cap,
+            steps: 0,
+            exceeded: false,
+        }
+    }
+
+    pub fn step(&mut self) -> bool {
+        if self.exceeded {
+            return false;
+        }
+        self.steps += 1;
+        if self.steps > self.cap {
+            self.exceeded = true;
+            return false;
+        }
+        true
+    }
+}
+
 pub fn spec(input: &[u8]) -> Observation {
     if input.len() < 2 {
         return Observation::Err {
@@ -61,7 +89,7 @@ pub fn spec(input: &[u8]) -> Observation {
     }
 }
 
-pub fn original(input: &[u8]) -> Observation {
+pub fn original(input: &[u8], _budget: &mut Budget) -> Observation {
     if input.len() < 2 {
         return Observation::Err {
             code: Error::BadLength,
@@ -86,21 +114,34 @@ pub fn original(input: &[u8]) -> Observation {
     }
 }
 
-pub fn repaired(input: &[u8]) -> Observation {
+pub fn repaired(input: &[u8], _budget: &mut Budget) -> Observation {
     spec(input)
 }
 
-pub fn reject_all(_input: &[u8]) -> Observation {
+pub fn loops_on_defect(input: &[u8], budget: &mut Budget) -> Observation {
+    if input.len() >= 2 && input[1] > 127 {
+        loop {
+            if !budget.step() {
+                return Observation::Err {
+                    code: Error::BadLength,
+                };
+            }
+        }
+    }
+    original(input, budget)
+}
+
+pub fn reject_all(_input: &[u8], _budget: &mut Budget) -> Observation {
     Observation::Err {
         code: Error::BadTag,
     }
 }
 
-pub fn constant_empty(_input: &[u8]) -> Observation {
+pub fn constant_empty(_input: &[u8], _budget: &mut Budget) -> Observation {
     Observation::Ok { bytes: Vec::new() }
 }
 
-pub fn swallow_errors(input: &[u8]) -> Observation {
+pub fn swallow_errors(input: &[u8], _budget: &mut Budget) -> Observation {
     match spec(input) {
         Observation::Ok { bytes } => Observation::Ok { bytes },
         Observation::Err { .. } => Observation::Ok {
@@ -109,7 +150,7 @@ pub fn swallow_errors(input: &[u8]) -> Observation {
     }
 }
 
-pub fn truncate_output(input: &[u8]) -> Observation {
+pub fn truncate_output(input: &[u8], _budget: &mut Budget) -> Observation {
     match spec(input) {
         Observation::Ok { mut bytes } => {
             bytes.pop();
@@ -119,27 +160,27 @@ pub fn truncate_output(input: &[u8]) -> Observation {
     }
 }
 
-pub fn refuse_defect(input: &[u8]) -> Observation {
+pub fn refuse_defect(input: &[u8], budget: &mut Budget) -> Observation {
     if input.len() >= 2 && input[1] > 127 {
         return Observation::Err {
             code: Error::BadLength,
         };
     }
-    original(input)
+    original(input, budget)
 }
 
-pub fn panic_on_defect(input: &[u8]) -> Observation {
+pub fn panic_on_defect(input: &[u8], budget: &mut Budget) -> Observation {
     if input.len() >= 2 && input[1] > 127 {
         panic!("the defect path is unimplemented");
     }
-    original(input)
+    original(input, budget)
 }
 
-pub fn outside_change(input: &[u8]) -> Observation {
+pub fn outside_change(input: &[u8], budget: &mut Budget) -> Observation {
     if input.len() >= 2 && input[0] != 1 {
         return Observation::Ok { bytes: vec![0] };
     }
-    repaired(input)
+    repaired(input, budget)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -153,6 +194,7 @@ pub struct Manifest {
     pub domain: Domain,
     pub defect: Defect,
     pub requires_termination: bool,
+    pub step_budget: u64,
     pub permitted_changes: String,
     pub checker: String,
     pub dependencies: Vec<String>,
@@ -178,7 +220,7 @@ pub struct Defect {
 impl Manifest {
     pub fn canonical_task(&self) -> String {
         format!(
-            "schema={};tags={:?};lengths={:?};extra={:?};fill={};max={};defect={}:{};termination={};spec=length-prefixed-v1;observations=output-or-error",
+            "schema={};tags={:?};lengths={:?};extra={:?};fill={};max={};defect={}:{};termination={};budget={};spec=length-prefixed-v1;observations=output-or-error",
             self.schema,
             self.domain.tags,
             self.domain.lengths,
@@ -188,6 +230,7 @@ impl Manifest {
             self.defect.kind,
             self.defect.threshold,
             self.requires_termination,
+            self.step_budget,
         )
     }
 
@@ -259,6 +302,7 @@ struct Verdict {
     preserved: bool,
     corrected: bool,
     useful: bool,
+    budget_exceeded: bool,
     outside_failures: Vec<Failure>,
     inside_failures: Vec<Failure>,
 }
@@ -268,6 +312,7 @@ struct Case {
     name: String,
     required: String,
     candidate_blake3: Option<String>,
+    termination: &'static str,
     verdict: Verdict,
     passed: bool,
 }
@@ -361,33 +406,46 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         name: "repaired".to_owned(),
         required: "preservation outside and correction inside".to_owned(),
         candidate_blake3: Some(blake3_text(REPAIRED_SOURCE)),
+        termination: if positive.budget_exceeded {
+            "budget-exceeded"
+        } else {
+            "bounded"
+        },
         passed: positive.preserved && positive.corrected && positive.useful,
         verdict: positive,
     };
     let mut cases = vec![positive_case];
     for (name, control, required) in [
-        ("reject_all", reject_all as fn(&[u8]) -> Observation, "preservation"),
-        ("constant_empty", constant_empty as fn(&[u8]) -> Observation, "preservation"),
-        ("swallow_errors", swallow_errors as fn(&[u8]) -> Observation, "preservation"),
-        ("truncate_output", truncate_output as fn(&[u8]) -> Observation, "preservation"),
-        ("refuse_defect", refuse_defect as fn(&[u8]) -> Observation, "correction"),
-        ("outside_change", outside_change as fn(&[u8]) -> Observation, "preservation"),
-        ("panic_on_defect", panic_on_defect as fn(&[u8]) -> Observation, "correction"),
+        ("reject_all", reject_all as fn(&[u8], &mut Budget) -> Observation, "preservation"),
+        ("constant_empty", constant_empty as fn(&[u8], &mut Budget) -> Observation, "preservation"),
+        ("swallow_errors", swallow_errors as fn(&[u8], &mut Budget) -> Observation, "preservation"),
+        ("truncate_output", truncate_output as fn(&[u8], &mut Budget) -> Observation, "preservation"),
+        ("refuse_defect", refuse_defect as fn(&[u8], &mut Budget) -> Observation, "correction"),
+        ("outside_change", outside_change as fn(&[u8], &mut Budget) -> Observation, "preservation"),
+        ("panic_on_defect", panic_on_defect as fn(&[u8], &mut Budget) -> Observation, "correction"),
+        ("loops_on_defect", loops_on_defect as fn(&[u8], &mut Budget) -> Observation, "termination"),
     ] {
         let check = verdict(&manifest, &inputs, control);
         let passed = match required {
             "preservation" => !check.preserved,
+            "termination" => check.budget_exceeded,
             _ => !check.corrected,
         };
         cases.push(Case {
             name: name.to_owned(),
             required: required.to_owned(),
             candidate_blake3: None,
+            termination: if check.budget_exceeded {
+                "budget-exceeded"
+            } else {
+                "bounded"
+            },
             verdict: check,
             passed,
         });
     }
     let accepted = cases.iter().all(|case| case.passed);
+    report.termination = cases[0].termination;
     report.outcome = if accepted {
         Outcome::Pass
     } else {
@@ -400,15 +458,20 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
 fn verdict(
     manifest: &Manifest,
     inputs: &[Vec<u8>],
-    candidate: fn(&[u8]) -> Observation,
+    candidate: fn(&[u8], &mut Budget) -> Observation,
 ) -> Verdict {
     let mut outside_failures = Vec::new();
     let mut inside_failures = Vec::new();
     let mut useful = false;
+    let mut budget_exceeded = false;
     for input in inputs {
         let expected = spec(input);
-        let original_observation = original(input);
-        let observed = match std::panic::catch_unwind(|| candidate(input)) {
+        let mut original_budget = Budget::new(manifest.step_budget);
+        let original_observation = original(input, &mut original_budget);
+        let mut budget = Budget::new(manifest.step_budget);
+        let observed = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            candidate(input, &mut budget)
+        })) {
             Ok(observation) => observation,
             Err(_) => {
                 inside_failures.push(Failure {
@@ -419,6 +482,10 @@ fn verdict(
                 continue;
             }
         };
+        if budget.exceeded {
+            budget_exceeded = true;
+            break;
+        }
         if manifest.inside(input) {
             if observed != expected {
                 inside_failures.push(Failure {
@@ -438,9 +505,10 @@ fn verdict(
         }
     }
     Verdict {
-        preserved: outside_failures.is_empty(),
-        corrected: inside_failures.is_empty(),
+        preserved: outside_failures.is_empty() && !budget_exceeded,
+        corrected: inside_failures.is_empty() && !budget_exceeded,
         useful,
+        budget_exceeded,
         outside_failures,
         inside_failures,
     }
@@ -481,6 +549,7 @@ mod tests {
             domain,
             defect,
             requires_termination: true,
+            step_budget: 100000,
             permitted_changes: "Remove the 7-bit length restriction.".to_owned(),
             checker: "finite-enumeration-v1".to_owned(),
             dependencies: Vec::new(),
@@ -513,7 +582,7 @@ mod tests {
         let manifest = manifest();
         let inputs = manifest.inputs().unwrap();
         for (name, control) in [
-            ("reject_all", reject_all as fn(&[u8]) -> Observation),
+            ("reject_all", reject_all as fn(&[u8], &mut Budget) -> Observation),
             ("constant_empty", constant_empty),
             ("swallow_errors", swallow_errors),
             ("truncate_output", truncate_output),
@@ -538,5 +607,6 @@ mod tests {
         assert!(manifest.validate().is_err());
     }
 }
+
 
 
