@@ -7,7 +7,7 @@
 pub mod corpus;
 
 use super::{
-    CommonOptions, Outcome, Session, process_passed, repair_audit,
+    CommonOptions, Outcome, Session, hash_file, process_passed, repair_audit,
     repair_checker::{Checker, Sandbox},
     repair_contract::{ContractEvidence, Originals},
     repair_protocol::{
@@ -113,6 +113,9 @@ pub struct SubmitOptions {
     /// Caller-owned submission manifest.
     #[arg(long)]
     pub manifest: PathBuf,
+    /// Caller-owned repair-semantics policy for an implementation repair.
+    #[arg(long)]
+    pub semantic_policy: Option<PathBuf>,
     /// Permit implementation repair for a manifest that declares it.
     #[arg(long)]
     pub allow_implementation_repair: bool,
@@ -168,6 +171,7 @@ struct Report {
     checker_blake3: Option<String>,
     originals_manifest_blake3: Option<String>,
     refinement: Option<repair_protocol::admission::Refinement>,
+    semantic: Option<SemanticEvidence>,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -196,6 +200,7 @@ struct Row {
     detail: Option<String>,
     proof_status: String,
     claim: Option<ClaimEvidence>,
+    semantic: Option<SemanticEvidence>,
     acceptance_trace: Option<repair_protocol::Evidence>,
 }
 
@@ -215,6 +220,23 @@ struct ClaimEvidence {
     admission: Evidence,
     admission_theorem: &'static str,
     admission_core_blake3: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct SemanticEvidence {
+    policy: PathBuf,
+    policy_blake3: Option<String>,
+    report: Option<PathBuf>,
+    report_blake3: Option<String>,
+    task_blake3: Option<String>,
+    original_blake3: Option<String>,
+    candidate_blake3: Option<String>,
+    domain_inputs: Option<u64>,
+    defect_region_inputs: Option<u64>,
+    outcome: Option<String>,
+    valid: bool,
+    passed: bool,
+    detail: Option<String>,
 }
 
 struct CheckContext {
@@ -237,7 +259,7 @@ pub fn run(options: Options) -> Result<bool> {
         Action::Run(run) => invoke(&mut session, run),
         Action::Recheck(recheck) => {
             if let Err(error) = recheck.acceptance.verifier.validate() {
-                return unavailable(&session, &error);
+                return unavailable(&session, &error, None);
             }
             let context = prepare_context(&mut session, &recheck.acceptance, None)?;
             let (rows, files) = collect_rows(
@@ -281,6 +303,156 @@ struct SubmissionCandidate {
     source: PathBuf,
     #[serde(default)]
     provenance: Option<serde_json::Value>,
+}
+
+fn run_semantic_gate(session: &mut Session, policy: &Path) -> SemanticEvidence {
+    let mut evidence = SemanticEvidence {
+        policy: policy.to_owned(),
+        policy_blake3: None,
+        report: None,
+        report_blake3: None,
+        task_blake3: None,
+        original_blake3: None,
+        candidate_blake3: None,
+        domain_inputs: None,
+        defect_region_inputs: None,
+        outcome: None,
+        valid: false,
+        passed: false,
+        detail: None,
+    };
+    if !policy.is_file() {
+        evidence.detail = Some(format!(
+            "The repair-semantics policy is absent at {}",
+            policy.display()
+        ));
+        return evidence;
+    }
+    evidence.policy_blake3 = hash_file(policy).ok();
+    let out = session.root.join("repair-semantics");
+    let common = CommonOptions {
+        out,
+        toolchain: crate::PINNED_RUST.to_owned(),
+        timeout_ms: 120_000,
+        max_storage_mib: 2048,
+        min_free_mib: 64,
+        check_lifecycle: false,
+    };
+    let options = super::repair_semantics::Options {
+        common,
+        manifest: policy.to_owned(),
+    };
+    if let Err(error) = super::repair_semantics::run(options) {
+        evidence.detail = Some(format!("{error:#}"));
+        return evidence;
+    }
+    let report_path = session.root.join("repair-semantics/report.json");
+    evidence.report = Some(report_path.clone());
+    evidence.report_blake3 = hash_file(&report_path).ok();
+    let report: serde_json::Value = match fs::read(&report_path) {
+        Ok(bytes) => match serde_json::from_slice(&bytes) {
+            Ok(report) => report,
+            Err(error) => {
+                evidence.detail = Some(format!("Decode the repair-semantics report: {error:#}"));
+                return evidence;
+            }
+        },
+        Err(error) => {
+            evidence.detail = Some(format!("Read the repair-semantics report: {error:#}"));
+            return evidence;
+        }
+    };
+    evidence.valid = true;
+    evidence.outcome = report["outcome"].as_str().map(str::to_owned);
+    evidence.task_blake3 = report["task_blake3"].as_str().map(str::to_owned);
+    evidence.original_blake3 = report["original_blake3"].as_str().map(str::to_owned);
+    evidence.candidate_blake3 = report["candidate_blake3"].as_str().map(str::to_owned);
+    evidence.domain_inputs = report["domain_inputs"].as_u64();
+    evidence.defect_region_inputs = report["defect_region_inputs"].as_u64();
+    let mut failures = Vec::new();
+    if evidence.outcome.as_deref() != Some("pass") {
+        failures.push(format!(
+            "The repair-semantics outcome is {}",
+            evidence.outcome.as_deref().unwrap_or("missing")
+        ));
+        if let Some(detail) = report["detail"].as_str() {
+            failures.push(detail.to_owned());
+        }
+    }
+    for (name, actual) in [
+        ("passed", report["passed"].as_bool()),
+        ("useful_behavior", report["useful_behavior"].as_bool()),
+        ("preservation", report["preservation"].as_bool()),
+        ("correction", report["correction"].as_bool()),
+        (
+            "termination_checked",
+            report["termination_checked"].as_bool(),
+        ),
+    ] {
+        if actual != Some(true) {
+            failures.push(format!("The repair-semantics {name} status is not true"));
+        }
+    }
+    for (name, expected) in [
+        ("termination", "bounded"),
+        ("safety", "no-panic-in-enumerated-domain"),
+    ] {
+        if report[name].as_str() != Some(expected) {
+            failures.push(format!(
+                "The repair-semantics {name} status is not {expected}"
+            ));
+        }
+    }
+    if evidence.domain_inputs.unwrap_or(0) == 0 {
+        failures.push("The repair-semantics domain is empty".to_owned());
+    }
+    if evidence.defect_region_inputs.unwrap_or(0) == 0 {
+        failures.push("The repair-semantics defect region is empty".to_owned());
+    }
+    let matches = report["artifact"]["matches"].as_u64();
+    let total = report["artifact"]["total"].as_u64();
+    if total.unwrap_or(0) == 0 || matches != total {
+        failures.push(format!(
+            "The repair-semantics artifact matched {} of {} inputs",
+            matches
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "missing".to_owned()),
+            total
+                .map(|value| value.to_string())
+                .unwrap_or_else(|| "missing".to_owned()),
+        ));
+    }
+    let cases = report["cases"].as_array();
+    if cases.is_none_or(|cases| {
+        cases.is_empty()
+            || cases
+                .iter()
+                .any(|case| case["passed"].as_bool() != Some(true))
+    }) {
+        failures.push("A repair-semantics case did not pass".to_owned());
+    }
+    if report["manifest"]["blake3"].as_str() != evidence.policy_blake3.as_deref() {
+        failures.push("The repair-semantics policy digest changed".to_owned());
+    }
+    for name in ["original_blake3", "candidate_blake3"] {
+        if !is_digest(report[name].as_str()) {
+            failures.push(format!(
+                "The repair-semantics {name} is not a BLAKE3 digest"
+            ));
+        }
+    }
+    evidence.passed = failures.is_empty();
+    evidence.detail = (!failures.is_empty()).then(|| failures.join(". "));
+    evidence
+}
+
+fn is_digest(value: Option<&str>) -> bool {
+    value.is_some_and(|text| {
+        text.len() == 64
+            && text
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    })
 }
 
 fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
@@ -370,13 +542,88 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
             false,
         );
     }
-    let base = options
-        .manifest
-        .parent()
-        .unwrap_or_else(|| Path::new("."));
+    let base = options.manifest.parent().unwrap_or_else(|| Path::new("."));
+    let semantic = if implementation {
+        let Some(policy) = options.semantic_policy.as_ref() else {
+            return session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "runner": "repair-submit",
+                    "outcome": Outcome::HarnessError,
+                    "detail": "Implementation repair requires a repair-semantics policy.",
+                }),
+                false,
+            );
+        };
+        let evidence = run_semantic_gate(session, &base.join(policy));
+        if !evidence.passed {
+            let outcome = if evidence.valid && evidence.outcome.as_deref() == Some("fail") {
+                Outcome::Fail
+            } else {
+                Outcome::HarnessError
+            };
+            let bindings = FrozenBindings {
+                original_source_blake3: evidence
+                    .original_blake3
+                    .clone()
+                    .unwrap_or_else(|| super::repair_contract::digest(b"semantic original")),
+                contract_blake3: evidence
+                    .policy_blake3
+                    .clone()
+                    .unwrap_or_else(|| super::repair_contract::digest(b"semantic policy")),
+                harness_blake3: None,
+            };
+            let mut trace = Trace::new(&submission.task);
+            trace.frozen = Some(bindings.clone());
+            trace.events.push(Event::FrozenClaims {
+                matched: true,
+                bindings,
+            });
+            trace.events.push(Event::Executable { matched: false });
+            trace.events.push(Event::Rejected {});
+            let relative = format!(
+                "lean-cases/0000-{}/acceptance-trace.json",
+                sanitize(&submission.task)
+            );
+            let trace_evidence = repair_protocol::record(session, &relative, &trace, false)?;
+            let detail = evidence
+                .detail
+                .clone()
+                .unwrap_or_else(|| "The repair-semantics gate rejected the submission".to_owned());
+            return session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "runner": "repair-submit",
+                    "outcome": outcome,
+                    "detail": super::sentence(detail),
+                    "semantic": evidence,
+                    "acceptance_trace": trace_evidence,
+                }),
+                false,
+            );
+        }
+        Some(evidence)
+    } else {
+        if options.semantic_policy.is_some() {
+            return session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "runner": "repair-submit",
+                    "outcome": Outcome::HarnessError,
+                    "detail": "The semantic policy applies only to implementation repair.",
+                }),
+                false,
+            );
+        }
+        None
+    };
     let original = base.join(&submission.original.source);
     let candidate = base.join(&submission.candidate.source);
-    let harness = submission.original.harness.as_ref().map(|path| base.join(path));
+    let harness = submission
+        .original
+        .harness
+        .as_ref()
+        .map(|path| base.join(path));
     let style = submission
         .original
         .postcondition_style
@@ -400,14 +647,14 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
         allow_implementation_repair: implementation,
     };
     if let Err(error) = acceptance.verifier.validate() {
-        return unavailable(session, &format!("{error:#}"));
+        return unavailable(session, &format!("{error:#}"), semantic.as_ref());
     }
     let context = match prepare_context(session, &acceptance, None) {
         Ok(context) => context,
-        Err(error) => return unavailable(session, &format!("{error:#}")),
+        Err(error) => return unavailable(session, &format!("{error:#}"), semantic.as_ref()),
     };
     let row = Row::new(submission.task.clone(), "submitted".to_owned());
-    let row = match check_candidate(session, &acceptance, &context, row, &candidate, 0) {
+    let mut row = match check_candidate(session, &acceptance, &context, row, &candidate, 0) {
         Ok(row) => row,
         Err(error) => {
             let mut row = Row::new(submission.task.clone(), "submitted".to_owned());
@@ -416,6 +663,7 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
             row
         }
     };
+    row.semantic = semantic.clone();
     context.checker.verify_identity()?;
     let passed = row.accepted;
     session.finish(
@@ -440,6 +688,7 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
             },
             "acceptance_trace": row.acceptance_trace,
             "refinement": refinement,
+            "semantic": semantic,
         }),
         passed,
     )
@@ -471,7 +720,7 @@ fn invoke(session: &mut Session, options: RunOptions) -> Result<bool> {
         missing.push(error);
     }
     if !missing.is_empty() {
-        return unavailable(session, &missing.join(". "));
+        return unavailable(session, &missing.join(". "), None);
     }
     let context = prepare_context(session, &options.acceptance, Some(&options.exverus_root))?;
     let started = SystemTime::now();
@@ -580,7 +829,11 @@ impl VerifierOptions {
     }
 }
 
-fn unavailable(session: &Session, detail: &str) -> Result<bool> {
+fn unavailable(
+    session: &Session,
+    detail: &str,
+    semantic: Option<&SemanticEvidence>,
+) -> Result<bool> {
     let detail = super::sentence(detail.to_owned());
     session.finish(
         &Report {
@@ -596,6 +849,7 @@ fn unavailable(session: &Session, detail: &str) -> Result<bool> {
             checker_blake3: None,
             originals_manifest_blake3: None,
             refinement: None,
+            semantic: semantic.cloned(),
         },
         false,
     )
@@ -705,6 +959,7 @@ impl Row {
             detail: None,
             proof_status: "unverified".to_owned(),
             claim: None,
+            semantic: None,
             acceptance_trace: None,
         }
     }
@@ -922,9 +1177,11 @@ fn check_candidate_inner(
     .to_owned();
     row.verus = verus;
     row.lean = lean;
-    row.detail = verus_detail
-        .or(lean_detail)
-        .or_else(|| audit.as_ref().and_then(|(audit, _, _)| audit.detail.clone()));
+    row.detail = verus_detail.or(lean_detail).or_else(|| {
+        audit
+            .as_ref()
+            .and_then(|(audit, _, _)| audit.detail.clone())
+    });
     row.claim = Some(ClaimEvidence {
         contract,
         checked_source_blake3: subject.checked_source_blake3,
@@ -1179,6 +1436,7 @@ fn finish(
         checker_blake3: Some(context.checker.evidence.closure_blake3.clone()),
         originals_manifest_blake3: Some(context.originals.manifest_blake3.clone()),
         refinement: Some(refinement),
+        semantic: None,
     };
     session.finish(&report, outcome == Outcome::Pass)
 }
@@ -1309,6 +1567,7 @@ mod tests {
             checker_blake3: None,
             originals_manifest_blake3: None,
             refinement: None,
+            semantic: None,
         };
         let value = serde_json::to_value(&report).unwrap();
         assert_eq!(value["detail"], value["external_detail"]);

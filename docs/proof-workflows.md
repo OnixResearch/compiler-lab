@@ -238,6 +238,9 @@ A matching artifact is an observation, not a translation theorem.
 
 `repair submit` accepts one caller-owned source candidate without an ExVerus installation or status files.
 The manifest binds the task, the original source, an optional harness, the edit mode, the candidate source, and informational generator provenance.
+An implementation repair also needs a caller-owned repair-semantics policy.
+The command runs that policy and checks its fresh report before the verifier.
+A missing, stale, or failing report rejects the submission.
 Paths resolve against the manifest directory.
 The action delegates to the same frozen gate as the corpus path, so both intakes produce the same per-candidate decision and retained evidence.
 The edit mode and the command flag must agree, and a disagreement is an invalid argument.
@@ -246,6 +249,15 @@ An absent pinned verifier reports `unavailable`.
 This is source-level contract evidence. An artifact claim still needs the separate artifact proof path.
 The submission report also keeps the production admission core digest and its finite refinement theorem.
 The `repair-protocol` check enumerates every typed evidence record and compares the core decision with the protocol decision.
+
+An implementation repair also requires `--semantic-policy`.
+The policy path resolves against the submission manifest directory.
+The command runs the repair-semantics profile in the submission output directory.
+It checks the fresh report before any verifier run.
+A missing, stale, or failing report rejects the submission.
+The report keeps the policy digest, report digest, task digest, source digests, and the separate statuses.
+The semantic gate is part of the executable-policy obligation.
+It does not authorize a compiled artifact.
 
 ```sh
 ./target/debug/compiler-lab validate repair --out runs/repair-submit submit \

@@ -3,7 +3,11 @@
 #![cfg(unix)]
 
 use serde_json::Value;
-use std::{fs, path::PathBuf, process::Command};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -11,6 +15,49 @@ fn root() -> PathBuf {
 
 fn manifest() -> PathBuf {
     root().join("src/validation/repair/submissions/example.json")
+}
+
+fn implementation_manifest(directory: &Path) -> PathBuf {
+    let mut value: Value = serde_json::from_slice(&fs::read(manifest()).unwrap()).unwrap();
+    value["edit_mode"] = Value::from("implementation");
+    for name in ["original.rs", "candidate.rs"] {
+        fs::copy(
+            root().join("src/validation/repair/submissions").join(name),
+            directory.join(name),
+        )
+        .unwrap();
+    }
+    let path = directory.join("submission.json");
+    fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
+    path
+}
+
+fn run_submission(
+    out: &Path,
+    submission: &Path,
+    semantic: Option<&Path>,
+    implementation: bool,
+) -> (bool, Value) {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_compiler-lab"));
+    command
+        .args(["validate", "repair", "--out"])
+        .arg(out)
+        .args(["submit", "--rust-verify"])
+        .arg(root().join("target/absent-verus"))
+        .arg("--vermilion-root")
+        .arg(root().join("target/absent-verus"))
+        .arg("--manifest")
+        .arg(submission);
+    if implementation {
+        command.arg("--allow-implementation-repair");
+    }
+    if let Some(path) = semantic {
+        command.arg("--semantic-policy").arg(path);
+    }
+    let output = command.output().expect("run the submission");
+    let report: Value =
+        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+    (output.status.success(), report)
 }
 
 #[test]
@@ -64,4 +111,61 @@ fn submit_rejects_a_mode_flag_mismatch() {
         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
     assert_eq!(report["outcome"], "harness_error");
     assert!(report["detail"].as_str().unwrap().contains("disagree"));
+}
+
+#[test]
+fn implementation_submission_requires_a_semantic_policy() {
+    let directory = root().join("target/repair-submit-semantic-missing");
+    let _ = fs::remove_dir_all(&directory);
+    fs::create_dir_all(&directory).unwrap();
+    let submission = implementation_manifest(&directory);
+    let (success, report) = run_submission(&directory.join("out"), &submission, None, true);
+    assert!(!success);
+    assert_eq!(report["outcome"], "harness_error");
+    assert!(
+        report["detail"]
+            .as_str()
+            .unwrap()
+            .contains("repair-semantics")
+    );
+}
+
+#[test]
+fn stale_semantic_policy_is_rejected() {
+    let directory = root().join("target/repair-submit-semantic-stale");
+    let _ = fs::remove_dir_all(&directory);
+    fs::create_dir_all(&directory).unwrap();
+    let submission = implementation_manifest(&directory);
+    let policy = directory.join("policy.json");
+    let mut value: Value = serde_json::from_slice(
+        &fs::read(root().join("src/validation/repair_semantics/policy.json")).unwrap(),
+    )
+    .unwrap();
+    value["domain"]["lengths"]
+        .as_array_mut()
+        .unwrap()
+        .push(Value::from(3));
+    fs::write(&policy, serde_json::to_vec(&value).unwrap()).unwrap();
+    let (success, report) =
+        run_submission(&directory.join("out"), &submission, Some(&policy), true);
+    assert!(!success);
+    assert_eq!(report["outcome"], "harness_error");
+    assert_eq!(report["semantic"]["passed"], false);
+    assert!(report["detail"].as_str().unwrap().contains("task digest"));
+}
+
+#[test]
+fn a_passing_semantic_policy_precedes_the_verifier_gate() {
+    let directory = root().join("target/repair-submit-semantic-pass");
+    let _ = fs::remove_dir_all(&directory);
+    fs::create_dir_all(&directory).unwrap();
+    let submission = implementation_manifest(&directory);
+    let policy = root().join("src/validation/repair_semantics/policy.json");
+    let (success, report) =
+        run_submission(&directory.join("out"), &submission, Some(&policy), true);
+    assert!(!success);
+    assert_eq!(report["outcome"], "unavailable");
+    assert_eq!(report["semantic"]["passed"], true);
+    assert_eq!(report["semantic"]["outcome"], "pass");
+    assert!(report["semantic"]["report_blake3"].is_string());
 }

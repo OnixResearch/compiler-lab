@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Require a fresh repair-semantics report for implementation repair submissions.
 - Route production repair admission through a typed core and check its finite refinement against the protocol model.
 - Add a default-off Wasm fuzz and shrink lane.
 - Add the wasmi interpreter and minimized replay to the Wasm fuzz lane.
