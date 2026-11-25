@@ -929,6 +929,11 @@ Every generated function is reachable from `main`, so it removed nothing on both
 The statement pass removes one semicolon-terminated line at a time under the same rule.
 On seed 1 it removed 40 statements, the attempt cap, and the disagreement persisted while the size fell from 290636 to 289610 bytes.
 Each attempt runs the full six-backend comparison, so the cap bounds the cost at about 37 seconds per removal.
+The bisection fixture runs one source under two toolchains.
+The pinned nightly reports two groups: Miri tree-borrows against the five agreeing backends.
+The stable 1.99.0 toolchain rejects the nightly feature and the `-Z` flag, and both backends fail identically.
+The classifier reports one group as unsupported, so a syntax rejection is never treated as the target miscompilation.
+The receipt is `validation/rustlantis/bisect-1.json`.
 
 ### MIR extraction
 

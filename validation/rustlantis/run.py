@@ -162,6 +162,7 @@ def main() -> int:
     parser.add_argument("--replay", type=Path)
     parser.add_argument("--reduce", type=int)
     parser.add_argument("--controls", action="store_true")
+    parser.add_argument("--bisect", type=int)
     args = parser.parse_args()
     start, _, end = args.seeds.partition("-")
     seeds = range(int(start), int(end or start) + 1)
@@ -183,6 +184,41 @@ def main() -> int:
         replay_expected = {item["seed"]: item for item in previous["results"]
                            if item["outcome"] == "disagreement"}
         seeds = sorted(replay_expected)
+
+    if args.bisect is not None:
+        seed = args.bisect
+        generated = subprocess.run(["./target/release/generate", str(seed)], cwd=checkout,
+                                   capture_output=True, text=True, env=env, timeout=1800)
+        source = Path(f"/tmp/rustlantis-{seed}.rs")
+        source.write_text(generated.stdout)
+        primary = subprocess.run(["./target/release/difftest", str(source)], cwd=checkout,
+                                 capture_output=True, text=True, env=env, timeout=1800)
+        primary_log = primary.stdout + primary.stderr
+        temp = Path("/tmp/rustlantis-bisect")
+        temp.mkdir(exist_ok=True)
+        (temp / "config.toml").write_text(
+            "[backends.llvm-a]\ntype = \"llvm\"\ntoolchain = \"1.99.0\"\n"
+            "flags = [\"-Zmir-opt-level=0\"]\n\n"
+            "[backends.llvm-b]\ntype = \"llvm\"\ntoolchain = \"1.99.0\"\n"
+            "flags = [\"-Zmir-opt-level=0\", \"-Copt-level=3\"]\n")
+        old = subprocess.run([str(checkout / "target/release/difftest"), str(source)], cwd=temp,
+                             capture_output=True, text=True, env=env, timeout=1800)
+        old_log = old.stdout + old.stderr
+        receipt = {
+            "schema": 1, "issue": 198, "seed": seed,
+            "primary": {"class": classify(primary_log, primary.returncode),
+                        "groups": len(re.findall(r"produced the following output", primary_log))},
+            "rejecting_toolchain": {"toolchain": "1.99.0",
+                                    "class": classify(old_log, old.returncode),
+                                    "groups": len(re.findall(r"produced the following output", old_log))},
+            "outcome": "pass" if (classify(primary_log, primary.returncode) == "disagreement"
+                                  and classify(old_log, old.returncode) == "unsupported") else "fail",
+            "limit": ("The stable toolchain rejects the nightly feature and the -Z flag. "
+                      "That is a syntax rejection, not a miscompilation."),
+        }
+        args.out.write_text(json.dumps(receipt, indent=2) + "\n")
+        print(json.dumps(receipt, indent=2))
+        return 0 if receipt["outcome"] == "pass" else 1
 
     if args.controls:
         cases = {
