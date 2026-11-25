@@ -1544,6 +1544,31 @@ Verus, the bundled SMT solver, and `vstd` remain trusted.
 The examples prove the temporal-logic machinery and two small protocols, not the lab's cache and repair protocol.
 That instantiation stays open.
 
+### Lean proof reuse
+
+The opt-in lane replays retained Lean exports through the fresh kernel checks.
+
+```sh
+python3 validation/lean_reuse/run.py
+```
+
+The lane uses the two application obligations, `application-saturating-counter-positive` and `application-slice-range-positive`.
+Each retained export is hashed, and the export and Nanoda run again on the retained closure.
+Both accepted in under a second per case in the recorded run.
+
+| Case | Official export | Nanoda |
+| --- | --- | --- |
+| `application-saturating-counter-positive` | 0.505 s | 0.198 s |
+| `application-slice-range-positive` | 0.487 s | 0.191 s |
+
+`--expect <receipt>` compares the export digest with a previous receipt.
+A changed export reports `stale-export` and is not checked.
+A cached verdict is never admitted: both checkers run on every accepted export.
+
+The cache key is the whole retained export closure plus the profile, exporter, and checker identities, which is the conservative form.
+Selective invalidation is not claimed.
+The lane does not measure the cold search or elaboration cost.
+
 ## Sources
 
 - [Kani](https://model-checking.github.io/kani/): bounded Rust verification through CBMC.
