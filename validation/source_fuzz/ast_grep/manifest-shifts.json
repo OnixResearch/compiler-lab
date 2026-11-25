@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "seed": {
+    "id": "ast-grep-shifts",
+    "source": "seed-shifts.rs",
+    "origin": "ast-grep corpus",
+    "revision": "0000000000000000000000000000000000000000",
+    "edition": "2021",
+    "crate_type": "lib",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "envelope": {
+    "regions": [
+      {
+        "start": 41,
+        "end": 47,
+        "original_blake3": "9db8e7aef1ad8b7063b226f8c17bada4f9e86ea58c146b3b68a5b9452123ebf0"
+      },
+      {
+        "start": 52,
+        "end": 58,
+        "original_blake3": "5935bec46629cc545dcf5eaa710a3475d0a4432f5027643186a21c593321f4da"
+      },
+      {
+        "start": 114,
+        "end": 127,
+        "original_blake3": "57e8a1d539f18a205e6b9b78f750b0efb2084470a7c7f9d4882f2c11e781a292"
+      },
+      {
+        "start": 115,
+        "end": 121,
+        "original_blake3": "9db8e7aef1ad8b7063b226f8c17bada4f9e86ea58c146b3b68a5b9452123ebf0"
+      }
+    ]
+  },
+  "budget": {
+    "candidates": 4,
+    "compiles": 4
+  },
+  "candidates": [
+    {
+      "id": "shifts.rs-41-47-shift-left-to-right",
+      "source": "shifts.rs-41-47-shift-left-to-right.rs",
+      "source_blake3": "3c1c4d28a29182ae14c41460492594e39076ae42991a2ddc87285226d28e51d5",
+      "edits": [
+        {
+          "start": 41,
+          "end": 47,
+          "before": "a << b",
+          "after": "a >> b"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "rule": "shift-left-to-right",
+        "receipt": "validation/ast_grep/receipt.json"
+      }
+    },
+    {
+      "id": "shifts.rs-52-58-shift-right-to-left",
+      "source": "shifts.rs-52-58-shift-right-to-left.rs",
+      "source_blake3": "0f5ae92ada6a87b1e1cb0976bd3d2ab479952e9afec5d09ec4d9e6c79f7b3272",
+      "edits": [
+        {
+          "start": 52,
+          "end": 58,
+          "before": "a >> b",
+          "after": "a << b"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "rule": "shift-right-to-left",
+        "receipt": "validation/ast_grep/receipt.json"
+      }
+    },
+    {
+      "id": "shifts.rs-114-127-shift-left-to-right",
+      "source": "shifts.rs-114-127-shift-left-to-right.rs",
+      "source_blake3": "8c0b63321ba7bbbf20ad18b168dc3b2db41fbb8a1d8e6488df1a3a809d122376",
+      "edits": [
+        {
+          "start": 114,
+          "end": 127,
+          "before": "(a << b) << c",
+          "after": "(a << b) >> c"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "rule": "shift-left-to-right",
+        "receipt": "validation/ast_grep/receipt.json"
+      }
+    },
+    {
+      "id": "shifts.rs-115-121-shift-left-to-right",
+      "source": "shifts.rs-115-121-shift-left-to-right.rs",
+      "source_blake3": "6c25ef377839317a7de94b82ad61c3ece1b7f8f4e48fed80e76f5e67ff67c2bd",
+      "edits": [
+        {
+          "start": 115,
+          "end": 121,
+          "before": "a << b",
+          "after": "a >> b"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "rule": "shift-left-to-right",
+        "receipt": "validation/ast_grep/receipt.json"
+      }
+    }
+  ]
+}

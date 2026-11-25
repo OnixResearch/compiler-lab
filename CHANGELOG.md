@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Retain the ast-grep proposal compilation pilot.
 - Add opt-in shift and comparison mutations to source-fuzz.
 - Add a policy-call budget and exhaustion fallback to the live adapter.
 - Add compiler-failure controls for every guided policy.

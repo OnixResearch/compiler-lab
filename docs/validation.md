@@ -692,6 +692,8 @@ It rebuilds every candidate byte string and refuses a digest mismatch against th
 The manifests land under `validation/external_candidates/generated/`.
 
 The pilot run admits 9 proposals across three files, and all 9 compile to `pass`.
+The [comparison](../validation/source_fuzz/ast_grep/run-comparisons/report.json), [shift](../validation/source_fuzz/ast_grep/run-shifts/report.json), and [unicode](../validation/source_fuzz/ast_grep/run-unicode/report.json) reports retain the three external runs.
+These runs consume the saved receipt, not a live ast-grep scan.
 The synonym and shift rules produce type-correct programs, so this arm measures admission and typecheck rates, not defect discovery.
 A missing optional provider is reported unavailable and is not replaced.
 

@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "seed": {
+    "id": "ast-grep-comparisons",
+    "source": "seed-comparisons.rs",
+    "origin": "ast-grep corpus",
+    "revision": "0000000000000000000000000000000000000000",
+    "edition": "2021",
+    "crate_type": "lib",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "envelope": {
+    "regions": [
+      {
+        "start": 64,
+        "end": 70,
+        "original_blake3": "a8b4b5ffa6f21be1fc31c234fa0dc013ea4ab11e8d92a3e66cc9c23116c6822b"
+      },
+      {
+        "start": 72,
+        "end": 78,
+        "original_blake3": "8efddcbad9e8d9c19f174c8a2e9605f7b5eac6cc826eb53ec9440d5dc2b09908"
+      },
+      {
+        "start": 80,
+        "end": 85,
+        "original_blake3": "715ae735a14a688f892fa6dc7a1c9a4257b168c45251e168461181caec72f98f"
+      },
+      {
+        "start": 142,
+        "end": 147,
+        "original_blake3": "1200855af736cc545a195b44297dc30ea69810d2a98b9394e1cd7fc3f3409bcc"
+      }
+    ]
+  },
+  "budget": {
+    "candidates": 4,
+    "compiles": 4
+  },
+  "candidates": [
+    {
+      "id": "comparisons.rs-64-70-eq-to-ne",
+      "source": "comparisons.rs-64-70-eq-to-ne.rs",
+      "source_blake3": "38da2aa846280bc467778cf055d445cb345bc057de490d25898901074467168d",
+      "edits": [
+        {
+          "start": 64,
+          "end": 70,
+          "before": "a == b",
+          "after": "a != b"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "receipt": "validation/ast_grep/receipt.json",
+        "rule": "eq-to-ne"
+      }
+    },
+    {
+      "id": "comparisons.rs-72-78-ne-to-eq",
+      "source": "comparisons.rs-72-78-ne-to-eq.rs",
+      "source_blake3": "0d40a3b1e103740d8f7ecec2d4452460924a7c9ebd04ae84b51dfec65ac91d0e",
+      "edits": [
+        {
+          "start": 72,
+          "end": 78,
+          "before": "a != b",
+          "after": "a == b"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "receipt": "validation/ast_grep/receipt.json",
+        "rule": "ne-to-eq"
+      }
+    },
+    {
+      "id": "comparisons.rs-80-85-lt-to-le",
+      "source": "comparisons.rs-80-85-lt-to-le.rs",
+      "source_blake3": "1f1cf35fba317f50155a66b4422ff70516427467cd3601520d86a004341b7217",
+      "edits": [
+        {
+          "start": 80,
+          "end": 85,
+          "before": "a < b",
+          "after": "a <= b"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "receipt": "validation/ast_grep/receipt.json",
+        "rule": "lt-to-le"
+      }
+    },
+    {
+      "id": "comparisons.rs-142-147-gt-to-ge",
+      "source": "comparisons.rs-142-147-gt-to-ge.rs",
+      "source_blake3": "69bb7664f6693af4544074a0976b0e12b19af3f8ca0efcc942671ff37ef9544c",
+      "edits": [
+        {
+          "start": 142,
+          "end": 147,
+          "before": "a > b",
+          "after": "a >= b"
+        }
+      ],
+      "producer": {
+        "kind": "ast-grep",
+        "receipt": "validation/ast_grep/receipt.json",
+        "rule": "gt-to-ge"
+      }
+    }
+  ]
+}
