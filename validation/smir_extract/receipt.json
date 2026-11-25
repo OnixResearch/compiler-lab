@@ -57,6 +57,35 @@
       }
     ]
   },
+  "charon": {
+    "exit": 0,
+    "version": "0.1.304",
+    "items": [
+      "clone",
+      "clone::impls::clone",
+      "combine",
+      "inner::helper",
+      "intrinsics::add_with_overflow",
+      "intrinsics::sub_with_overflow",
+      "run",
+      "wrap"
+    ],
+    "overlap": [
+      "combine",
+      "inner::helper",
+      "run",
+      "wrap"
+    ],
+    "only_extractor": [
+      "Pair as std::clone::Clone>::clone"
+    ],
+    "only_charon": [
+      "clone",
+      "clone::impls::clone",
+      "intrinsics::add_with_overflow",
+      "intrinsics::sub_with_overflow"
+    ]
+  },
   "problems": [],
   "control": {
     "mutated": "call target and item name",

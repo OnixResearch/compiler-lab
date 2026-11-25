@@ -46,6 +46,8 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent / "receipt.json")
     parser.add_argument("--expect", type=Path)
+    parser.add_argument("--charon", default="charon")
+    parser.add_argument("--skip-charon", action="store_true")
     args = parser.parse_args()
     source = Path(__file__).resolve().parent
     binary = Path("/tmp/smir_extract_bin")
@@ -96,6 +98,37 @@ def main() -> int:
             print(json.dumps({"outcome": "stale-identity", "stale": stale}))
             return 1
 
+    charon = None
+    if not args.skip_charon:
+        import tempfile
+        work = Path(tempfile.mkdtemp())
+        (work / "fixture.rs").write_bytes((source / "fixture.rs").read_bytes())
+        run = subprocess.run([args.charon, "rustc", "--", "--crate-type=lib", "--edition", "2021",
+                              "fixture.rs"], cwd=work, capture_output=True, text=True, timeout=1800)
+        llbc = work / "fixture.llbc"
+        charon = {"exit": run.returncode, "version": None, "items": [], "overlap": [],
+                  "only_extractor": [], "only_charon": []}
+        if llbc.is_file():
+            data = json.loads(llbc.read_text())
+            charon["version"] = data.get("charon_version")
+            translated = data.get("translated") or {}
+            names = set()
+            for decl in translated.get("fun_decls") or []:
+                if not decl:
+                    continue
+                parts = (decl.get("item_meta") or {}).get("name") or []
+                idents = [part["Ident"][0] for part in parts if isinstance(part, dict) and "Ident" in part]
+                if idents:
+                    names.add("::".join(idents[1:] if len(idents) > 1 else idents))
+            charon["items"] = sorted(names)
+            extractor_names = {item["name"].split("::", 1)[-1] for item in first["items"]}
+            charon["overlap"] = sorted(names & extractor_names)
+            charon["only_extractor"] = sorted(extractor_names - names)
+            charon["only_charon"] = sorted(names - extractor_names)
+            for expected in ("combine", "inner::helper", "run", "wrap"):
+                if expected not in charon["overlap"]:
+                    problems.append(f"charon overlap missing {expected}")
+
     import copy
     control = copy.deepcopy(first) if first else None
     control_problems = []
@@ -122,6 +155,7 @@ def main() -> int:
         "target": "aarch64-apple-darwin",
         "fixture": "fixture.rs",
         "record": first,
+        "charon": charon,
         "problems": problems,
         "control": {"mutated": "call target and item name", "refused": bool(control_problems)},
         "outcome": "pass" if not problems else "fail",

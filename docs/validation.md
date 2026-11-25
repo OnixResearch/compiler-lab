@@ -903,7 +903,12 @@ A corrupted record that renames `combine` is refused.
 
 The record is definition-level only.
 Generic instances, optimized bodies, and external bodies are not covered.
-The Charon comparison is not wired yet.
+The Charon comparison runs on the same fixture with the pinned Charon 0.1.304.
+Four functions overlap: `combine`, `inner::helper`, `run`, and `wrap`.
+Charon also lists two intrinsic wrappers and two clone entries, and the extractor names the clone impl with its qualified form.
+The overlap is regression evidence only.
+Neither extractor is claimed to be correct, and the facts beyond the shared function names are not compared.
+
 
 The receipt pins the compiler version, the target, and the extractor digest.
 \`--expect <receipt>\` refuses a record whose compiler or extractor differs, with outcome \`stale-identity\`.
