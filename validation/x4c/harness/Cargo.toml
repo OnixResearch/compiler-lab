@@ -1,0 +1,11 @@
+[package]
+name = "p4-lab-harness"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+p4rs = { path = "../../../.tools/x4c/src/lang/p4rs" }
+p4-macro = { path = "../../../.tools/x4c/src/lang/p4-macro" }
+bitvec = "1.0"
+colored = "3"
+usdt = "0.5.0"

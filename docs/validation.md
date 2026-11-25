@@ -4613,6 +4613,9 @@ The tree pins `89b725c`, and the tool is built by `nix/setup-x4c.py`.
 The run records the cohort output, the oracle values, and one mutant control.
 It also runs the full pinned upstream suite, which needs the debug sidecar library.
 A coverage map binds each acceptance category to named upstream tests and checks that each one is listed.
+A small harness crate runs four packet cases against a header-add pipeline.
+It records an accepted packet, a table miss, and a removed entry against the model.
+A truncated packet panics inside the runtime instead of dropping, and the receipt retains that finding.
 The mutant changes the expected shift and must fail the pipeline comparison.
 A front-end control accepts an example program and rejects a malformed lexer fixture.
 The run reports `unavailable` when the tree or tool is absent.

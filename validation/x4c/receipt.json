@@ -37,9 +37,9 @@
       "shift"
     ],
     "exit_code": 0,
-    "wall_s": 0.22,
+    "wall_s": 0.16,
     "tail": [
-      "test shift::counts::wide_variable_counts ... ok",
+      "test shift::counts::narrow_variable_counts ... ok",
       "",
       "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 56 filtered out; finished in 0.00s"
     ]
@@ -54,11 +54,11 @@
       ""
     ],
     "exit_code": 0,
-    "wall_s": 0.4,
+    "wall_s": 0.13,
     "tail": [
       "test vlan_trunk::vlan_trunk ... ok",
       "",
-      "test result: ok. 66 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s"
+      "test result: ok. 66 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s"
     ]
   },
   "coverage": {
@@ -119,6 +119,45 @@
       "present": true
     }
   },
+  "harness": {
+    "outcome": "pass",
+    "build_exit_code": 0,
+    "cases": {
+      "accepted": {
+        "exit_code": 0,
+        "first": "8:3",
+        "stderr_tail": []
+      },
+      "truncated": {
+        "exit_code": 101,
+        "first": "none",
+        "stderr_tail": [
+          "range end index 8 out of range for slice of length 7",
+          "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+        ]
+      },
+      "table_miss": {
+        "exit_code": 0,
+        "first": "8:0",
+        "stderr_tail": []
+      },
+      "table_removed": {
+        "exit_code": 0,
+        "first": "8:0",
+        "stderr_tail": []
+      }
+    },
+    "finding": {
+      "case": "truncated",
+      "expected": "drop",
+      "observed": "panic",
+      "exit_code": 101,
+      "detail": [
+        "range end index 8 out of range for slice of length 7",
+        "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace"
+      ]
+    }
+  },
   "mutant": {
     "outcome": "rejected",
     "detail": "The wrong shift model must fail the pipeline comparison.",
@@ -132,7 +171,7 @@
         "shift::shift_by_egress_port"
       ],
       "exit_code": 101,
-      "wall_s": 27.73,
+      "wall_s": 27.82,
       "tail": [
         "    shift::shift_by_egress_port",
         "",

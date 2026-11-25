@@ -140,9 +140,50 @@ def main():
                 "tail": rejected.stderr.strip().splitlines()[-2:],
             },
         }
+    harness_dir = LANE / "harness"
+    harness = {"outcome": "not_run"}
+    if (harness_dir / "Cargo.toml").is_file():
+        build = subprocess.run(
+            ["cargo", "build", "--release", "--quiet"], cwd=harness_dir,
+            capture_output=True, text=True, timeout=1800,
+        )
+        cases = {}
+        for name in ("accepted", "truncated", "table_miss", "table_removed"):
+            run = subprocess.run(
+                ["cargo", "run", "--release", "--quiet", "--", name],
+                cwd=harness_dir, capture_output=True, text=True, timeout=600,
+            )
+            first = "none"
+            for line in run.stdout.splitlines():
+                if line.startswith('{"case"'):
+                    first = json.loads(line)["first"]
+            cases[name] = {
+                "exit_code": run.returncode,
+                "first": first,
+                "stderr_tail": run.stderr.strip().splitlines()[-2:],
+            }
+        expected_cases = {"accepted": "8:3", "table_miss": "8:0", "table_removed": "8:0"}
+        matched = all(cases[name]["first"] == value and cases[name]["exit_code"] == 0
+                      for name, value in expected_cases.items())
+        finding = None
+        if cases["truncated"]["exit_code"] != 0:
+            finding = {
+                "case": "truncated",
+                "expected": "drop",
+                "observed": "panic",
+                "exit_code": cases["truncated"]["exit_code"],
+                "detail": cases["truncated"]["stderr_tail"],
+            }
+        harness = {
+            "outcome": "pass" if matched and build.returncode == 0 else "failed",
+            "build_exit_code": build.returncode,
+            "cases": cases,
+            "finding": finding,
+        }
     ok = (passed and mutated["outcome"] == "rejected"
           and front["outcome"] == "pass" and full_passed
-          and coverage_ok and prebuild["outcome"] != "failed")
+          and coverage_ok and harness["outcome"] == "pass"
+          and prebuild["outcome"] != "failed")
     receipt = {
         "outcome": "pass" if ok else "failed",
         "pin": {"commit": actual, "tool_sha256": digest, "ports": PORTS, "width": WIDTH},
@@ -154,6 +195,7 @@ def main():
         "cohort": cohort,
         "full_suite": full,
         "coverage": coverage,
+        "harness": harness,
         "mutant": mutated,
         "front_end": front,
         "limit": "The cohort exercises the pinned upstream tests. Passing does not imply full P4, P4 Runtime, or hardware forwarding.",
