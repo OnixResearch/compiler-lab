@@ -163,6 +163,7 @@ def main() -> int:
     parser.add_argument("--reduce", type=int)
     parser.add_argument("--controls", action="store_true")
     parser.add_argument("--bisect", type=int)
+    parser.add_argument("--deliberate", action="store_true")
     args = parser.parse_args()
     start, _, end = args.seeds.partition("-")
     seeds = range(int(start), int(end or start) + 1)
@@ -184,6 +185,24 @@ def main() -> int:
         replay_expected = {item["seed"]: item for item in previous["results"]
                            if item["outcome"] == "disagreement"}
         seeds = sorted(replay_expected)
+
+    if args.deliberate:
+        fixture = checkout / "difftest/tests/inputs/ub.rs"
+        done = subprocess.run(["./target/release/difftest", str(fixture)], cwd=checkout,
+                              capture_output=True, text=True, env=env, timeout=1800)
+        log = done.stdout + done.stderr
+        groups = len(re.findall(r"produced the following output", log))
+        receipt = {
+            "schema": 1, "issue": 198, "fixture": "difftest/tests/inputs/ub.rs",
+            "intentional": True,
+            "groups": groups, "class": classify(log, done.returncode),
+            "outcome": "pass" if groups >= 2 else "fail",
+            "limit": ("The fixture is upstream and authored to be undefined. "
+                      "The split across the backends is the deliberate observation difference."),
+        }
+        args.out.write_text(json.dumps(receipt, indent=2) + "\n")
+        print(json.dumps(receipt, indent=2))
+        return 0 if receipt["outcome"] == "pass" else 1
 
     if args.bisect is not None:
         seed = args.bisect

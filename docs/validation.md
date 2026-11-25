@@ -934,6 +934,9 @@ The pinned nightly reports two groups: Miri tree-borrows against the five agreei
 The stable 1.99.0 toolchain rejects the nightly feature and the `-Z` flag, and both backends fail identically.
 The classifier reports one group as unsupported, so a syntax rejection is never treated as the target miscompilation.
 The receipt is `validation/rustlantis/bisect-1.json`.
+The deliberate observation-difference fixture is the checkout's `ub.rs` under the full backend set.
+It yields five output groups, and the receipt marks it `intentional: true`.
+The fixture is upstream and authored to be undefined, so the split is the deliberate difference and not a compiler-defect finding.
 
 ### MIR extraction
 
