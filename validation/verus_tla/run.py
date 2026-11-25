@@ -54,6 +54,7 @@ def main() -> int:
         "mutex_example": ["--bin", "mutex_example"],
         "repair_example": ["--bin", "repair_example"],
         "cache_example": ["--bin", "cache_example"],
+        "cache_protocol_example": ["--bin", "cache_protocol_example"],
     }
     checks = {name: verify(str(args.verus), checkout, target)
               for name, target in targets.items()}
@@ -83,7 +84,9 @@ def main() -> int:
                    and checks["repair_example"]["errors"] == 0
                    and bool(control) and control["errors"] > 0),
         "finding": ("cache_example reports errors on this Verus build. "
-                    "The library, the mutex example, and the repair example verify."),
+                    "The library, the mutex example, and the repair example verify. "
+                    "cache_protocol_example is the lab protocol spec; it compiles and its "
+                    "safety preservation proof is open."),
         "trusted": ["Verus", "the SMT solver shipped with Verus", "vstd at the pinned revision"],
     }
     args.out.write_text(json.dumps(receipt, indent=2) + "\n")

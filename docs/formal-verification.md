@@ -1527,6 +1527,11 @@ The cache example reports three errors on this Verus build, and the receipt reco
 
 The control inserts `assert(false)` into the first library proof body. The run reports one error, so a broken proof cannot pass.
 
+The lane also holds a lab-authored spec for the cache protocol in `src/cache_protocol_example.rs`, added to the tool checkout.
+It keeps the publication and reuse state, the four safety properties, and the report gate from `src/validation/cache_protocol/model.rs`.
+The spec compiles and reports two open obligations: the four safety invariants are stated, and the preservation proof does not yet discharge.
+The receipt records that state, and the file is excluded from the lane's pass condition.
+
 Verus, the bundled SMT solver, and `vstd` remain trusted.
 The examples prove the temporal-logic machinery and two small protocols, not the lab's cache and repair protocol.
 That instantiation stays open.
