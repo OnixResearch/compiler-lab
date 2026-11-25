@@ -20,11 +20,15 @@ use crate::process::ProcessStatus;
 use anyhow::{Context, Result, ensure};
 use clap::{Args, Subcommand};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
+
+const ARTIFACT_CLAIM: &str = "verus-source-rustc-object-hol-lab-eval-v2";
+const ARTIFACT_VERUS_VERSION: &str = "0.2026.10.18.7d82994";
 
 #[derive(Args, Debug, Clone)]
 pub struct Options {
@@ -178,6 +182,7 @@ struct Report {
     originals_manifest_blake3: Option<String>,
     refinement: Option<repair_protocol::admission::Refinement>,
     semantic: Option<SemanticEvidence>,
+    artifact: Option<ArtifactEvidence>,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -228,8 +233,8 @@ struct ClaimEvidence {
     admission_core_blake3: String,
 }
 
-#[derive(Debug, Clone, Serialize, Default)]
-pub(crate) struct SemanticEvidence {
+#[derive(Debug, Clone, Serialize)]
+struct SemanticEvidence {
     policy: PathBuf,
     policy_blake3: Option<String>,
     retained_policy: Option<PathBuf>,
@@ -244,6 +249,25 @@ pub(crate) struct SemanticEvidence {
     valid: bool,
     passed: bool,
     detail: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct ArtifactEvidence {
+    claim: &'static str,
+    report: PathBuf,
+    report_copy: PathBuf,
+    report_blake3: String,
+    bundle: PathBuf,
+    bundle_copy: PathBuf,
+    bundle_sha256: String,
+    bundle_file_sha256: String,
+    object: PathBuf,
+    object_copy: PathBuf,
+    object_sha256: String,
+    source_sha256: String,
+    function_bytes_sha256: String,
+    hol_identity: String,
+    verus_version: String,
 }
 
 struct CheckContext {
@@ -267,7 +291,7 @@ pub fn run(options: Options) -> Result<bool> {
         Action::Run(run) => invoke(&mut session, run),
         Action::Recheck(recheck) => {
             if let Err(error) = recheck.acceptance.verifier.validate() {
-                return unavailable(&session, &error, None);
+                return unavailable(&session, &error, None, None);
             }
             let context = prepare_context(&mut session, &recheck.acceptance, None)?;
             let (rows, files) = collect_rows(
@@ -296,7 +320,20 @@ struct Submission {
     #[serde(default)]
     semantic: Option<SubmissionSemantic>,
     #[serde(default)]
-    artifact: Option<serde_json::Value>,
+    artifact: Option<SubmissionArtifact>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SubmissionArtifact {
+    report: PathBuf,
+    bundle: PathBuf,
+    object: PathBuf,
+    source_sha256: String,
+    object_sha256: String,
+    function_bytes_sha256: String,
+    bundle_sha256: String,
+    bundle_file_sha256: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -516,6 +553,182 @@ impl SemanticEvidence {
     }
 }
 
+fn sha256_bytes(bytes: &[u8]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(bytes);
+    let digest = hasher.finalize();
+    let mut text = String::with_capacity(64);
+    use std::fmt::Write;
+    for byte in digest {
+        write!(&mut text, "{byte:02x}").expect("a string write");
+    }
+    text
+}
+
+fn sha256_file(path: &Path) -> Result<String> {
+    Ok(sha256_bytes(
+        &fs::read(path).with_context(|| format!("Read {}", path.display()))?,
+    ))
+}
+
+fn artifact_function_bytes(bundle: &serde_json::Value) -> Result<Vec<u8>> {
+    let values = bundle["artifact"]["bytes"]
+        .as_array()
+        .context("The artifact bundle has no byte array")?;
+    values
+        .iter()
+        .map(|value| {
+            value
+                .as_u64()
+                .and_then(|number| u8::try_from(number).ok())
+                .context("The artifact bundle holds a non-byte value")
+        })
+        .collect()
+}
+
+fn verify_artifact(
+    session: &mut Session,
+    base: &Path,
+    artifact: &SubmissionArtifact,
+    candidate: &Path,
+) -> Result<ArtifactEvidence> {
+    for (name, digest) in [
+        ("source", &artifact.source_sha256),
+        ("object", &artifact.object_sha256),
+        ("function bytes", &artifact.function_bytes_sha256),
+        ("bundle", &artifact.bundle_sha256),
+        ("bundle file", &artifact.bundle_file_sha256),
+    ] {
+        ensure!(
+            is_digest(Some(digest)),
+            "The artifact {name} digest is not a SHA-256 digest"
+        );
+    }
+    let report_path = base.join(&artifact.report);
+    let bundle_path = base.join(&artifact.bundle);
+    let object_path = base.join(&artifact.object);
+    ensure!(
+        report_path.is_file(),
+        "The artifact proof report is absent at {}",
+        report_path.display()
+    );
+    ensure!(
+        bundle_path.is_file(),
+        "The artifact bundle is absent at {}",
+        bundle_path.display()
+    );
+    ensure!(
+        object_path.is_file(),
+        "The artifact object is absent at {}",
+        object_path.display()
+    );
+    let report: serde_json::Value = serde_json::from_slice(
+        &fs::read(&report_path).with_context(|| format!("Read {}", report_path.display()))?,
+    )
+    .with_context(|| format!("Decode {}", report_path.display()))?;
+    ensure!(
+        report["outcome"].as_str() == Some("pass"),
+        "The artifact proof outcome is not pass"
+    );
+    ensure!(
+        report["claim"].as_str() == Some(ARTIFACT_CLAIM),
+        "The artifact proof claim differs"
+    );
+    let evidence = report["evidence"]
+        .as_object()
+        .context("The artifact proof has no evidence object")?;
+    let evidence = serde_json::Value::Object(evidence.clone());
+    ensure!(
+        sha256_file(candidate)? == artifact.source_sha256,
+        "The artifact proof source differs from the candidate"
+    );
+    ensure!(
+        evidence["source_sha256"].as_str() == Some(artifact.source_sha256.as_str()),
+        "The artifact proof source digest differs"
+    );
+    ensure!(
+        sha256_file(&object_path)? == artifact.object_sha256,
+        "The artifact object digest differs"
+    );
+    ensure!(
+        evidence["object_sha256"].as_str() == Some(artifact.object_sha256.as_str()),
+        "The artifact proof object digest differs"
+    );
+    let bundle_file_sha256 = sha256_file(&bundle_path)?;
+    ensure!(
+        bundle_file_sha256 == artifact.bundle_file_sha256,
+        "The artifact bundle file digest differs"
+    );
+    ensure!(
+        evidence["bundle_sha256"].as_str() == Some(artifact.bundle_sha256.as_str()),
+        "The artifact proof bundle identity differs"
+    );
+    let bundle_bytes =
+        fs::read(&bundle_path).with_context(|| format!("Read {}", bundle_path.display()))?;
+    let bundle: serde_json::Value = serde_json::from_slice(&bundle_bytes)
+        .with_context(|| format!("Decode {}", bundle_path.display()))?;
+    ensure!(
+        bundle["claim"]
+            .as_str()
+            .is_some_and(|text| !text.is_empty()),
+        "The artifact bundle has no claim"
+    );
+    ensure!(
+        bundle["checker_identity"].is_object(),
+        "The artifact bundle has no checker identity"
+    );
+    let function_bytes = artifact_function_bytes(&bundle)?;
+    ensure!(
+        sha256_bytes(&function_bytes) == artifact.function_bytes_sha256,
+        "The artifact function byte digest differs"
+    );
+    ensure!(
+        evidence["function_bytes_sha256"].as_str() == Some(artifact.function_bytes_sha256.as_str()),
+        "The artifact proof function byte digest differs"
+    );
+    let hol_identity = evidence["hol_identity"]
+        .as_str()
+        .context("The artifact proof has no HOL identity")?
+        .to_owned();
+    let verus_version = evidence["tools"]["verus"]["version"]
+        .as_str()
+        .context("The artifact proof has no Verus version")?
+        .to_owned();
+    ensure!(
+        verus_version == ARTIFACT_VERUS_VERSION,
+        "The artifact proof Verus version differs"
+    );
+    session.write("artifact/report.json", &report)?;
+    session.write("artifact/bundle.json", &bundle)?;
+    let report_copy = session.root.join("artifact/report.json");
+    let bundle_copy = session.root.join("artifact/bundle.json");
+    let object_copy = session.root.join("artifact/object.bin");
+    let mut file = session.budget.create_stdout(&object_copy)?;
+    {
+        use std::io::Write;
+        file.write_all(
+            &fs::read(&object_path).with_context(|| format!("Read {}", object_path.display()))?,
+        )?;
+    }
+    Ok(ArtifactEvidence {
+        claim: ARTIFACT_CLAIM,
+        report: report_path,
+        report_copy: report_copy.clone(),
+        report_blake3: hash_file(&report_copy)?,
+        bundle: bundle_path,
+        bundle_copy,
+        bundle_sha256: artifact.bundle_sha256.clone(),
+        bundle_file_sha256,
+        object: object_path,
+        object_copy,
+        object_sha256: artifact.object_sha256.clone(),
+        source_sha256: artifact.source_sha256.clone(),
+        function_bytes_sha256: artifact.function_bytes_sha256.clone(),
+        hol_identity,
+        verus_version,
+    })
+}
+
 fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
     let bytes = match fs::read(&options.manifest) {
         Ok(bytes) => bytes,
@@ -571,17 +784,6 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
                 "runner": "repair-submit",
                 "outcome": Outcome::HarnessError,
                 "detail": "The submission schema is not 1",
-            }),
-            false,
-        );
-    }
-    if submission.artifact.is_some() {
-        return session.finish(
-            &serde_json::json!({
-                "schema": 1,
-                "runner": "repair-submit",
-                "outcome": Outcome::HarnessError,
-                "detail": "Artifact authorization needs the separate artifact proof path.",
             }),
             false,
         );
@@ -756,6 +958,24 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
         "tasks": { submission.task.clone(): task },
     });
     fs::write(&originals_manifest, serde_json::to_vec_pretty(&manifest)?)?;
+    let artifact = match &submission.artifact {
+        Some(claim) => match verify_artifact(session, &base, claim, &candidate) {
+            Ok(evidence) => Some(evidence),
+            Err(error) => {
+                return session.finish(
+                    &serde_json::json!({
+                        "schema": 1,
+                        "runner": "repair-submit",
+                        "outcome": Outcome::HarnessError,
+                        "detail": super::sentence(format!("{error:#}")),
+                        "artifact": null,
+                    }),
+                    false,
+                );
+            }
+        },
+        None => None,
+    };
     let acceptance = AcceptanceOptions {
         verifier: options.verifier.clone(),
         originals: originals_manifest,
@@ -764,11 +984,23 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
         semantic: semantic.clone(),
     };
     if let Err(error) = acceptance.verifier.validate() {
-        return unavailable(session, &format!("{error:#}"), semantic.as_ref());
+        return unavailable(
+            session,
+            &format!("{error:#}"),
+            semantic.as_ref(),
+            artifact.as_ref(),
+        );
     }
     let context = match prepare_context(session, &acceptance, None) {
         Ok(context) => context,
-        Err(error) => return unavailable(session, &format!("{error:#}"), semantic.as_ref()),
+        Err(error) => {
+            return unavailable(
+                session,
+                &format!("{error:#}"),
+                semantic.as_ref(),
+                artifact.as_ref(),
+            );
+        }
     };
     let row = Row::new(submission.task.clone(), "submitted".to_owned());
     let mut row = match check_candidate(session, &acceptance, &context, row, &candidate, 0) {
@@ -806,6 +1038,7 @@ fn submit(session: &mut Session, options: SubmitOptions) -> Result<bool> {
             "acceptance_trace": row.acceptance_trace,
             "refinement": refinement,
             "semantic": semantic,
+            "artifact": artifact,
         }),
         passed,
     )
@@ -837,7 +1070,7 @@ fn invoke(session: &mut Session, options: RunOptions) -> Result<bool> {
         missing.push(error);
     }
     if !missing.is_empty() {
-        return unavailable(session, &missing.join(". "), None);
+        return unavailable(session, &missing.join(". "), None, None);
     }
     let context = prepare_context(session, &options.acceptance, Some(&options.exverus_root))?;
     if context.semantic.as_ref().is_some_and(|value| !value.passed) {
@@ -953,6 +1186,7 @@ fn unavailable(
     session: &Session,
     detail: &str,
     semantic: Option<&SemanticEvidence>,
+    artifact: Option<&ArtifactEvidence>,
 ) -> Result<bool> {
     let detail = super::sentence(detail.to_owned());
     session.finish(
@@ -970,6 +1204,7 @@ fn unavailable(
             originals_manifest_blake3: None,
             refinement: None,
             semantic: semantic.cloned(),
+            artifact: artifact.cloned(),
         },
         false,
     )
@@ -1583,6 +1818,7 @@ fn finish(
         originals_manifest_blake3: Some(context.originals.manifest_blake3.clone()),
         refinement: Some(refinement),
         semantic: context.semantic.clone(),
+        artifact: None,
     };
     session.finish(&report, outcome == Outcome::Pass)
 }
@@ -1732,6 +1968,7 @@ mod tests {
             originals_manifest_blake3: None,
             refinement: None,
             semantic: None,
+            artifact: None,
         };
         let value = serde_json::to_value(&report).unwrap();
         assert_eq!(value["detail"], value["external_detail"]);

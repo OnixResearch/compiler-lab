@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Consume a retained Verus artifact proof in repair submissions.
 - Reject artifact claims in repair submissions.
 - Retain the ast-grep proposal compilation pilot.
 - Add opt-in shift and comparison mutations to source-fuzz.

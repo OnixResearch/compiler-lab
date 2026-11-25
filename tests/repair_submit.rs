@@ -118,8 +118,25 @@ fn submit_rejects_a_mode_flag_mismatch() {
     assert!(report["detail"].as_str().unwrap().contains("disagree"));
 }
 
+fn artifact_fixture() -> PathBuf {
+    root().join("src/validation/repair/submissions/artifact")
+}
+
+fn copy_artifact_fixture(directory: &Path) {
+    for name in [
+        "report.json",
+        "bundle.json",
+        "probe.o",
+        "probe.verus.rs",
+        "original.rs",
+        "submission.json",
+    ] {
+        fs::copy(artifact_fixture().join(name), directory.join(name)).unwrap();
+    }
+}
+
 #[test]
-fn submit_rejects_an_artifact_claim() {
+fn submit_rejects_a_malformed_artifact_section() {
     let directory = root().join("target/repair-submit-artifact");
     let _ = fs::remove_dir_all(&directory);
     fs::create_dir_all(&directory).unwrap();
@@ -134,15 +151,71 @@ fn submit_rejects_an_artifact_claim() {
     }
     let submission = directory.join("submission.json");
     fs::write(&submission, serde_json::to_vec(&value).unwrap()).unwrap();
-    let (success, report) =
-        run_submission(&directory.join("out"), &submission, None, false);
+    let (success, report) = run_submission(&directory.join("out"), &submission, None, false);
+    assert!(!success);
+    assert_eq!(report["outcome"], "harness_error");
+    assert!(report["detail"].as_str().unwrap().contains("invalid"));
+}
+
+#[test]
+fn submit_accepts_a_matching_artifact_proof() {
+    let out = root().join("target/repair-submit-artifact-pass");
+    let _ = fs::remove_dir_all(&out);
+    let (success, report) = run_submission(
+        &out,
+        &artifact_fixture().join("submission.json"),
+        None,
+        false,
+    );
+    assert!(!success);
+    assert_eq!(report["outcome"], "unavailable");
+    assert_eq!(
+        report["artifact"]["claim"],
+        "verus-source-rustc-object-hol-lab-eval-v2"
+    );
+    assert_eq!(
+        report["artifact"]["source_sha256"],
+        "2178f1680aa17729526691b4e89fa7ce9bebbd38119dd8b1481280c193ddc708"
+    );
+    assert!(out.join("artifact/report.json").is_file());
+    assert!(out.join("artifact/bundle.json").is_file());
+    assert!(out.join("artifact/object.bin").is_file());
+}
+
+#[test]
+fn submit_rejects_a_stale_artifact_source() {
+    let directory = root().join("target/repair-submit-artifact-stale");
+    let _ = fs::remove_dir_all(&directory);
+    fs::create_dir_all(&directory).unwrap();
+    copy_artifact_fixture(&directory);
+    let submission = directory.join("submission.json");
+    let mut value: Value = serde_json::from_slice(&fs::read(&submission).unwrap()).unwrap();
+    value["artifact"]["source_sha256"] = Value::from("0".repeat(64));
+    fs::write(&submission, serde_json::to_vec(&value).unwrap()).unwrap();
+    let (success, report) = run_submission(&directory.join("out"), &submission, None, false);
+    assert!(!success);
+    assert_eq!(report["outcome"], "harness_error");
+    assert!(report["detail"].as_str().unwrap().contains("source"));
+}
+
+#[test]
+fn submit_rejects_a_missing_artifact_bundle() {
+    let directory = root().join("target/repair-submit-artifact-missing");
+    let _ = fs::remove_dir_all(&directory);
+    fs::create_dir_all(&directory).unwrap();
+    copy_artifact_fixture(&directory);
+    let submission = directory.join("submission.json");
+    let mut value: Value = serde_json::from_slice(&fs::read(&submission).unwrap()).unwrap();
+    value["artifact"]["bundle"] = Value::from("absent.json");
+    fs::write(&submission, serde_json::to_vec(&value).unwrap()).unwrap();
+    let (success, report) = run_submission(&directory.join("out"), &submission, None, false);
     assert!(!success);
     assert_eq!(report["outcome"], "harness_error");
     assert!(
         report["detail"]
             .as_str()
             .unwrap()
-            .contains("artifact proof path")
+            .contains("bundle is absent")
     );
 }
 

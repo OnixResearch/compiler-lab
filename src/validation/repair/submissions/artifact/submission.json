@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "task": "verus-artifact-xor",
+  "original": {
+    "source": "original.rs",
+    "postcondition_style": "native"
+  },
+  "edit_mode": "proof-only",
+  "candidate": {
+    "source": "probe.verus.rs",
+    "provenance": {
+      "tool": "verus-artifact",
+      "note": "The separate artifact proof binds this exact source to the retained object."
+    }
+  },
+  "artifact": {
+    "report": "report.json",
+    "bundle": "bundle.json",
+    "object": "probe.o",
+    "source_sha256": "2178f1680aa17729526691b4e89fa7ce9bebbd38119dd8b1481280c193ddc708",
+    "object_sha256": "6e1737d935ce60ca118dc8052d6c5a5e0674e630752d788c9308fe2669a9aa1a",
+    "function_bytes_sha256": "f759c32ac47b9fcf7ba3d0edcaf683fa6d75106c57245da29c10e3fa612564c6",
+    "bundle_sha256": "0600471eb5884e4584bc3956cd06c03af2b1852815ffa2fd2f4c7a58928abd5f",
+    "bundle_file_sha256": "f88e5ab5665a7ecff5de117c33747ee0453620a073232769e79bbc0be682384c"
+  }
+}
