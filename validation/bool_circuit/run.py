@@ -334,6 +334,15 @@ def emit_reference_rtl(graph, values, path):
     path.write_text("\n".join(lines) + "\n")
 
 
+def yosys_cells(work, yosys):
+    script = " ".join(["read_verilog", str(work / "circuit.v"), ";",
+                       "synth -top circuit;", "stat"])
+    done = subprocess.run([yosys, "-p", script], capture_output=True, text=True)
+    import re as _re
+    match = _re.search(r"(?m)^\s+(\d+) cells$", done.stdout + done.stderr)
+    return int(match.group(1)) if match else None
+
+
 def yosys_miter(graph, values, work, yosys):
     emit_reference_rtl(graph, values, work / "reference.v")
     script = " ".join([
@@ -489,7 +498,12 @@ def main() -> int:
     if not args.skip_miter:
         miter = yosys_miter(graph, expected, work, args.yosys)
 
+    cells = None if args.skip_miter else yosys_cells(work, args.yosys)
     receipt.update({
+        "graph": {"trainable_parameters": graph.get("trainable_parameters", 0),
+                  "declared_nodes": len(graph["nodes"]),
+                  "emitted_operations": len(graph["nodes"]) + len(graph["outputs"]),
+                  "synthesized_cells": cells},
         "miter": miter,
         "expected": expected,
         "c": c_values,

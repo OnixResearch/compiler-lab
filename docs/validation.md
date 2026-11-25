@@ -1011,6 +1011,9 @@ Six invalid controls are refused: a duplicate id, a missing reference, a cycle, 
 The Yosys miter is separate evidence: `all-gates` is proven, and `incrementer` is unproven and reported as unknown.
 
 The receipt pins the fixture digest, the schema revision, the runner digest, the declared interface encodings, and the compiler, simulator, and Yosys versions.
+The report separates four counts: trainable parameters, which are zero for a frozen discrete circuit, declared graph nodes, emitted operations, and the generic synthesized cells from a Yosys `synth` pass.
+`all-gates` reports 16 nodes, 32 emitted operations, and 12 synthesized cells. `incrementer` reports 8 nodes, 12 operations, and 7 cells.
+These counts describe the emitted circuit only. They establish no physical frequency, energy, or layout measurement.
 The lane covers the frozen discrete function only.
 Export parity is not a claim about any training model.
 

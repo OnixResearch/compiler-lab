@@ -83,6 +83,7 @@
 - Add the Boolean circuit packing-boundary check.
 - Add the Boolean circuit emission controls.
 - Complete the Boolean circuit emission control set.
+- Separate the Boolean circuit node, operation, and cell counts.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.

@@ -3,7 +3,7 @@
   "issue": 191,
   "fixture": "incrementer.json",
   "fixture_sha256": "e59c2a3af018f548a9652a9742be7433865e42f449c205222691a11ff4f95e8c",
-  "runner_sha256": "b55b2f2ab2255fbfc2852f932e8af140fe57d8a71d98d5d58ba76a3532663ab6",
+  "runner_sha256": "b47d352c842e7c732f405da7d00858d5a588938fde6d1883983c7bb2b5709c17",
   "schema_revision": "1",
   "interface": {
     "input_encoding": "bit 0 is the least significant input bit",
@@ -25,6 +25,12 @@
     "invalid-truth-table": "refused",
     "binding-drift": "refused",
     "input-bound": "refused"
+  },
+  "graph": {
+    "trainable_parameters": 0,
+    "declared_nodes": 8,
+    "emitted_operations": 12,
+    "synthesized_cells": 7
   },
   "miter": {
     "exit": 1,
