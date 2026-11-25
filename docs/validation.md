@@ -998,6 +998,8 @@ The bounds are 12 inputs, 16 outputs, and 64 nodes.
 The reference evaluator in Python is separate from both emitters.
 A bit-packed batch emitter exists beside the scalar path: lane `i` of each 64-bit word carries batch item `i`, and the output words keep the same lane order.
 A boundary check compares the batch against the scalar evaluator at 0, 1, 63, 64, and 65 lanes.
+Three emission controls patch the generated C after emission: the truth-table index is transposed, the input ports are swapped, and the last output is dropped.
+Each mutation must produce a mismatch against the reference on the `all-gates` fixture, and a control that does not apply to a fixture is recorded as `absent`.
 Each lane must equal the scalar result, and every lane past the requested count must stay zero, so padding cannot leak into a neighbouring batch.
 The batch path uses defined unsigned operations, an explicit lane mask, and an immediate return for a zero-length batch.
 The emitters compile real C with the host compiler and simulate real Verilog with iverilog.

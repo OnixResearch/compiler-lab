@@ -427,6 +427,35 @@ def main() -> int:
     rtl_run = subprocess.run([args.vvp, str(work / "sim.vvp")], capture_output=True, text=True, check=True)
     rtl_values = [int(line) for line in rtl_run.stdout.splitlines() if line.strip().isdigit()]
 
+    emissions = {}
+    emitted = (work / "circuit.c").read_text()
+    mutations = {
+        "swapped-truth-index": ("u >> ((a << 1) | b)", "u >> ((b << 1) | a)"),
+        "swapped-ports": ("uint8_t a = (in >> 0) & 1;", "uint8_t a = (in >> 1) & 1;"),
+        "omitted-output": ("    uint16_t out = 0;", "    uint16_t out = 0; /* drop last */"),
+    }
+    for name, (find, replace) in mutations.items():
+        if emitted.count(find) == 0:
+            emissions[name] = "absent"
+            continue
+        mutated = work / f"mutant-{name}.c"
+        text = emitted.replace(find, replace)
+        if name == "omitted-output":
+            last = f"out |= ((uint16_t){graph['bindings'][graph['outputs'][-1]]}) << {len(graph['outputs']) - 1};"
+            text = text.replace(last, "")
+        mutated.write_text(text)
+        built = subprocess.run([args.cc, "-O2", "-std=c11", str(mutated), "-o", str(work / f"mutant-{name}")],
+                               capture_output=True, text=True)
+        if built.returncode != 0:
+            emissions[name] = "compile-failure"
+            continue
+        done = subprocess.run([str(work / f"mutant-{name}")], capture_output=True, text=True)
+        try:
+            values = [int(line) for line in done.stdout.splitlines() if line.strip().isdigit()]
+        except ValueError:
+            values = []
+        emissions[name] = "detected" if values != expected else "missed"
+
     miter = None
     if not args.skip_miter:
         miter = yosys_miter(graph, expected, work, args.yosys)
@@ -438,12 +467,14 @@ def main() -> int:
         "batch": batch_values,
         "batch_matches": batch_values == expected,
         "boundary_problems": boundary_problems,
+        "emission_controls": emissions,
         "boundaries_ok": boundary_problems == 0,
         "rtl": rtl_values,
         "c_matches": c_values == expected,
         "rtl_matches": rtl_values == expected,
         "outcome": ("pass" if c_values == expected and rtl_values == expected
                     and batch_values == expected and boundary_problems == 0
+                    and all(value in ("detected", "absent") for value in emissions.values())
                     else "mismatch"),
         "miter_status": None if miter is None else miter["status"],
         "limit": ("Exhaustive over the declared inputs only. The profile is the frozen discrete function. "
