@@ -50,13 +50,13 @@
         "terminators": "Return"
       },
       {
-        "blocks": "5",
-        "calls": "fixture::inner::helper,fixture::combine,fixture::wrap",
-        "locals": "7",
+        "blocks": "7",
+        "calls": "fixture::inner::helper,fixture::combine,fixture::wrap,fixture::foreign,core::num::<impl u32>::wrapping_add",
+        "locals": "9",
         "name": "fixture::run",
-        "spans": "26:45;27:18;27:31;27:33;28:2",
+        "spans": "30:45;31:28;31:41;31:43;32:43;32:44;33:2",
         "statements": "4",
-        "terminators": "Call,Call,Call,Assert,Return"
+        "terminators": "Call,Call,Call,Assert,Call,Call,Return"
       }
     ],
     "instances": [
@@ -82,8 +82,8 @@
       },
       {
         "definition": "fixture::run",
-        "blocks": "5",
-        "locals": "7"
+        "blocks": "7",
+        "locals": "9"
       }
     ]
   },
@@ -94,9 +94,11 @@
       "clone",
       "clone::impls::clone",
       "combine",
+      "foreign",
       "inner::helper",
       "intrinsics::add_with_overflow",
       "intrinsics::sub_with_overflow",
+      "num::wrapping_add",
       "run",
       "wrap"
     ],
@@ -112,8 +114,10 @@
     "only_charon": [
       "clone",
       "clone::impls::clone",
+      "foreign",
       "intrinsics::add_with_overflow",
-      "intrinsics::sub_with_overflow"
+      "intrinsics::sub_with_overflow",
+      "num::wrapping_add"
     ]
   },
   "problems": [],

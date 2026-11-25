@@ -904,6 +904,8 @@ The fixture covers a cross-module call (`inner::helper`), a generic `wrap` insta
 The runner extracts twice and requires identical records.
 The inventory check requires `inner::helper`, `combine`, `wrap`, and `run`, and the call edges from `run` to `inner::helper` and `combine`.
 A corrupted record that renames `combine` is refused.
+An opaque `extern "C"` callee appears in `run`'s call targets without a local definition, which keeps the unresolved target visible.
+`--expect <receipt>` also refuses a changed flag list, dependency list, or MIR phase.
 
 The record is definition-level only.
 Generic instances, optimized bodies, and external bodies are not covered.

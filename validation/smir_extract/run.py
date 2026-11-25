@@ -73,6 +73,12 @@ def main() -> int:
                     item["spans"] = ";".join(span.split(": ", 1)[-1] for span in item["spans"].split(";"))
         if first != second:
             problems.append("two extractions differ")
+        if args.expect is not None:
+            previous = json.loads(args.expect.read_text())
+            old = previous.get("record") or {}
+            for field in ("options", "crates", "mir_phase"):
+                if old.get(field) != first.get(field):
+                    problems.append(f"stale identity: {field}")
         instances = [item.get("definition", "") for item in first.get("instances", [])]
         if not any(name.endswith("wrap") for name in instances):
             problems.append("monomorphized wrap instance is missing")
@@ -86,6 +92,10 @@ def main() -> int:
                 problems.append(f"missing {expected}")
         run_item = next((item for item in first["items"] if item["name"].endswith("::run")), None)
         calls = run_item["calls"] if run_item else ""
+        if "foreign" not in calls:
+            problems.append("the opaque foreign callee is not named in run's calls")
+        if any(item["name"].endswith("foreign") for item in first["items"]):
+            problems.append("the opaque foreign callee claims a local definition")
         if "inner::helper" not in calls:
             problems.append("run does not name inner::helper")
         if "combine" not in calls:
@@ -99,6 +109,7 @@ def main() -> int:
         if previous.get("extractor_sha256") != __import__("hashlib").sha256(
                 (source / "extractor.rs").read_bytes()).hexdigest():
             stale.append("extractor")
+
         if stale:
             args.out.write_text(json.dumps({"schema": 1, "issue": 196, "outcome": "stale-identity",
                                             "stale": stale}, indent=2) + "\n")

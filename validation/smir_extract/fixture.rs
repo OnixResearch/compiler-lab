@@ -22,7 +22,12 @@ fn wrap<T: Copy>(value: T) -> (T, T) {
     (value, value)
 }
 
+extern "C" {
+    fn foreign(value: u32) -> u32;
+}
+
 pub fn run() -> u32 {
     let pair = Pair { left: inner::helper(2), right: 5 };
-    combine(pair) + wrap(7u32).0
+    let out = combine(pair) + wrap(7u32).0;
+    unsafe { out.wrapping_add(foreign(out)) }
 }
