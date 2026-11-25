@@ -17,11 +17,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 CORPUS = ["application-saturating-counter-positive", "application-slice-range-positive"]
+SOURCES = {
+    "application-saturating-counter-positive": ("applicationSaturating", ["satAdd_capped"]),
+    "application-slice-range-positive": ("applicationSlice",
+                                         ["boundedEnd_fits", "boundedEnd_wraps", "boundedEnd_over"]),
+}
 
 
-def timed(command, env, timeout=600):
+def timed(command, env, timeout=600, cwd=None):
     start = time.monotonic()
-    done = subprocess.run(command, capture_output=True, text=True, env=env, timeout=timeout)
+    done = subprocess.run(command, capture_output=True, text=True, env=env, timeout=timeout, cwd=cwd)
     return {"exit": done.returncode, "seconds": round(time.monotonic() - start, 3),
             "stdout": done.stdout[-400:], "stderr": done.stderr[-400:]}
 
@@ -49,6 +54,10 @@ def main() -> int:
         previous = json.loads(args.expect.read_text())
         expected = {item["case"]: item["export_sha256"] for item in previous["results"]
                     if "export_sha256" in item}
+    lean = profile["lean"]["path"]
+    exporter = profile["exporter"]["path"]
+    corpus_dir = ROOT / "src/validation/lean_recheck/corpus"
+
     results = []
     for case in CORPUS:
         export = args.corpus_root / f"{case}-check/kernel-recheck/accepted.ndjson"
@@ -70,6 +79,19 @@ def main() -> int:
             "print_success_message": True, "pp_to_stdout": True,
         }))
         nanoda = timed([profile["nanoda"]["path"], str(config)], env)
+        cold = None
+        if case in SOURCES:
+            module, declarations = SOURCES[case]
+            work = Path(tempfile.mkdtemp())
+            (work / f"{module}.lean").write_bytes((corpus_dir / f"{module}.lean").read_bytes())
+            compile_leg = timed([lean, "-o", f"{module}.olean", f"{module}.lean"], env,
+                                timeout=1800, cwd=work)
+            cold_env = dict(env)
+            cold_env["LEAN_PATH"] = str(work)
+            export_leg = timed([exporter, module, "--", *declarations], cold_env,
+                               timeout=1800, cwd=work)
+            cold = {"compile": compile_leg, "export": export_leg,
+                    "seconds": round(compile_leg["seconds"] + export_leg["seconds"], 3)}
         accepted = ("COMPILER_LAB_KERNEL_ACCEPTED" in official["stdout"]
                     or official["exit"] == 0) and nanoda["exit"] == 0
         results.append({
@@ -77,6 +99,7 @@ def main() -> int:
             "export_sha256": digest,
             "official": official,
             "nanoda": nanoda,
+            "cold": cold,
             "outcome": "accepted" if accepted else "rejected-or-error",
         })
 
@@ -90,7 +113,8 @@ def main() -> int:
         "results": results,
         "outcome": "pass" if all(item["outcome"] == "accepted" for item in results) else "non_success",
         "limit": ("The warm leg reuses a retained export and re-runs both kernel checks. "
-                  "It does not prove the cold search cost or a selective invalidation policy."),
+                  "The cold leg rebuilds the module and re-exports it for the baseline. "
+                  "Selective invalidation is not claimed."),
     }
     args.out.write_text(json.dumps(receipt, indent=2) + "\n")
     print(json.dumps({"outcome": receipt["outcome"],

@@ -13,15 +13,30 @@
       "export_sha256": "09db4d11eb0efdc1400d212264f0a9eb1637a9eaf7eadfe8b8372082931b70a1",
       "official": {
         "exit": 0,
-        "seconds": 0.315,
+        "seconds": 0.496,
         "stdout": "COMPILER_LAB_KERNEL_ACCEPTED: 1485 declarations\n",
         "stderr": ""
       },
       "nanoda": {
         "exit": 0,
-        "seconds": 0.096,
+        "seconds": 0.23,
         "stdout": "axiom propext {a b : Prop} : Iff a b \u2192 Eq a b\n\naxiom Quot.sound.{u} {\u03b1 : Sort u} {r : \u03b1 \u2192 \u03b1 \u2192 Prop} {a b : \u03b1} : r a b \u2192 Eq (Quot.mk r a) (Quot.mk r b)\n\nChecked 1488 declarations with no errors\n",
         "stderr": ""
+      },
+      "cold": {
+        "compile": {
+          "exit": 0,
+          "seconds": 0.352,
+          "stdout": "",
+          "stderr": ""
+        },
+        "export": {
+          "exit": 1,
+          "seconds": 0.048,
+          "stdout": "",
+          "stderr": "uncaught exception: failed to read file '/Users/brittonr/git/compiler-lab/.tools/lean4331/lean-4.33.1-darwin_aarch64/lib/lean/Init.olean', incompatible header\n"
+        },
+        "seconds": 0.4
       },
       "outcome": "accepted"
     },
@@ -30,19 +45,34 @@
       "export_sha256": "c1a703f8984e6ddc2001f2441d56b555e504bfd36e1c634084c8ecc7826d5211",
       "official": {
         "exit": 0,
-        "seconds": 0.232,
+        "seconds": 0.492,
         "stdout": "COMPILER_LAB_KERNEL_ACCEPTED: 1464 declarations\n",
         "stderr": ""
       },
       "nanoda": {
         "exit": 0,
-        "seconds": 0.096,
+        "seconds": 0.191,
         "stdout": "axiom propext {a b : Prop} : Iff a b \u2192 Eq a b\n\naxiom Quot.sound.{u} {\u03b1 : Sort u} {r : \u03b1 \u2192 \u03b1 \u2192 Prop} {a b : \u03b1} : r a b \u2192 Eq (Quot.mk r a) (Quot.mk r b)\n\nChecked 1467 declarations with no errors\n",
         "stderr": ""
+      },
+      "cold": {
+        "compile": {
+          "exit": 0,
+          "seconds": 0.336,
+          "stdout": "",
+          "stderr": ""
+        },
+        "export": {
+          "exit": 1,
+          "seconds": 0.048,
+          "stdout": "",
+          "stderr": "uncaught exception: failed to read file '/Users/brittonr/git/compiler-lab/.tools/lean4331/lean-4.33.1-darwin_aarch64/lib/lean/Init.olean', incompatible header\n"
+        },
+        "seconds": 0.384
       },
       "outcome": "accepted"
     }
   ],
   "outcome": "pass",
-  "limit": "The warm leg reuses a retained export and re-runs both kernel checks. It does not prove the cold search cost or a selective invalidation policy."
+  "limit": "The warm leg reuses a retained export and re-runs both kernel checks. The cold leg rebuilds the module and re-exports it for the baseline. Selective invalidation is not claimed."
 }

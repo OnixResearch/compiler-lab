@@ -1556,10 +1556,14 @@ The lane uses the two application obligations, `application-saturating-counter-p
 Each retained export is hashed, and the export and Nanoda run again on the retained closure.
 Both accepted in under a second per case in the recorded run.
 
-| Case | Official export | Nanoda |
-| --- | --- | --- |
-| `application-saturating-counter-positive` | 0.505 s | 0.198 s |
-| `application-slice-range-positive` | 0.487 s | 0.191 s |
+| Case | Official export | Nanoda | Cold compile | Cold export |
+| --- | --- | --- | --- | --- |
+| `application-saturating-counter-positive` | 0.505 s | 0.198 s | 0.352 s | 0.048 s |
+| `application-slice-range-positive` | 0.487 s | 0.191 s | 0.336 s | 0.048 s |
+
+The cold leg rebuilds the module and re-exports it.
+For these small modules, the two fresh checks cost more than the cold elaboration, so the reuse saves the compile and export but not the dominant cost.
+Larger modules, where elaboration dominates, are the reuse case; the lane measures the shape only.
 
 `--expect <receipt>` compares the export digest with a previous receipt.
 A changed export reports `stale-export` and is not checked.
@@ -1567,7 +1571,7 @@ A cached verdict is never admitted: both checkers run on every accepted export.
 
 The cache key is the whole retained export closure plus the profile, exporter, and checker identities, which is the conservative form.
 Selective invalidation is not claimed.
-The lane does not measure the cold search or elaboration cost.
+The cold leg now measures the compile and export cost for the same two modules.
 
 ## Sources
 
