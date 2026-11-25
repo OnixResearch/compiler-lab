@@ -25,6 +25,19 @@ LLVM_LIB = Path("/nix/store/a4diviv95h6165dydslhz01mi5wyg4am-llvm-21.1.8-lib/lib
 EXPECTED_PROOFS = 12
 LIBRARY_PROOF = "item_set_insert_assigns_dense_indexes"
 PARAMS = IDDQD / "crates/iddqd/tests/soteria/params.rs"
+HARNESS_DIR = IDDQD / "crates/iddqd/tests/soteria"
+HARNESS_FILES = (
+    "id_ord_map.rs",
+    "id_hash_map.rs",
+    "bi_hash_map.rs",
+    "tri_hash_map.rs",
+    "params.rs",
+    "hasher.rs",
+    "main.rs",
+)
+EXPECTED_HARNESS_SHA256 = (
+    "31c0c8a5231dedcc27288d04c36754959a00ac10c648e50793802ca62849b85a"
+)
 REQUIRED_BOUNDS = (
     "pub(crate) const SEQ_OPS: usize = 3;",
     "pub(crate) const TRI_SEQ_OPS: usize = 2;",
@@ -69,6 +82,23 @@ def output_coverage(output, required):
 
 def missing_bounds(text):
     return [line for line in REQUIRED_BOUNDS if line not in text]
+
+
+def harness_digest(contents):
+    digest = hashlib.sha256()
+    for name in sorted(contents):
+        digest.update(name.encode())
+        digest.update(b"\0")
+        digest.update(contents[name])
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def configuration_changed(reason, details):
+    receipt = {"outcome": "configuration_changed", "detail": reason, **details}
+    (LANE / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    print(json.dumps({"outcome": receipt["outcome"]}))
+    return 1
 
 
 def run_outcome(exit_code, proofs, expected_proofs, coverage):
@@ -121,6 +151,13 @@ def main():
         return unavailable("The Soteria install is absent")
     if not CLANG.is_file() or not LLVM_LIB.is_dir():
         return unavailable("The pinned clang and LLVM library are absent")
+    binary_sha256 = hashlib.sha256(binary.read_bytes()).hexdigest()
+    pin = {"iddqd": actual, "clang": str(CLANG), "llvm_lib": str(LLVM_LIB)}
+    soteria = {
+        "home": str(SOTERIA_HOME),
+        "binary": str(binary),
+        "binary_sha256": binary_sha256,
+    }
     if not PARAMS.is_file():
         return unavailable("The pinned Soteria bounds are absent")
     params_text = PARAMS.read_text()
@@ -131,22 +168,41 @@ def main():
         "required": list(REQUIRED_BOUNDS),
         "missing": missing,
     }
-    binary_sha256 = hashlib.sha256(binary.read_bytes()).hexdigest()
     if missing:
-        receipt = {
-            "outcome": "configuration_changed",
-            "detail": "The pinned Soteria bounds changed.",
-            "pin": {"iddqd": actual, "clang": str(CLANG), "llvm_lib": str(LLVM_LIB)},
-            "soteria": {
-                "home": str(SOTERIA_HOME),
-                "binary": str(binary),
-                "binary_sha256": binary_sha256,
+        return configuration_changed(
+            "The pinned Soteria bounds changed.",
+            {"pin": pin, "soteria": soteria, "bounds": bounds},
+        )
+    missing_harness = [
+        name for name in HARNESS_FILES if not (HARNESS_DIR / name).is_file()
+    ]
+    if missing_harness:
+        return configuration_changed(
+            "The pinned Soteria harness is absent.",
+            {
+                "pin": pin,
+                "soteria": soteria,
+                "harness": {
+                    "files": list(HARNESS_FILES),
+                    "missing": missing_harness,
+                },
             },
-            "bounds": bounds,
-        }
-        (LANE / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
-        print(json.dumps({"outcome": receipt["outcome"]}))
-        return 1
+        )
+    contents = {
+        name: (HARNESS_DIR / name).read_bytes() for name in HARNESS_FILES
+    }
+    digest = harness_digest(contents)
+    harness = {
+        "files": list(HARNESS_FILES),
+        "sha256": digest,
+        "expected_sha256": EXPECTED_HARNESS_SHA256,
+        "matches": digest == EXPECTED_HARNESS_SHA256,
+    }
+    if not harness["matches"]:
+        return configuration_changed(
+            "The pinned Soteria harness changed.",
+            {"pin": pin, "soteria": soteria, "harness": harness},
+        )
     with tempfile.TemporaryDirectory(prefix="soteria-cc-") as scratch:
         wrapper = Path(scratch) / "cc"
         wrapper.write_text(
@@ -276,13 +332,10 @@ def main():
     ok = overall == "pass"
     receipt = {
         "outcome": overall,
-        "pin": {"iddqd": actual, "clang": str(CLANG), "llvm_lib": str(LLVM_LIB)},
-        "soteria": {
-            "home": str(SOTERIA_HOME),
-            "binary": str(binary),
-            "binary_sha256": binary_sha256,
-        },
+        "pin": pin,
+        "soteria": soteria,
         "bounds": bounds,
+        "harness": harness,
         "runs": runs,
         "negative_control": negative,
         "coverage": {

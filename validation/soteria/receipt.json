@@ -20,6 +20,20 @@
     ],
     "missing": []
   },
+  "harness": {
+    "files": [
+      "id_ord_map.rs",
+      "id_hash_map.rs",
+      "bi_hash_map.rs",
+      "tri_hash_map.rs",
+      "params.rs",
+      "hasher.rs",
+      "main.rs"
+    ],
+    "sha256": "31c0c8a5231dedcc27288d04c36754959a00ac10c648e50793802ca62849b85a",
+    "expected_sha256": "31c0c8a5231dedcc27288d04c36754959a00ac10c648e50793802ca62849b85a",
+    "matches": true
+  },
   "runs": {
     "library_proof": {
       "command": [
@@ -32,7 +46,7 @@
         "::item_set_insert_assigns_dense_indexes$"
       ],
       "exit_code": 0,
-      "wall_s": 5.31,
+      "wall_s": 4.07,
       "proofs": 1,
       "outcome": "pass",
       "coverage": {
@@ -43,9 +57,9 @@
       },
       "sequential_atomics": false,
       "tail": [
-        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 18.08ms, ran 1 branch",
+        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 18.63ms, ran 1 branch",
         "",
-        "Compiling... done in 5.15s"
+        "Compiling... done in 3.89s"
       ]
     },
     "law_suite": {
@@ -59,7 +73,7 @@
         "--ignore-leaks"
       ],
       "exit_code": 0,
-      "wall_s": 44.57,
+      "wall_s": 44.09,
       "proofs": 12,
       "outcome": "pass",
       "coverage": {
@@ -72,7 +86,7 @@
       "tail": [
         "note: soteria::tri_hash_map::overwrite_fail_fast_is_sound#1: done in 0.21s, ran 1 branch",
         "",
-        "Compiling... done in 15.02s"
+        "Compiling... done in 15.51s"
       ]
     }
   },
@@ -87,9 +101,9 @@
     "detail": "A changed expected value must fail the assertion.",
     "exit_code": 1,
     "tail": [
-      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.85s, ran 1 branch",
+      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.43s, ran 1 branch",
       "",
-      "Compiling... done in 16.45s"
+      "Compiling... done in 17.28s"
     ],
     "replay_command": [
       "scripts/soteria-rust",

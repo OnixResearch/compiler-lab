@@ -4639,6 +4639,8 @@ The runner wraps the pinned clang so the wrapper loads its own LLVM library.
 One library proof and 12 named law proofs complete with symbolic branches.
 The runner requires the library proof name and all 12 law names.
 It checks `params.rs` for sequence depth 3, TriHashMap depth 2, and key domain 2.
+It freezes the seven harness files by a combined SHA-256 digest.
+A changed harness or bounds records `configuration_changed`.
 The receipt records the bounds digest and the Soteria binary digest.
 A missing name, a skipped test, or fewer proofs records `partial`.
 An unsupported-feature marker records `unsupported`.

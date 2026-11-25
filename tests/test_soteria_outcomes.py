@@ -91,6 +91,13 @@ class OutcomeClassTest(unittest.TestCase):
             ["pub(crate) const SEQ_OPS: usize = 3;"],
         )
 
+    def test_the_harness_digest_tracks_every_file(self):
+        first = self.runner.harness_digest({"a.rs": b"x", "b.rs": b"y"})
+        same = self.runner.harness_digest({"b.rs": b"y", "a.rs": b"x"})
+        changed = self.runner.harness_digest({"a.rs": b"x", "b.rs": b"z"})
+        self.assertEqual(first, same)
+        self.assertNotEqual(first, changed)
+
 
 if __name__ == "__main__":
     unittest.main()
