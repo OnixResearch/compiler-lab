@@ -187,6 +187,11 @@ enum Commands {
         #[command(flatten)]
         options: compiler_lab::validation::repair_protocol::WorkerOptions,
     },
+    #[command(name = "__repair-semantics-check", hide = true)]
+    RepairSemanticsCheck {
+        #[command(flatten)]
+        options: compiler_lab::validation::repair_semantics::WorkerOptions,
+    },
     #[command(name = "__cache-protocol-check", hide = true)]
     CacheProtocolCheck {
         #[command(flatten)]
@@ -507,6 +512,9 @@ fn execute(cli: Cli, explicit: &BTreeSet<&'static str>) -> Result<bool> {
         }
         Commands::RepairProtocolCheck { options } => {
             compiler_lab::validation::repair_protocol::run_worker(options)
+        }
+        Commands::RepairSemanticsCheck { options } => {
+            compiler_lab::validation::repair_semantics::run_worker(options)
         }
         Commands::CacheProtocolCheck { options } => {
             compiler_lab::validation::cache_protocol::run_worker(

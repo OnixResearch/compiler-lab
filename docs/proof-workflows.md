@@ -219,6 +219,8 @@ Termination is reported separately as bounded by enumeration.
 A manifest that requires termination sets the termination status to checked by construction.
 A step budget bounds each candidate call, and a candidate that exceeds it records `budget-exceeded` for its case.
 The `loops_on_defect` control must exceed the budget, and the positive repair must stay within it.
+Each candidate runs in a child process under the session process timeout, so a candidate that ignores the budget is killed and reported as a timeout.
+The `--hostile` worker flag exercises that path and must not be used in a normal run.
 The safety status reports any panic in the enumerated domain, and the `panic_on_defect` control must fail its obligation.
 The profile covers the enumerated inputs only, and it does not authorize a different compiled artifact.
 

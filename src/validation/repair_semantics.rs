@@ -5,7 +5,7 @@
 //! arbitrary inputs, and it does not authorize a different compiled artifact.
 
 use super::{CommonOptions, Outcome, Session, hash_file, sentence};
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use clap::Args;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -27,14 +27,14 @@ const REPAIRED_SOURCE: &str = r#"fn repaired(input: &[u8]) -> Result<Vec<u8>, Er
     Ok(input[2..].to_vec())
 }"#;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Error {
     BadTag,
     BadLength,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Observation {
     Ok { bytes: Vec<u8> },
@@ -284,20 +284,102 @@ pub struct Options {
     pub manifest: PathBuf,
 }
 
+#[derive(Args, Debug)]
+pub struct WorkerOptions {
+    /// Caller-owned repair policy.
+    #[arg(long)]
+    pub manifest: PathBuf,
+    /// Worker result path.
+    #[arg(long)]
+    pub out: PathBuf,
+    /// Candidate name from the built-in corpus.
+    #[arg(long)]
+    pub candidate: String,
+    /// Run a candidate that ignores every budget. Test aid only.
+    #[arg(long)]
+    pub hostile: bool,
+}
+
+pub fn run_worker(options: WorkerOptions) -> Result<bool> {
+    let manifest: Manifest = serde_json::from_slice(
+        &std::fs::read(&options.manifest).with_context(|| {
+            format!("Read the repair policy at {}", options.manifest.display())
+        })?,
+    )
+    .context("Decode the repair policy")?;
+    manifest.validate()?;
+    let inputs = manifest.inputs()?;
+    if options.hostile {
+        loop {
+            std::hint::spin_loop();
+        }
+    }
+    let (name, required, function) = lookup(&options.candidate)?;
+    let verdict = verdict(&manifest, &inputs, function);
+    let outcome = CandidateOutcome {
+        name: name.to_owned(),
+        required: required.to_owned(),
+        candidate_blake3: if name == "repaired" {
+            Some(blake3_text(REPAIRED_SOURCE))
+        } else {
+            None
+        },
+        verdict,
+    };
+    std::fs::write(&options.out, serde_json::to_vec_pretty(&outcome)?)
+        .with_context(|| format!("Write the worker result at {}", options.out.display()))?;
+    Ok(true)
+}
+
+type Candidate = fn(&[u8], &mut Budget) -> Observation;
+
+fn corpus() -> Vec<(&'static str, &'static str, Candidate)> {
+    vec![
+        ("reject_all", "preservation", reject_all as Candidate),
+        ("constant_empty", "preservation", constant_empty as Candidate),
+        ("swallow_errors", "preservation", swallow_errors as Candidate),
+        ("truncate_output", "preservation", truncate_output as Candidate),
+        ("refuse_defect", "correction", refuse_defect as Candidate),
+        ("outside_change", "preservation", outside_change as Candidate),
+        ("panic_on_defect", "correction", panic_on_defect as Candidate),
+        ("loops_on_defect", "termination", loops_on_defect as Candidate),
+    ]
+}
+
+fn lookup(name: &str) -> Result<(&'static str, &'static str, Candidate)> {
+    if name == "repaired" {
+        return Ok(("repaired", "preservation outside and correction inside", repaired as Candidate));
+    }
+    for (entry, required, function) in corpus() {
+        if entry == name {
+            return Ok((entry, required, function));
+        }
+    }
+    bail!("The candidate {name} is not in the corpus")
+}
+
+#[derive(Serialize, Deserialize)]
+struct CandidateOutcome {
+    name: String,
+    required: String,
+    candidate_blake3: Option<String>,
+    verdict: Verdict,
+}
+
 #[derive(Serialize)]
 struct Artifact {
     path: PathBuf,
     blake3: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct Failure {
     input: String,
     expected: Observation,
     observed: Observation,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 struct Verdict {
     preserved: bool,
     corrected: bool,
@@ -401,46 +483,30 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
     let inputs = manifest.inputs()?;
     report.domain_inputs = inputs.len();
     report.defect_region_inputs = inputs.iter().filter(|i| manifest.inside(i)).count();
-    let positive = verdict(&manifest, &inputs, repaired);
-    let positive_case = Case {
-        name: "repaired".to_owned(),
-        required: "preservation outside and correction inside".to_owned(),
-        candidate_blake3: Some(blake3_text(REPAIRED_SOURCE)),
-        termination: if positive.budget_exceeded {
-            "budget-exceeded"
+    let mut cases = Vec::new();
+    for name in std::iter::once("repaired".to_owned())
+        .chain(corpus().into_iter().map(|(name, _, _)| name.to_owned()))
+    {
+        let outcome = spawn_candidate(session, &manifest, &options.manifest, &name, options)?;
+        let passed = if outcome.name == "repaired" {
+            outcome.verdict.preserved && outcome.verdict.corrected && outcome.verdict.useful
         } else {
-            "bounded"
-        },
-        passed: positive.preserved && positive.corrected && positive.useful,
-        verdict: positive,
-    };
-    let mut cases = vec![positive_case];
-    for (name, control, required) in [
-        ("reject_all", reject_all as fn(&[u8], &mut Budget) -> Observation, "preservation"),
-        ("constant_empty", constant_empty as fn(&[u8], &mut Budget) -> Observation, "preservation"),
-        ("swallow_errors", swallow_errors as fn(&[u8], &mut Budget) -> Observation, "preservation"),
-        ("truncate_output", truncate_output as fn(&[u8], &mut Budget) -> Observation, "preservation"),
-        ("refuse_defect", refuse_defect as fn(&[u8], &mut Budget) -> Observation, "correction"),
-        ("outside_change", outside_change as fn(&[u8], &mut Budget) -> Observation, "preservation"),
-        ("panic_on_defect", panic_on_defect as fn(&[u8], &mut Budget) -> Observation, "correction"),
-        ("loops_on_defect", loops_on_defect as fn(&[u8], &mut Budget) -> Observation, "termination"),
-    ] {
-        let check = verdict(&manifest, &inputs, control);
-        let passed = match required {
-            "preservation" => !check.preserved,
-            "termination" => check.budget_exceeded,
-            _ => !check.corrected,
+            match outcome.required.as_str() {
+                "preservation" => !outcome.verdict.preserved,
+                "termination" => outcome.verdict.budget_exceeded,
+                _ => !outcome.verdict.corrected,
+            }
         };
         cases.push(Case {
-            name: name.to_owned(),
-            required: required.to_owned(),
-            candidate_blake3: None,
-            termination: if check.budget_exceeded {
+            name: outcome.name.clone(),
+            required: outcome.required.clone(),
+            candidate_blake3: outcome.candidate_blake3.clone(),
+            termination: if outcome.verdict.budget_exceeded {
                 "budget-exceeded"
             } else {
                 "bounded"
             },
-            verdict: check,
+            verdict: outcome.verdict,
             passed,
         });
     }
@@ -512,6 +578,50 @@ fn verdict(
         outside_failures,
         inside_failures,
     }
+}
+
+fn spawn_candidate(
+    session: &mut Session,
+    manifest: &Manifest,
+    path: &std::path::Path,
+    name: &str,
+    options: &Options,
+) -> Result<CandidateOutcome> {
+    let directory = session.root.join("candidates").join(name);
+    std::fs::create_dir_all(&directory)?;
+    let result_path = directory.join("result.json");
+    let mut command = std::process::Command::new(std::env::current_exe()?);
+    command
+        .arg("__repair-semantics-check")
+        .arg("--manifest")
+        .arg(path)
+        .arg("--out")
+        .arg(&result_path)
+        .arg("--candidate")
+        .arg(name);
+    let archive = session.command_archive(name, &command)?;
+    let output = session.capture(&mut command, &archive, None)?;
+    match output.status {
+        super::ProcessStatus::Timeout => bail!(
+            "The {name} candidate exceeded the process budget"
+        ),
+        super::ProcessStatus::StorageLimit => {
+            bail!("The {name} candidate exceeded the storage budget")
+        }
+        super::ProcessStatus::Success | super::ProcessStatus::Failure => {}
+    }
+    let outcome: CandidateOutcome = serde_json::from_slice(
+        &std::fs::read(&result_path)
+            .with_context(|| format!("Read the {name} candidate result"))?,
+    )
+    .with_context(|| format!("Decode the {name} candidate result"))?;
+    ensure!(
+        outcome.name == name,
+        "The {name} candidate reported a different name"
+    );
+    let _ = manifest;
+    let _ = options;
+    Ok(outcome)
 }
 
 fn describe(input: &[u8]) -> String {
