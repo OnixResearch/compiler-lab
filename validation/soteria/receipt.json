@@ -21,13 +21,13 @@
         "::item_set_insert_assigns_dense_indexes$"
       ],
       "exit_code": 0,
-      "wall_s": 5.56,
+      "wall_s": 4.27,
       "proofs": 1,
       "sequential_atomics": false,
       "tail": [
-        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 0.07s, ran 1 branch",
+        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 19.59ms, ran 1 branch",
         "",
-        "Compiling... done in 5.41s"
+        "Compiling... done in 4.11s"
       ]
     },
     "law_suite": {
@@ -41,13 +41,13 @@
         "--ignore-leaks"
       ],
       "exit_code": 0,
-      "wall_s": 44.39,
+      "wall_s": 44.81,
       "proofs": 12,
       "sequential_atomics": true,
       "tail": [
-        "note: soteria::tri_hash_map::overwrite_fail_fast_is_sound#1: done in 0.41s, ran 1 branch",
+        "note: soteria::tri_hash_map::overwrite_fail_fast_is_sound#1: done in 0.21s, ran 1 branch",
         "",
-        "Compiling... done in 15.64s"
+        "Compiling... done in 17.87s"
       ]
     }
   },
@@ -56,10 +56,20 @@
     "detail": "A changed expected value must fail the assertion.",
     "exit_code": 1,
     "tail": [
-      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.47s, ran 1 branch",
+      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.42s, ran 1 branch",
       "",
-      "Compiling... done in 16.06s"
-    ]
+      "Compiling... done in 17.94s"
+    ],
+    "replay_command": [
+      "scripts/soteria-rust",
+      "exec",
+      "crates/iddqd",
+      "--test",
+      "soteria",
+      "--filter",
+      "lawful_roundtrip"
+    ],
+    "replay_note": "The failing law is one deterministic branch, so the same command replays it without a model or generator call."
   },
   "trust": {
     "checked": [

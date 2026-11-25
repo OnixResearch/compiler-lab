@@ -4632,6 +4632,7 @@ One library proof and 12 law proofs complete with symbolic branches.
 Atomic intrinsics run as sequential code, so concurrent behaviour is not modeled.
 The laws are bounded symbolic checks, not a universal collection proof.
 A negative control changes one expected value and must fail its assertion.
+Its replay is the same filtered command on one deterministic branch, so no model or generator call is needed.
 The receipt discloses single-leaf coverage, the lawful Hash in the Ord arm, omitted Drop and leak behaviour, and limited overwrite unwind coverage.
 The runner reports `unavailable` when the tree, the Soteria install, or the clang paths are absent.
 A `--timeout-s` budget turns an overrun into a distinct `timeout` outcome.

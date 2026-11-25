@@ -149,6 +149,9 @@ def main():
                 "detail": "A changed expected value must fail the assertion.",
                 "exit_code": run.returncode,
                 "tail": output.strip().splitlines()[-3:],
+                "replay_command": ["scripts/soteria-rust", "exec", "crates/iddqd",
+                                   "--test", "soteria", "--filter", "lawful_roundtrip"],
+                "replay_note": "The failing law is one deterministic branch, so the same command replays it without a model or generator call.",
             }
     ok = (runs["library_proof"]["exit_code"] == 0
           and law["exit_code"] == 0
