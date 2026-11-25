@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "issue": 198,
+  "seed": 1,
+  "original_bytes": 290636,
+  "reduced_bytes": 289610,
+  "removed_functions": [],
+  "removed_statements": 40,
+  "outcome": "disagreement-preserved",
+  "limit": "Whole-function removal only. A lost disagreement keeps the original."
+}

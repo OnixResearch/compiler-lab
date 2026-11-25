@@ -923,6 +923,13 @@ The lane claims a disagreement record only.
 Agreement is not a compiler-defect claim, tree borrows stays experimental, and an unsupported intrinsic is not a program defect.
 The retained source for each seed sits under `/tmp/rustlantis-<seed>.rs`.
 
+Two reducers run on a recorded disagreement.
+The whole-function pass deletes one generated function at a time and keeps a deletion only when the program compiles and the same disagreement remains.
+Every generated function is reachable from `main`, so it removed nothing on both seeds.
+The statement pass removes one semicolon-terminated line at a time under the same rule.
+On seed 1 it removed 40 statements, the attempt cap, and the disagreement persisted while the size fell from 290636 to 289610 bytes.
+Each attempt runs the full six-backend comparison, so the cap bounds the cost at about 37 seconds per removal.
+
 ### MIR extraction
 
 The opt-in lane extracts a portable record of local MIR facts with `rustc_public`.

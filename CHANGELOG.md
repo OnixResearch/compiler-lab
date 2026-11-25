@@ -77,6 +77,7 @@
 - Sweep a 40-seed Rustlantis corpus with feature markers.
 - Run the Rustlantis deliberate-control fixtures.
 - Correct the Rustlantis feature markers and confirm the corpus coverage.
+- Add the statement-level Rustlantis reduction.
 - Add the query, profile, and instrumentation bindings to the adapter check.
 - Add the pinned Alive2 checking to the LLVM pair lane.
 - Add the compiletest suite profiles with a failing control per family.

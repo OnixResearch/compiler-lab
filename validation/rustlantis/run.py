@@ -82,6 +82,41 @@ def disagreement(log, exit_code):
         re.findall(r"produced the following output", log)) >= 2
 
 
+def statement_spans(source):
+    """Return (start, end) spans for single-line statements ending with ';'."""
+    spans = []
+    offset = 0
+    for line in source.splitlines(keepends=True):
+        stripped = line.strip()
+        if stripped.endswith(";") and len(stripped) > 8 and not stripped.startswith(("fn ", "#")):
+            leading = len(line) - len(line.lstrip())
+            spans.append((offset + leading, offset + len(line.rstrip("\n")) + 1))
+        offset += len(line)
+    return spans
+
+
+def reduce_statements(checkout, env, seed, source, attempts=40):
+    current = source
+    removed = 0
+    for _ in range(attempts):
+        progressed = False
+        for start, end in statement_spans(current):
+            candidate = current[:start] + current[end:]
+            path = Path(f"/tmp/rustlantis-{seed}-stmt.rs")
+            path.write_text(candidate)
+            done = subprocess.run(["./target/release/difftest", str(path)], cwd=checkout,
+                                  capture_output=True, text=True, env=env, timeout=1800)
+            log = done.stdout + done.stderr
+            if disagreement(log, done.returncode):
+                current = candidate
+                removed += 1
+                progressed = True
+                break
+        if not progressed:
+            break
+    return current, removed
+
+
 def reduce_source(checkout, env, seed, attempts=40):
     source = Path(f"/tmp/rustlantis-{seed}.rs").read_text()
     current = source
@@ -180,6 +215,7 @@ def main() -> int:
                                    capture_output=True, text=True, env=env, timeout=1800)
         Path(f"/tmp/rustlantis-{seed}.rs").write_text(generated.stdout)
         reduced, removed = reduce_source(checkout, env, seed)
+        reduced, statements = reduce_statements(checkout, env, seed, reduced)
         reduced_path = Path(f"/tmp/rustlantis-{seed}-reduced.rs")
         reduced_path.write_text(reduced)
         done = subprocess.run(["./target/release/difftest", str(reduced_path)], cwd=checkout,
@@ -189,7 +225,8 @@ def main() -> int:
             "schema": 1, "issue": 198, "seed": seed,
             "original_bytes": len(Path(f"/tmp/rustlantis-{seed}.rs").read_text()),
             "reduced_bytes": len(reduced), "removed_functions": removed,
-            "outcome": ("no-reduction" if not removed
+            "removed_statements": statements,
+            "outcome": ("no-reduction" if not removed and not statements
                         else ("disagreement-preserved" if disagreement(log, done.returncode)
                               else "reduction-lost")),
             "limit": "Whole-function removal only. A lost disagreement keeps the original.",
