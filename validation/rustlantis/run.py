@@ -223,8 +223,9 @@ def main() -> int:
         source_text = generated.stdout
         features = {
             "scalar": "fn " in source_text,
-            "aggregate": any(token in source_text for token in ("Tuple(", "Array(", "Adt(")),
-            "control_flow": "SwitchInt(" in source_text or "goto(" in source_text,
+            "aggregate": ("= [" in source_text
+                          or re.search(r"= \([^)]*,[^)]*\)\s*;", source_text) is not None),
+            "control_flow": "match _" in source_text or "switchInt" in source_text,
             "pointer": any(token in source_text for token in ("*const", "*mut", "ref(")),
             "call": "Call(" in source_text,
         }

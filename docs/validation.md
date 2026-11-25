@@ -909,8 +909,8 @@ The unsupported seeds hit `core::intrinsics::fmaf64`, which this nightly no long
 The passing seeds are 25, 32, and 34.
 
 The corpus keeps every seed, its source digest, its per-backend class, the agreement hash where present, and the observed feature markers.
-Across the 40 seeds the generator produced scalar, pointer, and call forms in every program.
-No aggregate or switch form appeared, so the corpus's aggregate and control-flow coverage is a recorded vocabulary limit.
+Across the 40 seeds, scalar, aggregate, pointer, and call forms appear in every program, and a `match` control-flow form appears in 39.
+An earlier marker set looked for `Array(` and `SwitchInt(`, which the generated source does not use. The corrected markers read the `= [` aggregate writes and the `match _` switch form.
 
 Each record pins the generated source digest, so the repro regenerates from its seed.
 `--replay <receipt>` regenerates every recorded disagreement, checks the digest, and needs the same outcome. Both seeds reproduced.
