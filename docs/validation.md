@@ -922,7 +922,9 @@ A second entry is proved: `slice-range`.
 The three theorems pin the valid end and both rejection sentinels, and the corpus accepts all three through both checkers.
 A third entry is proved: `packed-fields`.
 The high and low decoders recover the masked fields, and the packed word fits 64 bits.
-The remaining two obligations stay unproved.
+A fourth entry is proved: `signed-scale`.
+The theorem `shiftRight_fdiv` states that an arithmetic shift equals floor division by the power of two, and `scaleWord_eq_fdiv` applies it to the two's-complement value.
+The remaining obligation stays unproved.
 Sampled agreement over the corpus is separate from a theorem over all admitted inputs, and the receipt says so.
 The [receipt](../extensions/determinism/obligations-receipt.json) keeps the counts.
 

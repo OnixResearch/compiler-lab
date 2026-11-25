@@ -271,6 +271,35 @@
         "nanoda": "rejected"
       },
       "rationale": "The type mutation turns a theorem statement into its proof term."
+    },
+    {
+      "id": "application-signed-scale-positive",
+      "category": "application-signed-scale",
+      "kind": "positive",
+      "source": "applicationSignedScale.lean",
+      "declarations": [
+        "scaleWord_eq_fdiv"
+      ],
+      "expected": {
+        "official": "accepted",
+        "nanoda": "accepted"
+      },
+      "rationale": "The arithmetic shift equals floor division of the two's-complement value."
+    },
+    {
+      "id": "application-signed-scale-negative",
+      "category": "application-signed-scale",
+      "kind": "negative",
+      "source": "applicationSignedScale.lean",
+      "mutation": "replace-type-with-value",
+      "declarations": [
+        "scaleWord_eq_fdiv"
+      ],
+      "expected": {
+        "official": "rejected",
+        "nanoda": "rejected"
+      },
+      "rationale": "The type mutation turns the theorem statement into its proof term."
     }
   ]
 }
