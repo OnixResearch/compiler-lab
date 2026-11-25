@@ -62,6 +62,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [Isabelle session](#isabelle-session) | Extracted Isabelle Wasm interpreter on one retained integer module |
 | [x4c cohort](#x4c-shift-cohort) | Pinned P4-to-Rust shifts with an independent model and a mutant control |
 | [Soteria laws](#soteria-law-checks) | Pinned iddqd laws under the Soteria symbolic executor |
+| [egglog pilot](#egglog-expression-pilot) | Pinned e-graph rewriting over a small wrapping-u64 corpus |
 
 ## Reports
 
@@ -4636,6 +4637,16 @@ Its replay is the same filtered command on one deterministic branch, so no model
 The receipt discloses single-leaf coverage, the lawful Hash in the Ord arm, omitted Drop and leak behaviour, and limited overwrite unwind coverage.
 The runner reports `unavailable` when the tree, the Soteria install, or the clang paths are absent.
 A `--timeout-s` budget turns an overrun into a distinct `timeout` outcome.
+
+## egglog expression pilot
+
+`validation/egglog/run.py` runs the pinned egglog over a small corpus of loop-free wrapping-u64 expressions.
+It applies eleven conservative identities, saturates for five iterations, and extracts the cheapest term.
+The extracted terms are compared with the original expressions on 25 inputs, including boundary values.
+A wrong rule `(And x (Num 1)) -> x` extracts a wrong term, and the input comparison rejects it.
+The run records the rules, the iterations, the cases, the extracted terms, and the comparisons.
+E-graph equality and extraction cost do not prove machine semantics.
+The all-input relation still needs #124.
 
 ## Snapshots
 

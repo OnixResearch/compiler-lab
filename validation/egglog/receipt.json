@@ -1,0 +1,79 @@
+{
+  "outcome": "pass",
+  "pin": {
+    "binary": "/Users/brittonr/git/compiler-lab/.tools/egglog/bin/egglog",
+    "version": "egglog 3.0.0_2026-11-24_d89bc58a"
+  },
+  "rules": [
+    "(rewrite (Add x (Num 0)) x)",
+    "(rewrite (Sub x (Num 0)) x)",
+    "(rewrite (Mul x (Num 1)) x)",
+    "(rewrite (Xor x (Num 0)) x)",
+    "(rewrite (Xor (Num 0) x) x)",
+    "(rewrite (Xor x x) (Num 0))",
+    "(rewrite (And x (Num -1)) x)",
+    "(rewrite (Or x (Num 0)) x)",
+    "(rewrite (Shl x (Num 0)) x)",
+    "(rewrite (Shr x (Num 0)) x)",
+    "(rewrite (Sub x x) (Num 0))"
+  ],
+  "iterations": 5,
+  "cases": {
+    "xor_add": "(Add (Xor (Var \"a\") (Num 0)) (Var \"b\"))",
+    "mul_xor": "(Xor (Mul (Var \"a\") (Num 1)) (Var \"b\"))",
+    "and_or": "(Or (And (Var \"a\") (Num -1)) (Num 0))",
+    "shift_add": "(Add (Shl (Var \"a\") (Num 0)) (Shr (Var \"b\") (Num 0)))",
+    "self_sub_xor": "(Xor (Sub (Var \"a\") (Var \"a\")) (Var \"b\"))",
+    "mul_only": "(Mul (Var \"b\") (Num 1))",
+    "and_one": "(And (Var \"a\") (Num 1))"
+  },
+  "extracted": {
+    "xor_add": "(Add (Var \"a\") (Var \"b\"))",
+    "mul_xor": "(Xor (Var \"a\") (Var \"b\"))",
+    "and_or": "(Var \"a\")",
+    "shift_add": "(Add (Var \"a\") (Var \"b\"))",
+    "self_sub_xor": "(Var \"b\")",
+    "mul_only": "(Var \"b\")",
+    "and_one": "(And (Var \"a\") (Num 1))"
+  },
+  "inputs": 25,
+  "comparisons": {
+    "xor_add": {
+      "matches": 25,
+      "total": 25
+    },
+    "mul_xor": {
+      "matches": 25,
+      "total": 25
+    },
+    "and_or": {
+      "matches": 25,
+      "total": 25
+    },
+    "shift_add": {
+      "matches": 25,
+      "total": 25
+    },
+    "self_sub_xor": {
+      "matches": 25,
+      "total": 25
+    },
+    "mul_only": {
+      "matches": 25,
+      "total": 25
+    },
+    "and_one": {
+      "matches": 25,
+      "total": 25
+    }
+  },
+  "mutant": {
+    "rule": "(rewrite (And x (Num 1)) x)",
+    "case": "and_one",
+    "extracted": "(Var \"a\")",
+    "rejected": true,
+    "matches": 2,
+    "total": 25
+  },
+  "limit": "The pilot covers loop-free wrapping-u64 expressions. E-graph equality and extraction cost do not prove machine semantics. The all-input relation still needs #124."
+}
