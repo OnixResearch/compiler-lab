@@ -10,6 +10,8 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 
@@ -68,6 +70,63 @@ def sha256(path: Path) -> str:
         for block in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def run_streaming(
+    command: list[str],
+    cwd: Path,
+    env: dict[str, str],
+    timeout: int,
+    reduced: Path,
+) -> dict:
+    timed_out = [False]
+    process = subprocess.Popen(
+        command,
+        cwd=cwd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        bufsize=1,
+    )
+
+    def stop() -> None:
+        timed_out[0] = True
+        process.kill()
+
+    timer = threading.Timer(timeout, stop)
+    timer.start()
+    checks = []
+    stderr_lines = []
+    try:
+        for line in process.stderr:
+            stderr_lines.append(line)
+            if ("→ Removed" in line or "→ Success" in line) and reduced.is_file():
+                guard = run(
+                    ["lake", "env", "lean", str(reduced)], cwd, env, timeout
+                )
+                checks.append(
+                    {
+                        "line": line.strip(),
+                        "output_sha256": sha256(reduced),
+                        "guard": guard,
+                        "guard_exit": guard["exit"],
+                    }
+                )
+    finally:
+        timer.cancel()
+        process.wait()
+    stdout = process.stdout.read() if process.stdout else ""
+    return {
+        "command": command,
+        "exit": None if timed_out[0] else process.returncode,
+        "timeout": timed_out[0],
+        "stdout": stdout[-4000:],
+        "stderr": "".join(stderr_lines)[-4000:],
+        "stdout_full": stdout,
+        "stderr_full": "".join(stderr_lines),
+        "candidate_checks": checks,
+    }
 
 
 def run(
@@ -133,9 +192,12 @@ def main() -> int:
     parser.add_argument("--marker", default="#guard_msgs")
     parser.add_argument("--allow-sorry", action="store_true")
     parser.add_argument("--check-each-pass", action="store_true")
+    parser.add_argument("--check-each-candidate", action="store_true")
     parser.add_argument("--timeout-ms", type=int, default=300_000)
     parser.add_argument("--max-storage-mib", type=int, default=0)
     args = parser.parse_args()
+    if args.check_each_pass and args.check_each_candidate:
+        parser.error("Use either --check-each-pass or --check-each-candidate")
 
     project = args.project.resolve()
     source = Path(args.source)
@@ -245,12 +307,10 @@ def main() -> int:
         if not args.allow_sorry:
             minimize_command.append("--no-sorry")
         minimize_command += ["-o", str(reduced), str(original)]
-        minimize = run(
-            minimize_command,
-            project,
-            env,
-            timeout,
-            full=True,
+        minimize = (
+            run_streaming(minimize_command, project, env, timeout, reduced)
+            if args.check_each_candidate
+            else run(minimize_command, project, env, timeout, full=True)
         )
     minimize_stdout = "\n".join(
         result.get("stdout_full", "") for result in minimize_logs
@@ -260,6 +320,7 @@ def main() -> int:
     ) if minimize_logs else minimize.pop("stderr_full", "")
     (out / "minimize.stdout").write_text(minimize_stdout)
     (out / "minimize.stderr").write_text(minimize_stderr)
+    candidate_checks = minimize.get("candidate_checks", [])
     reduced_exists = reduced.is_file()
     reduced_text = reduced.read_text() if reduced_exists else ""
     marker_present = reduced_exists and args.marker in reduced_text
@@ -294,6 +355,15 @@ def main() -> int:
                 and all(check["guard_exit"] == 0 for check in pass_checks)
             )
         )
+        and (
+            not args.check_each_candidate
+            or (
+                candidate_checks
+                and all(
+                    check["guard_exit"] == 0 for check in candidate_checks
+                )
+            )
+        )
     )
     report = {
         "schema": 1,
@@ -315,6 +385,8 @@ def main() -> int:
         "allow_sorry": args.allow_sorry,
         "check_each_pass": args.check_each_pass,
         "pass_checks": pass_checks,
+        "check_each_candidate": args.check_each_candidate,
+        "candidate_checks": candidate_checks,
         "proof_scope": proof_scope,
         "sorry_introduced": sorry_introduced,
         "minimizer": str(minimizer),
