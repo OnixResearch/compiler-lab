@@ -84,6 +84,20 @@
       "cargo_lock_blake3": "3bfd7cf2af4a979fc7c2a888a18f6fb4f8d84d37e7c4aa2f295a9152100da03f",
       "manifest": "Cargo.toml",
       "expected_reference": "success"
+    },
+    {
+      "name": "typeid",
+      "origin": "https://crates.io/crates/typeid/1.0.3",
+      "source": {
+        "kind": "snapshot",
+        "path": "typeid-1.0.3",
+        "blake3": "292937fa3bbb6b7700456bd18b066464ed36aa416fccea1c800b7977081d9744"
+      },
+      "license": "MIT OR Apache-2.0",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "0deafb016cdd2154a937494ce86af7a878125d4b81f870cc8fdd8b3af9329798",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
     }
   ]
 }
