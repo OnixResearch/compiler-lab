@@ -26,6 +26,8 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [`clif-checker`](#checked-native-clif-compilation) | Native allocation checks, spill/reload work, damaged-allocation controls, and retained replay |
 | [`elf-facts`](#bounded-elf-facts) | Retained ELF parsing, reviewed queries, independent header checks, and replay without loader execution |
 | `memory` | Miri or AddressSanitizer before native comparison |
+| [`adapter-conformance`](#native-tool-adapter-conformance) | Native-tool adapter checks with explicit limits |
+| [`wasm2c`](proof-workflows.md#wasm2c-translation-setup) | Exact Wasm modules through wasm2c C at O0 and O2 |
 | [`json-schema`](#compare-json-schema-generated-rust-with-an-independent-validator) | typify output checked with an independent schema validator |
 | [`sql-rust`](#compare-generated-sql-query-rust-with-sqlite) | Generated query Rust compared with SQLite |
 | [`hermetic-llvm`](#compare-a-host-and-pinned-llvm-toolchain) | Host and pinned clang IR, object, link, and output comparison |
