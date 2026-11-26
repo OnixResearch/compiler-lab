@@ -6,7 +6,7 @@
 - Require a clean repair summary with no unknown, unsupported, or rejected rows.
 - Add a regression test for absolute Cargo source paths in the corpus.
 - Add pinned cfg-if 1.0.5, equivalent 1.0.3, colorchoice 1.0.5, form_urlencoded 1.2.2, stable_deref_trait 1.2.1, and number_prefix 0.4.0 corpus snapshots.
-- Run the pinned corpus and external consumer tests in the protocol workflow.
+- Run the pinned corpus stages through the process lifecycle model.
 - Add a Lean library identity check and build command.
 - Record the CIRCT HW/Comb export gate for the signed-scale pilot.
 - Add a live ast-grep mutation provider to source-fuzz.
