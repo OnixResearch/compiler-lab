@@ -114,6 +114,52 @@ class LeanMinimizeTest(unittest.TestCase):
             self.assertFalse(report["marker_present"])
             self.assertNotEqual(report["reduced_guard"]["exit"], 0)
 
+    def test_injected_sorry_is_not_proof_preserving(self):
+        import os
+        import stat
+
+        root = Path(__file__).resolve().parents[1]
+        toolchain = root / ".tools/lean4331/lean-4.33.1-darwin_aarch64"
+        if not (toolchain / "bin/lean").is_file():
+            self.skipTest("The pinned Lean toolchain is not built")
+
+        with tempfile.TemporaryDirectory() as out:
+            reduced = (
+                root / "validation/lean_minimize/fixture/Fixture.lean"
+            ).read_text().replace("theorem helper : 1 = 1 := by rfl", "theorem helper : 1 = 1 := by sorry")
+            fake = Path(out) / "fake-minimize"
+            fake.write_text(
+                "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n"
+                "  if [ \"$prev\" = \"-o\" ]; then out=\"$arg\"; fi\n"
+                "  prev=\"$arg\"\ndone\n"
+                "cat > \"$out\" <<'LEAN'\n"
+                + reduced
+                + "LEAN\nexit 0\n"
+            )
+            fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+            assert os.access(fake, os.X_OK)
+            report_path = Path(out) / "out/report.json"
+            process = subprocess.run(
+                [
+                    sys.executable,
+                    str(root / "validation/lean_minimize/run.py"),
+                    "--out",
+                    str(Path(out) / "out"),
+                    "--minimizer",
+                    str(fake),
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            self.assertNotEqual(process.returncode, 0)
+            report = json.loads(report_path.read_text())
+            self.assertEqual(report["outcome"], "fail")
+            self.assertEqual(report["proof_scope"], "proof_preserving")
+            self.assertTrue(report["sorry_introduced"])
+            self.assertEqual(report["reduced_guard"]["exit"], 0)
+
     def test_substituted_toolchain_is_not_accepted(self):
         root = Path(__file__).resolve().parents[1]
         minimizer = root / ".tools/lean-minimizer/.lake/build/bin/minimize"

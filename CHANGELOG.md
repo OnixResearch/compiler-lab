@@ -22,6 +22,7 @@
 - Retain the Lean minimizer progress log.
 - Add proof-preserving and diagnostic-only Lean minimization scopes.
 - Test a failed Lean final replay.
+- Reject an injected Lean sorry in the proof-preserving mode.
 - Pin and build the Lean diagnostic minimizer.
 - Add localization and reproduction attribution to pipeline reports.
 - Test a stale Charon executable in the pipeline recheck.
