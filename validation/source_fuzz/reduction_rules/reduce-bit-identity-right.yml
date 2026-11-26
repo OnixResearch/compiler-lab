@@ -1,0 +1,9 @@
+id: reduce-bit-identity-right
+language: Rust
+severity: hint
+message: Simplify a bitwise identity with a trailing zero.
+rule:
+  any:
+    - pattern: $A | 0
+    - pattern: $A ^ 0
+fix: $A

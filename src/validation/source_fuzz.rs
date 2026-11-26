@@ -61,6 +61,9 @@ pub enum Action {
         /// Directory of ast-grep rule files.
         #[arg(long, requires = "ast_grep")]
         ast_grep_rules: Option<PathBuf>,
+        /// Directory of ast-grep expression-reduction rules.
+        #[arg(long, requires = "ast_grep")]
+        ast_grep_reduce: Option<PathBuf>,
     },
     /// Compile retained external candidates under a frozen seed and envelope.
     External {
@@ -244,13 +247,47 @@ struct Trial {
 
 #[derive(Debug, Serialize)]
 struct Reduction {
+    proposed: u32,
+    skipped: u32,
     attempts: u32,
     accepted: u32,
+    termination: String,
+    steps: Vec<ReductionStep>,
     final_trial: PathBuf,
     final_replay: Option<PathBuf>,
     outcome: Outcome,
     #[serde(skip_serializing_if = "Option::is_none")]
     detail: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+struct ReductionStep {
+    kind: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rule: Option<String>,
+    identity: String,
+    before_blake3: String,
+    after_blake3: String,
+    bytes_before: usize,
+    bytes_after: usize,
+    accepted: bool,
+    outcome: Outcome,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+struct ReductionProposal {
+    kind: &'static str,
+    rule: Option<String>,
+    identity: String,
+    source: String,
+}
+
+#[derive(Clone, Copy)]
+struct ExpressionReducer<'a> {
+    exe: &'a Path,
+    rules: &'a [(String, PathBuf)],
 }
 
 #[derive(Debug, Serialize)]
@@ -286,6 +323,7 @@ pub fn run(options: Options) -> Result<bool> {
             structural_operators,
             ast_grep,
             ast_grep_rules,
+            ast_grep_reduce,
         } => {
             ensure!(*trials > 0, "A campaign needs at least one trial");
             ensure!(
@@ -300,7 +338,20 @@ pub fn run(options: Options) -> Result<bool> {
                 ast_grep.is_none() || !*structural_operators,
                 "The ast-grep and structural providers are exclusive"
             );
+            ensure!(
+                ast_grep_reduce.is_none() || *reduce_steps > 0,
+                "Expression reduction needs at least one reduce step"
+            );
             let ast_rules = if let Some(root) = ast_grep_rules {
+                Some(load_ast_grep_rules(root)?)
+            } else {
+                None
+            };
+            let reduce_rules = if let Some(root) = ast_grep_reduce {
+                ensure!(
+                    ast_grep.is_some(),
+                    "Expression reduction needs the ast-grep executable"
+                );
                 Some(load_ast_grep_rules(root)?)
             } else {
                 None
@@ -313,6 +364,7 @@ pub fn run(options: Options) -> Result<bool> {
                 "reduce_steps": reduce_steps, "reference_toolchain": reference_toolchain,
                 "structural_operators": structural_operators,
                 "ast_grep": ast_grep, "ast_grep_rules": ast_grep_rules,
+                "ast_grep_reduce": ast_grep_reduce,
                 "isolation": "bounded child processes, not an OS sandbox", "execution": "compile only"});
             let mut report = Report {
                 schema: 2,
@@ -533,8 +585,18 @@ pub fn run(options: Options) -> Result<bool> {
                         .is_some_and(|failure| failure.kind == "ice")
                         && *reduce_steps > 0
                     {
-                        let reduction =
-                            reduce(&mut session, &compiler, &trial, &directory, *reduce_steps)?;
+                        let expression = ast_grep
+                            .as_deref()
+                            .zip(reduce_rules.as_deref())
+                            .map(|(exe, rules)| ExpressionReducer { exe, rules });
+                        let reduction = reduce(
+                            &mut session,
+                            &compiler,
+                            &trial,
+                            &directory,
+                            *reduce_steps,
+                            expression,
+                        )?;
                         if reduction.outcome != Outcome::Pass {
                             report.outcome = reduction.outcome;
                             report.detail = Some(reduction_detail(&reduction));
@@ -868,6 +930,7 @@ fn import_dependencies(
 
 /// The largest bracket nesting the untrusted intake parses.
 const MAX_NESTING: usize = 512;
+const MAX_REDUCTION_PROPOSALS: usize = 256;
 
 /// Count the deepest bracket nesting without recursion.
 fn nesting_depth(source: &str) -> usize {
@@ -1927,6 +1990,16 @@ fn ast_grep_description(candidate: &AstGrepCandidate) -> String {
     )
 }
 
+struct StatementCounter {
+    seen: usize,
+}
+impl VisitMut for StatementCounter {
+    fn visit_block_mut(&mut self, block: &mut syn::Block) {
+        self.seen += block.stmts.len();
+        visit_mut::visit_block_mut(self, block);
+    }
+}
+
 struct StatementRemoval {
     target: usize,
     seen: usize,
@@ -1964,12 +2037,150 @@ fn reduction_candidate(source: &str, index: usize) -> Result<Option<String>> {
     Ok(Some(result))
 }
 
+#[derive(Clone, Copy)]
+struct DeletionSites {
+    items: usize,
+    statements: usize,
+}
+
+fn deletion_sites(source: &str) -> Result<DeletionSites> {
+    let mut file = syn::parse_file(source)?;
+    let items = file.items.len();
+    let mut counter = StatementCounter { seen: 0 };
+    counter.visit_file_mut(&mut file);
+    Ok(DeletionSites {
+        items,
+        statements: counter.seen,
+    })
+}
+
+fn deletion_proposal(
+    source: &str,
+    sites: DeletionSites,
+    index: usize,
+) -> Result<Option<ReductionProposal>> {
+    let Some(candidate) = reduction_candidate(source, index)? else {
+        return Ok(None);
+    };
+    let (kind, identity) = if index < sites.items {
+        ("remove-item", format!("remove item {index}"))
+    } else {
+        (
+            "remove-statement",
+            format!("remove statement {}", index - sites.items),
+        )
+    };
+    Ok(Some(ReductionProposal {
+        kind,
+        rule: None,
+        identity,
+        source: candidate,
+    }))
+}
+
+fn expression_proposals(
+    session: &mut Session,
+    reducer: ExpressionReducer<'_>,
+    directory: &Path,
+    source: &str,
+) -> Result<Vec<ReductionProposal>> {
+    let scratch = directory.join("reduction");
+    fs::create_dir_all(&scratch)?;
+    let path = scratch.join("source-current.rs");
+    fs::write(&path, source)?;
+    let mut candidates =
+        ast_grep_candidates(session, reducer.exe, reducer.rules, &path, source)?;
+    candidates.sort_by(|left, right| {
+        (
+            left.start,
+            left.end,
+            left.rule.as_str(),
+            left.replacement.as_str(),
+        )
+            .cmp(&(
+                right.start,
+                right.end,
+                right.rule.as_str(),
+                right.replacement.as_str(),
+            ))
+    });
+    let mut proposals = Vec::new();
+    for candidate in candidates {
+        let updated = apply_ast_grep(source, &candidate)?;
+        if updated.len() >= source.len() {
+            continue;
+        }
+        proposals.push(ReductionProposal {
+            kind: "ast-grep",
+            rule: Some(candidate.rule.clone()),
+            identity: format!(
+                "ast-grep[{}]: {}..{} -> {}",
+                candidate.rule, candidate.matched_start, candidate.matched_end, candidate.replacement
+            ),
+            source: updated,
+        });
+        if proposals.len() == MAX_REDUCTION_PROPOSALS {
+            break;
+        }
+    }
+    Ok(proposals)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn attempt_reduction(
+    session: &mut Session,
+    compiler: &Compiler,
+    original: &Trial,
+    directory: &Path,
+    source: &str,
+    proposal: &ReductionProposal,
+    expected: &Failure,
+    attempt: u32,
+) -> Result<(ReductionStep, Option<PathBuf>)> {
+    let next = directory.join(format!("reduction/{attempt:05}"));
+    prepare_trial(&next, &original.input, directory, &proposal.source)?;
+    let trial = compile_trial(
+        session,
+        compiler,
+        &original.reference,
+        &original.input,
+        original.campaign_seed,
+        original.trial,
+        vec![proposal.identity.clone()],
+        &next,
+        &proposal.source,
+        Some(original),
+    )?;
+    let accepted = trial.failure.as_ref() == Some(expected);
+    let accepted_path = if accepted {
+        Some(next.strip_prefix(&session.root)?.to_path_buf())
+    } else {
+        None
+    };
+    Ok((
+        ReductionStep {
+            kind: proposal.kind.into(),
+            rule: proposal.rule.clone(),
+            identity: proposal.identity.clone(),
+            before_blake3: digest(source),
+            after_blake3: digest(&proposal.source),
+            bytes_before: source.len(),
+            bytes_after: proposal.source.len(),
+            accepted,
+            outcome: trial.outcome,
+            detail: trial.detail,
+        },
+        accepted_path,
+    ))
+}
+
 fn reduce(
     session: &mut Session,
     compiler: &Compiler,
     original: &Trial,
     directory: &Path,
     limit: u32,
+    expression: Option<ExpressionReducer<'_>>,
 ) -> Result<Reduction> {
     let expected = original
         .failure
@@ -1982,52 +2193,172 @@ fn reduce(
         "Source reduction needs a named ICE or compiler-signal signature"
     );
     let mut source = fs::read_to_string(directory.join("source.rs"))?;
-    let mut candidate_index = 0;
     let mut result = Reduction {
+        proposed: 0,
+        skipped: 0,
         attempts: 0,
         accepted: 0,
+        termination: "limit".into(),
+        steps: Vec::new(),
         final_trial: directory.strip_prefix(&session.root)?.to_path_buf(),
         final_replay: None,
         outcome: Outcome::Pass,
         detail: None,
     };
-    for attempt in 0..limit {
-        let Some(candidate) = reduction_candidate(&source, candidate_index)? else {
+    let mut tried = BTreeSet::new();
+    tried.insert(digest(&source));
+    let mut sites: Option<DeletionSites> = None;
+    let mut expressions: Option<Vec<ReductionProposal>> = None;
+    let mut deletion_index = 0usize;
+    let mut expression_index = 0usize;
+    let mut attempt = 0u32;
+    'reduce: while attempt < limit {
+        if sites.is_none() {
+            sites = Some(deletion_sites(&source)?);
+            deletion_index = 0;
+        }
+        let current_sites = sites.unwrap();
+        while deletion_index < current_sites.items + current_sites.statements {
+            if attempt >= limit {
+                break 'reduce;
+            }
+            let Some(proposal) = deletion_proposal(&source, current_sites, deletion_index)? else {
+                deletion_index += 1;
+                result.proposed += 1;
+                result.skipped += 1;
+                continue;
+            };
+            deletion_index += 1;
+            result.proposed += 1;
+            let after = digest(&proposal.source);
+            if proposal.source.len() >= source.len() || !tried.insert(after) {
+                result.skipped += 1;
+                continue;
+            }
+            if syn::parse_file(&proposal.source).is_err() {
+                result.skipped += 1;
+                continue;
+            }
+            let (step, accepted_path) = attempt_reduction(
+                session,
+                compiler,
+                original,
+                directory,
+                &source,
+                &proposal,
+                expected,
+                attempt,
+            )?;
+            attempt += 1;
+            result.attempts += 1;
+            let stop = matches!(
+                step.outcome,
+                Outcome::Timeout
+                    | Outcome::StorageLimit
+                    | Outcome::HarnessError
+                    | Outcome::Unverified
+            );
+            if stop {
+                result.outcome = step.outcome;
+                result.detail = step.detail.clone();
+            }
+            result.steps.push(step);
+            if stop {
+                result.termination = "resource".into();
+                break 'reduce;
+            }
+            if let Some(path) = accepted_path {
+                source = proposal.source;
+                result.accepted += 1;
+                result.final_trial = path;
+                sites = None;
+                expressions = None;
+                deletion_index = 0;
+                expression_index = 0;
+                continue 'reduce;
+            }
+        }
+        let Some(reducer) = expression else {
+            result.termination = "exhausted".into();
             break;
         };
-        candidate_index += 1;
-        if candidate.len() >= source.len() {
-            continue;
+        if expressions.is_none() {
+            match expression_proposals(session, reducer, directory, &source) {
+                Ok(proposals) => {
+                    expressions = Some(proposals);
+                    expression_index = 0;
+                }
+                Err(error) => {
+                    result.outcome = Outcome::Unverified;
+                    result.detail = Some(format!(
+                        "Expression reduction could not scan the source: {error}"
+                    ));
+                    result.termination = "ast_grep_error".into();
+                    break;
+                }
+            }
         }
-        let next = directory.join(format!("reduction/{attempt:05}"));
-        prepare_trial(&next, &original.input, directory, &candidate)?;
-        let trial = compile_trial(
-            session,
-            compiler,
-            &original.reference,
-            &original.input,
-            original.campaign_seed,
-            original.trial,
-            vec![format!("remove syntax node {}", candidate_index - 1)],
-            &next,
-            &candidate,
-            Some(original),
-        )?;
-        result.attempts += 1;
-        if matches!(
-            trial.outcome,
-            Outcome::Timeout | Outcome::StorageLimit | Outcome::HarnessError | Outcome::Unverified
-        ) {
-            result.outcome = trial.outcome;
-            result.detail = trial.detail;
+        if expression_index >= expressions.as_ref().unwrap().len() {
+            result.termination = "exhausted".into();
             break;
         }
-        if trial.failure.as_ref() == Some(expected) {
-            source = candidate;
-            candidate_index = 0;
-            result.accepted += 1;
-            result.final_trial = next.strip_prefix(&session.root)?.to_path_buf();
+        while expression_index < expressions.as_ref().unwrap().len() {
+            if attempt >= limit {
+                break 'reduce;
+            }
+            let proposal = expressions.as_ref().unwrap()[expression_index].clone();
+            expression_index += 1;
+            result.proposed += 1;
+            let after = digest(&proposal.source);
+            if proposal.source.len() >= source.len() || !tried.insert(after) {
+                result.skipped += 1;
+                continue;
+            }
+            if syn::parse_file(&proposal.source).is_err() {
+                result.skipped += 1;
+                continue;
+            }
+            let (step, accepted_path) = attempt_reduction(
+                session,
+                compiler,
+                original,
+                directory,
+                &source,
+                &proposal,
+                expected,
+                attempt,
+            )?;
+            attempt += 1;
+            result.attempts += 1;
+            let stop = matches!(
+                step.outcome,
+                Outcome::Timeout
+                    | Outcome::StorageLimit
+                    | Outcome::HarnessError
+                    | Outcome::Unverified
+            );
+            if stop {
+                result.outcome = step.outcome;
+                result.detail = step.detail.clone();
+            }
+            result.steps.push(step);
+            if stop {
+                result.termination = "resource".into();
+                break 'reduce;
+            }
+            if let Some(path) = accepted_path {
+                source = proposal.source;
+                result.accepted += 1;
+                result.final_trial = path;
+                sites = None;
+                expressions = None;
+                deletion_index = 0;
+                expression_index = 0;
+                continue 'reduce;
+            }
         }
+        result.termination = "exhausted".into();
+        break;
     }
     if result.outcome == Outcome::Pass {
         let next = directory.join("final-replay");
@@ -2071,7 +2402,8 @@ fn reduction_detail(reduction: &Reduction) -> String {
         )
     } else {
         format!(
-            "Source reduction stopped with {}.",
+            "Source reduction stopped by {} with {}.",
+            reduction.termination,
             reduction.outcome.label()
         )
     }
@@ -2215,6 +2547,7 @@ fn replay(
             &replay,
             &directory,
             reduce_steps,
+            None,
         )?);
     }
     let failed_reduction = reductions
@@ -3282,8 +3615,159 @@ mod tests {
         )
         .unwrap();
         assert_eq!(original.failure.as_ref().unwrap().kind, "ice");
-        let reduction = reduce(&mut session, &compiler, &original, &directory, 2).unwrap();
+        let reduction = reduce(&mut session, &compiler, &original, &directory, 2, None).unwrap();
         assert_eq!(reduction.outcome, Outcome::Fail);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn expression_reduction_continues_after_deletion_stalls() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temporary = tempfile::tempdir().unwrap();
+        let mut session = CommonOptions {
+            out: temporary.path().join("run"),
+            toolchain: crate::PINNED_RUST.into(),
+            timeout_ms: 30_000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()
+        .unwrap();
+        let mut compiler = Compiler::resolve(
+            &mut session,
+            crate::PINNED_RUST,
+            &CompilerOptions {
+                backend: Backend::Rustc,
+                gcc_backend: None,
+                gcc_sysroot: None,
+                gcc_library: None,
+            },
+        )
+        .unwrap();
+        let reference = compiler.toolchain.clone();
+        let real = compiler
+            .toolchain
+            .rustc
+            .to_string_lossy()
+            .replace('\'', "'\\''");
+        let control = temporary.path().join("compiler-control");
+        fs::write(
+            &control,
+            format!(
+                "#!/bin/sh\n'{real}' \"$@\" >/dev/null 2>&1\ncase \" $* \" in *\" --emit=obj \"*) ;; *) exit 0 ;; esac\nif grep -q '0x2a' source.rs; then\nprintf '%s\\n' 'error: internal compiler error: labeled expression reduction control' 'query stack during panic:' '#0 [type_of] expression_reduction_control' 'end of query stack' >&2\nexit 101\nfi\nexit 0\n"
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&control, fs::Permissions::from_mode(0o755)).unwrap();
+        compiler.toolchain.rustc_blake3 = super::super::hash_file(&control).unwrap();
+        compiler.toolchain.rustc = control;
+        let source = "pub fn keep() -> u64 { let value = (0x2a + 0) * 1; value }\npub fn spare() -> u64 { 2 }\n";
+        let mut input = input(source);
+        input.manifest.crate_type = "lib".into();
+        let directory = session.root.join("original");
+        prepare_trial(&directory, &input, temporary.path(), source).unwrap();
+        let original = compile_trial(
+            &mut session,
+            &compiler,
+            &reference,
+            &input,
+            7,
+            0,
+            Vec::new(),
+            &directory,
+            source,
+            None,
+        )
+        .unwrap();
+        assert_eq!(original.failure.as_ref().unwrap().kind, "ice");
+        let fake = temporary.path().join("fake-ast-grep.sh");
+        fs::write(
+            &fake,
+            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo fake; exit 0; fi\nsrc=\"$5\"\noffset=$(grep -boF '(0x2a + 0) * 1' \"$src\" | head -1 | cut -d: -f1)\nif [ -z \"$offset\" ]; then printf '[]'; exit 0; fi\nend=$((offset + 14))\nprintf '[{\"range\":{\"byteOffset\":{\"start\":%s,\"end\":%s}},\"replacement\":\"0x2a\",\"replacementOffsets\":{\"start\":%s,\"end\":%s},\"metaVariables\":{}}]' \"$offset\" \"$end\" \"$offset\" \"$end\"\n",
+        )
+        .unwrap();
+        fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+        let rules = load_ast_grep_rules(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/source_fuzz/reduction_rules"),
+        )
+        .unwrap();
+        let reduction = reduce(
+            &mut session,
+            &compiler,
+            &original,
+            &directory,
+            32,
+            Some(ExpressionReducer {
+                exe: &fake,
+                rules: &rules,
+            }),
+        )
+        .unwrap();
+        assert_eq!(reduction.outcome, Outcome::Pass, "{reduction:?}");
+        assert!(
+            reduction
+                .steps
+                .iter()
+                .any(|step| step.kind == "ast-grep" && step.accepted),
+            "{reduction:?}"
+        );
+        assert!(
+            reduction.steps.iter().any(|step| step.kind == "remove-item"),
+            "{reduction:?}"
+        );
+        assert_eq!(reduction.termination, "exhausted");
+        let final_source = fs::read_to_string(
+            session.root.join(&reduction.final_trial).join("source.rs"),
+        )
+        .unwrap();
+        assert!(!final_source.contains("0x2a + 0"), "{final_source}");
+        assert!(final_source.contains("0x2a"), "{final_source}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "needs ast-grep 0.51.3 at .tools/bin/ast-grep"]
+    fn live_reduction_rules_propose_smaller_expressions() {
+        let exe = Path::new(env!("CARGO_MANIFEST_DIR")).join(".tools/bin/ast-grep");
+        assert!(exe.is_file(), "install ast-grep at {}", exe.display());
+        let temporary = tempfile::tempdir().unwrap();
+        let mut session = CommonOptions {
+            out: temporary.path().join("run"),
+            toolchain: crate::PINNED_RUST.into(),
+            timeout_ms: 30_000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()
+        .unwrap();
+        let rules = load_ast_grep_rules(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/source_fuzz/reduction_rules"),
+        )
+        .unwrap();
+        let source = "pub fn reduce(a: u64, flag: bool) -> u64 {\n    let x = (a | 0) ^ 0;\n    let y = 0 * x;\n    let z = true && flag;\n    let w = x << 0;\n    y + w + u64::from(z)\n}\n";
+        let proposals = expression_proposals(
+            &mut session,
+            ExpressionReducer {
+                exe: &exe,
+                rules: &rules,
+            },
+            temporary.path(),
+            source,
+        )
+        .unwrap();
+        assert!(
+            proposals
+                .iter()
+                .any(|proposal| proposal.rule.as_deref() == Some("reduce-mul-zero")),
+            "{proposals:?}"
+        );
+        for proposal in &proposals {
+            assert!(proposal.source.len() < source.len(), "{proposal:?}");
+            syn::parse_file(&proposal.source).unwrap();
+        }
     }
 
     #[test]
@@ -3378,6 +3862,7 @@ mod tests {
                     structural_operators: false,
                     ast_grep: None,
                     ast_grep_rules: None,
+                    ast_grep_reduce: None,
                 },
             })
             .unwrap()
@@ -3436,6 +3921,7 @@ mod tests {
                     structural_operators: false,
                     ast_grep: Some(root.join("fake-ast-grep.sh")),
                     ast_grep_rules: Some(root.join("rules")),
+                    ast_grep_reduce: None,
                 },
             })
             .unwrap()

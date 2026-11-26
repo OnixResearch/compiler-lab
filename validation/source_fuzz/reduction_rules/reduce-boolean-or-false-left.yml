@@ -1,0 +1,7 @@
+id: reduce-boolean-or-false-left
+language: Rust
+severity: hint
+message: Remove a leading false disjunction operand.
+rule:
+  pattern: false || $B
+fix: $B

@@ -1,0 +1,9 @@
+id: reduce-boolean-and-false
+language: Rust
+severity: hint
+message: Replace a false conjunction.
+rule:
+  any:
+    - pattern: false && $B
+    - pattern: $A && false
+fix: "false"

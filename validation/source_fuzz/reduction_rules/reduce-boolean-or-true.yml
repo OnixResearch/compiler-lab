@@ -1,0 +1,9 @@
+id: reduce-boolean-or-true
+language: Rust
+severity: hint
+message: Replace a true disjunction.
+rule:
+  any:
+    - pattern: true || $B
+    - pattern: $A || true
+fix: "true"

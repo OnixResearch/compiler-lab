@@ -556,6 +556,22 @@ Internal-feature seeds need `--include-internal`.
 Each failure has an explicit contract, such as an ICE marker or assertion.
 `--reduce-steps` bounds proposal attempts for same-ICE reduction and defaults to zero.
 
+`--ast-grep <exe> --ast-grep-reduce <dir>` adds expression proposals to reduction.
+The option needs `--reduce-steps` greater than zero.
+The [reduction rules](../validation/source_fuzz/reduction_rules) replace a compound expression with a captured operand or apply a literal identity.
+Reduction tries item and statement deletion first.
+It then tries expression proposals in rule-id, byte-range, and replacement order.
+An accepted proposal restarts both lists against its new source.
+Every proposal must parse as Rust and must make the source strictly smaller.
+The scan keeps at most 256 expression proposals for one source.
+Identical candidate bytes are compiled at most once.
+`reduction.json` records proposed, skipped, attempted, and accepted counts, the termination reason, and each compiled step.
+A step records its kind, rule identity, exact proposal, before and after digests, byte counts, outcome, and acceptance.
+The final replay stays unchanged.
+An ast-grep scan failure reports `unverified` and keeps every verified child.
+The deletion reducer still runs without ast-grep or expression rules.
+The counts describe the configured rule set and budget, not global minimality.
+
 A campaign writes each trial under `trials/<six-digit index>`.
 A passing trial holds no selected failure.
 Campaign reports, replay reports, and trial records use schema `2`.

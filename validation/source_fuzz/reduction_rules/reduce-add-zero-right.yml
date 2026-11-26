@@ -1,0 +1,7 @@
+id: reduce-add-zero-right
+language: Rust
+severity: hint
+message: Remove a trailing additive zero.
+rule:
+  pattern: $A + 0
+fix: $A

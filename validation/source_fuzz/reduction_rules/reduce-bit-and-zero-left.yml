@@ -1,0 +1,7 @@
+id: reduce-bit-and-zero-left
+language: Rust
+severity: hint
+message: Replace a zero conjunction with zero.
+rule:
+  pattern: 0 & $B
+fix: "0"

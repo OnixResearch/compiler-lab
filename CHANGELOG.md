@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add ast-grep expression proposals to Rust ICE reduction.
 - Extend external consumers to verus-artifact, repair-submit, and repair run/recheck reports.
 - Bind the repair run consumer to the claim contract and postcondition identities.
 - Require a clean repair summary with no unknown, unsupported, or rejected rows.

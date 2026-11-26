@@ -1,0 +1,7 @@
+id: reduce-boolean-and-true-right
+language: Rust
+severity: hint
+message: Remove a trailing true conjunction operand.
+rule:
+  pattern: $A && true
+fix: $A

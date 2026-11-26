@@ -1,0 +1,7 @@
+id: reduce-mul-identity-left
+language: Rust
+severity: hint
+message: Remove a leading multiplicative identity.
+rule:
+  pattern: 1 * $B
+fix: $B
