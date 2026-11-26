@@ -5,7 +5,7 @@
 - Bind the repair run consumer to the claim contract and postcondition identities.
 - Require a clean repair summary with no unknown, unsupported, or rejected rows.
 - Add a regression test for absolute Cargo source paths in the corpus.
-- Add pinned cfg-if 1.0.5, equivalent 1.0.3, colorchoice 1.0.5, form_urlencoded 1.2.2, stable_deref_trait 1.2.1, number_prefix 0.4.0, and typeid 1.0.3 corpus snapshots.
+- Add pinned cfg-if 1.0.5, equivalent 1.0.3, colorchoice 1.0.5, form_urlencoded 1.2.2, stable_deref_trait 1.2.1, number_prefix 0.4.0, typeid 1.0.3, and crunchy 0.2.4 corpus snapshots.
 - Run the pinned corpus at the default and optimized profiles in CI.
 - Add a Lean library identity check and build command.
 - Record the CIRCT HW/Comb export gate for the signed-scale pilot.

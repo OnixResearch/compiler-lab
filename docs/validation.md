@@ -365,12 +365,12 @@ External output does not confirm a compiler defect.
 Its report holds `projects`, `setup_outcome`, and `test_scope` next to `error`.
 The built-in workspace has two crates and a controlled dependency edit.
 
-The tracked `validation/corpus/manifest.json` pins `cfg-if` 1.0.5, `equivalent` 1.0.3, `colorchoice` 1.0.5, `form_urlencoded` 1.2.2, `stable_deref_trait` 1.2.1, `number_prefix` 0.4.0, and `typeid` 1.0.3 as independent projects.
+The tracked `validation/corpus/manifest.json` pins `cfg-if` 1.0.5, `equivalent` 1.0.3, `colorchoice` 1.0.5, `form_urlencoded` 1.2.2, `stable_deref_trait` 1.2.1, `number_prefix` 0.4.0, `typeid` 1.0.3, and `crunchy` 0.2.4 as independent projects.
 The snapshot and lock file have BLAKE3 identities.
 The crates other than `form_urlencoded` have no runtime or development dependencies.
 `form_urlencoded` uses a vendored `percent-encoding` source.
 The `number_prefix` snapshot removes absolute exclude paths from its published manifest.
-The `typeid` snapshot exercises a build script.
+The `typeid` and `crunchy` snapshots exercise build scripts.
 
 The protocol workflow runs the corpus stages through the process lifecycle model.
 It runs the corpus at the default and optimized profiles.

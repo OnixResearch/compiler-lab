@@ -98,6 +98,20 @@
       "cargo_lock_blake3": "0deafb016cdd2154a937494ce86af7a878125d4b81f870cc8fdd8b3af9329798",
       "manifest": "Cargo.toml",
       "expected_reference": "success"
+    },
+    {
+      "name": "crunchy",
+      "origin": "https://crates.io/crates/crunchy/0.2.4",
+      "source": {
+        "kind": "snapshot",
+        "path": "crunchy-0.2.4",
+        "blake3": "4029509375dc3ab55981f5d0b98463b3321f5992e267a7f2171c63ae039d6c3a"
+      },
+      "license": "MIT",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "e45af22396314be1bcb6cc6d697925879233e44646e47268689ab17feefb7406",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
     }
   ]
 }
