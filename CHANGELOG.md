@@ -16,6 +16,7 @@
 - Reject a swapped case in the bundle replay.
 - Declare and check the bundle entry and ABI.
 - Retain and check the glue support input in the bundle.
+- Test a stale successful pipeline bundle report.
 - Retain tool-supplied LLBC span mappings.
 - Retain generated C line mappings in the pipeline provenance.
 - Detect stale pipeline span mappings.

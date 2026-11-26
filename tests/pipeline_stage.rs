@@ -1044,3 +1044,117 @@ fn multiple_cases_keep_separate_provenance() {
     assert_eq!(header_replay["entry_declared"], false);
     let _ = fs::remove_dir_all(&root);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_stale_successful_report_is_rejected() {
+    use compiler_lab::case::generate;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let root = std::env::temp_dir().join(format!(
+        "compiler-lab-pipeline-stale-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("bin")).unwrap();
+    let case = generate(1, 8);
+    let expected = case.expected();
+    let arms = case
+        .inputs
+        .iter()
+        .zip(&expected)
+        .map(|([x, y], value)| {
+            format!("  if (x == {x}u && y == {y}u) return {value}u;\n")
+        })
+        .collect::<String>();
+    let c = format!(
+        "#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y) {{\n{arms}  return 0;\n}}\n"
+    );
+    let header =
+        "#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y);\n";
+    let charon = root.join("bin/charon");
+    fs::write(
+        &charon,
+        "#!/bin/sh\ndest=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--dest-file\" ]; then dest=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nif [ \"$1\" = \"--version\" ]; then echo 0.1.304; exit 0; fi\nprintf '{\"charon_version\":\"0.1.304\",\"has_errors\":false}' > \"$dest\"\nexit 0\n",
+    )
+    .unwrap();
+    fs::set_permissions(&charon, fs::Permissions::from_mode(0o755)).unwrap();
+    let eurydice = root.join("bin/eurydice");
+    fs::write(
+        &eurydice,
+        format!(
+            "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\ncat > \"$out/ok.c\" <<'C'\n{c}C\ncat > \"$out/ok.h\" <<'H'\n{header}H\nexit 0\n"
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&eurydice, fs::Permissions::from_mode(0o755)).unwrap();
+    let glue = root.join("eurydice_glue.h");
+    fs::write(&glue, "\n").unwrap();
+
+    let out = root.join("out");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&out)
+        .arg("--charon")
+        .arg(&charon)
+        .arg("--eurydice")
+        .arg(&eurydice)
+        .arg("--glue-header")
+        .arg(&glue)
+        .arg("--size")
+        .arg("8")
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let bundle_path = out.join("cases/0000000000000001/bundle.json");
+    let bundle: serde_json::Value =
+        serde_json::from_slice(&fs::read(&bundle_path).unwrap()).unwrap();
+    let replay_out = root.join("replay");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&replay_out)
+        .arg("--replay-bundle")
+        .arg(&bundle_path)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let replay: serde_json::Value =
+        serde_json::from_slice(&fs::read(replay_out.join("replay.json")).unwrap()).unwrap();
+    assert_eq!(replay["outcome"], "pass");
+    assert_eq!(replay["matched"], true);
+
+    use std::io::Write;
+    let consumer = out.join(
+        bundle["artifacts"]["c_binaries"][0]["path"]
+            .as_str()
+            .unwrap(),
+    );
+    fs::OpenOptions::new()
+        .append(true)
+        .open(&consumer)
+        .unwrap()
+        .write_all(b"x")
+        .unwrap();
+    let stale_out = root.join("replay-stale");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&stale_out)
+        .arg("--replay-bundle")
+        .arg(&bundle_path)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let stale: serde_json::Value =
+        serde_json::from_slice(&fs::read(stale_out.join("replay.json")).unwrap()).unwrap();
+    assert_eq!(stale["outcome"], "fail");
+    assert_eq!(stale["all_artifacts_match"], false);
+    let _ = fs::remove_dir_all(&root);
+}
