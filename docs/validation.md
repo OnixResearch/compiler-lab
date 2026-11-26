@@ -370,7 +370,9 @@ The snapshot and lock file have BLAKE3 identities.
 The crates other than `form_urlencoded` have no runtime or development dependencies.
 `form_urlencoded` uses a vendored `percent-encoding` source.
 The `number_prefix` snapshot removes absolute exclude paths from its published manifest.
+
 The protocol workflow runs the corpus stages through the process lifecycle model.
+It runs the corpus at the default and optimized profiles.
 
 `--manifest` selects schema 1 project data with BLAKE3 tree identities.
 `--allow-git` allows HTTPS acquisition at exact commits.

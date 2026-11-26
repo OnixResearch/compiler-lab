@@ -125,6 +125,12 @@ jobs:
             --manifest validation/corpus/manifest.json --check-lifecycle \
             --timeout-ms 300000 --max-storage-mib 2048 --min-free-mib 256 \
             --out runs/corpus-ci
+      - name: Run the pinned corpus at optimization level 2
+        run: |
+          nix develop --command ./target/debug/compiler-lab validate corpus \
+            --manifest validation/corpus/manifest.json --check-lifecycle --optimization 2 \
+            --timeout-ms 300000 --max-storage-mib 2048 --min-free-mib 256 \
+            --out runs/corpus-ci-o2
       - name: Run the external consumer tests
         run: nix develop --command python3 -m unittest tests.test_consumer
       - name: Retain the corpus report
@@ -132,6 +138,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: corpus-${{ github.run_attempt }}
-          path: runs/corpus-ci
+          path: runs/corpus-ci*
           if-no-files-found: warn
           retention-days: 14
