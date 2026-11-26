@@ -3,6 +3,7 @@
 ## Unreleased
 - Extend external consumers to verus-artifact, repair-submit, and repair run/recheck reports.
 - Bind the repair run consumer to the claim contract and postcondition identities.
+- Require a clean repair summary with no unknown, unsupported, or rejected rows.
 - Add a pinned cfg-if 1.0.5 independent-project corpus snapshot.
 - Add a Lean library identity check and build command.
 - Record the CIRCT HW/Comb export gate for the signed-scale pilot.

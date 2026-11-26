@@ -242,6 +242,12 @@ def repair_run(value):
             "The repair summary has no checked candidates")
     require(summary.get("accepted") == summary["checked"],
             "The repair summary has rejected candidates")
+    require(summary.get("verus_passed") == summary["checked"]
+            and summary.get("lean_passed") == summary["checked"],
+            "The repair summary counts differ")
+    require(all(summary.get(name) == 0
+                for name in ("rejected", "unknown", "unsupported", "contract_rejected")),
+            "The repair summary has non-pass rows")
     semantic = value.get("semantic")
     if semantic is not None:
         require(isinstance(semantic, dict) and semantic.get("passed") is True

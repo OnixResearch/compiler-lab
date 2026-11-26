@@ -263,7 +263,7 @@ The [recheck submission](../src/validation/repair/submissions/artifact/submissio
 Without `recheck`, the gate consumes the retained proof only.
 The external consumer reads `verus-artifact`, `repair-submit`, and repair run/recheck reports.
 For an artifact report it requires the claim, source, object, bundle, function byte, and HOL identities.
-For a repair submission or a repair run/recheck report it requires the accepted rows, claim contract, trace, and refinement.
+For a repair submission or a repair run/recheck report it requires the accepted rows, a clean summary, the claim contract, the trace, and the refinement.
 It does not rerun the proof checkers.
 The submission report also keeps the production admission core digest and its finite refinement theorem.
 The `repair-protocol` check enumerates every typed evidence record and compares the core decision with the protocol decision.
