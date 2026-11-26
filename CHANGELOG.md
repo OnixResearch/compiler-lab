@@ -27,6 +27,7 @@
 - Report wasm2c translation and availability failures.
 - Add a bounded-buffer memory wasm2c profile.
 - Run the bounded-buffer memory through spacewasm.
+- Pin three open-toolchain FPGA fixtures.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.

@@ -1060,6 +1060,8 @@ The receipt pins the compiler version, the target, and the extractor digest.
 The opt-in lane checks a bounded belt component: completed results enter at the front, any live position is readable, and old entries displace.
 
 ```sh
+The `validation/fpga_fixtures/receipt.json` records three pinned open-toolchain FPGA fixtures. The softfpga example synthesizes with Yosys 0.62. The pci_eerie flows stay blocked on Vivado and nextpnr-xilinx. The usb3_pipe suite passes 50 tests before the timeout. The lane stays default off.
+
 python3 validation/rtl_belt/run.py
 ```
 
