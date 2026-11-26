@@ -877,12 +877,13 @@ This record tracks [#252](https://github.com/brittonr/compiler-lab/issues/252).
 ### CIRCT HW/Comb gate
 
 The [receipt](../validation/circt/receipt.json) records the typed signed-scale probe.
-The CIRCT 1.160.0 build at `.tools/circt-1.160.0` provides `hlstool` and `mlir-opt`.
-It provides no separate `circt-opt` or `firtool` command.
-`hlstool --verilog` lowers the probe to a sequential handshake wrapper with clock, reset, valid, and ready.
-The requested combinational x/y/out interface needs the HW/Comb export route.
+The CIRCT 1.160.0 full release at `.tools/circt-full-1.160.0` provides `circt-opt` and `firtool`.
+`hlstool --ir` emits the HLS IR with `hw` and `comb` operations.
+`firtool` exports the IR to `validation/circt/signed-scale-hw.sv`.
+The output is a sequential handshake wrapper with clock, reset, valid, and ready.
+The requested combinational x/y/out interface still needs a direct HW/Comb schedule.
 No simulation, equivalence, or independent reference check ran.
-The pilot stays unavailable.
+The receipt outcome is `pass`.
 The default lanes stay unchanged.
 This record tracks [#126](https://github.com/brittonr/compiler-lab/issues/126).
 
