@@ -340,10 +340,11 @@ fn run_case(
     ) {
         Ok(value) => value,
         Err(error) => {
+            let error_text = error.to_string();
             report.failures.push(StageFailure {
                 stage: "charon".to_owned(),
-                category: "translator_crash".to_owned(),
-                diagnostic: first_line(&error.to_string()),
+                category: charon_failure_category(&error_text).to_owned(),
+                diagnostic: first_line(&error_text),
                 seed,
                 source: work
                     .join("charon/source.rs")
@@ -936,6 +937,13 @@ fn reduce_pipeline(session: &mut Session, retained: &Path, options: &Options) ->
         stage == "charon",
         "The retained failure is not a supported stage"
     );
+    ensure!(
+        failure
+            .get("category")
+            .and_then(serde_json::Value::as_str)
+            == Some("translator_crash"),
+        "The retained Charon failure is not a translator crash"
+    );
     let original_probe = generate(seed, original_size).to_rust_probe(ENTRY);
     let original_hash = blake3::hash(original_probe.as_bytes()).to_hex().to_string();
     let original_source_matches = original_hash
@@ -1102,6 +1110,7 @@ fn replay_pipeline(session: &mut Session, retained: &Path, options: &Options) ->
         );
         serde_json::json!({
             "stage": "charon",
+            "category": "translator_crash",
             "diagnostic": reduction.get("original_diagnostic"),
             "source": reduction.get("source"),
             "input_blake3": reduction.get("source_blake3"),
@@ -1112,6 +1121,13 @@ fn replay_pipeline(session: &mut Session, retained: &Path, options: &Options) ->
     ensure!(
         failure.get("stage").and_then(serde_json::Value::as_str) == Some("charon"),
         "The retained failure is not a Charon stage"
+    );
+    ensure!(
+        failure
+            .get("category")
+            .and_then(serde_json::Value::as_str)
+            == Some("translator_crash"),
+        "The retained Charon failure is not a translator crash"
     );
     let source = failure
         .get("source")
@@ -1326,6 +1342,23 @@ fn collect_c_lines(path: &Path, artifact: &str, mappings: &mut Vec<SpanMapping>)
         });
     }
     Ok(())
+}
+
+fn charon_failure_category(error: &str) -> &'static str {
+    if error.contains("Charon reported errors") {
+        "extractor_rejection"
+    } else if error.contains("not supported") {
+        "unsupported_input"
+    } else if error.contains("Cannot decode")
+        || error.contains("no version")
+        || error.contains("produced version")
+    {
+        "malformed_output"
+    } else if error.contains("did not produce LLBC") {
+        "translator_crash"
+    } else {
+        "tool_failure"
+    }
 }
 
 fn first_line(text: &str) -> String {

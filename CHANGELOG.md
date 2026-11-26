@@ -12,6 +12,7 @@
 - Retain generated C line mappings in the pipeline provenance.
 - Detect stale pipeline span mappings.
 - Classify merged and ambiguous pipeline mappings.
+- Categorize Charon failures and reject extractor rejections as crash targets.
 - Restore the missing capability profiles.
 - Advertise the pipeline recheck and reduce modes.
 - Recheck reduced Charon stage failures.
