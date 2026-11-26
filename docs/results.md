@@ -884,8 +884,9 @@ The output is a sequential handshake wrapper with clock, reset, valid, and ready
 Yosys 0.62 reads the SystemVerilog, selects `signed_scale`, and reports no check problems.
 Icarus Verilog 13.0 elaborates the module.
 Yosys proves the shift and and modules equivalent to `validation/circt/ref-signed-scale.sv`.
+Icarus simulates three clocked cases through the handshake wrapper at `validation/circt/tb-signed-scale.sv`.
 The requested combinational x/y/out interface still needs a direct HW/Comb schedule.
-No clocked simulation, composite equivalence check, or independent reference check ran.
+No composite equivalence check or independent reference check ran.
 The receipt outcome is `pass`.
 The default lanes stay unchanged.
 This record tracks [#126](https://github.com/brittonr/compiler-lab/issues/126).
