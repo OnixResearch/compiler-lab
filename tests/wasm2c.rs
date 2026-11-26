@@ -713,12 +713,14 @@ fn an_imported_function_matches_both_routes() {
         .map(|value| value.parse::<u64>().unwrap())
         .collect::<Vec<_>>();
     assert_eq!(values, expected);
-    let observed = compiler_lab::wasm::run_encoded(
-        &case,
-        &fs::read(&module).unwrap(),
-        "cranelift",
-    )
-    .unwrap();
-    assert_eq!(observed, expected);
+    for strategy in ["cranelift", "spacewasm"] {
+        let observed = compiler_lab::wasm::run_encoded(
+            &case,
+            &fs::read(&module).unwrap(),
+            strategy,
+        )
+        .unwrap();
+        assert_eq!(observed, expected);
+    }
     let _ = fs::remove_dir_all(&work);
 }

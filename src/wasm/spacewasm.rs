@@ -2,11 +2,13 @@ use super::{BUFFER_INPUT_OFFSET, BUFFER_OUTPUT_OFFSET};
 use crate::case::Case;
 use crate::evaluator::Step;
 use ::spacewasm::{
-    CodeBuilder, CompilerOptions, Engine, ExportDesc, InnerVec, Interpreter, InterpreterResult,
-    InterpreterRunner, Module, Rc, Ref, ValType, Value, WasmRef, WasmStream,
+    CodeBuilder, CompilerOptions, Engine, ExportDesc, HostFunction, HostModule, InnerVec,
+    Interpreter, InterpreterResult, InterpreterRunner, Module, Rc, Ref, ValType, Value, WasmRef,
+    WasmStream,
 };
 use anyhow::{Context, Result, bail, ensure};
 use spacewasm_util::RustSystemAllocator;
+use std::ops::ControlFlow;
 use std::sync::Mutex;
 
 // Access to the upstream allocator must be serial. This does not replace the Rust allocator.
@@ -61,7 +63,27 @@ pub(super) fn run(case: &Case, bytes: &[u8]) -> Result<Vec<u64>> {
         max_code_pages: bytes.len().div_ceil(64).max(1),
     })
     .map_err(|error| anyhow::anyhow!("spacewasm code allocation failed: {error:?}"))?;
-    let mut engine = Engine::new(256, 1, ::spacewasm::Vec::zero())
+    let host = HostModule {
+        name: "host".into(),
+        globals: ::spacewasm::vec![],
+        functions: ::spacewasm::vec![HostFunction::new(
+            "sub",
+            "II".into(),
+            "I".into(),
+            |_, args| {
+                let Value::I64(x) = args[0] else {
+                    return ControlFlow::Continue(None);
+                };
+                let Value::I64(y) = args[1] else {
+                    return ControlFlow::Continue(None);
+                };
+                ControlFlow::Continue(Some(Value::I64(x.wrapping_sub(y))))
+            },
+        )],
+        memory: ::spacewasm::vec![],
+        table: ::spacewasm::vec![],
+    };
+    let mut engine = Engine::new(256, 1, ::spacewasm::vec![host])
         .map_err(|error| anyhow::anyhow!("spacewasm engine allocation failed: {error:?}"))?;
     let allocator = Rc::new(RustSystemAllocator)
         .map_err(|error| anyhow::anyhow!("spacewasm memory allocation failed: {error:?}"))?
