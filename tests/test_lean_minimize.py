@@ -75,6 +75,45 @@ class LeanMinimizeTest(unittest.TestCase):
             self.assertEqual(report["outcome"], "fail")
             self.assertFalse(report["toolchain_matches"])
 
+    def test_changed_expected_message_is_not_accepted(self):
+        root = Path(__file__).resolve().parents[1]
+        minimizer = root / ".tools/lean-minimizer/.lake/build/bin/minimize"
+        toolchain = root / ".tools/lean4331/lean-4.33.1-darwin_aarch64"
+        if not minimizer.is_file() or not (toolchain / "bin/lean").is_file():
+            self.skipTest("The pinned Lean minimizer is not built")
+
+        with tempfile.TemporaryDirectory() as out:
+            source = Path(out) / "Changed.lean"
+            fixture = (
+                root / "validation/lean_minimize/fixture/Fixture.lean"
+            ).read_text()
+            source.write_text(
+                fixture.replace(
+                    "error: Tactic `rfl` failed",
+                    "error: changed expected message",
+                    1,
+                )
+            )
+            report_path = Path(out) / "out/report.json"
+            process = subprocess.run(
+                [
+                    sys.executable,
+                    str(root / "validation/lean_minimize/run.py"),
+                    "--out",
+                    str(Path(out) / "out"),
+                    "--source",
+                    str(source),
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            self.assertNotEqual(process.returncode, 0)
+            report = json.loads(report_path.read_text())
+            self.assertEqual(report["outcome"], "fail")
+            self.assertNotEqual(report["original_guard"]["exit"], 0)
+
     def test_erased_guard_is_not_accepted(self):
         root = Path(__file__).resolve().parents[1]
         minimizer = root / ".tools/lean-minimizer/.lake/build/bin/minimize"
