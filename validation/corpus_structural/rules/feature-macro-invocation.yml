@@ -1,0 +1,6 @@
+id: feature-macro-invocation
+language: Rust
+severity: hint
+message: Find a macro invocation.
+rule:
+  pattern: $MACRO!($$$ARGS)

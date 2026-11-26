@@ -383,6 +383,25 @@ It runs the corpus at the default and optimized profiles.
 An absent, unreadable, or malformed manifest is an invalid input, and the error names its path.
 Without it, the command accepts snapshots only.
 
+A project can declare a source-feature profile.
+`--ast-grep <exe>` supplies the pinned engine.
+`--require-feature <id>` selects only projects that declare every named feature.
+The profile names a rule directory, required rule identities, file and match budgets, and one optional structural edit.
+The scan records the engine path, version, and BLAKE3 digest.
+It records each rule identity, language, and digest.
+It records exact file paths, byte ranges, matched text, and replacement bytes.
+Matches sort by path, byte range, and rule identity.
+A missing engine reports `unavailable`.
+A missing required feature reports `unverified` with the rule name.
+A file or match budget stop reports `unverified` and sets `truncated`.
+A non-Rust grammar reports `unsupported`.
+The structural edit needs exactly one match and a changed replacement.
+Zero matches, multiple matches, an unchanged replacement, or a changed lock reject the edit.
+The edited snapshot keeps the original lock identity and runs the same reference and candidate stages.
+The report labels the inventory and the edit as source evidence.
+It does not claim execution coverage, a compiler defect, or a specification proof.
+The [structural fixture](../validation/corpus_structural/manifest.json) and its [receipt](../validation/corpus_structural/receipt.json) record the pilot.
+
 The command reads and parses the caller manifest once, before it creates the output session.
 `input-manifest.json` retains those exact bytes.
 Corpus execution uses that captured manifest and its canonical base directory.

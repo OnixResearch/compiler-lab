@@ -1,5 +1,6 @@
 //! Compiler checks with explicit identities and bounded child processes.
 
+mod ast_grep;
 pub mod assembly_proof;
 pub mod binary_proof;
 pub mod build_system;

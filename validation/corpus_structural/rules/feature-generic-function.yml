@@ -1,0 +1,8 @@
+id: feature-generic-function
+language: Rust
+severity: hint
+message: Find a generic function item.
+rule:
+  kind: function_item
+  has:
+    kind: type_parameters

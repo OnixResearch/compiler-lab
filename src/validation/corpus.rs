@@ -1,7 +1,8 @@
 use super::{
-    Backend, CommonOptions, Compiler, CompilerOptions, Outcome, Session, hash_file, process_passed,
-    safe_relative,
+    Backend, CommonOptions, Compiler, CompilerOptions, Outcome, Session, ast_grep, hash_file,
+    process_passed, safe_relative,
 };
+use crate::rust_backend::UnavailableTool;
 use crate::process::{ProcessOutput, ProcessStatus};
 use anyhow::{Context, Result, bail, ensure};
 use clap::Args;
@@ -24,6 +25,12 @@ pub struct Options {
     /// Allow HTTPS Git acquisition at exact commit identities.
     #[arg(long)]
     pub allow_git: bool,
+    /// ast-grep executable for a source-feature profile.
+    #[arg(long)]
+    pub ast_grep: Option<PathBuf>,
+    /// Select only projects that declare every named source feature.
+    #[arg(long = "require-feature", value_delimiter = ',')]
+    pub require_features: Vec<String>,
     #[arg(long, default_value_t = 0, value_parser = clap::value_parser!(u8).range(0..=3))]
     pub optimization: u8,
 }
@@ -46,6 +53,8 @@ pub struct Project {
     pub cargo_lock_blake3: String,
     pub manifest: PathBuf,
     pub dependency_edit: Option<DependencyEdit>,
+    #[serde(default)]
+    pub feature_profile: Option<FeatureProfile>,
     pub expected_reference: ExpectedReference,
 }
 
@@ -77,6 +86,35 @@ pub struct DependencyEdit {
     pub path: PathBuf,
     pub before: String,
     pub after: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FeatureProfile {
+    pub name: String,
+    pub rules: PathBuf,
+    pub requires: Vec<String>,
+    #[serde(default = "default_max_files")]
+    pub max_files: usize,
+    #[serde(default = "default_max_matches")]
+    pub max_matches: usize,
+    pub edit: Option<StructuralEdit>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StructuralEdit {
+    pub rule: String,
+    #[serde(default)]
+    pub path: Option<PathBuf>,
+}
+
+fn default_max_files() -> usize {
+    2048
+}
+
+fn default_max_matches() -> usize {
+    4096
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -121,6 +159,8 @@ enum Verdict {
 struct ProjectReport {
     project: Project,
     snapshots: Vec<SnapshotIdentity>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    features: Option<FeatureRecord>,
     stages: Vec<Stage>,
     verdict: Verdict,
     outcome: Outcome,
@@ -144,6 +184,86 @@ struct FileIdentity {
     blake3: String,
 }
 
+#[derive(Serialize)]
+struct FeatureRecord {
+    profile: String,
+    source_blake3: String,
+    engine: EngineIdentity,
+    rules: Vec<RuleRecord>,
+    requirements: Vec<RequirementRecord>,
+    matched_files: usize,
+    total_matches: usize,
+    max_files: usize,
+    max_matches: usize,
+    truncated: bool,
+    matches: Vec<FeatureMatch>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    edit: Option<StructuralEditRecord>,
+    outcome: Outcome,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
+}
+
+#[derive(Serialize)]
+struct EngineIdentity {
+    path: PathBuf,
+    version: String,
+    blake3: String,
+}
+
+#[derive(Serialize)]
+struct RuleRecord {
+    id: String,
+    language: String,
+    path: PathBuf,
+    blake3: String,
+}
+
+#[derive(Serialize)]
+struct RequirementRecord {
+    rule: String,
+    matches: usize,
+    status: String,
+}
+
+#[derive(Clone, Serialize)]
+struct FeatureMatch {
+    rule: String,
+    path: String,
+    start: usize,
+    end: usize,
+    text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    replacement: Option<String>,
+}
+
+#[derive(Serialize)]
+struct StructuralEditRecord {
+    rule: String,
+    path: String,
+    start: usize,
+    end: usize,
+    before: String,
+    after: String,
+    before_blake3: String,
+    after_blake3: String,
+}
+
+struct FeatureScan {
+    record: FeatureRecord,
+    edit: Option<StructuralCandidate>,
+}
+
+#[derive(Debug)]
+struct StructuralCandidate {
+    rule: String,
+    path: PathBuf,
+    start: usize,
+    end: usize,
+    before: String,
+    after: String,
+}
+
 pub fn run(options: Options) -> Result<bool> {
     let captured = resolve_manifest_argument(options.manifest.as_deref())?;
     if !options.allow_git
@@ -157,6 +277,17 @@ pub fn run(options: Options) -> Result<bool> {
         anyhow::bail!(
             "The corpus project {} needs --allow-git for its git source",
             project.name
+        );
+    }
+    let mut requested = BTreeSet::new();
+    for feature in &options.require_features {
+        ensure!(
+            !feature.trim().is_empty(),
+            "A required feature name is empty"
+        );
+        ensure!(
+            requested.insert(feature),
+            "The required feature {feature} repeats"
         );
     }
     let mut session = options.common.session()?;
@@ -180,12 +311,26 @@ pub fn run(options: Options) -> Result<bool> {
     };
     let detail = error
         .or_else(|| failing_project_detail(&reports))
-        .or_else(|| passing_detail(&reports));
+        .or_else(|| passing_detail(&reports))
+        .or_else(|| {
+            reports.is_empty().then(|| {
+                super::sentence(format!(
+                    "No corpus project declares every requested feature: {}.",
+                    requested
+                        .iter()
+                        .map(|feature| feature.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ))
+            })
+        });
     session.finish(&serde_json::json!({
         "schema": 1,
         "request": {
             "manifest": options.manifest,
             "allow_git": options.allow_git,
+            "ast_grep": options.ast_grep,
+            "require_features": options.require_features,
             "toolchain": options.common.toolchain,
             "compiler": options.compiler,
             "optimization": options.optimization,
@@ -294,6 +439,16 @@ fn resolve_manifest_argument(
     }))
 }
 
+/// An empty request selects every project. Otherwise the profile must declare all names.
+fn declares_features(project: &Project, requested: &[String]) -> bool {
+    requested.is_empty()
+        || project.feature_profile.as_ref().is_some_and(|profile| {
+            requested
+                .iter()
+                .all(|feature| profile.requires.contains(feature))
+        })
+}
+
 fn execute(
     options: &Options,
     captured: Option<CapturedManifest>,
@@ -304,9 +459,13 @@ fn execute(
     validate_manifest(&manifest)?;
     session.write("corpus-manifest.json", &manifest)?;
     for project in manifest.projects {
+        if !declares_features(&project, &options.require_features) {
+            continue;
+        }
         let mut report = ProjectReport {
             project,
             snapshots: Vec::new(),
+            features: None,
             stages: Vec::new(),
             verdict: Verdict::ResourceOrHarness,
             outcome: Outcome::Unverified,
@@ -496,6 +655,72 @@ fn validate_manifest(manifest: &Manifest) -> Result<()> {
                 edit.path.display()
             );
         }
+        if let Some(profile) = &project.feature_profile {
+            ensure!(
+                !profile.name.trim().is_empty(),
+                "The project {} has an empty feature profile name",
+                project.name
+            );
+            safe_relative(&profile.rules)?;
+            ensure!(
+                !profile.rules.as_os_str().is_empty(),
+                "The project {} has an empty feature rule path",
+                project.name
+            );
+            ensure!(
+                !profile.requires.is_empty(),
+                "The project {} has no required feature",
+                project.name
+            );
+            let mut required = BTreeSet::new();
+            for rule in &profile.requires {
+                ensure!(
+                    !rule.trim().is_empty(),
+                    "The project {} has an empty required feature",
+                    project.name
+                );
+                ensure!(
+                    required.insert(rule),
+                    "The project {} repeats the required feature {rule}",
+                    project.name
+                );
+            }
+            ensure!(
+                (1..=65_536).contains(&profile.max_files),
+                "The project {} feature file budget is outside 1..=65536",
+                project.name
+            );
+            ensure!(
+                (1..=1_000_000).contains(&profile.max_matches),
+                "The project {} feature match budget is outside 1..=1000000",
+                project.name
+            );
+            ensure!(
+                project.dependency_edit.is_none(),
+                "The project {} has a literal and a structural dependency edit",
+                project.name
+            );
+            if let Some(edit) = &profile.edit {
+                ensure!(
+                    !edit.rule.trim().is_empty(),
+                    "The project {} has an empty structural edit rule",
+                    project.name
+                );
+                if let Some(path) = &edit.path {
+                    safe_relative(path)?;
+                    ensure!(
+                        path.extension().and_then(|value| value.to_str()) == Some("rs"),
+                        "The structural edit {} must name a Rust source file",
+                        path.display()
+                    );
+                    ensure!(
+                        path != &project.cargo_lock && path != &project.manifest,
+                        "The structural edit {} cannot change the root manifest or lock",
+                        path.display()
+                    );
+                }
+            }
+        }
     }
     Ok(())
 }
@@ -556,6 +781,24 @@ fn prepare_project(
         report.project.cargo_lock_blake3
     );
     validate_cargo_paths(&original)?;
+    let mut feature_scan = None;
+    if report.project.feature_profile.is_some() {
+        let scan = scan_features(
+            options,
+            session,
+            base,
+            &original,
+            &stored_source,
+            &report.project,
+        )?;
+        if scan.record.outcome != Outcome::Pass {
+            report.outcome = scan.record.outcome;
+            report.error = scan.record.detail.clone();
+            report.features = Some(scan.record);
+            return Ok(());
+        }
+        feature_scan = Some(scan);
+    }
     if let Some(edit) = &report.project.dependency_edit {
         let edited = root.join("snapshots/dependency-edit");
         copy_snapshot(session, &original, &edited)?;
@@ -567,6 +810,23 @@ fn prepare_project(
             "The dependency edit changed Cargo.lock"
         );
         report.snapshots.push(identity);
+    }
+    if let Some(scan) = feature_scan {
+        let candidate = scan.edit;
+        report.features = Some(scan.record);
+        if let Some(candidate) = candidate {
+            let (identity, edit) = materialize_structural_edit(
+                session,
+                &original,
+                &report.project,
+                &stored_source,
+                candidate,
+            )?;
+            if let Some(features) = report.features.as_mut() {
+                features.edit = Some(edit);
+            }
+            report.snapshots.push(identity);
+        }
     }
     Ok(())
 }
@@ -617,9 +877,13 @@ fn execute_project(
             }
         }
     }
+    let structural_edit = report
+        .features
+        .as_ref()
+        .is_some_and(|features| features.edit.is_some());
     report.verdict = classify(
         report.project.expected_reference,
-        report.project.dependency_edit.is_some(),
+        report.project.dependency_edit.is_some() || structural_edit,
         &report.stages,
     );
     report.outcome = match report.verdict {
@@ -1087,6 +1351,346 @@ fn apply_edit(root: &Path, edit: &DependencyEdit) -> Result<()> {
     Ok(())
 }
 
+fn scan_features(
+    options: &Options,
+    session: &mut Session,
+    base: &Path,
+    original: &Path,
+    source_blake3: &str,
+    project: &Project,
+) -> Result<FeatureScan> {
+    let profile = project
+        .feature_profile
+        .as_ref()
+        .context("A feature scan needs a profile")?;
+    let exe = options.ast_grep.as_deref().ok_or_else(|| {
+        anyhow::Error::new(UnavailableTool {
+            tool: "ast-grep".into(),
+            detail: format!(
+                "The project {} has a feature profile. Pass --ast-grep with a pinned executable.",
+                project.name
+            ),
+        })
+    })?;
+    let exe = fs::canonicalize(exe)?;
+    let mut version = Command::new(&exe);
+    version.arg("--version");
+    let version = session.run("ast-grep-version", &mut version)?;
+    ensure!(
+        process_passed(&version),
+        "The ast-grep version command failed"
+    );
+    ensure!(
+        version.stdout_utf8 == Some(true),
+        "The ast-grep version output has no valid UTF-8 evidence"
+    );
+    let engine = EngineIdentity {
+        path: exe.clone(),
+        version: version.stdout.trim().to_owned(),
+        blake3: hash_file(&exe)?,
+    };
+    let rules_root = base.join(&profile.rules);
+    ensure!(
+        rules_root.is_dir(),
+        "The feature rule directory is absent at {}",
+        rules_root.display()
+    );
+    reject_symlink_ancestors(&rules_root)?;
+    let rules = ast_grep::load_rules(&rules_root)?;
+    let rule_records = rules
+        .iter()
+        .map(|rule| RuleRecord {
+            id: rule.id.clone(),
+            language: rule.language.clone(),
+            path: rule
+                .path
+                .strip_prefix(base)
+                .unwrap_or(&rule.path)
+                .to_path_buf(),
+            blake3: rule.blake3.clone(),
+        })
+        .collect();
+    let root = fs::canonicalize(original)?;
+    let rust_files: Vec<_> = source_files(&root)?
+        .into_iter()
+        .filter(|path| path.extension().and_then(|value| value.to_str()) == Some("rs"))
+        .collect();
+    let mut record = FeatureRecord {
+        profile: profile.name.clone(),
+        source_blake3: source_blake3.into(),
+        engine,
+        rules: rule_records,
+        requirements: Vec::new(),
+        matched_files: 0,
+        total_matches: 0,
+        max_files: profile.max_files,
+        max_matches: profile.max_matches,
+        truncated: false,
+        matches: Vec::new(),
+        edit: None,
+        outcome: Outcome::Pass,
+        detail: None,
+    };
+    if rust_files.len() > profile.max_files {
+        record.outcome = Outcome::Unverified;
+        record.detail = Some(format!(
+            "The profile found {} Rust files and the budget is {}.",
+            rust_files.len(),
+            profile.max_files
+        ));
+        return Ok(FeatureScan { record, edit: None });
+    }
+    if let Some(rule) = rules.iter().find(|rule| rule.language != "Rust") {
+        record.outcome = Outcome::Unsupported;
+        record.detail = Some(format!(
+            "The rule {} declares the unsupported language {}.",
+            rule.id, rule.language
+        ));
+        return Ok(FeatureScan { record, edit: None });
+    }
+    for rule in &rules {
+        let matches = ast_grep::scan(
+            session,
+            &exe,
+            &rule.path,
+            &root,
+            &format!("{}-{}", project.name, rule.id),
+        )?;
+        for item in matches {
+            if record.matches.len() >= profile.max_matches {
+                record.truncated = true;
+                record.outcome = Outcome::Unverified;
+                record.detail = Some(format!(
+                    "The profile reached the match budget of {}.",
+                    profile.max_matches
+                ));
+                break;
+            }
+            let Some(file) = item.file.as_deref() else {
+                bail!("The ast-grep match for {} has no file identity", rule.id);
+            };
+            let relative = relative_match_path(&root, file)?;
+            let path = relative.to_string_lossy().replace('\\', "/");
+            let text = fs::read_to_string(root.join(&relative))?;
+            let span = item.range.byte_offset;
+            ensure!(
+                span.start <= span.end && span.end <= text.len(),
+                "The ast-grep match {}..{} is outside {}",
+                span.start,
+                span.end,
+                path
+            );
+            ensure!(
+                text.is_char_boundary(span.start) && text.is_char_boundary(span.end),
+                "The ast-grep match splits a UTF-8 character in {path}"
+            );
+            let matched = &text[span.start..span.end];
+            if !item.text.is_empty() {
+                ensure!(
+                    item.text == matched,
+                    "The ast-grep text for {path} differs from its source bytes"
+                );
+            }
+            record.matches.push(FeatureMatch {
+                rule: rule.id.clone(),
+                path,
+                start: span.start,
+                end: span.end,
+                text: matched.to_owned(),
+                replacement: item.replacement,
+            });
+        }
+        if record.truncated {
+            break;
+        }
+    }
+    record.matches.sort_by(|left, right| {
+        (
+            left.path.as_str(),
+            left.start,
+            left.end,
+            left.rule.as_str(),
+        )
+            .cmp(&(
+                right.path.as_str(),
+                right.start,
+                right.end,
+                right.rule.as_str(),
+            ))
+    });
+    record.matched_files = record
+        .matches
+        .iter()
+        .map(|item| item.path.as_str())
+        .collect::<BTreeSet<_>>()
+        .len();
+    record.total_matches = record.matches.len();
+    for required in &profile.requires {
+        ensure!(
+            rules.iter().any(|rule| &rule.id == required),
+            "The profile requires the unknown rule {required}"
+        );
+        let matches = record
+            .matches
+            .iter()
+            .filter(|item| &item.rule == required)
+            .count();
+        record.requirements.push(RequirementRecord {
+            rule: required.clone(),
+            matches,
+            status: if matches == 0 { "missing" } else { "matched" }.into(),
+        });
+    }
+    record
+        .requirements
+        .sort_by(|left, right| left.rule.cmp(&right.rule));
+    if record.outcome == Outcome::Pass
+        && let Some(missing) = record
+            .requirements
+            .iter()
+            .find(|requirement| requirement.matches == 0)
+    {
+        record.outcome = Outcome::Unverified;
+        record.detail = Some(format!(
+            "The required feature {} has no match.",
+            missing.rule
+        ));
+    }
+    let mut edit = None;
+    if record.outcome == Outcome::Pass
+        && let Some(selected) = &profile.edit
+    {
+        ensure!(
+            rules.iter().any(|rule| rule.id == selected.rule),
+            "The structural edit names the unknown rule {}",
+            selected.rule
+        );
+        match structural_candidate(selected, &record.matches) {
+            Ok(candidate) => edit = Some(candidate),
+            Err(detail) => {
+                record.outcome = Outcome::Unverified;
+                record.detail = Some(detail);
+            }
+        }
+    }
+    Ok(FeatureScan { record, edit })
+}
+
+/// Select the one match a structural edit names, and keep its exact bytes.
+fn structural_candidate(
+    edit: &StructuralEdit,
+    matches: &[FeatureMatch],
+) -> std::result::Result<StructuralCandidate, String> {
+    let candidates: Vec<_> = matches
+        .iter()
+        .filter(|item| item.rule == edit.rule)
+        .filter(|item| {
+            edit.path
+                .as_ref()
+                .is_none_or(|path| path.to_string_lossy().replace('\\', "/") == item.path)
+        })
+        .collect();
+    if candidates.len() != 1 {
+        return Err(format!(
+            "The structural edit {} matches {} times, not once.",
+            edit.rule,
+            candidates.len()
+        ));
+    }
+    let Some(replacement) = candidates[0].replacement.as_deref() else {
+        return Err(format!(
+            "The structural edit rule {} has no replacement bytes.",
+            edit.rule
+        ));
+    };
+    if replacement == candidates[0].text {
+        return Err(format!(
+            "The structural edit {} does not change the matched bytes.",
+            edit.rule
+        ));
+    }
+    Ok(StructuralCandidate {
+        rule: edit.rule.clone(),
+        path: PathBuf::from(candidates[0].path.clone()),
+        start: candidates[0].start,
+        end: candidates[0].end,
+        before: candidates[0].text.clone(),
+        after: replacement.to_owned(),
+    })
+}
+
+fn relative_match_path(root: &Path, file: &Path) -> Result<PathBuf> {
+    let mut candidates = Vec::new();
+    if file.is_absolute() {
+        candidates.push(file.to_path_buf());
+    } else {
+        candidates.push(root.join(file));
+        if let Ok(current) = std::env::current_dir() {
+            candidates.push(current.join(file));
+        }
+    }
+    for candidate in candidates {
+        if let Ok(canonical) = fs::canonicalize(&candidate)
+            && let Ok(relative) = canonical.strip_prefix(root)
+            && !relative.as_os_str().is_empty()
+        {
+            return Ok(relative.to_path_buf());
+        }
+    }
+    bail!(
+        "The ast-grep match {} leaves the source snapshot",
+        file.display()
+    )
+}
+
+fn materialize_structural_edit(
+    session: &mut Session,
+    original: &Path,
+    project: &Project,
+    original_blake3: &str,
+    candidate: StructuralCandidate,
+) -> Result<(SnapshotIdentity, StructuralEditRecord)> {
+    let edited = original
+        .parent()
+        .context("The original snapshot has no parent")?
+        .join("dependency-edit");
+    copy_snapshot(session, original, &edited)?;
+    let path = edited.join(&candidate.path);
+    let text = fs::read_to_string(&path)
+        .with_context(|| format!("Read the structural edit input at {}", path.display()))?;
+    ensure!(
+        text.get(candidate.start..candidate.end) == Some(candidate.before.as_str()),
+        "The structural edit preimage differs from the retained match"
+    );
+    let updated = ast_grep::apply(&text, candidate.start, candidate.end, &candidate.after)?;
+    fs::write(&path, updated)?;
+    validate_cargo_paths(&edited)?;
+    let identity = inspect_snapshot(&edited, project, "dependency-edit")?;
+    ensure!(
+        identity.cargo_lock_blake3 == project.cargo_lock_blake3,
+        "The structural edit changed Cargo.lock"
+    );
+    ensure!(
+        identity.blake3 != original_blake3,
+        "The structural edit did not change the snapshot"
+    );
+    let before_blake3 = hash_file(&original.join(&candidate.path))?;
+    let after_blake3 = hash_file(&path)?;
+    Ok((
+        identity,
+        StructuralEditRecord {
+            rule: candidate.rule,
+            path: candidate.path.to_string_lossy().replace('\\', "/"),
+            start: candidate.start,
+            end: candidate.end,
+            before: candidate.before,
+            after: candidate.after,
+            before_blake3,
+            after_blake3,
+        },
+    ))
+}
+
 fn validate_cargo_paths(root: &Path) -> Result<()> {
     fn check_path(root: &Path, base: &Path, value: &str) -> Result<()> {
         let path = Path::new(value);
@@ -1201,6 +1805,232 @@ mod tests {
         assert!(text.contains("holds schema 2, not 1"), "{text}");
     }
 
+    fn feature_match(rule: &str, path: &str, text: &str, replacement: Option<&str>) -> FeatureMatch {
+        FeatureMatch {
+            rule: rule.into(),
+            path: path.into(),
+            start: 0,
+            end: text.len(),
+            text: text.into(),
+            replacement: replacement.map(Into::into),
+        }
+    }
+
+    #[test]
+    fn a_structural_edit_requires_one_changed_match() {
+        let edit = StructuralEdit {
+            rule: "remove-parens".into(),
+            path: None,
+        };
+        let one = feature_match("remove-parens", "src/lib.rs", "(a)", Some("a"));
+        assert_eq!(
+            structural_candidate(&edit, std::slice::from_ref(&one))
+                .unwrap()
+                .after,
+            "a"
+        );
+        let error = structural_candidate(&edit, &[]).unwrap_err();
+        assert!(error.contains("matches 0 times, not once"), "{error}");
+        let two = [
+            one.clone(),
+            feature_match("remove-parens", "src/other.rs", "(b)", Some("b")),
+        ];
+        let error = structural_candidate(&edit, &two).unwrap_err();
+        assert!(error.contains("matches 2 times, not once"), "{error}");
+        let unchanged = feature_match("remove-parens", "src/lib.rs", "(a)", Some("(a)"));
+        let error = structural_candidate(&edit, std::slice::from_ref(&unchanged)).unwrap_err();
+        assert!(error.contains("does not change the matched bytes"), "{error}");
+        let missing = feature_match("remove-parens", "src/lib.rs", "(a)", None);
+        let error = structural_candidate(&edit, std::slice::from_ref(&missing)).unwrap_err();
+        assert!(error.contains("has no replacement bytes"), "{error}");
+    }
+
+    #[test]
+    fn a_structural_edit_path_filters_the_unique_match() {
+        let edit = StructuralEdit {
+            rule: "remove-parens".into(),
+            path: Some(PathBuf::from("src/other.rs")),
+        };
+        let matches = [
+            feature_match("remove-parens", "src/lib.rs", "(a)", Some("a")),
+            feature_match("remove-parens", "src/other.rs", "(b)", Some("b")),
+        ];
+        let candidate = structural_candidate(&edit, &matches).unwrap();
+        assert_eq!(candidate.path, PathBuf::from("src/other.rs"));
+        assert_eq!(candidate.before, "(b)");
+    }
+
+    #[test]
+    fn declared_features_select_a_project() {
+        let mut manifest: Manifest =
+            serde_json::from_str(include_str!("corpus_fixtures/manifest.json")).unwrap();
+        let project = &mut manifest.projects[0];
+        project.feature_profile = Some(FeatureProfile {
+            name: "profile".into(),
+            rules: PathBuf::from("rules"),
+            requires: vec!["feature-cast".into(), "feature-shift".into()],
+            max_files: 8,
+            max_matches: 8,
+            edit: None,
+        });
+        assert!(declares_features(project, &[]));
+        assert!(declares_features(project, &["feature-cast".into()]));
+        assert!(declares_features(
+            project,
+            &["feature-cast".into(), "feature-shift".into()]
+        ));
+        assert!(!declares_features(project, &["feature-loop".into()]));
+        project.feature_profile = None;
+        assert!(!declares_features(project, &["feature-cast".into()]));
+    }
+
+    #[test]
+    fn a_literal_and_a_structural_edit_cannot_share_a_project() {
+        let mut manifest: Manifest =
+            serde_json::from_str(include_str!("corpus_fixtures/manifest.json")).unwrap();
+        let project = &mut manifest.projects[0];
+        project.dependency_edit = Some(DependencyEdit {
+            path: PathBuf::from("consumer/src/main.rs"),
+            before: "42".into(),
+            after: "43".into(),
+        });
+        project.feature_profile = Some(FeatureProfile {
+            name: "profile".into(),
+            rules: PathBuf::from("rules"),
+            requires: vec!["feature-generic-function".into()],
+            max_files: 8,
+            max_matches: 8,
+            edit: Some(StructuralEdit {
+                rule: "remove-parens".into(),
+                path: None,
+            }),
+        });
+        let error = validate_manifest(&manifest).unwrap_err();
+        assert!(
+            format!("{error:#}").contains("literal and a structural dependency edit"),
+            "{error:#}"
+        );
+    }
+
+    #[test]
+    fn tracked_structural_manifest_matches_its_snapshot() -> Result<()> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/corpus_structural");
+        let input: Manifest = serde_json::from_slice(&fs::read(root.join("manifest.json"))?)?;
+        validate_manifest(&input)?;
+        for project in &input.projects {
+            let Source::Snapshot { path, .. } = &project.source else {
+                bail!("The tracked structural project is not a snapshot");
+            };
+            let identity = inspect_snapshot(&root.join(path), project, "tracked")?;
+            ensure!(
+                identity.blake3 == project.source.identity(),
+                "The tracked structural tree differs from its manifest"
+            );
+            ensure!(
+                identity.cargo_lock_blake3 == project.cargo_lock_blake3,
+                "The tracked structural lock differs from its manifest"
+            );
+        }
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    #[ignore = "needs ast-grep 0.51.3 at .tools/bin/ast-grep"]
+    fn the_structural_profile_scans_and_selects_one_edit() -> Result<()> {
+        let exe = Path::new(env!("CARGO_MANIFEST_DIR")).join(".tools/bin/ast-grep");
+        assert!(exe.is_file(), "install ast-grep at {}", exe.display());
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/corpus_structural");
+        let manifest: Manifest =
+            serde_json::from_str(&fs::read_to_string(base.join("manifest.json"))?)?;
+        let project = &manifest.projects[0];
+        let directory = tempfile::tempdir()?;
+        let mut session = CommonOptions {
+            out: directory.path().join("run"),
+            toolchain: crate::PINNED_RUST.into(),
+            timeout_ms: 30_000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        }
+        .session()?;
+        let original = directory.path().join("snapshots/original");
+        copy_snapshot(&session, &base.join("project"), &original)?;
+        let options = Options {
+            common: CommonOptions {
+                out: session.root.clone(),
+                toolchain: crate::PINNED_RUST.into(),
+                timeout_ms: 30_000,
+                max_storage_mib: 64,
+                min_free_mib: 0,
+                check_lifecycle: false,
+            },
+            compiler: CompilerOptions {
+                backend: Backend::Rustc,
+                gcc_backend: None,
+                gcc_sysroot: None,
+                gcc_library: None,
+            },
+            manifest: None,
+            allow_git: false,
+            ast_grep: Some(exe),
+            require_features: Vec::new(),
+            optimization: 0,
+        };
+        let scan = scan_features(
+            &options,
+            &mut session,
+            &base,
+            &original,
+            project.source.identity(),
+            project,
+        )?;
+        assert_eq!(scan.record.outcome, Outcome::Pass, "{:?}", scan.record.detail);
+        assert_eq!(scan.record.total_matches, 7);
+        assert_eq!(scan.record.matched_files, 1);
+        assert_eq!(
+            scan.record
+                .requirements
+                .iter()
+                .map(|requirement| requirement.matches)
+                .sum::<usize>(),
+            6
+        );
+        let replayed = scan_features(
+            &options,
+            &mut session,
+            &base,
+            &original,
+            project.source.identity(),
+            project,
+        )?;
+        assert_eq!(
+            serde_json::to_value(&scan.record)?,
+            serde_json::to_value(&replayed.record)?
+        );
+        let edit = scan.edit.expect("the profile selects one structural edit");
+        let replayed_edit = replayed
+            .edit
+            .expect("the replay selects one structural edit");
+        assert_eq!(edit.path, PathBuf::from("src/lib.rs"));
+        assert_eq!(edit.before, "(seed as u64)");
+        assert_eq!(edit.path, replayed_edit.path);
+        assert_eq!(edit.start, replayed_edit.start);
+        assert_eq!(edit.end, replayed_edit.end);
+        assert_eq!(edit.before, replayed_edit.before);
+        assert_eq!(edit.after, replayed_edit.after);
+        let (identity, edit) = materialize_structural_edit(
+            &mut session,
+            &original,
+            project,
+            project.source.identity(),
+            edit,
+        )?;
+        assert_ne!(edit.before_blake3, edit.after_blake3);
+        assert_eq!(identity.cargo_lock_blake3, project.cargo_lock_blake3);
+        Ok(())
+    }
+
     #[test]
     fn manifest_replacement_cannot_drop_the_validated_revision() -> Result<()> {
         let directory = tempfile::tempdir()?;
@@ -1224,6 +2054,8 @@ mod tests {
             },
             manifest: Some(path.clone()),
             allow_git: false,
+            ast_grep: None,
+            require_features: Vec::new(),
             optimization: 0,
         };
         let captured = resolve_manifest_argument(Some(&path))?;

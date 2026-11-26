@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "issue": 111,
+  "outcome": "pass",
+  "profile": "rust-source-features-v1",
+  "manifest": "validation/corpus_structural/manifest.json",
+  "engine": {
+    "path": ".tools/bin/ast-grep",
+    "version": "ast-grep 0.51.3",
+    "blake3": "6981a048fbdc8e3ca48b6f229fdf489b91fd97c93aaba0544eb67055992ddee5"
+  },
+  "rules": [
+    {
+      "id": "feature-cast",
+      "language": "Rust",
+      "blake3": "9dbf0197f485557793b4f40366b3c76f1375df3c16225baa806020926c2d64ec"
+    },
+    {
+      "id": "feature-generic-function",
+      "language": "Rust",
+      "blake3": "6c40134bff8ec44c0dfa801215cb6894a92b087e5d7b4f5f05b550416c668c33"
+    },
+    {
+      "id": "feature-macro-invocation",
+      "language": "Rust",
+      "blake3": "305bb1ef55ef8391b0ded5c9eff8210898333a7dd0eb24195f3af46e9ef6a331"
+    },
+    {
+      "id": "feature-nested-loop",
+      "language": "Rust",
+      "blake3": "6b303b7a1f7644a9567531dcbb2305c11bc6d9ac5c72fdccd6cf5e8e535b0dc6"
+    },
+    {
+      "id": "feature-shift",
+      "language": "Rust",
+      "blake3": "7e1e53e58aaf712be04e8c26a1bf4b0b48d44ab00f77c673065f1e188ab699fd"
+    },
+    {
+      "id": "remove-redundant-parens",
+      "language": "Rust",
+      "blake3": "8da688dba1f064ac7b95018beab330e0262343875c826d946af218f7e151c77d"
+    }
+  ],
+  "source": {
+    "blake3": "fd45ffde49a5cc9152b16d955d38df0089de0bd3c79029e3b8ce0e39285007a0",
+    "cargo_lock_blake3": "afbe01a10cc4da96a2d514125d9553e735babd80bfbb395b0602ee4b96fd0306"
+  },
+  "features": {
+    "matched_files": 1,
+    "total_matches": 7,
+    "requirements": {
+      "feature-cast": 1,
+      "feature-generic-function": 1,
+      "feature-macro-invocation": 2,
+      "feature-nested-loop": 1,
+      "feature-shift": 1
+    }
+  },
+  "edit": {
+    "rule": "remove-redundant-parens",
+    "path": "src/lib.rs",
+    "start": 126,
+    "end": 139,
+    "before": "(seed as u64)",
+    "after": "seed as u64",
+    "before_blake3": "9e5a5e1d9fef5ce67b776d445b0b71474eca88ae14c5a8635b690a95b9b73002",
+    "after_blake3": "a52847d0c5b73a70d99fe227cdaf45bfb282fa4611d6e3ef72c7e0d740976bfb",
+    "edited_blake3": "8d69a0177261c9e2b8bc36c2eea3dc60daf2c2c622cc7dbf41883826bc0ff9f6",
+    "cargo_lock_blake3": "afbe01a10cc4da96a2d514125d9553e735babd80bfbb395b0602ee4b96fd0306"
+  },
+  "stages": {
+    "original": 6,
+    "dependency-edit": 6,
+    "outcome": "pass"
+  },
+  "command": "./target/debug/compiler-lab validate corpus --manifest validation/corpus_structural/manifest.json --ast-grep .tools/bin/ast-grep --out runs/corpus-structural --timeout-ms 300000",
+  "controls": [
+    "The fixture comment and string contain feature-like text and produce no match.",
+    "A zero-match, multiple-match, unchanged, or missing replacement rejects the edit.",
+    "A literal dependency edit and a structural edit cannot share a project.",
+    "A missing ast-grep reports unavailable.",
+    "A requested feature that no project declares selects no project and reports unverified.",
+    "The inventory records source features only, not execution coverage."
+  ],
+  "limits": [
+    "The fixture has one Rust file and five required features.",
+    "The scan uses one pinned engine and built-in Rust grammar.",
+    "The edit removes one redundant parenthesis pair.",
+    "The command does not prove compiler correctness or feature reachability."
+  ]
+}

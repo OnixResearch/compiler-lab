@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a source-feature inventory and one structural corpus edit.
 - Add ast-grep expression proposals to Rust ICE reduction.
 - Extend external consumers to verus-artifact, repair-submit, and repair run/recheck reports.
 - Bind the repair run consumer to the claim contract and postcondition identities.

@@ -562,6 +562,8 @@ fn execute_check(
             compiler: compiler.clone(),
             manifest: None,
             allow_git: false,
+            ast_grep: None,
+            require_features: Vec::new(),
             optimization: 0,
         }),
     }

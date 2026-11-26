@@ -4,7 +4,8 @@
 //! Replay needs the same compiler, arguments, environment, and dependency content.
 
 use super::{
-    Backend, CommonOptions, Compiler, CompilerOptions, Outcome, Session, Toolchain, safe_relative,
+    Backend, CommonOptions, Compiler, CompilerOptions, Outcome, Session, Toolchain, ast_grep,
+    safe_relative,
 };
 use crate::process::{OUTPUT_LIMIT, ProcessOutput, ProcessStatus, TerminationState};
 use anyhow::{Context, Result, bail, ensure};
@@ -287,7 +288,7 @@ struct ReductionProposal {
 #[derive(Clone, Copy)]
 struct ExpressionReducer<'a> {
     exe: &'a Path,
-    rules: &'a [(String, PathBuf)],
+    rules: &'a [ast_grep::Rule],
 }
 
 #[derive(Debug, Serialize)]
@@ -343,7 +344,7 @@ pub fn run(options: Options) -> Result<bool> {
                 "Expression reduction needs at least one reduce step"
             );
             let ast_rules = if let Some(root) = ast_grep_rules {
-                Some(load_ast_grep_rules(root)?)
+                Some(ast_grep::load_rules(root)?)
             } else {
                 None
             };
@@ -352,7 +353,7 @@ pub fn run(options: Options) -> Result<bool> {
                     ast_grep.is_some(),
                     "Expression reduction needs the ast-grep executable"
                 );
-                Some(load_ast_grep_rules(root)?)
+                Some(ast_grep::load_rules(root)?)
             } else {
                 None
             };
@@ -546,7 +547,12 @@ pub fn run(options: Options) -> Result<bool> {
                         if let Some(candidates) = ast_candidates.get(&input.original_blake3) {
                             let candidate =
                                 &candidates[(rng.next() % candidates.len() as u64) as usize];
-                            let source = apply_ast_grep(&input.original_source, candidate)?;
+                            let source = ast_grep::apply(
+                                &input.original_source,
+                                candidate.start,
+                                candidate.end,
+                                &candidate.replacement,
+                            )?;
                             (source, vec![ast_grep_description(candidate)])
                         } else {
                             mutate(&input.original_source, &mut rng, *structural_operators)?
@@ -1819,29 +1825,6 @@ fn mutate(source: &str, rng: &mut Random, structural: bool) -> Result<(String, V
     Ok((source, changes))
 }
 
-#[derive(Debug, Clone, Deserialize)]
-struct AstGrepMatch {
-    range: AstGrepRange,
-    #[serde(default)]
-    replacement: Option<String>,
-    #[serde(default, rename = "replacementOffsets")]
-    replacement_offsets: Option<AstGrepOffset>,
-    #[serde(default, rename = "metaVariables")]
-    meta_variables: Option<serde_json::Value>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct AstGrepRange {
-    #[serde(rename = "byteOffset")]
-    byte_offset: AstGrepOffset,
-}
-
-#[derive(Debug, Clone, Copy, Deserialize)]
-struct AstGrepOffset {
-    start: usize,
-    end: usize,
-}
-
 #[derive(Debug, Clone)]
 struct AstGrepCandidate {
     rule: String,
@@ -1853,92 +1836,16 @@ struct AstGrepCandidate {
     captures: serde_json::Value,
 }
 
-fn load_ast_grep_rules(root: &Path) -> Result<Vec<(String, PathBuf)>> {
-    ensure!(
-        root.is_dir(),
-        "The ast-grep rule directory is absent at {}",
-        root.display()
-    );
-    let mut rules = Vec::new();
-    for entry in fs::read_dir(root)
-        .with_context(|| format!("Read the ast-grep rule directory at {}", root.display()))?
-    {
-        let path = entry?.path();
-        if path.extension().and_then(|extension| extension.to_str()) != Some("yml") {
-            continue;
-        }
-        let text = fs::read_to_string(&path)
-            .with_context(|| format!("Read the ast-grep rule at {}", path.display()))?;
-        let id = text
-            .lines()
-            .find_map(|line| line.strip_prefix("id:"))
-            .map(|value| value.trim().trim_matches('"').to_owned())
-            .with_context(|| format!("The ast-grep rule has no id: {}", path.display()))?;
-        ensure!(!id.is_empty(), "An ast-grep rule id is empty");
-        ensure!(
-            !rules.iter().any(|(existing, _)| existing == &id),
-            "The ast-grep rule id repeats: {id}"
-        );
-        rules.push((id, path));
-    }
-    rules.sort_by(|left, right| left.0.cmp(&right.0));
-    ensure!(
-        !rules.is_empty(),
-        "No ast-grep rules exist under {}",
-        root.display()
-    );
-    Ok(rules)
-}
-
-fn ast_grep_scan(
-    session: &mut Session,
-    exe: &Path,
-    rule: &Path,
-    source: &Path,
-    label: &str,
-) -> Result<Vec<AstGrepMatch>> {
-    let mut command = Command::new(exe);
-    command
-        .args(["scan", "--rule"])
-        .arg(rule)
-        .args(["--json"])
-        .arg(source);
-    let output = session.run(&format!("ast-grep-{label}"), &mut command)?;
-    if matches!(
-        output.status,
-        ProcessStatus::Timeout | ProcessStatus::StorageLimit
-    ) {
-        bail!(
-            "The ast-grep scan exceeded its budget for {}",
-            source.display()
-        );
-    }
-    ensure!(
-        matches!(
-            output.status,
-            ProcessStatus::Success | ProcessStatus::Failure
-        ),
-        "The ast-grep scan failed: {}",
-        output.stderr.lines().next().unwrap_or("no output")
-    );
-    let text = output.stdout.trim();
-    if text.is_empty() {
-        return Ok(Vec::new());
-    }
-    serde_json::from_str(text)
-        .with_context(|| format!("Decode ast-grep output for {}", source.display()))
-}
-
 fn ast_grep_candidates(
     session: &mut Session,
     exe: &Path,
-    rules: &[(String, PathBuf)],
+    rules: &[ast_grep::Rule],
     source_path: &Path,
     source: &str,
 ) -> Result<Vec<AstGrepCandidate>> {
     let mut candidates = Vec::new();
-    for (rule_id, rule_path) in rules {
-        for item in ast_grep_scan(session, exe, rule_path, source_path, rule_id)? {
+    for rule in rules {
+        for item in ast_grep::scan(session, exe, &rule.path, source_path, &rule.id)? {
             let Some(replacement) = item.replacement else {
                 continue;
             };
@@ -1952,7 +1859,7 @@ fn ast_grep_candidates(
                 "The ast-grep replacement range splits a UTF-8 character"
             );
             candidates.push(AstGrepCandidate {
-                rule: rule_id.clone(),
+                rule: rule.id.clone(),
                 start: span.start,
                 end: span.end,
                 matched_start: item.range.byte_offset.start,
@@ -1963,22 +1870,6 @@ fn ast_grep_candidates(
         }
     }
     Ok(candidates)
-}
-
-fn apply_ast_grep(source: &str, candidate: &AstGrepCandidate) -> Result<String> {
-    ensure!(
-        candidate.start <= candidate.end && candidate.end <= source.len(),
-        "The selected ast-grep range is outside the source"
-    );
-    ensure!(
-        source.is_char_boundary(candidate.start) && source.is_char_boundary(candidate.end),
-        "The selected ast-grep range splits a UTF-8 character"
-    );
-    let mut updated = String::with_capacity(source.len() + candidate.replacement.len());
-    updated.push_str(&source[..candidate.start]);
-    updated.push_str(&candidate.replacement);
-    updated.push_str(&source[candidate.end..]);
-    Ok(updated)
 }
 
 fn ast_grep_description(candidate: &AstGrepCandidate) -> String {
@@ -2106,7 +1997,7 @@ fn expression_proposals(
     });
     let mut proposals = Vec::new();
     for candidate in candidates {
-        let updated = apply_ast_grep(source, &candidate)?;
+        let updated = ast_grep::apply(source, candidate.start, candidate.end, &candidate.replacement)?;
         if updated.len() >= source.len() {
             continue;
         }
@@ -3689,7 +3580,7 @@ mod tests {
         )
         .unwrap();
         fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
-        let rules = load_ast_grep_rules(
+        let rules = ast_grep::load_rules(
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/source_fuzz/reduction_rules"),
         )
         .unwrap();
@@ -3743,7 +3634,7 @@ mod tests {
         }
         .session()
         .unwrap();
-        let rules = load_ast_grep_rules(
+        let rules = ast_grep::load_rules(
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/source_fuzz/reduction_rules"),
         )
         .unwrap();
