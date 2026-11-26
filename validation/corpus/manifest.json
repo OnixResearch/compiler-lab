@@ -126,6 +126,20 @@
       "cargo_lock_blake3": "9c79ef9876230449e30ff037dc06f034e194db4683880b7a4adb68b7859eaed6",
       "manifest": "Cargo.toml",
       "expected_reference": "success"
+    },
+    {
+      "name": "rustc-hash",
+      "origin": "https://crates.io/crates/rustc-hash/1.1.0",
+      "source": {
+        "kind": "snapshot",
+        "path": "rustc-hash-1.1.0",
+        "blake3": "7eacab0a3957f74cedacb1ae8480c29a8988da0547ccc3e0f557fbf94e63834e"
+      },
+      "license": "Apache-2.0/MIT",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "79d946cce1fff0dc658470379830665bc759c59cc9cbbae4473d1ba5e1bdca51",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
     }
   ]
 }
