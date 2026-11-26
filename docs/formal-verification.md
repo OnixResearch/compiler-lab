@@ -1590,6 +1590,14 @@ Verus, the bundled SMT solver, and `vstd` remain trusted.
 The examples prove the temporal-logic machinery and two small protocols, not the lab's cache and repair protocol.
 That instantiation stays open.
 
+### Lean tactic lane
+
+The opt-in lane checks a small core-library obligation manifest with Lean 4.33.1.
+The `omega` tactic closes the three arithmetic obligations, `simp` closes `zero_add`, and `grind` closes `add_comm_grind`.
+The manifest hash and the toolchain commit stay in `validation/lean_tactics/receipt.json`.
+No Mathlib, Aesop, or Duper bundle is pinned, and no retrieval or external-agent arm ran.
+The receipt is partial.
+
 ### Lean proof reuse
 
 The opt-in lane replays retained Lean exports through the fresh kernel checks.
