@@ -869,6 +869,7 @@ A concrete arm proves with `cbn` in about one second.
 The symbolic default case still exceeded 240 seconds.
 The default `cbn` stops at the dependent fuel match, so it needs `cbv`.
 A shallow default variant also exceeded 360 seconds, so the six-block body is not the only cost.
+A zero-offset variant also exceeded 600 seconds, so the opaque subtract is not the only cost.
 The emitted branch table holds five targets.
 Dense switches remain unsupported until the symbolic default replay is bounded.
 `inventory.json` pins those 24 verdicts, and a test reads them back against the admission.
