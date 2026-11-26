@@ -622,3 +622,96 @@ fn a_table_indirect_call_matches_both_routes() {
     }
     let _ = fs::remove_dir_all(&work);
 }
+
+#[cfg(unix)]
+#[test]
+fn an_imported_function_matches_both_routes() {
+    use compiler_lab::case::generate;
+    use std::fs;
+    use std::process::Command;
+
+    let root = std::env::current_dir().unwrap();
+    let wasm2c = root.join(".tools/wabt/build/wasm2c");
+    let wabt = root.join(".tools/wabt");
+    let wasm_tools = root.join(".tools/wasm-fuzz/bin/wasm-tools");
+    if !wasm2c.is_file()
+        || !wabt.join("wasm2c/wasm-rt-impl.c").is_file()
+        || !wasm_tools.is_file()
+    {
+        eprintln!("The pinned wasm2c or wasm-tools build is absent");
+        return;
+    }
+    let case = generate(1, 8);
+    let expected = case
+        .inputs
+        .iter()
+        .map(|[x, y]| x.wrapping_sub(*y))
+        .collect::<Vec<_>>();
+    let inputs = case
+        .inputs
+        .iter()
+        .map(|[a, b]| format!("        {{{a}u, {b}u}},\n"))
+        .collect::<String>();
+    let work = std::env::temp_dir().join(format!(
+        "compiler-lab-wasm2c-import-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).unwrap();
+    let wat = work.join("import.wat");
+    fs::write(
+        &wat,
+        "(module\n  (func $sub (import \"host\" \"sub\") (param i64 i64) (result i64))\n  (func (export \"generated\") (param i64 i64) (result i64)\n    local.get 0\n    local.get 1\n    call $sub))\n",
+    )
+    .unwrap();
+    let module = work.join("module.wasm");
+    let output = Command::new(&wasm_tools)
+        .args(["parse"])
+        .arg(&wat)
+        .arg("-o")
+        .arg(&module)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(&wasm2c)
+        .current_dir(&work)
+        .arg(&module)
+        .arg("-o")
+        .arg("module.c")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let host = work.join("host.c");
+    fs::write(
+        &host,
+        format!(
+            "#include \"module.h\"\n#include <inttypes.h>\n#include <stdio.h>\n\nstruct w2c_host {{\n    u64 (*sub)(struct w2c_host *, u64, u64);\n}};\n\nu64 w2c_host_sub(struct w2c_host *host, u64 x, u64 y) {{\n    (void)host;\n    return x - y;\n}}\n\nint main(void) {{\n    wasm_rt_init();\n    w2c_module instance;\n    struct w2c_host host = {{.sub = w2c_host_sub}};\n    wasm2c_module_instantiate(&instance, &host);\n    const uint64_t inputs[][2] = {{\n{inputs}    }};\n    for (size_t index = 0; index < sizeof(inputs) / sizeof(inputs[0]); ++index) {{\n        printf(\"%\" PRIu64 \"\\n\", (uint64_t)w2c_module_generated(&instance, inputs[index][0], inputs[index][1]));\n    }}\n    wasm2c_module_free(&instance);\n    wasm_rt_free();\n    return 0;\n}}\n"
+        ),
+    )
+    .unwrap();
+    let binary = work.join("import");
+    let output = Command::new("cc")
+        .current_dir(&work)
+        .args(["-std=c11", "-O0", "-I"])
+        .arg(wabt.join("wasm2c"))
+        .arg("-I")
+        .arg(&work)
+        .arg(work.join("module.c"))
+        .arg(&host)
+        .arg(wabt.join("wasm2c/wasm-rt-impl.c"))
+        .arg(wabt.join("wasm2c/wasm-rt-mem-impl.c"))
+        .arg("-lm")
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let values = String::from_utf8_lossy(&output.stdout)
+        .split_whitespace()
+        .map(|value| value.parse::<u64>().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(values, expected);
+    let _ = fs::remove_dir_all(&work);
+}
