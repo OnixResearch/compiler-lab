@@ -46,7 +46,7 @@
         "::item_set_insert_assigns_dense_indexes$"
       ],
       "exit_code": 0,
-      "wall_s": 6.36,
+      "wall_s": 4.03,
       "proofs": 1,
       "outcome": "pass",
       "coverage": {
@@ -57,9 +57,9 @@
       },
       "sequential_atomics": false,
       "tail": [
-        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 0.05s, ran 1 branch",
+        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 18.54ms, ran 1 branch",
         "",
-        "Compiling... done in 6.16s"
+        "Compiling... done in 3.88s"
       ]
     },
     "law_suite": {
@@ -73,7 +73,7 @@
         "--ignore-leaks"
       ],
       "exit_code": 0,
-      "wall_s": 43.42,
+      "wall_s": 44.23,
       "proofs": 12,
       "outcome": "pass",
       "coverage": {
@@ -84,9 +84,9 @@
       },
       "sequential_atomics": true,
       "tail": [
-        "note: soteria::tri_hash_map::overwrite_fail_fast_is_sound#1: done in 0.21s, ran 1 branch",
+        "note: soteria::tri_hash_map::overwrite_fail_fast_is_sound#1: done in 0.22s, ran 1 branch",
         "",
-        "Compiling... done in 14.24s"
+        "Compiling... done in 16.12s"
       ]
     }
   },
@@ -101,9 +101,9 @@
     "detail": "A changed expected value must fail the assertion.",
     "exit_code": 1,
     "tail": [
-      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.87s, ran 1 branch",
+      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.86s, ran 1 branch",
       "",
-      "Compiling... done in 15.91s"
+      "Compiling... done in 16.28s"
     ],
     "replay_command": [
       "scripts/soteria-rust",
@@ -127,7 +127,8 @@
       "--no-fail-fast"
     ],
     "outcome": "pass",
-    "wall_s": 0.45,
+    "cold_wall_s": 1.93,
+    "wall_s": 0.23,
     "tests": 7,
     "failed": 0,
     "same_case": false,
@@ -163,11 +164,11 @@
     "status": "retain-current",
     "reason": "The bounded symbolic laws stay opt-in. The concrete Miri lane does not execute this symbolic harness.",
     "measured": {
-      "library_proof_wall_s": 6.36,
-      "law_suite_wall_s": 43.42,
-      "total_wall_s": 49.78,
-      "concrete_lib_wall_s": 0.45,
-      "total_with_concrete_wall_s": 50.23
+      "library_proof_wall_s": 4.03,
+      "law_suite_wall_s": 44.23,
+      "total_wall_s": 48.26,
+      "concrete_lib_wall_s": 1.93,
+      "total_with_concrete_wall_s": 50.19
     },
     "unmeasured": [
       "A same-case Miri or ASan comparison is unavailable because the laws use symbolic nondeterminism."

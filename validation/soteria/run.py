@@ -139,22 +139,31 @@ def soteria_bin():
 
 def concrete_baseline():
     command = ["cargo", "test", "-p", "iddqd", "--lib", "--offline", "--no-fail-fast"]
-    started = time.monotonic()
-    result = subprocess.run(
+    subprocess.run(
+        ["cargo", "clean", "-p", "iddqd"], cwd=IDDQD, capture_output=True, check=False
+    )
+    cold_started = time.monotonic()
+    cold = subprocess.run(
         command, cwd=IDDQD, capture_output=True, text=True, check=False
     )
-    wall = time.monotonic() - started
-    output = result.stdout + result.stderr
-    passed = sum(int(n) for n in re.findall(r"test result: ok\. (\d+) passed", output))
+    cold_wall = time.monotonic() - cold_started
+    warm_started = time.monotonic()
+    warm = subprocess.run(
+        command, cwd=IDDQD, capture_output=True, text=True, check=False
+    )
+    warm_wall = time.monotonic() - warm_started
+    cold_output = cold.stdout + cold.stderr
+    passed = sum(int(n) for n in re.findall(r"test result: ok\. (\d+) passed", cold_output))
     failed = sum(
         int(n)
-        for n in re.findall(r"test result: (?:ok|FAILED)\. \d+ passed; (\d+) failed", output)
+        for n in re.findall(r"test result: (?:ok|FAILED)\. \d+ passed; (\d+) failed", cold_output)
     )
-    outcome = "pass" if result.returncode == 0 and failed == 0 else "failed"
+    outcome = "pass" if cold.returncode == 0 and warm.returncode == 0 and failed == 0 else "failed"
     return {
         "command": command,
         "outcome": outcome,
-        "wall_s": round(wall, 2),
+        "cold_wall_s": round(cold_wall, 2),
+        "wall_s": round(warm_wall, 2),
         "tests": passed,
         "failed": failed,
         "same_case": False,
@@ -384,11 +393,11 @@ def main():
                 "total_wall_s": round(
                     runs["library_proof"]["wall_s"] + law["wall_s"], 2
                 ),
-                "concrete_lib_wall_s": concrete["wall_s"],
+                "concrete_lib_wall_s": concrete["cold_wall_s"],
                 "total_with_concrete_wall_s": round(
                     runs["library_proof"]["wall_s"]
                     + law["wall_s"]
-                    + concrete["wall_s"],
+                    + concrete["cold_wall_s"],
                     2,
                 ),
             },
