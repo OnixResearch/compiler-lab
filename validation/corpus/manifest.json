@@ -7,11 +7,25 @@
       "source": {
         "kind": "snapshot",
         "path": "cfg-if-1.0.5",
-        "blake3": "94ff84f1c13f4eaf55d93dfba9df33685d526ce2530cb87122608c8e4da50d62"
+        "blake3": "06707df0c251bee9b1302cbc89a51878fc175bbfae66606743cc1afc7a6b7f17"
       },
       "license": "MIT OR Apache-2.0",
       "cargo_lock": "Cargo.lock",
       "cargo_lock_blake3": "fe9340aee65c9286ddff1d9dc8608055066a4b8f520291a95044d8a964188e67",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
+    },
+    {
+      "name": "equivalent",
+      "origin": "https://crates.io/crates/equivalent/1.0.3",
+      "source": {
+        "kind": "snapshot",
+        "path": "equivalent-1.0.3",
+        "blake3": "c3e05cfa4b712f93b4ac64ba4e31a2c69f63652dc9e48ee47edf2661bb2faad1"
+      },
+      "license": "Apache-2.0 OR MIT",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "b4421e33906e009c8f6f925454b9c3bd4b0e2c40ab9337e0dd39b7c9be81be34",
       "manifest": "Cargo.toml",
       "expected_reference": "success"
     }
