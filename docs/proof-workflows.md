@@ -213,7 +213,7 @@ The manifest binds both implementations, the domain axes, the defect predicate, 
 Inside the defect region, the candidate must match the independent specification.
 Outside it, the candidate must preserve the original observation, and the original must match the specification.
 A changed domain, defect predicate, or observation relation changes the task digest, and the run stops as a task change.
-A positive repair and six controls run: `reject_all`, `constant_empty`, `swallow_errors`, `truncate_output`, `refuse_defect`, and `outside_change`.
+A positive repair and eight controls run: `reject_all`, `constant_empty`, `swallow_errors`, `truncate_output`, `refuse_defect`, `outside_change`, `panic_on_defect`, and `loops_on_defect`.
 Each control must fail its required obligation.
 Termination is reported separately as bounded by enumeration.
 A manifest that requires termination sets the termination status to checked by construction.
@@ -224,6 +224,7 @@ The `--hostile` worker flag exercises that path and must not be used in a normal
 The safety status reports any panic in the enumerated domain, and the `panic_on_defect` control must fail its obligation.
 The profile covers the enumerated inputs only, and it does not authorize a different compiled artifact.
 The report keeps both identities, the task digest, and separate useful-behavior, preservation, correction, safety, and termination statuses.
+The tracked `validation/repair_semantics/receipt.json` records the spec-quality decision.
 The run also compiles a small artifact from a frozen C source and compares its output with the model on every input.
 The report records the compiler name, the artifact digest, and the match count.
 A matching artifact is an observation, not a translation theorem.

@@ -58,7 +58,7 @@ Paths under `runs/` identify new outputs, not supplied evidence.
 | [`optimization-pilot`](#retained-optimization-pilot) | Producer graph rewrites, graph-to-LLVM claims, Alive2 relations, and pinned native artifacts as separate claim edges |
 | [`mm0-certificate`](formal-verification.md#mm0-certificate-admission) | Caller-frozen MM0 certificate admission with the pinned parser-enabled `mm0-c` and required controls |
 | `ecosystem`, `pipeline`, `provenance`, `oracle-matrix`, `repair` | See [proof workflows](proof-workflows.md). |
-| [`repair-semantics`](proof-workflows.md#semantic-non-regression) | A repair-policy manifest over a finite codec domain with six controls |
+| [`repair-semantics`](proof-workflows.md#semantic-non-regression) | A repair-policy manifest over a finite codec domain with eight controls |
 | `pipeline` without Charon, Eurydice, or a C compiler | `unavailable` with one error per missing tool |
 | [Isabelle session](#isabelle-session) | Extracted Isabelle Wasm interpreter on one retained integer module |
 | [x4c cohort](#x4c-shift-cohort) | Pinned P4-to-Rust shifts with an independent model and a mutant control |
@@ -1300,7 +1300,7 @@ The coverage cell uses the sysroot llvm-tools, because the profile raw format mu
 The pinned checkout runs on the nix stage0 compiler.
 
 The pilot receipt holds two mir-opt checks, two codegen-llvm checks, one codegen-units check, and one coverage check with both modes, each at O0 and O2.
-The six controls carry wrong expectations and fail under the same harness, and the checkout stays clean.
+The eight controls carry wrong expectations and fail under the same harness, and the checkout stays clean.
 The assembly-llvm suite has no native darwin fixture and is not admitted on this host.
 The debuginfo suite is unsupported here because the stage0 compiler emits no debug info.
 The coverage-run mode and the debugger checks need a compiler with matching tool support.

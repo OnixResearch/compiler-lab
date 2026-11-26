@@ -754,6 +754,44 @@ fn blake3_text(text: &str) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn tracked_spec_quality_receipt_matches_the_policy() -> Result<()> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let policy: serde_json::Value = serde_json::from_slice(&std::fs::read(
+            root.join("src/validation/repair_semantics/policy.json"),
+        )?)?;
+        let receipt: serde_json::Value = serde_json::from_slice(&std::fs::read(
+            root.join("validation/repair_semantics/receipt.json"),
+        )?)?;
+        assert_eq!(receipt["outcome"], "pass");
+        assert_eq!(receipt["decision"], "adopt");
+        for key in ["task_blake3", "original_blake3", "candidate_blake3"] {
+            assert_eq!(receipt[key], policy[key], "The receipt {key} differs");
+        }
+        assert_eq!(receipt["domain_inputs"], 42);
+        assert_eq!(receipt["defect_region_inputs"], 18);
+        let names = receipt["cases"]
+            .as_array()
+            .expect("The receipt cases are absent");
+        for name in [
+            "repaired",
+            "reject_all",
+            "constant_empty",
+            "swallow_errors",
+            "truncate_output",
+            "refuse_defect",
+            "outside_change",
+            "panic_on_defect",
+            "loops_on_defect",
+        ] {
+            assert!(
+                names.iter().any(|value| value == name),
+                "The receipt lacks {name}"
+            );
+        }
+        Ok(())
+    }
+
     fn manifest() -> Manifest {
         let domain = Domain {
             tags: vec![0, 1, 2],
