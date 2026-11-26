@@ -43,7 +43,7 @@
     "reference": "validation/circt/ref-signed-scale.sv",
     "reference_sha256": "d37341fd59a02c92e5039dfbd377229380fda545430a9ce436ba0fcdbd1ffb40",
     "testbench": "validation/circt/tb-signed-scale.sv",
-    "testbench_sha256": "552d4fde1ff218c05b584917a98730bbc0a2ba0877bd0888e60a908d1787a006",
+    "testbench_sha256": "54ac12ed7b4b31011c1201a67503bfd12ee6d27c9379625dc7a3c155c23b604c",
     "outcome": "pass",
     "limit": "The HLS path emits a sequential handshake wrapper with clock, reset, valid and ready. The HLS IR holds hw and comb operations."
   },
@@ -52,6 +52,7 @@
     "Icarus Verilog 13.0 elaborated signed_scale with -g2012.",
     "Yosys equivalence proved for the shift and and modules against the retained reference.",
     "Icarus simulated 67 clocked signed-scale cases through the handshake wrapper.",
+    "The clocked cases used the independent Python vectors.",
     "firtool exported a direct combinational x/y/out module from handwritten HW/Comb MLIR.",
     "Icarus simulated 67 direct combinational cases.",
     "Yosys 0.62 read the direct module and reported no check problems.",

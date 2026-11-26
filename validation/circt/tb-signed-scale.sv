@@ -15,6 +15,10 @@ module tb;
   wire out0_valid;
   wire out1_valid;
 
+  integer handle;
+  integer count;
+  reg [63:0] expected;
+
   signed_scale dut(
     .in0(in0), .in0_valid(in0_valid),
     .in1(in1), .in1_valid(in1_valid),
