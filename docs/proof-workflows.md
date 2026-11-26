@@ -81,6 +81,7 @@ A C execution disagreement records a `c-execution` stage failure with the failin
 `--reduce` also reduces a C disagreement to its failing input and replays the mismatch.
 Each case records the source, LLBC, and C paths and hashes, with an explicit mapping status.
 The pilot marks a missing source-span mapping as `unavailable`.
+A tool-supplied LLBC span is retained with its JSON path and stays unverified.
 Missing binaries produce `unavailable` with exit 1, without substitute tools.
 The report keeps each missing binary in `errors`.
 Probes use wrapping arithmetic, branches, and bounded loops and cannot panic.

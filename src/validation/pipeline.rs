@@ -113,6 +113,18 @@ struct CaseProvenance {
     c_blake3: String,
     span_count: usize,
     mapping_status: String,
+    mappings: Vec<SpanMapping>,
+}
+
+#[derive(Debug, Serialize)]
+struct SpanMapping {
+    artifact: String,
+    path: String,
+    file: Option<String>,
+    start: Option<u64>,
+    end: Option<u64>,
+    origin: String,
+    verified: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -415,7 +427,9 @@ fn run_case(
             .map(|path| path.display().to_string())
             .unwrap_or_default()
     };
-    let span_count = count_spans(&root);
+    let mut mappings = Vec::new();
+    collect_spans(&root, "", &mut mappings);
+    let span_count = mappings.len();
     report.provenance.push(CaseProvenance {
         case: seed,
         source: relative(&work.join("charon/source.rs")),
@@ -430,6 +444,7 @@ fn run_case(
         } else {
             "tool_supplied".to_owned()
         },
+        mappings,
     });
     let rust = rust_observation(session, toolchain, case, work, &probe, expected, seed)?;
     report.rust_blake3 = rust.blake3.clone();
@@ -1160,14 +1175,38 @@ fn diagnostic_signature(text: &str) -> String {
         .to_lowercase()
 }
 
-fn count_spans(value: &serde_json::Value) -> usize {
+fn collect_spans(value: &serde_json::Value, path: &str, mappings: &mut Vec<SpanMapping>) {
     match value {
-        serde_json::Value::Object(map) => map
-            .iter()
-            .map(|(key, value)| usize::from(key == "span") + count_spans(value))
-            .sum(),
-        serde_json::Value::Array(items) => items.iter().map(count_spans).sum(),
-        _ => 0,
+        serde_json::Value::Object(map) => {
+            for (key, value) in map {
+                let next = if path.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{path}.{key}")
+                };
+                if key == "span" {
+                    mappings.push(SpanMapping {
+                        artifact: "llbc".to_owned(),
+                        path: next.clone(),
+                        file: value
+                            .get("file")
+                            .and_then(serde_json::Value::as_str)
+                            .map(str::to_owned),
+                        start: value.get("start").and_then(serde_json::Value::as_u64),
+                        end: value.get("end").and_then(serde_json::Value::as_u64),
+                        origin: "tool_supplied".to_owned(),
+                        verified: false,
+                    });
+                }
+                collect_spans(value, &next, mappings);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for (index, value) in items.iter().enumerate() {
+                collect_spans(value, &format!("{path}[{index}]"), mappings);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -1219,6 +1258,30 @@ mod tests {
     }
 
     #[test]
+    fn span_mappings_remain_explicit() {
+        let mut mappings = Vec::new();
+        collect_spans(
+            &serde_json::json!({"charon_version": "0.1.304"}),
+            "",
+            &mut mappings,
+        );
+        assert!(mappings.is_empty());
+        collect_spans(
+            &serde_json::json!({
+                "functions": [{"span": {"file": "src/lib.rs", "start": 1, "end": 2}}]
+            }),
+            "",
+            &mut mappings,
+        );
+        assert_eq!(mappings.len(), 1);
+        assert_eq!(mappings[0].path, "functions[0].span");
+        assert_eq!(mappings[0].file.as_deref(), Some("src/lib.rs"));
+        assert_eq!(mappings[0].start, Some(1));
+        assert_eq!(mappings[0].origin, "tool_supplied");
+        assert!(!mappings[0].verified);
+    }
+
+    #[test]
     fn probe_uses_the_entry_name_and_steps() {
         let case = generate(3, 8);
         let probe = case.to_rust_probe(ENTRY);
@@ -1251,6 +1314,9 @@ mod tests {
             aeneas: None,
             aeneas_project: None,
             aeneas_lake: None,
+            recheck: None,
+            reduce: None,
+            reduce_budget: 64,
         };
         let passed = run(options).expect("The check records its outcome");
         assert!(!passed, "A tool that cannot start is not a pass");

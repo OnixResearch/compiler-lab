@@ -8,6 +8,7 @@
 - Record C execution disagreements in the translation pipeline.
 - Reduce retained C execution disagreements to the failing input.
 - Record per-case source, LLBC, and C provenance in the pipeline.
+- Retain tool-supplied LLBC span mappings.
 - Record the zero-offset dense-default replay result.
 - Record the shallow dense-default replay result.
 - Size the dense switch target table to its span.
