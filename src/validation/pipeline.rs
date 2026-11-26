@@ -640,8 +640,9 @@ fn c_observation(
     )?;
     ensure!(
         process_passed(&output),
-        "The generated C did not compile at O{optimization}: {}",
-        first_stderr(&output)
+        "The generated C did not compile at O{optimization}: {} ({})",
+        first_stderr(&output),
+        output.status.label()
     );
     let mut run = Command::new(&binary);
     let output = session.run(
@@ -650,8 +651,9 @@ fn c_observation(
     )?;
     ensure!(
         process_passed(&output),
-        "The generated C did not execute at O{optimization}: {}",
-        first_stderr(&output)
+        "The generated C did not execute at O{optimization}: {} ({})",
+        first_stderr(&output),
+        output.status.label()
     );
     let observed = parse_values(&output.stdout)?;
     let matched = observed.as_deref() == Some(expected);
