@@ -1361,6 +1361,44 @@ mod tests {
     }
 
     #[test]
+    fn tracked_corpus_receipt_matches_its_manifest() -> Result<()> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/corpus");
+        let manifest: Manifest = serde_json::from_slice(&fs::read(root.join("manifest.json"))?)?;
+        let receipt: serde_json::Value =
+            serde_json::from_slice(&fs::read(root.join("receipt.json"))?)?;
+        let projects = receipt["projects"]
+            .as_array()
+            .context("The receipt has no projects")?;
+        let names: Vec<_> = projects
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .collect();
+        ensure!(
+            names.len() == manifest.projects.len()
+                && manifest
+                    .projects
+                    .iter()
+                    .all(|project| names.contains(&project.name.as_str())),
+            "The receipt projects differ from the manifest"
+        );
+        let stages = 6 * manifest.projects.len() as u64;
+        for profile in ["default_profile", "optimized_profile"] {
+            ensure!(
+                receipt[profile]["projects"].as_u64() == Some(manifest.projects.len() as u64)
+                    && receipt[profile]["stages"].as_u64() == Some(stages)
+                    && receipt[profile]["outcome"] == "pass",
+                "The receipt profile differs from the manifest"
+            );
+        }
+        ensure!(
+            receipt["build_system"]["direct_controls"] == "pass"
+                && receipt["build_system"]["outcome"] == "unavailable",
+            "The receipt build-system decision differs"
+        );
+        Ok(())
+    }
+
+    #[test]
     fn absolute_cargo_paths_are_rejected() -> Result<()> {
         let work = tempfile::tempdir()?;
         fs::write(
