@@ -297,6 +297,21 @@ class ProofConsumerTests(unittest.TestCase):
             with self.assertRaises(consume.EvidenceError):
                 consume.accept_native(report_path, "cmd", out)
 
+    def test_tracked_native_recheck_matches_its_consumer_receipt(self):
+        root = Path(__file__).resolve().parents[1] / "validation/assembly-evidence"
+        report_path = root / "native-recheck-report.json"
+        self.assertEqual(
+            consume.native_artifact(consume.load(report_path)),
+            "inspection",
+        )
+        receipt = consume.load(root / "native-consumer.json")
+        self.assertEqual(receipt["outcome"], "pass")
+        self.assertEqual(receipt["mode"], "report-only")
+        self.assertEqual(
+            receipt["report_sha256"],
+            hashlib.sha256(report_path.read_bytes()).hexdigest(),
+        )
+
     def test_native_artifact_requires_runs_and_controls(self):
         report = {
             "schema": 1,
