@@ -57,6 +57,7 @@
 - Record the effect normal-form gate.
 - Record the effect extraction gate.
 - Record the sample-PGO gate.
+- Record the Relax adapter gate.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.

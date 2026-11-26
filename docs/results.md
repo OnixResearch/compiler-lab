@@ -846,6 +846,14 @@ No profile was collected, converted, or used.
 The [receipt](../validation/sample_pgo/receipt.json) records the gate.
 This record tracks [#193](https://github.com/brittonr/compiler-lab/issues/193).
 
+### Relax adapter gate
+
+No Relax host or pinned library is available.
+No generated case ran through Relax.
+No backend-use evidence exists.
+The [receipt](../validation/relax/receipt.json) records the gate.
+This record tracks [#188](https://github.com/brittonr/compiler-lab/issues/188).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
