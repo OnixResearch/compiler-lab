@@ -38,7 +38,7 @@ rec {
     # The coverage lane resolves llvm-profdata and llvm-cov from llvm-config --bindir.
     # The dev output alone has llvm-config, so one merged out-link joins both bins
     # and the wrapped llvm-config reports the merged bindir.
-    llvm-merged = pkgs.runCommand "llvm-merged" {} ''
+    llvm-merged = pkgs.runCommand "llvm-merged" { } ''
       mkdir -p $out/bin
       for file in ${pkgs.llvm}/bin/*; do
         ln -s "$file" "$out/bin/$(basename "$file")"
