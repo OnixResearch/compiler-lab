@@ -520,3 +520,105 @@ fn separate_instance_lifetimes_are_deterministic() {
     assert_eq!(&values[expected.len()..], expected.as_slice());
     let _ = fs::remove_dir_all(&work);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_table_indirect_call_matches_both_routes() {
+    use compiler_lab::case::generate;
+    use std::fs;
+    use std::process::Command;
+
+    let root = std::env::current_dir().unwrap();
+    let wasm2c = root.join(".tools/wabt/build/wasm2c");
+    let wabt = root.join(".tools/wabt");
+    let wasm_tools = root.join(".tools/wasm-fuzz/bin/wasm-tools");
+    if !wasm2c.is_file()
+        || !wabt.join("wasm2c/wasm-rt-impl.c").is_file()
+        || !wasm_tools.is_file()
+    {
+        eprintln!("The pinned wasm2c or wasm-tools build is absent");
+        return;
+    }
+    let case = generate(1, 8);
+    let expected = case
+        .inputs
+        .iter()
+        .map(|[x, y]| x.wrapping_add(*y))
+        .collect::<Vec<_>>();
+    let inputs = case
+        .inputs
+        .iter()
+        .map(|[a, b]| format!("        {{{a}u, {b}u}},\n"))
+        .collect::<String>();
+    let work = std::env::temp_dir().join(format!(
+        "compiler-lab-wasm2c-table-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).unwrap();
+    let wat = work.join("table.wat");
+    fs::write(
+        &wat,
+        "(module\n  (type $t (func (param i64 i64) (result i64)))\n  (table 1 funcref)\n  (func $add (type $t) (param i64 i64) (result i64)\n    local.get 0\n    local.get 1\n    i64.add)\n  (elem (i32.const 0) $add)\n  (func (export \"generated\") (param i64 i64) (result i64)\n    local.get 0\n    local.get 1\n    i32.const 0\n    call_indirect (type $t)))\n",
+    )
+    .unwrap();
+    let module = work.join("module.wasm");
+    let output = Command::new(&wasm_tools)
+        .args(["parse"])
+        .arg(&wat)
+        .arg("-o")
+        .arg(&module)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(&wasm2c)
+        .current_dir(&work)
+        .arg(&module)
+        .arg("-o")
+        .arg("module.c")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let host = work.join("host.c");
+    fs::write(
+        &host,
+        format!(
+            "#include \"module.h\"\n#include <inttypes.h>\n#include <stdio.h>\nint main(void) {{\n    wasm_rt_init();\n    w2c_module instance;\n    wasm2c_module_instantiate(&instance);\n    const uint64_t inputs[][2] = {{\n{inputs}    }};\n    for (size_t index = 0; index < sizeof(inputs) / sizeof(inputs[0]); ++index) {{\n        printf(\"%\" PRIu64 \"\\n\", (uint64_t)w2c_module_generated(&instance, inputs[index][0], inputs[index][1]));\n    }}\n    wasm2c_module_free(&instance);\n    wasm_rt_free();\n    return 0;\n}}\n"
+        ),
+    )
+    .unwrap();
+    let binary = work.join("table");
+    let output = Command::new("cc")
+        .current_dir(&work)
+        .args(["-std=c11", "-O0", "-I"])
+        .arg(wabt.join("wasm2c"))
+        .arg("-I")
+        .arg(&work)
+        .arg(work.join("module.c"))
+        .arg(&host)
+        .arg(wabt.join("wasm2c/wasm-rt-impl.c"))
+        .arg(wabt.join("wasm2c/wasm-rt-mem-impl.c"))
+        .arg("-lm")
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let output = Command::new(&binary).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let values = String::from_utf8_lossy(&output.stdout)
+        .split_whitespace()
+        .map(|value| value.parse::<u64>().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(values, expected);
+    for strategy in ["cranelift", "spacewasm"] {
+        let observed = compiler_lab::wasm::run_encoded(
+            &case,
+            &fs::read(&module).unwrap(),
+            strategy,
+        )
+        .unwrap();
+        assert_eq!(observed, expected);
+    }
+    let _ = fs::remove_dir_all(&work);
+}

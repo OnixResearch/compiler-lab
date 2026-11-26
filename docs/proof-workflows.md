@@ -151,6 +151,7 @@ The bounded-buffer profile initializes the exported memory, runs the function pe
 Tables and imports are deferred.
 A trap module traps on the wasm2c C route through a host trap handler and on the Wasm engines. Native faults, timeouts, and setup errors do not count as Wasm traps.
 Separate wasm2c instance lifetimes produce the same observations.
+A table and indirect call module matches the wasm2c C route and the Wasm engines.
 A deliberately wrong generated C route fails with the differing input.
 `--recheck` rebuilds the retained exact module and reruns the wasm2c and Wasm routes without regenerating the Case module.
 Translation, build, and unavailable-tool failures write a failed or unavailable report.
