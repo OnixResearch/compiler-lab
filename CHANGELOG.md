@@ -30,6 +30,7 @@
 - Record Lean project source and import provenance.
 - Test a Lean minimizer timeout.
 - Enforce and test the Lean profile storage budget.
+- Record the Lean local-module import limitation.
 - Pin and build the Lean diagnostic minimizer.
 - Add localization and reproduction attribution to pipeline reports.
 - Test a stale Charon executable in the pipeline recheck.

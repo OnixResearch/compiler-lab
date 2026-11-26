@@ -125,6 +125,8 @@ The profile retains the expected message and the Lake configuration.
 The profile records project source hashes and the original and reduced imports.
 A minimizer timeout stays a failure and records the timeout.
 A storage budget overrun fails the profile and records the byte count.
+A local module import fails the pinned minimizer compile check.
+The profile records core-import provenance in that case.
 
 ## Provenance
 
