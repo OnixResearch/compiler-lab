@@ -448,13 +448,16 @@ mod tests {
         }
         let pinned =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".tools/lane-tools/chicken/bin");
-        let path = match std::fs::read_dir(&pinned) {
-            Ok(_) => format!(
-                "{}:{}",
-                pinned.display(),
-                std::env::var("PATH").unwrap_or_default()
-            ),
-            Err(_) => std::env::var("PATH").unwrap_or_default(),
+        let fallback = std::env::var("PATH").unwrap_or_default();
+        let cc_dir = compiler_lab::validation::find_tool("cc")
+            .ok()
+            .and_then(|tool| tool.parent().map(|dir| dir.to_owned()))
+            .map(|dir| dir.display().to_string());
+        let path = match (std::fs::read_dir(&pinned), cc_dir) {
+            (Ok(_), Some(cc_dir)) => format!("{}:{}:{}", pinned.display(), cc_dir, fallback),
+            (Ok(_), None) => format!("{}:{}", pinned.display(), fallback),
+            (Err(_), Some(cc_dir)) => format!("{}:{}", cc_dir, fallback),
+            (Err(_), None) => fallback,
         };
         let directory = tempfile::tempdir().expect("A temporary directory");
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
