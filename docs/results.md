@@ -942,6 +942,14 @@ No hole inventory or axiom audit ran.
 The [receipt](../validation/lean_project/receipt.json) records the gate.
 This record tracks [#160](https://github.com/brittonr/compiler-lab/issues/160).
 
+### Counterexample corpus gate
+
+The existing memory counterexample covers one event condition, not a functional corpus.
+No signed-shift or changed-return mutant exists.
+No freshly checked theorem negates the original property on an exact mutant.
+The [receipt](../validation/counterexample_corpus/receipt.json) records the gate.
+This record tracks [#161](https://github.com/brittonr/compiler-lab/issues/161).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
