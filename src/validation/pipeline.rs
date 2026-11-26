@@ -1388,10 +1388,10 @@ fn c_failure_category(error: &str) -> &'static str {
 }
 
 fn charon_failure_category(error: &str) -> &'static str {
-    if error.contains("Charon reported errors") {
-        "extractor_rejection"
-    } else if error.contains("not supported") {
+    if error.contains("unsupported") || error.contains("not supported") {
         "unsupported_input"
+    } else if error.contains("Charon reported errors") {
+        "extractor_rejection"
     } else if error.contains("Cannot decode")
         || error.contains("no version")
         || error.contains("produced version")

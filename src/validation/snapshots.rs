@@ -597,9 +597,28 @@ pub(crate) fn write_charon_llbc(
     );
     ensure!(
         root.get("has_errors").and_then(Value::as_bool) == Some(false),
-        "Charon reported errors"
+        "Charon reported errors: {}",
+        llbc_error(&root)
     );
     Ok((output_path, root))
+}
+
+fn llbc_error(root: &Value) -> String {
+    for key in ["errors", "error", "messages", "message"] {
+        if let Some(value) = root.get(key) {
+            if let Some(text) = value.as_str() {
+                return text.to_owned();
+            }
+            if let Some(text) = value.as_array().and_then(|items| {
+                items
+                    .iter()
+                    .find_map(serde_json::Value::as_str)
+            }) {
+                return text.to_owned();
+            }
+        }
+    }
+    "Charon reported errors".to_owned()
 }
 
 pub(crate) fn supported_charon(version: &str) -> bool {

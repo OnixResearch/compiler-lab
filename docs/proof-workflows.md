@@ -76,6 +76,7 @@ Provide compatible tools and a glue header.
 Evidence includes Charon, Eurydice, rustc, and generated C hashes.
 A Charon crash records a `charon` stage failure with the diagnostic, retained source path and hash, and Charon identity.
 A Charon LLBC rejection is `extractor_rejection`; only a `translator_crash` is a crash-reducer target.
+The LLBC error message is retained; an unsupported message is `unsupported_input`.
 A retained stage failure replays with `--recheck`; the source hash, tool identity, and diagnostic signature must match.
 `--recheck` also accepts a reduction out and replays the reduced source.
 `--reduce` regenerates smaller Case sizes and retains the first Charon crash that matches the original diagnostic signature.
