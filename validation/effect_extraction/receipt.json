@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 194,
+  "checks": {
+    "profile": false,
+    "proof": false,
+    "trace": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No sequential request/reply profile exists.",
+    "No extraction proof or trace ran.",
+    "The #197 compiler facts exist, but no effect-extraction proof consumes them.",
+    "The default lanes stay unchanged."
+  ]
+}

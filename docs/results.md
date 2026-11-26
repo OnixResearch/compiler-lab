@@ -830,6 +830,14 @@ No finite rule catalog or normal-form checker ran.
 The [receipt](../validation/effect_normal_form/receipt.json) records the gate.
 This record tracks [#195](https://github.com/brittonr/compiler-lab/issues/195).
 
+### Effect extraction gate
+
+No sequential request/reply profile exists.
+No extraction proof or trace ran.
+The #197 compiler facts exist, but no effect-extraction proof consumes them.
+The [receipt](../validation/effect_extraction/receipt.json) records the gate.
+This record tracks [#194](https://github.com/brittonr/compiler-lab/issues/194).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
