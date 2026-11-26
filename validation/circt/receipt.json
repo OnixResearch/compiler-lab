@@ -28,6 +28,10 @@
     "vector_testbench_sha256": "e0130d156224752ee3fd6ea030081c2ad4f673d9ec0a120b427877ca3d55c857",
     "reference_model": "validation/circt/direct-reference.py",
     "reference_model_sha256": "416f1684069ee5e6e5d7c69f64af3481db4109e8926521b1629cc5eef2ac010f",
+    "rtl_ir": "validation/circt/signed-scale-rtl.mlir",
+    "rtl_ir_sha256": "9586aab13c50c0b75b63638e79416acaa48c0ec89340c8612df3b8da0332d1ab",
+    "rtl_output": "validation/circt/signed-scale-rtl.sv",
+    "rtl_output_sha256": "f434320854b569b957cdb67e95cbb70be577584701d2cc6179f2f79bca0d69a7",
     "firtool_command": ".tools/circt-full-1.160.0/bin/firtool validation/circt/signed-scale-direct.mlir -o validation/circt/signed-scale-direct.sv",
     "outcome": "pass",
     "limit": "The direct module has the x/y/out interface. It has no handshake wrapper."
@@ -56,7 +60,8 @@
     "firtool exported a direct combinational x/y/out module from handwritten HW/Comb MLIR.",
     "Icarus simulated 67 direct combinational cases.",
     "Yosys 0.62 read the direct module and reported no check problems.",
-    "Icarus matched 67 direct cases against the independent Python model."
+    "Icarus matched 67 direct cases against the independent Python model.",
+    "The RTL-level HLS IR exports to Verilog and passes Yosys and Icarus."
   ],
   "checks_not_run": [
     "Yosys equivalence of the signed_scale composite"

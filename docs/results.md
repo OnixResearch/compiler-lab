@@ -881,6 +881,7 @@ The CIRCT 1.160.0 full release at `.tools/circt-full-1.160.0` provides `circt-op
 `hlstool --ir` emits the HLS IR with `hw` and `comb` operations.
 `firtool` exports the IR to `validation/circt/signed-scale-hw.sv` with local variables disabled.
 The HLS route emits a sequential handshake wrapper with clock, reset, valid, and ready.
+The RTL-level HLS IR at `validation/circt/signed-scale-rtl.mlir` exports to Verilog and passes Yosys and Icarus.
 A handwritten HW/Comb module emits the direct x/y/out interface without a handshake wrapper.
 Its output is `validation/circt/signed-scale-direct.sv`.
 Icarus simulates 67 direct combinational cases at `validation/circt/tb-signed-scale-direct.sv`.
