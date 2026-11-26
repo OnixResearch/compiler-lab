@@ -150,6 +150,7 @@ The script initializes the submodules, builds `wasm2c` with the pinned runtime, 
 The initial profile covers exact scalar modules. Memory, tables, imports, and non-scalar trap profiles are deferred.
 A deliberately wrong generated C route fails with the differing input.
 `--recheck` rebuilds the retained exact module and reruns the wasm2c and Wasm routes without regenerating the Case module.
+Translation, build, and unavailable-tool failures write a failed or unavailable report.
 
 ## Provenance
 

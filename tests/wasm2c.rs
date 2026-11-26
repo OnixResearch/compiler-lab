@@ -204,3 +204,105 @@ fn a_retained_replay_rebuilds_the_exact_translation() {
     }
     let _ = fs::remove_dir_all(&work);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_wasm2c_translation_failure_is_reported() {
+    use compiler_lab::case::generate;
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let root = std::env::current_dir().unwrap();
+    let wabt = root.join(".tools/wabt");
+    if !wabt.join("wasm2c/wasm-rt-impl.c").is_file() {
+        eprintln!("The pinned WABT runtime is absent");
+        return;
+    }
+    let work = std::env::temp_dir().join(format!(
+        "compiler-lab-wasm2c-fail-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).unwrap();
+    let fake = work.join("fail-wasm2c");
+    fs::write(
+        &fake,
+        "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 0.1.0; exit 0; fi\necho 'synthetic translation failure' >&2\nexit 1\n",
+    )
+    .unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    let case = generate(1, 8);
+    let case_path = work.join("case.json");
+    fs::write(&case_path, serde_json::to_vec(&case).unwrap()).unwrap();
+    let out = work.join("out");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "wasm2c", "--out"])
+        .arg(&out)
+        .arg("--case")
+        .arg(&case_path)
+        .arg("--wasm2c")
+        .arg(&fake)
+        .arg("--wabt-root")
+        .arg(&wabt)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let report: serde_json::Value =
+        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+    assert_eq!(report["outcome"], "fail");
+    assert!(
+        report["detail"]
+            .as_str()
+            .unwrap()
+            .contains("synthetic translation failure")
+    );
+    let _ = fs::remove_dir_all(&work);
+}
+
+#[cfg(unix)]
+#[test]
+fn an_unavailable_wasm2c_is_reported() {
+    use compiler_lab::case::generate;
+    use std::fs;
+    use std::process::Command;
+
+    let root = std::env::current_dir().unwrap();
+    let wabt = root.join(".tools/wabt");
+    let work = std::env::temp_dir().join(format!(
+        "compiler-lab-wasm2c-missing-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).unwrap();
+    let case = generate(1, 8);
+    let case_path = work.join("case.json");
+    fs::write(&case_path, serde_json::to_vec(&case).unwrap()).unwrap();
+    let out = work.join("out");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "wasm2c", "--out"])
+        .arg(&out)
+        .arg("--case")
+        .arg(&case_path)
+        .arg("--wasm2c")
+        .arg(work.join("missing-wasm2c"))
+        .arg("--wabt-root")
+        .arg(&wabt)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let report: serde_json::Value =
+        serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
+    assert_eq!(report["outcome"], "unavailable");
+    assert!(
+        report["detail"]
+            .as_str()
+            .unwrap()
+            .contains("wasm2c")
+    );
+    let _ = fs::remove_dir_all(&work);
+}

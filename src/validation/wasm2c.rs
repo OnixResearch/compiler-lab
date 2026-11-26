@@ -106,7 +106,7 @@ pub fn run(options: Options) -> Result<bool> {
     let case_file = work.join("case.json");
     fs::write(&case_file, serde_json::to_vec(&case)?)?;
     let expected = case.expected();
-    let check = check_module(
+    let check = match check_module(
         &mut session,
         &work,
         &case,
@@ -115,7 +115,20 @@ pub fn run(options: Options) -> Result<bool> {
         &wabt,
         &options.c_compiler,
         &options.engines,
-    )?;
+    ) {
+        Ok(check) => check,
+        Err(error) => {
+            session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "outcome": Outcome::Fail,
+                    "detail": format!("{error:#}"),
+                }),
+                false,
+            )?;
+            return Ok(false);
+        }
+    };
     let passed = check
         .observations
         .iter()
@@ -350,7 +363,7 @@ fn replay(session: &mut Session, retained: &Path, options: &Options) -> Result<b
     };
     let work = session.root.join("replay");
     fs::create_dir_all(&work)?;
-    let check = check_module(
+    let check = match check_module(
         session,
         &work,
         &case,
@@ -359,7 +372,20 @@ fn replay(session: &mut Session, retained: &Path, options: &Options) -> Result<b
         &wabt,
         &options.c_compiler,
         &options.engines,
-    )?;
+    ) {
+        Ok(check) => check,
+        Err(error) => {
+            session.finish(
+                &serde_json::json!({
+                    "schema": 1,
+                    "outcome": Outcome::Fail,
+                    "detail": format!("{error:#}"),
+                }),
+                false,
+            )?;
+            return Ok(false);
+        }
+    };
     let passed = check
         .observations
         .iter()

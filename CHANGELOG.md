@@ -24,6 +24,7 @@
 - Add a scalar wasm2c conformance lane.
 - Test a deliberately wrong wasm2c C route.
 - Replay the exact retained wasm2c translation.
+- Report wasm2c translation and availability failures.
 - Retain tool-supplied LLBC span mappings.
 - Retain generated C line mappings in the pipeline provenance.
 - Detect stale pipeline span mappings.
