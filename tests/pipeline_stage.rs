@@ -960,5 +960,29 @@ fn multiple_cases_keep_separate_provenance() {
         assert!(bundle["artifacts"]["rust"]["sha256"].is_string());
         assert_eq!(bundle["artifacts"]["c_libraries"].as_array().unwrap().len(), 2);
     }
+    let first_path = out.join("cases/0000000000000001/bundle.json");
+    let second_path = out.join("cases/0000000000000002/bundle.json");
+    let mut first: serde_json::Value =
+        serde_json::from_slice(&fs::read(&first_path).unwrap()).unwrap();
+    let second: serde_json::Value =
+        serde_json::from_slice(&fs::read(&second_path).unwrap()).unwrap();
+    first["artifacts"]["c_binaries"][0]["path"] =
+        second["artifacts"]["c_binaries"][0]["path"].clone();
+    fs::write(&first_path, serde_json::to_vec_pretty(&first).unwrap()).unwrap();
+    let replay_out = root.join("replay-swapped");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&replay_out)
+        .arg("--replay-bundle")
+        .arg(&first_path)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let replay: serde_json::Value =
+        serde_json::from_slice(&fs::read(replay_out.join("replay.json")).unwrap()).unwrap();
+    assert_eq!(replay["outcome"], "fail");
+    assert_eq!(replay["all_artifacts_match"], false);
     let _ = fs::remove_dir_all(&root);
 }
