@@ -506,8 +506,9 @@ A pass is concrete differential agreement, not a proof about the interpreter.
 The optional [Lean session adapter](../validation/lean_session/run.py) keeps immutable tactic states for one frozen theorem.
 Each step materializes the challenge and runs Lean 4.33.1 on a cold file.
 The adapter rejects `sorry`, extra axioms, a wrong step, a changed statement, a missing theorem, malformed proposals, and timeouts.
+It exposes inspect, backtrack, and cancel operations.
 A branch check proves that a failed child cannot change its sibling.
-A restarted session rejects a stale state identity.
+A cancelled state, a closed session, and a restarted session reject stale state identities.
 The [receipt](../validation/lean_session/receipt.json) records the transcript, accepted source, cold replay, and controls.
 A pass is one checked theorem, not a proof-search service or a REPL claim.
 

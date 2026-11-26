@@ -121,7 +121,12 @@ class Session:
             raise SessionError("The session state budget is exhausted")
         self.next_id += 1
         state_id = f"{self.epoch}:{self.next_id}"
-        self.states[state_id] = {"parent": parent, "steps": list(steps)}
+        self.states[state_id] = {
+            "parent": parent,
+            "steps": list(steps),
+            "result": None,
+            "cancelled": False,
+        }
         return state_id
 
     def _resolve(self, state_id):
@@ -129,7 +134,27 @@ class Session:
             raise SessionError("The session is closed")
         if state_id not in self.states:
             raise SessionError("The state identity is stale or from another session")
+        if self.states[state_id]["cancelled"]:
+            raise SessionError("The state is cancelled")
         return self.states[state_id]
+
+    def inspect(self, state_id):
+        state = self._resolve(state_id)
+        return {
+            "parent": state["parent"],
+            "steps": list(state["steps"]),
+            "result": state["result"],
+        }
+
+    def backtrack(self, state_id):
+        state = self._resolve(state_id)
+        if state["parent"] is None:
+            raise SessionError("The root state has no parent")
+        return state["parent"]
+
+    def cancel(self, state_id):
+        state = self._resolve(state_id)
+        state["cancelled"] = True
 
     def start(self):
         return self._new_state(None, [])
@@ -144,6 +169,7 @@ class Session:
         source_path.write_text(source)
         result = run_lean(self.lean, source_path, self.budget["wall_ms"])
         new_id = self._new_state(state_id, steps)
+        self.states[new_id]["result"] = result
         self.transcript.append(
             {
                 "state": new_id,
@@ -261,13 +287,46 @@ def main():
     if sibling["outcome"] != "pass":
         return fail(options.out, "The sibling branch changed", sibling=sibling)
 
+    try:
+        inspected = session.inspect(state)
+        parent = session.backtrack(state)
+    except SessionError as error:
+        return fail(options.out, f"The inspect or backtrack operation failed: {error}")
+    if parent != root:
+        return fail(options.out, "The accepted state does not backtrack to the root")
+    cancel_target = session.branch(root)
+    session.cancel(cancel_target)
+    try:
+        session.step(cancel_target, "rfl")
+        return fail(options.out, "A cancelled state accepted a step")
+    except SessionError:
+        pass
+    try:
+        session.backtrack(root)
+        return fail(options.out, "The root state backtracked")
+    except SessionError:
+        pass
+    operations = {
+        "inspect": inspected,
+        "backtrack": parent,
+        "cancel": cancel_target,
+        "cancelled_step": "rejected",
+        "root_backtrack": "rejected",
+    }
+
     old_root = root
     session.close()
+    try:
+        session.inspect(state)
+        return fail(options.out, "A closed session accepted an inspect")
+    except SessionError:
+        pass
     try:
         session.step(old_root, "rfl")
         return fail(options.out, "A closed session accepted a state")
     except SessionError:
         pass
+    operations["closed_inspect"] = "rejected"
 
     restarted = Session(template, manifest["theorem"], lean, manifest["budget"])
     restarted.source_dir = source_dir
@@ -377,6 +436,7 @@ def main():
             "stale_state": "rejected",
             "restarted_state": "rejected",
         },
+        "operations": operations,
         "controls": controls,
         "budget": manifest["budget"],
         "limits": manifest["limits"],

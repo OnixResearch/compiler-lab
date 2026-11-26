@@ -23,23 +23,23 @@
     ]
   },
   "session": {
-    "epoch": 1795684966235454000,
-    "states": 4,
+    "epoch": 1795685117762263000,
+    "states": 5,
     "transcript": [
       {
-        "state": "1795684966235454000:2",
-        "parent": "1795684966235454000:1",
+        "state": "1795685117762263000:2",
+        "parent": "1795685117762263000:1",
         "tactic": "rfl",
         "outcome": "pass",
-        "elapsed_ms": 166,
+        "elapsed_ms": 186,
         "axioms": []
       },
       {
-        "state": "1795684966235454000:4",
-        "parent": "1795684966235454000:3",
+        "state": "1795685117762263000:4",
+        "parent": "1795685117762263000:3",
         "tactic": "exact 0",
         "outcome": "fail",
-        "elapsed_ms": 150,
+        "elapsed_ms": 148,
         "axioms": [
           "sorryAx"
         ]
@@ -47,7 +47,7 @@
     ]
   },
   "accepted": {
-    "state": "1795684966235454000:2",
+    "state": "1795685117762263000:2",
     "steps": [
       "rfl"
     ],
@@ -57,25 +57,45 @@
     },
     "cold_replay": {
       "outcome": "pass",
-      "elapsed_ms": 150,
+      "elapsed_ms": 148,
       "stdout": "add_zero (n : Nat) : n + 0 = n\n'add_zero' does not depend on any axioms\n",
       "stderr": "",
       "axioms": []
     }
   },
   "branches": {
-    "branch": "1795684966235454000:3",
-    "failed_state": "1795684966235454000:4",
+    "branch": "1795685117762263000:3",
+    "failed_state": "1795685117762263000:4",
     "failed_outcome": "fail",
     "sibling_outcome": "pass",
     "stale_state": "rejected",
     "restarted_state": "rejected"
   },
+  "operations": {
+    "inspect": {
+      "parent": "1795685117762263000:1",
+      "steps": [
+        "rfl"
+      ],
+      "result": {
+        "outcome": "pass",
+        "elapsed_ms": 186,
+        "stdout": "add_zero (n : Nat) : n + 0 = n\n'add_zero' does not depend on any axioms\n",
+        "stderr": "",
+        "axioms": []
+      }
+    },
+    "backtrack": "1795685117762263000:1",
+    "cancel": "1795685117762263000:5",
+    "cancelled_step": "rejected",
+    "root_backtrack": "rejected",
+    "closed_inspect": "rejected"
+  },
   "controls": {
     "sorry": {
       "outcome": "sorry",
       "expected": "sorry",
-      "elapsed_ms": 150
+      "elapsed_ms": 152
     },
     "wrong_step": {
       "outcome": "fail",
@@ -85,12 +105,12 @@
     "wrong_statement": {
       "outcome": "fail",
       "expected": "fail",
-      "elapsed_ms": 151
+      "elapsed_ms": 150
     },
     "extra_axiom": {
       "outcome": "axioms",
       "expected": "axioms",
-      "elapsed_ms": 149
+      "elapsed_ms": 150
     },
     "missing_theorem": {
       "outcome": "fail",
