@@ -753,6 +753,14 @@ No containment or native-matcher corpus ran.
 The [receipt](../validation/openshell/receipt.json) records the gate.
 This record tracks [#231](https://github.com/brittonr/compiler-lab/issues/231).
 
+### CUDA frontend gate
+
+No CUDA toolkit or nvcc is available.
+No SM120 or SM121 device is attached.
+No CUDA C++ control, Rust frontend, or TileIR kernel compiled or ran.
+The [receipt](../validation/cuda_frontends/receipt.json) records the gate.
+This record tracks [#230](https://github.com/brittonr/compiler-lab/issues/230).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

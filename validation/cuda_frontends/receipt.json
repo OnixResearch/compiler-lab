@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "issue": 230,
+  "checks": {
+    "nvcc": false,
+    "cuda_device": false,
+    "cuda_rust": false,
+    "tileir": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No CUDA toolkit or nvcc is available.",
+    "No SM120 or SM121 device is attached.",
+    "No CUDA C++ control, Rust frontend, or TileIR kernel compiled or ran.",
+    "The default lanes stay unchanged."
+  ]
+}
