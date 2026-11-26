@@ -171,6 +171,11 @@ const DEPENDENCIES: &[DependencyFact] = &[
         purpose: "Compile generated C for C, Bend, Lean, and Verilog work.",
     },
     DependencyFact {
+        id: "wasm2c",
+        program: Some("wasm2c"),
+        purpose: "Translate exact Wasm modules to C for the wasm2c lane.",
+    },
+    DependencyFact {
         id: "cxx",
         program: Some("c++"),
         purpose: "Compile generated C++ for C++, Verilog, and Datalog work.",
@@ -1055,6 +1060,17 @@ const PROFILES: &[ProfileFact] = &[
         host_constraints: &[],
         unsupported_case_features: &[],
         restrictions: &[],
+    },
+    ProfileFact {
+        id: "wasm2c",
+        purpose: "Cross-check exact Wasm modules through wasm2c and native C.",
+        tools: &["wasm2c", "cc"],
+        prerequisites: &["The pinned WABT wasm2c build and runtime sources exist."],
+        host_constraints: &[],
+        unsupported_case_features: &[
+            "Linear memory, tables, imports, and non-scalar trap profiles are deferred.",
+        ],
+        restrictions: &["The initial lane covers exact scalar modules."],
     },
     ProfileFact {
         id: "adapter-conformance",

@@ -146,7 +146,8 @@ The profile records core-import provenance in that case.
 The optional wasm2c lane uses WABT at `98e3a78739833015c703a749725aade0dc053211`.
 Run `validation/wasm2c/setup.sh`.
 The script initializes the submodules, builds `wasm2c` with the pinned runtime, and prints the runtime paths and hashes.
-The translation adapter is not yet wired.
+`validate wasm2c` encodes one Case module once. It runs the module through wasm2c-generated C at O0 and O2. It also runs the same bytes through the cranelift and spacewasm engines. The report binds the module, toolchain, runtime, generated C, host, and artifacts.
+The initial profile covers exact scalar modules. Memory, tables, imports, and non-scalar trap profiles are deferred.
 
 ## Provenance
 

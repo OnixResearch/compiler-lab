@@ -64,6 +64,7 @@ pub mod target;
 pub mod terrane;
 pub mod tools;
 pub mod verus_artifact;
+pub mod wasm2c;
 pub mod wasm_proof;
 
 use crate::codegen::{CodegenSelection, GccConfig};
@@ -157,6 +158,7 @@ pub enum Checks {
     /// Attach retained rustc self-profiles to a generated case.
     SelfProfile(self_profile::Options),
     /// Check exact Core Wasm bytes with the pinned WasmCert model.
+    Wasm2c(wasm2c::Options),
     WasmProof(wasm_proof::Options),
     /// Admit caller-supplied LLVM IR pairs under one versioned relation.
     LlvmPair(llvm_pair::Options),
@@ -236,6 +238,7 @@ pub fn execute(check: Checks) -> Result<bool> {
         Checks::RtlComparison(options) => rtl_comparison::run(options),
         Checks::SemanticCoverage(options) => semantic::run(options),
         Checks::SelfProfile(options) => self_profile::run(options),
+        Checks::Wasm2c(options) => wasm2c::run(options),
         Checks::WasmProof(options) => wasm_proof::run(options),
         Checks::LlvmPair(options) => llvm_pair::run(options),
         Checks::Mm0Certificate(options) => mm0_certificate::run(options),
