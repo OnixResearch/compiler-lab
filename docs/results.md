@@ -737,6 +737,14 @@ No graph compiled or compared.
 The [receipt](../validation/tt_mlir/receipt.json) records the gate.
 This record tracks [#233](https://github.com/brittonr/compiler-lab/issues/233).
 
+### TT-Lang P150 gate
+
+No TT-Lang or `tt-lang-sim` binary is available.
+No `tt-emule` build exists, and no P150 device is attached.
+No kernel ran at any of the five stages.
+The [receipt](../validation/tt_lang/receipt.json) records the gate.
+This record tracks [#232](https://github.com/brittonr/compiler-lab/issues/232).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

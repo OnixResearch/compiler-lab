@@ -36,6 +36,7 @@
 - Record the LEAF runtime gate.
 - Record the Cryptol contract gate.
 - Record the TT-MLIR P150 gate.
+- Record the TT-Lang P150 gate.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.
