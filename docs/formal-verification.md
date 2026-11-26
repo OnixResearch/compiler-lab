@@ -420,6 +420,8 @@ Use `branch.json` or `loop.json` for control-flow fixtures. Without `--case`, `-
 Scalar fixtures reside in [operations](../src/validation/assembly_proof/operations/).
 Comparison fixtures reside in [conditions](../src/validation/assembly_proof/conditions/).
 The [workflow](../.github/workflows/assembly-proof.yml) covers ten scalar operations, three branch conditions, signed boundary inputs, and limit-one loops across three modes.
+A bounded pull-request job proves the `scalar.json` fixture and rechecks its three certificates.
+The full matrix stays manual.
 
 The selected-model matrix index named `issue51-route-a-matrix-20261106` completes all 42 fixture and mode slots.
 Each slot binds one capsule identity, two fresh kernel runs, and 32 rejected controls.

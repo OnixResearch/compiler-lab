@@ -1,6 +1,17 @@
 name: Native artifact kernel proofs
 
 on:
+  pull_request:
+    paths:
+      - "src/validation/assembly_proof.rs"
+      - "src/validation/assembly_proof/**"
+      - "nix/setup-assembly-proof.py"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "devenv.*"
+      - "flake.*"
+      - ".github/workflows/assembly-proof.yml"
   workflow_dispatch:
 
 permissions:
@@ -13,6 +24,7 @@ concurrency:
 jobs:
   semantic:
     name: Universal artifact proof (${{ matrix.id }})
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 180
     strategy:
@@ -74,6 +86,7 @@ jobs:
 
   optimized-loop:
     name: Universal loop proof (${{ matrix.id }})
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 360
     strategy:
@@ -128,6 +141,7 @@ jobs:
 
   x86-semantic:
     name: Universal x86 artifact proof (${{ matrix.fixture }})
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:
@@ -175,6 +189,7 @@ jobs:
 
   x86-loop:
     name: x86 loop proof and DIV classification (${{ matrix.optimization }})
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     strategy:
@@ -251,6 +266,7 @@ jobs:
 
   native-candidate:
     name: External native proof and memory regression
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 360
     steps:
@@ -274,6 +290,47 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: assembly-native-candidate-${{ github.run_attempt }}
+          path: runs/assembly-*
+          if-no-files-found: warn
+          retention-days: 14
+
+  bounded:
+    name: Bounded scalar artifact proof
+    if: github.event_name == 'pull_request'
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - name: Build the native compiler lane
+        run: nix develop --command cargo build --locked
+      - name: Prepare the pinned ISA model and kernel
+        run: |
+          set -euo pipefail
+          mkdir -p runs/assembly-setup
+          python3 nix/setup-assembly-proof.py --out .tools/assembly-proof-prepared 2>&1 | tee runs/assembly-setup/setup.log
+      - name: Prove the scalar fixture in all three modes
+        run: |
+          ./target/debug/compiler-lab validate assembly-proof \
+            --proofs-root .tools/assembly-proof-prepared \
+            --case src/validation/assembly_proof/scalar.json \
+            --check-lifecycle --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
+            --out runs/assembly-bounded
+      - name: Recheck every retained certificate without native compilation
+        run: |
+          set -euo pipefail
+          for mode in 0 1 2; do
+            ./target/debug/compiler-lab validate assembly-proof \
+              --proofs-root .tools/assembly-proof-prepared \
+              --recheck "runs/assembly-bounded/artifact-${mode}" \
+              --check-lifecycle --timeout-ms 600000 --max-storage-mib 2048 --min-free-mib 256 \
+              --out "runs/assembly-bounded-recheck-${mode}"
+          done
+      - name: Retain bounded proof evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: assembly-bounded-${{ github.run_attempt }}
           path: runs/assembly-*
           if-no-files-found: warn
           retention-days: 14
