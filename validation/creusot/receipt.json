@@ -30,5 +30,15 @@
   "host": {
     "free_disk_gb": 3.7
   },
-  "claim": "No contract is verified. The Rust driver builds; the Coma-to-WhyML conversion and the proof run need the pinned why3 fork and why3find, and those are not installed."
+  "claim": "No contract is verified. The Rust driver builds; the Coma-to-WhyML conversion and the proof run need the pinned why3 fork and why3find, and those are not installed.",
+  "contract": {
+    "source": false,
+    "coma": false,
+    "proof": false,
+    "outcome": "blocked"
+  },
+  "limitations": [
+    "The pinned source builds, but the Why3 and GTK verifier closure is absent and the opam switch fails.",
+    "No mutable-array contract is verified."
+  ]
 }
