@@ -119,6 +119,7 @@ The profile uses `--no-sorry` by default and marks a proof-preserving scope.
 A reduced source that fails the final guard is rejected.
 A new `sorry` fails the proof-preserving outcome; `--allow-sorry` is the diagnostic-only path.
 A different reduced diagnostic fails the final guard.
+A missing import in the reduced source fails the final guard.
 
 ## Provenance
 
