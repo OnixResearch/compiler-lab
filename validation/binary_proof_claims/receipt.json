@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 165,
+  "checks": {
+    "task_manifest": false,
+    "nontrivial_obligation": false,
+    "rocq_checker": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "The binary-proof lane stays on the 132-byte exit0 fixture.",
+    "No caller-owned task/statement manifest exists.",
+    "No nontrivial Rocq/LPS process claim ran.",
+    "The default lanes stay unchanged."
+  ]
+}

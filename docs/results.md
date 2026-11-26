@@ -926,6 +926,14 @@ No pair proposition is kernel-checked.
 The [receipt](../validation/binary_elf/receipt.json) records the gate.
 This record tracks [#166](https://github.com/brittonr/compiler-lab/issues/166).
 
+### Binary proof claims gate
+
+The binary-proof lane stays on the 132-byte exit0 fixture.
+No caller-owned task/statement manifest exists.
+No nontrivial Rocq/LPS process claim ran.
+The [receipt](../validation/binary_proof_claims/receipt.json) records the gate.
+This record tracks [#165](https://github.com/brittonr/compiler-lab/issues/165).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
