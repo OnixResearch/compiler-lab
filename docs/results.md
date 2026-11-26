@@ -884,6 +884,7 @@ The HLS route emits a sequential handshake wrapper with clock, reset, valid, and
 A handwritten HW/Comb module emits the direct x/y/out interface without a handshake wrapper.
 Its output is `validation/circt/signed-scale-direct.sv`.
 Icarus simulates 67 direct combinational cases at `validation/circt/tb-signed-scale-direct.sv`.
+Yosys reads the direct module and reports no check problems.
 Yosys 0.62 reads the SystemVerilog, selects `signed_scale`, and reports no check problems.
 Icarus Verilog 13.0 elaborates the module.
 Yosys proves the shift and and modules equivalent to `validation/circt/ref-signed-scale.sv`.

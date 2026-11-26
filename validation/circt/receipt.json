@@ -47,7 +47,8 @@
     "Yosys equivalence proved for the shift and and modules against the retained reference.",
     "Icarus simulated 67 clocked signed-scale cases through the handshake wrapper.",
     "firtool exported a direct combinational x/y/out module from handwritten HW/Comb MLIR.",
-    "Icarus simulated 67 direct combinational cases."
+    "Icarus simulated 67 direct combinational cases.",
+    "Yosys 0.62 read the direct module and reported no check problems."
   ],
   "checks_not_run": [
     "Yosys equivalence of the signed_scale composite",
