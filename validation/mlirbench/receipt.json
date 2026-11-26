@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "issue": 212,
+  "checks": {
+    "mlir_opt": true,
+    "mlir_runner": true,
+    "iree": false,
+    "dataset": false
+  },
+  "run": true,
+  "fixtures": [
+    {
+      "name": "linalg_add",
+      "source": "tensor<4xi32> linalg.add",
+      "passes": ["linalg-generalize-named-ops"],
+      "outcome": "pass"
+    }
+  ],
+  "tools": {
+    "mlir": "21.1.8"
+  },
+  "outcome": "partial",
+  "limitations": [
+    "The IREE runtime is absent.",
+    "The MLIRBench dataset was not downloaded.",
+    "No complete compile and execution comparison exists.",
+    "The default lanes stay unchanged."
+  ]
+}

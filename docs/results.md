@@ -768,6 +768,14 @@ No transition, control update, or cost trace ran.
 The [receipt](../validation/noble/receipt.json) records the gate.
 This record tracks [#227](https://github.com/brittonr/compiler-lab/issues/227).
 
+### MLIRBench gate
+
+MLIR 21.1.8 provides `mlir-opt` and `mlir-runner`, and the small `linalg.add` fixture generalizes to `linalg.generic`.
+The IREE runtime is absent, and the MLIRBench dataset was not downloaded.
+No complete compile and execution comparison exists.
+The [receipt](../validation/mlirbench/receipt.json) records the partial lane.
+This record tracks [#212](https://github.com/brittonr/compiler-lab/issues/212).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
