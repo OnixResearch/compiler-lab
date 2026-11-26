@@ -761,6 +761,13 @@ No CUDA C++ control, Rust frontend, or TileIR kernel compiled or ran.
 The [receipt](../validation/cuda_frontends/receipt.json) records the gate.
 This record tracks [#230](https://github.com/brittonr/compiler-lab/issues/230).
 
+### Noble graph gate
+
+No Noble toolchain or graph artifact is available.
+No transition, control update, or cost trace ran.
+The [receipt](../validation/noble/receipt.json) records the gate.
+This record tracks [#227](https://github.com/brittonr/compiler-lab/issues/227).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

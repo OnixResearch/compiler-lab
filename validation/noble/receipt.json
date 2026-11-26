@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "issue": 227,
+  "checks": {
+    "noble": false,
+    "graph_artifact": false,
+    "transition_oracle": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Noble toolchain or graph artifact is available.",
+    "No transition, control update, or cost trace ran.",
+    "The default lanes stay unchanged."
+  ]
+}
