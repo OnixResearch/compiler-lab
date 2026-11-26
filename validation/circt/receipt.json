@@ -22,6 +22,12 @@
     "output_sha256": "554d552ba009efea9ebd4b6fab835ae724a0e9a9e941d01a15ae25a67fd93121",
     "testbench": "validation/circt/tb-signed-scale-direct.sv",
     "testbench_sha256": "f0fd8845645978f615a6a798e3af44438788bdf3a81bc3817e3be66945c181b1",
+    "vectors": "validation/circt/direct-vectors.txt",
+    "vectors_sha256": "0a54a7a1e26c70b79e5f8aebca225d08a3551407e00198bf2a4f2ad8c02b74ed",
+    "vector_testbench": "validation/circt/tb-direct-vectors.sv",
+    "vector_testbench_sha256": "e0130d156224752ee3fd6ea030081c2ad4f673d9ec0a120b427877ca3d55c857",
+    "reference_model": "validation/circt/direct-reference.py",
+    "reference_model_sha256": "416f1684069ee5e6e5d7c69f64af3481db4109e8926521b1629cc5eef2ac010f",
     "firtool_command": ".tools/circt-full-1.160.0/bin/firtool validation/circt/signed-scale-direct.mlir -o validation/circt/signed-scale-direct.sv",
     "outcome": "pass",
     "limit": "The direct module has the x/y/out interface. It has no handshake wrapper."
@@ -48,12 +54,12 @@
     "Icarus simulated 67 clocked signed-scale cases through the handshake wrapper.",
     "firtool exported a direct combinational x/y/out module from handwritten HW/Comb MLIR.",
     "Icarus simulated 67 direct combinational cases.",
-    "Yosys 0.62 read the direct module and reported no check problems."
+    "Yosys 0.62 read the direct module and reported no check problems.",
+    "Icarus matched 67 direct cases against the independent Python model."
   ],
   "checks_not_run": [
-    "Yosys equivalence of the signed_scale composite",
-    "independent reference comparison"
+    "Yosys equivalence of the signed_scale composite"
   ],
-  "claim": "The signed-scale pilot has a handshake wrapper with hw and comb operations, a direct combinational x/y/out module, matching arithmetic modules, and 67 passing clocked cases.",
+  "claim": "The signed-scale pilot has a handshake wrapper with hw and comb operations, a direct combinational x/y/out module, matching arithmetic modules, and 67 case sets against two independent models.",
   "next": "Check the signed_scale composite equivalence."
 }
