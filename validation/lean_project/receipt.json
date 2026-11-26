@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 160,
+  "checks": {
+    "challenge": false,
+    "solution": false,
+    "dependency_comparison": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No caller-owned challenge or solution module exists.",
+    "No elaborated-constant or dependency comparison ran.",
+    "No hole inventory or axiom audit ran.",
+    "The default lanes stay unchanged."
+  ]
+}

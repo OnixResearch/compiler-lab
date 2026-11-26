@@ -934,6 +934,14 @@ No nontrivial Rocq/LPS process claim ran.
 The [receipt](../validation/binary_proof_claims/receipt.json) records the gate.
 This record tracks [#165](https://github.com/brittonr/compiler-lab/issues/165).
 
+### Lean project admission gate
+
+No caller-owned challenge or solution module exists.
+No elaborated-constant or dependency comparison ran.
+No hole inventory or axiom audit ran.
+The [receipt](../validation/lean_project/receipt.json) records the gate.
+This record tracks [#160](https://github.com/brittonr/compiler-lab/issues/160).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
