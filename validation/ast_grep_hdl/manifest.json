@@ -39,7 +39,8 @@
   "unsupported_languages": ["futhark", "lean", "verus"],
   "controls": {
     "logical_shift": "controls/logical-shift.sv",
-    "wrong_mask": "controls/wrong-mask.sv"
+    "wrong_mask": "controls/wrong-mask.sv",
+    "outside_vectors": "controls/outside-vectors.sv"
   },
   "contract": "signed-scale",
   "module": "signed_scale",

@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 113,
   "outcome": "pass",
-  "commit": "c9abfc4be34fc9bcad7d2060655ce9edc2a5e7f4",
-  "manifest_sha256": "0bfdad37a57db03d3a917e8ea2e30bb524dbba0b99e52b496b384dff26118675",
+  "commit": "7f5b1fb2db09f71d6da5e8051ac50f7228444231",
+  "manifest_sha256": "f478b91cb498f4825c9fe043ca511db4865a132043b26a52dbab6b160922b745",
   "grammar": {
     "repository": "https://github.com/gmlarumbe/tree-sitter-systemverilog",
     "revision": "ad3921ba232ba50cf95935bf07554b63b39a1e39",
@@ -196,6 +196,31 @@
         {
           "candidate": 0,
           "detail": "Yosys found a counterexample to all-input equivalence, and Icarus reproduced the same violation in /Users/brittonr/git/compiler-lab/validation/ast_grep_hdl/run/control-wrong_mask/counterexample-0.json.",
+          "outcome": "fail",
+          "stage": "equivalence"
+        },
+        {
+          "candidate": 0,
+          "detail": "Icarus reproduced the exact formal counterexample.",
+          "outcome": "pass",
+          "stage": "witness-replay"
+        }
+      ]
+    },
+    "outside_vectors": {
+      "path": "controls/outside-vectors.sv",
+      "sha256": "793c98c1e110482510dc681aed499a589e05b1fcc7bc57bf925c55c7c42be0e9",
+      "outcome": "fail",
+      "observations": [
+        {
+          "candidate": 0,
+          "detail": "Icarus agreed on 64 boundary inputs.",
+          "outcome": "pass",
+          "stage": "simulation"
+        },
+        {
+          "candidate": 0,
+          "detail": "Yosys found a counterexample to all-input equivalence, and Icarus reproduced the same violation in /Users/brittonr/git/compiler-lab/validation/ast_grep_hdl/run/control-outside_vectors/counterexample-0.json.",
           "outcome": "fail",
           "stage": "equivalence"
         },

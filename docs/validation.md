@@ -2467,6 +2467,7 @@ The runner builds the native parser, rewrites `y[5:0]` to `(y & 6'h3f)`, and sen
 The [receipt](../validation/ast_grep_hdl/receipt.json) records the grammar, engine, rule, reference, candidate, and tool identities.
 The candidate passes 64 boundary simulations and all-input Yosys equivalence.
 A logical-shift control and a wrong-mask control fail simulation and the miter, and the witness replay reproduces each counterexample.
+A candidate that differs only at `x = 2` passes all 64 boundary simulations and fails the all-input Yosys check.
 An unchanged replacement is refused before the RTL lane.
 The fixture set records one match for the positive, formatting, and comment/string cases.
 It records two matches for the ambiguous case and none for the malformed, truncated, and out-of-profile cases.

@@ -1880,7 +1880,7 @@ mod tests {
                 "{name}"
             );
         }
-        for name in ["logical_shift", "wrong_mask"] {
+        for name in ["logical_shift", "wrong_mask", "outside_vectors"] {
             let path = receipt["controls"][name]["path"]
                 .as_str()
                 .expect("A control has a path");
