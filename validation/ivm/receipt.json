@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 172,
+  "checks": {
+    "ivm": false,
+    "vine_source": false,
+    "benchmark": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No IVM or Vine runtime is available.",
+    "No retained Vine source ran.",
+    "No work, depth, allocation, or CPU scaling measurement exists.",
+    "The default lanes stay unchanged."
+  ]
+}

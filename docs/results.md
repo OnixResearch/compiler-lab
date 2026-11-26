@@ -878,6 +878,14 @@ The distinct trap outcome is not implemented.
 The [receipt](../validation/filc/receipt.json) records the gate.
 This record tracks [#173](https://github.com/brittonr/compiler-lab/issues/173).
 
+### IVM benchmark gate
+
+No IVM or Vine runtime is available.
+No retained Vine source ran.
+No work, depth, allocation, or CPU scaling measurement exists.
+The [receipt](../validation/ivm/receipt.json) records the gate.
+This record tracks [#172](https://github.com/brittonr/compiler-lab/issues/172).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
