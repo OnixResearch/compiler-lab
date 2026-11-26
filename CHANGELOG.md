@@ -27,6 +27,7 @@
 - Reject a missing Lean import in the reduced source.
 - Retain the Lean guard policy and Lake configuration.
 - Check the Lean guard after each minimizer pass.
+- Record Lean project source and import provenance.
 - Pin and build the Lean diagnostic minimizer.
 - Add localization and reproduction attribution to pipeline reports.
 - Test a stale Charon executable in the pipeline recheck.

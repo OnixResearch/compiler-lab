@@ -46,6 +46,9 @@ class LeanMinimizeTest(unittest.TestCase):
             self.assertIn("Tactic `rfl` failed", report["expected_message"])
             for name in ["lakefile.toml", "lean-toolchain", "lake-manifest.json"]:
                 self.assertTrue((Path(out) / "config" / name).is_file())
+            self.assertIn("Fixture.lean", report["project_sources"])
+            self.assertIn("import Lean", report["original_imports"])
+            self.assertEqual(report["reduced_imports"], [])
 
     def test_allow_sorry_marks_diagnostic_only(self):
         root = Path(__file__).resolve().parents[1]

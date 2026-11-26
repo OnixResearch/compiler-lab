@@ -13,6 +13,23 @@ import sys
 from pathlib import Path
 
 
+def imports_of(text: str) -> list[str]:
+    return [
+        line.strip()
+        for line in text.splitlines()
+        if line.strip().startswith("import ")
+    ]
+
+
+def project_sources(project: Path) -> dict[str, str]:
+    sources = {}
+    for path in sorted(project.rglob("*.lean")):
+        if ".lake" in path.parts:
+            continue
+        sources[str(path.relative_to(project))] = sha256(path)
+    return sources
+
+
 def expected_message(text: str, marker: str) -> str:
     index = text.find(marker)
     if index < 0:
@@ -273,6 +290,9 @@ def main() -> int:
         "reduced": str(reduced),
         "expected_message": expected_message(original.read_text(), args.marker),
         "config": config_files,
+        "project_sources": project_sources(project),
+        "original_imports": imports_of(original.read_text()),
+        "reduced_imports": imports_of(reduced_text),
         "original_sha256": sha256(original),
         "reduced_sha256": sha256(reduced) if reduced_exists else None,
         "original_bytes": original_bytes,

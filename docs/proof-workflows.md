@@ -122,6 +122,7 @@ A different reduced diagnostic fails the final guard.
 A missing import in the reduced source fails the final guard.
 The profile retains the expected message and the Lake configuration.
 `--check-each-pass` runs each minimizer pass and checks the guard after each pass.
+The profile records project source hashes and the original and reduced imports.
 
 ## Provenance
 
