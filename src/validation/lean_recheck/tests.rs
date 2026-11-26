@@ -785,3 +785,21 @@ fn the_lean_repl_receipt_matches_its_sources() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn the_semanteq_433_receipt_matches_its_patch() -> Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/semanteq_433");
+    let receipt: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("receipt.json"))?)?;
+    assert_eq!(receipt["outcome"], "pass");
+    assert_eq!(receipt["statement_audit"], "partial");
+    assert_eq!(
+        receipt["patch_sha256"],
+        sha256(&root.join("port.patch"))?
+    );
+    assert_eq!(
+        receipt["semanteq"],
+        "f92767000e14d11744580946980cf874324f5d19"
+    );
+    Ok(())
+}

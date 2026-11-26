@@ -1,0 +1,11 @@
+--- a/SemantEq/Driver.lean
++++ b/SemantEq/Driver.lean
+@@ -118,7 +118,7 @@
+         -- only Prop-valued constants: an axiom standing in for data would be
+         -- opaque to definitional unfolding
+         if ← runMetaM shared {} (Meta.isProp info.type) then
+-          match env.addDeclCore 400000000 (Declaration.axiomDecl
++          match env.addDeclCore 400000000 1000 (Declaration.axiomDecl
+               { name := c, levelParams := info.levelParams,
+                 type := info.type, isUnsafe := false }) none true with
+           | Except.ok env' => env := env'

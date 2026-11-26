@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "issue": 67,
+  "status": "partial",
+  "semanteq": "f92767000e14d11744580946980cf874324f5d19",
+  "lean": "leanprover/lean4:v4.33.0",
+  "mathlib": "v4.33.0",
+  "mathlib_revision": "db584cd6d46c92f209a44c0f1c829460d327499d",
+  "patch": "port.patch",
+  "imports": [
+    "Mathlib.Data.Nat.Basic",
+    "Mathlib.Data.Int.Basic"
+  ],
+  "build_commands": [
+    "lake update mathlib",
+    "lake build SemantEq",
+    "lake build semanteq"
+  ],
+  "limits": [
+    "The one-line addDeclCore port is applied to SemantEq f927670.",
+    "The SemantEq library and executable build on Lean 4.33.0.",
+    "The existing 4.30 audit fixtures are not yet re-pinned.",
+    "The repair-corpus and generated-case Lean 4.33 obligations remain open.",
+    "A pass is not proof admission of any theorem."
+  ]
+}

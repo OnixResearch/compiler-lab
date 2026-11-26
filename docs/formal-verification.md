@@ -688,6 +688,10 @@ These checks establish neither complete Wasm semantics, verifier soundness, rele
 It uses SemantEq `f92767000e14d11744580946980cf874324f5d19`, Lean `4.30.0-rc1`, and Mathlib `0c154d67103f74be3a0f2c509f72ccbf5be9f2a7`.
 Isolation preserves the global Lean toolchain and repair acceptance policy.
 The Lean 4.33 corpus profile is `unsupported`. Cross-version re-elaboration cannot preserve proof identity.
+The [4.33 port](../validation/semanteq_433/receipt.json) applies a one-line `addDeclCore` patch and builds SemantEq and its executable on Lean 4.33.0.
+The exact-match fixture passes, and the changed-quantifier fixture stays inconclusive.
+The 4.30 audit profile stays in place.
+The 4.33 audit driver, repair-corpus obligation, and generated-case obligation remain open.
 
 ```sh
 nix develop .#statement-audit --command cargo build --locked
