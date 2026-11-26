@@ -1095,6 +1095,16 @@ No hardware Pareto comparison ran.
 The [receipt](../validation/target_runners/receipt.json) records the shared gate.
 This record tracks [#87](https://github.com/brittonr/compiler-lab/issues/87), [#88](https://github.com/brittonr/compiler-lab/issues/88), [#89](https://github.com/brittonr/compiler-lab/issues/89), [#90](https://github.com/brittonr/compiler-lab/issues/90), [#91](https://github.com/brittonr/compiler-lab/issues/91), and [#92](https://github.com/brittonr/compiler-lab/issues/92).
 
+### Proof consumer gate
+
+No family-specific proof consumer exists.
+No specification-quality or vacuity workflow ran.
+No all-input Verus/HOL correspondence ran.
+No buffer or loop proof generalization ran.
+No tensor conformance campaign ran.
+The [receipt](../validation/proof_consumers/receipt.json) records the shared gate.
+This record tracks [#73](https://github.com/brittonr/compiler-lab/issues/73), [#77](https://github.com/brittonr/compiler-lab/issues/77), [#78](https://github.com/brittonr/compiler-lab/issues/78), [#79](https://github.com/brittonr/compiler-lab/issues/79), [#80](https://github.com/brittonr/compiler-lab/issues/80), and [#86](https://github.com/brittonr/compiler-lab/issues/86).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
