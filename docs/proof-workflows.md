@@ -76,6 +76,7 @@ Provide compatible tools and a glue header.
 Evidence includes Charon, Eurydice, rustc, and generated C hashes.
 A Charon crash records a `charon` stage failure with the diagnostic, retained source path and hash, and Charon identity.
 A retained stage failure replays with `--recheck`; the source hash, tool identity, and diagnostic signature must match.
+`--recheck` also accepts a reduction out and replays the reduced source.
 `--reduce` regenerates smaller Case sizes and retains the first Charon crash that matches the original diagnostic signature.
 A C execution disagreement records a `c-execution` stage failure with the failing input and the expected and observed values.
 `--reduce` also reduces a C disagreement to its failing input and replays the mismatch.

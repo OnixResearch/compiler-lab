@@ -1033,6 +1033,8 @@ fn reduce_pipeline(session: &mut Session, retained: &Path, options: &Options) ->
         "source_blake3": if reduced_size.is_some() { Some(source_blake3) } else { None },
         "original_diagnostic": original,
         "replayed_diagnostic": replayed,
+        "tool": charon_version,
+        "tool_blake3": charon_blake3,
         "final_replay_matches": final_match,
         "proposals": proposals,
         "detail": if passed {
@@ -1074,16 +1076,39 @@ fn charon_failure(
 }
 
 fn replay_pipeline(session: &mut Session, retained: &Path, options: &Options) -> Result<bool> {
-    let report: serde_json::Value = serde_json::from_slice(
-        &fs::read(retained.join("pipeline.json"))
-            .with_context(|| format!("Read the retained pipeline at {}", retained.display()))?,
-    )
-    .context("Decode the retained pipeline report")?;
-    let failure = report
-        .get("failures")
-        .and_then(serde_json::Value::as_array)
-        .and_then(|items| items.first())
-        .context("The retained pipeline has no stage failure")?;
+    let pipeline_path = retained.join("pipeline.json");
+    let failure: serde_json::Value = if pipeline_path.is_file() {
+        let report: serde_json::Value = serde_json::from_slice(
+            &fs::read(&pipeline_path)
+                .with_context(|| format!("Read the retained pipeline at {}", retained.display()))?,
+        )
+        .context("Decode the retained pipeline report")?;
+        report
+            .get("failures")
+            .and_then(serde_json::Value::as_array)
+            .and_then(|items| items.first())
+            .cloned()
+            .context("The retained pipeline has no stage failure")?
+    } else {
+        let reduction: serde_json::Value = serde_json::from_slice(
+            &fs::read(retained.join("reduction.json")).with_context(|| {
+                format!("Read the retained reduction at {}", retained.display())
+            })?,
+        )
+        .context("Decode the retained reduction report")?;
+        ensure!(
+            reduction.get("stage").and_then(serde_json::Value::as_str) == Some("charon"),
+            "The retained reduction is not a Charon stage"
+        );
+        serde_json::json!({
+            "stage": "charon",
+            "diagnostic": reduction.get("original_diagnostic"),
+            "source": reduction.get("source"),
+            "input_blake3": reduction.get("source_blake3"),
+            "tool": reduction.get("tool"),
+            "tool_blake3": reduction.get("tool_blake3"),
+        })
+    };
     ensure!(
         failure.get("stage").and_then(serde_json::Value::as_str) == Some("charon"),
         "The retained failure is not a Charon stage"

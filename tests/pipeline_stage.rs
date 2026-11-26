@@ -113,6 +113,25 @@ fn a_charon_crash_is_a_translator_stage_failure() {
         .to_string();
     assert_eq!(reduction["source_blake3"], reduced_hash);
 
+    let replay_out = root.join("recheck-reduced");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&replay_out)
+        .arg("--recheck")
+        .arg(&reduce_out)
+        .arg("--charon")
+        .arg(&charon)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let replay: serde_json::Value =
+        serde_json::from_slice(&fs::read(replay_out.join("recheck.json")).unwrap()).unwrap();
+    assert_eq!(replay["outcome"], "pass");
+    assert_eq!(replay["source_hash_matches"], true);
+    assert_eq!(replay["diagnostic_matches"], true);
+
     fs::write(
         &charon,
         "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 0.1.304; exit 0; fi\necho 'error: different crash at src/lib.rs:2' >&2\nexit 1\n",
