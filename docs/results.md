@@ -1017,6 +1017,14 @@ No kernel-checked rewrite library ran.
 The [receipt](../validation/stack_milestones/receipt.json) records the shared gate.
 This record tracks [#139](https://github.com/brittonr/compiler-lab/issues/139), [#140](https://github.com/brittonr/compiler-lab/issues/140), [#141](https://github.com/brittonr/compiler-lab/issues/141), and [#142](https://github.com/brittonr/compiler-lab/issues/142).
 
+### Bit-vector certificate gate
+
+No finite bit-vector formula profile exists.
+No checked formula-to-CNF bridge ran.
+No LRAT certificate or Lean kernel check ran.
+The [receipt](../validation/bitvec_certificate/receipt.json) records the gate.
+This record tracks [#136](https://github.com/brittonr/compiler-lab/issues/136).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
