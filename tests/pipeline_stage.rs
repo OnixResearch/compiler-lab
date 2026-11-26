@@ -984,5 +984,32 @@ fn multiple_cases_keep_separate_provenance() {
         serde_json::from_slice(&fs::read(replay_out.join("replay.json")).unwrap()).unwrap();
     assert_eq!(replay["outcome"], "fail");
     assert_eq!(replay["all_artifacts_match"], false);
+
+    let mut second: serde_json::Value =
+        serde_json::from_slice(&fs::read(&second_path).unwrap()).unwrap();
+    let header = out.join(second["artifacts"]["headers"][0]["path"].as_str().unwrap());
+    let header_text = fs::read_to_string(&header)
+        .unwrap()
+        .replace("source_compiler_lab_probe", "wrong_symbol");
+    fs::write(&header, &header_text).unwrap();
+    second["artifacts"]["headers"][0]["sha256"] =
+        blake3::hash(header_text.as_bytes()).to_hex().to_string().into();
+    fs::write(&second_path, serde_json::to_vec_pretty(&second).unwrap()).unwrap();
+    let header_out = root.join("replay-header");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&header_out)
+        .arg("--replay-bundle")
+        .arg(&second_path)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let header_replay: serde_json::Value =
+        serde_json::from_slice(&fs::read(header_out.join("replay.json")).unwrap()).unwrap();
+    assert_eq!(header_replay["outcome"], "fail");
+    assert_eq!(header_replay["all_artifacts_match"], true);
+    assert_eq!(header_replay["entry_declared"], false);
     let _ = fs::remove_dir_all(&root);
 }

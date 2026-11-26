@@ -654,6 +654,8 @@ fn run_case(
             "rustc_blake3": toolchain.rustc_blake3,
             "c_compiler": c_compiler.display().to_string(),
             "c_compiler_blake3": hash_file(c_compiler)?,
+            "entry": C_ENTRY,
+            "abi": "u64,u64->u64",
                 "inputs": case.inputs,
             "expected": expected,
             "artifacts": entry,
@@ -1407,7 +1409,35 @@ fn replay_bundle(session: &mut Session, bundle_path: &Path) -> Result<bool> {
         (None, None)
     };
     let matched = observed.as_deref() == Some(expected.as_slice());
-    let passed = all_match && consumer_matches && consumer_exit.is_some() && matched;
+    let entry = bundle
+        .get("entry")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    let abi = bundle
+        .get("abi")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    let mut entry_declared = false;
+    let mut abi_declared = false;
+    if let Some(headers) = artifacts
+        .get("headers")
+        .and_then(serde_json::Value::as_array)
+    {
+        for header in headers {
+            if let Some(path) = header.get("path").and_then(serde_json::Value::as_str) {
+                if let Ok(text) = fs::read_to_string(root.join(path)) {
+                    entry_declared |= !entry.is_empty() && text.contains(entry);
+                    abi_declared |= !abi.is_empty() && text.contains("uint64_t");
+                }
+            }
+        }
+    }
+    let passed = all_match
+        && consumer_matches
+        && consumer_exit.is_some()
+        && matched
+        && entry_declared
+        && abi_declared;
     let outcome = if passed { Outcome::Pass } else { Outcome::Fail };
     let replay = serde_json::json!({
         "schema": 1,
@@ -1416,6 +1446,10 @@ fn replay_bundle(session: &mut Session, bundle_path: &Path) -> Result<bool> {
         "bundle": bundle_path.display().to_string(),
         "checks": checks,
         "all_artifacts_match": all_match,
+        "entry": entry,
+        "abi": abi,
+        "entry_declared": entry_declared,
+        "abi_declared": abi_declared,
         "consumer_matches": consumer_matches,
         "consumer_exit": consumer_exit,
         "expected": expected,

@@ -96,6 +96,7 @@ Each complete case writes a `bundle.json` beside its artifacts with the tool ide
 `--replay-bundle` verifies the retained hashes and runs the retained consumer from a clean directory.
 A changed retained artifact fails the bundle replay.
 A consumer swapped from another case fails the bundle replay.
+The bundle declares its C entry and ABI. The replay checks the header for both.
 The pilot marks a missing source-span mapping as `unavailable`.
 A tool-supplied LLBC span is retained with its JSON path and stays unverified.
 Generated C `#line` directives are recorded as tool-supplied C mappings.

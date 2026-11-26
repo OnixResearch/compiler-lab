@@ -14,6 +14,7 @@
 - Replay retained pipeline bundles.
 - Reject a changed artifact in the bundle replay.
 - Reject a swapped case in the bundle replay.
+- Declare and check the bundle entry and ABI.
 - Retain tool-supplied LLBC span mappings.
 - Retain generated C line mappings in the pipeline provenance.
 - Detect stale pipeline span mappings.
