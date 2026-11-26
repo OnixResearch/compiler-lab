@@ -1037,8 +1037,10 @@ It also keeps the compiler flags and the external crate names, so a feature or d
 The borrow, move, and drop extractor hooks the `mir_borrowck` query through `override_queries` and collects each body before the optimized body is consumed.
 The `caller` body exposes three mutable borrows: `(*_1)`, `(*_5)`, and `_2`.
 The pure and callee bodies show no borrow because the mutable reference arrives as a parameter.
-The [receipt](../validation/smir_extract/borrowck-receipt.json) records the build pass and the borrow set.
-No move dataflow or may-effect summary ran.
+The extractor also exports `MoveData` move-outs with their places and locations, and counts `Drop` terminators per body.
+The `consume` body owns a `String` and shows two drop terminators.
+The [receipt](../validation/smir_extract/borrowck-receipt.json) records the borrows, moves, and drops.
+No may-effect summary ran.
 Numeric compiler ids never leave the process.
 The fixture covers a cross-module call (`inner::helper`), a generic `wrap` instance, a struct, a branch, and a tuple return.
 

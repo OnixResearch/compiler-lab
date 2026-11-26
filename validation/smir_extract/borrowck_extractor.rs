@@ -7,12 +7,14 @@ extern crate rustc_errors;
 extern crate rustc_driver;
 extern crate rustc_interface;
 extern crate rustc_middle;
+extern crate rustc_mir_dataflow;
 extern crate rustc_session;
 extern crate rustc_span;
 
 use std::sync::{Mutex, OnceLock};
 
 use rustc_borrowck::consumers::{ConsumerOptions, get_bodies_with_borrowck_facts};
+use rustc_mir_dataflow::move_paths::MoveData;
 use rustc_driver::{Callbacks, Compilation};
 use rustc_interface::interface::Compiler;
 use rustc_middle::mir::TerminatorKind;
@@ -65,11 +67,25 @@ fn record(tcx: TyCtxt<'_>, def_id: rustc_span::def_id::LocalDefId) {
         .iter()
         .filter(|block| matches!(block.terminator().kind, TerminatorKind::Drop { .. }))
         .count();
+    let move_data = MoveData::gather_moves(&body.body, tcx, |_| true);
+    let mut moved: Vec<String> = move_data
+        .move_outs
+        .iter()
+        .map(|move_out| {
+            format!(
+                "{:?}@{:?}",
+                move_data.move_paths[move_out.path].place, move_out.source
+            )
+        })
+        .collect();
+    moved.sort();
+    let exit = moved.join(" ");
     ITEMS.lock().unwrap().push(format!(
-        "{{\"name\":\"{}\",\"borrows\":{},\"drops\":{}}}",
+        "{{\"name\":\"{}\",\"borrows\":{},\"drops\":{},\"exit\":\"{}\"}}",
         escape(&name),
         serde_like(&borrows),
         drops,
+        escape(&exit),
     ));
 }
 

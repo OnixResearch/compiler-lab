@@ -25,3 +25,7 @@ pub fn caller(ledger: &mut Ledger) -> Result<(), &'static str> {
     write_through(&mut x, 5);
     checked_set(ledger, 7)
 }
+
+pub fn consume(value: String) -> usize {
+    value.len()
+}
