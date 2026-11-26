@@ -141,6 +141,13 @@ A storage budget overrun fails the profile and records the byte count.
 A local module import fails the pinned minimizer compile check.
 The profile records core-import provenance in that case.
 
+## wasm2c translation setup
+
+The optional wasm2c lane uses WABT at `98e3a78739833015c703a749725aade0dc053211`.
+Run `validation/wasm2c/setup.sh`.
+The script initializes the submodules, builds `wasm2c` with the pinned runtime, and prints the runtime paths and hashes.
+The translation adapter is not yet wired.
+
 ## Provenance
 
 `provenance` links function fingerprints across Verus VIR and Charon LLBC and encodes no proofs.

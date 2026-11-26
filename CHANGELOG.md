@@ -20,6 +20,7 @@
 - Reject a missing bundle artifact.
 - Retain and check per-case pipeline commands.
 - Record the bundle seed, steps, and input vectors.
+- Pin and build wasm2c for the Wasm translation lane.
 - Retain tool-supplied LLBC span mappings.
 - Retain generated C line mappings in the pipeline provenance.
 - Detect stale pipeline span mappings.
