@@ -100,6 +100,7 @@ The bundle declares its C entry and ABI. The replay checks the header for both.
 The bundle retains the glue header as a support input. A changed glue header fails the replay.
 A stale successful report fails when a retained artifact changes.
 A missing bundle artifact fails the replay.
+Each bundle retains the per-case command and process records. A changed command fails the replay.
 The pilot marks a missing source-span mapping as `unavailable`.
 A tool-supplied LLBC span is retained with its JSON path and stays unverified.
 Generated C `#line` directives are recorded as tool-supplied C mappings.

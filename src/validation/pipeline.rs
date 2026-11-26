@@ -122,6 +122,7 @@ struct CaseProvenance {
     headers: Vec<FileArtifact>,
     c_libraries: Vec<FileArtifact>,
     support: Vec<FileArtifact>,
+    commands: Vec<FileArtifact>,
 }
 
 #[derive(Debug, Serialize)]
@@ -485,6 +486,7 @@ fn run_case(
             path: relative(&glue_copy),
             sha256: hash_file(&glue_copy)?,
         }],
+        commands: Vec::new(),
         mapping_status: if mappings.iter().any(|mapping| mapping.stale == Some(true)) {
             "stale".to_owned()
         } else if mappings
@@ -630,6 +632,29 @@ fn run_case(
         report.observations.push(observation);
     }
     if let Some(entry) = report.provenance.iter_mut().find(|entry| entry.case == seed) {
+        let prefix = format!("pipeline-{seed:016x}");
+        let mut command_paths = Vec::new();
+        if let Ok(entries) = fs::read_dir(session.root.join("commands")) {
+            for item in entries {
+                let item = item?;
+                let name = item.file_name().to_string_lossy().to_string();
+                if name.contains(&prefix) {
+                    for file in ["command.json", "process.json"] {
+                        let path = item.path().join(file);
+                        if path.is_file() {
+                            command_paths.push(path);
+                        }
+                    }
+                }
+            }
+        }
+        command_paths.sort();
+        for path in command_paths {
+            entry.commands.push(FileArtifact {
+                path: relative(&path),
+                sha256: hash_file(&path)?,
+            });
+        }
         for optimization in [0_u8, 2] {
             let binary = work.join(format!("c-program-o{optimization}"));
             if binary.is_file() {
@@ -1370,7 +1395,7 @@ fn replay_bundle(session: &mut Session, bundle_path: &Path) -> Result<bool> {
             verify_bundle_artifact(root, "rust", path, hash, &mut checks)?;
         }
     }
-    for category in ["c_binaries", "headers", "c_libraries", "support"] {
+    for category in ["c_binaries", "headers", "c_libraries", "support", "commands"] {
         if let Some(items) = artifacts.get(category).and_then(serde_json::Value::as_array) {
             for item in items {
                 if let (Some(path), Some(hash)) = (
