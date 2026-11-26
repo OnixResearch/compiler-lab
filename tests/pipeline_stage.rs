@@ -299,6 +299,7 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     assert!(bundle["charon_blake3"].is_string());
     assert_eq!(bundle["artifacts"]["c_libraries"].as_array().unwrap().len(), 2);
     assert_eq!(bundle["artifacts"]["headers"].as_array().unwrap().len(), 1);
+    assert_eq!(bundle["artifacts"]["support"].as_array().unwrap().len(), 1);
 
     let replay_out = root.join("replay");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
@@ -345,6 +346,35 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
         serde_json::from_slice(&fs::read(tampered_out.join("replay.json")).unwrap()).unwrap();
     assert_eq!(tampered["outcome"], "fail");
     assert_eq!(tampered["all_artifacts_match"], false);
+
+    let support = out.join(
+        bundle["artifacts"]["support"][0]["path"]
+            .as_str()
+            .unwrap(),
+    );
+    fs::write(&support, b"changed glue\n").unwrap();
+    let support_out = root.join("replay-support");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&support_out)
+        .arg("--replay-bundle")
+        .arg(out.join("cases/0000000000000001/bundle.json"))
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let support_replay: serde_json::Value =
+        serde_json::from_slice(&fs::read(support_out.join("replay.json")).unwrap()).unwrap();
+    assert_eq!(support_replay["outcome"], "fail");
+    assert_eq!(support_replay["all_artifacts_match"], false);
+    let support_check = support_replay["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|check| check["label"] == "support")
+        .unwrap();
+    assert_eq!(support_check["matches"], false);
 
     let reduce_out = root.join("reduced");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
@@ -959,6 +989,7 @@ fn multiple_cases_keep_separate_provenance() {
         .unwrap();
         assert!(bundle["artifacts"]["rust"]["sha256"].is_string());
         assert_eq!(bundle["artifacts"]["c_libraries"].as_array().unwrap().len(), 2);
+        assert_eq!(bundle["artifacts"]["support"].as_array().unwrap().len(), 1);
     }
     let first_path = out.join("cases/0000000000000001/bundle.json");
     let second_path = out.join("cases/0000000000000002/bundle.json");

@@ -121,6 +121,7 @@ struct CaseProvenance {
     c_binaries: Vec<FileArtifact>,
     headers: Vec<FileArtifact>,
     c_libraries: Vec<FileArtifact>,
+    support: Vec<FileArtifact>,
 }
 
 #[derive(Debug, Serialize)]
@@ -342,6 +343,11 @@ fn run_case(
 ) -> Result<bool> {
     let seed = case.seed;
     let probe = case.to_rust_probe(ENTRY);
+    let support = work.join("support");
+    fs::create_dir_all(&support)?;
+    let glue_copy = support.join("eurydice_glue.h");
+    fs::copy(glue_header, &glue_copy)
+        .with_context(|| format!("Copy the glue header {}", glue_header.display()))?;
     let charon_arguments = if aeneas.is_some() {
         aeneas::CHARON_ARGUMENTS
     } else {
@@ -475,6 +481,10 @@ fn run_case(
         c_binaries: Vec::new(),
         headers: Vec::new(),
         c_libraries: Vec::new(),
+        support: vec![FileArtifact {
+            path: relative(&glue_copy),
+            sha256: hash_file(&glue_copy)?,
+        }],
         mapping_status: if mappings.iter().any(|mapping| mapping.stale == Some(true)) {
             "stale".to_owned()
         } else if mappings
@@ -1360,7 +1370,7 @@ fn replay_bundle(session: &mut Session, bundle_path: &Path) -> Result<bool> {
             verify_bundle_artifact(root, "rust", path, hash, &mut checks)?;
         }
     }
-    for category in ["c_binaries", "headers", "c_libraries"] {
+    for category in ["c_binaries", "headers", "c_libraries", "support"] {
         if let Some(items) = artifacts.get(category).and_then(serde_json::Value::as_array) {
             for item in items {
                 if let (Some(path), Some(hash)) = (
