@@ -52,6 +52,12 @@ pub struct Options {
     /// Retained pipeline report to replay.
     #[arg(long)]
     pub recheck: Option<PathBuf>,
+    /// Retained pipeline report to reduce.
+    #[arg(long)]
+    pub reduce: Option<PathBuf>,
+    /// Maximum number of reduction proposals.
+    #[arg(long, default_value_t = 64, value_parser = clap::value_parser!(u64).range(1..=1024))]
+    pub reduce_budget: u64,
 }
 
 #[derive(Debug, Serialize)]
@@ -116,10 +122,18 @@ pub fn run(options: Options) -> Result<bool> {
             "glue_header": options.glue_header,
             "c_compiler": options.c_compiler,
             "recheck": options.recheck,
+            "reduce": options.reduce,
+            "reduce_budget": options.reduce_budget,
         }),
     )?;
+    if options.recheck.is_some() && options.reduce.is_some() {
+        anyhow::bail!("Use either --recheck or --reduce, not both");
+    }
     if let Some(retained) = &options.recheck {
         return replay_pipeline(&mut session, retained, &options);
+    }
+    if let Some(retained) = &options.reduce {
+        return reduce_pipeline(&mut session, retained, &options);
     }
     let charon = tools::locate(options.charon.as_deref(), "charon");
     let eurydice = tools::locate(options.eurydice.as_deref(), "eurydice");
@@ -569,6 +583,176 @@ fn parse_values(stdout: &str) -> Result<Option<Vec<u64>>> {
         .map(str::parse::<u64>)
         .collect::<std::result::Result<Vec<_>, _>>();
     Ok(values.ok())
+}
+
+fn reduce_pipeline(session: &mut Session, retained: &Path, options: &Options) -> Result<bool> {
+    let report: serde_json::Value = serde_json::from_slice(
+        &fs::read(retained.join("pipeline.json"))
+            .with_context(|| format!("Read the retained pipeline at {}", retained.display()))?,
+    )
+    .context("Decode the retained pipeline report")?;
+    let failure = report
+        .get("failures")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|items| items.first())
+        .context("The retained pipeline has no stage failure")?;
+    ensure!(
+        failure.get("stage").and_then(serde_json::Value::as_str) == Some("charon"),
+        "The retained failure is not a Charon stage"
+    );
+    let seed = failure
+        .get("seed")
+        .and_then(serde_json::Value::as_u64)
+        .context("The retained failure has no seed")?;
+    let original = failure
+        .get("diagnostic")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    let target = diagnostic_signature(original);
+    let request: serde_json::Value = serde_json::from_slice(
+        &fs::read(retained.join("request.json"))
+            .with_context(|| format!("Read the retained request at {}", retained.display()))?,
+    )
+    .context("Decode the retained request")?;
+    let original_size = request
+        .get("size")
+        .and_then(serde_json::Value::as_u64)
+        .context("The retained request has no size")? as usize;
+    let original_probe = generate(seed, original_size).to_rust_probe(ENTRY);
+    let original_hash = blake3::hash(original_probe.as_bytes()).to_hex().to_string();
+    let original_source_matches = original_hash
+        == failure
+            .get("input_blake3")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+    let charon = tools::locate(options.charon.as_deref(), "charon")?;
+    let charon_version = tools::version(session, "charon", &charon)?;
+    ensure!(
+        snapshots::supported_charon(&charon_version),
+        "The Charon version {} is not supported",
+        charon_version
+    );
+    let charon_blake3 = hash_file(&charon)?;
+    let recorded_tool = failure
+        .get("tool")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    let recorded_tool_hash = failure
+        .get("tool_blake3")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    let tool_matches = recorded_tool == charon_version && recorded_tool_hash == charon_blake3;
+    let mut proposals = Vec::new();
+    let mut reduced = None;
+    for size in 3..original_size {
+        if proposals.len() as u64 >= options.reduce_budget {
+            break;
+        }
+        let case = generate(seed, size);
+        let probe = case.to_rust_probe(ENTRY);
+        let work = session.root.join(format!("reduced/proposal-{size}"));
+        let diagnostic =
+            charon_failure(session, &charon, &charon_version, probe.as_bytes(), &work)?;
+        let crashed = diagnostic.is_some();
+        let matches = diagnostic
+            .as_deref()
+            .map(diagnostic_signature)
+            .is_some_and(|signature| signature == target);
+        proposals.push(serde_json::json!({
+            "size": size,
+            "crashed": crashed,
+            "matches": matches,
+            "diagnostic": diagnostic,
+        }));
+        if matches {
+            reduced = Some((size, probe, diagnostic.unwrap_or_default()));
+            break;
+        }
+    }
+    let mut final_match = false;
+    let mut replayed = String::new();
+    let mut reduced_size = None;
+    let mut source_blake3 = String::new();
+    if let Some((size, probe, diagnostic)) = reduced {
+        reduced_size = Some(size);
+        source_blake3 = blake3::hash(probe.as_bytes()).to_hex().to_string();
+        let source = session.root.join("reduced/source.rs");
+        if let Some(parent) = source.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&source, &probe)?;
+        let replay = charon_failure(
+            session,
+            &charon,
+            &charon_version,
+            probe.as_bytes(),
+            &session.root.join("reduced/replay"),
+        )?;
+        replayed = replay.clone().unwrap_or_else(|| "Charon produced LLBC".to_owned());
+        final_match = replay
+            .as_deref()
+            .map(diagnostic_signature)
+            .is_some_and(|signature| signature == target);
+        let _ = diagnostic;
+    }
+    let passed = tool_matches && original_source_matches && final_match;
+    let outcome = if passed {
+        Outcome::Pass
+    } else {
+        Outcome::Unverified
+    };
+    let reduction = serde_json::json!({
+        "schema": 1,
+        "outcome": outcome,
+        "stage": "charon",
+        "seed": seed,
+        "original_size": original_size,
+        "reduced_size": reduced_size,
+        "budget": options.reduce_budget,
+        "tool_matches": tool_matches,
+        "original_source_matches": original_source_matches,
+        "source": reduced_size.map(|_| "reduced/source.rs"),
+        "source_blake3": if reduced_size.is_some() { Some(source_blake3) } else { None },
+        "original_diagnostic": original,
+        "replayed_diagnostic": replayed,
+        "final_replay_matches": final_match,
+        "proposals": proposals,
+        "detail": if passed {
+            "The reduced Charon failure replayed"
+        } else {
+            "The reduced Charon failure did not replay"
+        },
+    });
+    session.write("reduction.json", &reduction)?;
+    session.finish(
+        &serde_json::json!({
+            "schema": 1,
+            "outcome": outcome,
+            "reduction": "reduction.json",
+        }),
+        passed,
+    )
+}
+
+fn charon_failure(
+    session: &mut Session,
+    charon: &Path,
+    version: &str,
+    bytes: &[u8],
+    work: &Path,
+) -> Result<Option<String>> {
+    match snapshots::write_charon_llbc(
+        session,
+        charon,
+        version,
+        bytes,
+        work,
+        "pipeline-reduce-charon",
+        &["--rustc-arg=--crate-type=lib", "--preset=eurydice"],
+    ) {
+        Ok(_) => Ok(None),
+        Err(error) => Ok(Some(first_line(&error.to_string()))),
+    }
 }
 
 fn replay_pipeline(session: &mut Session, retained: &Path, options: &Options) -> Result<bool> {

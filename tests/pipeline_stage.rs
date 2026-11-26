@@ -39,7 +39,7 @@ fn a_charon_crash_is_a_translator_stage_failure() {
         .arg("--cases")
         .arg("1")
         .arg("--size")
-        .arg("3")
+        .arg("8")
         .arg("--min-free-mib")
         .arg("0")
         .output()
@@ -83,6 +83,35 @@ fn a_charon_crash_is_a_translator_stage_failure() {
     assert_eq!(recheck["source_hash_matches"], true);
     assert_eq!(recheck["tool_matches"], true);
     assert_eq!(recheck["diagnostic_matches"], true);
+
+    let reduce_out = root.join("reduced");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&reduce_out)
+        .arg("--reduce")
+        .arg(&out)
+        .arg("--charon")
+        .arg(&charon)
+        .arg("--min-free-mib")
+        .arg("0")
+        .arg("--reduce-budget")
+        .arg("8")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let reduction: serde_json::Value =
+        serde_json::from_slice(&fs::read(reduce_out.join("reduction.json")).unwrap()).unwrap();
+    assert_eq!(reduction["outcome"], "pass");
+    assert_eq!(reduction["reduced_size"], 3);
+    assert_eq!(reduction["final_replay_matches"], true);
+    assert_eq!(reduction["original_source_matches"], true);
+    assert_eq!(reduction["proposals"][0]["size"], 3);
+    let reduced_source = reduce_out.join("reduced/source.rs");
+    assert!(reduced_source.is_file());
+    let reduced_hash = blake3::hash(&fs::read(&reduced_source).unwrap())
+        .to_hex()
+        .to_string();
+    assert_eq!(reduction["source_blake3"], reduced_hash);
 
     fs::write(
         &charon,
