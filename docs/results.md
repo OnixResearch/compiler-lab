@@ -870,6 +870,14 @@ No Lattice cohort or consumer execution ran.
 The [receipt](../validation/protocol_correspondence/receipt.json) records the gate.
 This record tracks [#187](https://github.com/brittonr/compiler-lab/issues/187).
 
+### Fil-C gate
+
+No Fil-C toolchain is available.
+No scalar C case ran.
+The distinct trap outcome is not implemented.
+The [receipt](../validation/filc/receipt.json) records the gate.
+This record tracks [#173](https://github.com/brittonr/compiler-lab/issues/173).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
