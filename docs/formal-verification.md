@@ -865,6 +865,7 @@ The shared default is `30000`, which stops every admitted case, so name a longer
 `--generation switch` generates one fixed switch shape from the seed. A sweep over seeds 0 through 23 admits two shapes: seed 21 (`word_wrap`) proves in 113 s, and seed 22 (no arms) proves too. The other 22 seeds report `unsupported` at once with the span rule.
 A temporary `BI_br_table` and `BI_cvtop` guard let a dense module pass the feature guard.
 The equality-chain replay still exceeded 40 seconds at bounds 12 through 24.
+A single concrete arm also exceeded 120 seconds because the branch table holds 256 entries.
 Dense switches remain unsupported until the replay has a bounded proof.
 `inventory.json` pins those 24 verdicts, and a test reads them back against the admission.
 The switch profile keeps one step, so `--size` does not change its case.
