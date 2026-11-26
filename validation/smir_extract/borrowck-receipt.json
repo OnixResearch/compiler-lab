@@ -3,22 +3,43 @@
   "issue": 197,
   "toolchain": "nightly-2026-10-26",
   "compiler": "rustc 1.101.0-nightly (76456a688 2026-10-25)",
-  "extractor_sha256": "310896034554a39f41f817eb222f591c01f4bd2ef4514f18d309d7db1b82768b",
-  "fixture_sha256": "aeecbcd5e38c8aa6c02a047351df88c6ef847ad9249e6512a5ac1876b8a38968",
+  "extractor_sha256": "db4afd3cc08f473b63c0239d21a705772baf0446154bbb2636b45d2e9c6b1afe",
+  "fixture_sha256": "84e3189e0a6deb6f8dbae4615171230c11e342fbe2b54f300d8f8115f1521dd9",
   "build": "pass",
   "run": {
-    "outcome": "blocked",
-    "error": "attempted to read from stolen value: rustc_middle::mir::Body<'_>",
-    "reason": "The after_analysis callback runs after the optimized body is consumed, so get_bodies_with_borrowck_facts cannot read it."
+    "outcome": "pass",
+    "items": {
+      "caller": {
+        "borrows": [
+          "mut (*_1)",
+          "mut (*_5)",
+          "mut _2"
+        ],
+        "drops": 0
+      },
+      "checked_set": {
+        "borrows": [],
+        "drops": 0
+      },
+      "pure_add": {
+        "borrows": [],
+        "drops": 0
+      },
+      "write_through": {
+        "borrows": [],
+        "drops": 0
+      }
+    }
   },
   "checks": {
-    "borrow_set": false,
+    "borrow_set": true,
     "move_drop": false,
     "summaries": false
   },
   "limitations": [
-    "The extractor builds but the run panics on the stolen optimized body.",
-    "No borrow, move, or drop fact was exported.",
+    "The caller body exposes the three const mutable borrows.",
+    "The callees show no borrow because the mutable reference arrives as a parameter.",
+    "No move or initialization dataflow ran.",
     "No may-effect summary ran.",
     "The default lanes stay unchanged."
   ]

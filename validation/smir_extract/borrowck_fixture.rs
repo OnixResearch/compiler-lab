@@ -19,3 +19,9 @@ pub fn checked_set(ledger: &mut Ledger, value: u64) -> Result<(), &'static str> 
     ledger.total = value;
     Ok(())
 }
+
+pub fn caller(ledger: &mut Ledger) -> Result<(), &'static str> {
+    let mut x = 0u64;
+    write_through(&mut x, 5);
+    checked_set(ledger, 7)
+}

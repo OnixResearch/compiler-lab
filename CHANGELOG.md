@@ -50,6 +50,7 @@
 - Record the a-mir-formality gate.
 - Record the Flux refinement gate.
 - Add the borrow, move, and drop extractor.
+- Hook the borrowck query and export the borrow set.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.

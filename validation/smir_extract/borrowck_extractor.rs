@@ -2,68 +2,28 @@
 //! Extract borrow, move, and drop facts for the local bodies.
 
 extern crate rustc_borrowck;
+extern crate rustc_data_structures;
+extern crate rustc_errors;
 extern crate rustc_driver;
 extern crate rustc_interface;
 extern crate rustc_middle;
+extern crate rustc_session;
+extern crate rustc_span;
+
+use std::sync::{Mutex, OnceLock};
 
 use rustc_borrowck::consumers::{ConsumerOptions, get_bodies_with_borrowck_facts};
 use rustc_driver::{Callbacks, Compilation};
 use rustc_interface::interface::Compiler;
 use rustc_middle::mir::TerminatorKind;
+use rustc_middle::util::Providers;
 use rustc_middle::ty::TyCtxt;
+use rustc_session::Session;
+
+static ITEMS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn escape(text: &str) -> String {
     text.replace('\\', "\\\\").replace('"', "\\\"")
-}
-
-struct Extract;
-
-impl Callbacks for Extract {
-    fn after_analysis<'tcx>(&mut self, _compiler: &Compiler, tcx: TyCtxt<'tcx>) -> Compilation {
-        let mut items: Vec<String> = Vec::new();
-        for def_id in tcx.hir_body_owners() {
-            let name = tcx.def_path_str(def_id);
-            let facts = get_bodies_with_borrowck_facts(
-                tcx,
-                def_id,
-                ConsumerOptions::RegionInferenceContext,
-            );
-            let Some(body) = facts.get(&def_id) else { continue };
-            let mut borrows: Vec<String> = body
-                .borrow_set
-                .iter()
-                .map(|borrow| {
-                    format!(
-                        "{} {}",
-                        match borrow.kind() {
-                            rustc_middle::mir::BorrowKind::Shared => "shared",
-                            rustc_middle::mir::BorrowKind::Mut { .. } => "mut",
-                            rustc_middle::mir::BorrowKind::Fake(_) => "fake",
-                        },
-                        escape(&format!("{:?}", borrow.borrowed_place())),
-                    )
-                })
-                .collect();
-            borrows.sort();
-            let drops = body
-                .body
-                .basic_blocks
-                .iter()
-                .filter(|block| {
-                    matches!(block.terminator().kind, TerminatorKind::Drop { .. })
-                })
-                .count();
-            items.push(format!(
-                "{{\"name\":\"{}\",\"borrows\":{},\"drops\":{}}}",
-                escape(&name),
-                serde_like(&borrows),
-                drops,
-            ));
-        }
-        items.sort();
-        println!("{{\"schema\":1,\"items\":[{}]}}", items.join(","));
-        Compilation::Stop
-    }
 }
 
 fn serde_like(values: &[String]) -> String {
@@ -73,6 +33,92 @@ fn serde_like(values: &[String]) -> String {
         .collect::<Vec<_>>()
         .join(",");
     format!("[{inner}]")
+}
+
+fn record(tcx: TyCtxt<'_>, def_id: rustc_span::def_id::LocalDefId) {
+    let facts = get_bodies_with_borrowck_facts(
+        tcx,
+        def_id,
+        ConsumerOptions::RegionInferenceContext,
+    );
+    let Some(body) = facts.get(&def_id) else { return };
+    let name = tcx.def_path_str(def_id);
+    let mut borrows: Vec<String> = body
+        .borrow_set
+        .iter()
+        .map(|borrow| {
+            format!(
+                "{} {}",
+                match borrow.kind() {
+                    rustc_middle::mir::BorrowKind::Shared => "shared",
+                    rustc_middle::mir::BorrowKind::Mut { .. } => "mut",
+                    rustc_middle::mir::BorrowKind::Fake(_) => "fake",
+                },
+                escape(&format!("{:?}", borrow.borrowed_place())),
+            )
+        })
+        .collect();
+    borrows.sort();
+    let drops = body
+        .body
+        .basic_blocks
+        .iter()
+        .filter(|block| matches!(block.terminator().kind, TerminatorKind::Drop { .. }))
+        .count();
+    ITEMS.lock().unwrap().push(format!(
+        "{{\"name\":\"{}\",\"borrows\":{},\"drops\":{}}}",
+        escape(&name),
+        serde_like(&borrows),
+        drops,
+    ));
+}
+
+type MirBorrowckFn = for<'tcx> fn(
+    TyCtxt<'tcx>,
+    rustc_span::def_id::LocalDefId,
+) -> Result<
+    &'tcx rustc_data_structures::fx::FxIndexMap<
+        rustc_span::def_id::LocalDefId,
+        rustc_middle::ty::DefinitionSiteHiddenType<'tcx>,
+    >,
+    rustc_errors::ErrorGuaranteed,
+>;
+
+static ORIGINAL: OnceLock<MirBorrowckFn> = OnceLock::new();
+
+fn wrapped_mir_borrowck(
+    tcx: TyCtxt<'_>,
+    def_id: rustc_span::def_id::LocalDefId,
+) -> Result<
+    &rustc_data_structures::fx::FxIndexMap<
+        rustc_span::def_id::LocalDefId,
+        rustc_middle::ty::DefinitionSiteHiddenType<'_>,
+    >,
+    rustc_errors::ErrorGuaranteed,
+> {
+    let result = (ORIGINAL.get().unwrap())(tcx, def_id);
+    record(tcx, def_id);
+    result
+}
+
+fn override_queries(_session: &Session, providers: &mut Providers) {
+    let _ = ORIGINAL.set(providers.queries.mir_borrowck);
+    providers.queries.mir_borrowck = wrapped_mir_borrowck;
+}
+
+struct Extract;
+
+impl Callbacks for Extract {
+    fn config(&mut self, config: &mut rustc_interface::Config) {
+        config.override_queries = Some(override_queries);
+    }
+
+    fn after_analysis<'tcx>(&mut self, _compiler: &Compiler, _tcx: TyCtxt<'tcx>) -> Compilation {
+        let mut items = ITEMS.lock().unwrap().clone();
+        items.sort();
+        println!("{{\"schema\":1,\"items\":[{}]}}", items.join(","));
+        Compilation::Stop
+    }
 }
 
 fn main() {

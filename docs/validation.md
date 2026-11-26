@@ -1034,9 +1034,11 @@ The record also holds monomorphized instances beside the definition-level items:
 The `wrap::<u32>` instance is required, so a generic static call resolves to a real body.
 It also keeps the compiler flags and the external crate names, so a feature or dependency change is visible in the identity.
 
-The borrow, move, and drop extractor builds against `rustc_borrowck` and `rustc_mir_dataflow` with the same nightly.
-The `after_analysis` callback runs after the optimized body is consumed, so `get_bodies_with_borrowck_facts` hits a stolen body.
-The [receipt](../validation/smir_extract/borrowck-receipt.json) records the build pass and the blocked run.
+The borrow, move, and drop extractor hooks the `mir_borrowck` query through `override_queries` and collects each body before the optimized body is consumed.
+The `caller` body exposes three mutable borrows: `(*_1)`, `(*_5)`, and `_2`.
+The pure and callee bodies show no borrow because the mutable reference arrives as a parameter.
+The [receipt](../validation/smir_extract/borrowck-receipt.json) records the build pass and the borrow set.
+No move dataflow or may-effect summary ran.
 Numeric compiler ids never leave the process.
 The fixture covers a cross-module call (`inner::helper`), a generic `wrap` instance, a struct, a branch, and a tuple return.
 
