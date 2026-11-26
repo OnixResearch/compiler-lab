@@ -570,6 +570,13 @@ The `syn` provider stays the default, and the two providers are exclusive.
 The [live control](../validation/source_fuzz/ast_grep_live/run/report.json) uses a local fake that returns one shift edit.
 It proves the provider path, not a real ast-grep match.
 The saved receipt pilot above uses the real ast-grep proposals.
+The [real mutation pilot](../validation/source_fuzz/ast_grep_real/receipt.json) scans two seeds with the six tracked rules.
+It compares eight ast-grep trials with eight `syn` trials at one sampling seed.
+Both providers admit both seeds and compile every trial.
+The ast-grep provider applies one rule edit per trial.
+The `syn` provider applies one to four expression edits per trial.
+A second run with the same seed produced the same mutation records.
+The pilot is compile-only and reports no defect.
 A campaign needs at least one trial, and a zero count is an invalid argument.
 Internal-feature seeds need `--include-internal`.
 Each failure has an explicit contract, such as an ICE marker or assertion.

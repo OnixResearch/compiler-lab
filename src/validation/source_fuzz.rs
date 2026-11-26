@@ -3774,6 +3774,36 @@ mod tests {
         assert!(trial.failure.is_none());
     }
 
+    #[test]
+    fn tracked_ast_grep_mutation_receipt_matches_its_fixture() -> Result<()> {
+        use sha2::{Digest, Sha256};
+
+        fn sha256_hex(bytes: &[u8]) -> String {
+            let mut hasher = Sha256::new();
+            hasher.update(bytes);
+            format!("{:x}", hasher.finalize())
+        }
+
+        let root =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/source_fuzz/ast_grep_real");
+        let receipt: serde_json::Value =
+            serde_json::from_slice(&fs::read(root.join("receipt.json"))?)?;
+        assert_eq!(
+            receipt["fixture"]["manifest_sha256"],
+            sha256_hex(&fs::read(root.join("manifest.json"))?)
+        );
+        let seeds = receipt["fixture"]["seeds"]
+            .as_array()
+            .context("The receipt has no fixture seeds")?;
+        assert_eq!(seeds.len(), 2);
+        for seed in seeds {
+            let id = seed["id"].as_str().context("A seed has no id")?;
+            let bytes = fs::read(root.join(format!("{id}.rs")))?;
+            assert_eq!(seed["sha256"], sha256_hex(&bytes), "{id}");
+        }
+        Ok(())
+    }
+
     #[cfg(unix)]
     #[test]
     fn live_ast_grep_provider_compiles_a_rule_edit() {
