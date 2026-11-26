@@ -710,7 +710,7 @@ This record tracks [#247](https://github.com/brittonr/compiler-lab/issues/247).
 Clang can emit BPF.
 A pinned ubpf interpreter and its arm64 JIT both return 42 for the frozen `ctx[0] + ctx[1]` program on the input `[20, 22]`.
 No llvmbpf JIT or AOT runner is present, so the AOT differential did not run.
-No eBPF diagnostic repair comparison ran.
+No eBPF diagnostic repair comparison ran: the host is Darwin arm64, which has no kernel verifier, and Nixpkgs has no `bpfix` package.
 The [receipt](../validation/ebpf/receipt.json) records the gate.
 This record tracks [#249](https://github.com/brittonr/compiler-lab/issues/249) and [#248](https://github.com/brittonr/compiler-lab/issues/248).
 
