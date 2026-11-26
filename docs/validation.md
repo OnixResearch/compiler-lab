@@ -4687,6 +4687,7 @@ A `--timeout-s` budget turns an overrun into a distinct `timeout` outcome.
 The receipt records a `retain-current` decision and the measured wall times.
 The receipt also records a concrete iddqd library-test baseline.
 That baseline covers seven library tests and is not a same-case comparison.
+The receipt names those tests.
 The baseline records a package-clean build and a warm test run.
 A same-case Miri or ASan comparison is unavailable because the laws use symbolic nondeterminism.
 

@@ -153,6 +153,7 @@ def concrete_baseline():
     )
     warm_wall = time.monotonic() - warm_started
     cold_output = cold.stdout + cold.stderr
+    test_names = re.findall(r"^test (\S+) \.\.\. ok$", cold_output, re.MULTILINE)
     passed = sum(int(n) for n in re.findall(r"test result: ok\. (\d+) passed", cold_output))
     failed = sum(
         int(n)
@@ -165,6 +166,7 @@ def concrete_baseline():
         "cold_wall_s": round(cold_wall, 2),
         "wall_s": round(warm_wall, 2),
         "tests": passed,
+        "test_names": test_names,
         "failed": failed,
         "same_case": False,
         "detail": "The concrete library tests are separate from the bounded symbolic harness.",

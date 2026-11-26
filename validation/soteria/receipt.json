@@ -46,7 +46,7 @@
         "::item_set_insert_assigns_dense_indexes$"
       ],
       "exit_code": 0,
-      "wall_s": 4.03,
+      "wall_s": 4.84,
       "proofs": 1,
       "outcome": "pass",
       "coverage": {
@@ -57,9 +57,9 @@
       },
       "sequential_atomics": false,
       "tail": [
-        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 18.54ms, ran 1 branch",
+        "note: iddqd::proofs::item_set_insert_assigns_dense_indexes: done in 18.55ms, ran 1 branch",
         "",
-        "Compiling... done in 3.88s"
+        "Compiling... done in 4.68s"
       ]
     },
     "law_suite": {
@@ -73,7 +73,7 @@
         "--ignore-leaks"
       ],
       "exit_code": 0,
-      "wall_s": 44.23,
+      "wall_s": 43.93,
       "proofs": 12,
       "outcome": "pass",
       "coverage": {
@@ -86,7 +86,7 @@
       "tail": [
         "note: soteria::tri_hash_map::overwrite_fail_fast_is_sound#1: done in 0.22s, ran 1 branch",
         "",
-        "Compiling... done in 16.12s"
+        "Compiling... done in 14.49s"
       ]
     }
   },
@@ -101,9 +101,9 @@
     "detail": "A changed expected value must fail the assertion.",
     "exit_code": 1,
     "tail": [
-      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.86s, ran 1 branch",
+      "note: soteria::tri_hash_map::lawful_roundtrip#1: done in 0.87s, ran 1 branch",
       "",
-      "Compiling... done in 16.28s"
+      "Compiling... done in 15.84s"
     ],
     "replay_command": [
       "scripts/soteria-rust",
@@ -127,9 +127,18 @@
       "--no-fail-fast"
     ],
     "outcome": "pass",
-    "cold_wall_s": 1.93,
+    "cold_wall_s": 1.92,
     "wall_s": 0.23,
     "tests": 7,
+    "test_names": [
+      "support::btree_table::tests::prepare_insert_under_lying_equal_does_not_spuriously_panic",
+      "support::item_set::tests::clone_preserves_free_chain_and_values",
+      "id_hash_map::imp::tests::reserve_rehash_uses_cached_hash",
+      "support::item_set::tests::compact_without_holes_returns_identity_remap",
+      "support::item_set::tests::free_chain_is_lifo_and_well_formed",
+      "support::item_set::tests::compact_fills_middle_holes",
+      "support::btree_table::tests::remap_indexes_does_not_call_user_ord"
+    ],
     "failed": 0,
     "same_case": false,
     "detail": "The concrete library tests are separate from the bounded symbolic harness."
@@ -164,11 +173,11 @@
     "status": "retain-current",
     "reason": "The bounded symbolic laws stay opt-in. The concrete Miri lane does not execute this symbolic harness.",
     "measured": {
-      "library_proof_wall_s": 4.03,
-      "law_suite_wall_s": 44.23,
-      "total_wall_s": 48.26,
-      "concrete_lib_wall_s": 1.93,
-      "total_with_concrete_wall_s": 50.19
+      "library_proof_wall_s": 4.84,
+      "law_suite_wall_s": 43.93,
+      "total_wall_s": 48.77,
+      "concrete_lib_wall_s": 1.92,
+      "total_with_concrete_wall_s": 50.69
     },
     "unmeasured": [
       "A same-case Miri or ASan comparison is unavailable because the laws use symbolic nondeterminism."
