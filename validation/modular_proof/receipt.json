@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "issue": [127, 128, 129, 130],
+  "checks": {
+    "aeneas_contracts": false,
+    "llbc_lean": false,
+    "caller_callee": false,
+    "linked_abi": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No all-input Aeneas Lean model contract ran.",
+    "No retained LLBC-to-Lean correspondence ran.",
+    "No caller/callee contract composition ran.",
+    "No linked-byte ABI boundary proof ran.",
+    "The default lanes stay unchanged."
+  ]
+}

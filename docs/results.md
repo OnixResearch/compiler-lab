@@ -1034,6 +1034,15 @@ No unbounded FIFO or ready/valid induction proof ran.
 The [receipt](../validation/proof_milestones/receipt.json) records the shared gate.
 This record tracks [#131](https://github.com/brittonr/compiler-lab/issues/131), [#132](https://github.com/brittonr/compiler-lab/issues/132), [#133](https://github.com/brittonr/compiler-lab/issues/133), [#134](https://github.com/brittonr/compiler-lab/issues/134), [#135](https://github.com/brittonr/compiler-lab/issues/135), [#137](https://github.com/brittonr/compiler-lab/issues/137), and [#138](https://github.com/brittonr/compiler-lab/issues/138).
 
+### Modular proof gate
+
+No all-input Aeneas Lean model contract ran.
+No retained LLBC-to-Lean correspondence ran.
+No caller/callee contract composition ran.
+No linked-byte ABI boundary proof ran.
+The [receipt](../validation/modular_proof/receipt.json) records the shared gate.
+This record tracks [#127](https://github.com/brittonr/compiler-lab/issues/127), [#128](https://github.com/brittonr/compiler-lab/issues/128), [#129](https://github.com/brittonr/compiler-lab/issues/129), and [#130](https://github.com/brittonr/compiler-lab/issues/130).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
