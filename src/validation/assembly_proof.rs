@@ -1714,12 +1714,21 @@ mod admission_tests {
 
     #[test]
     fn truncated_process_evidence_cannot_authorize_admission() {
-        let mut process = crate::process::ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: crate::process::ProcessStatus::Success,
-        exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
-        elapsed_ms: 0,};
+        let mut process = crate::process::ProcessOutput {
+            peak_group_rss_bytes: None,
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
+            status: crate::process::ProcessStatus::Success,
+            exit_code: Some(0),
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
+            stdout: String::new(),
+            stderr: String::new(),
+            elapsed_ms: 0,
+        };
         assert!(!output_truncated(&process));
         process.stderr = "\n[compiler-lab: output limit reached]\n".into();
         assert!(output_truncated(&process));

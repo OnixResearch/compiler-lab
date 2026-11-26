@@ -660,10 +660,7 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         )?;
         (
             serde_json::from_slice(&bytes).with_context(|| {
-                format!(
-                    "The ELF inventory does not decode at {}",
-                    path.display()
-                )
+                format!("The ELF inventory does not decode at {}", path.display())
             })?,
             path.parent().unwrap_or(Path::new(".")).to_owned(),
         )

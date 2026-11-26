@@ -1067,9 +1067,7 @@ const PROFILES: &[ProfileFact] = &[
         tools: &["wasm2c", "cc"],
         prerequisites: &["The pinned WABT wasm2c build and runtime sources exist."],
         host_constraints: &[],
-        unsupported_case_features: &[
-            "Tables, imports, and non-scalar trap profiles are deferred.",
-        ],
+        unsupported_case_features: &["Tables, imports, and non-scalar trap profiles are deferred."],
         restrictions: &["The lance covers exact scalar and bounded-buffer modules."],
     },
     ProfileFact {
@@ -1474,7 +1472,10 @@ const PROFILES: &[ProfileFact] = &[
         id: "sql-rust",
         purpose: "Compare generated query Rust rows with SQLite.",
         tools: &[],
-        prerequisites: &["A SQLite command and a Rust toolchain.", "One fixed table and query."],
+        prerequisites: &[
+            "A SQLite command and a Rust toolchain.",
+            "One fixed table and query.",
+        ],
         host_constraints: &[],
         unsupported_case_features: &["Arbitrary SQL"],
         restrictions: &["Injected SQL starts a new comparison."],
@@ -1925,9 +1926,8 @@ pub fn run(options: Options) -> Result<bool> {
             "The output path already exists at {}, so the command needs another path",
             out.display()
         );
-        fs::create_dir_all(out).with_context(|| {
-            format!("The output directory is not usable at {}", out.display())
-        })?;
+        fs::create_dir_all(out)
+            .with_context(|| format!("The output directory is not usable at {}", out.display()))?;
         let path = out.join("capabilities.json");
         fs::write(&path, &bytes)
             .with_context(|| format!("Write the capabilities file at {}", path.display()))?;

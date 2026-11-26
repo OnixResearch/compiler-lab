@@ -145,10 +145,7 @@ fn verdicts(
         return unavailable(
             session,
             "vermilion-differential",
-            &format!(
-                "The differential script is absent at {}",
-                script.display()
-            ),
+            &format!("The differential script is absent at {}", script.display()),
         );
     }
     let python = match tools::locate(None, python) {

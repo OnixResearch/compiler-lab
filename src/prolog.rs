@@ -110,7 +110,14 @@ fn transform(op: Op, x: &str, rhs: &str, next: &str, tag: &str) -> Vec<String> {
 ///
 /// Both words keep their low `bits` bits. The signed operations read them as `bits`-bit
 /// two's complement integers. Every value stays an unbounded integer until the final mask.
-fn narrow(op: Op, (bits, signed): (u32, bool), x: &str, rhs: &str, next: &str, tag: &str) -> Vec<String> {
+fn narrow(
+    op: Op,
+    (bits, signed): (u32, bool),
+    x: &str,
+    rhs: &str,
+    next: &str,
+    tag: &str,
+) -> Vec<String> {
     let all = (1_u64 << bits) - 1;
     let sign = 1_u64 << (bits - 1);
     let top = bits - 1;
@@ -404,8 +411,11 @@ pub fn source(case: &Case) -> String {
                     writeln!(out, "    loop_run_{index}({}, Y, {}),", accumulator, next).unwrap();
                 } else {
                     let base = operand(source, immediate, "X0", &slots);
-                    writeln!(out, "    loop_run_{index}({accumulator}, Y, {base}, {next}),")
-                        .unwrap();
+                    writeln!(
+                        out,
+                        "    loop_run_{index}({accumulator}, Y, {base}, {next}),"
+                    )
+                    .unwrap();
                 }
             }
             Step::Load { index: buffer } => {

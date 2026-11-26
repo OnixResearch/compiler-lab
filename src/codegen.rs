@@ -212,11 +212,9 @@ fn flag_path(path: &Path) -> Result<&str> {
 
 fn required_file(path: &Path, tool: &str, role: &str) -> Result<FileIdentity> {
     if !path.is_file() {
-        return Err(unavailable(
-            tool,
-            format!("No {role} file exists at {}", path.display()),
-        )
-        .into());
+        return Err(
+            unavailable(tool, format!("No {role} file exists at {}", path.display())).into(),
+        );
     }
     file_identity(path)
 }

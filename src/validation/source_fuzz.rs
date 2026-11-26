@@ -656,7 +656,12 @@ pub fn run(options: Options) -> Result<bool> {
                 passed: true,
             };
             let seed_directory = session.root.join("external");
-            prepare_trial(&seed_directory, &input, &session.root, &input.original_source)?;
+            prepare_trial(
+                &seed_directory,
+                &input,
+                &session.root,
+                &input.original_source,
+            )?;
             let mut records = Vec::new();
             let mut compile_failures = 0;
             for (index, (id, producer, verdict)) in admitted.iter().enumerate() {
@@ -694,7 +699,10 @@ pub fn run(options: Options) -> Result<bool> {
                 };
                 records.push(record);
             }
-            let admitted_count = records.iter().filter(|record| record["admitted"] == serde_json::json!(true)).count();
+            let admitted_count = records
+                .iter()
+                .filter(|record| record["admitted"] == serde_json::json!(true))
+                .count();
             let rejected = records.len() - admitted_count;
             report.outcome = if admitted_count == 0 {
                 Outcome::Unverified
@@ -776,10 +784,7 @@ fn load_manifest(path: Option<&Path>) -> Result<(Manifest, PathBuf)> {
                 .unwrap_or(Path::new("."))
                 .canonicalize()
                 .with_context(|| {
-                    format!(
-                        "The manifest directory is not usable at {}",
-                        path.display()
-                    )
+                    format!("The manifest directory is not usable at {}", path.display())
                 })?,
         )
     } else {
@@ -1093,8 +1098,19 @@ fn load_external(
     base: &Path,
     manifest: &ExternalManifest,
     max_source_bytes: usize,
-) -> Result<(Input, Vec<(String, serde_json::Value, std::result::Result<String, String>)>)> {
-    ensure!(manifest.schema == 1, "The external manifest names schema {}", manifest.schema);
+) -> Result<(
+    Input,
+    Vec<(
+        String,
+        serde_json::Value,
+        std::result::Result<String, String>,
+    )>,
+)> {
+    ensure!(
+        manifest.schema == 1,
+        "The external manifest names schema {}",
+        manifest.schema
+    );
     ensure!(
         manifest.candidates.len() <= manifest.budget.candidates,
         "The manifest holds {} candidates and declares a budget of {}",
@@ -1142,9 +1158,7 @@ fn load_external(
     let mut ids = BTreeSet::new();
     let mut admitted = Vec::new();
     for candidate in &manifest.candidates {
-        let verdict = if !ids.insert(candidate.id.clone())
-            || conflicted.contains(&candidate.id)
-        {
+        let verdict = if !ids.insert(candidate.id.clone()) || conflicted.contains(&candidate.id) {
             Err("duplicate_identity".into())
         } else {
             let path = base.join(&candidate.source);
@@ -1979,8 +1993,7 @@ fn expression_proposals(
     fs::create_dir_all(&scratch)?;
     let path = scratch.join("source-current.rs");
     fs::write(&path, source)?;
-    let mut candidates =
-        ast_grep_candidates(session, reducer.exe, reducer.rules, &path, source)?;
+    let mut candidates = ast_grep_candidates(session, reducer.exe, reducer.rules, &path, source)?;
     candidates.sort_by(|left, right| {
         (
             left.start,
@@ -1997,7 +2010,12 @@ fn expression_proposals(
     });
     let mut proposals = Vec::new();
     for candidate in candidates {
-        let updated = ast_grep::apply(source, candidate.start, candidate.end, &candidate.replacement)?;
+        let updated = ast_grep::apply(
+            source,
+            candidate.start,
+            candidate.end,
+            &candidate.replacement,
+        )?;
         if updated.len() >= source.len() {
             continue;
         }
@@ -2006,7 +2024,10 @@ fn expression_proposals(
             rule: Some(candidate.rule.clone()),
             identity: format!(
                 "ast-grep[{}]: {}..{} -> {}",
-                candidate.rule, candidate.matched_start, candidate.matched_end, candidate.replacement
+                candidate.rule,
+                candidate.matched_start,
+                candidate.matched_end,
+                candidate.replacement
             ),
             source: updated,
         });
@@ -2131,14 +2152,7 @@ fn reduce(
                 continue;
             }
             let (step, accepted_path) = attempt_reduction(
-                session,
-                compiler,
-                original,
-                directory,
-                &source,
-                &proposal,
-                expected,
-                attempt,
+                session, compiler, original, directory, &source, &proposal, expected, attempt,
             )?;
             attempt += 1;
             result.attempts += 1;
@@ -2210,14 +2224,7 @@ fn reduce(
                 continue;
             }
             let (step, accepted_path) = attempt_reduction(
-                session,
-                compiler,
-                original,
-                directory,
-                &source,
-                &proposal,
-                expected,
-                attempt,
+                session, compiler, original, directory, &source, &proposal, expected, attempt,
             )?;
             attempt += 1;
             result.attempts += 1;
@@ -2316,10 +2323,7 @@ fn replay(
 ) -> Result<bool> {
     let root = bundle.canonicalize().map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
-            anyhow::anyhow!(
-                "The source-fuzz bundle is absent at {}",
-                bundle.display()
-            )
+            anyhow::anyhow!("The source-fuzz bundle is absent at {}", bundle.display())
         } else {
             anyhow::Error::new(error).context(format!(
                 "The source-fuzz bundle is unreadable at {}",
@@ -2328,7 +2332,10 @@ fn replay(
         }
     })?;
     let record = contained_file(&root, Path::new("trial.json")).with_context(|| {
-        format!("Cannot read the source trial {}", root.join("trial.json").display())
+        format!(
+            "Cannot read the source trial {}",
+            root.join("trial.json").display()
+        )
     })?;
     let original: Trial = serde_json::from_slice(
         &fs::read(&record)
@@ -2592,17 +2599,26 @@ mod tests {
     }
 
     fn rejected(stderr: &str, exit_code: Option<i32>) -> ProcessOutput {
-        ProcessOutput{peak_group_rss_bytes: None, status: ProcessStatus::Failure,
-        exit_code,
-        termination: exit_code.map_or_else(
-            || {
-                crate::process::ProcessTermination::unknown(
-                    crate::process::UnknownTermination::Unavailable,
-                )
-            },
-            crate::process::ProcessTermination::exit,
-        ),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.into(),
-        elapsed_ms: 1,}
+        ProcessOutput {
+            peak_group_rss_bytes: None,
+            status: ProcessStatus::Failure,
+            exit_code,
+            termination: exit_code.map_or_else(
+                || {
+                    crate::process::ProcessTermination::unknown(
+                        crate::process::UnknownTermination::Unavailable,
+                    )
+                },
+                crate::process::ProcessTermination::exit,
+            ),
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
+            stdout: String::new(),
+            stderr: stderr.into(),
+            elapsed_ms: 1,
+        }
     }
 
     #[cfg(unix)]
@@ -3605,14 +3621,16 @@ mod tests {
             "{reduction:?}"
         );
         assert!(
-            reduction.steps.iter().any(|step| step.kind == "remove-item"),
+            reduction
+                .steps
+                .iter()
+                .any(|step| step.kind == "remove-item"),
             "{reduction:?}"
         );
         assert_eq!(reduction.termination, "exhausted");
-        let final_source = fs::read_to_string(
-            session.root.join(&reduction.final_trial).join("source.rs"),
-        )
-        .unwrap();
+        let final_source =
+            fs::read_to_string(session.root.join(&reduction.final_trial).join("source.rs"))
+                .unwrap();
         assert!(!final_source.contains("0x2a + 0"), "{final_source}");
         assert!(final_source.contains("0x2a"), "{final_source}");
     }

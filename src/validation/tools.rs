@@ -132,7 +132,10 @@ fn absent_detail(tools: &[ToolReport]) -> Option<String> {
     match absent.len() {
         0 => None,
         1 => Some(format!("The host lacks 1 tool: {}.", names[0])),
-        count => Some(format!("The host lacks {count} tools: {}.", name_list(&names))),
+        count => Some(format!(
+            "The host lacks {count} tools: {}.",
+            name_list(&names)
+        )),
     }
 }
 

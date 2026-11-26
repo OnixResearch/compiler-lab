@@ -326,7 +326,8 @@ pub fn run(options: Options) -> Result<bool> {
 }
 
 fn fresh(session: &mut Session, options: &Options) -> Result<Report> {
-    let distinct: Program = serde_json::from_str(DISTINCT).context("The embedded program decodes")?;
+    let distinct: Program =
+        serde_json::from_str(DISTINCT).context("The embedded program decodes")?;
     validate_program(&distinct)?;
     let mut repeated = distinct.clone();
     repeated.name = "two-process-repeated".to_owned();
@@ -436,8 +437,14 @@ fn evaluate_case(program: &Program, max_states: u64) -> Result<CaseRun> {
     let capacity_two = run_report(&reference_two, &net_two, &cap2);
     let unbounded_match = reference.completion.is_some()
         && net_unbounded.completion.is_some()
-        && reference.completion.as_ref().map(|path| &path.state.outputs)
-            == net_unbounded.completion.as_ref().map(|path| &path.state.outputs)
+        && reference
+            .completion
+            .as_ref()
+            .map(|path| &path.state.outputs)
+            == net_unbounded
+                .completion
+                .as_ref()
+                .map(|path| &path.state.outputs)
         && reference.completion.as_ref().map(|path| &path.events)
             == net_unbounded.completion.as_ref().map(|path| &path.events);
     let one_match = reference_one.deadlock.is_some()
@@ -448,7 +455,10 @@ fn evaluate_case(program: &Program, max_states: u64) -> Result<CaseRun> {
             == net_one.deadlock.as_ref().map(|path| &path.state);
     let two_match = reference_two.completion.is_some()
         && net_two.completion.is_some()
-        && reference_two.completion.as_ref().map(|path| &path.state.outputs)
+        && reference_two
+            .completion
+            .as_ref()
+            .map(|path| &path.state.outputs)
             == net_two.completion.as_ref().map(|path| &path.state.outputs)
         && reference_two.completion.as_ref().map(|path| &path.events)
             == net_two.completion.as_ref().map(|path| &path.events);
@@ -566,7 +576,11 @@ fn run_report(reference: &Exploration, net: &Exploration, program: &Program) -> 
     }
 }
 
-fn controls(program: &Program, reference: &Exploration, reference_one: &Exploration) -> Vec<ControlRecord> {
+fn controls(
+    program: &Program,
+    reference: &Exploration,
+    reference_one: &Exploration,
+) -> Vec<ControlRecord> {
     let baseline = reference
         .completion
         .as_ref()
@@ -596,7 +610,9 @@ fn controls(program: &Program, reference: &Exploration, reference_one: &Explorat
         .as_ref()
         .map(|path| path.state.outputs.clone())
         .unwrap_or_default();
-    let off_by_one = explore(4096, |state| reference_steps(&with_capacity(program, 2), state));
+    let off_by_one = explore(4096, |state| {
+        reference_steps(&with_capacity(program, 2), state)
+    });
     let premature = State {
         phases: [1, 1],
         channels: [vec![], vec![]],
@@ -618,19 +634,34 @@ fn controls(program: &Program, reference: &Exploration, reference_one: &Explorat
         ControlRecord {
             id: "swapped-fifo",
             expected: "outputs differ",
-            observed: if swapped_outputs == baseline { "same" } else { "differ" }.to_owned(),
+            observed: if swapped_outputs == baseline {
+                "same"
+            } else {
+                "differ"
+            }
+            .to_owned(),
             passed: swapped_outputs != baseline,
         },
         ControlRecord {
             id: "dropped-token",
             expected: "outputs differ",
-            observed: if dropped_outputs == baseline { "same" } else { "differ" }.to_owned(),
+            observed: if dropped_outputs == baseline {
+                "same"
+            } else {
+                "differ"
+            }
+            .to_owned(),
             passed: dropped_outputs != baseline,
         },
         ControlRecord {
             id: "duplicated-token",
             expected: "outputs differ",
-            observed: if duplicated_outputs == baseline { "same" } else { "differ" }.to_owned(),
+            observed: if duplicated_outputs == baseline {
+                "same"
+            } else {
+                "differ"
+            }
+            .to_owned(),
             passed: duplicated_outputs != baseline,
         },
         ControlRecord {
@@ -647,7 +678,12 @@ fn controls(program: &Program, reference: &Exploration, reference_one: &Explorat
         ControlRecord {
             id: "premature-completion",
             expected: "completion is rejected",
-            observed: if premature.complete() { "accepted" } else { "rejected" }.to_owned(),
+            observed: if premature.complete() {
+                "accepted"
+            } else {
+                "rejected"
+            }
+            .to_owned(),
             passed: !premature.complete(),
         },
         ControlRecord {
@@ -762,7 +798,10 @@ fn net_steps(net: &Net, state: &State) -> Vec<Step> {
         }
         match rule.kind {
             EventKind::Send => {
-                if !capacity_allows(&net.channels[rule.channel], state.channels[rule.channel].len()) {
+                if !capacity_allows(
+                    &net.channels[rule.channel],
+                    state.channels[rule.channel].len(),
+                ) {
                     continue;
                 }
                 let token = Token {
@@ -893,7 +932,10 @@ fn compile(program: &Program) -> Net {
 }
 
 fn validate_program(program: &Program) -> Result<()> {
-    ensure!(program.schema == SCHEMA, "The program schema is not {SCHEMA}");
+    ensure!(
+        program.schema == SCHEMA,
+        "The program schema is not {SCHEMA}"
+    );
     ensure!(
         program.processes.len() == 2,
         "The program needs two processes"
@@ -904,7 +946,12 @@ fn validate_program(program: &Program) -> Result<()> {
     );
     for role in Role::ALL {
         ensure!(
-            program.processes.iter().filter(|process| process.role == role).count() == 1,
+            program
+                .processes
+                .iter()
+                .filter(|process| process.role == role)
+                .count()
+                == 1,
             "The program needs one {} process",
             role.name()
         );
@@ -956,7 +1003,10 @@ fn validate_net(net: &Net) -> Result<()> {
         match rule.kind {
             EventKind::Send => ensure!(rule.phase < 2, "A send rule uses a receive phase"),
             EventKind::Receive => {
-                ensure!((2..4).contains(&rule.phase), "A receive rule uses a send phase")
+                ensure!(
+                    (2..4).contains(&rule.phase),
+                    "A receive rule uses a send phase"
+                )
             }
         }
     }
@@ -977,8 +1027,7 @@ impl State {
     }
 
     fn complete(&self) -> bool {
-        self.phases == [4, 4]
-            && self.outputs.iter().all(|output| output.len() == 2)
+        self.phases == [4, 4] && self.outputs.iter().all(|output| output.len() == 2)
     }
 }
 
@@ -1079,11 +1128,11 @@ fn replay(_session: &mut Session, _options: &Options, source: &Path) -> Result<R
     let mut all_match = true;
     for (name, case) in &identity.cases {
         let program_path = source.join(&case.program.path);
-        let program: Program = serde_json::from_slice(
-            &fs::read(&program_path)
-                .with_context(|| format!("Read the retained program at {}", program_path.display()))?,
-        )
-        .context("The retained program does not decode")?;
+        let program: Program =
+            serde_json::from_slice(&fs::read(&program_path).with_context(|| {
+                format!("Read the retained program at {}", program_path.display())
+            })?)
+            .context("The retained program does not decode")?;
         let identities_match = matches(source, &case.program) && matches(source, &case.net);
         all_match &= identities_match;
         let run = evaluate_case(&program, identity.max_states)?;
@@ -1184,7 +1233,10 @@ mod tests {
         let run = explore(4096, |state| reference_steps(&program, state));
         assert!(run.completion.is_none());
         assert!(run.deadlock.is_some());
-        assert_eq!(run.deadlock.expect("The run deadlocks").state.phases, [1, 1]);
+        assert_eq!(
+            run.deadlock.expect("The run deadlocks").state.phases,
+            [1, 1]
+        );
     }
 
     #[test]
@@ -1202,7 +1254,11 @@ mod tests {
         let reference = explore(4096, |state| reference_steps(&program, state));
         let net = explore(4096, |state| net_steps(&net, state));
         assert_eq!(
-            reference.completion.expect("The reference completes").state.outputs,
+            reference
+                .completion
+                .expect("The reference completes")
+                .state
+                .outputs,
             net.completion.expect("The net completes").state.outputs
         );
     }

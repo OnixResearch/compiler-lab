@@ -927,12 +927,21 @@ mod tests {
     #[test]
     fn a_synthesis_failure_keeps_its_cause() {
         fn output(status: ProcessStatus, stderr: &str) -> ProcessOutput {
-            ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-                crate::process::UnknownTermination::Unavailable,
-            ),
-            status,
-            exit_code: None,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.to_owned(),
-            elapsed_ms: 0,}
+            ProcessOutput {
+                peak_group_rss_bytes: None,
+                termination: crate::process::ProcessTermination::unknown(
+                    crate::process::UnknownTermination::Unavailable,
+                ),
+                status,
+                exit_code: None,
+                stdout_utf8: Some(true),
+                stderr_utf8: Some(true),
+                stdout_raw: None,
+                stderr_raw: None,
+                stdout: String::new(),
+                stderr: stderr.to_owned(),
+                elapsed_ms: 0,
+            }
         }
         let defect = "Warning: found logic loop\nERROR: Found 64 problems in 'check -assert'.";
         assert_eq!(

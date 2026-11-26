@@ -4553,7 +4553,8 @@ mod tests {
         assert_eq!(output.status.code(), Some(2), "It is an invalid argument");
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(
-            stderr.contains("The case schema does not decode at ") && stderr.contains("case.json: "),
+            stderr.contains("The case schema does not decode at ")
+                && stderr.contains("case.json: "),
             "The error names the file: {stderr}"
         );
     }

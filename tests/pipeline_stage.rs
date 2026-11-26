@@ -62,7 +62,9 @@ fn a_charon_crash_is_a_translator_stage_failure() {
     );
     let source = out.join(failures[0]["source"].as_str().unwrap());
     assert!(source.is_file());
-    let source_hash = blake3::hash(&fs::read(&source).unwrap()).to_hex().to_string();
+    let source_hash = blake3::hash(&fs::read(&source).unwrap())
+        .to_hex()
+        .to_string();
     assert_eq!(failures[0]["input_blake3"], source_hash);
 
     let recheck_out = root.join("recheck");
@@ -263,12 +265,7 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
         .unwrap();
     assert_eq!(failure["attribution"], "localized");
     assert_eq!(failure["stage"], "c-execution");
-    assert!(
-        failure["diagnostic"]
-            .as_str()
-            .unwrap()
-            .contains("expected")
-    );
+    assert!(failure["diagnostic"].as_str().unwrap().contains("expected"));
     assert!(failure["input"].is_array());
     assert!(failure["expected"].is_number());
     assert!(failure["observed"].is_number());
@@ -282,25 +279,38 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     assert_eq!(provenance["headers"].as_array().unwrap().len(), 1);
     assert_eq!(provenance["c_libraries"].as_array().unwrap().len(), 2);
     let mappings = provenance["mappings"].as_array().unwrap();
-    let llbc = mappings.iter().find(|mapping| mapping["artifact"] == "llbc").unwrap();
+    let llbc = mappings
+        .iter()
+        .find(|mapping| mapping["artifact"] == "llbc")
+        .unwrap();
     assert_eq!(llbc["stale"], true);
     assert_eq!(llbc["file"], "src/lib.rs");
-    let mapping = mappings.iter().find(|mapping| mapping["artifact"] == "c").unwrap();
+    let mapping = mappings
+        .iter()
+        .find(|mapping| mapping["artifact"] == "c")
+        .unwrap();
     assert_eq!(mapping["file"], "src/lib.rs");
     assert_eq!(mapping["start"], 7);
     assert_eq!(mapping["origin"], "tool_supplied");
     assert_eq!(mapping["verified"], false);
     assert!(mapping["stale"].is_null());
-    let bundle: serde_json::Value = serde_json::from_slice(
-        &fs::read(out.join("cases/0000000000000001/bundle.json")).unwrap(),
-    )
-    .unwrap();
+    let bundle: serde_json::Value =
+        serde_json::from_slice(&fs::read(out.join("cases/0000000000000001/bundle.json")).unwrap())
+            .unwrap();
     assert_eq!(bundle["case"], 1);
     assert!(bundle["charon_blake3"].is_string());
-    assert_eq!(bundle["artifacts"]["c_libraries"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        bundle["artifacts"]["c_libraries"].as_array().unwrap().len(),
+        2
+    );
     assert_eq!(bundle["artifacts"]["headers"].as_array().unwrap().len(), 1);
     assert_eq!(bundle["artifacts"]["support"].as_array().unwrap().len(), 1);
-    assert!(!bundle["artifacts"]["commands"].as_array().unwrap().is_empty());
+    assert!(
+        !bundle["artifacts"]["commands"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
     assert_eq!(bundle["seed"], 1);
     assert!(bundle["steps"].as_u64().unwrap() > 0);
     assert!(!bundle["inputs"].as_array().unwrap().is_empty());
@@ -355,11 +365,7 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     assert_eq!(tampered["outcome"], "fail");
     assert_eq!(tampered["all_artifacts_match"], false);
 
-    let support = out.join(
-        bundle["artifacts"]["support"][0]["path"]
-            .as_str()
-            .unwrap(),
-    );
+    let support = out.join(bundle["artifacts"]["support"][0]["path"].as_str().unwrap());
     fs::write(&support, b"changed glue\n").unwrap();
     let support_out = root.join("replay-support");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
@@ -384,11 +390,7 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
         .unwrap();
     assert_eq!(support_check["matches"], false);
 
-    let header = out.join(
-        bundle["artifacts"]["headers"][0]["path"]
-            .as_str()
-            .unwrap(),
-    );
+    let header = out.join(bundle["artifacts"]["headers"][0]["path"].as_str().unwrap());
     fs::remove_file(&header).unwrap();
     let missing_out = root.join("replay-missing");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
@@ -413,11 +415,7 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
         .unwrap();
     assert_eq!(header_check["matches"], false);
 
-    let command = out.join(
-        bundle["artifacts"]["commands"][0]["path"]
-            .as_str()
-            .unwrap(),
-    );
+    let command = out.join(bundle["artifacts"]["commands"][0]["path"].as_str().unwrap());
     fs::write(&command, b"changed command\n").unwrap();
     let command_out = root.join("replay-command");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
@@ -1054,9 +1052,17 @@ fn multiple_cases_keep_separate_provenance() {
         )
         .unwrap();
         assert!(bundle["artifacts"]["rust"]["sha256"].is_string());
-        assert_eq!(bundle["artifacts"]["c_libraries"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            bundle["artifacts"]["c_libraries"].as_array().unwrap().len(),
+            2
+        );
         assert_eq!(bundle["artifacts"]["support"].as_array().unwrap().len(), 1);
-        assert!(!bundle["artifacts"]["commands"].as_array().unwrap().is_empty());
+        assert!(
+            !bundle["artifacts"]["commands"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
     }
     let first_path = out.join("cases/0000000000000001/bundle.json");
     let second_path = out.join("cases/0000000000000002/bundle.json");
@@ -1090,8 +1096,10 @@ fn multiple_cases_keep_separate_provenance() {
         .unwrap()
         .replace("source_compiler_lab_probe", "wrong_symbol");
     fs::write(&header, &header_text).unwrap();
-    second["artifacts"]["headers"][0]["sha256"] =
-        blake3::hash(header_text.as_bytes()).to_hex().to_string().into();
+    second["artifacts"]["headers"][0]["sha256"] = blake3::hash(header_text.as_bytes())
+        .to_hex()
+        .to_string()
+        .into();
     fs::write(&second_path, serde_json::to_vec_pretty(&second).unwrap()).unwrap();
     let header_out = root.join("replay-header");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
@@ -1132,9 +1140,7 @@ fn a_stale_successful_report_is_rejected() {
         .inputs
         .iter()
         .zip(&expected)
-        .map(|([x, y], value)| {
-            format!("  if (x == {x}u && y == {y}u) return {value}u;\n")
-        })
+        .map(|([x, y], value)| format!("  if (x == {x}u && y == {y}u) return {value}u;\n"))
         .collect::<String>();
     let c = format!(
         "#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y) {{\n{arms}  return 0;\n}}\n"
@@ -1176,7 +1182,11 @@ fn a_stale_successful_report_is_rejected() {
         .arg("0")
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let bundle_path = out.join("cases/0000000000000001/bundle.json");
     let bundle: serde_json::Value =
         serde_json::from_slice(&fs::read(&bundle_path).unwrap()).unwrap();

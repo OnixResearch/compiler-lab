@@ -1125,12 +1125,21 @@ mod tests {
 
     #[test]
     fn native_failures_and_timeouts_remain_distinct() {
-        let mut output = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: ProcessStatus::Failure,
-        exit_code: Some(1),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: "native compilation failure".into(),
-        elapsed_ms: 1,};
+        let mut output = ProcessOutput {
+            peak_group_rss_bytes: None,
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
+            status: ProcessStatus::Failure,
+            exit_code: Some(1),
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
+            stdout: String::new(),
+            stderr: "native compilation failure".into(),
+            elapsed_ms: 1,
+        };
         assert_eq!(
             process_result(&output, "realization").outcome,
             Outcome::Fail

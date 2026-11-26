@@ -236,7 +236,10 @@ fn pass_detail(records: &[BackendRecord]) -> Option<String> {
         .map(|record| backend_name(record.backend))
         .collect();
     let sentence = if checks.len() == 1 && backends.len() == 1 {
-        format!("The {} check passed on the {} backend", checks[0], backends[0])
+        format!(
+            "The {} check passed on the {} backend",
+            checks[0], backends[0]
+        )
     } else {
         let noun = if backends.len() == 1 {
             "backend"

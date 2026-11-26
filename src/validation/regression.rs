@@ -537,7 +537,9 @@ fn lab_missing_detail(saved: &serde_json::Value) -> String {
     let mut labels: Vec<String> = Vec::new();
     for observation in saved["observations"].as_array().into_iter().flatten() {
         let outcome = observation["outcome"].as_str().unwrap_or("unknown");
-        let backend = observation["backend"].as_str().unwrap_or("an unnamed backend");
+        let backend = observation["backend"]
+            .as_str()
+            .unwrap_or("an unnamed backend");
         let label = format!("{outcome} on {backend}");
         if !labels.contains(&label) {
             labels.push(label);
@@ -1102,10 +1104,7 @@ pub fn run(options: Options) -> Result<bool> {
     let predicate = if let Some(bundle) = &options.bundle {
         let bundle = fs::canonicalize(bundle).map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
-                anyhow::anyhow!(
-                    "The regression bundle is absent at {}",
-                    bundle.display()
-                )
+                anyhow::anyhow!("The regression bundle is absent at {}", bundle.display())
             } else {
                 anyhow::Error::new(error).context(format!(
                     "The regression bundle is unreadable at {}",
@@ -1347,20 +1346,29 @@ pub fn run(options: Options) -> Result<bool> {
 mod tests {
     use super::*;
     fn output(status: ProcessStatus, stderr: &str) -> ProcessOutput {
-        ProcessOutput{peak_group_rss_bytes: None, exit_code: Some(if status == ProcessStatus::Success {
-            0
-        } else {
-            101
-        }),
-        termination: crate::process::ProcessTermination::exit(
-            if status == ProcessStatus::Success {
+        ProcessOutput {
+            peak_group_rss_bytes: None,
+            exit_code: Some(if status == ProcessStatus::Success {
                 0
             } else {
                 101
-            },
-        ),
-        status,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.into(),
-        elapsed_ms: 1,}
+            }),
+            termination: crate::process::ProcessTermination::exit(
+                if status == ProcessStatus::Success {
+                    0
+                } else {
+                    101
+                },
+            ),
+            status,
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
+            stdout: String::new(),
+            stderr: stderr.into(),
+            elapsed_ms: 1,
+        }
     }
     /// An unsupported regression refusal names the saved observations.
     #[test]

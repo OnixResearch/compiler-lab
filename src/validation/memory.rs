@@ -3485,13 +3485,8 @@ mod tests {
         let report: serde_json::Value =
             serde_json::from_slice(&fs::read(output.join("report.json")).unwrap()).unwrap();
         let cases = report["cases"].as_array().unwrap();
-        let verdict = |name: &str| {
-            cases
-                .iter()
-                .find(|case| case["name"] == name)
-                .unwrap()["verdict"]
-                .clone()
-        };
+        let verdict =
+            |name: &str| cases.iter().find(|case| case["name"] == name).unwrap()["verdict"].clone();
         assert_eq!(verdict("seed_address_control"), "seed_difference");
         assert_eq!(verdict("provenance_int_to_pointer"), "model_difference");
         assert_eq!(verdict("alias_model_write"), "model_difference");

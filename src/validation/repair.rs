@@ -2084,12 +2084,21 @@ mod tests {
     /// The cause reaches the top level beside external_detail.
     #[test]
     fn a_report_mirrors_its_cause_at_the_top_level() {
-        let process = crate::process::ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: crate::process::ProcessStatus::Failure,
-        exit_code: Some(2),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: "error: the checkout is absent\n".to_owned(),
-        elapsed_ms: 0,};
+        let process = crate::process::ProcessOutput {
+            peak_group_rss_bytes: None,
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
+            status: crate::process::ProcessStatus::Failure,
+            exit_code: Some(2),
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
+            stdout: String::new(),
+            stderr: "error: the checkout is absent\n".to_owned(),
+            elapsed_ms: 0,
+        };
         let report = Report {
             schema: 2,
             outcome: Outcome::Unavailable,
@@ -2113,14 +2122,23 @@ mod tests {
 
     #[test]
     fn external_detail_prefers_the_task_error() {
-        let output = crate::process::ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: crate::process::ProcessStatus::Success,
-        exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr:
-            "Traceback (most recent call last):\nProcessing error: OPENAI_API_KEY was not set\n"
-                .to_owned(),
-        elapsed_ms: 0,};
+        let output = crate::process::ProcessOutput {
+            peak_group_rss_bytes: None,
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
+            status: crate::process::ProcessStatus::Success,
+            exit_code: Some(0),
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
+            stdout: String::new(),
+            stderr:
+                "Traceback (most recent call last):\nProcessing error: OPENAI_API_KEY was not set\n"
+                    .to_owned(),
+            elapsed_ms: 0,
+        };
         assert_eq!(
             external_detail(&output),
             "Processing error: OPENAI_API_KEY was not set"

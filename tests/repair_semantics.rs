@@ -24,7 +24,11 @@ fn positive_policy_passes_and_names_every_status() {
         .arg(&out)
         .output()
         .expect("run the repair-semantics check");
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     let report: Value =
         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
     assert_eq!(report["outcome"], "pass");
@@ -40,9 +44,11 @@ fn positive_policy_passes_and_names_every_status() {
 
 #[test]
 fn changed_domain_is_a_task_change() {
-    let mut manifest: Value =
-        serde_json::from_slice(&fs::read(policy()).unwrap()).unwrap();
-    manifest["domain"]["lengths"].as_array_mut().unwrap().push(Value::from(3));
+    let mut manifest: Value = serde_json::from_slice(&fs::read(policy()).unwrap()).unwrap();
+    manifest["domain"]["lengths"]
+        .as_array_mut()
+        .unwrap()
+        .push(Value::from(3));
     let directory = root().join("target/repair-semantics-changed");
     let _ = fs::remove_dir_all(&directory);
     fs::create_dir_all(&directory).unwrap();
@@ -60,8 +66,5 @@ fn changed_domain_is_a_task_change() {
     let report: Value =
         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap()).unwrap();
     assert_eq!(report["outcome"], "harness_error");
-    assert!(report["detail"]
-        .as_str()
-        .unwrap()
-        .contains("task digest"));
+    assert!(report["detail"].as_str().unwrap().contains("task digest"));
 }

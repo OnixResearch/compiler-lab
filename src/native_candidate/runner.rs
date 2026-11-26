@@ -97,8 +97,7 @@ if(mprotect(memory,length,PROT_READ|PROT_EXEC)) return 79;
     if output_len > 0 {
         writeln!(source, "for(size_t word=0;word<{output_len};++word) printf(\" %llu\",(unsigned long long)output[word]);").unwrap();
     }
-    source
-        .push_str("putchar('\\n');\nfflush(stdout);\nif(result.abi) return 86;\n}\n");
+    source.push_str("putchar('\\n');\nfflush(stdout);\nif(result.abi) return 86;\n}\n");
     if benchmark_samples > 0 {
         writeln!(
             source,

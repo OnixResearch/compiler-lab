@@ -180,18 +180,21 @@ pub(super) fn run(
         Probe::Failed(text) => Some((
             Outcome::Unavailable,
             "The Souffle engine did not start.",
-            Some(ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
-                compiler_lab::process::UnknownTermination::NotStarted,
-            ),
-            status: ProcessStatus::Failure,
-            exit_code: None,
-            stdout_utf8: None,
-            stderr_utf8: None,
-            stdout_raw: None,
-            stderr_raw: None,
-            stdout: String::new(),
-            stderr: text,
-            elapsed_ms: 0,}),
+            Some(ProcessOutput {
+                peak_group_rss_bytes: None,
+                termination: compiler_lab::process::ProcessTermination::unknown(
+                    compiler_lab::process::UnknownTermination::NotStarted,
+                ),
+                status: ProcessStatus::Failure,
+                exit_code: None,
+                stdout_utf8: None,
+                stderr_utf8: None,
+                stdout_raw: None,
+                stderr_raw: None,
+                stdout: String::new(),
+                stderr: text,
+                elapsed_ms: 0,
+            }),
         )),
         Probe::Domain(false) => Some((
             Outcome::Unavailable,

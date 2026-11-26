@@ -473,7 +473,11 @@ enum Ty {
 }
 
 impl Ty {
-    fn pick(self, narrow: Instruction<'static>, wide: Instruction<'static>) -> Instruction<'static> {
+    fn pick(
+        self,
+        narrow: Instruction<'static>,
+        wide: Instruction<'static>,
+    ) -> Instruction<'static> {
         match self {
             Ty::I32 => narrow,
             Ty::I64 => wide,
@@ -730,8 +734,8 @@ fn emit_narrow(function: &mut Function, bits: u32, signed: bool, op: Op) {
 mod tests {
     use super::*;
     use crate::case::{
-        GenerationProfile, MAX_INPUTS, MAX_LOOP_LIMIT, MAX_STEPS, OBSERVED_SCHEMA, SCHEMA, generate,
-        generate_with_profile,
+        GenerationProfile, MAX_INPUTS, MAX_LOOP_LIMIT, MAX_STEPS, OBSERVED_SCHEMA, SCHEMA,
+        generate, generate_with_profile,
     };
     use crate::integer::NARROW_BITS;
 
@@ -808,7 +812,13 @@ mod tests {
             Step::Store { index: 0 },
             Step::Load { index: 15 },
             Step::scalar(Op::Add, u64::MAX),
-            Step::branch(Condition::SignedLess, 1 << 63, Op::RotateLeft, Op::SignedShr, 63),
+            Step::branch(
+                Condition::SignedLess,
+                1 << 63,
+                Op::RotateLeft,
+                Op::SignedShr,
+                63,
+            ),
             Step::repeat(MAX_LOOP_LIMIT, Op::Xor, 17),
             Step::Store { index: 14 },
         ]);
@@ -1007,7 +1017,13 @@ mod tests {
             Condition::SignedLess,
         ] {
             for pivot in [0, 1 << 63] {
-                assert_model(&case(vec![Step::branch(condition, pivot, Op::Add, Op::Sub, u64::MAX)]));
+                assert_model(&case(vec![Step::branch(
+                    condition,
+                    pivot,
+                    Op::Add,
+                    Op::Sub,
+                    u64::MAX,
+                )]));
             }
         }
     }
@@ -1201,7 +1217,9 @@ mod tests {
         extra_steps.steps = vec![Step::scalar(Op::Add, 0); MAX_STEPS + 1];
         invalid.push(extra_steps);
         let mut extra_iterations = valid;
-        extra_iterations.steps.push(Step::repeat(MAX_LOOP_LIMIT + 1, Op::Add, 0));
+        extra_iterations
+            .steps
+            .push(Step::repeat(MAX_LOOP_LIMIT + 1, Op::Add, 0));
         invalid.push(extra_iterations);
         for case in invalid {
             let expected = case.validate().unwrap_err().to_string();

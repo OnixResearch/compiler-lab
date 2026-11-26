@@ -7,7 +7,7 @@
 use super::{CommonOptions, Outcome, Session, Toolchain};
 use crate::case::generate;
 use crate::process::ProcessStatus;
-use crate::rust_backend::{RustBackend, RustRunner, RustRun};
+use crate::rust_backend::{RustBackend, RustRun, RustRunner};
 use anyhow::{Context, Result, ensure};
 use clap::Args;
 use serde::Serialize;
@@ -171,13 +171,7 @@ fn fresh(session: &mut Session, options: &Options) -> Result<Report> {
     };
     let mut arms = Vec::new();
     for jobs in &options.frontend_jobs {
-        arms.push(run_arm(
-            session,
-            options,
-            &toolchain,
-            &source_text,
-            *jobs,
-        )?);
+        arms.push(run_arm(session, options, &toolchain, &source_text, *jobs)?);
     }
     let passed = arms.iter().all(|arm| arm.passed);
     let outcome = if passed {
@@ -316,7 +310,12 @@ fn run_arm(
     let flag_observed = cold_sample.flag_observed
         || edits.iter().any(|sample| sample.flag_observed)
         || no_edit.flag_observed;
-    let median_edit_ms = median(&edits.iter().map(|sample| sample.elapsed_ms).collect::<Vec<_>>());
+    let median_edit_ms = median(
+        &edits
+            .iter()
+            .map(|sample| sample.elapsed_ms)
+            .collect::<Vec<_>>(),
+    );
     let cold_ok = cold_sample.status == ProcessStatus::Success
         && cold_sample.recompiled
         && cold_sample
@@ -327,10 +326,7 @@ fn run_arm(
         sample.status == ProcessStatus::Success
             && sample.recompiled
             && sample.output_match
-            && sample
-                .units
-                .as_ref()
-                .is_some_and(|units| !units.is_empty())
+            && sample.units.as_ref().is_some_and(|units| !units.is_empty())
     });
     let no_edit_ok =
         no_edit.status == ProcessStatus::Success && !no_edit.recompiled && no_edit.output_match;
@@ -396,7 +392,8 @@ fn sample(
         (None, Some(process)) => process.status == ProcessStatus::Success,
         _ => false,
     };
-    let bytes = fs::read(source).with_context(|| format!("Read the source at {}", source.display()))?;
+    let bytes =
+        fs::read(source).with_context(|| format!("Read the source at {}", source.display()))?;
     let after = child_cpu_ms();
     let cpu_user_ms = after.0.saturating_sub(usage.0);
     let cpu_sys_ms = after.1.saturating_sub(usage.1);
@@ -454,9 +451,7 @@ fn unit_timings(target: &Path) -> Option<Vec<UnitTiming>> {
         .filter(|path| {
             path.file_name()
                 .and_then(|name| name.to_str())
-                .is_some_and(|name| {
-                    name.starts_with("cargo-timing-") && name.ends_with(".html")
-                })
+                .is_some_and(|name| name.starts_with("cargo-timing-") && name.ends_with(".html"))
         })
         .collect();
     files.sort();
@@ -598,10 +593,7 @@ mod tests {
 
     #[test]
     fn an_edit_changes_the_source_hash() {
-        let path = std::env::temp_dir().join(format!(
-            "incremental-edit-{}.rs",
-            std::process::id()
-        ));
+        let path = std::env::temp_dir().join(format!("incremental-edit-{}.rs", std::process::id()));
         let _ = fs::remove_file(&path);
         fs::write(&path, "fn main() {}\n").expect("The source writes");
         let before = blake3::hash(&fs::read(&path).expect("The source reads"))
@@ -609,9 +601,11 @@ mod tests {
             .to_string();
         let after = append_edit(&path, 1).expect("The edit writes");
         assert_ne!(before, after);
-        assert!(fs::read_to_string(&path)
-            .expect("The source reads")
-            .contains("incremental edit 1"));
+        assert!(
+            fs::read_to_string(&path)
+                .expect("The source reads")
+                .contains("incremental edit 1")
+        );
         fs::remove_file(&path).ok();
     }
 }

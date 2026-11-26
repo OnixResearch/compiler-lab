@@ -205,9 +205,9 @@ pub(super) fn check_trace(config: Config, trace: &ProcessTrace) -> Check {
             check.violation = Some("TraceComplete".into());
             check.failed_event = Some(index);
             check.counterexample_states = index + 1;
-            check.detail = Some(
-                format!("The event at index {index} is not an allowed lifecycle transition."),
-            );
+            check.detail = Some(format!(
+                "The event at index {index} is not an allowed lifecycle transition."
+            ));
             return check;
         };
         state = next;

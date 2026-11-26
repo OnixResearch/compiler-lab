@@ -379,15 +379,11 @@ fn diff_detail(identical: bool, added: usize, removed: usize, changed: usize) ->
     if identical {
         return "The two snapshots agree on every function.".to_owned();
     }
-    let parts = [
-        (added, "added"),
-        (removed, "removed"),
-        (changed, "changed"),
-    ]
-    .into_iter()
-    .filter(|(count, _)| *count > 0)
-    .map(|(count, label)| format!("{count} {label}"))
-    .collect::<Vec<_>>();
+    let parts = [(added, "added"), (removed, "removed"), (changed, "changed")]
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, label)| format!("{count} {label}"))
+        .collect::<Vec<_>>();
     let joined = match parts.as_slice() {
         [only] => only.clone(),
         [first, second] => format!("{first} and {second}"),
@@ -609,11 +605,10 @@ fn llbc_error(root: &Value) -> String {
             if let Some(text) = value.as_str() {
                 return text.to_owned();
             }
-            if let Some(text) = value.as_array().and_then(|items| {
-                items
-                    .iter()
-                    .find_map(serde_json::Value::as_str)
-            }) {
+            if let Some(text) = value
+                .as_array()
+                .and_then(|items| items.iter().find_map(serde_json::Value::as_str))
+            {
                 return text.to_owned();
             }
         }
@@ -696,8 +691,8 @@ pub(crate) fn verus_snapshot(
         }));
     }
     let mut candidates = Vec::new();
-    for entry in
-        fs::read_dir(&log).with_context(|| format!("Cannot read the Verus VIR at {}", log.display()))?
+    for entry in fs::read_dir(&log)
+        .with_context(|| format!("Cannot read the Verus VIR at {}", log.display()))?
     {
         let path = entry?.path();
         if path.extension().is_some_and(|extension| extension == "vir")
@@ -1403,8 +1398,8 @@ fn read_snapshot(path: &Path) -> Result<Snapshot> {
         "The snapshot path {} is a directory, and the snapshot is the snapshot.json file inside it",
         path.display()
     );
-    let bytes =
-        fs::read(path).with_context(|| format!("Cannot read the snapshot at {}", path.display()))?;
+    let bytes = fs::read(path)
+        .with_context(|| format!("Cannot read the snapshot at {}", path.display()))?;
     let snapshot: Snapshot = serde_json::from_slice(&bytes)
         .with_context(|| format!("Cannot parse the snapshot at {}", path.display()))?;
     ensure!(
@@ -1646,7 +1641,10 @@ mod tests {
             diff_detail(true, 0, 0, 0),
             "The two snapshots agree on every function."
         );
-        assert_eq!(diff_detail(false, 0, 0, 1), "The snapshots differ: 1 changed.");
+        assert_eq!(
+            diff_detail(false, 0, 0, 1),
+            "The snapshots differ: 1 changed."
+        );
         assert_eq!(
             diff_detail(false, 1, 0, 1),
             "The snapshots differ: 1 added and 1 changed."

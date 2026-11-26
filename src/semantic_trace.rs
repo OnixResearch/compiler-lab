@@ -621,8 +621,7 @@ mod tests {
         let mut changed = retained.clone();
         changed.evaluations += 1;
         assert!(
-            format!("{:#}", verify(&case, &changed).unwrap_err())
-                .contains("evaluation count is")
+            format!("{:#}", verify(&case, &changed).unwrap_err()).contains("evaluation count is")
         );
         let mut changed = retained.clone();
         changed.strategies = String::from("another");
@@ -638,9 +637,7 @@ mod tests {
         );
         let mut changed = retained.clone();
         changed.termination = String::from("bounded");
-        assert!(
-            format!("{:#}", verify(&case, &changed).unwrap_err()).contains("termination is")
-        );
+        assert!(format!("{:#}", verify(&case, &changed).unwrap_err()).contains("termination is"));
     }
 
     /// A changed seed refuses, because the case declares the seed.

@@ -1,7 +1,8 @@
 //! Compiler checks with explicit identities and bounded child processes.
 
-mod ast_grep;
+pub mod adapter_conformance;
 pub mod assembly_proof;
+mod ast_grep;
 pub mod binary_proof;
 pub mod build_system;
 pub mod cache_protocol;
@@ -9,7 +10,6 @@ pub mod clif_checker;
 pub mod conformance;
 pub mod corpus;
 pub mod daemon;
-pub mod adapter_conformance;
 pub mod debugger;
 pub mod ecosystem;
 pub mod elf_facts;
@@ -44,8 +44,8 @@ mod repair_audit;
 mod repair_checker;
 mod repair_contract;
 pub mod repair_protocol;
-pub mod repair_semantics;
 mod repair_provenance;
+pub mod repair_semantics;
 mod repair_support;
 pub mod revisions;
 pub mod riscv_proof;
@@ -57,8 +57,8 @@ pub mod rtl_synthesis;
 pub mod self_profile;
 pub mod semantic;
 pub mod snapshots;
-pub mod sql_rust;
 pub mod source_fuzz;
+pub mod sql_rust;
 pub mod statement_audit;
 pub mod target;
 pub mod terrane;

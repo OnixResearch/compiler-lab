@@ -73,14 +73,20 @@ pub fn specification(case: &Case) -> Value {
         "arithmetic": "wrapping", "shift_mask": 63, "final_rule": final_rule});
     if case.observes_every_step() {
         specification["case_schema"] = json!(case.schema);
-        specification["operands"] = json!("mixed is y XOR immediate, constant is the immediate, \
+        specification["operands"] = json!(
+            "mixed is y XOR immediate, constant is the immediate, \
             input is y, first is the first argument, saved reads a slot that a save step wrote, \
-            and a slot without a save holds 0");
-        specification["narrow_rule"] = json!("a narrow step applies its operation to the low \
+            and a slot without a save holds 0"
+        );
+        specification["narrow_rule"] = json!(
+            "a narrow step applies its operation to the low \
             bits of x and of the operand, masks shift counts to bits - 1, and then sign-extends \
-            or zero-extends the low bits of the result");
-        specification["division_rule"] = json!("a zero divisor keeps x, and signed division \
-            of the minimum by -1 keeps x");
+            or zero-extends the low bits of the result"
+        );
+        specification["division_rule"] = json!(
+            "a zero divisor keeps x, and signed division \
+            of the minimum by -1 keeps x"
+        );
     }
     if let Some(buffers) = &case.buffers {
         specification["buffers"] = json!({"input_len": buffers.input.len(),
@@ -373,7 +379,9 @@ fn mnemonic_target(
         }));
     }
     let mut section_dump = std::process::Command::new(&options.disassembler);
-    section_dump.args(["-s", "-j", "__text"]).arg(&mnemonic_object);
+    section_dump
+        .args(["-s", "-j", "__text"])
+        .arg(&mnemonic_object);
     let section = match crate::process::run_command(&mut section_dump, timeout) {
         Ok(output) => output,
         Err(error) => {

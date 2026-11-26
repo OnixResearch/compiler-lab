@@ -71,7 +71,9 @@ impl Arm {
 
 /// Bind the portable 64-bit population count of `value` and return its variable.
 fn pop_count(goals: &mut Vec<String>, value: &str) -> String {
-    goals.push(format!("pc_a = ({value} - (({value} bshru 1) band {ODD_BITS}))"));
+    goals.push(format!(
+        "pc_a = ({value} - (({value} bshru 1) band {ODD_BITS}))"
+    ));
     goals.push(format!(
         "pc_b = ((pc_a band {BIT_PAIRS}) + ((pc_a bshru 2) band {BIT_PAIRS}))"
     ));
@@ -85,7 +87,9 @@ fn leading_zeros(goals: &mut Vec<String>, value: &str) -> String {
     let mut previous = value.to_owned();
     for (number, shift) in [1, 2, 4, 8, 16, 32].into_iter().enumerate() {
         let name = format!("lz_{number}");
-        goals.push(format!("{name} = ({previous} bor ({previous} bshru {shift}))"));
+        goals.push(format!(
+            "{name} = ({previous} bor ({previous} bshru {shift}))"
+        ));
         previous = name;
     }
     let ones = pop_count(goals, &previous);
@@ -217,7 +221,9 @@ fn narrow_arms(op: Op, bits: u32) -> Vec<Arm> {
         }
         Op::SignedDiv | Op::SignedRem => {
             let mut arms = division_arms(op, ("n", "r"), (sign, all), ("sn", "sr"));
-            let general = arms.last_mut().expect("a signed division has a general rule");
+            let general = arms
+                .last_mut()
+                .expect("a signed division has a general rule");
             general.goals.splice(0..0, extend.iter().cloned());
             return arms;
         }
@@ -247,7 +253,10 @@ fn operand(
         // A lone literal takes the unsigned suffix. Without it, Souffle types the word as a number.
         Operand::Constant => (None, format!("{}u", literal(immediate))),
         Operand::Input => (None, "y".to_owned()),
-        Operand::First => (Some("in_pair(i, first, _first_y)".to_owned()), "first".to_owned()),
+        Operand::First => (
+            Some("in_pair(i, first, _first_y)".to_owned()),
+            "first".to_owned(),
+        ),
         Operand::Saved(slot) => match saves[slot] {
             Some(step) => (Some(format!("acc(i, {step}, saved)")), "saved".to_owned()),
             None => (None, "0u".to_owned()),

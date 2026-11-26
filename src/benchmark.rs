@@ -1224,9 +1224,8 @@ pub fn run(options: Options) -> Result<bool> {
     {
         // Read the baseline first, so a wrong path fails before the measurement.
         report.outcome = Outcome::HarnessError;
-        report.detail = compiler_lab::validation::sentence(format!(
-            "Baseline comparison failed: {error:#}"
-        ));
+        report.detail =
+            compiler_lab::validation::sentence(format!("Baseline comparison failed: {error:#}"));
         return session.finish(&report, false);
     }
     let result = campaign(&options, &codegen, &mut session, &mut report);

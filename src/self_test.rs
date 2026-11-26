@@ -832,22 +832,40 @@ mod tests {
             1,
             PathBuf::new(),
             RustRun {
-                build: ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
-                    compiler_lab::process::UnknownTermination::Unavailable,
-                ),
-                status: ProcessStatus::Success,
-                exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
-                elapsed_ms: 0,},
-                execution: Some(ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
-                    compiler_lab::process::UnknownTermination::Unavailable,
-                ),
-                exit_code: Some(if status == ProcessStatus::Success {
-                    0
-                } else {
-                    1
+                build: ProcessOutput {
+                    peak_group_rss_bytes: None,
+                    termination: compiler_lab::process::ProcessTermination::unknown(
+                        compiler_lab::process::UnknownTermination::Unavailable,
+                    ),
+                    status: ProcessStatus::Success,
+                    exit_code: Some(0),
+                    stdout_utf8: Some(true),
+                    stderr_utf8: Some(true),
+                    stdout_raw: None,
+                    stderr_raw: None,
+                    stdout: String::new(),
+                    stderr: String::new(),
+                    elapsed_ms: 0,
+                },
+                execution: Some(ProcessOutput {
+                    peak_group_rss_bytes: None,
+                    termination: compiler_lab::process::ProcessTermination::unknown(
+                        compiler_lab::process::UnknownTermination::Unavailable,
+                    ),
+                    exit_code: Some(if status == ProcessStatus::Success {
+                        0
+                    } else {
+                        1
+                    }),
+                    status,
+                    stdout_utf8: Some(true),
+                    stderr_utf8: Some(true),
+                    stdout_raw: None,
+                    stderr_raw: None,
+                    stdout: serde_json::to_string(&report).unwrap(),
+                    stderr: String::new(),
+                    elapsed_ms: 0,
                 }),
-                status,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:serde_json::to_string(&report).unwrap(),stderr: String::new(),
-                elapsed_ms: 0,}),
                 backend_verified: true,
                 evidence: String::new(),
                 preparation: None,
@@ -1137,22 +1155,40 @@ mod tests {
                 .stdout
                 .replace("drop:middle\n", "");
             for status in [ProcessStatus::Success, ProcessStatus::Failure] {
-                let build = ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
-                    compiler_lab::process::UnknownTermination::Unavailable,
-                ),
-                status: ProcessStatus::Success,
-                exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
-                elapsed_ms: 0,};
-                let execution = ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
-                    compiler_lab::process::UnknownTermination::Unavailable,
-                ),
-                exit_code: Some(if status == ProcessStatus::Success {
-                    0
-                } else {
-                    1
-                }),
-                status,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:serde_json::to_string(&report).unwrap(),stderr: String::new(),
-                elapsed_ms: 0,};
+                let build = ProcessOutput {
+                    peak_group_rss_bytes: None,
+                    termination: compiler_lab::process::ProcessTermination::unknown(
+                        compiler_lab::process::UnknownTermination::Unavailable,
+                    ),
+                    status: ProcessStatus::Success,
+                    exit_code: Some(0),
+                    stdout_utf8: Some(true),
+                    stderr_utf8: Some(true),
+                    stdout_raw: None,
+                    stderr_raw: None,
+                    stdout: String::new(),
+                    stderr: String::new(),
+                    elapsed_ms: 0,
+                };
+                let execution = ProcessOutput {
+                    peak_group_rss_bytes: None,
+                    termination: compiler_lab::process::ProcessTermination::unknown(
+                        compiler_lab::process::UnknownTermination::Unavailable,
+                    ),
+                    exit_code: Some(if status == ProcessStatus::Success {
+                        0
+                    } else {
+                        1
+                    }),
+                    status,
+                    stdout_utf8: Some(true),
+                    stderr_utf8: Some(true),
+                    stdout_raw: None,
+                    stderr_raw: None,
+                    stdout: serde_json::to_string(&report).unwrap(),
+                    stderr: String::new(),
+                    elapsed_ms: 0,
+                };
                 let run = RustRun {
                     build,
                     execution: Some(execution),
@@ -1192,12 +1228,21 @@ mod tests {
             backend: RustBackend::Rustc,
             opt_level: 0,
         };
-        let output = ProcessOutput{peak_group_rss_bytes: None, termination: compiler_lab::process::ProcessTermination::unknown(
-            compiler_lab::process::UnknownTermination::Unavailable,
-        ),
-        status: ProcessStatus::Success,
-        exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:serde_json::to_string(&probe(7)).unwrap(),stderr: String::new(),
-        elapsed_ms: 0,};
+        let output = ProcessOutput {
+            peak_group_rss_bytes: None,
+            termination: compiler_lab::process::ProcessTermination::unknown(
+                compiler_lab::process::UnknownTermination::Unavailable,
+            ),
+            status: ProcessStatus::Success,
+            exit_code: Some(0),
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
+            stdout: serde_json::to_string(&probe(7)).unwrap(),
+            stderr: String::new(),
+            elapsed_ms: 0,
+        };
         let expected = vec![(9, vec![7])];
         for (verified, build_status, execution_status, outcome) in [
             (

@@ -195,10 +195,7 @@ fn fresh(session: &mut Session, options: &Options) -> Result<Report> {
         Ok(path) => {
             return Ok(unsupported_report(
                 options,
-                super::sentence(format!(
-                    "The analyzer is not a file at {}",
-                    path.display()
-                )),
+                super::sentence(format!("The analyzer is not a file at {}", path.display())),
             ));
         }
         Err(_) => {
@@ -401,11 +398,8 @@ fn run_candidate(
                     .arg(format!("-mcpu={}", options.model))
                     .arg(format!("-iterations={}", options.iterations))
                     .arg(&block_path);
-                let record = run_command(
-                    session,
-                    &format!("analyzer-{optimization}"),
-                    &mut command,
-                )?;
+                let record =
+                    run_command(session, &format!("analyzer-{optimization}"), &mut command)?;
                 if process_passed(&record.process) && !record.process.stdout.contains("error:") {
                     let combined = format!("{}\n{}", record.process.stdout, record.process.stderr);
                     metrics = Some(parse_metrics(&combined));
@@ -616,17 +610,14 @@ fn model_report(options: &Options) -> ModelReport {
 
 fn read_source(path: Option<&Path>) -> Result<Vec<u8>> {
     match path {
-        Some(path) => fs::read(path)
-            .with_context(|| format!("Read the source at {}", path.display())),
+        Some(path) => {
+            fs::read(path).with_context(|| format!("Read the source at {}", path.display()))
+        }
         None => Ok(SOURCE.as_bytes().to_vec()),
     }
 }
 
-fn run_command(
-    session: &mut Session,
-    label: &str,
-    command: &mut Command,
-) -> Result<CommandRecord> {
+fn run_command(session: &mut Session, label: &str, command: &mut Command) -> Result<CommandRecord> {
     let process = session.run(label, command)?;
     let archive = session
         .archive(label)
@@ -683,11 +674,11 @@ fn unsupported_report(options: &Options, detail: String) -> Report {
 
 fn replay(session: &mut Session, options: &Options, source: &Path) -> Result<Report> {
     let identity_path = source.join("identity.json");
-    let identity: Identity = serde_json::from_slice(
-        &fs::read(&identity_path)
-            .with_context(|| format!("Read the retained identity at {}", identity_path.display()))?,
-    )
-    .context("The retained identity does not decode")?;
+    let identity: Identity =
+        serde_json::from_slice(&fs::read(&identity_path).with_context(|| {
+            format!("Read the retained identity at {}", identity_path.display())
+        })?)
+        .context("The retained identity does not decode")?;
     ensure!(
         identity.schema == SCHEMA && identity.profile == PROFILE,
         "The retained identity is not a {PROFILE} schema {SCHEMA} identity"
@@ -699,12 +690,8 @@ fn replay(session: &mut Session, options: &Options, source: &Path) -> Result<Rep
             && identity.function == options.function,
         "The replay model, triple, iterations, or function differs"
     );
-    let tool_path = fs::canonicalize(&options.llvm_mca).with_context(|| {
-        format!(
-            "The analyzer is absent at {}",
-            options.llvm_mca.display()
-        )
-    })?;
+    let tool_path = fs::canonicalize(&options.llvm_mca)
+        .with_context(|| format!("The analyzer is absent at {}", options.llvm_mca.display()))?;
     let tool = artifact(session, &tool_path)?;
     ensure!(
         tool.blake3 == identity.tool.blake3,

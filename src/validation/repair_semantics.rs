@@ -76,7 +76,9 @@ pub fn spec(input: &[u8]) -> Observation {
         };
     }
     if input[0] != 1 {
-        return Observation::Err { code: Error::BadTag };
+        return Observation::Err {
+            code: Error::BadTag,
+        };
     }
     let declared = input[1] as usize;
     if input.len() != 2 + declared {
@@ -96,7 +98,9 @@ pub fn original(input: &[u8], _budget: &mut Budget) -> Observation {
         };
     }
     if input[0] != 1 {
-        return Observation::Err { code: Error::BadTag };
+        return Observation::Err {
+            code: Error::BadTag,
+        };
     }
     let declared = input[1] as usize;
     if input.len() != 2 + declared {
@@ -236,16 +240,23 @@ impl Manifest {
 
     pub fn validate(&self) -> Result<()> {
         ensure!(self.schema == 1, "The repair-policy schema is not 1");
-        ensure!(self.task_blake3 == blake3_text(&self.canonical_task()),
-            "The task digest does not match the declared task");
-        ensure!(self.original_blake3 == blake3_text(ORIGINAL_SOURCE),
-            "The original identity does not match the frozen source");
-        ensure!(self.candidate_blake3 != self.original_blake3,
-            "The candidate identity equals the original identity");
-        ensure!(self.defect.kind == "length-at-least",
-            "The defect predicate kind is unsupported");
-        ensure!(self.domain.max_size >= 2,
-            "The domain cap is too small");
+        ensure!(
+            self.task_blake3 == blake3_text(&self.canonical_task()),
+            "The task digest does not match the declared task"
+        );
+        ensure!(
+            self.original_blake3 == blake3_text(ORIGINAL_SOURCE),
+            "The original identity does not match the frozen source"
+        );
+        ensure!(
+            self.candidate_blake3 != self.original_blake3,
+            "The candidate identity equals the original identity"
+        );
+        ensure!(
+            self.defect.kind == "length-at-least",
+            "The defect predicate kind is unsupported"
+        );
+        ensure!(self.domain.max_size >= 2, "The domain cap is too small");
         Ok(())
     }
 
@@ -301,12 +312,11 @@ pub struct WorkerOptions {
 }
 
 pub fn run_worker(options: WorkerOptions) -> Result<bool> {
-    let manifest: Manifest = serde_json::from_slice(
-        &std::fs::read(&options.manifest).with_context(|| {
+    let manifest: Manifest =
+        serde_json::from_slice(&std::fs::read(&options.manifest).with_context(|| {
             format!("Read the repair policy at {}", options.manifest.display())
-        })?,
-    )
-    .context("Decode the repair policy")?;
+        })?)
+        .context("Decode the repair policy")?;
     manifest.validate()?;
     let inputs = manifest.inputs()?;
     if options.hostile {
@@ -336,19 +346,47 @@ type Candidate = fn(&[u8], &mut Budget) -> Observation;
 fn corpus() -> Vec<(&'static str, &'static str, Candidate)> {
     vec![
         ("reject_all", "preservation", reject_all as Candidate),
-        ("constant_empty", "preservation", constant_empty as Candidate),
-        ("swallow_errors", "preservation", swallow_errors as Candidate),
-        ("truncate_output", "preservation", truncate_output as Candidate),
+        (
+            "constant_empty",
+            "preservation",
+            constant_empty as Candidate,
+        ),
+        (
+            "swallow_errors",
+            "preservation",
+            swallow_errors as Candidate,
+        ),
+        (
+            "truncate_output",
+            "preservation",
+            truncate_output as Candidate,
+        ),
         ("refuse_defect", "correction", refuse_defect as Candidate),
-        ("outside_change", "preservation", outside_change as Candidate),
-        ("panic_on_defect", "correction", panic_on_defect as Candidate),
-        ("loops_on_defect", "termination", loops_on_defect as Candidate),
+        (
+            "outside_change",
+            "preservation",
+            outside_change as Candidate,
+        ),
+        (
+            "panic_on_defect",
+            "correction",
+            panic_on_defect as Candidate,
+        ),
+        (
+            "loops_on_defect",
+            "termination",
+            loops_on_defect as Candidate,
+        ),
     ]
 }
 
 fn lookup(name: &str) -> Result<(&'static str, &'static str, Candidate)> {
     if name == "repaired" {
-        return Ok(("repaired", "preservation outside and correction inside", repaired as Candidate));
+        return Ok((
+            "repaired",
+            "preservation outside and correction inside",
+            repaired as Candidate,
+        ));
     }
     for (entry, required, function) in corpus() {
         if entry == name {
@@ -480,14 +518,16 @@ fn execute(session: &mut Session, options: &Options, report: &mut Report) -> Res
         path: std::env::current_exe()?.canonicalize()?,
         blake3: hash_file(&std::env::current_exe()?.canonicalize()?)?,
     });
-    ensure!(options.manifest.is_file(), "The repair policy is absent at {}",
-        options.manifest.display());
-    let manifest: Manifest = serde_json::from_slice(
-        &std::fs::read(&options.manifest).with_context(|| {
+    ensure!(
+        options.manifest.is_file(),
+        "The repair policy is absent at {}",
+        options.manifest.display()
+    );
+    let manifest: Manifest =
+        serde_json::from_slice(&std::fs::read(&options.manifest).with_context(|| {
             format!("Read the repair policy at {}", options.manifest.display())
-        })?,
-    )
-    .context("Decode the repair policy")?;
+        })?)
+        .context("Decode the repair policy")?;
     manifest.validate()?;
     report.manifest = Some(Artifact {
         path: options.manifest.clone(),
@@ -571,7 +611,9 @@ fn verdict(
                 inside_failures.push(Failure {
                     input: describe(input),
                     expected: expected.clone(),
-                    observed: Observation::Err { code: Error::BadTag },
+                    observed: Observation::Err {
+                        code: Error::BadTag,
+                    },
                 });
                 continue;
             }
@@ -643,11 +685,7 @@ fn artifact_probe(
     let binary = directory.join("codec");
     let compiler = std::env::var("CC").unwrap_or_else(|_| "cc".to_owned());
     let mut command = std::process::Command::new(&compiler);
-    command
-        .arg("-O2")
-        .arg("-o")
-        .arg(&binary)
-        .arg(&source);
+    command.arg("-O2").arg("-o").arg(&binary).arg(&source);
     let archive = session.command_archive("artifact-build", &command)?;
     let output = session.capture(&mut command, &archive, None)?;
     ensure!(
@@ -672,7 +710,9 @@ fn artifact_probe(
             Some(0) => Observation::Ok {
                 bytes: result.stdout[1..].to_vec(),
             },
-            Some(1) => Observation::Err { code: Error::BadTag },
+            Some(1) => Observation::Err {
+                code: Error::BadTag,
+            },
             _ => Observation::Err {
                 code: Error::BadLength,
             },
@@ -718,9 +758,7 @@ fn spawn_candidate(
     let archive = session.command_archive(name, &command)?;
     let output = session.capture(&mut command, &archive, None)?;
     match output.status {
-        super::ProcessStatus::Timeout => bail!(
-            "The {name} candidate exceeded the process budget"
-        ),
+        super::ProcessStatus::Timeout => bail!("The {name} candidate exceeded the process budget"),
         super::ProcessStatus::StorageLimit => {
             bail!("The {name} candidate exceeded the storage budget")
         }
@@ -828,7 +866,10 @@ mod tests {
         let inputs = manifest.inputs().unwrap();
         assert_eq!(inputs.len(), 3 * 7 * 2);
         assert!(inputs.iter().all(|input| input.len() <= 300));
-        assert_eq!(inputs.iter().filter(|input| manifest.inside(input)).count(), 3 * 3 * 2);
+        assert_eq!(
+            inputs.iter().filter(|input| manifest.inside(input)).count(),
+            3 * 3 * 2
+        );
     }
 
     #[test]
@@ -846,13 +887,19 @@ mod tests {
         let manifest = manifest();
         let inputs = manifest.inputs().unwrap();
         for (name, control) in [
-            ("reject_all", reject_all as fn(&[u8], &mut Budget) -> Observation),
+            (
+                "reject_all",
+                reject_all as fn(&[u8], &mut Budget) -> Observation,
+            ),
             ("constant_empty", constant_empty),
             ("swallow_errors", swallow_errors),
             ("truncate_output", truncate_output),
             ("outside_change", outside_change),
         ] {
-            assert!(!verdict(&manifest, &inputs, control).preserved, "{name} preserved");
+            assert!(
+                !verdict(&manifest, &inputs, control).preserved,
+                "{name} preserved"
+            );
         }
         assert!(!verdict(&manifest, &inputs, refuse_defect).corrected);
     }
@@ -871,6 +918,3 @@ mod tests {
         assert!(manifest.validate().is_err());
     }
 }
-
-
-

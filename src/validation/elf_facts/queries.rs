@@ -35,7 +35,11 @@ pub(super) fn definition(id: &str) -> FactResult<String> {
         "symbols" => SYMBOLS,
         "relocations" => RELOCATIONS,
         "candidate-providers" => CANDIDATE_PROVIDERS,
-        _ => return Err(FactError::invalid(format!("unknown reviewed query ID {id}"))),
+        _ => {
+            return Err(FactError::invalid(format!(
+                "unknown reviewed query ID {id}"
+            )));
+        }
     };
     Ok(text.to_owned())
 }
@@ -121,8 +125,7 @@ fn encoded_size(value: &impl Serialize, limit: u64) -> FactResult<u64> {
 
 pub(super) fn encoded_size_pretty(value: &impl Serialize, limit: u64) -> FactResult<u64> {
     let mut counter = ByteCounter { bytes: 0, limit };
-    serde_json::to_writer_pretty(&mut counter, value)
-        .map_err(|_| {
+    serde_json::to_writer_pretty(&mut counter, value).map_err(|_| {
         FactError::exhausted(format!(
             "The encoded ELF receipt exceeds the {limit}-byte allowance"
         ))

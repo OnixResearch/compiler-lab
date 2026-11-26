@@ -394,7 +394,11 @@ fn validate_options(options: &Options) -> Result<()> {
                 .filter(|(_, set)| *set)
                 .map(|(name, _)| *name)
                 .collect();
-            let (plural, verb) = if named.len() == 1 { ("", "needs") } else { ("s", "need") };
+            let (plural, verb) = if named.len() == 1 {
+                ("", "needs")
+            } else {
+                ("s", "need")
+            };
             ensure!(
                 named.is_empty(),
                 "The {} setting{plural} {verb} --mode compiletest, and the mode is {}",
@@ -444,9 +448,8 @@ fn validate_options(options: &Options) -> Result<()> {
                 validate_filter(path)?;
             }
             for path in &options.compiletest_control {
-                safe_relative(path).with_context(|| {
-                    format!("Validate the control path {}", path.display())
-                })?;
+                safe_relative(path)
+                    .with_context(|| format!("Validate the control path {}", path.display()))?;
                 let parts: Vec<_> = path.components().collect();
                 ensure!(
                     parts.len() >= 3 && parts[0].as_os_str() == "validation",
@@ -1065,9 +1068,7 @@ fn exact_execution_match(reference: &Execution, candidate: &Execution) -> bool {
                 && reference.stdout == candidate.stdout
                 && reference.stderr == candidate.stderr
         }
-        (None, None) => {
-            reference.outcome == Outcome::Pass && candidate.outcome == Outcome::Pass
-        }
+        (None, None) => reference.outcome == Outcome::Pass && candidate.outcome == Outcome::Pass,
         _ => false,
     }
 }
@@ -1118,8 +1119,14 @@ fn validate_filter(path: &Path) -> Result<()> {
             && matches!(
                 components[1].as_os_str().to_str(),
                 Some(
-                    "ui" | "incremental" | "run-make" | "mir-opt" | "codegen-llvm"
-                        | "assembly-llvm" | "codegen-units" | "debuginfo" | "coverage"
+                    "ui" | "incremental"
+                        | "run-make"
+                        | "mir-opt"
+                        | "codegen-llvm"
+                        | "assembly-llvm"
+                        | "codegen-units"
+                        | "debuginfo"
+                        | "coverage"
                 )
             ),
         "Use a specific path beneath one admitted tests suite: {}",
@@ -1155,7 +1162,14 @@ const SUITE_PROFILES: &[(&str, &str, bool, bool, bool, bool)] = &[
     ("mir-opt", "mir-snapshot", false, false, false, false),
     ("codegen-llvm", "filecheck", true, true, false, false),
     ("assembly-llvm", "filecheck", true, false, false, false),
-    ("codegen-units", "unit-partition", false, false, false, false),
+    (
+        "codegen-units",
+        "unit-partition",
+        false,
+        false,
+        false,
+        false,
+    ),
     ("debuginfo", "debugger", false, false, true, false),
     ("coverage", "coverage", false, true, false, true),
 ];
@@ -1205,7 +1219,6 @@ fn suite_profile(filter: &Path) -> SuiteProfile {
         );
     owned_profile(suite, evidence, filecheck, llvm_config, debugger, profiler)
 }
-
 
 #[derive(Debug, Default, Serialize)]
 struct HarnessSummary {
@@ -1331,7 +1344,10 @@ fn a_truncated_harness_line_leaves_no_record() {
 fn a_revision_flag_reads_only_its_own_directives() {
     let source = "//@ revisions: nll polonius\n//@ [nll] compile-flags: -Z polonius=off\n//@ [polonius] compile-flags: -Z polonius=next\n";
     assert_eq!(revision_flags(source, "nll"), vec!["-Z", "polonius=off"]);
-    assert_eq!(revision_flags(source, "polonius"), vec!["-Z", "polonius=next"]);
+    assert_eq!(
+        revision_flags(source, "polonius"),
+        vec!["-Z", "polonius=next"]
+    );
     assert_eq!(revision_flags(source, "legacy"), Vec::<String>::new());
 }
 
@@ -1394,22 +1410,40 @@ fn a_compiletest_report_names_its_worst_outcome() {
 /// A dirty checkout names its first porcelain line.
 #[test]
 fn a_dirty_checkout_names_its_first_change() {
-    let dirty = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-        crate::process::UnknownTermination::Unavailable,
-    ),
-    status: super::ProcessStatus::Success,
-    exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:"?? untracked.txt\n M src/lib.rs\n".into(),stderr: String::new(),
-    elapsed_ms: 1,};
+    let dirty = ProcessOutput {
+        peak_group_rss_bytes: None,
+        termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status: super::ProcessStatus::Success,
+        exit_code: Some(0),
+        stdout_utf8: Some(true),
+        stderr_utf8: Some(true),
+        stdout_raw: None,
+        stderr_raw: None,
+        stdout: "?? untracked.txt\n M src/lib.rs\n".into(),
+        stderr: String::new(),
+        elapsed_ms: 1,
+    };
     assert_eq!(
         dirty_checkout_detail(&dirty),
         "The pinned Rust checkout must be clean: ?? untracked.txt"
     );
-    let quiet = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-        crate::process::UnknownTermination::Unavailable,
-    ),
-    status: super::ProcessStatus::Success,
-    exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
-    elapsed_ms: 1,};
+    let quiet = ProcessOutput {
+        peak_group_rss_bytes: None,
+        termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status: super::ProcessStatus::Success,
+        exit_code: Some(0),
+        stdout_utf8: Some(true),
+        stderr_utf8: Some(true),
+        stdout_raw: None,
+        stderr_raw: None,
+        stdout: String::new(),
+        stderr: String::new(),
+        elapsed_ms: 1,
+    };
     assert_eq!(
         dirty_checkout_detail(&quiet),
         "The pinned Rust checkout must be clean"
@@ -1428,22 +1462,40 @@ fn a_mismatch_names_both_revisions() {
 /// A failed identity command names its own error line.
 #[test]
 fn a_failed_identity_command_names_its_error_line() {
-    let failed = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-        crate::process::UnknownTermination::Unavailable,
-    ),
-    status: super::ProcessStatus::Failure,
-    exit_code: Some(128),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: "fatal: not a git repository (or any of the parent directories): .git\n".into(),
-    elapsed_ms: 1,};
+    let failed = ProcessOutput {
+        peak_group_rss_bytes: None,
+        termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status: super::ProcessStatus::Failure,
+        exit_code: Some(128),
+        stdout_utf8: Some(true),
+        stderr_utf8: Some(true),
+        stdout_raw: None,
+        stderr_raw: None,
+        stdout: String::new(),
+        stderr: "fatal: not a git repository (or any of the parent directories): .git\n".into(),
+        elapsed_ms: 1,
+    };
     assert_eq!(
         identity_error(&failed),
         "The checkout identity command failed: fatal: not a git repository (or any of the parent directories): .git"
     );
-    let quiet = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-        crate::process::UnknownTermination::Unavailable,
-    ),
-    status: super::ProcessStatus::Failure,
-    exit_code: Some(1),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
-    elapsed_ms: 1,};
+    let quiet = ProcessOutput {
+        peak_group_rss_bytes: None,
+        termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status: super::ProcessStatus::Failure,
+        exit_code: Some(1),
+        stdout_utf8: Some(true),
+        stderr_utf8: Some(true),
+        stdout_raw: None,
+        stderr_raw: None,
+        stdout: String::new(),
+        stderr: String::new(),
+        elapsed_ms: 1,
+    };
     assert_eq!(
         identity_error(&quiet),
         "The checkout identity command failed"
@@ -1580,12 +1632,15 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
     let actual_revision = identity.stdout.trim();
     if !process_passed(&identity) {
         let error = identity_error(&identity);
-        return session.finish(&json!({
-            "schema": 1, "request": request, "checkout": checkout,
-            "actual_revision": actual_revision, "identity": identity,
-            "outcome": Outcome::HarnessError, "error": error,
-            "detail": super::sentence(error.clone()), "passed": false,
-        }), false);
+        return session.finish(
+            &json!({
+                "schema": 1, "request": request, "checkout": checkout,
+                "actual_revision": actual_revision, "identity": identity,
+                "outcome": Outcome::HarnessError, "error": error,
+                "detail": super::sentence(error.clone()), "passed": false,
+            }),
+            false,
+        );
     }
     if !actual_revision.eq_ignore_ascii_case(revision) {
         let error = revision_mismatch(actual_revision, revision);
@@ -1621,14 +1676,26 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
     let mut retained_compiletest: Option<Value> = None;
     if let Some(retained) = &options.compiletest_replay {
         let retained_request = retained.join("request.json");
-        let saved: Value = serde_json::from_slice(&fs::read(&retained_request).with_context(|| {
-            format!("Cannot read the retained request at {}", retained_request.display())
-        })?)
-        .with_context(|| {
-            format!("Cannot parse the retained request at {}", retained_request.display())
-        })?;
+        let saved: Value =
+            serde_json::from_slice(&fs::read(&retained_request).with_context(|| {
+                format!(
+                    "Cannot read the retained request at {}",
+                    retained_request.display()
+                )
+            })?)
+            .with_context(|| {
+                format!(
+                    "Cannot parse the retained request at {}",
+                    retained_request.display()
+                )
+            })?;
         let mut differs = Vec::new();
-        if saved["rust_checkout"].as_str() != options.rust_checkout.as_ref().and_then(|path| path.to_str()) {
+        if saved["rust_checkout"].as_str()
+            != options
+                .rust_checkout
+                .as_ref()
+                .and_then(|path| path.to_str())
+        {
             differs.push("rust_checkout");
         }
         if saved["rust_revision"].as_str() != options.rust_revision.as_deref() {
@@ -1648,20 +1715,29 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
         }
         if !differs.is_empty() {
             let error = format!("The replay identity differs at {}", differs.join(", "));
-            return session.finish(&json!({
-                "schema": 1, "request": request, "checkout": checkout,
-                "actual_revision": actual_revision, "identity": identity, "status": status,
-                "outcome": Outcome::Fail, "error": error,
-                "detail": super::sentence(error.clone()), "passed": false,
-            }), false);
+            return session.finish(
+                &json!({
+                    "schema": 1, "request": request, "checkout": checkout,
+                    "actual_revision": actual_revision, "identity": identity, "status": status,
+                    "outcome": Outcome::Fail, "error": error,
+                    "detail": super::sentence(error.clone()), "passed": false,
+                }),
+                false,
+            );
         }
         let report_path = retained.join("report.json");
         retained_compiletest = Some(
             serde_json::from_slice(&fs::read(&report_path).with_context(|| {
-                format!("Cannot read the retained report at {}", report_path.display())
+                format!(
+                    "Cannot read the retained report at {}",
+                    report_path.display()
+                )
             })?)
             .with_context(|| {
-                format!("Cannot parse the retained report at {}", report_path.display())
+                format!(
+                    "Cannot parse the retained report at {}",
+                    report_path.display()
+                )
             })?,
         );
     }
@@ -1669,14 +1745,26 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
     let mut retained_report: Option<Value> = None;
     if let Some(retained) = &options.solver_replay {
         let retained_request = retained.join("request.json");
-        let saved: Value = serde_json::from_slice(&fs::read(&retained_request).with_context(|| {
-            format!("Cannot read the retained request at {}", retained_request.display())
-        })?)
-        .with_context(|| {
-            format!("Cannot parse the retained request at {}", retained_request.display())
-        })?;
+        let saved: Value =
+            serde_json::from_slice(&fs::read(&retained_request).with_context(|| {
+                format!(
+                    "Cannot read the retained request at {}",
+                    retained_request.display()
+                )
+            })?)
+            .with_context(|| {
+                format!(
+                    "Cannot parse the retained request at {}",
+                    retained_request.display()
+                )
+            })?;
         let mut differs = Vec::new();
-        if saved["rust_checkout"].as_str() != options.rust_checkout.as_ref().and_then(|path| path.to_str()) {
+        if saved["rust_checkout"].as_str()
+            != options
+                .rust_checkout
+                .as_ref()
+                .and_then(|path| path.to_str())
+        {
             differs.push("rust_checkout");
         }
         if saved["rust_revision"].as_str() != options.rust_revision.as_deref() {
@@ -1688,25 +1776,39 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
         if saved["suite_filters"] != json!(options.suite_filter) {
             differs.push("suite_filters");
         }
-        if saved["solver_expect"].as_str() != options.solver_expect.as_ref().and_then(|path| path.to_str()) {
+        if saved["solver_expect"].as_str()
+            != options
+                .solver_expect
+                .as_ref()
+                .and_then(|path| path.to_str())
+        {
             differs.push("solver_expect");
         }
         if !differs.is_empty() {
             let error = format!("The replay identity differs at {}", differs.join(", "));
-            return session.finish(&json!({
-                "schema": 1, "request": request, "checkout": checkout,
-                "actual_revision": actual_revision, "identity": identity, "status": status,
-                "outcome": Outcome::Fail, "error": error,
-                "detail": super::sentence(error.clone()), "passed": false,
-            }), false);
+            return session.finish(
+                &json!({
+                    "schema": 1, "request": request, "checkout": checkout,
+                    "actual_revision": actual_revision, "identity": identity, "status": status,
+                    "outcome": Outcome::Fail, "error": error,
+                    "detail": super::sentence(error.clone()), "passed": false,
+                }),
+                false,
+            );
         }
         let report_path = retained.join("report.json");
         retained_report = Some(
             serde_json::from_slice(&fs::read(&report_path).with_context(|| {
-                format!("Cannot read the retained report at {}", report_path.display())
+                format!(
+                    "Cannot read the retained report at {}",
+                    report_path.display()
+                )
             })?)
             .with_context(|| {
-                format!("Cannot parse the retained report at {}", report_path.display())
+                format!(
+                    "Cannot parse the retained report at {}",
+                    report_path.display()
+                )
             })?,
         );
     }
@@ -1763,17 +1865,23 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
     let mut prerequisites = Vec::new();
     let mut missing: Vec<String> = Vec::new();
     for (name, option, arguments) in [
-        ("FileCheck", &options.llvm_filecheck, &["--version".to_owned()][..]),
-        ("LLVM config", &options.llvm_config, &["--version".to_owned()][..]),
+        (
+            "FileCheck",
+            &options.llvm_filecheck,
+            &["--version".to_owned()][..],
+        ),
+        (
+            "LLVM config",
+            &options.llvm_config,
+            &["--version".to_owned()][..],
+        ),
         ("Debugger", &options.debugger, &["--version".to_owned()][..]),
     ] {
-        let needed = profiles
-            .iter()
-            .any(|profile| match name {
-                "FileCheck" => profile.filecheck,
-                "LLVM config" => profile.llvm_config,
-                _ => profile.debugger,
-            });
+        let needed = profiles.iter().any(|profile| match name {
+            "FileCheck" => profile.filecheck,
+            "LLVM config" => profile.llvm_config,
+            _ => profile.debugger,
+        });
         if !needed {
             continue;
         }
@@ -1786,10 +1894,8 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                 }
                 let mut version_command = Command::new(&path);
                 version_command.args(arguments);
-                let version = session.run(
-                    &format!("compiletest-probe-{name}"),
-                    &mut version_command,
-                );
+                let version =
+                    session.run(&format!("compiletest-probe-{name}"), &mut version_command);
                 let Ok(version) = version else {
                     missing.push(format!("{name} at {} has no version", path.display()));
                     continue;
@@ -1802,20 +1908,27 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                     "tool": name, "path": path, "version": version.stdout.trim()
                 }));
             }
-            None => missing.push(format!("The {} prerequisite is not set", name.to_lowercase())),
+            None => missing.push(format!(
+                "The {} prerequisite is not set",
+                name.to_lowercase()
+            )),
         }
     }
     // The solver corpus fixtures carry their configurations as revisions
     // with their own compiler flags, so one plain cell runs every revision.
     let solver_manifest: Option<Value> = match &options.solver_expect {
         Some(expect_path) => Some(
-            serde_json::from_slice(
-                &fs::read(expect_path).with_context(|| {
-                    format!("Cannot read the solver manifest at {}", expect_path.display())
-                })?,
-            )
+            serde_json::from_slice(&fs::read(expect_path).with_context(|| {
+                format!(
+                    "Cannot read the solver manifest at {}",
+                    expect_path.display()
+                )
+            })?)
             .with_context(|| {
-                format!("Cannot parse the solver manifest at {}", expect_path.display())
+                format!(
+                    "Cannot parse the solver manifest at {}",
+                    expect_path.display()
+                )
             })?,
         ),
         None => None,
@@ -1831,7 +1944,9 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
             let unavailable = (profile.filecheck
                 && !prerequisites.iter().any(|item| item["tool"] == "FileCheck"))
                 || (profile.llvm_config
-                    && !prerequisites.iter().any(|item| item["tool"] == "LLVM config"))
+                    && !prerequisites
+                        .iter()
+                        .any(|item| item["tool"] == "LLVM config"))
                 || (profile.debugger
                     && !prerequisites.iter().any(|item| item["tool"] == "Debugger"));
             if unavailable {
@@ -1871,17 +1986,19 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
             if let Some(filecheck) = &options.llvm_filecheck {
                 target.insert(
                     "llvm-filecheck".into(),
-                    json!(filecheck
-                        .canonicalize()
-                        .with_context(|| format!("The FileCheck path failed: {}", filecheck.display()))?),
+                    json!(filecheck.canonicalize().with_context(|| format!(
+                        "The FileCheck path failed: {}",
+                        filecheck.display()
+                    ))?),
                 );
             }
             if let Some(llvm_config) = &options.llvm_config {
                 target.insert(
                     "llvm-config".into(),
-                    json!(llvm_config
-                        .canonicalize()
-                        .with_context(|| format!("The LLVM config path failed: {}", llvm_config.display()))?),
+                    json!(llvm_config.canonicalize().with_context(|| format!(
+                        "The LLVM config path failed: {}",
+                        llvm_config.display()
+                    ))?),
                 );
             }
             if profile.profiler {
@@ -2053,16 +2170,19 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
             "The control suite directory is absent at {}",
             destination.display()
         );
-        let staged: Vec<PathBuf> = fs::read_dir(corpus.parent().with_context(|| {
-            format!("The control corpus has no parent {}", corpus.display())
-        })?)?
-        .collect::<Result<Vec<_>, _>>()?
-        .iter()
-        .filter(|entry| entry.path().file_stem() == Some(stem.as_os_str()))
-        .map(|entry| entry.path())
-        .collect();
+        let staged: Vec<PathBuf> =
+            fs::read_dir(corpus.parent().with_context(|| {
+                format!("The control corpus has no parent {}", corpus.display())
+            })?)?
+            .collect::<Result<Vec<_>, _>>()?
+            .iter()
+            .filter(|entry| entry.path().file_stem() == Some(stem.as_os_str()))
+            .map(|entry| entry.path())
+            .collect();
         ensure!(
-            staged.iter().any(|path| path.extension() == Some("rs".as_ref())),
+            staged
+                .iter()
+                .any(|path| path.extension() == Some("rs".as_ref())),
             "The control corpus has no Rust source for {}",
             stem.to_string_lossy()
         );
@@ -2166,17 +2286,27 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
             "clean_status": clean.stdout,
         });
         if !control_ok && first_failure.is_none() {
-            first_failure =
-                Some(format!("The {} control reported {}", stem.to_string_lossy(), observed.label()));
+            first_failure = Some(format!(
+                "The {} control reported {}",
+                stem.to_string_lossy(),
+                observed.label()
+            ));
         }
         controls.push(record);
-        outcomes.push(if control_ok { Outcome::Pass } else { Outcome::Fail });
+        outcomes.push(if control_ok {
+            Outcome::Pass
+        } else {
+            Outcome::Fail
+        });
     }
     // A compiletest replay compares the per-cell outcomes and the control
     // outcomes with the retained report.
     let mut compiletest_replay_comparison = Value::Null;
     if let Some(saved) = &retained_compiletest {
-        let saved_results = saved["results"].as_array().map(|r| r.as_slice()).unwrap_or(&[]);
+        let saved_results = saved["results"]
+            .as_array()
+            .map(|r| r.as_slice())
+            .unwrap_or(&[]);
         let mut cells = Vec::new();
         let mut reproduced = true;
         for result in &results {
@@ -2187,8 +2317,7 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                     && saved["optimization"].as_i64() == Some(optimization)
             });
             let same = saved_result.is_some_and(|saved| {
-                saved["outcome"] == result["outcome"]
-                    && saved["summaries"] == result["summaries"]
+                saved["outcome"] == result["outcome"] && saved["summaries"] == result["summaries"]
             });
             reproduced &= same;
             cells.push(json!({
@@ -2196,14 +2325,18 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                 "outcome": result["outcome"], "reproduced": same,
             }));
         }
-        let saved_controls = saved["controls"].as_array().map(|c| c.as_slice()).unwrap_or(&[]);
+        let saved_controls = saved["controls"]
+            .as_array()
+            .map(|c| c.as_slice())
+            .unwrap_or(&[]);
         let mut control_matches = Vec::new();
         for control in &controls {
             let stem = control["stem"].as_str().unwrap_or_default();
-            let saved_control = saved_controls.iter().find(|saved| saved["stem"] == json!(stem));
+            let saved_control = saved_controls
+                .iter()
+                .find(|saved| saved["stem"] == json!(stem));
             let same = saved_control.is_some_and(|saved| {
-                saved["observed"] == control["observed"]
-                    && saved["outcome"] == control["outcome"]
+                saved["observed"] == control["observed"] && saved["outcome"] == control["outcome"]
             });
             reproduced &= same;
             control_matches.push(json!({"stem": stem, "reproduced": same}));
@@ -2213,9 +2346,8 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
             "reproduced": reproduced, "cells": cells, "controls": control_matches,
         });
         if !reproduced {
-            first_failure = Some(
-                "The compiletest replay differs from the retained report".to_owned(),
-            );
+            first_failure =
+                Some("The compiletest replay differs from the retained report".to_owned());
             outcomes.push(Outcome::Fail);
         }
     }
@@ -2228,8 +2360,12 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
         let mut matched = true;
         let mut parsed = Vec::new();
         for result in &results {
-            let Some(stdout_path) = result["stdout"].as_str() else { continue };
-            let Ok(stdout_text) = fs::read_to_string(stdout_path) else { continue };
+            let Some(stdout_path) = result["stdout"].as_str() else {
+                continue;
+            };
+            let Ok(stdout_text) = fs::read_to_string(stdout_path) else {
+                continue;
+            };
             parsed.extend(revision_verdicts(&stdout_text));
         }
         for fixture in manifest["fixtures"]
@@ -2268,8 +2404,7 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                         let line = line.trim_start();
                         line.starts_with("//@")
                             && line.contains("check-pass")
-                            && (line.contains(&format!("[{revision}]"))
-                                || !line.contains('['))
+                            && (line.contains(&format!("[{revision}]")) || !line.contains('['))
                     });
                     let derived = if accepted { "accepted" } else { "rejected" };
                     let declared = classification.as_str().unwrap_or_default();
@@ -2334,9 +2469,9 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
                 "The solver comparison mismatched: {}",
                 cells
                     .iter()
-                    .find_map(|cell| cell["reasons"].as_array().and_then(|reasons| reasons
-                        .first()
-                        .map(|reason| reason.to_string())))
+                    .find_map(|cell| cell["reasons"]
+                        .as_array()
+                        .and_then(|reasons| reasons.first().map(|reason| reason.to_string())))
                     .unwrap_or_else(|| "no cell reasons".to_owned())
             ));
             outcomes.push(Outcome::Fail);
@@ -2346,7 +2481,9 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
         && results
             .iter()
             .all(|result| result["outcome"] == json!(Outcome::Pass))
-        && controls.iter().all(|record| record["outcome"] == json!(Outcome::Pass));
+        && controls
+            .iter()
+            .all(|record| record["outcome"] == json!(Outcome::Pass));
     let outcome = compiletest_outcome(&outcomes);
     let detail = match (first_failure, passed) {
         (Some(failure), _) => super::sentence(failure),
@@ -2357,10 +2494,9 @@ fn run_compiletest(options: &Options, session: &mut Session, request: Value) -> 
             super::sentence("The compiletest replay reproduced the retained outcomes".to_owned())
         }
         (None, true) => super::sentence("Every requested compiletest filter passed".to_owned()),
-        (None, false) => super::sentence(format!(
-            "The compiletest run reported {}",
-            outcome.label()
-        )),
+        (None, false) => {
+            super::sentence(format!("The compiletest run reported {}", outcome.label()))
+        }
     };
     session.finish(&json!({
         "schema": 1, "request": request, "checkout": checkout, "actual_revision": actual_revision,
@@ -2693,12 +2829,21 @@ mod tests {
     }
 
     fn process(stdout: &str) -> ProcessOutput {
-        ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: ProcessStatus::Success,
-        exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:stdout.into(),stderr: String::new(),
-        elapsed_ms: 0,}
+        ProcessOutput {
+            peak_group_rss_bytes: None,
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
+            status: ProcessStatus::Success,
+            exit_code: Some(0),
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
+            stdout: stdout.into(),
+            stderr: String::new(),
+            elapsed_ms: 0,
+        }
     }
 
     #[test]

@@ -1880,12 +1880,7 @@ mod tests {
                 "{name}"
             );
         }
-        for name in [
-            "logical_shift",
-            "wrong_mask",
-            "outside_vectors",
-            "x_output",
-        ] {
+        for name in ["logical_shift", "wrong_mask", "outside_vectors", "x_output"] {
             let path = receipt["controls"][name]["path"]
                 .as_str()
                 .expect("A control has a path");
@@ -1906,9 +1901,11 @@ mod tests {
             .as_array()
             .expect("The receipt has unsupported controls");
         assert_eq!(unsupported.len(), 3);
-        assert!(unsupported
-            .iter()
-            .all(|control| control["outcome"] == "rejected"));
+        assert!(
+            unsupported
+                .iter()
+                .all(|control| control["outcome"] == "rejected")
+        );
         Ok(())
     }
 

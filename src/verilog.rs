@@ -96,7 +96,11 @@ fn op(op: Op, left: &str, right: &str) -> String {
 fn width_helpers(bits: u32) -> String {
     let top = bits - 1;
     let minimum = 1_u64 << top;
-    let all = if bits == 64 { u64::MAX } else { (1_u64 << bits) - 1 };
+    let all = if bits == 64 {
+        u64::MAX
+    } else {
+        (1_u64 << bits) - 1
+    };
     let mut text = String::new();
     for (name, operator) in [("signed_div", "/"), ("signed_rem", "%")] {
         write!(
@@ -130,7 +134,12 @@ fn width_helpers(bits: u32) -> String {
     }
     for (name, first, condition, step) in [
         ("leading_zeros", top as i64, "position >= 0", "position - 1"),
-        ("trailing_zeros", 0, &*format!("position < {bits}"), "position + 1"),
+        (
+            "trailing_zeros",
+            0,
+            &*format!("position < {bits}"),
+            "position + 1",
+        ),
     ] {
         write!(
             text,
@@ -426,7 +435,11 @@ pub fn module(case: &Case) -> String {
             } => {
                 let top = bits - 1;
                 writeln!(source, "    rhs = {};", operand(source_operand, immediate)).unwrap();
-                writeln!(source, "    n{bits} = x[{top}:0];\n    r{bits} = rhs[{top}:0];").unwrap();
+                writeln!(
+                    source,
+                    "    n{bits} = x[{top}:0];\n    r{bits} = rhs[{top}:0];"
+                )
+                .unwrap();
                 source.push_str(&narrow(operation, bits));
                 let fill = 64 - bits;
                 if signed {
@@ -517,7 +530,6 @@ mod tests {
     use super::*;
     use crate::case::SCHEMA;
     use crate::evaluator::Step;
-
 
     fn sample() -> Case {
         Case {

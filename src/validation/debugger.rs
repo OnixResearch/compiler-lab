@@ -265,8 +265,8 @@ fn replay(_session: &mut Session, source: &Path) -> Result<Report> {
         file_digest(&fixture.executable).ok().as_deref() == Some(expected.as_str())
     });
     if let Some(debugger) = &retained.debugger {
-        identities_match &= hash_file(&debugger.executable).ok().as_deref()
-            == Some(debugger.blake3.as_str());
+        identities_match &=
+            hash_file(&debugger.executable).ok().as_deref() == Some(debugger.blake3.as_str());
     } else {
         identities_match = false;
     }
@@ -285,8 +285,8 @@ fn replay(_session: &mut Session, source: &Path) -> Result<Report> {
     let raw_decoded: Option<DecodedResult> = fs::read(&result_path)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok());
-    identities_match &= serde_json::to_value(&raw_decoded).ok()
-        == serde_json::to_value(&retained.decoded).ok();
+    identities_match &=
+        serde_json::to_value(&raw_decoded).ok() == serde_json::to_value(&retained.decoded).ok();
     let checks = if retained.checks.is_empty() {
         Vec::new()
     } else {

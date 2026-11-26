@@ -385,8 +385,15 @@ fn emit_op(builder: &mut FunctionBuilder<'_>, op: Op, x: Value, rhs: Value) -> V
 fn emit_wide_op(builder: &mut FunctionBuilder<'_>, op: Op, x: Value, rhs: Value) -> Value {
     let wide = |builder: &mut FunctionBuilder<'_>, value| builder.ins().uextend(types::I128, value);
     let value = match op {
-        Op::Add | Op::Sub | Op::Mul | Op::Xor | Op::And | Op::Or | Op::UnsignedMin
-        | Op::UnsignedMax | Op::PopCount => {
+        Op::Add
+        | Op::Sub
+        | Op::Mul
+        | Op::Xor
+        | Op::And
+        | Op::Or
+        | Op::UnsignedMin
+        | Op::UnsignedMax
+        | Op::PopCount => {
             let (x, rhs) = (wide(builder, x), wide(builder, rhs));
             match op {
                 Op::UnsignedMin | Op::UnsignedMax => {

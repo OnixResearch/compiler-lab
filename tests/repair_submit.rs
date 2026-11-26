@@ -88,8 +88,7 @@ fn submit_reports_unavailable_without_the_pinned_verifier() {
 
 #[test]
 fn submit_rejects_a_mode_flag_mismatch() {
-    let mut manifest_value: Value =
-        serde_json::from_slice(&fs::read(manifest()).unwrap()).unwrap();
+    let mut manifest_value: Value = serde_json::from_slice(&fs::read(manifest()).unwrap()).unwrap();
     manifest_value["edit_mode"] = Value::from("implementation");
     let directory = root().join("target/repair-submit-mode");
     let _ = fs::remove_dir_all(&directory);
@@ -107,7 +106,14 @@ fn submit_rejects_a_mode_flag_mismatch() {
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
         .args(["validate", "repair", "--out"])
         .arg(&out)
-        .args(["submit", "--rust-verify", "absent", "--vermilion-root", "absent", "--manifest"])
+        .args([
+            "submit",
+            "--rust-verify",
+            "absent",
+            "--vermilion-root",
+            "absent",
+            "--manifest",
+        ])
         .arg(&path)
         .output()
         .expect("run the mismatched submission");

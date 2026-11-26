@@ -40,8 +40,12 @@ impl Drop for Lock {
 
 fn load<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
     let bytes = read_limited(path, 32 * 1024 * 1024)?;
-    serde_json::from_slice(&bytes)
-        .with_context(|| format!("The comparison record does not decode at {}", path.display()))
+    serde_json::from_slice(&bytes).with_context(|| {
+        format!(
+            "The comparison record does not decode at {}",
+            path.display()
+        )
+    })
 }
 
 fn retain_submission(

@@ -132,7 +132,11 @@ fn digest(bytes: &[u8]) -> String {
 }
 
 fn first_mismatch<T: PartialEq + std::fmt::Debug>(stored: &[T], current: &[T]) -> String {
-    match stored.iter().zip(current).position(|(left, right)| left != right) {
+    match stored
+        .iter()
+        .zip(current)
+        .position(|(left, right)| left != right)
+    {
         Some(index) => format!(
             "index {index} holds {:?}, not {:?}",
             stored[index], current[index]

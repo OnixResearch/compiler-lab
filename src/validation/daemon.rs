@@ -42,10 +42,7 @@ impl IsolatedDaemon {
     pub fn create(session: &mut Session, kind: DaemonKind, tools: &Path) -> Result<Self> {
         let tools = tools.canonicalize().map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
-                anyhow::anyhow!(
-                    "The daemon tool directory is absent at {}",
-                    tools.display()
-                )
+                anyhow::anyhow!("The daemon tool directory is absent at {}", tools.display())
             } else {
                 anyhow::Error::new(error).context(format!(
                     "The daemon tool directory is unreadable at {}",
@@ -348,12 +345,21 @@ mod tests {
 
     #[test]
     fn cargo_success_does_not_prove_daemon_compilation() {
-        let mut output = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: ProcessStatus::Success,
-        exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: "Finished `dev` profile [unoptimized + debuginfo] target(s) in 1s".into(),
-        elapsed_ms: 1,};
+        let mut output = ProcessOutput {
+            peak_group_rss_bytes: None,
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
+            status: ProcessStatus::Success,
+            exit_code: Some(0),
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
+            stdout: String::new(),
+            stderr: "Finished `dev` profile [unoptimized + debuginfo] target(s) in 1s".into(),
+            elapsed_ms: 1,
+        };
         assert!(!compiler_proof(&output, DaemonKind::Rustd));
         output.stderr = "    Finished `dev` profile [rustd] target(s) in 1s".into();
         assert!(compiler_proof(&output, DaemonKind::Rustd));

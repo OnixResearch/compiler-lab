@@ -449,15 +449,10 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
         "The capture input exceeds eight MiB at {}",
         path.display()
     );
-    let bytes = fs::read(path).with_context(|| {
-        format!("The RISC-V capture is unreadable at {}", path.display())
-    })?;
-    serde_json::from_slice(&bytes).with_context(|| {
-        format!(
-            "The RISC-V capture does not decode at {}",
-            path.display()
-        )
-    })
+    let bytes = fs::read(path)
+        .with_context(|| format!("The RISC-V capture is unreadable at {}", path.display()))?;
+    serde_json::from_slice(&bytes)
+        .with_context(|| format!("The RISC-V capture does not decode at {}", path.display()))
 }
 
 fn sha256(bytes: &[u8]) -> String {

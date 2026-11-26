@@ -889,9 +889,9 @@ pub(crate) fn partition_label(state: PartitionState) -> &'static str {
 /// Name the claim count and the contract, so a pass names what it admits.
 fn satisfied_detail(required: usize, contract: &str) -> String {
     match required {
-        1 => format!(
-            "The supplied receipt satisfies the required claim and binding on {contract}."
-        ),
+        1 => {
+            format!("The supplied receipt satisfies the required claim and binding on {contract}.")
+        }
         count => format!(
             "The supplied receipt satisfies every one of the {count} required claims and bindings on {contract}."
         ),
@@ -2308,10 +2308,9 @@ mod tests {
         assert!(
             admission["reasons"]
                 .as_array()
-                .is_some_and(|reasons| reasons.iter().any(|reason| reason
-                    .as_str()
-                    .unwrap()
-                    .contains("binds frozen manifest"))),
+                .is_some_and(|reasons| reasons
+                    .iter()
+                    .any(|reason| reason.as_str().unwrap().contains("binds frozen manifest"))),
             "{admission}"
         );
         let mut strategy: Value =
@@ -2384,10 +2383,9 @@ mod tests {
         assert!(
             admission["reasons"]
                 .as_array()
-                .is_some_and(|reasons| reasons.iter().any(|reason| reason
-                    .as_str()
-                    .unwrap()
-                    .contains("binds frozen manifest"))),
+                .is_some_and(|reasons| reasons
+                    .iter()
+                    .any(|reason| reason.as_str().unwrap().contains("binds frozen manifest"))),
             "{admission}"
         );
         let (outcome, _, admission, _, _, _, _) = decide(
@@ -2400,10 +2398,9 @@ mod tests {
         assert!(
             admission["reasons"]
                 .as_array()
-                .is_some_and(|reasons| reasons.iter().any(|reason| reason
-                    .as_str()
-                    .unwrap()
-                    .contains("binds frozen manifest"))),
+                .is_some_and(|reasons| reasons
+                    .iter()
+                    .any(|reason| reason.as_str().unwrap().contains("binds frozen manifest"))),
             "{admission}"
         );
     }

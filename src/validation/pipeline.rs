@@ -508,7 +508,11 @@ fn run_case(
     });
     let rust = rust_observation(session, toolchain, case, work, &probe, expected, seed)?;
     report.rust_blake3 = rust.blake3.clone();
-    if let Some(entry) = report.provenance.iter_mut().find(|entry| entry.case == seed) {
+    if let Some(entry) = report
+        .provenance
+        .iter_mut()
+        .find(|entry| entry.case == seed)
+    {
         entry.rust = rust.blake3.as_ref().map(|hash| FileArtifact {
             path: relative(&work.join("rust-program")),
             sha256: hash.clone(),
@@ -580,7 +584,7 @@ fn run_case(
                 report.failures.push(StageFailure {
                     stage: "c-execution".to_owned(),
                     category: c_failure_category(&error_text).to_owned(),
-                attribution: "localized".to_owned(),
+                    attribution: "localized".to_owned(),
                     diagnostic: first_line(&error_text),
                     seed,
                     source: relative(&work.join("charon/source.rs")),
@@ -623,15 +627,25 @@ fn run_case(
                     .unwrap_or_default(),
                 input_blake3: blake3::hash(probe.as_bytes()).to_hex().to_string(),
                 input: observation.mismatch.as_ref().map(|mismatch| mismatch.input),
-                expected: observation.mismatch.as_ref().map(|mismatch| mismatch.expected),
-                observed: observation.mismatch.as_ref().and_then(|mismatch| mismatch.observed),
+                expected: observation
+                    .mismatch
+                    .as_ref()
+                    .map(|mismatch| mismatch.expected),
+                observed: observation
+                    .mismatch
+                    .as_ref()
+                    .and_then(|mismatch| mismatch.observed),
                 tool: c_compiler.display().to_string(),
                 tool_blake3: hash_file(c_compiler)?,
             });
         }
         report.observations.push(observation);
     }
-    if let Some(entry) = report.provenance.iter_mut().find(|entry| entry.case == seed) {
+    if let Some(entry) = report
+        .provenance
+        .iter_mut()
+        .find(|entry| entry.case == seed)
+    {
         let prefix = format!("pipeline-{seed:016x}");
         let mut command_paths = Vec::new();
         if let Ok(entries) = fs::read_dir(session.root.join("commands")) {
@@ -816,7 +830,11 @@ fn c_observation(
         objects.push(object);
     }
     let mut archive = Command::new("ar");
-    archive.current_dir(work).arg("rcs").arg(&library).args(&objects);
+    archive
+        .current_dir(work)
+        .arg("rcs")
+        .arg(&library)
+        .args(&objects);
     let output = session.run(
         &format!("pipeline-{:016x}-c-archive-o{optimization}", case.seed),
         &mut archive,
@@ -995,9 +1013,7 @@ fn reduce_c_execution(
     original_size: usize,
 ) -> Result<bool> {
     ensure!(
-        failure
-            .get("category")
-            .and_then(serde_json::Value::as_str)
+        failure.get("category").and_then(serde_json::Value::as_str)
             == Some("execution_disagreement"),
         "The retained C failure is not an execution disagreement"
     );
@@ -1186,10 +1202,7 @@ fn reduce_pipeline(session: &mut Session, retained: &Path, options: &Options) ->
         "The retained failure is not a supported stage"
     );
     ensure!(
-        failure
-            .get("category")
-            .and_then(serde_json::Value::as_str)
-            == Some("translator_crash"),
+        failure.get("category").and_then(serde_json::Value::as_str) == Some("translator_crash"),
         "The retained Charon failure is not a translator crash"
     );
     let original_probe = generate(seed, original_size).to_rust_probe(ENTRY);
@@ -1262,7 +1275,9 @@ fn reduce_pipeline(session: &mut Session, retained: &Path, options: &Options) ->
             probe.as_bytes(),
             &session.root.join("reduced/replay"),
         )?;
-        replayed = replay.clone().unwrap_or_else(|| "Charon produced LLBC".to_owned());
+        replayed = replay
+            .clone()
+            .unwrap_or_else(|| "Charon produced LLBC".to_owned());
         final_match = replay
             .as_deref()
             .map(diagnostic_signature)
@@ -1383,8 +1398,12 @@ fn replay_bundle(session: &mut Session, bundle_path: &Path) -> Result<bool> {
         ("llbc", "llbc", "llbc_blake3"),
     ] {
         if let (Some(path), Some(hash)) = (
-            artifacts.get(path_field).and_then(serde_json::Value::as_str),
-            artifacts.get(hash_field).and_then(serde_json::Value::as_str),
+            artifacts
+                .get(path_field)
+                .and_then(serde_json::Value::as_str),
+            artifacts
+                .get(hash_field)
+                .and_then(serde_json::Value::as_str),
         ) {
             verify_bundle_artifact(root, label, path, hash, &mut checks)?;
         }
@@ -1397,8 +1416,17 @@ fn replay_bundle(session: &mut Session, bundle_path: &Path) -> Result<bool> {
             verify_bundle_artifact(root, "rust", path, hash, &mut checks)?;
         }
     }
-    for category in ["c_binaries", "headers", "c_libraries", "support", "commands"] {
-        if let Some(items) = artifacts.get(category).and_then(serde_json::Value::as_array) {
+    for category in [
+        "c_binaries",
+        "headers",
+        "c_libraries",
+        "support",
+        "commands",
+    ] {
+        if let Some(items) = artifacts
+            .get(category)
+            .and_then(serde_json::Value::as_array)
+        {
             for item in items {
                 if let (Some(path), Some(hash)) = (
                     item.get("path").and_then(serde_json::Value::as_str),
@@ -1512,11 +1540,11 @@ fn replay_bundle(session: &mut Session, bundle_path: &Path) -> Result<bool> {
 fn replay_pipeline(session: &mut Session, retained: &Path, options: &Options) -> Result<bool> {
     let pipeline_path = retained.join("pipeline.json");
     let failure: serde_json::Value = if pipeline_path.is_file() {
-        let report: serde_json::Value = serde_json::from_slice(
-            &fs::read(&pipeline_path)
-                .with_context(|| format!("Read the retained pipeline at {}", retained.display()))?,
-        )
-        .context("Decode the retained pipeline report")?;
+        let report: serde_json::Value =
+            serde_json::from_slice(&fs::read(&pipeline_path).with_context(|| {
+                format!("Read the retained pipeline at {}", retained.display())
+            })?)
+            .context("Decode the retained pipeline report")?;
         report
             .get("failures")
             .and_then(serde_json::Value::as_array)
@@ -1524,12 +1552,11 @@ fn replay_pipeline(session: &mut Session, retained: &Path, options: &Options) ->
             .cloned()
             .context("The retained pipeline has no stage failure")?
     } else {
-        let reduction: serde_json::Value = serde_json::from_slice(
-            &fs::read(retained.join("reduction.json")).with_context(|| {
-                format!("Read the retained reduction at {}", retained.display())
-            })?,
-        )
-        .context("Decode the retained reduction report")?;
+        let reduction: serde_json::Value =
+            serde_json::from_slice(&fs::read(retained.join("reduction.json")).with_context(
+                || format!("Read the retained reduction at {}", retained.display()),
+            )?)
+            .context("Decode the retained reduction report")?;
         ensure!(
             reduction.get("stage").and_then(serde_json::Value::as_str) == Some("charon"),
             "The retained reduction is not a Charon stage"
@@ -1549,10 +1576,7 @@ fn replay_pipeline(session: &mut Session, retained: &Path, options: &Options) ->
         "The retained failure is not a Charon stage"
     );
     ensure!(
-        failure
-            .get("category")
-            .and_then(serde_json::Value::as_str)
-            == Some("translator_crash"),
+        failure.get("category").and_then(serde_json::Value::as_str) == Some("translator_crash"),
         "The retained Charon failure is not a translator crash"
     );
     let source = failure

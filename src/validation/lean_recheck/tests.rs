@@ -1,12 +1,21 @@
 use super::*;
 
 fn output(status: ProcessStatus, code: Option<i32>, stdout: &str, stderr: &str) -> ProcessOutput {
-    ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-        crate::process::UnknownTermination::Unavailable,
-    ),
-    status,
-    exit_code: code,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:stdout.into(),stderr: stderr.into(),
-    elapsed_ms: 1,}
+    ProcessOutput {
+        peak_group_rss_bytes: None,
+        termination: crate::process::ProcessTermination::unknown(
+            crate::process::UnknownTermination::Unavailable,
+        ),
+        status,
+        exit_code: code,
+        stdout_utf8: Some(true),
+        stderr_utf8: Some(true),
+        stdout_raw: None,
+        stderr_raw: None,
+        stdout: stdout.into(),
+        stderr: stderr.into(),
+        elapsed_ms: 1,
+    }
 }
 
 #[test]
@@ -495,10 +504,7 @@ fn native_evaluation_axioms_are_refused() {
     )
     .unwrap();
     assert_eq!(ordinary["accepted"], true);
-    for (declaration, directory) in [
-        ("nativeSmoke", "native"),
-        ("transitiveSmoke", "transitive"),
-    ] {
+    for (declaration, directory) in [("nativeSmoke", "native"), ("transitiveSmoke", "transitive")] {
         let evidence = check_standalone(
             &project,
             paths,
@@ -601,7 +607,15 @@ fn lean_conformance_manifest_is_complete() {
     let cases = manifest["cases"].as_array().unwrap();
     let mut ids = BTreeSet::new();
     for case in cases {
-        for key in ["id", "category", "kind", "source", "declarations", "expected", "rationale"] {
+        for key in [
+            "id",
+            "category",
+            "kind",
+            "source",
+            "declarations",
+            "expected",
+            "rationale",
+        ] {
             assert!(case.get(key).is_some(), "{key}");
         }
         assert!(ids.insert(case["id"].as_str().unwrap().to_owned()));
@@ -613,9 +627,15 @@ fn lean_conformance_manifest_is_complete() {
             .join(case["source"].as_str().unwrap());
         assert!(source.is_file(), "{}", source.display());
     }
-    for category in ["function-eta", "structure-eta", "application-saturating-counter",
-                     "application-slice-range", "application-packed-fields",
-                     "application-signed-scale", "application-mix64"] {
+    for category in [
+        "function-eta",
+        "structure-eta",
+        "application-saturating-counter",
+        "application-slice-range",
+        "application-packed-fields",
+        "application-signed-scale",
+        "application-mix64",
+    ] {
         assert!(cases.iter().any(|case| case["category"] == category));
     }
 }
@@ -645,7 +665,11 @@ fn real_profile_semantic_corpus() {
         )
         .unwrap();
         let module = case["declarations"][0].as_str().unwrap().to_owned();
-        let module_name = if positive { module.clone() } else { "EtaBase".into() };
+        let module_name = if positive {
+            module.clone()
+        } else {
+            "EtaBase".into()
+        };
         fs::write(project.join(format!("{module_name}.lean")), &source).unwrap();
         let paths = project.to_str().unwrap();
         let mut session = CommonOptions {
@@ -659,7 +683,11 @@ fn real_profile_semantic_corpus() {
         .session()
         .unwrap();
         let mut compile = pinned_command(profile, &profile.lean.path, &project, paths).unwrap();
-        compile.args(["-o", &format!("{module_name}.olean"), &format!("{module_name}.lean")]);
+        compile.args([
+            "-o",
+            &format!("{module_name}.olean"),
+            &format!("{module_name}.lean"),
+        ]);
         assert!(process_passed(
             &session.run(&format!("{id}-compile"), &mut compile).unwrap()
         ));
@@ -735,10 +763,7 @@ fn real_profile_semantic_corpus() {
                 true,
             )
             .unwrap();
-            assert_eq!(
-                independent["verdict"], "rejected",
-                "{id}: {independent}"
-            );
+            assert_eq!(independent["verdict"], "rejected", "{id}: {independent}");
         }
     }
 }
@@ -746,8 +771,7 @@ fn real_profile_semantic_corpus() {
 #[test]
 fn the_lean_session_receipt_matches_its_sources() -> Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/lean_session");
-    let receipt: serde_json::Value =
-        serde_json::from_slice(&fs::read(root.join("receipt.json"))?)?;
+    let receipt: serde_json::Value = serde_json::from_slice(&fs::read(root.join("receipt.json"))?)?;
     assert_eq!(receipt["outcome"], "pass");
     assert_eq!(
         receipt["challenge"]["sha256"],
@@ -767,8 +791,7 @@ fn the_lean_session_receipt_matches_its_sources() -> Result<()> {
 #[test]
 fn the_lean_repl_receipt_matches_its_sources() -> Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/lean_repl");
-    let receipt: serde_json::Value =
-        serde_json::from_slice(&fs::read(root.join("receipt.json"))?)?;
+    let receipt: serde_json::Value = serde_json::from_slice(&fs::read(root.join("receipt.json"))?)?;
     assert_eq!(receipt["mode"], "repl");
     assert_eq!(receipt["outcome"], "pass");
     assert_eq!(
@@ -789,14 +812,10 @@ fn the_lean_repl_receipt_matches_its_sources() -> Result<()> {
 #[test]
 fn the_semanteq_433_receipt_matches_its_patch() -> Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/semanteq_433");
-    let receipt: serde_json::Value =
-        serde_json::from_slice(&fs::read(root.join("receipt.json"))?)?;
+    let receipt: serde_json::Value = serde_json::from_slice(&fs::read(root.join("receipt.json"))?)?;
     assert_eq!(receipt["outcome"], "pass");
     assert_eq!(receipt["statement_audit"], "pass");
-    assert_eq!(
-        receipt["patch_sha256"],
-        sha256(&root.join("port.patch"))?
-    );
+    assert_eq!(receipt["patch_sha256"], sha256(&root.join("port.patch"))?);
     assert_eq!(
         receipt["semanteq"],
         "f92767000e14d11744580946980cf874324f5d19"
@@ -830,9 +849,21 @@ fn the_semanteq_433_receipt_matches_its_patch() -> Result<()> {
         sha256(&root.join("audit-extra-output.json"))?
     );
     for (section, request, output) in [
-        ("repair_corpus", "audit-repair-request.json", "audit-repair-output.json"),
-        ("application", "audit-application-request.json", "audit-application-output.json"),
-        ("negative_control", "audit-negative-request.json", "audit-negative-output.json"),
+        (
+            "repair_corpus",
+            "audit-repair-request.json",
+            "audit-repair-output.json",
+        ),
+        (
+            "application",
+            "audit-application-request.json",
+            "audit-application-output.json",
+        ),
+        (
+            "negative_control",
+            "audit-negative-request.json",
+            "audit-negative-output.json",
+        ),
     ] {
         assert_eq!(
             receipt[section]["request_sha256"],

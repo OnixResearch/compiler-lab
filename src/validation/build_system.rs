@@ -748,8 +748,7 @@ fn direct_controls(
             }),
         )?;
         ensure!(
-            control::direct_matches(control, &process)
-                || (control == "timeout" && marker_present),
+            control::direct_matches(control, &process) || (control == "timeout" && marker_present),
             "The direct Cargo negative control did not establish its intended native failure cause"
         );
     }

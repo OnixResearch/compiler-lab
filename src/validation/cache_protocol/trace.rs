@@ -707,16 +707,25 @@ mod tests {
             let archive = self.directory.path().join(format!("command-{index}"));
             fs::create_dir(&archive).unwrap();
             fs::write(archive.join("command.json"), "{}").unwrap();
-            let output = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-                crate::process::UnknownTermination::Unavailable,
-            ),
-            status: if success {
-                ProcessStatus::Success
-            } else {
-                ProcessStatus::Failure
-            },
-            exit_code: Some(if success { 0 } else { 1 }),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
-            elapsed_ms: 1,};
+            let output = ProcessOutput {
+                peak_group_rss_bytes: None,
+                termination: crate::process::ProcessTermination::unknown(
+                    crate::process::UnknownTermination::Unavailable,
+                ),
+                status: if success {
+                    ProcessStatus::Success
+                } else {
+                    ProcessStatus::Failure
+                },
+                exit_code: Some(if success { 0 } else { 1 }),
+                stdout_utf8: Some(true),
+                stderr_utf8: Some(true),
+                stdout_raw: None,
+                stderr_raw: None,
+                stdout: String::new(),
+                stderr: String::new(),
+                elapsed_ms: 1,
+            };
             fs::write(
                 archive.join("process.json"),
                 serde_json::to_vec(&output).unwrap(),

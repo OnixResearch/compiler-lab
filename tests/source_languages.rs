@@ -209,7 +209,13 @@ fn observed_coverage() -> Case {
     {
         steps.push(Step::Loop {
             limit: 3 + number as u32,
-            op: [Op::Add, Op::SignedRem, Op::RotateLeft, Op::UnsignedMax, Op::Mul][number % 5],
+            op: [
+                Op::Add,
+                Op::SignedRem,
+                Op::RotateLeft,
+                Op::UnsignedMax,
+                Op::Mul,
+            ][number % 5],
             immediate: 0x9e37_79b9_7f4a_7c15_u64.rotate_left(number as u32),
             operand,
         });

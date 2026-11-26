@@ -82,8 +82,7 @@ pub fn run(options: Options) -> Result<bool> {
         .as_ref()
         .context("Provide --case or --recheck")?;
     let case: Case = serde_json::from_slice(
-        &fs::read(case_path)
-            .with_context(|| format!("Read the Case {}", case_path.display()))?,
+        &fs::read(case_path).with_context(|| format!("Read the Case {}", case_path.display()))?,
     )
     .context("Decode the Case")?;
     let module = crate::wasm::encode(&case)?;
@@ -179,14 +178,21 @@ fn validate_tools(options: &Options) -> Result<(PathBuf, PathBuf)> {
     let missing: Vec<String> = [
         (&wasm2c, "wasm2c"),
         (&wabt.join("wasm2c/wasm-rt-impl.c"), "wasm-rt-impl.c"),
-        (&wabt.join("wasm2c/wasm-rt-mem-impl.c"), "wasm-rt-mem-impl.c"),
+        (
+            &wabt.join("wasm2c/wasm-rt-mem-impl.c"),
+            "wasm-rt-mem-impl.c",
+        ),
         (&wabt.join("wasm2c/wasm-rt.h"), "wasm-rt.h"),
     ]
     .into_iter()
     .filter(|(path, _)| !path.is_file())
     .map(|(path, name)| format!("{name}: {}", path.display()))
     .collect();
-    ensure!(missing.is_empty(), "Missing wasm2c inputs: {}", missing.join(", "));
+    ensure!(
+        missing.is_empty(),
+        "Missing wasm2c inputs: {}",
+        missing.join(", ")
+    );
     Ok((wasm2c, wabt))
 }
 
@@ -469,5 +475,11 @@ fn tool_version(session: &mut Session, label: &str, binary: &Path) -> Result<Str
     let mut command = Command::new(binary);
     command.arg("--version");
     let output = session.run(label, &mut command)?;
-    Ok(output.stdout.lines().next().unwrap_or_default().trim().to_owned())
+    Ok(output
+        .stdout
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_owned())
 }

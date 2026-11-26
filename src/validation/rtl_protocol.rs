@@ -339,14 +339,8 @@ fn validate_contract(contract: &Contract) -> Result<Option<String>> {
         contract.clock.count,
         contract.clock.edge
     );
-    ensure!(
-        !contract.clock.name.is_empty(),
-        "The clock name is empty"
-    );
-    ensure!(
-        !contract.reset.name.is_empty(),
-        "The reset name is empty"
-    );
+    ensure!(!contract.clock.name.is_empty(), "The clock name is empty");
+    ensure!(!contract.reset.name.is_empty(), "The reset name is empty");
     ensure!(
         matches!(
             contract.reset.polarity.as_str(),

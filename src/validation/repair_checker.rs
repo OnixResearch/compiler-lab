@@ -225,13 +225,19 @@ impl Checker {
         link_directory(&packages, &root.join(".lake/packages"))?;
         let checkout = upstream.join(".verus-checkout");
         let checkout = checkout.canonicalize().with_context(|| {
-            format!("Cannot resolve the Verus checkout at {}", checkout.display())
+            format!(
+                "Cannot resolve the Verus checkout at {}",
+                checkout.display()
+            )
         })?;
         prepare_verus_checkout(&checkout, &root.join(".verus-checkout"))?;
         fs::create_dir_all(root.join(".vermilion"))?;
         let support_root = upstream.join(".vermilion");
         for entry in fs::read_dir(&support_root).with_context(|| {
-            format!("Cannot read the Vermilion support directory at {}", support_root.display())
+            format!(
+                "Cannot read the Vermilion support directory at {}",
+                support_root.display()
+            )
         })? {
             let entry = entry?;
             let name = entry.file_name();

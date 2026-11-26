@@ -181,7 +181,10 @@ fn command(
         .env("CC", tool(setup, "buck-bazel-cc")?)
         .env("CXX", tool(setup, "buck-bazel-cc")?)
         .env("LIBTOOL", "/usr/bin/libtool")
-        .env("LIBRARY_PATH", "/nix/store/0ky902fxkz0zkr9b0j6rbxwfb4jpgp8a-libiconv-115.100.1/lib");
+        .env(
+            "LIBRARY_PATH",
+            "/nix/store/0ky902fxkz0zkr9b0j6rbxwfb4jpgp8a-libiconv-115.100.1/lib",
+        );
     if let Some(value) = std::env::var_os("SDKROOT") {
         command.env("SDKROOT", value);
     }
@@ -756,7 +759,10 @@ fn preserve_generated(work: &Path, evidence: &Path) -> Result<()> {
 
 pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Result<()> {
     ensure!(
-        matches!(request.adapter, Adapter::Buck2 | Adapter::Bazel | Adapter::BazelRulesRs),
+        matches!(
+            request.adapter,
+            Adapter::Buck2 | Adapter::Bazel | Adapter::BazelRulesRs
+        ),
         "The adapter is not Buck2 or Bazel"
     );
     ensure!(
@@ -795,7 +801,8 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
             )?;
         }
         Adapter::BazelRulesRs => {
-            let targets: Targets = serde_json::from_slice(&fs::read(work.join("lab-targets.json"))?)?;
+            let targets: Targets =
+                serde_json::from_slice(&fs::read(work.join("lab-targets.json"))?)?;
             let labels: BTreeSet<String> = targets
                 .build
                 .into_iter()
@@ -841,7 +848,8 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
             );
         }
         Adapter::Bazel => {
-            let targets: Targets = serde_json::from_slice(&fs::read(work.join("lab-targets.json"))?)?;
+            let targets: Targets =
+                serde_json::from_slice(&fs::read(work.join("lab-targets.json"))?)?;
             let labels: BTreeSet<String> = targets
                 .build
                 .into_iter()
@@ -1079,23 +1087,11 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
             generate.arg("buckify");
             let output = session.run("buck2-reindeer-buckify", &mut generate)?;
             if output.status != ProcessStatus::Success {
-                return failed_request(
-                    request,
-                    &output,
-                    "reindeer-buckify",
-                    json!({}),
-                    &cache,
-                );
+                return failed_request(request, &output, "reindeer-buckify", json!({}), &cache);
             }
             let output = bind_buck_libraries(session, setup, request, &work, true)?;
             if output.status != ProcessStatus::Success {
-                return failed_request(
-                    request,
-                    &output,
-                    "generation",
-                    json!({}),
-                    &cache,
-                );
+                return failed_request(request, &output, "generation", json!({}), &cache);
             }
         }
         Adapter::Bazel | Adapter::BazelRulesRs => {
@@ -1212,7 +1208,9 @@ pub fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Re
     );
     match request.adapter {
         Adapter::Buck2 => build_buck(session, setup, request, &work, &cache, &targets),
-        Adapter::Bazel | Adapter::BazelRulesRs => build_bazel(session, setup, request, &work, &cache, &targets),
+        Adapter::Bazel | Adapter::BazelRulesRs => {
+            build_bazel(session, setup, request, &work, &cache, &targets)
+        }
         _ => unreachable!(),
     }
 }
@@ -2067,12 +2065,21 @@ with tempfile.TemporaryDirectory() as directory:
 
     #[test]
     fn failure_classification_preserves_native_timeouts() {
-        let mut output = ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: ProcessStatus::Timeout,
-        exit_code: None,stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: String::new(),
-        elapsed_ms: 2000,};
+        let mut output = ProcessOutput {
+            peak_group_rss_bytes: None,
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
+            status: ProcessStatus::Timeout,
+            exit_code: None,
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
+            stdout: String::new(),
+            stderr: String::new(),
+            elapsed_ms: 2000,
+        };
         assert_eq!(
             failed(&output, "build", json!({})).outcome,
             Outcome::Timeout

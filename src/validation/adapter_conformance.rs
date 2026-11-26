@@ -82,7 +82,10 @@ fn classify(record: &Value, request: &Value) -> (String, Vec<String>) {
         return ("incomplete".to_owned(), reasons);
     }
     for (field, expected) in [
-        ("artifact", request["artifact_blake3"].as_str().unwrap_or_default()),
+        (
+            "artifact",
+            request["artifact_blake3"].as_str().unwrap_or_default(),
+        ),
         ("subject", request["subject"].as_str().unwrap_or_default()),
     ] {
         if !expected.is_empty() && record[field].as_str() != Some(expected) {
@@ -121,11 +124,11 @@ fn classify(record: &Value, request: &Value) -> (String, Vec<String>) {
     }
     if request["instrumentation"].as_str() == Some("required") {
         // A successful build and link-time flags do not instrument sources.
-        let status = record["instrumentation"]["status"].as_str().unwrap_or("missing");
+        let status = record["instrumentation"]["status"]
+            .as_str()
+            .unwrap_or("missing");
         if status != "complete" {
-            reasons.push(format!(
-                "The required instrumentation is {status}"
-            ));
+            reasons.push(format!("The required instrumentation is {status}"));
             return (
                 match status {
                     "partial" | "weakened" => "instrumentation-partial",
@@ -159,19 +162,14 @@ fn classify(record: &Value, request: &Value) -> (String, Vec<String>) {
 }
 
 /// Read the per-case verdict from one adapter record file.
-fn case_report(
-    manifest: &Value,
-    case: &Value,
-    root: &std::path::Path,
-) -> Result<CaseReport> {
+fn case_report(manifest: &Value, case: &Value, root: &std::path::Path) -> Result<CaseReport> {
     let id = case["id"].as_str().unwrap_or_default().to_owned();
     let raw_path = root.join(case["raw"].as_str().unwrap_or_default());
-    let raw: Value = serde_json::from_slice(&fs::read(&raw_path).with_context(|| {
-        format!("Cannot read the adapter record at {}", raw_path.display())
-    })?)
-    .with_context(|| {
-        format!("Cannot parse the adapter record at {}", raw_path.display())
-    })?;
+    let raw: Value =
+        serde_json::from_slice(&fs::read(&raw_path).with_context(|| {
+            format!("Cannot read the adapter record at {}", raw_path.display())
+        })?)
+        .with_context(|| format!("Cannot parse the adapter record at {}", raw_path.display()))?;
     let request = case.get("request").cloned().unwrap_or(Value::Null);
     let (interpretation, reasons) = classify(&raw, &request);
     let expected = case["expectation"].as_str().unwrap_or_default().to_owned();
@@ -198,10 +196,16 @@ pub fn run(options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
     let manifest_path = options.manifest.clone();
     let manifest: Value = serde_json::from_slice(&fs::read(&manifest_path).with_context(|| {
-        format!("Cannot read the adapter manifest at {}", manifest_path.display())
+        format!(
+            "Cannot read the adapter manifest at {}",
+            manifest_path.display()
+        )
     })?)
     .with_context(|| {
-        format!("Cannot parse the adapter manifest at {}", manifest_path.display())
+        format!(
+            "Cannot parse the adapter manifest at {}",
+            manifest_path.display()
+        )
     })?;
     ensure!(
         manifest["schema"].as_u64() == Some(SCHEMA),
@@ -232,27 +236,31 @@ pub fn run(options: Options) -> Result<bool> {
     // and refuses a bundle whose raw bytes changed.
     let mut verification = Value::Null;
     if let Some(retained) = &options.verify {
-        let saved: Value = serde_json::from_slice(
-            &fs::read(retained.join("report.json")).with_context(|| {
+        let saved: Value =
+            serde_json::from_slice(&fs::read(retained.join("report.json")).with_context(|| {
                 format!("Cannot read the retained report at {}", retained.display())
-            })?,
-        )
-        .with_context(|| {
-            format!("Cannot parse the retained report at {}", retained.display())
-        })?;
-        let saved_request: Value = serde_json::from_slice(
-            &fs::read(retained.join("request.json")).with_context(|| {
-                format!("Cannot read the retained request at {}", retained.display())
-            })?,
-        )
-        .with_context(|| {
-            format!("Cannot parse the retained request at {}", retained.display())
-        })?;
+            })?)
+            .with_context(|| {
+                format!("Cannot parse the retained report at {}", retained.display())
+            })?;
+        let saved_request: Value =
+            serde_json::from_slice(&fs::read(retained.join("request.json")).with_context(
+                || format!("Cannot read the retained request at {}", retained.display()),
+            )?)
+            .with_context(|| {
+                format!(
+                    "Cannot parse the retained request at {}",
+                    retained.display()
+                )
+            })?;
         let mut reasons = Vec::new();
         if saved_request["manifest"] != request["manifest"] {
             reasons.push("The retained manifest path differs".to_owned());
         }
-        let saved_cases = saved["cases"].as_array().map(|cases| cases.as_slice()).unwrap_or(&[]);
+        let saved_cases = saved["cases"]
+            .as_array()
+            .map(|cases| cases.as_slice())
+            .unwrap_or(&[]);
         let mut derived = Vec::new();
         for saved_case in saved_cases {
             let id = saved_case["id"].as_str().unwrap_or_default();
@@ -279,8 +287,7 @@ pub fn run(options: Options) -> Result<bool> {
         });
     }
 
-    let failed = !matched
-        || verification["reproduced"].as_bool() == Some(false);
+    let failed = !matched || verification["reproduced"].as_bool() == Some(false);
     let detail = if !matched {
         let first = reports
             .iter()

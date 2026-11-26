@@ -1,7 +1,7 @@
 use crate::evaluator::{Condition, Machine, Observation, Operand, SLOTS, Step};
-use clap::ValueEnum;
 use crate::integer::{NARROW_BITS, Op};
 use anyhow::{Result, ensure};
+use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 
@@ -91,7 +91,10 @@ impl Case {
                 "Step {index} needs case schema {OBSERVED_SCHEMA}"
             );
             if let Some(Operand::Saved(slot)) = step.operand() {
-                ensure!(slot < SLOTS, "Step {index} reads save slot {slot} of {SLOTS}");
+                ensure!(
+                    slot < SLOTS,
+                    "Step {index} reads save slot {slot} of {SLOTS}"
+                );
             }
             if let Step::Loop { limit, .. } = step {
                 ensure!(
@@ -495,8 +498,12 @@ static int signed_less64(uint64_t left, uint64_t right) {\n\
                     operand,
                     ..
                 } => {
-                    writeln!(source, "    x = {};", apply(op, "x", &c_operand(operand, immediate)))
-                        .unwrap();
+                    writeln!(
+                        source,
+                        "    x = {};",
+                        apply(op, "x", &c_operand(operand, immediate))
+                    )
+                    .unwrap();
                 }
                 Step::Branch {
                     condition,
@@ -567,7 +574,11 @@ static int signed_less64(uint64_t left, uint64_t right) {\n\
                     writeln!(
                         source,
                         "        x = {};",
-                        apply(op, "x", &format!("{} ^ index", c_operand(operand, immediate)))
+                        apply(
+                            op,
+                            "x",
+                            &format!("{} ^ index", c_operand(operand, immediate))
+                        )
                     )
                     .unwrap();
                     source.push_str("    }\n");
@@ -953,9 +964,9 @@ fn c_narrow(op: Op, bits: u32, signed: bool, rhs: &str) -> String {
         Op::UnsignedDiv => format!("r == 0u ? n : ({ty})(n / r)"),
         Op::UnsignedRem => format!("r == 0u ? n : ({ty})(n % r)"),
         Op::SignedDiv => format!("({ty})signed_div64({left}, {right})"),
-        Op::SignedRem => format!(
-            "(n == {sign}u && r == {all}u) ? n : ({ty})signed_rem64({left}, {right})"
-        ),
+        Op::SignedRem => {
+            format!("(n == {sign}u && r == {all}u) ? n : ({ty})signed_rem64({left}, {right})")
+        }
         Op::UnsignedMin => "n < r ? n : r".to_owned(),
         Op::UnsignedMax => "n > r ? n : r".to_owned(),
         Op::SignedMin => format!("signed_less64({left}, {right}) ? n : r"),
@@ -972,7 +983,9 @@ fn c_narrow(op: Op, bits: u32, signed: bool, rhs: &str) -> String {
     } else {
         "(uint64_t)value".to_owned()
     };
-    format!("{{ {ty} n = ({ty})x; {ty} r = ({ty})({rhs}); {ty} value = ({ty})({value}); x = {result}; }}")
+    format!(
+        "{{ {ty} n = ({ty})x; {ty} r = ({ty})({rhs}); {ty} value = ({ty})({value}); x = {result}; }}"
+    )
 }
 
 fn rust_operand(operand: Operand, immediate: u64) -> String {
@@ -1310,7 +1323,9 @@ impl Random {
             };
             let taken = rows
                 .iter()
-                .filter(|row| crate::evaluator::condition_holds(condition, mask, row.x, row.y ^ pivot))
+                .filter(|row| {
+                    crate::evaluator::condition_holds(condition, mask, row.x, row.y ^ pivot)
+                })
                 .count();
             let smaller = taken.min(rows.len() - taken);
             if smaller > best.0 {
@@ -1466,8 +1481,7 @@ pub fn generate_switch(seed: u64) -> Case {
 
 /// Pair every input boundary with every other, then add `uniform` uniform rows.
 fn scalar_inputs(random: &mut Random, uniform: usize) -> Vec<[u64; 2]> {
-    let mut inputs =
-        Vec::with_capacity(INPUT_BOUNDARIES.len() * INPUT_BOUNDARIES.len() + uniform);
+    let mut inputs = Vec::with_capacity(INPUT_BOUNDARIES.len() * INPUT_BOUNDARIES.len() + uniform);
     for a in INPUT_BOUNDARIES {
         for b in INPUT_BOUNDARIES {
             inputs.push([a, b]);
@@ -1602,7 +1616,8 @@ pub fn generate_bounded_buffers(seed: u64, size: usize) -> Case {
         }
     }
     case.buffers = Some(Buffers { input, output_len });
-    case.validate().expect("The bounded-buffer profile is valid");
+    case.validate()
+        .expect("The bounded-buffer profile is valid");
     case
 }
 
@@ -1726,46 +1741,42 @@ pub fn mutate(parent: &Case, seed: u64) -> Result<Case> {
                     buffers.input.resize(len, 0);
                 }
                 1 => {
-                    buffers.output_len =
-                        (random.next() % (MAX_BUFFER_WORDS as u64 + 1)) as usize;
+                    buffers.output_len = (random.next() % (MAX_BUFFER_WORDS as u64 + 1)) as usize;
                 }
                 _ if !buffers.input.is_empty() => {
                     let index = random.next() as usize % buffers.input.len();
                     buffers.input[index] ^= 1_u64 << (random.next() % 64);
                 }
                 _ => {
-                    buffers.output_len =
-                        (random.next() % (MAX_BUFFER_WORDS as u64 + 1)) as usize;
+                    buffers.output_len = (random.next() % (MAX_BUFFER_WORDS as u64 + 1)) as usize;
                 }
             }
         }
-        8 if result.buffers.is_some() => {
-            match random.next() % 3 {
-                0 if !result.steps.is_empty() => {
-                    let index = random.next() as usize % result.steps.len();
-                    result.steps.remove(index);
-                }
-                1 => {
-                    let buffers = result.buffers.as_ref().expect("The guard checks buffers");
-                    let step = if !buffers.input.is_empty() && random.next() % 2 == 0 {
-                        Step::Load {
-                            index: random.next() as usize % buffers.input.len(),
-                        }
-                    } else if buffers.output_len > 0 {
-                        Step::Store {
-                            index: random.next() as usize % buffers.output_len,
-                        }
-                    } else {
-                        Step::Load { index: 0 }
-                    };
-                    if result.steps.len() < MAX_STEPS {
-                        let index = random.next() as usize % (result.steps.len() + 1);
-                        result.steps.insert(index, step);
+        8 if result.buffers.is_some() => match random.next() % 3 {
+            0 if !result.steps.is_empty() => {
+                let index = random.next() as usize % result.steps.len();
+                result.steps.remove(index);
+            }
+            1 => {
+                let buffers = result.buffers.as_ref().expect("The guard checks buffers");
+                let step = if !buffers.input.is_empty() && random.next() % 2 == 0 {
+                    Step::Load {
+                        index: random.next() as usize % buffers.input.len(),
                     }
+                } else if buffers.output_len > 0 {
+                    Step::Store {
+                        index: random.next() as usize % buffers.output_len,
+                    }
+                } else {
+                    Step::Load { index: 0 }
+                };
+                if result.steps.len() < MAX_STEPS {
+                    let index = random.next() as usize % (result.steps.len() + 1);
+                    result.steps.insert(index, step);
                 }
-                _ => result.buffers = None,
             }
-        }
+            _ => result.buffers = None,
+        },
         6 => {
             let step = crate::switch::step(random.next());
             if result.steps.is_empty() {
@@ -1950,11 +1961,16 @@ mod tests {
             let case = generate_with_profile(seed, 16, GenerationProfile::BoundedBuffers);
             case.validate().unwrap();
             let buffers = case.buffers.as_ref().expect("The profile adds buffers");
-            assert_eq!(case, generate_with_profile(seed, 16, GenerationProfile::BoundedBuffers));
+            assert_eq!(
+                case,
+                generate_with_profile(seed, 16, GenerationProfile::BoundedBuffers)
+            );
             input_lengths.insert(buffers.input.len());
             output_lengths.insert(buffers.output_len);
             assert!(
-                case.steps.iter().any(|step| !matches!(step, Step::Load { .. } | Step::Store { .. })),
+                case.steps
+                    .iter()
+                    .any(|step| !matches!(step, Step::Load { .. } | Step::Store { .. })),
                 "The harness keeps its scalar program"
             );
             has_arithmetic |= case
@@ -1989,10 +2005,18 @@ mod tests {
             let case = generate_with_profile(seed, 3, GenerationProfile::BoundedBuffers);
             let buffers = case.buffers.as_ref().unwrap();
             if buffers.input.is_empty() {
-                assert!(case.steps.iter().all(|step| !matches!(step, Step::Load { .. })));
+                assert!(
+                    case.steps
+                        .iter()
+                        .all(|step| !matches!(step, Step::Load { .. }))
+                );
             }
             if buffers.output_len == 0 {
-                assert!(case.steps.iter().all(|step| !matches!(step, Step::Store { .. })));
+                assert!(
+                    case.steps
+                        .iter()
+                        .all(|step| !matches!(step, Step::Store { .. }))
+                );
             }
         }
     }

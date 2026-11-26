@@ -2,8 +2,8 @@ use super::{
     Backend, CommonOptions, Compiler, CompilerOptions, Outcome, Session, ast_grep, hash_file,
     process_passed, safe_relative,
 };
-use crate::rust_backend::UnavailableTool;
 use crate::process::{ProcessOutput, ProcessStatus};
+use crate::rust_backend::UnavailableTool;
 use anyhow::{Context, Result, bail, ensure};
 use clap::Args;
 use serde::{Deserialize, Serialize};
@@ -353,10 +353,7 @@ fn passing_detail(reports: &[ProjectReport]) -> Option<String> {
         return None;
     };
     if reports.len() == 1 {
-        return Some(format!(
-            "The corpus project {} passed.",
-            first.project.name
-        ));
+        return Some(format!("The corpus project {} passed.", first.project.name));
     }
     Some(format!(
         "Every one of the {} corpus projects passed.",
@@ -399,10 +396,7 @@ fn resolve_manifest_argument(
     };
     let path = fs::canonicalize(requested).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
-            anyhow::anyhow!(
-                "The corpus manifest is absent at {}",
-                requested.display()
-            )
+            anyhow::anyhow!("The corpus manifest is absent at {}", requested.display())
         } else {
             anyhow::Error::new(error).context(format!(
                 "The corpus manifest is unreadable at {}",
@@ -1505,18 +1499,12 @@ fn scan_features(
         }
     }
     record.matches.sort_by(|left, right| {
-        (
-            left.path.as_str(),
-            left.start,
-            left.end,
-            left.rule.as_str(),
-        )
-            .cmp(&(
-                right.path.as_str(),
-                right.start,
-                right.end,
-                right.rule.as_str(),
-            ))
+        (left.path.as_str(), left.start, left.end, left.rule.as_str()).cmp(&(
+            right.path.as_str(),
+            right.start,
+            right.end,
+            right.rule.as_str(),
+        ))
     });
     record.matched_files = record
         .matches
@@ -1805,7 +1793,12 @@ mod tests {
         assert!(text.contains("holds schema 2, not 1"), "{text}");
     }
 
-    fn feature_match(rule: &str, path: &str, text: &str, replacement: Option<&str>) -> FeatureMatch {
+    fn feature_match(
+        rule: &str,
+        path: &str,
+        text: &str,
+        replacement: Option<&str>,
+    ) -> FeatureMatch {
         FeatureMatch {
             rule: rule.into(),
             path: path.into(),
@@ -1839,7 +1832,10 @@ mod tests {
         assert!(error.contains("matches 2 times, not once"), "{error}");
         let unchanged = feature_match("remove-parens", "src/lib.rs", "(a)", Some("(a)"));
         let error = structural_candidate(&edit, std::slice::from_ref(&unchanged)).unwrap_err();
-        assert!(error.contains("does not change the matched bytes"), "{error}");
+        assert!(
+            error.contains("does not change the matched bytes"),
+            "{error}"
+        );
         let missing = feature_match("remove-parens", "src/lib.rs", "(a)", None);
         let error = structural_candidate(&edit, std::slice::from_ref(&missing)).unwrap_err();
         assert!(error.contains("has no replacement bytes"), "{error}");
@@ -1985,7 +1981,12 @@ mod tests {
             project.source.identity(),
             project,
         )?;
-        assert_eq!(scan.record.outcome, Outcome::Pass, "{:?}", scan.record.detail);
+        assert_eq!(
+            scan.record.outcome,
+            Outcome::Pass,
+            "{:?}",
+            scan.record.detail
+        );
         assert_eq!(scan.record.total_matches, 7);
         assert_eq!(scan.record.matched_files, 1);
         assert_eq!(
@@ -2329,12 +2330,21 @@ mod tests {
                 "original",
                 "candidate",
                 "test",
-                Ok(ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-                    crate::process::UnknownTermination::Unavailable,
-                ),
-                status: ProcessStatus::Failure,
-                exit_code: Some(101),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: diagnostic.into(),
-                elapsed_ms: 1,}),
+                Ok(ProcessOutput {
+                    peak_group_rss_bytes: None,
+                    termination: crate::process::ProcessTermination::unknown(
+                        crate::process::UnknownTermination::Unavailable,
+                    ),
+                    status: ProcessStatus::Failure,
+                    exit_code: Some(101),
+                    stdout_utf8: Some(true),
+                    stderr_utf8: Some(true),
+                    stdout_raw: None,
+                    stderr_raw: None,
+                    stdout: String::new(),
+                    stderr: diagnostic.into(),
+                    elapsed_ms: 1,
+                }),
             );
             observations.extend(candidate);
             assert_eq!(

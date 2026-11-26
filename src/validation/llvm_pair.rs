@@ -5,9 +5,9 @@
 //! It refuses unsupported mappings and externals before any check.
 //! No independent pair checker exists on this host, so the relation stays unproved.
 
-use super::sentence;
-use super::llvm_translation::alive;
 use super::llvm_translation::Verdict;
+use super::llvm_translation::alive;
+use super::sentence;
 use super::{CommonOptions, Outcome, Session, hash_file, process_passed, tools};
 use crate::process::ProcessStatus;
 use anyhow::{Context, Result, ensure};
@@ -240,8 +240,12 @@ pub fn run(options: Options) -> Result<bool> {
             root.join(&parsed.target_module.path),
         )
     };
-    let request: Request = serde_json::from_slice(&raw)
-        .with_context(|| format!("Cannot parse the pair request at {}", request_path.display()))?;
+    let request: Request = serde_json::from_slice(&raw).with_context(|| {
+        format!(
+            "Cannot parse the pair request at {}",
+            request_path.display()
+        )
+    })?;
     ensure!(
         request.schema == SCHEMA,
         "The pair request at {} names schema {}, and this lane needs {SCHEMA}",
@@ -255,19 +259,19 @@ pub fn run(options: Options) -> Result<bool> {
         request.kind
     );
 
-/// Read one module, and name an absent file without an OS tail.
-fn read_module(path: &Path, role: &str) -> Result<Vec<u8>> {
-    fs::read(path).map_err(|error| {
-        if error.kind() == std::io::ErrorKind::NotFound {
-            anyhow::anyhow!("The {role} module is absent at {}", path.display())
-        } else {
-            anyhow::Error::new(error).context(format!(
-                "The {role} module is unreadable at {}",
-                path.display()
-            ))
-        }
-    })
-}
+    /// Read one module, and name an absent file without an OS tail.
+    fn read_module(path: &Path, role: &str) -> Result<Vec<u8>> {
+        fs::read(path).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::NotFound {
+                anyhow::anyhow!("The {role} module is absent at {}", path.display())
+            } else {
+                anyhow::Error::new(error).context(format!(
+                    "The {role} module is unreadable at {}",
+                    path.display()
+                ))
+            }
+        })
+    }
 
     let source = read_module(&source_path, "source")?;
     let target = read_module(&target_path, "target")?;
@@ -412,14 +416,23 @@ fn read_module(path: &Path, role: &str) -> Result<Vec<u8>> {
             let refuted = checker["outcome"] == json!("refuted");
             let mut fresh = None;
             if refuted && let Some(pair) = checker_counterexample(&checker) {
-                let replayed =
-                    replay_counterexample(&mut session, &request, &source_path, &target_path, &pair)?;
+                let replayed = replay_counterexample(
+                    &mut session,
+                    &request,
+                    &source_path,
+                    &target_path,
+                    &pair,
+                )?;
                 report.checker_replay = Some(replayed.clone());
                 fresh = Some(replayed);
             }
             report.checker_replay = fresh;
             let refused = refuted || replay["outcome"] == json!("disagreement");
-            report.outcome = if refused { Outcome::Pass } else { Outcome::Fail };
+            report.outcome = if refused {
+                Outcome::Pass
+            } else {
+                Outcome::Fail
+            };
             report.detail = control_detail(control, refuted);
             return session.finish(&report, refused);
         }
@@ -435,9 +448,11 @@ fn read_module(path: &Path, role: &str) -> Result<Vec<u8>> {
                 report.outcome = Outcome::Fail;
                 let witness = checker["directions"]
                     .as_array()
-                    .and_then(|directions| directions.iter().find(|record| {
-                        record["verdict"] == json!(Verdict::CounterexampleUnreproduced)
-                    }))
+                    .and_then(|directions| {
+                        directions.iter().find(|record| {
+                            record["verdict"] == json!(Verdict::CounterexampleUnreproduced)
+                        })
+                    })
                     .map(|record| record["witness_kind"].clone())
                     .unwrap_or(json!("none"));
                 if witness == json!("symbolic") {
@@ -894,10 +909,8 @@ fn replay_counterexample(
             } else {
                 "source-crash"
             };
-            return Ok(
-                json!({"outcome": kind, "stage": label, "execute": executed,
-                "disagreement": kind == "target-crash", "tool": clang}),
-            );
+            return Ok(json!({"outcome": kind, "stage": label, "execute": executed,
+                "disagreement": kind == "target-crash", "tool": clang}));
         }
         outputs.push(executed.stdout.trim().to_owned());
     }
@@ -2225,10 +2238,7 @@ fn scan_body(body: &str) -> Result<BodyFeatures<'_>> {
             }
             LlvmToken::Global(spelling) => {
                 let name = decoded_llvm_string(spelling)?;
-                ensure!(
-                    !name.is_empty(),
-                    "The name near byte {position} is empty"
-                );
+                ensure!(!name.is_empty(), "The name near byte {position} is empty");
                 if let Some(index) = intrinsic_memory_index(&name) {
                     features.memory[index] = true;
                 }
@@ -2817,7 +2827,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -2826,10 +2836,7 @@ mod tests {
                                 .unwrap();
                         if policy == "preserve-symbolic" {
                             assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                            assert_eq!(
-                                report["replay"]["outcome"], "symbolic",
-                                "{name}: {report}"
-                            );
+                            assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                         } else {
                             if policy == "preserve-symbolic" {
                                 assert_eq!(report["outcome"], "unverified", "{name}: {report}");
@@ -2889,7 +2896,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -2898,10 +2905,7 @@ mod tests {
                                 .unwrap();
                         if policy == "preserve-symbolic" {
                             assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                            assert_eq!(
-                                report["replay"]["outcome"], "symbolic",
-                                "{name}: {report}"
-                            );
+                            assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                         } else {
                             if policy == "preserve-symbolic" {
                                 assert_eq!(report["outcome"], "unverified", "{name}: {report}");
@@ -2982,7 +2986,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -2991,10 +2995,7 @@ mod tests {
                                 .unwrap();
                         if policy == "preserve-symbolic" {
                             assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                            assert_eq!(
-                                report["replay"]["outcome"], "symbolic",
-                                "{name}: {report}"
-                            );
+                            assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                         } else {
                             if policy == "preserve-symbolic" {
                                 assert_eq!(report["outcome"], "unverified", "{name}: {report}");
@@ -3052,7 +3053,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
-            alive_tv: None,
+                        alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -3152,7 +3153,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -3161,10 +3162,7 @@ mod tests {
                             .unwrap();
                     if policy == "preserve-symbolic" {
                         assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                        assert_eq!(
-                            report["replay"]["outcome"], "symbolic",
-                            "{name}: {report}"
-                        );
+                        assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                     } else {
                         assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                         assert!(report.get("replay").is_none(), "{name}: {report}");
@@ -3244,7 +3242,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -3253,10 +3251,7 @@ mod tests {
                                 .unwrap();
                         if policy == "preserve-symbolic" {
                             assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                            assert_eq!(
-                                report["replay"]["outcome"], "symbolic",
-                                "{name}: {report}"
-                            );
+                            assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                         } else {
                             if policy == "preserve-symbolic" {
                                 assert_eq!(report["outcome"], "unverified", "{name}: {report}");
@@ -3338,7 +3333,7 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
-            alive_tv: None,
+                                    alive_tv: None,
                                 })
                                 .unwrap()
                             );
@@ -3462,7 +3457,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
-            alive_tv: None,
+                        alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -3567,7 +3562,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -3576,10 +3571,7 @@ mod tests {
                                 .unwrap();
                         if policy == "preserve-symbolic" {
                             assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                            assert_eq!(
-                                report["replay"]["outcome"], "symbolic",
-                                "{name}: {report}"
-                            );
+                            assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                         } else {
                             if policy == "preserve-symbolic" {
                                 assert_eq!(report["outcome"], "unverified", "{name}: {report}");
@@ -3666,7 +3658,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
-            alive_tv: None,
+                        alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -3766,7 +3758,7 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
-            alive_tv: None,
+                                    alive_tv: None,
                                 })
                                 .unwrap()
                             );
@@ -3861,7 +3853,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -3870,10 +3862,7 @@ mod tests {
                             .unwrap();
                     if policy == "preserve-symbolic" {
                         assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                        assert_eq!(
-                            report["replay"]["outcome"], "symbolic",
-                            "{name}: {report}"
-                        );
+                        assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                     } else {
                         assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                         assert!(report.get("replay").is_none(), "{name}: {report}");
@@ -3970,7 +3959,7 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
-            alive_tv: None,
+                                    alive_tv: None,
                                 })
                                 .unwrap()
                             );
@@ -4070,7 +4059,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -4079,10 +4068,7 @@ mod tests {
                                 .unwrap();
                         if policy == "preserve-symbolic" {
                             assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                            assert_eq!(
-                                report["replay"]["outcome"], "symbolic",
-                                "{name}: {report}"
-                            );
+                            assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                         } else {
                             if policy == "preserve-symbolic" {
                                 assert_eq!(report["outcome"], "unverified", "{name}: {report}");
@@ -4171,7 +4157,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -4180,10 +4166,7 @@ mod tests {
                             .unwrap();
                     if policy == "preserve-symbolic" {
                         assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                        assert_eq!(
-                            report["replay"]["outcome"], "symbolic",
-                            "{name}: {report}"
-                        );
+                        assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                     } else {
                         assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                         assert!(report.get("replay").is_none(), "{name}: {report}");
@@ -4260,7 +4243,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -4269,10 +4252,7 @@ mod tests {
                             .unwrap();
                     if policy == "preserve-symbolic" {
                         assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                        assert_eq!(
-                            report["replay"]["outcome"], "symbolic",
-                            "{name}: {report}"
-                        );
+                        assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                     } else {
                         assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                         assert!(report.get("replay").is_none(), "{name}: {report}");
@@ -4391,7 +4371,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -4400,10 +4380,7 @@ mod tests {
                                 .unwrap();
                         if policy == "preserve-symbolic" {
                             assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                            assert_eq!(
-                                report["replay"]["outcome"], "symbolic",
-                                "{name}: {report}"
-                            );
+                            assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                         } else {
                             if policy == "preserve-symbolic" {
                                 assert_eq!(report["outcome"], "unverified", "{name}: {report}");
@@ -4500,7 +4477,7 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
-            alive_tv: None,
+                                    alive_tv: None,
                                 })
                                 .unwrap()
                             );
@@ -4609,7 +4586,7 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
-            alive_tv: None,
+                                    alive_tv: None,
                                 })
                                 .unwrap()
                             );
@@ -4707,7 +4684,7 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
-            alive_tv: None,
+                                    alive_tv: None,
                                 })
                                 .unwrap()
                             );
@@ -4809,7 +4786,7 @@ mod tests {
                                         },
                                         request: Some(request_path),
                                         replay: None,
-            alive_tv: None,
+                                        alive_tv: None,
                                     })
                                     .unwrap()
                                 );
@@ -4824,7 +4801,10 @@ mod tests {
                                         "{name}: {report}"
                                     );
                                 } else {
-                                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                    assert_eq!(
+                                        report["outcome"], "unsupported",
+                                        "{name}: {report}"
+                                    );
                                     assert!(report.get("replay").is_none(), "{name}: {report}");
                                 }
                             }
@@ -4937,7 +4917,7 @@ mod tests {
                                         },
                                         request: Some(request_path),
                                         replay: None,
-            alive_tv: None,
+                                        alive_tv: None,
                                     })
                                     .unwrap()
                                 );
@@ -4952,7 +4932,10 @@ mod tests {
                                         "{name}: {report}"
                                     );
                                 } else {
-                                    assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
+                                    assert_eq!(
+                                        report["outcome"], "unsupported",
+                                        "{name}: {report}"
+                                    );
                                     assert!(report.get("replay").is_none(), "{name}: {report}");
                                 }
                             }
@@ -5106,7 +5089,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -5115,10 +5098,7 @@ mod tests {
                                 .unwrap();
                         if policy == "preserve-symbolic" {
                             assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                            assert_eq!(
-                                report["replay"]["outcome"], "symbolic",
-                                "{name}: {report}"
-                            );
+                            assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                         } else {
                             if policy == "preserve-symbolic" {
                                 assert_eq!(report["outcome"], "unverified", "{name}: {report}");
@@ -5198,7 +5178,7 @@ mod tests {
                     },
                     request: Some(request_path),
                     replay: None,
-            alive_tv: None,
+                    alive_tv: None,
                 })
                 .unwrap();
                 let report: Value =
@@ -5289,7 +5269,7 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
-            alive_tv: None,
+                                    alive_tv: None,
                                 })
                                 .unwrap()
                             );
@@ -5398,7 +5378,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -5407,10 +5387,7 @@ mod tests {
                             .unwrap();
                     if policy == "preserve-symbolic" {
                         assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                        assert_eq!(
-                            report["replay"]["outcome"], "symbolic",
-                            "{name}: {report}"
-                        );
+                        assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                     } else {
                         assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                         assert!(report.get("replay").is_none(), "{name}: {report}");
@@ -5476,7 +5453,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -5485,10 +5462,7 @@ mod tests {
                                 .unwrap();
                         if policy == "preserve-symbolic" {
                             assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                            assert_eq!(
-                                report["replay"]["outcome"], "symbolic",
-                                "{name}: {report}"
-                            );
+                            assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                         } else {
                             if policy == "preserve-symbolic" {
                                 assert_eq!(report["outcome"], "unverified", "{name}: {report}");
@@ -5570,7 +5544,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -5579,10 +5553,7 @@ mod tests {
                                 .unwrap();
                         if policy == "preserve-symbolic" {
                             assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                            assert_eq!(
-                                report["replay"]["outcome"], "symbolic",
-                                "{name}: {report}"
-                            );
+                            assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                         } else {
                             if policy == "preserve-symbolic" {
                                 assert_eq!(report["outcome"], "unverified", "{name}: {report}");
@@ -5661,7 +5632,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -5670,10 +5641,7 @@ mod tests {
                                 .unwrap();
                         if policy == "preserve-symbolic" {
                             assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                            assert_eq!(
-                                report["replay"]["outcome"], "symbolic",
-                                "{name}: {report}"
-                            );
+                            assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                         } else {
                             if policy == "preserve-symbolic" {
                                 assert_eq!(report["outcome"], "unverified", "{name}: {report}");
@@ -5739,7 +5707,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -5748,10 +5716,7 @@ mod tests {
                             .unwrap();
                     if policy == "preserve-symbolic" {
                         assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                        assert_eq!(
-                            report["replay"]["outcome"], "symbolic",
-                            "{name}: {report}"
-                        );
+                        assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                     } else {
                         assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                         assert!(report.get("replay").is_none(), "{name}: {report}");
@@ -5839,7 +5804,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -5848,10 +5813,7 @@ mod tests {
                             .unwrap();
                     if policy == "preserve-symbolic" {
                         assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                        assert_eq!(
-                            report["replay"]["outcome"], "symbolic",
-                            "{name}: {report}"
-                        );
+                        assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                     } else {
                         assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                         assert!(report.get("replay").is_none(), "{name}: {report}");
@@ -5913,7 +5875,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -5921,23 +5883,14 @@ mod tests {
                         serde_json::from_slice(&fs::read(out.join("report.json")).unwrap())
                             .unwrap();
                     if policy == "preserve-symbolic" {
-                        assert_eq!(
-                            report["outcome"], "unverified",
-                            "{index}-{side}: {report}"
-                        );
+                        assert_eq!(report["outcome"], "unverified", "{index}-{side}: {report}");
                         assert_eq!(
                             report["replay"]["outcome"], "symbolic",
                             "{index}-{side}: {report}"
                         );
                     } else {
-                        assert_eq!(
-                            report["outcome"], "unsupported",
-                            "{index}-{side}: {report}"
-                        );
-                        assert!(
-                            report.get("replay").is_none(),
-                            "{index}-{side}: {report}"
-                        );
+                        assert_eq!(report["outcome"], "unsupported", "{index}-{side}: {report}");
+                        assert!(report.get("replay").is_none(), "{index}-{side}: {report}");
                     }
                 }
             }
@@ -5997,7 +5950,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -6006,10 +5959,7 @@ mod tests {
                             .unwrap();
                     if policy == "preserve-symbolic" {
                         assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                        assert_eq!(
-                            report["replay"]["outcome"], "symbolic",
-                            "{name}: {report}"
-                        );
+                        assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                     } else {
                         assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                         assert!(report.get("replay").is_none(), "{name}: {report}");
@@ -6081,7 +6031,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -6090,10 +6040,7 @@ mod tests {
                                 .unwrap();
                         if policy == "preserve-symbolic" {
                             assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                            assert_eq!(
-                                report["replay"]["outcome"], "symbolic",
-                                "{name}: {report}"
-                            );
+                            assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                         } else {
                             if policy == "preserve-symbolic" {
                                 assert_eq!(report["outcome"], "unverified", "{name}: {report}");
@@ -6155,7 +6102,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -6164,10 +6111,7 @@ mod tests {
                             .unwrap();
                     if policy == "preserve-symbolic" {
                         assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                        assert_eq!(
-                            report["replay"]["outcome"], "symbolic",
-                            "{name}: {report}"
-                        );
+                        assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                     } else {
                         assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                         assert!(report.get("replay").is_none(), "{name}: {report}");
@@ -6222,7 +6166,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -6231,10 +6175,7 @@ mod tests {
                                 .unwrap();
                         if policy == "preserve-symbolic" {
                             assert_eq!(report["outcome"], "unverified", "{name}: {report}");
-                            assert_eq!(
-                                report["replay"]["outcome"], "symbolic",
-                                "{name}: {report}"
-                            );
+                            assert_eq!(report["replay"]["outcome"], "symbolic", "{name}: {report}");
                         } else {
                             assert_eq!(report["outcome"], "unsupported", "{name}: {report}");
                             assert!(report.get("replay").is_none());
@@ -6305,7 +6246,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
-            alive_tv: None,
+                        alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -6387,7 +6328,7 @@ mod tests {
                                     },
                                     request: Some(request_path),
                                     replay: None,
-            alive_tv: None,
+                                    alive_tv: None,
                                 })
                                 .unwrap()
                             );
@@ -6467,7 +6408,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -6524,7 +6465,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
-            alive_tv: None,
+                        alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -6573,7 +6514,7 @@ mod tests {
                     },
                     request: Some(request_path),
                     replay: None,
-            alive_tv: None,
+                    alive_tv: None,
                 })
                 .unwrap()
             );
@@ -6643,7 +6584,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
-            alive_tv: None,
+                        alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -6696,7 +6637,7 @@ mod tests {
                     },
                     request: Some(request_path),
                     replay: None,
-            alive_tv: None,
+                    alive_tv: None,
                 })
                 .unwrap()
             );
@@ -6783,7 +6724,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -6847,7 +6788,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
-            alive_tv: None,
+                        alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -6983,7 +6924,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -7055,7 +6996,7 @@ mod tests {
                                 },
                                 request: Some(request_path),
                                 replay: None,
-            alive_tv: None,
+                                alive_tv: None,
                             })
                             .unwrap()
                         );
@@ -7165,7 +7106,7 @@ mod tests {
                             },
                             request: Some(request_path),
                             replay: None,
-            alive_tv: None,
+                            alive_tv: None,
                         })
                         .unwrap()
                     );
@@ -7279,7 +7220,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
-            alive_tv: None,
+                        alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -7339,7 +7280,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
-            alive_tv: None,
+                        alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -7443,7 +7384,7 @@ mod tests {
                         },
                         request: Some(request_path),
                         replay: None,
-            alive_tv: None,
+                        alive_tv: None,
                     })
                     .unwrap()
                 );
@@ -8400,7 +8341,7 @@ mod tests {
                 },
                 request: Some(request_path),
                 replay: None,
-            alive_tv: None,
+                alive_tv: None,
             })
             .unwrap()
         );
@@ -8498,7 +8439,7 @@ mod tests {
                     },
                     request: Some(request_path),
                     replay: None,
-            alive_tv: None,
+                    alive_tv: None,
                 })
                 .unwrap()
             );
@@ -8594,7 +8535,7 @@ mod tests {
                     },
                     request: Some(request_path),
                     replay: None,
-            alive_tv: None,
+                    alive_tv: None,
                 })
                 .unwrap()
             );

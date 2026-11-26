@@ -363,9 +363,7 @@ impl RustRunner {
 
     fn command(&self, command: &mut Command, timeout: Duration) -> Result<ProcessOutput> {
         match (&self.storage_budget, self.sample_group_rss) {
-            (Some(budget), true) => {
-                run_command_sampled_group_with_budget(command, timeout, budget)
-            }
+            (Some(budget), true) => run_command_sampled_group_with_budget(command, timeout, budget),
             (Some(budget), false) => run_command_with_budget(command, timeout, budget),
             (None, true) => run_command_sampled_group(command, timeout),
             (None, false) => run_command(command, timeout),
@@ -566,11 +564,13 @@ impl RustRunner {
         let source_root = manifest.parent().context("Cargo manifest has no parent")?;
         if let Err(error) = self.check_backend_tools(backend) {
             fs::write(archive.join("error.txt"), format!("{error:#}"))?;
-            return Err(error).with_context(|| format!("The Rust workspace at {} stopped", workspace.display()));
+            return Err(error)
+                .with_context(|| format!("The Rust workspace at {} stopped", workspace.display()));
         }
         if let Err(error) = self.prepare_codegen(backend, archive) {
             fs::write(archive.join("error.txt"), format!("{error:#}"))?;
-            return Err(error).with_context(|| format!("The Rust workspace at {} stopped", workspace.display()));
+            return Err(error)
+                .with_context(|| format!("The Rust workspace at {} stopped", workspace.display()));
         }
         let selection = match backend {
             RustBackend::CgClif => self.clif_selection.as_ref(),
@@ -746,18 +746,21 @@ impl RustRunner {
                     fs::write(archive.join("error.txt"), format!("{error:#}"))?;
                     return Err(error);
                 }
-                Err(error) => ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-                    crate::process::UnknownTermination::NotStarted,
-                ),
-                status: ProcessStatus::Failure,
-                exit_code: None,
-                stdout_utf8: None,
-                stderr_utf8: None,
-                stdout_raw: None,
-                stderr_raw: None,
-                stdout: String::new(),
-                stderr: format!("cannot execute built program: {error:#}"),
-                elapsed_ms: 0,},
+                Err(error) => ProcessOutput {
+                    peak_group_rss_bytes: None,
+                    termination: crate::process::ProcessTermination::unknown(
+                        crate::process::UnknownTermination::NotStarted,
+                    ),
+                    status: ProcessStatus::Failure,
+                    exit_code: None,
+                    stdout_utf8: None,
+                    stderr_utf8: None,
+                    stdout_raw: None,
+                    stderr_raw: None,
+                    stdout: String::new(),
+                    stderr: format!("cannot execute built program: {error:#}"),
+                    elapsed_ms: 0,
+                },
             };
             save_json(&archive.join("execution.json"), &output)?;
             Some(output)
@@ -1321,12 +1324,21 @@ mod tests {
     use super::*;
 
     fn build(stderr: &str) -> ProcessOutput {
-        ProcessOutput{peak_group_rss_bytes: None, termination: crate::process::ProcessTermination::unknown(
-            crate::process::UnknownTermination::Unavailable,
-        ),
-        status: ProcessStatus::Success,
-        exit_code: Some(0),stdout_utf8:Some(true),stderr_utf8:Some(true),stdout_raw:None,stderr_raw:None,stdout:String::new(),stderr: stderr.to_owned(),
-        elapsed_ms: 1,}
+        ProcessOutput {
+            peak_group_rss_bytes: None,
+            termination: crate::process::ProcessTermination::unknown(
+                crate::process::UnknownTermination::Unavailable,
+            ),
+            status: ProcessStatus::Success,
+            exit_code: Some(0),
+            stdout_utf8: Some(true),
+            stderr_utf8: Some(true),
+            stdout_raw: None,
+            stderr_raw: None,
+            stdout: String::new(),
+            stderr: stderr.to_owned(),
+            elapsed_ms: 1,
+        }
     }
 
     #[test]

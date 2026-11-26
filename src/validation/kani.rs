@@ -437,7 +437,9 @@ fn validate_bounds(bounds: &Bounds) -> Result<()> {
         );
         let unwind = match harness.name.as_str() {
             "bounded_loop" | "loop_iteration_counterexample_control" => 6,
-            "switch_selection" | "bounded_program" | "bounded_buffer_program"
+            "switch_selection"
+            | "bounded_program"
+            | "bounded_buffer_program"
             | "observed_program" => 34,
             "population_count_bits" => 66,
             "byte_swap_bytes" => 10,

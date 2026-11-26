@@ -727,13 +727,21 @@ where
                 | Step::Narrow { operand, .. } => *operand = Operand::Mixed,
                 _ => unreachable!("The step holds an operand"),
             }
-            if visit(candidate, format!("Reduce step {index} operand to y ^ immediate"))? {
+            if visit(
+                candidate,
+                format!("Reduce step {index} operand to y ^ immediate"),
+            )? {
                 return Ok(true);
             }
         }
         match *step {
             Step::Load { .. } | Step::Store { .. } | Step::Save { .. } => {}
-            Step::Scalar { op, immediate, operand, wide } => {
+            Step::Scalar {
+                op,
+                immediate,
+                operand,
+                wide,
+            } => {
                 if wide {
                     let mut candidate = case.clone();
                     candidate.steps[index] = Step::Scalar {
@@ -760,7 +768,10 @@ where
                     operand,
                     wide: false,
                 };
-                if visit(candidate, format!("Replace narrow step {index} with a scalar step"))? {
+                if visit(
+                    candidate,
+                    format!("Replace narrow step {index} with a scalar step"),
+                )? {
                     return Ok(true);
                 }
             }
@@ -1199,7 +1210,10 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     let case_path = bundle.join("case.json");
     let case_bytes = fs::read(&case_path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
-            anyhow::anyhow!("The reduction bundle needs case.json at {}", case_path.display())
+            anyhow::anyhow!(
+                "The reduction bundle needs case.json at {}",
+                case_path.display()
+            )
         } else {
             anyhow::Error::new(error).context(format!(
                 "The reduction bundle cannot read case.json at {}",
@@ -1215,7 +1229,10 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     let config_path = bundle.join("config.json");
     let config_bytes = fs::read(&config_path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
-            anyhow::anyhow!("The reduction bundle needs config.json at {}", config_path.display())
+            anyhow::anyhow!(
+                "The reduction bundle needs config.json at {}",
+                config_path.display()
+            )
         } else {
             anyhow::Error::new(error).context(format!(
                 "The reduction bundle cannot read config.json at {}",
@@ -1231,7 +1248,10 @@ pub fn run(bundle: &Path, out: &Path, max_evaluations: u32) -> Result<bool> {
     let report_path = bundle.join("report.json");
     let report_bytes = fs::read(&report_path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
-            anyhow::anyhow!("The reduction bundle needs report.json at {}", report_path.display())
+            anyhow::anyhow!(
+                "The reduction bundle needs report.json at {}",
+                report_path.display()
+            )
         } else {
             anyhow::Error::new(error).context(format!(
                 "The reduction bundle cannot read report.json at {}",

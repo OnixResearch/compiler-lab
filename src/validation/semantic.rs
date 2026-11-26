@@ -208,11 +208,13 @@ fn ensure_witness_record(replay: &std::path::Path, search: &semantic_trace::Sear
 
 /// The first witness entry or field that differs from a fresh search.
 fn witness_difference(retained: &serde_json::Value, fresh: &serde_json::Value) -> String {
-    let retained_witnesses = retained.get("witnesses").and_then(serde_json::Value::as_array);
+    let retained_witnesses = retained
+        .get("witnesses")
+        .and_then(serde_json::Value::as_array);
     let fresh_witnesses = fresh.get("witnesses").and_then(serde_json::Value::as_array);
     if let (Some(retained), Some(fresh)) = (retained_witnesses, fresh_witnesses)
-        && let Some(index) =
-            (0..retained.len().max(fresh.len())).find(|index| retained.get(*index) != fresh.get(*index))
+        && let Some(index) = (0..retained.len().max(fresh.len()))
+            .find(|index| retained.get(*index) != fresh.get(*index))
     {
         return format!("witnesses[{index}]");
     }
@@ -228,12 +230,16 @@ pub fn run(options: Options) -> Result<bool> {
     let mut session = options.common.session()?;
     if let Some(replay) = &options.replay {
         let search_path = replay.join("semantic.json");
-        let search: semantic_trace::Search = serde_json::from_slice(
-            &fs::read(&search_path).with_context(|| {
+        let search: semantic_trace::Search =
+            serde_json::from_slice(&fs::read(&search_path).with_context(|| {
                 format!("Cannot read the retained search {}", search_path.display())
-            })?,
-        )
-        .with_context(|| format!("Cannot decode the retained search {}", search_path.display()))?;
+            })?)
+            .with_context(|| {
+                format!(
+                    "Cannot decode the retained search {}",
+                    search_path.display()
+                )
+            })?;
         let case_path = replay.join("case.json");
         let (case, digest) = read_case(&case_path)?;
         // A guided corpus bundle retains no request record, so its case and
