@@ -879,10 +879,12 @@ This record tracks [#252](https://github.com/brittonr/compiler-lab/issues/252).
 The [receipt](../validation/circt/receipt.json) records the typed signed-scale probe.
 The CIRCT 1.160.0 full release at `.tools/circt-full-1.160.0` provides `circt-opt` and `firtool`.
 `hlstool --ir` emits the HLS IR with `hw` and `comb` operations.
-`firtool` exports the IR to `validation/circt/signed-scale-hw.sv`.
+`firtool` exports the IR to `validation/circt/signed-scale-hw.sv` with local variables disabled.
 The output is a sequential handshake wrapper with clock, reset, valid, and ready.
+Yosys 0.62 reads the SystemVerilog, selects `signed_scale`, and reports no check problems.
+Icarus Verilog 13.0 elaborates the module.
 The requested combinational x/y/out interface still needs a direct HW/Comb schedule.
-No simulation, equivalence, or independent reference check ran.
+No clocked simulation, equivalence check, or independent reference check ran.
 The receipt outcome is `pass`.
 The default lanes stay unchanged.
 This record tracks [#126](https://github.com/brittonr/compiler-lab/issues/126).

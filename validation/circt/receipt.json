@@ -20,17 +20,21 @@
     "hls_ir": "validation/circt/signed-scale-hls.mlir",
     "hls_ir_sha256": "f3fa90bef3c9b28f39a90e0d56861242ad41a30e9fc05af21154df956d49bf32",
     "output": "validation/circt/signed-scale-hw.sv",
-    "output_sha256": "2d8a1c1774c84f2d0a627ec729c6bb244672c580d92c791ad7026ef0959c46d7",
+    "output_sha256": "7b779f018069869be0e64606473cda29975a49448de5e3cc36fdb1935a0e8c70",
     "hls_command": ".tools/circt-full-1.160.0/bin/hlstool --ir --top-level-function=signed_scale -o validation/circt/signed-scale-hls.mlir validation/circt/signed-scale.mlir",
-    "firtool_command": ".tools/circt-full-1.160.0/bin/firtool validation/circt/signed-scale-hls.mlir -o validation/circt/signed-scale-hw.sv",
+    "firtool_command": ".tools/circt-full-1.160.0/bin/firtool validation/circt/signed-scale-hls.mlir --lowering-options=disallowLocalVariables -o validation/circt/signed-scale-hw.sv",
     "outcome": "pass",
     "limit": "The HLS path emits a sequential handshake wrapper with clock, reset, valid and ready. The HLS IR holds hw and comb operations."
   },
+  "checks_run": [
+    "Yosys 0.62 read the SystemVerilog, selected signed_scale, and reported no check problems.",
+    "Icarus Verilog 13.0 elaborated signed_scale with -g2012."
+  ],
   "checks_not_run": [
     "Icarus simulation",
     "Yosys equivalence",
     "independent reference comparison"
   ],
-  "claim": "The signed-scale pilot emits a handshake wrapper with hw and comb operations and a Verilog module.",
-  "next": "Run Icarus and Yosys checks on the emitted Verilog."
+  "claim": "The signed-scale pilot emits an elaborating Verilog handshake wrapper with hw and comb operations.",
+  "next": "Run a clocked Icarus simulation and a Yosys equivalence check."
 }
