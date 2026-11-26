@@ -74,7 +74,7 @@ Provide compatible tools and a glue header.
 
 `pipeline.json` records observations.
 Evidence includes Charon, Eurydice, rustc, and generated C hashes.
-A Charon crash records a `charon` stage failure with the diagnostic, input hash, and Charon identity.
+A Charon crash records a `charon` stage failure with the diagnostic, retained source path and hash, and Charon identity.
 Missing binaries produce `unavailable` with exit 1, without substitute tools.
 The report keeps each missing binary in `errors`.
 Probes use wrapping arithmetic, branches, and bounded loops and cannot panic.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Record Charon stage failures in the translation pipeline.
+- Retain the failed Charon source in the stage failure.
 - Record the zero-offset dense-default replay result.
 - Record the shallow dense-default replay result.
 - Size the dense switch target table to its span.

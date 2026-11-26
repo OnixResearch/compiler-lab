@@ -88,6 +88,8 @@ struct StageFailure {
     stage: String,
     category: String,
     diagnostic: String,
+    seed: u64,
+    source: String,
     input_blake3: String,
     tool: String,
     tool_blake3: String,
@@ -279,6 +281,12 @@ fn run_case(
                 stage: "charon".to_owned(),
                 category: "translator_crash".to_owned(),
                 diagnostic: first_line(&error.to_string()),
+                seed,
+                source: work
+                    .join("charon/source.rs")
+                    .strip_prefix(&session.root)
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_default(),
                 input_blake3: blake3::hash(probe.as_bytes()).to_hex().to_string(),
                 tool: report.charon_version.clone(),
                 tool_blake3: report.charon_blake3.clone(),

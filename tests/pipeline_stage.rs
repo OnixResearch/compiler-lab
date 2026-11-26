@@ -51,6 +51,7 @@ fn a_charon_crash_is_a_translator_stage_failure() {
     assert_eq!(failures.len(), 1);
     assert_eq!(failures[0]["stage"], "charon");
     assert_eq!(failures[0]["category"], "translator_crash");
+    assert_eq!(failures[0]["seed"], 1);
     assert_eq!(failures[0]["tool"], "0.1.304");
     assert!(
         failures[0]["diagnostic"]
@@ -58,10 +59,9 @@ fn a_charon_crash_is_a_translator_stage_failure() {
             .unwrap()
             .contains("simulated translator crash")
     );
-    assert!(
-        failures[0]["input_blake3"]
-            .as_str()
-            .is_some_and(|hash| hash.len() == 64)
-    );
+    let source = out.join(failures[0]["source"].as_str().unwrap());
+    assert!(source.is_file());
+    let source_hash = blake3::hash(&fs::read(source).unwrap()).to_hex().to_string();
+    assert_eq!(failures[0]["input_blake3"], source_hash);
     let _ = fs::remove_dir_all(&root);
 }
