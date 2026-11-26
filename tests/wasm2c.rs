@@ -132,3 +132,75 @@ fn a_deliberately_wrong_c_route_is_rejected() {
     }
     let _ = fs::remove_dir_all(&work);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_retained_replay_rebuilds_the_exact_translation() {
+    use compiler_lab::case::generate;
+    use std::fs;
+    use std::process::Command;
+
+    let root = std::env::current_dir().unwrap();
+    let wasm2c = root.join(".tools/wabt/build/wasm2c");
+    let wabt = root.join(".tools/wabt");
+    if !wasm2c.is_file() || !wabt.join("wasm2c/wasm-rt-impl.c").is_file() {
+        eprintln!("The pinned wasm2c build is absent");
+        return;
+    }
+    let case = generate(1, 8);
+    let work = std::env::temp_dir().join(format!(
+        "compiler-lab-wasm2c-replay-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&work);
+    fs::create_dir_all(&work).unwrap();
+    let case_path = work.join("case.json");
+    fs::write(&case_path, serde_json::to_vec(&case).unwrap()).unwrap();
+    let out = work.join("out");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "wasm2c", "--out"])
+        .arg(&out)
+        .arg("--case")
+        .arg(&case_path)
+        .arg("--wasm2c")
+        .arg(&wasm2c)
+        .arg("--wabt-root")
+        .arg(&wabt)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let original: serde_json::Value =
+        serde_json::from_slice(&fs::read(out.join("wasm2c.json")).unwrap()).unwrap();
+    let replay_out = work.join("replay");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "wasm2c", "--out"])
+        .arg(&replay_out)
+        .arg("--recheck")
+        .arg(&out)
+        .arg("--wasm2c")
+        .arg(&wasm2c)
+        .arg("--wabt-root")
+        .arg(&wabt)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let replay: serde_json::Value =
+        serde_json::from_slice(&fs::read(replay_out.join("replay.json")).unwrap()).unwrap();
+    assert_eq!(replay["outcome"], "pass");
+    assert_eq!(
+        replay["original_module_sha256"],
+        original["module_sha256"]
+    );
+    assert_eq!(replay["module_sha256"], original["module_sha256"]);
+    assert_eq!(replay["case"], "case/case.json");
+    let observations = replay["observations"].as_array().unwrap();
+    assert_eq!(observations.len(), 4);
+    for observation in observations {
+        assert_eq!(observation["matched"], true, "{observation}");
+    }
+    let _ = fs::remove_dir_all(&work);
+}
