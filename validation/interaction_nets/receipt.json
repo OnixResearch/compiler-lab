@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "issue": [177, 178, 179, 180],
+  "checks": {
+    "net_runtime": false,
+    "llvm_specialization": false,
+    "circt_lowering": false,
+    "rtl_reducer": false,
+    "p150": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No pure-I64 net runtime is available.",
+    "No net-to-LLVM specialization ran.",
+    "No CIRCT net lowering or RTL reducer ran.",
+    "No P150 device is attached.",
+    "The default lanes stay unchanged."
+  ]
+}

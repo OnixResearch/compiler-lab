@@ -894,6 +894,14 @@ No closure call-by-value or memoized call-by-need evaluator ran.
 The [receipt](../validation/lambda_sharing/receipt.json) records the gate.
 This record tracks [#181](https://github.com/brittonr/compiler-lab/issues/181).
 
+### Interaction-net gate
+
+No pure-I64 net runtime is available.
+No net-to-LLVM specialization, CIRCT net lowering, or RTL reducer ran.
+No P150 device is attached.
+The [receipt](../validation/interaction_nets/receipt.json) records the shared gate.
+This record tracks [#177](https://github.com/brittonr/compiler-lab/issues/177), [#178](https://github.com/brittonr/compiler-lab/issues/178), [#179](https://github.com/brittonr/compiler-lab/issues/179), and [#180](https://github.com/brittonr/compiler-lab/issues/180).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
