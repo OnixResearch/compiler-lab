@@ -20,6 +20,7 @@
 - Check the pinned Lean toolchain and test a substituted toolchain.
 - Test a changed Lean expected message.
 - Retain the Lean minimizer progress log.
+- Add proof-preserving and diagnostic-only Lean minimization scopes.
 - Pin and build the Lean diagnostic minimizer.
 - Add localization and reproduction attribution to pipeline reports.
 - Test a stale Charon executable in the pipeline recheck.

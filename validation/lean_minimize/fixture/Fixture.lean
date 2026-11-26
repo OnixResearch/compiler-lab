@@ -1,6 +1,6 @@
 import Lean
 
-def unusedBefore : Nat := 1
+theorem helper : 1 = 1 := by rfl
 
 /--
 error: Tactic `rfl` failed: The left-hand side
@@ -8,9 +8,12 @@ error: Tactic `rfl` failed: The left-hand side
 is not definitionally equal to the right-hand side
   3
 
+x✝ : 1 = 1
 ⊢ 1 + 1 = 3
 -/
 #guard_msgs in
-example : 1 + 1 = 3 := by rfl
+example : 1 + 1 = 3 := by
+  have _ := helper
+  rfl
 
 def unusedAfter : Nat := 2

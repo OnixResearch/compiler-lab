@@ -82,6 +82,7 @@ def main() -> int:
         default=root / ".tools/lean4331/lean-4.33.1-darwin_aarch64",
     )
     parser.add_argument("--marker", default="#guard_msgs")
+    parser.add_argument("--allow-sorry", action="store_true")
     parser.add_argument("--timeout-ms", type=int, default=300_000)
     args = parser.parse_args()
 
@@ -133,16 +134,12 @@ def main() -> int:
     original_guard = run(
         ["lake", "env", "lean", str(original)], project, env, timeout
     )
+    minimize_command = [str(minimizer), "--marker", args.marker]
+    if not args.allow_sorry:
+        minimize_command.append("--no-sorry")
+    minimize_command += ["-o", str(reduced), str(original)]
     minimize = run(
-        [
-            str(minimizer),
-            "--marker",
-            args.marker,
-            "--no-sorry",
-            "-o",
-            str(reduced),
-            str(original),
-        ],
+        minimize_command,
         project,
         env,
         timeout,
@@ -153,7 +150,10 @@ def main() -> int:
     (out / "minimize.stdout").write_text(minimize_stdout)
     (out / "minimize.stderr").write_text(minimize_stderr)
     reduced_exists = reduced.is_file()
-    marker_present = reduced_exists and args.marker in reduced.read_text()
+    reduced_text = reduced.read_text() if reduced_exists else ""
+    marker_present = reduced_exists and args.marker in reduced_text
+    sorry_introduced = reduced_text.count("sorry") > original.read_text().count("sorry")
+    proof_scope = "diagnostic_only" if args.allow_sorry else "proof_preserving"
     reduced_guard = (
         run(["lake", "env", "lean", str(reduced)], project, env, timeout)
         if reduced_exists
@@ -171,6 +171,7 @@ def main() -> int:
         and reduced_guard is not None
         and reduced_guard["exit"] == 0
         and reduced_bytes < original_bytes
+        and (args.allow_sorry or not sorry_introduced)
     )
     report = {
         "schema": 1,
@@ -184,6 +185,9 @@ def main() -> int:
         "reduced_sha256": sha256(reduced) if reduced_exists else None,
         "original_bytes": original_bytes,
         "reduced_bytes": reduced_bytes,
+        "allow_sorry": args.allow_sorry,
+        "proof_scope": proof_scope,
+        "sorry_introduced": sorry_introduced,
         "minimizer": str(minimizer),
         "minimizer_sha256": sha256(minimizer),
         "lean_toolchain": str(toolchain),

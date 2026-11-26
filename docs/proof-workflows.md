@@ -114,6 +114,8 @@ An erased guard fails the original check and the profile outcome.
 A toolchain that does not match the project `lean-toolchain` pin fails the profile.
 A changed expected message fails the original guard.
 The profile retains the minimizer progress log.
+The profile uses `--no-sorry` by default and marks a proof-preserving scope.
+`--allow-sorry` permits a diagnostic-only artifact and records any new `sorry`.
 
 ## Provenance
 

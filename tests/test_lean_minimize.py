@@ -41,6 +41,38 @@ class LeanMinimizeTest(unittest.TestCase):
             self.assertGreater(
                 (Path(out) / "minimize.stderr").stat().st_size, 0
             )
+            self.assertEqual(report["proof_scope"], "proof_preserving")
+            self.assertFalse(report["sorry_introduced"])
+
+    def test_allow_sorry_marks_diagnostic_only(self):
+        root = Path(__file__).resolve().parents[1]
+        minimizer = root / ".tools/lean-minimizer/.lake/build/bin/minimize"
+        toolchain = root / ".tools/lean4331/lean-4.33.1-darwin_aarch64"
+        if not minimizer.is_file() or not (toolchain / "bin/lean").is_file():
+            self.skipTest("The pinned Lean minimizer is not built")
+
+        with tempfile.TemporaryDirectory() as out:
+            process = subprocess.run(
+                [
+                    sys.executable,
+                    str(root / "validation/lean_minimize/run.py"),
+                    "--out",
+                    out,
+                    "--allow-sorry",
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            self.assertEqual(
+                process.returncode, 0, process.stdout + process.stderr
+            )
+            report = json.loads((Path(out) / "report.json").read_text())
+            self.assertEqual(report["outcome"], "pass")
+            self.assertEqual(report["proof_scope"], "diagnostic_only")
+            self.assertTrue(report["sorry_introduced"])
+            self.assertIn("sorry", (Path(out) / "reduced.lean").read_text())
 
     def test_substituted_toolchain_is_not_accepted(self):
         root = Path(__file__).resolve().parents[1]
