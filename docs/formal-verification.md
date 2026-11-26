@@ -497,6 +497,12 @@ The same run shows that the kernel rejects an unmasked shift and an output-only 
 The lane does not emit a Lasm Wasm stage, because Lasm publishes no ABI for this probe and no archive to pin.
 Kernel agreement on concrete inputs does not verify the Lean compiler.
 
+The optional [interpret model runner](../validation/interpret_model/run.py) checks a line-pinned Lean model of ten scalar operations.
+It takes edge pairs and a seeded random stream, then gets each interpreter result through `compiler-lab worker --mode interpreter`.
+The model records 25 source-line pins in `src/integer.rs` and `src/engine.rs`.
+The [receipt](../validation/interpret_model/receipt.json) records 5,120 vectors, 40 worker runs, no disagreement, and a failing control.
+A pass is concrete differential agreement, not a proof about the interpreter.
+
 ## Aeneas Rust to Lean stage
 
 `validate pipeline --aeneas PATH` translates the same Charon LLBC that Eurydice consumes into Lean with Aeneas.
