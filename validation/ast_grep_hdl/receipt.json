@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 113,
   "outcome": "pass",
-  "commit": "7f5b1fb2db09f71d6da5e8051ac50f7228444231",
-  "manifest_sha256": "f478b91cb498f4825c9fe043ca511db4865a132043b26a52dbab6b160922b745",
+  "commit": "b0d706a0ae7c3baf79d580c14d11e4958e28a0dc",
+  "manifest_sha256": "c9d16df6d36fdaa70dcf7cc4b61e1e04cd79849ef2a78b0386a7aa29e711a8d5",
   "grammar": {
     "repository": "https://github.com/gmlarumbe/tree-sitter-systemverilog",
     "revision": "ad3921ba232ba50cf95935bf07554b63b39a1e39",
@@ -229,6 +229,19 @@
           "detail": "Icarus reproduced the exact formal counterexample.",
           "outcome": "pass",
           "stage": "witness-replay"
+        }
+      ]
+    },
+    "x_output": {
+      "path": "controls/x-output.sv",
+      "sha256": "da894cb32ca08babc58f3e1bb67d2cd8a30c962466344281c8f63892f00a0042",
+      "outcome": "harness_error",
+      "observations": [
+        {
+          "candidate": 0,
+          "detail": "The simulation output is malformed: Input index 0 has an invalid unsigned decimal result.",
+          "outcome": "harness_error",
+          "stage": "simulation"
         }
       ]
     }

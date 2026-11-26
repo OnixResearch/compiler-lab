@@ -5,7 +5,10 @@
     "repository": "https://github.com/gmlarumbe/tree-sitter-systemverilog",
     "revision": "ad3921ba232ba50cf95935bf07554b63b39a1e39",
     "language": "systemverilog",
-    "extensions": ["sv", "v"],
+    "extensions": [
+      "sv",
+      "v"
+    ],
     "expando_char": "_",
     "parser_sha256": "45695f016c19aaa8b3541756e3105e573a6297f9ed043898a69fc357f4d82d66"
   },
@@ -36,11 +39,16 @@
     "out_of_profile": 0
   },
   "header_control": "controls/header-edit.yml",
-  "unsupported_languages": ["futhark", "lean", "verus"],
+  "unsupported_languages": [
+    "futhark",
+    "lean",
+    "verus"
+  ],
   "controls": {
     "logical_shift": "controls/logical-shift.sv",
     "wrong_mask": "controls/wrong-mask.sv",
-    "outside_vectors": "controls/outside-vectors.sv"
+    "outside_vectors": "controls/outside-vectors.sv",
+    "x_output": "controls/x-output.sv"
   },
   "contract": "signed-scale",
   "module": "signed_scale",
