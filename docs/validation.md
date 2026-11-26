@@ -358,11 +358,16 @@ External output does not confirm a compiler defect.
 
 ```sh
 ./target/debug/compiler-lab validate corpus --out runs/validation-corpus
+./target/debug/compiler-lab validate corpus --manifest validation/corpus/manifest.json --out runs/corpus-cfg-if
 ```
 
 `corpus` compares `cargo check`, `cargo build`, and `cargo test` for pinned projects.
 Its report holds `projects`, `setup_outcome`, and `test_scope` next to `error`.
 The built-in workspace has two crates and a controlled dependency edit.
+
+The tracked `validation/corpus/manifest.json` pins `cfg-if` 1.0.5 as one independent project.
+The snapshot and lock file have BLAKE3 identities.
+The crate has no runtime or development dependencies.
 `--manifest` selects schema 1 project data with BLAKE3 tree identities.
 `--allow-git` allows HTTPS acquisition at exact commits.
 An absent, unreadable, or malformed manifest is an invalid input, and the error names its path.

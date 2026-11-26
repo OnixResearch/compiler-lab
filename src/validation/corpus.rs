@@ -1338,6 +1338,29 @@ mod tests {
     }
 
     #[test]
+    fn tracked_independent_manifest_matches_its_snapshot() -> Result<()> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/corpus");
+        let bytes = fs::read(root.join("manifest.json"))?;
+        let input: Manifest = serde_json::from_slice(&bytes)?;
+        validate_manifest(&input)?;
+        for project in &input.projects {
+            let Source::Snapshot { path, .. } = &project.source else {
+                bail!("The tracked corpus project is not a snapshot");
+            };
+            let identity = inspect_snapshot(&root.join(path), project, "tracked")?;
+            ensure!(
+                identity.blake3 == project.source.identity(),
+                "The tracked corpus tree differs from its manifest"
+            );
+            ensure!(
+                identity.cargo_lock_blake3 == project.cargo_lock_blake3,
+                "The tracked corpus lock differs from its manifest"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
     fn manifest_rejects_unpinned_and_unsafe_projects() {
         let mut input = manifest();
         validate_manifest(&input).unwrap();

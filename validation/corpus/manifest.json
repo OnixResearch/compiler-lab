@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "projects": [
+    {
+      "name": "cfg-if",
+      "origin": "https://crates.io/crates/cfg-if/1.0.5",
+      "source": {
+        "kind": "snapshot",
+        "path": "cfg-if-1.0.5",
+        "blake3": "94ff84f1c13f4eaf55d93dfba9df33685d526ce2530cb87122608c8e4da50d62"
+      },
+      "license": "MIT OR Apache-2.0",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "fe9340aee65c9286ddff1d9dc8608055066a4b8f520291a95044d8a964188e67",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
+    }
+  ]
+}
