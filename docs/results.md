@@ -868,6 +868,18 @@ The ordered-map harness keeps its single-leaf, callback, and omitted-Drop limits
 The default lanes stay unchanged.
 This record tracks [#252](https://github.com/brittonr/compiler-lab/issues/252).
 
+### CIRCT HW/Comb gate
+
+The [receipt](../validation/circt/receipt.json) records the typed signed-scale probe.
+The CIRCT 1.160.0 build at `.tools/circt-1.160.0` provides `hlstool` and `mlir-opt`.
+It provides no separate `circt-opt` or `firtool` command.
+`hlstool --verilog` lowers the probe to a sequential handshake wrapper with clock, reset, valid, and ready.
+The requested combinational x/y/out interface needs the HW/Comb export route.
+No simulation, equivalence, or independent reference check ran.
+The pilot stays unavailable.
+The default lanes stay unchanged.
+This record tracks [#126](https://github.com/brittonr/compiler-lab/issues/126).
+
 ### eBPF lane gate
 
 The [receipt](../validation/ebpf/receipt.json) records the host and the missing runtimes.

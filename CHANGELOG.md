@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Record the CIRCT HW/Comb export gate for the signed-scale pilot.
 - Add a live ast-grep mutation provider to source-fuzz.
 - Run a fresh Verus artifact recheck when the submission requests it.
 - Consume a retained Verus artifact proof in repair submissions.

@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "issue": 126,
+  "outcome": "unavailable",
+  "requested_route": "typed signed-scale -> CIRCT HW/Comb -> Verilog",
+  "available": {
+    "root": ".tools/circt-1.160.0",
+    "version": "1.160.0",
+    "llvm": "24.0.0git",
+    "tools": [
+      "hlstool",
+      "mlir-opt"
+    ]
+  },
+  "missing": [
+    "circt-opt",
+    "firtool"
+  ],
+  "probe": {
+    "input": "validation/circt/signed-scale.mlir",
+    "output": "validation/circt/signed-scale.sv",
+    "command": ".tools/circt-1.160.0/bin/hlstool --verilog --top-level-function=signed_scale -o validation/circt/signed-scale.sv validation/circt/signed-scale.mlir",
+    "outcome": "pass",
+    "limit": "The HLS path emits a sequential handshake wrapper with clock, reset, valid and ready. The requested combinational x/y/out route needs circt-opt or firtool."
+  },
+  "checks_not_run": [
+    "Icarus simulation",
+    "Yosys equivalence",
+    "independent reference comparison"
+  ],
+  "claim": "No combinational RTL is emitted or checked for the signed-scale pilot.",
+  "next": "Provide circt-opt or firtool for the HW/Comb export route."
+}
