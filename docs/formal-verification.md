@@ -1590,6 +1590,14 @@ Verus, the bundled SMT solver, and `vstd` remain trusted.
 The examples prove the temporal-logic machinery and two small protocols, not the lab's cache and repair protocol.
 That instantiation stays open.
 
+### Effect independence lane
+
+The `validation/effect_independence/run.py` lane runs one bounded independent-effect graph.
+Each of the three schedules reaches the frozen final regions `{A: 2, B: 3}` and matches the expected frame.
+The `write_a_before_read` control uses the stale read and reaches `A = 1`, so the dependent reorder is detected.
+The [receipt](../validation/effect_independence/receipt.json) records the orders, finals, and hashes.
+The profile is a scalar pilot: it does not prove footprint soundness or admit arbitrary graph rewrites.
+
 ### Lean tactic lane
 
 The opt-in lane checks a small core-library obligation manifest with Lean 4.33.1.

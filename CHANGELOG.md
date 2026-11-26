@@ -42,6 +42,7 @@
 - Record the Noble graph gate.
 - Run the Lean tactic obligations.
 - Record the MLIRBench fixture gate.
+- Run the effect independence schedules.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.
