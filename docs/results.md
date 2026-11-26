@@ -918,6 +918,14 @@ No property ran against a retained executable.
 The [receipt](../validation/runtime_fuzz/receipt.json) records the gate.
 This record tracks [#164](https://github.com/brittonr/compiler-lab/issues/164).
 
+### Binary ELF pair gate
+
+The binary-proof lane covers the 132-byte exit0 image, not a plain/instrumented RISC-V pair.
+No plain static RISC-V ELF or UBSan-instrumented ELF exists.
+No pair proposition is kernel-checked.
+The [receipt](../validation/binary_elf/receipt.json) records the gate.
+This record tracks [#166](https://github.com/brittonr/compiler-lab/issues/166).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
