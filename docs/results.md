@@ -1105,6 +1105,16 @@ No tensor conformance campaign ran.
 The [receipt](../validation/proof_consumers/receipt.json) records the shared gate.
 This record tracks [#73](https://github.com/brittonr/compiler-lab/issues/73), [#77](https://github.com/brittonr/compiler-lab/issues/77), [#78](https://github.com/brittonr/compiler-lab/issues/78), [#79](https://github.com/brittonr/compiler-lab/issues/79), [#80](https://github.com/brittonr/compiler-lab/issues/80), and [#86](https://github.com/brittonr/compiler-lab/issues/86).
 
+### Release infrastructure gate
+
+No Actions failure with an assigned runner ran.
+No native AArch64 Linux isolation profile ran.
+No all-input evaluator to HOL correspondence ran.
+No Sail artifact beyond the 52-byte fixture ran.
+No bounded artifact-proof PR run exists.
+The [receipt](../validation/release_infra/receipt.json) records the shared gate.
+This record tracks [#59](https://github.com/brittonr/compiler-lab/issues/59), [#63](https://github.com/brittonr/compiler-lab/issues/63), [#65](https://github.com/brittonr/compiler-lab/issues/65), [#66](https://github.com/brittonr/compiler-lab/issues/66), [#71](https://github.com/brittonr/compiler-lab/issues/71), and [#72](https://github.com/brittonr/compiler-lab/issues/72).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

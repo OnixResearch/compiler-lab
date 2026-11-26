@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "issue": [59, 63, 65, 66, 71, 72],
+  "checks": {
+    "actions_debug": false,
+    "aarch64_linux_isolation": false,
+    "evaluator_hol": false,
+    "sail_beyond_fixture": false,
+    "corpus": false,
+    "pr_proofs": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Actions failure with an assigned runner ran.",
+    "No native AArch64 Linux isolation profile ran.",
+    "No all-input evaluator to HOL correspondence ran.",
+    "No Sail artifact beyond the 52-byte fixture ran.",
+    "No bounded artifact-proof PR run exists.",
+    "The default lanes stay unchanged."
+  ]
+}
