@@ -43,6 +43,7 @@
 - Run the Lean tactic obligations.
 - Record the MLIRBench fixture gate.
 - Run the effect independence schedules.
+- Record the GPU spatial pipeline gate.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.

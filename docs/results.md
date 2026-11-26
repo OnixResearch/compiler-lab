@@ -776,6 +776,13 @@ No complete compile and execution comparison exists.
 The [receipt](../validation/mlirbench/receipt.json) records the partial lane.
 This record tracks [#212](https://github.com/brittonr/compiler-lab/issues/212).
 
+### GPU spatial pipeline gate
+
+No CUDA driver or device is available on the host.
+No SM partition, stream baseline, or spatial pipeline ran.
+The [receipt](../validation/gpu_spatial/receipt.json) records the gate.
+This record tracks [#213](https://github.com/brittonr/compiler-lab/issues/213).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
