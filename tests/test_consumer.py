@@ -1,6 +1,7 @@
 """Check external evidence acceptance boundaries."""
 
 from copy import deepcopy
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -264,6 +265,37 @@ class ProofConsumerTests(unittest.TestCase):
         with self.assertRaises(consume.EvidenceError):
             consume.repair_semantics(report)
 
+
+    def test_native_accept_writes_a_bound_receipt(self):
+        report = {
+            "schema": 1,
+            "claim": "universal-lab-eval-result-termination-abi-event-memory-v2",
+            "proof_domain": "Every input under the retained valid-call preconditions.",
+            "outcome": "pass",
+            "passed": True,
+            "results": [{
+                "outcome": "pass",
+                "identity": "1" * 64,
+                "kernel_runs": 2,
+                "machine_proof": "retained",
+                "controls": [{"rejected": True}],
+            }],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            report_path = Path(directory) / "report.json"
+            report_path.write_text(json.dumps(report))
+            out = Path(directory) / "consumer.json"
+            self.assertEqual(consume.accept_native(report_path, "cmd", out), "pass")
+            receipt = json.loads(out.read_text())
+            self.assertEqual(receipt["mode"], "report-only")
+            self.assertEqual(
+                receipt["report_sha256"],
+                hashlib.sha256(report_path.read_bytes()).hexdigest(),
+            )
+            report["outcome"] = "fail"
+            report_path.write_text(json.dumps(report))
+            with self.assertRaises(consume.EvidenceError):
+                consume.accept_native(report_path, "cmd", out)
 
     def test_native_artifact_requires_runs_and_controls(self):
         report = {

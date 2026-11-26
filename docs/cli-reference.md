@@ -320,6 +320,7 @@ Validation and proof families have their own checker gates and rejection control
 The consumer also checks the `native-artifact`, `verus-artifact`, `repair-submit`, repair run/recheck, and `repair-semantics` report shapes.
 The `native-artifact` reader needs a pass, two kernel runs, a result identity, a machine proof, and rejected controls.
 Its `recheck` command invokes the family-specific assembly proof recheck and writes a fresh report.
+Its `accept` command records a caller-run report and marks the mode `report-only`.
 An inspection does not rerun the checker.
 The other readers bind the recorded identities and acceptance gates.
 They do not rerun the checkers.
@@ -337,6 +338,10 @@ python3 examples/consume.py inspect native-artifact validation/assembly-evidence
 python3 examples/consume.py recheck native-artifact \
   --lab ./target/debug/compiler-lab --proofs-root .tools/assembly-proof-checker \
   --bundle runs/assembly-proof-scalar-recheck/recheck --out runs/native-recheck
+python3 examples/consume.py accept native-artifact \
+  --report validation/assembly-evidence/native-recheck-report.json \
+  --command "the recorded recheck command" \
+  --out validation/assembly-evidence/native-consumer.json
 python3 examples/consume.py inspect verus-artifact src/validation/repair/submissions/artifact/report.json
 python3 examples/consume.py inspect repair tests/fixtures/consumer/repair-submit.json
 python3 examples/consume.py inspect repair tests/fixtures/consumer/repair-run.json

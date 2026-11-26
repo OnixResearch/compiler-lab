@@ -2,6 +2,7 @@
 """Read supported CLI evidence without internal Rust imports."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -251,6 +252,35 @@ def recheck_native(lab, proofs_root, bundle, out, timeout_ms):
         "exit_code": result.returncode,
         "report": str(report_path),
     }, indent=2) + "\n")
+    return "pass"
+
+
+def accept_native(report_path, command, out):
+    report = load(report_path)
+    require(native_artifact(report) == "inspection",
+            "The native artifact report is not an inspection")
+    require(report.get("outcome") == "pass" and report.get("passed") is True,
+            "The native artifact report did not pass")
+    receipt = {
+        "schema": 1,
+        "issue": 73,
+        "family": "native-artifact",
+        "mode": "report-only",
+        "outcome": "pass",
+        "command": command,
+        "report": str(report_path),
+        "report_sha256": hashlib.sha256(report_path.read_bytes()).hexdigest(),
+        "claim": report["claim"],
+        "proof_domain": report["proof_domain"],
+        "results": [{
+            "outcome": result["outcome"],
+            "identity": result["identity"],
+            "kernel_runs": result["kernel_runs"],
+            "controls": len(result["controls"]),
+        } for result in report["results"]],
+    }
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(receipt, indent=2) + "\n")
     return "pass"
 
 
@@ -527,6 +557,11 @@ def main():
     rechecker.add_argument("--bundle", type=Path, required=True)
     rechecker.add_argument("--out", type=Path, required=True)
     rechecker.add_argument("--timeout-ms", type=int, default=3_600_000)
+    accepter = commands.add_parser("accept")
+    accepter.add_argument("family", choices=["native-artifact"])
+    accepter.add_argument("--report", type=Path, required=True)
+    accepter.add_argument("--command", required=True)
+    accepter.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     try:
         if args.action == "smoke":
@@ -537,6 +572,10 @@ def main():
                 args.lab.resolve(strict=True), args.proofs_root.resolve(strict=True),
                 args.bundle.resolve(strict=True), args.out.resolve(),
                 args.timeout_ms)
+            print(json.dumps({"family": args.family, "outcome": outcome}))
+            return 0
+        if args.action == "accept":
+            outcome = accept_native(args.report, args.command, args.out)
             print(json.dumps({"family": args.family, "outcome": outcome}))
             return 0
         outcome = inspect(args.family, args.path)
