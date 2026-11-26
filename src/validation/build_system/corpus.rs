@@ -254,6 +254,15 @@ pub fn tree_identity(root: &Path) -> Result<String> {
         .to_string())
 }
 
+pub fn tree_identity_excluding(root: &Path, excluded: &[&Path]) -> Result<String> {
+    let mut files = Vec::new();
+    identities(root, root, &mut files)?;
+    files.retain(|file| !excluded.iter().any(|path| file.path.starts_with(path)));
+    Ok(blake3::hash(&serde_json::to_vec(&files)?)
+        .to_hex()
+        .to_string())
+}
+
 fn identities(root: &Path, directory: &Path, output: &mut Vec<FileIdentity>) -> Result<()> {
     let mut entries = fs::read_dir(directory)?.collect::<std::io::Result<Vec<_>>>()?;
     entries.sort_by_key(|entry| entry.file_name());

@@ -837,9 +837,17 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
             );
         }
         Adapter::Bazel => {
+            let home = format!("--action_env=HOME={}", request.state.join("home").display());
+            let cargo_home = format!("--action_env=CARGO_HOME={}", setup.cargo_home.display());
+            let repo_home = format!("--repo_env=HOME={}", request.state.join("home").display());
+            let repo_cargo_home = format!("--repo_env=CARGO_HOME={}", setup.cargo_home.display());
             let mut vendor = bazel(setup, request, &work, false)?;
             vendor
                 .arg("vendor")
+                .arg(&home)
+                .arg(&cargo_home)
+                .arg(&repo_home)
+                .arg(&repo_cargo_home)
                 .arg(format!("--vendor_dir={}", cache.join("vendor").display()))
                 .arg(format!(
                     "--repository_cache={}",

@@ -480,7 +480,7 @@ fn request(
 }
 
 fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Result<()> {
-    let identity = corpus::tree_identity(&request.source)?;
+    let identity = source_identity(&request.source, request.adapter)?;
     if matches!(
         request.adapter,
         Adapter::Buck2 | Adapter::Bazel | Adapter::BazelRulesRs
@@ -505,14 +505,14 @@ fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Res
         _ => nix::prefetch(session, setup, request),
     };
     ensure!(
-        corpus::tree_identity(&request.source)? == identity,
+        source_identity(&request.source, request.adapter)? == identity,
         "The builder changed the common source snapshot"
     );
     result
 }
 
 fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Result<BuildResult> {
-    let identity = corpus::tree_identity(&request.source)?;
+    let identity = source_identity(&request.source, request.adapter)?;
     let result = match request.adapter {
         Adapter::Mantle => mantle::build(session, setup, request),
         Adapter::Buck2 | Adapter::Bazel | Adapter::BazelRulesRs => {
@@ -521,10 +521,26 @@ fn build(session: &mut Session, setup: &Setup, request: &BuildRequest) -> Result
         _ => nix::build(session, setup, request),
     };
     ensure!(
-        corpus::tree_identity(&request.source)? == identity,
+        source_identity(&request.source, request.adapter)? == identity,
         "The builder changed the common source snapshot"
     );
     result
+}
+
+fn source_identity(source: &Path, adapter: Adapter) -> Result<String> {
+    if matches!(adapter, Adapter::Bazel | Adapter::BazelRulesRs) {
+        corpus::tree_identity_excluding(
+            source,
+            &[
+                Path::new("Cargo.toml"),
+                Path::new("Cargo.lock"),
+                Path::new("target"),
+                Path::new("MODULE.bazel.lock"),
+            ],
+        )
+    } else {
+        corpus::tree_identity(source)
+    }
 }
 
 fn evaluate(
