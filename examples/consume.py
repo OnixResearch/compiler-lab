@@ -199,6 +199,18 @@ def verus_artifact(value):
     return "pass"
 
 
+def contract_evidence(value):
+    require(isinstance(value, dict), "The repair contract is absent")
+    for name in ("original_source_blake3", "candidate_source_blake3", "contract_blake3"):
+        require(proof_hex(value.get(name)), f"The contract {name} is absent")
+    if value.get("harness_blake3") is not None:
+        require(proof_hex(value.get("harness_blake3")), "The contract harness identity is absent")
+    require(isinstance(value.get("implementation_repair"), bool),
+            "The implementation repair flag is absent")
+    require(isinstance(value.get("postcondition_style"), str)
+            and value["postcondition_style"], "The postcondition style is absent")
+
+
 def repair_artifact(artifact):
     require(isinstance(artifact, dict)
             and artifact.get("claim") == "verus-source-rustc-object-hol-lab-eval-v2",
@@ -249,6 +261,7 @@ def repair_run(value):
         claim = row.get("claim")
         require(isinstance(claim, dict) and isinstance(claim.get("contract"), dict),
                 "A repair claim is absent")
+        contract_evidence(claim.get("contract"))
         require(proof_hex(claim.get("checked_source_blake3")),
                 "The checked source identity is absent")
         require(proof_hex(claim.get("checker_blake3")),
@@ -257,6 +270,8 @@ def repair_run(value):
                 "The admission core identity is absent")
         require(isinstance(claim.get("admission"), dict),
                 "The admission evidence is absent")
+        require(isinstance(claim.get("admission_theorem"), str)
+                and claim["admission_theorem"], "The admission theorem is absent")
         require(isinstance(claim.get("runtime_policy"), str)
                 and claim.get("runtime_policy"), "The runtime policy is absent")
         row_semantic = row.get("semantic")

@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Extend external consumers to verus-artifact, repair-submit, and repair run/recheck reports.
+- Bind the repair run consumer to the claim contract and postcondition identities.
 - Add a Lean library identity check and build command.
 - Record the CIRCT HW/Comb export gate for the signed-scale pilot.
 - Add a live ast-grep mutation provider to source-fuzz.

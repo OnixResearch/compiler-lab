@@ -224,6 +224,10 @@ class ProofConsumerTests(unittest.TestCase):
         with self.assertRaises(consume.EvidenceError):
             consume.repair(report)
         report = deepcopy(consume.load(REPAIR_RUN))
+        report["candidates"][0]["claim"]["contract"]["contract_blake3"] = "short"
+        with self.assertRaises(consume.EvidenceError):
+            consume.repair(report)
+        report = deepcopy(consume.load(REPAIR_RUN))
         report["summary"]["checked"] = 2
         with self.assertRaises(consume.EvidenceError):
             consume.repair(report)

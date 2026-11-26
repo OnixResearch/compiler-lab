@@ -31,9 +31,12 @@
       "proof_status": "proved",
       "claim": {
         "contract": {
-          "schema": 1,
-          "module": "add",
-          "file": "test.rs"
+          "original_source_blake3": "1111111111111111111111111111111111111111111111111111111111111111",
+          "candidate_source_blake3": "2222222222222222222222222222222222222222222222222222222222222222",
+          "contract_blake3": "3333333333333333333333333333333333333333333333333333333333333333",
+          "harness_blake3": null,
+          "implementation_repair": false,
+          "postcondition_style": "predicate"
         },
         "checked_source_blake3": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "checker_blake3": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
