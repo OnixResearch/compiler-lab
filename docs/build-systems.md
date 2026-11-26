@@ -226,6 +226,8 @@ Validation checks cold builds, warm reuse, source edits, dependency edits, lockf
 Retained-state products must match fresh-state products and direct Cargo results.
 Compiler-lab products must execute the existing self-probe.
 Controlled compilation failure, stale generated inputs, invalid dependencies, and timeout stay separate from unexpected failures.
+The direct timeout control accepts a marker file because Cargo captures build-script stderr.
+The 180-second budget covers cold dependencies before the build script starts.
 
 Reports retain source identities, lockfiles, generated build files, settings, tool versions, commands, product hashes, and native observations.
 The lab checks output, exit status, and test outcomes separately from native build reports.

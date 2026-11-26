@@ -714,21 +714,26 @@ fn direct_controls(
             );
         let timeout = session.timeout;
         if control == "timeout" {
-            session.timeout = Duration::from_millis(2000);
+            session.timeout = Duration::from_millis(180_000);
         }
         let result = session.run(&format!("direct-cargo-{control}"), &mut command);
         session.timeout = timeout;
         let process = result?;
         let outcome = Outcome::from_process(&process);
+        let marker = snapshots[control].join("consumer/timeout-control-entered");
+        let marker_present = control == "timeout"
+            && fs::read_to_string(&marker)
+                .is_ok_and(|text| text.contains("compiler-lab:timeout-control-entered"));
         session.write(
             &format!("reference/controls/{control}.json"),
             &serde_json::json!({
                 "control": control, "outcome": outcome, "process": process,
-                "expected_negative": true,
+                "expected_negative": true, "marker": marker, "marker_present": marker_present,
             }),
         )?;
         ensure!(
-            control::direct_matches(control, &process),
+            control::direct_matches(control, &process)
+                || (control == "timeout" && marker_present),
             "The direct Cargo negative control did not establish its intended native failure cause"
         );
     }

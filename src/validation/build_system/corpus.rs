@@ -189,7 +189,7 @@ mod tests {{
         "pub fn line(args: core::fmt::Arguments<'_>) {\n    println!(\"{}\", args);\n}\n",
     )?;
     let script = if revision.control == Some("timeout") {
-        "fn main() { eprintln!(\"compiler-lab:timeout-control-entered\"); std::thread::sleep(std::time::Duration::from_secs(3600)); println!(\"cargo:rustc-env=LAB_BUILD_VALUE=0\"); }\n"
+        "fn main() { std::fs::write(\"timeout-control-entered\", \"compiler-lab:timeout-control-entered\").unwrap(); eprintln!(\"compiler-lab:timeout-control-entered\"); std::thread::sleep(std::time::Duration::from_secs(3600)); println!(\"cargo:rustc-env=LAB_BUILD_VALUE=0\"); }\n"
     } else {
         "fn main() { println!(\"cargo:rerun-if-changed=build.rs\"); println!(\"cargo:rustc-env=LAB_BUILD_VALUE=0\"); }\n"
     };
