@@ -56,6 +56,20 @@
       "cargo_lock_blake3": "f4d51d3ec7f71fc438b15f753c6c9a867aaa87800c25ab0aaf9bad15889c25e0",
       "manifest": "Cargo.toml",
       "expected_reference": "success"
+    },
+    {
+      "name": "stable_deref_trait",
+      "origin": "https://crates.io/crates/stable_deref_trait/1.2.1",
+      "source": {
+        "kind": "snapshot",
+        "path": "stable_deref_trait-1.2.1",
+        "blake3": "da617d3c5c66101f77189c447136c4537dfb4a73858d71ec7212a156c365c9fb"
+      },
+      "license": "MIT OR Apache-2.0",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "3ca4595537704bfe509029db3c33c90f0c8926f0c11deb787efc92aab487d0a7",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
     }
   ]
 }
