@@ -838,6 +838,14 @@ The #197 compiler facts exist, but no effect-extraction proof consumes them.
 The [receipt](../validation/effect_extraction/receipt.json) records the gate.
 This record tracks [#194](https://github.com/brittonr/compiler-lab/issues/194).
 
+### Sample-PGO gate
+
+The pinned toolchain is Rust 1.99.0, and the lane needs the 1.100 stable `-Cprofile-sample-use`.
+The host is Darwin arm64, and the lane starts on x86_64 Linux.
+No profile was collected, converted, or used.
+The [receipt](../validation/sample_pgo/receipt.json) records the gate.
+This record tracks [#193](https://github.com/brittonr/compiler-lab/issues/193).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 193,
+  "checks": {
+    "rust_1_100": false,
+    "sample_profiler": false,
+    "lane": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "The pinned toolchain is Rust 1.99.0, and the lane needs the 1.100 stable -Cprofile-sample-use.",
+    "The host is Darwin arm64, and the lane starts on x86_64 Linux.",
+    "No profile was collected, converted, or used.",
+    "The default lanes stay unchanged."
+  ]
+}
