@@ -62,6 +62,7 @@
 - Record the protocol correspondence gate.
 - Record the Fil-C gate.
 - Record the IVM benchmark gate.
+- Record the lambda sharing gate.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.

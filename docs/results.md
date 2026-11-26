@@ -886,6 +886,14 @@ No work, depth, allocation, or CPU scaling measurement exists.
 The [receipt](../validation/ivm/receipt.json) records the gate.
 This record tracks [#172](https://github.com/brittonr/compiler-lab/issues/172).
 
+### Lambda sharing gate
+
+No pinned net runtime is available.
+No capture-avoiding substitution reference ran.
+No closure call-by-value or memoized call-by-need evaluator ran.
+The [receipt](../validation/lambda_sharing/receipt.json) records the gate.
+This record tracks [#181](https://github.com/brittonr/compiler-lab/issues/181).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
