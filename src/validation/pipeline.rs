@@ -127,6 +127,7 @@ struct SpanMapping {
     verified: bool,
     source_blake3: Option<String>,
     stale: Option<bool>,
+    relationship: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -435,6 +436,7 @@ fn run_case(
     for path in &generated {
         collect_c_lines(path, &relative(path), &mut mappings)?;
     }
+    classify_mappings(&mut mappings);
     let span_count = mappings.len();
     report.provenance.push(CaseProvenance {
         case: seed,
@@ -447,6 +449,16 @@ fn run_case(
         span_count,
         mapping_status: if mappings.iter().any(|mapping| mapping.stale == Some(true)) {
             "stale".to_owned()
+        } else if mappings
+            .iter()
+            .any(|mapping| mapping.relationship == "ambiguous")
+        {
+            "ambiguous".to_owned()
+        } else if mappings
+            .iter()
+            .any(|mapping| mapping.relationship == "merged")
+        {
+            "merged".to_owned()
         } else if span_count == 0 {
             "unavailable".to_owned()
         } else {
@@ -1218,6 +1230,7 @@ fn collect_spans(
                         verified: false,
                         source_blake3: recorded,
                         stale,
+                        relationship: "unknown".to_owned(),
                     });
                 }
                 collect_spans(value, &next, source_blake3, mappings);
@@ -1229,6 +1242,35 @@ fn collect_spans(
             }
         }
         _ => {}
+    }
+}
+
+fn classify_mappings(mappings: &mut [SpanMapping]) {
+    let ambiguous: Vec<bool> = mappings
+        .iter()
+        .map(|mapping| mapping.file.is_none() || mapping.start.is_none())
+        .collect();
+    let merged: Vec<bool> = mappings
+        .iter()
+        .enumerate()
+        .map(|(index, mapping)| {
+            mappings.iter().enumerate().any(|(other, candidate)| {
+                other != index
+                    && candidate.file == mapping.file
+                    && candidate.start == mapping.start
+                    && candidate.end == mapping.end
+            })
+        })
+        .collect();
+    for (index, mapping) in mappings.iter_mut().enumerate() {
+        mapping.relationship = if ambiguous[index] {
+            "ambiguous"
+        } else if merged[index] {
+            "merged"
+        } else {
+            "one_to_one"
+        }
+        .to_owned();
     }
 }
 
@@ -1255,6 +1297,7 @@ fn collect_c_lines(path: &Path, artifact: &str, mappings: &mut Vec<SpanMapping>)
             verified: false,
             source_blake3: None,
             stale: None,
+            relationship: "unknown".to_owned(),
         });
     }
     Ok(())
@@ -1332,6 +1375,8 @@ mod tests {
         assert_eq!(mappings[0].origin, "tool_supplied");
         assert!(!mappings[0].verified);
         assert_eq!(mappings[0].stale, None);
+        classify_mappings(&mut mappings);
+        assert_eq!(mappings[0].relationship, "one_to_one");
         collect_spans(
             &serde_json::json!({
                 "functions": [{"span": {"source_blake3": "other", "file": "src/lib.rs"}}]
@@ -1341,6 +1386,27 @@ mod tests {
             &mut mappings,
         );
         assert_eq!(mappings[1].stale, Some(true));
+    }
+
+    #[test]
+    fn merged_and_ambiguous_mappings_remain_explicit() {
+        let mut mappings = Vec::new();
+        collect_spans(
+            &serde_json::json!({
+                "functions": [
+                    {"span": {"file": "a", "start": 1}},
+                    {"span": {"file": "a", "start": 1}},
+                    {"span": {"start": 1}}
+                ]
+            }),
+            "",
+            "source",
+            &mut mappings,
+        );
+        classify_mappings(&mut mappings);
+        assert_eq!(mappings[0].relationship, "merged");
+        assert_eq!(mappings[1].relationship, "merged");
+        assert_eq!(mappings[2].relationship, "ambiguous");
     }
 
     #[test]
