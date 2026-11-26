@@ -3,17 +3,29 @@
   "issue": [249, 248],
   "checks": {
     "clang_bpf": true,
-    "bpftool": false,
+    "ubpf": true,
+    "ubpf_jit": true,
     "llvmbpf": false,
-    "ubpf": false,
     "aot_runner": false
   },
-  "outcome": "blocked",
-  "run": false,
+  "run": true,
+  "differential": {
+    "program": "return ctx[0] + ctx[1]",
+    "input": [20, 22],
+    "expected": 42,
+    "interpreter": 42,
+    "jit": 42,
+    "outcome": "pass"
+  },
+  "tools": {
+    "clang": "LLVM 21.1.8 unwrapped",
+    "ubpf": "5755157",
+    "ubpf_jit": "arm64"
+  },
   "limitations": [
-    "Clang can emit BPF, but no interpreter or JIT runner is present.",
-    "No exact-byte differential ran.",
-    "No eBPF diagnostic repair comparison ran.",
+    "The program comes from a frozen C fixture, not from a lowered Case.",
+    "The AOT runner and llvmbpf JIT are absent.",
+    "No diagnostic repair comparison ran.",
     "The default lanes stay unchanged."
   ]
 }

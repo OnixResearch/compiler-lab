@@ -708,8 +708,8 @@ This record tracks [#247](https://github.com/brittonr/compiler-lab/issues/247).
 ### eBPF runner gate
 
 Clang can emit BPF.
-No bpftool, llvmbpf, ubpf, or AOT runner is present.
-No exact-byte differential ran.
+A pinned ubpf interpreter and its arm64 JIT both return 42 for the frozen `ctx[0] + ctx[1]` program on the input `[20, 22]`.
+No llvmbpf JIT or AOT runner is present, so the AOT differential did not run.
 No eBPF diagnostic repair comparison ran.
 The [receipt](../validation/ebpf/receipt.json) records the gate.
 This record tracks [#249](https://github.com/brittonr/compiler-lab/issues/249) and [#248](https://github.com/brittonr/compiler-lab/issues/248).
@@ -903,9 +903,10 @@ This record tracks [#126](https://github.com/brittonr/compiler-lab/issues/126).
 
 The [receipt](../validation/ebpf/receipt.json) records the host and the missing runtimes.
 The host has Clang 21.1.8 with BPF targets and LLVM objdump.
-The host has no bpftool, llvmbpf, ubpf, llc, or AOT runner.
+The ubpf interpreter and arm64 JIT ran the frozen program.
+The host has no bpftool, llvmbpf, llc, or AOT runner.
 The host is Darwin arm64.
-The lanes did not start.
+The AOT lanes did not start.
 
 The receipt records the missing runtime.
 The exact-byte and proof-localized diagnostic claims stay unverified.
