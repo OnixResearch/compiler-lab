@@ -880,7 +880,9 @@ The [receipt](../validation/circt/receipt.json) records the typed signed-scale p
 The CIRCT 1.160.0 full release at `.tools/circt-full-1.160.0` provides `circt-opt` and `firtool`.
 `hlstool --ir` emits the HLS IR with `hw` and `comb` operations.
 `firtool` exports the IR to `validation/circt/signed-scale-hw.sv` with local variables disabled.
-The output is a sequential handshake wrapper with clock, reset, valid, and ready.
+The HLS route emits a sequential handshake wrapper with clock, reset, valid, and ready.
+A handwritten HW/Comb module emits the direct x/y/out interface without a handshake wrapper.
+Its output is `validation/circt/signed-scale-direct.sv`.
 Yosys 0.62 reads the SystemVerilog, selects `signed_scale`, and reports no check problems.
 Icarus Verilog 13.0 elaborates the module.
 Yosys proves the shift and and modules equivalent to `validation/circt/ref-signed-scale.sv`.
