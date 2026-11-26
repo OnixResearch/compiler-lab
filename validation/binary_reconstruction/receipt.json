@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "issue": [115, 116, 117, 120, 121, 122],
+  "checks": {
+    "ghidra": false,
+    "llvm_lift": false,
+    "recompile_roundtrip": false,
+    "c_to_rust": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No pinned Ghidra provider is available.",
+    "No retained machine function was lifted to LLVM IR.",
+    "No decompile-to-recompile round trip ran.",
+    "No C-to-Rust translation campaign ran.",
+    "The default lanes stay unchanged."
+  ]
+}

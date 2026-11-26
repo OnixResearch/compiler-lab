@@ -1059,6 +1059,15 @@ No code, data, and ABI manifest ran.
 The [receipt](../validation/elf_import/receipt.json) records the gate.
 This record tracks [#119](https://github.com/brittonr/compiler-lab/issues/119).
 
+### Binary reconstruction gate
+
+No pinned Ghidra provider is available.
+No retained machine function was lifted to LLVM IR.
+No decompile-to-recompile round trip ran.
+No C-to-Rust translation campaign ran.
+The [receipt](../validation/binary_reconstruction/receipt.json) records the shared gate.
+This record tracks [#115](https://github.com/brittonr/compiler-lab/issues/115), [#116](https://github.com/brittonr/compiler-lab/issues/116), [#117](https://github.com/brittonr/compiler-lab/issues/117), [#120](https://github.com/brittonr/compiler-lab/issues/120), [#121](https://github.com/brittonr/compiler-lab/issues/121), and [#122](https://github.com/brittonr/compiler-lab/issues/122).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
