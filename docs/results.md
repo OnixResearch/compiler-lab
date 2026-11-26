@@ -1068,6 +1068,15 @@ No C-to-Rust translation campaign ran.
 The [receipt](../validation/binary_reconstruction/receipt.json) records the shared gate.
 This record tracks [#115](https://github.com/brittonr/compiler-lab/issues/115), [#116](https://github.com/brittonr/compiler-lab/issues/116), [#117](https://github.com/brittonr/compiler-lab/issues/117), [#120](https://github.com/brittonr/compiler-lab/issues/120), [#121](https://github.com/brittonr/compiler-lab/issues/121), and [#122](https://github.com/brittonr/compiler-lab/issues/122).
 
+### Array contract gate
+
+No fixed-shape I32 array lowering profile exists.
+No reduction, scan, or gather contract ran.
+No Futhark library or device workload ran.
+No memory-capacity or energy measurement exists.
+The [receipt](../validation/array_contracts/receipt.json) records the shared gate.
+This record tracks [#101](https://github.com/brittonr/compiler-lab/issues/101), [#102](https://github.com/brittonr/compiler-lab/issues/102), [#105](https://github.com/brittonr/compiler-lab/issues/105), [#106](https://github.com/brittonr/compiler-lab/issues/106), and [#107](https://github.com/brittonr/compiler-lab/issues/107).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

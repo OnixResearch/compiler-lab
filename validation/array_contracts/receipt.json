@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "issue": [101, 102, 105, 106, 107],
+  "checks": {
+    "array_lowering": false,
+    "i32_contracts": false,
+    "device_memory": false,
+    "futhark_library": false,
+    "device_energy": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No fixed-shape I32 array lowering profile exists.",
+    "No reduction, scan, or gather contract ran.",
+    "No Futhark library or device workload ran.",
+    "No memory-capacity or energy measurement exists.",
+    "The default lanes stay unchanged."
+  ]
+}

@@ -84,6 +84,7 @@
 - Record the inverse dataset gate.
 - Record the AArch64 ELF import gate.
 - Record the binary reconstruction gate.
+- Record the array contract gate.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.
