@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Record the shallow dense-default replay result.
 - Size the dense switch target table to its span.
 - Record the dense-switch feature-guard and symbolic-default cost findings.
 - Port SemantEq to Lean 4.33 and record the build.
