@@ -101,6 +101,7 @@ The bundle retains the glue header as a support input. A changed glue header fai
 A stale successful report fails when a retained artifact changes.
 A missing bundle artifact fails the replay.
 Each bundle retains the per-case command and process records. A changed command fails the replay.
+The bundle records the seed, step count, and input and expected vectors.
 The pilot marks a missing source-span mapping as `unavailable`.
 A tool-supplied LLBC span is retained with its JSON path and stays unverified.
 Generated C `#line` directives are recorded as tool-supplied C mappings.

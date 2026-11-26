@@ -19,6 +19,7 @@
 - Test a stale successful pipeline bundle report.
 - Reject a missing bundle artifact.
 - Retain and check per-case pipeline commands.
+- Record the bundle seed, steps, and input vectors.
 - Retain tool-supplied LLBC span mappings.
 - Retain generated C line mappings in the pipeline provenance.
 - Detect stale pipeline span mappings.

@@ -301,6 +301,13 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     assert_eq!(bundle["artifacts"]["headers"].as_array().unwrap().len(), 1);
     assert_eq!(bundle["artifacts"]["support"].as_array().unwrap().len(), 1);
     assert!(!bundle["artifacts"]["commands"].as_array().unwrap().is_empty());
+    assert_eq!(bundle["seed"], 1);
+    assert!(bundle["steps"].as_u64().unwrap() > 0);
+    assert!(!bundle["inputs"].as_array().unwrap().is_empty());
+    assert_eq!(
+        bundle["inputs"].as_array().unwrap().len(),
+        bundle["expected"].as_array().unwrap().len()
+    );
 
     let replay_out = root.join("replay");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))

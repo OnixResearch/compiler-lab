@@ -691,7 +691,9 @@ fn run_case(
             "c_compiler_blake3": hash_file(c_compiler)?,
             "entry": C_ENTRY,
             "abi": "u64,u64->u64",
-                "inputs": case.inputs,
+            "seed": seed,
+            "steps": case.steps.len(),
+            "inputs": case.inputs,
             "expected": expected,
             "artifacts": entry,
         });
