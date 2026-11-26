@@ -12,6 +12,8 @@
 - Retain generated C line mappings in the pipeline provenance.
 - Detect stale pipeline span mappings.
 - Classify merged and ambiguous pipeline mappings.
+- Restore the missing capability profiles.
+- Advertise the pipeline recheck and reduce modes.
 - Recheck reduced Charon stage failures.
 - Record the zero-offset dense-default replay result.
 - Record the shallow dense-default replay result.
