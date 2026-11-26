@@ -31,14 +31,14 @@ module tb;
 
   always #5 clock = ~clock;
 
-  task check(input [63:0] x, input [63:0] y);
+  task check(input [63:0] x, input [63:0] y, input [63:0] expected);
     begin
       in0 = x; in1 = y;
       in0_valid = 1; in1_valid = 1; in2_valid = 1;
       out0_ready = 1; out1_ready = 1;
       repeat (40) @(posedge clock);
       if (!out0_valid) $fatal(1, "no out0_valid for x=%h y=%h", x, y);
-      if (out0 !== $unsigned($signed($signed(x) >>> (y & 63)))) $fatal(1, "out0=%h expected=%h", out0, $unsigned($signed($signed(x) >>> (y & 63))));
+      if (out0 !== expected) $fatal(1, "out0=%h expected=%h", out0, expected);
       in0_valid = 0; in1_valid = 0; in2_valid = 0;
       repeat (5) @(posedge clock);
     end
@@ -50,13 +50,15 @@ module tb;
     out0_ready = 1; out1_ready = 1;
     repeat (4) @(posedge clock);
     reset = 0;
-    check(64'd1024, 64'd2);
-    check(64'hfffffffffffffc00, 64'd3);
-    check(64'd7, 64'd0);
-    for (int shift = 0; shift < 64; shift = shift + 1) begin
-      check(64'h0123456789abcdef, shift);
+    handle = $fopen("validation/circt/direct-vectors.txt", "r");
+    if (handle == 0) $fatal(1, "no vector file");
+    count = 0;
+    while ($fscanf(handle, "%h %h %h\n", in0, in1, expected) == 3) begin
+      check(in0, in1, expected);
+      count = count + 1;
     end
-    $display("PASS");
+    $fclose(handle);
+    $display("PASS %0d", count);
     $finish;
   end
 endmodule
