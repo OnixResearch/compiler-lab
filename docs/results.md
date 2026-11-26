@@ -815,6 +815,14 @@ No trait or normalization case ran on either side.
 The [receipt](../validation/formality/receipt.json) records the gate.
 This record tracks [#207](https://github.com/brittonr/compiler-lab/issues/207).
 
+### Flux refinement gate
+
+No Flux, `cargo-flux`, or liquid-fixpoint toolchain is available.
+No refinement contract or target manifest ran.
+The exit code is not treated as verification evidence.
+The [receipt](../validation/flux/receipt.json) records the gate.
+This record tracks [#206](https://github.com/brittonr/compiler-lab/issues/206).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
