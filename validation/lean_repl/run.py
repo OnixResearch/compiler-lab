@@ -9,6 +9,7 @@ source. The accepted theorem is not inferred from a REPL status string.
 import argparse
 import hashlib
 import json
+import os
 import queue
 import shutil
 import subprocess
@@ -102,7 +103,7 @@ def load_proposal(path):
 
 
 class Repl:
-    def __init__(self, binary, timeout_ms):
+    def __init__(self, binary, timeout_ms, environment=None):
         self.timeout_ms = timeout_ms
         self.process = subprocess.Popen(
             [str(binary)],
@@ -111,6 +112,7 @@ class Repl:
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
+            env=environment,
         )
         self.lines = queue.Queue()
 
@@ -204,6 +206,9 @@ def main():
             expected=manifest["lean"]["version"],
             actual=version.stdout.strip(),
         )
+    environment = os.environ.copy()
+    environment["ELAN_HOME"] = str(ROOT / ".tools/lean-repl/elan")
+    environment["PATH"] = f"{lean.parent}:{environment.get('PATH', '')}"
 
     challenge_path = LANE / manifest["challenge"]
     template = challenge_path.read_text()
@@ -245,7 +250,7 @@ def main():
         shutil.rmtree(options.run_dir)
     options.run_dir.mkdir(parents=True)
 
-    repl = Repl(repl_binary, manifest["budget"]["wall_ms"])
+    repl = Repl(repl_binary, manifest["budget"]["wall_ms"], environment)
     transcript = []
     command = {
         "cmd": f"theorem {manifest['theorem']} (n : Nat) : n + 0 = n := by sorry"
@@ -290,7 +295,7 @@ def main():
         return fail(options.out, "The REPL wrote no pickle", transcript=transcript)
     repl.close()
 
-    restarted = Repl(repl_binary, manifest["budget"]["wall_ms"])
+    restarted = Repl(repl_binary, manifest["budget"]["wall_ms"], environment)
     stale_request = {"tactic": "rfl", "proofState": root_state}
     stale_response = restarted.request(stale_request)
     transcript.append({"request": stale_request, "response": stale_response})
@@ -320,7 +325,7 @@ def main():
         return fail(options.out, "The cold replay did not pass", cold=cold)
 
     controls = {}
-    control_repl = Repl(repl_binary, manifest["budget"]["wall_ms"])
+    control_repl = Repl(repl_binary, manifest["budget"]["wall_ms"], environment)
     control_command = {"cmd": f"theorem {manifest['theorem']}_c (n : Nat) : n + 0 = n := by sorry"}
     control_response = control_repl.request(control_command)
     control_state = control_response["sorries"][0]["proofState"]
@@ -342,7 +347,7 @@ def main():
         if result["outcome"] != expected:
             return fail(options.out, f"The {name} control reported {result['outcome']}")
 
-    broken = Repl(repl_binary, manifest["budget"]["wall_ms"])
+    broken = Repl(repl_binary, manifest["budget"]["wall_ms"], environment)
     try:
         broken.process.stdin.write("not json\n\n")
         broken.process.stdin.flush()
