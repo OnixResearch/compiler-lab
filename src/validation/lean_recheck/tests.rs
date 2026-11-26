@@ -763,3 +763,25 @@ fn the_lean_session_receipt_matches_its_sources() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn the_lean_repl_receipt_matches_its_sources() -> Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/lean_repl");
+    let receipt: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("receipt.json"))?)?;
+    assert_eq!(receipt["mode"], "repl");
+    assert_eq!(receipt["outcome"], "pass");
+    assert_eq!(
+        receipt["challenge"]["sha256"],
+        sha256(&root.join("challenge.lean"))?
+    );
+    assert_eq!(
+        receipt["proposal"]["sha256"],
+        sha256(&root.join("proposal.json"))?
+    );
+    assert_eq!(
+        receipt["accepted"]["candidate"]["sha256"],
+        sha256(&root.join("accepted.lean"))?
+    );
+    Ok(())
+}

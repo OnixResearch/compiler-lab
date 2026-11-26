@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a pinned Lean REPL session adapter.
 - Add a native-artifact consumer with recheck and report acceptance.
 - Add a bounded cold Lean session adapter.
 - Add a SystemVerilog ast-grep proposal and fixture controls to RTL admission.

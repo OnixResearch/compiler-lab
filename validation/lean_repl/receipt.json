@@ -1,0 +1,229 @@
+{
+  "schema": 1,
+  "issue": 218,
+  "outcome": "pass",
+  "mode": "repl",
+  "manifest_sha256": "b6d10dd66a2198690604845e06db03d1674d93af8ab6e6bbf05298c05a1d8ca7",
+  "repl": {
+    "tag": "v4.33.0",
+    "revision": "bbeedf38e0898869fc3b7c009e1ea877b46204e4",
+    "binary": ".tools/lean-repl/bin/repl",
+    "sha256": "ded22dce7c9bec41996f5ed210be7652e28b827f9867f82f54214ed9b814890e"
+  },
+  "lean": {
+    "path": ".tools/lean-repl/elan/toolchains/leanprover--lean4---v4.33.0/bin/lean",
+    "version": "Lean (version 4.33.0, arm64-apple-darwin24.6.0, commit d8b18978322de05a8f3dba51ef03cf5461676c17, Release)",
+    "sha256": "1b370cfcbf44e80d1b004ab1b1ab9a4c73951f9f7c242140bcff9bc577576554"
+  },
+  "challenge": {
+    "path": "challenge.lean",
+    "sha256": "f56f691f9ebfbeaab85d25a99f641507dcbac7778f39cff9460947e0a01e2132",
+    "theorem": "add_zero",
+    "statement": "theorem add_zero (n : Nat) : n + 0 = n"
+  },
+  "proposal": {
+    "path": "proposal.json",
+    "sha256": "d87a94e487d25953e7a5c53bd471c6552d3138034700e8b863f28c8d0d5636ec",
+    "steps": [
+      "rfl"
+    ]
+  },
+  "session": {
+    "root_state": 0,
+    "accepted_state": 1,
+    "transcript": [
+      {
+        "request": {
+          "cmd": "theorem add_zero (n : Nat) : n + 0 = n := by sorry"
+        },
+        "response": {
+          "sorries": [
+            {
+              "proofState": 0,
+              "pos": {
+                "line": 1,
+                "column": 45
+              },
+              "goal": "n : Nat\n\u22a2 n + 0 = n",
+              "endPos": {
+                "line": 1,
+                "column": 50
+              }
+            }
+          ],
+          "messages": [
+            {
+              "severity": "warning",
+              "pos": {
+                "line": 1,
+                "column": 8
+              },
+              "endPos": {
+                "line": 1,
+                "column": 16
+              },
+              "data": "declaration uses `sorry`"
+            }
+          ],
+          "env": 0
+        }
+      },
+      {
+        "request": {
+          "tactic": "rfl",
+          "proofState": 0
+        },
+        "response": {
+          "proofStatus": "Completed",
+          "proofState": 1,
+          "goals": []
+        }
+      },
+      {
+        "request": {
+          "tactic": "exact 0",
+          "proofState": 0
+        },
+        "response": {
+          "proofStatus": "Incomplete: contains sorry",
+          "proofState": 2,
+          "messages": [
+            {
+              "severity": "error",
+              "pos": {
+                "line": 0,
+                "column": 0
+              },
+              "endPos": {
+                "line": 0,
+                "column": 0
+              },
+              "data": "numerals are data in Lean, but the expected type is a proposition\n  n + 0 = n : Prop"
+            }
+          ],
+          "goals": []
+        }
+      },
+      {
+        "request": {
+          "tactic": "rfl",
+          "proofState": 0
+        },
+        "response": {
+          "proofStatus": "Completed",
+          "proofState": 3,
+          "goals": []
+        }
+      },
+      {
+        "request": {
+          "pickleTo": "/Users/brittonr/git/compiler-lab/validation/lean_repl/run/state.olean",
+          "proofState": 0
+        },
+        "response": {
+          "proofStatus": "Incomplete: open goals remain",
+          "proofState": 4,
+          "goals": [
+            "n : Nat\n\u22a2 n + 0 = n"
+          ]
+        }
+      },
+      {
+        "request": {
+          "tactic": "rfl",
+          "proofState": 0
+        },
+        "response": {
+          "message": "Unknown proof state."
+        }
+      },
+      {
+        "request": {
+          "unpickleProofStateFrom": "/Users/brittonr/git/compiler-lab/validation/lean_repl/run/state.olean"
+        },
+        "response": {
+          "proofStatus": "Incomplete: open goals remain",
+          "proofState": 0,
+          "goals": [
+            "n : Nat\n\u22a2 n + 0 = n"
+          ]
+        }
+      },
+      {
+        "request": {
+          "tactic": "rfl",
+          "proofState": 0
+        },
+        "response": {
+          "proofStatus": "Completed",
+          "proofState": 1,
+          "goals": []
+        }
+      }
+    ]
+  },
+  "accepted": {
+    "steps": [
+      "rfl"
+    ],
+    "candidate": {
+      "path": "accepted.lean",
+      "sha256": "7ae0cc69e1b636ac93dc51f4c3294b6b59737f8964f45e654ec22e4e33bed0fb"
+    },
+    "cold_replay": {
+      "outcome": "pass",
+      "elapsed_ms": 169,
+      "stdout": "add_zero (n : Nat) : n + 0 = n\n'add_zero' does not depend on any axioms\n",
+      "stderr": "",
+      "axioms": []
+    }
+  },
+  "branches": {
+    "shared_state": 0,
+    "outcomes": [
+      "fail",
+      "pass"
+    ]
+  },
+  "pickle": {
+    "path": "run/state.olean",
+    "sha256": "2b71942d77de5ebc1c47804616fef136557a9bd6861136a25d07f9e7d43790a5",
+    "derived": true,
+    "unpickled_state": 0,
+    "replay_outcome": "pass"
+  },
+  "stale_state": "rejected",
+  "controls": {
+    "sorry": {
+      "outcome": "fail"
+    },
+    "wrong_tactic": {
+      "outcome": "fail"
+    },
+    "wrong_statement": {
+      "outcome": "fail"
+    },
+    "extra_axiom": {
+      "outcome": "axioms"
+    },
+    "malformed_json": {
+      "outcome": "rejected",
+      "response": {
+        "_transport": "closed"
+      }
+    },
+    "timeout": {
+      "outcome": "timeout"
+    }
+  },
+  "budget": {
+    "steps": 8,
+    "wall_ms": 30000
+  },
+  "limits": [
+    "The adapter solves one root theorem without Mathlib.",
+    "The REPL is the community server at the pinned tag.",
+    "The accepted tactic sequence is materialized and cold-checked.",
+    "A pass is one checked theorem, not a proof-search service."
+  ]
+}

@@ -512,6 +512,13 @@ A cancelled state, a closed session, and a restarted session reject stale state 
 The [receipt](../validation/lean_session/receipt.json) records the transcript, accepted source, cold replay, and controls.
 A pass is one checked theorem, not a proof-search service or a REPL claim.
 
+The optional [Lean REPL adapter](../validation/lean_repl/run.py) uses the pinned community REPL at `v4.33.0`.
+It creates one sorry state, applies the tactic sequence, branches from the shared state, pickles and unpickles the state, and rejects a stale state after restart.
+The materialized source is cold-checked with Lean 4.33.0 and the printed axioms.
+The [receipt](../validation/lean_repl/receipt.json) records the transcript, pickle hash, branch outcomes, and controls.
+The pickle is a derived artifact.
+The cold adapter above remains the no-REPL profile.
+
 ## Aeneas Rust to Lean stage
 
 `validate pipeline --aeneas PATH` translates the same Charon LLBC that Eurydice consumes into Lean with Aeneas.
