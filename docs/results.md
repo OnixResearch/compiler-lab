@@ -791,6 +791,14 @@ No evaluator or concurrency profile ran.
 The [receipt](../validation/fidget/receipt.json) records the gate.
 This record tracks [#210](https://github.com/brittonr/compiler-lab/issues/210).
 
+### Fidget differential gate
+
+No Fidget tool or crate is available.
+No float expression reference is admitted.
+No domain-specialized expression campaign ran.
+The [receipt](../validation/fidget_differential/receipt.json) records the gate.
+This record tracks [#209](https://github.com/brittonr/compiler-lab/issues/209).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

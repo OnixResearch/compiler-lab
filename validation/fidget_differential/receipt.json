@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 209,
+  "checks": {
+    "fidget": false,
+    "float_reference": false,
+    "campaign": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Fidget tool or crate is available.",
+    "No float expression reference is admitted.",
+    "No domain-specialized expression campaign ran.",
+    "The default lanes stay unchanged."
+  ]
+}
