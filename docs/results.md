@@ -1008,6 +1008,15 @@ No memory-contract or pure-integer pair check ran.
 The [receipt](../validation/owi_campaigns/receipt.json) records the shared gate.
 This record tracks [#151](https://github.com/brittonr/compiler-lab/issues/151), [#152](https://github.com/brittonr/compiler-lab/issues/152), [#153](https://github.com/brittonr/compiler-lab/issues/153), and [#154](https://github.com/brittonr/compiler-lab/issues/154).
 
+### Stack milestone gate
+
+No typed-stack lowering or CLIF/Wasm comparison ran.
+No structured stack-block or quotation proof ran.
+No resource-aware stack memory profile ran.
+No kernel-checked rewrite library ran.
+The [receipt](../validation/stack_milestones/receipt.json) records the shared gate.
+This record tracks [#139](https://github.com/brittonr/compiler-lab/issues/139), [#140](https://github.com/brittonr/compiler-lab/issues/140), [#141](https://github.com/brittonr/compiler-lab/issues/141), and [#142](https://github.com/brittonr/compiler-lab/issues/142).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
