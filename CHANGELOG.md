@@ -6,7 +6,7 @@
 - Require a clean repair summary with no unknown, unsupported, or rejected rows.
 - Add a regression test for absolute Cargo source paths in the corpus.
 - Add pinned cfg-if 1.0.5, equivalent 1.0.3, colorchoice 1.0.5, form_urlencoded 1.2.2, stable_deref_trait 1.2.1, number_prefix 0.4.0, typeid 1.0.3, crunchy 0.2.4, tree-sitter-language 0.1.9, and rustc-hash 1.1.0 corpus snapshots.
-- Record the ten-project corpus adoption decision.
+- Record a concrete iddqd library-test baseline beside the Soteria laws.
 - Add a Lean library identity check and build command.
 - Record the CIRCT HW/Comb export gate for the signed-scale pilot.
 - Add a live ast-grep mutation provider to source-fuzz.

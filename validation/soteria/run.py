@@ -137,6 +137,31 @@ def soteria_bin():
     return candidates[0] if candidates else None
 
 
+def concrete_baseline():
+    command = ["cargo", "test", "-p", "iddqd", "--lib", "--offline", "--no-fail-fast"]
+    started = time.monotonic()
+    result = subprocess.run(
+        command, cwd=IDDQD, capture_output=True, text=True, check=False
+    )
+    wall = time.monotonic() - started
+    output = result.stdout + result.stderr
+    passed = sum(int(n) for n in re.findall(r"test result: ok\. (\d+) passed", output))
+    failed = sum(
+        int(n)
+        for n in re.findall(r"test result: (?:ok|FAILED)\. \d+ passed; (\d+) failed", output)
+    )
+    outcome = "pass" if result.returncode == 0 and failed == 0 else "failed"
+    return {
+        "command": command,
+        "outcome": outcome,
+        "wall_s": round(wall, 2),
+        "tests": passed,
+        "failed": failed,
+        "same_case": False,
+        "detail": "The concrete library tests are separate from the bounded symbolic harness.",
+    }
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--timeout-s", type=int, default=3600)
@@ -329,7 +354,8 @@ def main():
         overall = "partial"
     else:
         overall = "failed"
-    ok = overall == "pass"
+    concrete = concrete_baseline()
+    ok = overall == "pass" and concrete["outcome"] == "pass"
     receipt = {
         "outcome": overall,
         "pin": pin,
@@ -338,6 +364,7 @@ def main():
         "harness": harness,
         "runs": runs,
         "negative_control": negative,
+        "concrete_baseline": concrete,
         "coverage": {
             "expected_proofs": {"library_proof": 1, "law_suite": EXPECTED_PROOFS},
             "observed_proofs": {
@@ -356,6 +383,13 @@ def main():
                 "law_suite_wall_s": law["wall_s"],
                 "total_wall_s": round(
                     runs["library_proof"]["wall_s"] + law["wall_s"], 2
+                ),
+                "concrete_lib_wall_s": concrete["wall_s"],
+                "total_with_concrete_wall_s": round(
+                    runs["library_proof"]["wall_s"]
+                    + law["wall_s"]
+                    + concrete["wall_s"],
+                    2,
                 ),
             },
             "unmeasured": [
