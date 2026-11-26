@@ -862,6 +862,14 @@ The #188 adapter gate blocks both lanes.
 The [receipt](../validation/relax_live/receipt.json) records the gate.
 This record tracks [#189](https://github.com/brittonr/compiler-lab/issues/189) and [#190](https://github.com/brittonr/compiler-lab/issues/190).
 
+### Protocol correspondence gate
+
+No Trellis global or local protocol artifact is available.
+No Choregraph conversion artifact is available.
+No Lattice cohort or consumer execution ran.
+The [receipt](../validation/protocol_correspondence/receipt.json) records the gate.
+This record tracks [#187](https://github.com/brittonr/compiler-lab/issues/187).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

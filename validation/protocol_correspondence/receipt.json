@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 187,
+  "checks": {
+    "trellis_artifacts": false,
+    "choregraph_artifacts": false,
+    "lattice_cohort": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No Trellis global or local protocol artifact is available.",
+    "No Choregraph conversion artifact is available.",
+    "No Lattice cohort or consumer execution ran.",
+    "The default lanes stay unchanged."
+  ]
+}
