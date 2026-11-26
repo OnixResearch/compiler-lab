@@ -2952,7 +2952,10 @@ mod tests {
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
         let work = tempfile::tempdir().expect("The work area opens");
+        let rocq_ocamlpath =
+            "/nix/store/v4mbjc9w1nk9mk75sv9csfkjsmqm9jh8-ocaml4.14.3-zarith-1.14/lib/ocaml/4.14.3/site-lib";
         let output = std::process::Command::new(&binary)
+            .env("OCAMLPATH", rocq_ocamlpath)
             .args(["run", "--lane", "rocq", "--cases", "1", "--size", "3"])
             .args(["--timeout-ms", "300000", "--out"])
             .arg(work.path().join("out"))
@@ -2994,7 +2997,36 @@ mod tests {
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
         let work = tempfile::tempdir().expect("The work area opens");
+        let lane_tools = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(".tools/lane-tools");
+        let ocaml_bin = lane_tools.join("ocaml/bin");
+        let findlib_bin = lane_tools.join("ocamlfind/bin");
+        let mut ocamlpath: Vec<String> = std::fs::read_dir(&lane_tools)
+            .map(|entries| {
+                entries
+                    .filter_map(|entry| entry.ok())
+                    .map(|entry| entry.path().join("lib/ocaml/5.4.1/site-lib"))
+                    .filter(|path| path.is_dir())
+                    .map(|path| path.display().to_string())
+                    .collect()
+            })
+            .unwrap_or_default();
+        ocamlpath.sort();
+        ocamlpath.push(
+            lane_tools
+                .join("fstar/lib/ocaml/5.4.1/site-lib")
+                .display()
+                .to_string(),
+        );
+        let path = format!(
+            "{}:{}:{}:{}",
+            ocaml_bin.display(),
+            findlib_bin.display(),
+            lane_tools.join("fstar/bin").display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
         let output = std::process::Command::new(&binary)
+            .env("PATH", path)
+            .env("OCAMLPATH", ocamlpath.join(":"))
             .args(["run", "--lane", "fstar", "--cases", "1", "--size", "3"])
             .args(["--timeout-ms", "300000", "--out"])
             .arg(work.path().join("out"))
