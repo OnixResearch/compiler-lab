@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 208,
+  "checks": {
+    "rapx": false,
+    "rapx_worker": false,
+    "compiler_facts": true
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No RAPx binary or Nix-managed worker is available.",
+    "The #196 compiler-facts extractor exists, but no finding was mapped.",
+    "No analysis proposal or independent replay ran.",
+    "The default lanes stay unchanged."
+  ]
+}

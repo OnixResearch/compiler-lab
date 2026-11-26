@@ -799,6 +799,14 @@ No domain-specialized expression campaign ran.
 The [receipt](../validation/fidget_differential/receipt.json) records the gate.
 This record tracks [#209](https://github.com/brittonr/compiler-lab/issues/209).
 
+### RAPx proposal gate
+
+No RAPx binary or Nix-managed worker is available.
+The #196 compiler-facts extractor exists, but no finding was mapped.
+No analysis proposal or independent replay ran.
+The [receipt](../validation/rapx/receipt.json) records the gate.
+This record tracks [#208](https://github.com/brittonr/compiler-lab/issues/208).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
