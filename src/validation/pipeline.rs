@@ -1374,7 +1374,9 @@ fn collect_c_lines(path: &Path, artifact: &str, mappings: &mut Vec<SpanMapping>)
 }
 
 fn c_failure_category(error: &str) -> &'static str {
-    if error.contains("timed out") || error.contains("timeout") {
+    if error.contains("storage_limit") || error.contains("resource") {
+        "resource_exhaustion"
+    } else if error.contains("timed out") || error.contains("timeout") {
         "timeout"
     } else if error.contains("did not compile") {
         "target_compiler_failure"

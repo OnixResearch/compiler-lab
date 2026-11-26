@@ -15,6 +15,7 @@
 - Categorize Charon failures and reject extractor rejections as crash targets.
 - Categorize C compile failures and guard the wrong-result reducer.
 - Test the pipeline C compile timeout category.
+- Test the pipeline C resource-exhaustion category.
 - Restore the missing capability profiles.
 - Advertise the pipeline recheck and reduce modes.
 - Recheck reduced Charon stage failures.
