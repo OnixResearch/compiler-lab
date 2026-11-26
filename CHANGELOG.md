@@ -12,6 +12,7 @@
 - Build a static C library and consumer in the pipeline.
 - Write a per-case pipeline bundle.
 - Replay retained pipeline bundles.
+- Reject a changed artifact in the bundle replay.
 - Retain tool-supplied LLBC span mappings.
 - Retain generated C line mappings in the pipeline provenance.
 - Detect stale pipeline span mappings.

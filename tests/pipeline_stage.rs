@@ -318,6 +318,34 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     assert_eq!(replay["consumer_matches"], true);
     assert_eq!(replay["matched"], false);
 
+    use std::io::Write;
+    let library = out.join(
+        bundle["artifacts"]["c_libraries"][0]["path"]
+            .as_str()
+            .unwrap(),
+    );
+    fs::OpenOptions::new()
+        .append(true)
+        .open(&library)
+        .unwrap()
+        .write_all(b"x")
+        .unwrap();
+    let tampered_out = root.join("replay-tampered");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&tampered_out)
+        .arg("--replay-bundle")
+        .arg(out.join("cases/0000000000000001/bundle.json"))
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let tampered: serde_json::Value =
+        serde_json::from_slice(&fs::read(tampered_out.join("replay.json")).unwrap()).unwrap();
+    assert_eq!(tampered["outcome"], "fail");
+    assert_eq!(tampered["all_artifacts_match"], false);
+
     let reduce_out = root.join("reduced");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
         .args(["validate", "pipeline", "--out"])
