@@ -106,8 +106,10 @@ Concrete agreement is not a translation-correctness proof.
 The opt-in Lean diagnostic minimizer is pinned to `kim-em/lean-minimizer` at `93bad50053c63d92f2faca8bec7b6aaf73236f33` and Lean 4.33.1.
 Run `validation/lean_minimize/setup.sh`.
 The script clones the pinned source, builds the `minimize` executable, and prints the minimizer path, toolchain path, and SHA-256.
-The validation lane is not yet wired.
-The intended profile keeps `#guard_msgs`, uses `--no-sorry` for proof bodies, checks each accepted candidate, and replays the reduced source cold.
+`validation/lean_minimize/run.py` runs the fixture profile.
+It checks the original guard, runs the minimizer with `--no-sorry`, checks the marker and the reduced guard, and reports hashes, sizes, commands, and outcomes.
+`tests/test_lean_minimize.py` runs the profile when the tool is built.
+The profile keeps `#guard_msgs` and replays the reduced source cold.
 
 ## Provenance
 

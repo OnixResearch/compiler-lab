@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Minimize one pinned Lean diagnostic and replay the reduced source."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def run(command: list[str], cwd: Path, env: dict[str, str], timeout: int) -> dict:
+    try:
+        result = subprocess.run(
+            command,
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        return {
+            "command": command,
+            "exit": result.returncode,
+            "stdout": result.stdout[-4000:],
+            "stderr": result.stderr[-4000:],
+        }
+    except subprocess.TimeoutExpired as error:
+        return {
+            "command": command,
+            "exit": None,
+            "timeout": True,
+            "stdout": (error.stdout or "")[-4000:],
+            "stderr": (error.stderr or "")[-4000:],
+        }
+
+
+def main() -> int:
+    root = Path(__file__).resolve().parents[2]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument(
+        "--project",
+        type=Path,
+        default=root / "validation/lean_minimize/fixture",
+    )
+    parser.add_argument("--source", default="Fixture.lean")
+    parser.add_argument(
+        "--minimizer",
+        type=Path,
+        default=root / ".tools/lean-minimizer/.lake/build/bin/minimize",
+    )
+    parser.add_argument(
+        "--lean-toolchain",
+        type=Path,
+        default=root / ".tools/lean4331/lean-4.33.1-darwin_aarch64",
+    )
+    parser.add_argument("--marker", default="#guard_msgs")
+    parser.add_argument("--timeout-ms", type=int, default=300_000)
+    args = parser.parse_args()
+
+    project = args.project.resolve()
+    source = Path(args.source)
+    if not source.is_absolute():
+        source = project / source
+    minimizer = args.minimizer.resolve()
+    toolchain = args.lean_toolchain.resolve()
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+
+    if not source.is_file():
+        print(f"The source does not exist: {source}", file=sys.stderr)
+        return 1
+    if not minimizer.is_file():
+        print(f"The minimizer does not exist: {minimizer}", file=sys.stderr)
+        return 1
+    if not (toolchain / "bin/lean").is_file():
+        print(f"The Lean toolchain does not exist: {toolchain}", file=sys.stderr)
+        return 1
+    if not (project / "lakefile.toml").is_file():
+        print(f"The Lake project does not exist: {project}", file=sys.stderr)
+        return 1
+
+    original = out / "original.lean"
+    reduced = out / "reduced.lean"
+    shutil.copyfile(source, original)
+    if reduced.exists():
+        reduced.unlink()
+
+    env = os.environ.copy()
+    env["PATH"] = os.pathsep.join(
+        [str(toolchain / "bin"), str(minimizer.parent), env.get("PATH", "")]
+    )
+    timeout = max(1, args.timeout_ms // 1000)
+
+    original_guard = run(
+        ["lake", "env", "lean", str(original)], project, env, timeout
+    )
+    minimize = run(
+        [
+            str(minimizer),
+            "--marker",
+            args.marker,
+            "--no-sorry",
+            "-q",
+            "-o",
+            str(reduced),
+            str(original),
+        ],
+        project,
+        env,
+        timeout,
+    )
+    reduced_exists = reduced.is_file()
+    marker_present = reduced_exists and args.marker in reduced.read_text()
+    reduced_guard = (
+        run(["lake", "env", "lean", str(reduced)], project, env, timeout)
+        if reduced_exists
+        else None
+    )
+    original_bytes = original.stat().st_size
+    reduced_bytes = reduced.stat().st_size if reduced_exists else 0
+    passed = (
+        args.marker in original.read_text()
+        and original_guard["exit"] == 0
+        and minimize["exit"] == 0
+        and reduced_exists
+        and marker_present
+        and reduced_guard is not None
+        and reduced_guard["exit"] == 0
+        and reduced_bytes < original_bytes
+    )
+    report = {
+        "schema": 1,
+        "outcome": "pass" if passed else "fail",
+        "marker": args.marker,
+        "project": str(project),
+        "source": str(source),
+        "original": str(original),
+        "reduced": str(reduced),
+        "original_sha256": sha256(original),
+        "reduced_sha256": sha256(reduced) if reduced_exists else None,
+        "original_bytes": original_bytes,
+        "reduced_bytes": reduced_bytes,
+        "minimizer": str(minimizer),
+        "minimizer_sha256": sha256(minimizer),
+        "lean_toolchain": str(toolchain),
+        "lean_sha256": sha256(toolchain / "bin/lean"),
+        "lake_sha256": sha256(toolchain / "bin/lake"),
+        "original_guard": original_guard,
+        "minimize": minimize,
+        "reduced_guard": reduced_guard,
+        "marker_present": marker_present,
+        "detail": (
+            "The reduced Lean source keeps the marker and replays the guard"
+            if passed
+            else "The reduced Lean source did not replay the guard"
+        ),
+    }
+    (out / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(f"Outcome: {report['outcome']}")
+    print(f"Report: {out / 'report.json'}")
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
