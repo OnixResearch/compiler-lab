@@ -58,6 +58,9 @@ pub struct Options {
     /// Maximum number of reduction proposals.
     #[arg(long, default_value_t = 64, value_parser = clap::value_parser!(u64).range(1..=1024))]
     pub reduce_budget: u64,
+    /// Retained per-case bundle to replay.
+    #[arg(long)]
+    pub replay_bundle: Option<PathBuf>,
 }
 
 #[derive(Debug, Serialize)]
@@ -176,8 +179,12 @@ pub fn run(options: Options) -> Result<bool> {
             "recheck": options.recheck,
             "reduce": options.reduce,
             "reduce_budget": options.reduce_budget,
+            "replay_bundle": options.replay_bundle,
         }),
     )?;
+    if let Some(bundle) = &options.replay_bundle {
+        return replay_bundle(&mut session, bundle);
+    }
     if options.recheck.is_some() && options.reduce.is_some() {
         anyhow::bail!("Use either --recheck or --reduce, not both");
     }
@@ -647,6 +654,8 @@ fn run_case(
             "rustc_blake3": toolchain.rustc_blake3,
             "c_compiler": c_compiler.display().to_string(),
             "c_compiler_blake3": hash_file(c_compiler)?,
+                "inputs": case.inputs,
+            "expected": expected,
             "artifacts": entry,
         });
         fs::write(
@@ -1284,6 +1293,151 @@ fn charon_failure(
     }
 }
 
+fn verify_bundle_artifact(
+    root: &Path,
+    label: &str,
+    path: &str,
+    recorded: &str,
+    checks: &mut Vec<serde_json::Value>,
+) -> Result<()> {
+    let full = root.join(path);
+    let actual = if full.is_file() {
+        hash_file(&full)?
+    } else {
+        String::new()
+    };
+    let matches = actual == recorded;
+    checks.push(serde_json::json!({
+        "label": label,
+        "path": path,
+        "matches": matches,
+        "recorded_sha256": recorded,
+        "actual_sha256": actual,
+    }));
+    Ok(())
+}
+
+fn replay_bundle(session: &mut Session, bundle_path: &Path) -> Result<bool> {
+    let bundle: serde_json::Value = serde_json::from_slice(
+        &fs::read(bundle_path)
+            .with_context(|| format!("Read the retained bundle {}", bundle_path.display()))?,
+    )
+    .context("Decode the retained bundle")?;
+    let root = bundle_path
+        .parent()
+        .and_then(Path::parent)
+        .and_then(Path::parent)
+        .context("The bundle has no case root")?;
+    let artifacts = bundle
+        .get("artifacts")
+        .context("The bundle has no artifacts")?;
+    let expected: Vec<u64> = serde_json::from_value(
+        bundle
+            .get("expected")
+            .cloned()
+            .context("The bundle has no expected values")?,
+    )
+    .context("Decode the bundle expected values")?;
+    let mut checks = Vec::new();
+    for (label, path_field, hash_field) in [
+        ("source", "source", "source_blake3"),
+        ("llbc", "llbc", "llbc_blake3"),
+    ] {
+        if let (Some(path), Some(hash)) = (
+            artifacts.get(path_field).and_then(serde_json::Value::as_str),
+            artifacts.get(hash_field).and_then(serde_json::Value::as_str),
+        ) {
+            verify_bundle_artifact(root, label, path, hash, &mut checks)?;
+        }
+    }
+    if let Some(rust) = artifacts.get("rust") {
+        if let (Some(path), Some(hash)) = (
+            rust.get("path").and_then(serde_json::Value::as_str),
+            rust.get("sha256").and_then(serde_json::Value::as_str),
+        ) {
+            verify_bundle_artifact(root, "rust", path, hash, &mut checks)?;
+        }
+    }
+    for category in ["c_binaries", "headers", "c_libraries"] {
+        if let Some(items) = artifacts.get(category).and_then(serde_json::Value::as_array) {
+            for item in items {
+                if let (Some(path), Some(hash)) = (
+                    item.get("path").and_then(serde_json::Value::as_str),
+                    item.get("sha256").and_then(serde_json::Value::as_str),
+                ) {
+                    verify_bundle_artifact(root, category, path, hash, &mut checks)?;
+                }
+            }
+        }
+    }
+    let all_match = checks
+        .iter()
+        .all(|check| check["matches"].as_bool() == Some(true));
+    let consumer = artifacts
+        .get("c_binaries")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|items| items.first())
+        .context("The bundle has no consumer binary")?;
+    let consumer_path = root.join(
+        consumer
+            .get("path")
+            .and_then(serde_json::Value::as_str)
+            .context("The bundle consumer has no path")?,
+    );
+    let consumer_hash = consumer
+        .get("sha256")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    let consumer_matches = consumer_path.is_file() && hash_file(&consumer_path)? == consumer_hash;
+    let clean = session.root.join("consumer");
+    fs::create_dir_all(&clean)?;
+    let copied = clean.join("consumer");
+    if consumer_path.is_file() {
+        fs::copy(&consumer_path, &copied)?;
+    }
+    let (observed, consumer_exit) = if copied.is_file() {
+        let mut command = Command::new(&copied);
+        command.current_dir(&clean);
+        let output = session.run("replay-consumer", &mut command)?;
+        (
+            parse_values(&output.stdout)?,
+            Some(output.status.label().to_owned()),
+        )
+    } else {
+        (None, None)
+    };
+    let matched = observed.as_deref() == Some(expected.as_slice());
+    let passed = all_match && consumer_matches && consumer_exit.is_some() && matched;
+    let outcome = if passed { Outcome::Pass } else { Outcome::Fail };
+    let replay = serde_json::json!({
+        "schema": 1,
+        "outcome": outcome,
+        "case": bundle.get("case"),
+        "bundle": bundle_path.display().to_string(),
+        "checks": checks,
+        "all_artifacts_match": all_match,
+        "consumer_matches": consumer_matches,
+        "consumer_exit": consumer_exit,
+        "expected": expected,
+        "observed": observed,
+        "matched": matched,
+        "detail": if passed {
+            "The retained consumer matched the expected values"
+        } else {
+            "The retained consumer did not match the expected values"
+        },
+    });
+    session.write("replay.json", &replay)?;
+    session.finish(
+        &serde_json::json!({
+            "schema": 1,
+            "outcome": outcome,
+            "replay": "replay.json",
+        }),
+        passed,
+    )
+}
+
 fn replay_pipeline(session: &mut Session, retained: &Path, options: &Options) -> Result<bool> {
     let pipeline_path = retained.join("pipeline.json");
     let failure: serde_json::Value = if pipeline_path.is_file() {
@@ -1738,6 +1892,7 @@ mod tests {
             recheck: None,
             reduce: None,
             reduce_budget: 64,
+            replay_bundle: None,
         };
         let passed = run(options).expect("The check records its outcome");
         assert!(!passed, "A tool that cannot start is not a pass");

@@ -300,6 +300,24 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     assert_eq!(bundle["artifacts"]["c_libraries"].as_array().unwrap().len(), 2);
     assert_eq!(bundle["artifacts"]["headers"].as_array().unwrap().len(), 1);
 
+    let replay_out = root.join("replay");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&replay_out)
+        .arg("--replay-bundle")
+        .arg(out.join("cases/0000000000000001/bundle.json"))
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let replay: serde_json::Value =
+        serde_json::from_slice(&fs::read(replay_out.join("replay.json")).unwrap()).unwrap();
+    assert_eq!(replay["outcome"], "fail");
+    assert_eq!(replay["all_artifacts_match"], true);
+    assert_eq!(replay["consumer_matches"], true);
+    assert_eq!(replay["matched"], false);
+
     let reduce_out = root.join("reduced");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
         .args(["validate", "pipeline", "--out"])
