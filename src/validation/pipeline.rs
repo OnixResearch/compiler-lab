@@ -80,6 +80,17 @@ struct Report {
     aeneas: Vec<aeneas::CaseReport>,
     stages: Vec<Stage>,
     observations: Vec<Observation>,
+    failures: Vec<StageFailure>,
+}
+
+#[derive(Debug, Serialize)]
+struct StageFailure {
+    stage: String,
+    category: String,
+    diagnostic: String,
+    input_blake3: String,
+    tool: String,
+    tool_blake3: String,
 }
 
 pub fn run(options: Options) -> Result<bool> {
@@ -173,6 +184,7 @@ pub fn run(options: Options) -> Result<bool> {
         aeneas: Vec::new(),
         stages: Vec::new(),
         observations: Vec::new(),
+        failures: Vec::new(),
     };
     let mut passed = true;
     let aeneas = aeneas::Lane::prepare(&mut session, &options);
@@ -252,7 +264,7 @@ fn run_case(
     } else {
         &["--rustc-arg=--crate-type=lib", "--preset=eurydice"]
     };
-    let (_, root) = snapshots::write_charon_llbc(
+    let (_, root) = match snapshots::write_charon_llbc(
         session,
         charon,
         &report.charon_version,
@@ -260,7 +272,20 @@ fn run_case(
         &work.join("charon"),
         &format!("pipeline-{seed:016x}-charon"),
         charon_arguments,
-    )?;
+    ) {
+        Ok(value) => value,
+        Err(error) => {
+            report.failures.push(StageFailure {
+                stage: "charon".to_owned(),
+                category: "translator_crash".to_owned(),
+                diagnostic: first_line(&error.to_string()),
+                input_blake3: blake3::hash(probe.as_bytes()).to_hex().to_string(),
+                tool: report.charon_version.clone(),
+                tool_blake3: report.charon_blake3.clone(),
+            });
+            return Ok(false);
+        }
+    };
     let llbc = root
         .get("charon_version")
         .and_then(|version| version.as_str())
@@ -529,6 +554,14 @@ fn parse_values(stdout: &str) -> Result<Option<Vec<u64>>> {
         .map(str::parse::<u64>)
         .collect::<std::result::Result<Vec<_>, _>>();
     Ok(values.ok())
+}
+
+fn first_line(text: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("no diagnostic")
+        .to_owned()
 }
 
 fn first_stderr(output: &super::ProcessOutput) -> String {
