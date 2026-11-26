@@ -70,6 +70,7 @@
 - Record the binary proof claims gate.
 - Record the Lean project admission gate.
 - Record the counterexample corpus gate.
+- Record the AArch64 ELF process gate.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Test a table indirect call on the wasm2c and Wasm routes.

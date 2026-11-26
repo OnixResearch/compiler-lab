@@ -950,6 +950,14 @@ No freshly checked theorem negates the original property on an exact mutant.
 The [receipt](../validation/counterexample_corpus/receipt.json) records the gate.
 This record tracks [#161](https://github.com/brittonr/compiler-lab/issues/161).
 
+### AArch64 ELF process gate
+
+No pinned AArch64 process-semantics closure is available.
+No tiny static AArch64 ELF with the read/write/exit bundle exists.
+No whole-process outcome theorem is kernel-checked.
+The [receipt](../validation/aarch64_elf/receipt.json) records the gate.
+This record tracks [#162](https://github.com/brittonr/compiler-lab/issues/162).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
