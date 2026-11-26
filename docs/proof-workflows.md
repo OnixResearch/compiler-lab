@@ -78,6 +78,7 @@ A Charon crash records a `charon` stage failure with the diagnostic, retained so
 A Charon LLBC rejection is `extractor_rejection`; only a `translator_crash` is a crash-reducer target.
 The LLBC error message is retained; an unsupported message is `unsupported_input`.
 A Rust reference disagreement records a `reference` stage failure and stops before the C stage.
+A changed Charon binary fails the recheck even when the diagnostic is unchanged.
 A retained stage failure replays with `--recheck`; the source hash, tool identity, and diagnostic signature must match.
 `--recheck` also accepts a reduction out and replays the reduced source.
 `--reduce` regenerates smaller Case sizes and retains the first Charon crash that matches the original diagnostic signature.

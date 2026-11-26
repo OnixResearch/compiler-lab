@@ -134,6 +134,31 @@ fn a_charon_crash_is_a_translator_stage_failure() {
 
     fs::write(
         &charon,
+        "#!/bin/sh\n# changed executable\nif [ \"$1\" = \"--version\" ]; then echo 0.1.304; exit 0; fi\necho 'error: simulated translator crash at src/lib.rs:1' >&2\nexit 1\n",
+    )
+    .unwrap();
+    let stale_tool_out = root.join("recheck-stale-tool");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&stale_tool_out)
+        .arg("--recheck")
+        .arg(&out)
+        .arg("--charon")
+        .arg(&charon)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let stale_tool: serde_json::Value =
+        serde_json::from_slice(&fs::read(stale_tool_out.join("recheck.json")).unwrap()).unwrap();
+    assert_eq!(stale_tool["outcome"], "fail");
+    assert_eq!(stale_tool["source_hash_matches"], true);
+    assert_eq!(stale_tool["tool_matches"], false);
+    assert_eq!(stale_tool["diagnostic_matches"], true);
+
+    fs::write(
+        &charon,
         "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 0.1.304; exit 0; fi\necho 'error: different crash at src/lib.rs:2' >&2\nexit 1\n",
     )
     .unwrap();
