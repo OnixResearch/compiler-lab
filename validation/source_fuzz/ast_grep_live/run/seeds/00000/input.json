@@ -1,0 +1,17 @@
+{
+  "manifest": {
+    "id": "ast-grep-live",
+    "source": "source.rs",
+    "origin": "compiler-lab ast-grep live control",
+    "revision": "1",
+    "edition": "2024",
+    "crate_type": "lib",
+    "category": "ordinary",
+    "dependencies": [],
+    "flags": []
+  },
+  "original_source": "pub fn structural(x: u64, y: u64) -> u64 {\n    x << y\n}\n",
+  "original_blake3": "c2e3edf7c60431bd53d169401c61c406d1d15249624b473c7f6b50f8163614be",
+  "dependencies": [],
+  "category": "ordinary"
+}

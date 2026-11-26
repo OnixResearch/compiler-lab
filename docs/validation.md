@@ -529,6 +529,13 @@ The default family stays unchanged.
 The flag records the exact operator edit in each trial.
 The [structural control](../validation/source_fuzz/structural/run/report.json) compiles four trials with shift and comparison edits.
 This is a bounded `syn` pilot. It is not the ast-grep adapter from #108.
+`--ast-grep <exe> --ast-grep-rules <dir>` selects the live structural provider.
+The provider scans each eligible seed and applies one replacement per trial.
+It records the rule, range, replacement, and captures.
+The `syn` provider stays the default, and the two providers are exclusive.
+The [live control](../validation/source_fuzz/ast_grep_live/run/report.json) uses a local fake that returns one shift edit.
+It proves the provider path, not a real ast-grep match.
+The saved receipt pilot above uses the real ast-grep proposals.
 A campaign needs at least one trial, and a zero count is an invalid argument.
 Internal-feature seeds need `--include-internal`.
 Each failure has an explicit contract, such as an ICE marker or assertion.

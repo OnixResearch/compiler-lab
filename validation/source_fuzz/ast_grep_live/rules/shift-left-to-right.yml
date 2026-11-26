@@ -1,0 +1,5 @@
+id: shift-left-to-right
+language: Rust
+rule:
+  pattern: $A << $B
+fix: $A >> $B

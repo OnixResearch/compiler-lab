@@ -51,6 +51,16 @@ pub enum Action {
         /// Include shift and comparison operators in the mutation family.
         #[arg(long)]
         structural_operators: bool,
+        /// ast-grep executable for the live structural provider.
+        #[arg(
+            long,
+            requires = "ast_grep_rules",
+            conflicts_with = "structural_operators"
+        )]
+        ast_grep: Option<PathBuf>,
+        /// Directory of ast-grep rule files.
+        #[arg(long, requires = "ast_grep")]
+        ast_grep_rules: Option<PathBuf>,
     },
     /// Compile retained external candidates under a frozen seed and envelope.
     External {
@@ -274,12 +284,27 @@ pub fn run(options: Options) -> Result<bool> {
             max_source_bytes,
             reduce_steps,
             structural_operators,
+            ast_grep,
+            ast_grep_rules,
         } => {
             ensure!(*trials > 0, "A campaign needs at least one trial");
             ensure!(
                 *max_source_bytes > 0,
                 "The source size limit must exceed zero"
             );
+            ensure!(
+                ast_grep.is_some() == ast_grep_rules.is_some(),
+                "The ast-grep executable and rules need each other"
+            );
+            ensure!(
+                ast_grep.is_none() || !*structural_operators,
+                "The ast-grep and structural providers are exclusive"
+            );
+            let ast_rules = if let Some(root) = ast_grep_rules {
+                Some(load_ast_grep_rules(root)?)
+            } else {
+                None
+            };
             let reference = Toolchain::resolve(&mut session, reference_toolchain)?;
             let (manifest_data, base) = load_manifest(manifest.as_deref())?;
             session.write("manifest.json", &manifest_data)?;
@@ -287,6 +312,7 @@ pub fn run(options: Options) -> Result<bool> {
                 "include_internal": include_internal, "max_source_bytes": max_source_bytes,
                 "reduce_steps": reduce_steps, "reference_toolchain": reference_toolchain,
                 "structural_operators": structural_operators,
+                "ast_grep": ast_grep, "ast_grep_rules": ast_grep_rules,
                 "isolation": "bounded child processes, not an OS sandbox", "execution": "compile only"});
             let mut report = Report {
                 schema: 2,
@@ -303,6 +329,7 @@ pub fn run(options: Options) -> Result<bool> {
                 passed: true,
             };
             let mut eligible = Vec::new();
+            let mut ast_candidates = BTreeMap::<String, Vec<AstGrepCandidate>>::new();
             let mut ids = BTreeSet::new();
             for (index, entry) in manifest_data.seeds.into_iter().enumerate() {
                 validate_seed(&entry)?;
@@ -394,16 +421,40 @@ pub fn run(options: Options) -> Result<bool> {
                         .into()
                     });
                     if screen.eligible {
-                        match mutation_sites(&input.original_source, *structural_operators) {
-                            Ok(0) => {
-                                screen.eligible = false;
-                                screen.reason = "no_supported_syntax_mutation".into();
+                        if let (Some(exe), Some(rules)) = (ast_grep.as_deref(), ast_rules.as_ref())
+                        {
+                            match ast_grep_candidates(
+                                &mut session,
+                                exe,
+                                rules,
+                                &directory.join("source.rs"),
+                                &input.original_source,
+                            ) {
+                                Ok(candidates) if !candidates.is_empty() => {
+                                    ast_candidates
+                                        .insert(input.original_blake3.clone(), candidates);
+                                }
+                                Ok(_) => {
+                                    screen.eligible = false;
+                                    screen.reason = "no_ast_grep_proposal".into();
+                                }
+                                Err(error) => {
+                                    screen.eligible = false;
+                                    screen.reason = format!("ast_grep_rejected: {error}");
+                                }
                             }
-                            Err(error) => {
-                                screen.eligible = false;
-                                screen.reason = format!("syntax_parse_rejected: {error}");
+                        } else {
+                            match mutation_sites(&input.original_source, *structural_operators) {
+                                Ok(0) => {
+                                    screen.eligible = false;
+                                    screen.reason = "no_supported_syntax_mutation".into();
+                                }
+                                Err(error) => {
+                                    screen.eligible = false;
+                                    screen.reason = format!("syntax_parse_rejected: {error}");
+                                }
+                                Ok(_) => {}
                             }
-                            Ok(_) => {}
                         }
                     }
                     screen.process = Some(process);
@@ -440,7 +491,14 @@ pub fn run(options: Options) -> Result<bool> {
                     let (input, original_directory) =
                         &eligible[trial_index as usize % eligible.len()];
                     let (source, mutations) =
-                        mutate(&input.original_source, &mut rng, *structural_operators)?;
+                        if let Some(candidates) = ast_candidates.get(&input.original_blake3) {
+                            let candidate =
+                                &candidates[(rng.next() % candidates.len() as u64) as usize];
+                            let source = apply_ast_grep(&input.original_source, candidate)?;
+                            (source, vec![ast_grep_description(candidate)])
+                        } else {
+                            mutate(&input.original_source, &mut rng, *structural_operators)?
+                        };
                     let relative = PathBuf::from(format!("trials/{trial_index:06}"));
                     let directory = session.root.join(&relative);
                     prepare_trial(&directory, input, original_directory, &source)?;
@@ -1696,6 +1754,177 @@ fn mutate(source: &str, rng: &mut Random, structural: bool) -> Result<(String, V
     let source = file.to_token_stream().to_string();
     syn::parse_file(&source).context("A syntax mutation produced invalid Rust syntax")?;
     Ok((source, changes))
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct AstGrepMatch {
+    range: AstGrepRange,
+    #[serde(default)]
+    replacement: Option<String>,
+    #[serde(default, rename = "replacementOffsets")]
+    replacement_offsets: Option<AstGrepOffset>,
+    #[serde(default, rename = "metaVariables")]
+    meta_variables: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct AstGrepRange {
+    #[serde(rename = "byteOffset")]
+    byte_offset: AstGrepOffset,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+struct AstGrepOffset {
+    start: usize,
+    end: usize,
+}
+
+#[derive(Debug, Clone)]
+struct AstGrepCandidate {
+    rule: String,
+    start: usize,
+    end: usize,
+    matched_start: usize,
+    matched_end: usize,
+    replacement: String,
+    captures: serde_json::Value,
+}
+
+fn load_ast_grep_rules(root: &Path) -> Result<Vec<(String, PathBuf)>> {
+    ensure!(
+        root.is_dir(),
+        "The ast-grep rule directory is absent at {}",
+        root.display()
+    );
+    let mut rules = Vec::new();
+    for entry in fs::read_dir(root)
+        .with_context(|| format!("Read the ast-grep rule directory at {}", root.display()))?
+    {
+        let path = entry?.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("yml") {
+            continue;
+        }
+        let text = fs::read_to_string(&path)
+            .with_context(|| format!("Read the ast-grep rule at {}", path.display()))?;
+        let id = text
+            .lines()
+            .find_map(|line| line.strip_prefix("id:"))
+            .map(|value| value.trim().trim_matches('"').to_owned())
+            .with_context(|| format!("The ast-grep rule has no id: {}", path.display()))?;
+        ensure!(!id.is_empty(), "An ast-grep rule id is empty");
+        ensure!(
+            !rules.iter().any(|(existing, _)| existing == &id),
+            "The ast-grep rule id repeats: {id}"
+        );
+        rules.push((id, path));
+    }
+    rules.sort_by(|left, right| left.0.cmp(&right.0));
+    ensure!(
+        !rules.is_empty(),
+        "No ast-grep rules exist under {}",
+        root.display()
+    );
+    Ok(rules)
+}
+
+fn ast_grep_scan(
+    session: &mut Session,
+    exe: &Path,
+    rule: &Path,
+    source: &Path,
+    label: &str,
+) -> Result<Vec<AstGrepMatch>> {
+    let mut command = Command::new(exe);
+    command
+        .args(["scan", "--rule"])
+        .arg(rule)
+        .args(["--json"])
+        .arg(source);
+    let output = session.run(&format!("ast-grep-{label}"), &mut command)?;
+    if matches!(
+        output.status,
+        ProcessStatus::Timeout | ProcessStatus::StorageLimit
+    ) {
+        bail!(
+            "The ast-grep scan exceeded its budget for {}",
+            source.display()
+        );
+    }
+    ensure!(
+        matches!(
+            output.status,
+            ProcessStatus::Success | ProcessStatus::Failure
+        ),
+        "The ast-grep scan failed: {}",
+        output.stderr.lines().next().unwrap_or("no output")
+    );
+    let text = output.stdout.trim();
+    if text.is_empty() {
+        return Ok(Vec::new());
+    }
+    serde_json::from_str(text)
+        .with_context(|| format!("Decode ast-grep output for {}", source.display()))
+}
+
+fn ast_grep_candidates(
+    session: &mut Session,
+    exe: &Path,
+    rules: &[(String, PathBuf)],
+    source_path: &Path,
+    source: &str,
+) -> Result<Vec<AstGrepCandidate>> {
+    let mut candidates = Vec::new();
+    for (rule_id, rule_path) in rules {
+        for item in ast_grep_scan(session, exe, rule_path, source_path, rule_id)? {
+            let Some(replacement) = item.replacement else {
+                continue;
+            };
+            let span = item.replacement_offsets.unwrap_or(item.range.byte_offset);
+            ensure!(
+                span.start <= span.end && span.end <= source.len(),
+                "The ast-grep replacement range is outside the source"
+            );
+            ensure!(
+                source.is_char_boundary(span.start) && source.is_char_boundary(span.end),
+                "The ast-grep replacement range splits a UTF-8 character"
+            );
+            candidates.push(AstGrepCandidate {
+                rule: rule_id.clone(),
+                start: span.start,
+                end: span.end,
+                matched_start: item.range.byte_offset.start,
+                matched_end: item.range.byte_offset.end,
+                replacement,
+                captures: item.meta_variables.unwrap_or(serde_json::Value::Null),
+            });
+        }
+    }
+    Ok(candidates)
+}
+
+fn apply_ast_grep(source: &str, candidate: &AstGrepCandidate) -> Result<String> {
+    ensure!(
+        candidate.start <= candidate.end && candidate.end <= source.len(),
+        "The selected ast-grep range is outside the source"
+    );
+    ensure!(
+        source.is_char_boundary(candidate.start) && source.is_char_boundary(candidate.end),
+        "The selected ast-grep range splits a UTF-8 character"
+    );
+    let mut updated = String::with_capacity(source.len() + candidate.replacement.len());
+    updated.push_str(&source[..candidate.start]);
+    updated.push_str(&candidate.replacement);
+    updated.push_str(&source[candidate.end..]);
+    Ok(updated)
+}
+
+fn ast_grep_description(candidate: &AstGrepCandidate) -> String {
+    let captures = serde_json::to_string(&candidate.captures).unwrap_or_default();
+    let captures: String = captures.chars().take(200).collect();
+    format!(
+        "ast-grep[{}]: {}..{} -> {} captures={captures}",
+        candidate.rule, candidate.matched_start, candidate.matched_end, candidate.replacement
+    )
 }
 
 struct StatementRemoval {
@@ -3147,6 +3376,8 @@ mod tests {
                     max_source_bytes: 1024,
                     reduce_steps: 0,
                     structural_operators: false,
+                    ast_grep: None,
+                    ast_grep_rules: None,
                 },
             })
             .unwrap()
@@ -3165,6 +3396,63 @@ mod tests {
             trial.process.stderr
         );
         assert!(trial.failure.is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn live_ast_grep_provider_compiles_a_rule_edit() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/source_fuzz/ast_grep_live");
+        let common = CommonOptions {
+            out: temporary.path().join("setup"),
+            toolchain: crate::PINNED_RUST.into(),
+            timeout_ms: 30_000,
+            max_storage_mib: 64,
+            min_free_mib: 0,
+            check_lifecycle: false,
+        };
+        let destination = temporary.path().join("campaign");
+        assert!(
+            run(Options {
+                common: CommonOptions {
+                    out: destination.clone(),
+                    ..common
+                },
+                compiler: CompilerOptions {
+                    backend: Backend::Rustc,
+                    gcc_backend: None,
+                    gcc_sysroot: None,
+                    gcc_library: None,
+                },
+                command: Action::Campaign {
+                    manifest: Some(root.join("manifest.json")),
+                    reference_toolchain: crate::PINNED_RUST.into(),
+                    trials: 1,
+                    seed: 1,
+                    include_internal: false,
+                    max_source_bytes: 65_536,
+                    reduce_steps: 0,
+                    structural_operators: false,
+                    ast_grep: Some(root.join("fake-ast-grep.sh")),
+                    ast_grep_rules: Some(root.join("rules")),
+                },
+            })
+            .unwrap()
+        );
+        let report: serde_json::Value =
+            serde_json::from_slice(&fs::read(destination.join("report.json")).unwrap()).unwrap();
+        assert_eq!(report["screens"][0]["eligible"], true);
+        let trial: Trial = serde_json::from_slice(
+            &fs::read(destination.join("trials/000000/trial.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(trial.outcome, Outcome::Pass, "{}", trial.process.stderr);
+        assert!(
+            trial.mutations[0].contains("ast-grep[shift-left-to-right]"),
+            "{:?}",
+            trial.mutations
+        );
     }
 
     #[test]
