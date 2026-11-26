@@ -169,6 +169,74 @@ def native_comparison(value):
     return "pass" if passed else "non_success"
 
 
+def proof_hex(value):
+    return (isinstance(value, str) and len(value) == 64
+            and all(character in "0123456789abcdef" for character in value))
+
+
+def verus_artifact(value):
+    schema(value, "verus artifact")
+    require(value.get("claim") == "verus-source-rustc-object-hol-lab-eval-v2",
+            "The artifact claim differs")
+    require(value.get("semantics_link") == "reviewed-not-proved",
+            "The artifact semantics link differs")
+    if value.get("outcome") != "pass":
+        return "non_success"
+    evidence = value.get("evidence")
+    require(isinstance(evidence, dict), "The artifact evidence is absent")
+    for name in ["source_sha256", "object_sha256", "function_bytes_sha256", "bundle_sha256"]:
+        require(proof_hex(evidence.get(name)), f"The artifact {name} is absent")
+    require(isinstance(evidence.get("hol_identity"), str) and evidence["hol_identity"],
+            "The HOL identity is absent")
+    tools = evidence.get("tools")
+    require(isinstance(tools, dict) and isinstance(tools.get("verus"), dict)
+            and isinstance(tools["verus"].get("version"), str),
+            "The Verus identity is absent")
+    controls = evidence.get("controls")
+    require(isinstance(controls, list) and controls
+            and all(isinstance(control, dict) and control.get("rejected") is True
+                    for control in controls), "The artifact controls are incomplete")
+    return "pass"
+
+
+def repair(value):
+    schema(value, "repair submission")
+    require(value.get("runner") == "repair-submit", "The repair family differs")
+    if value.get("outcome") != "pass":
+        return "non_success"
+    check = value.get("check")
+    require(isinstance(check, dict), "The repair check is absent")
+    require(check.get("accepted") is True, "The repair candidate is not accepted")
+    require(check.get("proof_status") == "proved", "The repair proof status is not proved")
+    require(check.get("verus") == "pass" and check.get("lean") == "pass",
+            "A required prover did not pass")
+    trace = value.get("acceptance_trace")
+    require(isinstance(trace, dict) and trace.get("accepted") is True,
+            "The acceptance trace is not accepted")
+    require(proof_hex(trace.get("blake3")), "The acceptance trace identity is absent")
+    refinement = value.get("refinement")
+    require(isinstance(refinement, dict) and refinement.get("passed") is True,
+            "The admission refinement did not pass")
+    if value.get("edit_mode") == "implementation":
+        semantic = value.get("semantic")
+        require(isinstance(semantic, dict) and semantic.get("passed") is True
+                and semantic.get("outcome") == "pass",
+                "The semantic gate did not pass")
+    artifact = value.get("artifact")
+    if artifact is not None:
+        require(isinstance(artifact, dict)
+                and artifact.get("claim") == "verus-source-rustc-object-hol-lab-eval-v2",
+                "The artifact claim differs")
+        require(proof_hex(artifact.get("source_sha256")), "The artifact source identity is absent")
+        recheck = artifact.get("recheck")
+        if recheck is not None:
+            require(isinstance(recheck, dict)
+                    and recheck.get("verus_reexecuted") is False
+                    and recheck.get("rustc_reexecuted") is False,
+                    "The artifact recheck reused a tool")
+    return "pass"
+
+
 SOURCES = {
     "clif": ["case.clif"], "rust": ["case.rs"], "c": ["case.c"],
     "cpp": ["case.cpp"], "zig": ["case.zig"], "go": ["case.go"],
@@ -222,7 +290,8 @@ def inspect(family, path):
     if family == "bundle":
         return bundle(path)
     readers = {"campaign": campaign, "case": case_report, "benchmark": benchmark,
-               "native-comparison": native_comparison}
+               "native-comparison": native_comparison,
+               "verus-artifact": verus_artifact, "repair": repair}
     require(family in readers, "The report family is unsupported")
     return readers[family](load(path))
 
@@ -267,7 +336,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     reader = commands.add_parser("inspect")
-    reader.add_argument("family", choices=["campaign", "case", "benchmark", "bundle", "native-comparison"])
+    reader.add_argument("family", choices=["campaign", "case", "benchmark", "bundle", "native-comparison",
+                                           "verus-artifact", "repair"])
     reader.add_argument("path", type=Path)
     runner = commands.add_parser("smoke")
     runner.add_argument("--lab", type=Path, required=True)

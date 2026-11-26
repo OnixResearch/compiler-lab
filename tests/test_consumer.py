@@ -163,5 +163,47 @@ class EvidenceContractTests(unittest.TestCase):
         self.assertEqual(consume.native_comparison(report), "pass")
 
 
+ROOT = Path(__file__).resolve().parents[1]
+ARTIFACT_REPORT = ROOT / "src/validation/repair/submissions/artifact/report.json"
+REPAIR_REPORT = ROOT / "tests/fixtures/consumer/repair-submit.json"
+
+
+class ProofConsumerTests(unittest.TestCase):
+    def test_verus_artifact_receipt_passes_and_incomplete_controls_fail(self):
+        self.assertEqual(consume.inspect("verus-artifact", ARTIFACT_REPORT), "pass")
+        report = deepcopy(consume.load(ARTIFACT_REPORT))
+        report["outcome"] = "unavailable"
+        self.assertEqual(consume.verus_artifact(report), "non_success")
+        report = deepcopy(consume.load(ARTIFACT_REPORT))
+        report["evidence"]["controls"] = []
+        with self.assertRaises(consume.EvidenceError):
+            consume.verus_artifact(report)
+        report = deepcopy(consume.load(ARTIFACT_REPORT))
+        report["claim"] = "other"
+        with self.assertRaises(consume.EvidenceError):
+            consume.verus_artifact(report)
+
+    def test_repair_submission_requires_every_acceptance_gate(self):
+        self.assertEqual(consume.inspect("repair", REPAIR_REPORT), "pass")
+        report = deepcopy(consume.load(REPAIR_REPORT))
+        report["outcome"] = "fail"
+        self.assertEqual(consume.repair(report), "non_success")
+        report = deepcopy(consume.load(REPAIR_REPORT))
+        report["check"]["accepted"] = False
+        with self.assertRaises(consume.EvidenceError):
+            consume.repair(report)
+        report = deepcopy(consume.load(REPAIR_REPORT))
+        report["edit_mode"] = "implementation"
+        with self.assertRaises(consume.EvidenceError):
+            consume.repair(report)
+        report = deepcopy(consume.load(REPAIR_REPORT))
+        report["artifact"]["recheck"] = {
+            "verus_reexecuted": True,
+            "rustc_reexecuted": False,
+        }
+        with self.assertRaises(consume.EvidenceError):
+            consume.repair(report)
+
+
 if __name__ == "__main__":
     unittest.main()

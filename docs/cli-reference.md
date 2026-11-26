@@ -316,8 +316,11 @@ Consumers must reject unsupported versions instead of interpretation by filename
 Use the necessary fields in [the results contract](results.md#external-consumer-fields).
 Keep unsigned 64-bit values exact.
 Do not parse them through JavaScript `Number`.
-Validation and proof families remain outside this compatibility profile.
-Their own checker gates and rejection controls remain necessary.
+Validation and proof families have their own checker gates and rejection controls.
+The consumer also checks the `verus-artifact` and `repair-submit` report shapes.
+Those readers bind the recorded identities and acceptance gates.
+They do not rerun the checkers.
+The repair fixture is a shape control, not a fresh repair pass.
 Dataset and native-candidate reports use separate schemas outside this compatibility profile.
 
 The [external consumer example](../examples/consume.py) uses only Python's standard library and the public CLI.
@@ -327,6 +330,8 @@ It executes CLIF success, an unavailable-compiler control, generation, replay, a
 python3 examples/consume.py smoke \
   --lab ./target/debug/compiler-lab --out runs/consumer-smoke
 python3 examples/consume.py inspect campaign runs/consumer-smoke/clif/campaign.json
+python3 examples/consume.py inspect verus-artifact src/validation/repair/submissions/artifact/report.json
+python3 examples/consume.py inspect repair tests/fixtures/consumer/repair-submit.json
 python3 -m unittest discover -s tests -p test_consumer.py
 ```
 
