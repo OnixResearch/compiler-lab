@@ -429,6 +429,9 @@ fn run_case(
     };
     let mut mappings = Vec::new();
     collect_spans(&root, "", &mut mappings);
+    for path in &generated {
+        collect_c_lines(path, &relative(path), &mut mappings)?;
+    }
     let span_count = mappings.len();
     report.provenance.push(CaseProvenance {
         case: seed,
@@ -1210,6 +1213,32 @@ fn collect_spans(value: &serde_json::Value, path: &str, mappings: &mut Vec<SpanM
     }
 }
 
+fn collect_c_lines(path: &Path, artifact: &str, mappings: &mut Vec<SpanMapping>) -> Result<()> {
+    let text = fs::read_to_string(path)
+        .with_context(|| format!("Read the generated C at {}", path.display()))?;
+    for (index, line) in text.lines().enumerate() {
+        let Some(rest) = line.trim_start().strip_prefix("#line ") else {
+            continue;
+        };
+        let mut parts = rest.splitn(2, ' ');
+        let start = parts.next().and_then(|value| value.parse::<u64>().ok());
+        let file = parts
+            .next()
+            .and_then(|value| value.split('"').nth(1))
+            .map(str::to_owned);
+        mappings.push(SpanMapping {
+            artifact: "c".to_owned(),
+            path: format!("{artifact}:{}", index + 1),
+            file,
+            start,
+            end: None,
+            origin: "tool_supplied".to_owned(),
+            verified: false,
+        });
+    }
+    Ok(())
+}
+
 fn first_line(text: &str) -> String {
     text.lines()
         .map(str::trim)
@@ -1277,6 +1306,22 @@ mod tests {
         assert_eq!(mappings[0].path, "functions[0].span");
         assert_eq!(mappings[0].file.as_deref(), Some("src/lib.rs"));
         assert_eq!(mappings[0].start, Some(1));
+        assert_eq!(mappings[0].origin, "tool_supplied");
+        assert!(!mappings[0].verified);
+    }
+
+    #[test]
+    fn c_line_mappings_remain_explicit() {
+        let root = tempfile::tempdir().expect("A temporary directory");
+        let file = root.path().join("out.c");
+        std::fs::write(&file, "#line 7 \"src/lib.rs\"\n").expect("The C file writes");
+        let mut mappings = Vec::new();
+        collect_c_lines(&file, "out.c", &mut mappings).expect("The C lines collect");
+        assert_eq!(mappings.len(), 1);
+        assert_eq!(mappings[0].artifact, "c");
+        assert_eq!(mappings[0].path, "out.c:1");
+        assert_eq!(mappings[0].file.as_deref(), Some("src/lib.rs"));
+        assert_eq!(mappings[0].start, Some(7));
         assert_eq!(mappings[0].origin, "tool_supplied");
         assert!(!mappings[0].verified);
     }

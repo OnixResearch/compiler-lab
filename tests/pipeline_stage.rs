@@ -180,7 +180,7 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     let eurydice = root.join("bin/eurydice");
     fs::write(
         &eurydice,
-        "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\ncat > \"$out/wrong.c\" <<'C'\n#include <stdint.h>\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y) { (void)x; (void)y; return 0; }\nC\nexit 0\n",
+        "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\ncat > \"$out/wrong.c\" <<'C'\n#include <stdint.h>\n#line 7 \"src/lib.rs\"\nuint64_t source_compiler_lab_probe(uint64_t x, uint64_t y) { (void)x; (void)y; return 0; }\nC\nexit 0\n",
     )
     .unwrap();
     fs::set_permissions(&eurydice, fs::Permissions::from_mode(0o755)).unwrap();
@@ -225,11 +225,17 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     assert!(failure["observed"].is_number());
     let provenance = report["provenance"].as_array().unwrap().first().unwrap();
     assert_eq!(provenance["case"], 1);
-    assert_eq!(provenance["mapping_status"], "unavailable");
-    assert_eq!(provenance["span_count"], 0);
+    assert_eq!(provenance["mapping_status"], "tool_supplied");
+    assert_eq!(provenance["span_count"], 1);
     assert_eq!(provenance["source_blake3"], failure["input_blake3"]);
     assert!(provenance["llbc_blake3"].is_string());
     assert_eq!(provenance["c"].as_array().unwrap().len(), 1);
+    let mapping = &provenance["mappings"][0];
+    assert_eq!(mapping["artifact"], "c");
+    assert_eq!(mapping["file"], "src/lib.rs");
+    assert_eq!(mapping["start"], 7);
+    assert_eq!(mapping["origin"], "tool_supplied");
+    assert_eq!(mapping["verified"], false);
 
     let reduce_out = root.join("reduced");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
