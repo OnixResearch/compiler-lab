@@ -268,6 +268,20 @@ struct ArtifactEvidence {
     function_bytes_sha256: String,
     hol_identity: String,
     verus_version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    recheck: Option<ArtifactRecheck>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct ArtifactRecheck {
+    run: PathBuf,
+    proofs_root: PathBuf,
+    report: PathBuf,
+    report_copy: PathBuf,
+    report_blake3: String,
+    bundle_sha256: String,
+    verus_reexecuted: bool,
+    rustc_reexecuted: bool,
 }
 
 struct CheckContext {
@@ -334,6 +348,15 @@ struct SubmissionArtifact {
     function_bytes_sha256: String,
     bundle_sha256: String,
     bundle_file_sha256: String,
+    #[serde(default)]
+    recheck: Option<SubmissionRecheck>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SubmissionRecheck {
+    run: PathBuf,
+    proofs_root: PathBuf,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -586,6 +609,114 @@ fn artifact_function_bytes(bundle: &serde_json::Value) -> Result<Vec<u8>> {
         .collect()
 }
 
+fn run_recheck(
+    session: &mut Session,
+    base: &Path,
+    recheck: &SubmissionRecheck,
+) -> Result<ArtifactRecheck> {
+    let run = base.join(&recheck.run);
+    let proofs_root = base.join(&recheck.proofs_root);
+    ensure!(
+        run.is_dir(),
+        "The artifact recheck run is absent at {}",
+        run.display()
+    );
+    ensure!(
+        proofs_root.is_dir(),
+        "The artifact recheck proofs root is absent at {}",
+        proofs_root.display()
+    );
+    let bundle_path = run.join("bundle.json");
+    ensure!(
+        bundle_path.is_file(),
+        "The artifact recheck bundle is absent at {}",
+        bundle_path.display()
+    );
+    let bundle_sha256 = sha256_file(&bundle_path)?;
+    let out = session.root.join("artifact/recheck");
+    ensure!(
+        !out.exists(),
+        "The artifact recheck output already exists at {}",
+        out.display()
+    );
+    let mut command = Command::new(std::env::current_exe()?);
+    command
+        .args(["validate", "verus-artifact", "--proofs-root"])
+        .arg(&proofs_root)
+        .arg("--recheck")
+        .arg(&run)
+        .arg("--out")
+        .arg(&out)
+        .args([
+            "--timeout-ms",
+            "600000",
+            "--max-storage-mib",
+            "2048",
+            "--min-free-mib",
+            "128",
+        ]);
+    let archive = session.command_archive("artifact-recheck", &command)?;
+    let output = crate::process::run_command_with_budget(
+        &mut command,
+        std::time::Duration::from_secs(3600),
+        &session.budget,
+    )?;
+    let _ = archive;
+    ensure!(
+        output.status == ProcessStatus::Success,
+        "The artifact recheck failed: {}",
+        diagnostic_line(&output.stderr)
+    );
+    let report_path = out.join("report.json");
+    ensure!(
+        report_path.is_file(),
+        "The artifact recheck report is absent at {}",
+        report_path.display()
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&fs::read(&report_path).with_context(|| {
+            format!(
+                "Read the artifact recheck report at {}",
+                report_path.display()
+            )
+        })?)
+        .context("Decode the artifact recheck report")?;
+    ensure!(
+        report["outcome"].as_str() == Some("pass"),
+        "The artifact recheck outcome is not pass"
+    );
+    ensure!(
+        report["claim"].as_str() == Some(ARTIFACT_CLAIM),
+        "The artifact recheck claim differs"
+    );
+    let evidence = report["evidence"]
+        .as_object()
+        .context("The artifact recheck has no evidence object")?;
+    ensure!(
+        evidence["original_bundle_sha256"].as_str() == Some(bundle_sha256.as_str()),
+        "The artifact recheck bundle differs"
+    );
+    let verus_reexecuted = evidence["verus_reexecuted"].as_bool().unwrap_or(false);
+    let rustc_reexecuted = evidence["rustc_reexecuted"].as_bool().unwrap_or(false);
+    ensure!(
+        !verus_reexecuted && !rustc_reexecuted,
+        "The artifact recheck reused Verus or rustc"
+    );
+    session.write("artifact/recheck-report.json", &report)?;
+    let report_copy = session.root.join("artifact/recheck-report.json");
+    let report_blake3 = hash_file(&report_copy)?;
+    Ok(ArtifactRecheck {
+        run,
+        proofs_root,
+        report: report_path,
+        report_copy,
+        report_blake3,
+        bundle_sha256,
+        verus_reexecuted,
+        rustc_reexecuted,
+    })
+}
+
 fn verify_artifact(
     session: &mut Session,
     base: &Path,
@@ -710,6 +841,10 @@ fn verify_artifact(
             &fs::read(&object_path).with_context(|| format!("Read {}", object_path.display()))?,
         )?;
     }
+    let recheck = match &artifact.recheck {
+        Some(recheck) => Some(run_recheck(session, base, recheck)?),
+        None => None,
+    };
     Ok(ArtifactEvidence {
         claim: ARTIFACT_CLAIM,
         report: report_path,
@@ -726,6 +861,7 @@ fn verify_artifact(
         function_bytes_sha256: artifact.function_bytes_sha256.clone(),
         hol_identity,
         verus_version,
+        recheck,
     })
 }
 

@@ -256,7 +256,11 @@ A missing, stale, or mismatched proof returns `harness_error`.
 The [artifact submission](../src/validation/repair/submissions/artifact/submission.json) is the control.
 This binds one source to one object.
 It does not prove rustc, Verus, or a universal bridge.
-This consumes a retained proof. Fresh checker replay stays the `verus-artifact --recheck` action.
+An optional `recheck` section names the retained run and the HOL checker root.
+The gate then runs `verus-artifact --recheck` and requires a fresh pass.
+The fresh report records that Verus and rustc did not run.
+The [recheck submission](../src/validation/repair/submissions/artifact/submission-recheck.json) is the control.
+Without `recheck`, the gate consumes the retained proof only.
 The submission report also keeps the production admission core digest and its finite refinement theorem.
 The `repair-protocol` check enumerates every typed evidence record and compares the core decision with the protocol decision.
 

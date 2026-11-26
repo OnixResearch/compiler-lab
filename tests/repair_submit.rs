@@ -183,6 +183,29 @@ fn submit_accepts_a_matching_artifact_proof() {
 }
 
 #[test]
+#[ignore = "needs the retained verus-artifact run and HOL checker"]
+fn submit_rechecks_an_artifact_proof() {
+    let out = root().join("target/repair-submit-artifact-recheck");
+    let _ = fs::remove_dir_all(&out);
+    let (success, report) = run_submission(
+        &out,
+        &artifact_fixture().join("submission-recheck.json"),
+        None,
+        false,
+    );
+    assert!(!success);
+    assert_eq!(report["outcome"], "unavailable");
+    assert_eq!(
+        report["artifact"]["recheck"]["bundle_sha256"],
+        "0600471eb5884e4584bc3956cd06c03af2b1852815ffa2fd2f4c7a58928abd5f"
+    );
+    assert_eq!(report["artifact"]["recheck"]["verus_reexecuted"], false);
+    assert_eq!(report["artifact"]["recheck"]["rustc_reexecuted"], false);
+    assert!(out.join("artifact/recheck-report.json").is_file());
+    assert!(out.join("artifact/recheck/report.json").is_file());
+}
+
+#[test]
 fn submit_rejects_a_stale_artifact_source() {
     let directory = root().join("target/repair-submit-artifact-stale");
     let _ = fs::remove_dir_all(&directory);

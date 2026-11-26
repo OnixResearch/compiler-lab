@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Run a fresh Verus artifact recheck when the submission requests it.
 - Consume a retained Verus artifact proof in repair submissions.
 - Reject artifact claims in repair submissions.
 - Retain the ast-grep proposal compilation pilot.
