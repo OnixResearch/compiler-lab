@@ -357,3 +357,78 @@ fn an_extractor_rejection_is_not_a_crash_reducer_target() {
     assert!(combined.contains("translator crash"));
     let _ = fs::remove_dir_all(&root);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_target_compile_failure_is_not_an_execution_disagreement() {
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    let root = std::env::temp_dir().join(format!(
+        "compiler-lab-pipeline-compile-{}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("bin")).unwrap();
+    let charon = root.join("bin/charon");
+    fs::write(
+        &charon,
+        "#!/bin/sh\ndest=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--dest-file\" ]; then dest=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nif [ \"$1\" = \"--version\" ]; then echo 0.1.304; exit 0; fi\nprintf '{\"charon_version\":\"0.1.304\",\"has_errors\":false}' > \"$dest\"\nexit 0\n",
+    )
+    .unwrap();
+    fs::set_permissions(&charon, fs::Permissions::from_mode(0o755)).unwrap();
+    let eurydice = root.join("bin/eurydice");
+    fs::write(
+        &eurydice,
+        "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--output\" ]; then out=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nmkdir -p \"$out\"\nprintf 'this is not C\\n' > \"$out/bad.c\"\nexit 0\n",
+    )
+    .unwrap();
+    fs::set_permissions(&eurydice, fs::Permissions::from_mode(0o755)).unwrap();
+    let glue = root.join("eurydice_glue.h");
+    fs::write(&glue, "\n").unwrap();
+
+    let out = root.join("out");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&out)
+        .arg("--charon")
+        .arg(&charon)
+        .arg("--eurydice")
+        .arg(&eurydice)
+        .arg("--glue-header")
+        .arg(&glue)
+        .arg("--size")
+        .arg("8")
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let report: serde_json::Value =
+        serde_json::from_slice(&fs::read(out.join("pipeline.json")).unwrap()).unwrap();
+    let failure = report["failures"].as_array().unwrap().first().unwrap();
+    assert_eq!(failure["stage"], "c-execution");
+    assert_eq!(failure["category"], "target_compiler_failure");
+
+    let reduce_out = root.join("reduced");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&reduce_out)
+        .arg("--reduce")
+        .arg(&out)
+        .arg("--charon")
+        .arg(&charon)
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let combined = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(combined.contains("execution disagreement"));
+    let _ = fs::remove_dir_all(&root);
+}

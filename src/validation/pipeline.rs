@@ -426,8 +426,9 @@ fn run_case(
         "c-output",
         &format!("{} generated C files", generated.len()),
     ));
+    let session_root = session.root.clone();
     let relative = |path: &Path| {
-        path.strip_prefix(&session.root)
+        path.strip_prefix(&session_root)
             .map(|path| path.display().to_string())
             .unwrap_or_default()
     };
@@ -474,7 +475,7 @@ fn run_case(
     fs::write(&harness, c_harness(case))?;
     let mut matched = true;
     for optimization in [0_u8, 2] {
-        let observation = c_observation(
+        let observation = match c_observation(
             session,
             c_compiler,
             optimization,
@@ -484,7 +485,26 @@ fn run_case(
             glue_header,
             case,
             expected,
-        )?;
+        ) {
+            Ok(observation) => observation,
+            Err(error) => {
+                let error_text = error.to_string();
+                report.failures.push(StageFailure {
+                    stage: "c-execution".to_owned(),
+                    category: c_failure_category(&error_text).to_owned(),
+                    diagnostic: first_line(&error_text),
+                    seed,
+                    source: relative(&work.join("charon/source.rs")),
+                    input_blake3: blake3::hash(probe.as_bytes()).to_hex().to_string(),
+                    input: None,
+                    expected: None,
+                    observed: None,
+                    tool: c_compiler.display().to_string(),
+                    tool_blake3: hash_file(c_compiler)?,
+                });
+                return Ok(false);
+            }
+        };
         matched &= observation.matched;
         if !observation.matched {
             let detail = observation
@@ -754,6 +774,13 @@ fn reduce_c_execution(
     seed: u64,
     original_size: usize,
 ) -> Result<bool> {
+    ensure!(
+        failure
+            .get("category")
+            .and_then(serde_json::Value::as_str)
+            == Some("execution_disagreement"),
+        "The retained C failure is not an execution disagreement"
+    );
     let input: [u64; 2] = serde_json::from_value(
         failure
             .get("input")
@@ -1342,6 +1369,18 @@ fn collect_c_lines(path: &Path, artifact: &str, mappings: &mut Vec<SpanMapping>)
         });
     }
     Ok(())
+}
+
+fn c_failure_category(error: &str) -> &'static str {
+    if error.contains("timed out") || error.contains("timeout") {
+        "timeout"
+    } else if error.contains("did not compile") {
+        "target_compiler_failure"
+    } else if error.contains("did not execute") {
+        "execution_failure"
+    } else {
+        "harness_error"
+    }
 }
 
 fn charon_failure_category(error: &str) -> &'static str {

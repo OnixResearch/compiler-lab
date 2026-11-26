@@ -80,6 +80,8 @@ A retained stage failure replays with `--recheck`; the source hash, tool identit
 `--recheck` also accepts a reduction out and replays the reduced source.
 `--reduce` regenerates smaller Case sizes and retains the first Charon crash that matches the original diagnostic signature.
 A C execution disagreement records a `c-execution` stage failure with the failing input and the expected and observed values.
+A C compile failure is `target_compiler_failure`; a process timeout is `timeout`.
+Only `execution_disagreement` is a wrong-result reducer target.
 `--reduce` also reduces a C disagreement to its failing input and replays the mismatch.
 Each case records the source, LLBC, and C paths and hashes, with an explicit mapping status.
 The pilot marks a missing source-span mapping as `unavailable`.

@@ -13,6 +13,7 @@
 - Detect stale pipeline span mappings.
 - Classify merged and ambiguous pipeline mappings.
 - Categorize Charon failures and reject extractor rejections as crash targets.
+- Categorize C compile failures and guard the wrong-result reducer.
 - Restore the missing capability profiles.
 - Advertise the pipeline recheck and reduce modes.
 - Recheck reduced Charon stage failures.
