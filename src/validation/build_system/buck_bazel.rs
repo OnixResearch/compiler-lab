@@ -177,7 +177,11 @@ fn command(
         .env("CARGO_HOME", &setup.cargo_home)
         .env("CARGO_NET_OFFLINE", if offline { "true" } else { "false" })
         .env("RUSTC", setup.toolchain.join("bin/rustc"))
-        .env("RUSTDOC", setup.toolchain.join("bin/rustdoc"));
+        .env("RUSTDOC", setup.toolchain.join("bin/rustdoc"))
+        .env("CC", tool(setup, "buck-bazel-cc")?)
+        .env("CXX", tool(setup, "buck-bazel-cc")?)
+        .env("LIBTOOL", "/usr/bin/libtool")
+        .env("LIBRARY_PATH", "/nix/store/0ky902fxkz0zkr9b0j6rbxwfb4jpgp8a-libiconv-115.100.1/lib");
     if let Some(value) = std::env::var_os("SDKROOT") {
         command.env("SDKROOT", value);
     }
@@ -837,10 +841,20 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
             );
         }
         Adapter::Bazel => {
+            let targets: Targets = serde_json::from_slice(&fs::read(work.join("lab-targets.json"))?)?;
+            let labels: BTreeSet<String> = targets
+                .build
+                .into_iter()
+                .chain(targets.test)
+                .chain(targets.binary)
+                .collect();
             let home = format!("--action_env=HOME={}", request.state.join("home").display());
             let cargo_home = format!("--action_env=CARGO_HOME={}", setup.cargo_home.display());
             let repo_home = format!("--repo_env=HOME={}", request.state.join("home").display());
             let repo_cargo_home = format!("--repo_env=CARGO_HOME={}", setup.cargo_home.display());
+            let library_path = format!(
+                "--action_env=LIBRARY_PATH=/nix/store/0ky902fxkz0zkr9b0j6rbxwfb4jpgp8a-libiconv-115.100.1/lib"
+            );
             let mut vendor = bazel(setup, request, &work, false)?;
             vendor
                 .arg("vendor")
@@ -848,23 +862,25 @@ pub fn prefetch(session: &mut Session, setup: &Setup, request: &BuildRequest) ->
                 .arg(&cargo_home)
                 .arg(&repo_home)
                 .arg(&repo_cargo_home)
+                .arg(&library_path)
                 .arg(format!("--vendor_dir={}", cache.join("vendor").display()))
                 .arg(format!(
                     "--repository_cache={}",
                     cache.join("repository-cache").display()
                 ))
-                .arg("//...");
+                .args(&labels);
             successful(&session.run("bazel-vendor", &mut vendor)?, "Bazel vendor")?;
             let mut frozen = bazel(setup, request, &work, false)?;
             frozen
                 .env("CARGO_BAZEL_REPIN", "false")
                 .arg("vendor")
+                .arg(&library_path)
                 .arg(format!("--vendor_dir={}", cache.join("vendor").display()))
                 .arg(format!(
                     "--repository_cache={}",
                     cache.join("repository-cache").display()
                 ))
-                .arg("//...");
+                .args(&labels);
             successful(
                 &session.run("bazel-freeze-module-lock", &mut frozen)?,
                 "Bazel module lock",
@@ -1520,7 +1536,8 @@ fn build_bazel(
         let report_path = request.evidence.join(format!("{phase}.bep.jsonl"));
         let actions_path = request.evidence.join(format!("{phase}.execution.json"));
         let mut cmd = bazel(setup, request, work, true)?;
-        cmd.arg(phase);
+        cmd.arg(phase)
+            .arg("--action_env=LIBRARY_PATH=/nix/store/0ky902fxkz0zkr9b0j6rbxwfb4jpgp8a-libiconv-115.100.1/lib");
         bazel_options(&mut cmd, setup, request, cache, true)?;
         cmd.arg(format!("--build_event_json_file={}", report_path.display()))
             .arg(format!(
