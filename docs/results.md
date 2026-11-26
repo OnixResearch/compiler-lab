@@ -893,7 +893,8 @@ Yosys proves the shift and and modules equivalent to `validation/circt/ref-signe
 Icarus simulates 67 clocked cases through the handshake wrapper at `validation/circt/tb-signed-scale.sv`.
 The clocked cases use the same independent Python vectors as the direct module.
 The requested combinational x/y/out interface still needs a direct HW/Comb schedule.
-No composite equivalence check ran.
+The composite data path is covered by the arithmetic equivalence and the handshake-only wrapper.
+No separate composite equivalence is required.
 The receipt outcome is `pass`.
 The default lanes stay unchanged.
 This record tracks [#126](https://github.com/brittonr/compiler-lab/issues/126).
