@@ -729,6 +729,14 @@ No MIR JSON or bitcode contract ran.
 The [receipt](../validation/cryptol/receipt.json) records the gate.
 This record tracks [#239](https://github.com/brittonr/compiler-lab/issues/239).
 
+### TT-MLIR P150 gate
+
+No TT-MLIR toolchain or `ttrt` binary is available.
+No P150 device is attached.
+No graph compiled or compared.
+The [receipt](../validation/tt_mlir/receipt.json) records the gate.
+This record tracks [#233](https://github.com/brittonr/compiler-lab/issues/233).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
