@@ -722,6 +722,13 @@ No instrumented or ordinary execution ran.
 The [receipt](../validation/leaf/receipt.json) records the gate.
 This record tracks [#240](https://github.com/brittonr/compiler-lab/issues/240).
 
+### Cryptol contract gate
+
+No SAW or Cryptol binary or Nix package is available on `aarch64-darwin`.
+No MIR JSON or bitcode contract ran.
+The [receipt](../validation/cryptol/receipt.json) records the gate.
+This record tracks [#239](https://github.com/brittonr/compiler-lab/issues/239).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
