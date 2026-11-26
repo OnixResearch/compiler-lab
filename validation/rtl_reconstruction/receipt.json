@@ -2,17 +2,38 @@
   "schema": 1,
   "issue": 247,
   "checks": {
-    "netlist": false,
-    "bitstream": false,
+    "rtl": true,
+    "bitstream": true,
+    "decoded_netlist": true,
+    "pin_map": false,
     "model": false,
-    "reference_rtl": false
+    "reference_equivalence": false
   },
-  "outcome": "blocked",
-  "run": false,
+  "run": true,
+  "decoder": {
+    "design": "softfpga full_adder_1bit",
+    "flow": "yosys synth_ice40 -> nextpnr-ice40 --hx1k --pcf-allow-unconstrained -> icepack -> iceunpack -> icebox_vlog",
+    "outcome": "pass",
+    "artifacts": {
+      "bitstream": {
+        "name": "full_adder.bin",
+        "sha256": "4b49c02991b269a680b43611d89c437befb56cd66de9f529533e6c77931943d5",
+        "bytes": 32220
+      },
+      "decoded": {
+        "name": "full_adder_decoded.v",
+        "sha256": "d522b6d3a8454cebc3d91e7e6ddaa687c769f7f5b347512cf85f619b214cd539",
+        "bytes": 2067
+      }
+    }
+  },
+  "reconstruction": {
+    "outcome": "blocked",
+    "reason": "No LLM model is available, and the decoded chip ports have no pin map for the reference equivalence."
+  },
   "limitations": [
-    "No FPGA netlist or bitstream is available.",
-    "No admitted model or harness is available.",
-    "No reconstruction ran.",
+    "The decoded netlist ports stay unconstrained, so the reference equivalence did not run.",
+    "No LLM reconstruction ran.",
     "The default lanes stay unchanged."
   ]
 }

@@ -699,10 +699,10 @@ This record tracks [#251](https://github.com/brittonr/compiler-lab/issues/251).
 
 ### RTL reconstruction gate
 
-No FPGA netlist or bitstream is available.
-No admitted model or harness is available.
-No reconstruction ran.
-The [receipt](../validation/rtl_reconstruction/receipt.json) records the gate.
+The decoder path ran: `synth_ice40` -> `nextpnr-ice40` -> `icepack` -> `iceunpack` -> `icebox_vlog` on the softfpga `full_adder_1bit` design.
+The decoded `chip` ports stay unconstrained, so the reference equivalence did not run.
+No LLM model is available, so no reconstruction ran.
+The [receipt](../validation/rtl_reconstruction/receipt.json) records the decoder pass and the blocked reconstruction.
 This record tracks [#247](https://github.com/brittonr/compiler-lab/issues/247).
 
 ### eBPF runner gate
