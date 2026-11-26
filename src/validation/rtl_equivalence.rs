@@ -1869,6 +1869,35 @@ mod tests {
             receipt["rule"]["sha256"],
             sha256_hex(&std::fs::read(root.join("rules/shift-mask.yml"))?)
         );
+        for (name, entry) in receipt["fixtures"]
+            .as_object()
+            .expect("The receipt has fixture records")
+        {
+            let path = entry["path"].as_str().expect("A fixture has a path");
+            assert_eq!(
+                entry["sha256"],
+                sha256_hex(&std::fs::read(root.join(path))?),
+                "{name}"
+            );
+        }
+        for name in ["logical_shift", "wrong_mask"] {
+            let path = receipt["controls"][name]["path"]
+                .as_str()
+                .expect("A control has a path");
+            assert_eq!(
+                receipt["controls"][name]["sha256"],
+                sha256_hex(&std::fs::read(root.join(path))?),
+                "{name}"
+            );
+        }
+        for key in ["header_control", "unsupported_control"] {
+            let path = receipt[key]["path"].as_str().expect("A rule has a path");
+            assert_eq!(
+                receipt[key]["sha256"],
+                sha256_hex(&std::fs::read(root.join(path))?),
+                "{key}"
+            );
+        }
         Ok(())
     }
 

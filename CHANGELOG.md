@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Add a SystemVerilog ast-grep proposal to RTL admission.
+- Add a SystemVerilog ast-grep proposal and fixture controls to RTL admission.
 - Measure a line-pinned Lean model against the scalar interpreter.
 - Record a live ast-grep mutation pilot beside the syn provider.
 - Add a source-feature inventory and one structural corpus edit.

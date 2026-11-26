@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 113,
   "outcome": "pass",
-  "commit": "80f2a35d254ec76b1542575107bbd32af85762c5",
-  "manifest_sha256": "d56758948c97b2812bfd5efe57bee5c1a1337e2b6f00bb3190246b5864d9752d",
+  "commit": "89d31df20948cb55b412094858ba3390b8ec951e",
+  "manifest_sha256": "0bfdad37a57db03d3a917e8ea2e30bb524dbba0b99e52b496b384dff26118675",
   "grammar": {
     "repository": "https://github.com/gmlarumbe/tree-sitter-systemverilog",
     "revision": "ad3921ba232ba50cf95935bf07554b63b39a1e39",
@@ -73,9 +73,80 @@
       }
     }
   },
+  "fixtures": {
+    "positive": {
+      "path": "fixtures/positive.sv",
+      "sha256": "bcf48773c576da560fc93b075d73495bfa8b8ca5a1313a6f3274c46045da308d",
+      "matches": 1,
+      "expected": 1,
+      "outcome": "match"
+    },
+    "formatting": {
+      "path": "fixtures/formatting.sv",
+      "sha256": "a07b5768e1f7e15afe6f20127c4fa9a2d1909210d1fbc945f8ced8f663712392",
+      "matches": 1,
+      "expected": 1,
+      "outcome": "match"
+    },
+    "comment_string": {
+      "path": "fixtures/comment-string.sv",
+      "sha256": "da754cc0a6190054fb2a8a0d70c5df79aa2b701e1e52c99081754c86b1994d9b",
+      "matches": 1,
+      "expected": 1,
+      "outcome": "match"
+    },
+    "ambiguous": {
+      "path": "fixtures/ambiguous.sv",
+      "sha256": "0adabdb1b89ef8653ef96f12785c769bfa41e1cb0330f404d41c95bda62767c7",
+      "matches": 2,
+      "expected": 2,
+      "outcome": "ambiguous"
+    },
+    "malformed": {
+      "path": "fixtures/malformed.sv",
+      "sha256": "32b7deba8d21466e873e1e0fb05eaecf0fb02a4df7276ee6684c003dba0970e9",
+      "matches": 0,
+      "expected": 0,
+      "outcome": "no_match"
+    },
+    "truncated": {
+      "path": "fixtures/truncated.sv",
+      "sha256": "057a731e3a96c7cff6e11ff3d24dd771d9a2a9eea894155ff89a8e57715847a3",
+      "matches": 0,
+      "expected": 0,
+      "outcome": "no_match"
+    },
+    "out_of_profile": {
+      "path": "fixtures/out-of-profile.sv",
+      "sha256": "d8ed64296e307f3958a4b413331ec0702b915c98d3e3d3d13cb96d2208991705",
+      "matches": 0,
+      "expected": 0,
+      "outcome": "no_match"
+    }
+  },
+  "header_control": {
+    "path": "controls/header-edit.yml",
+    "sha256": "61db4c410f79772f30640395bdae5d938f7077e0b64f8a20f52b3d7eee7b2e75",
+    "matches": 1,
+    "outcome": "rejected",
+    "text": "module signed_scale(\n  input  [63:0] x,\n  input  [63:0] y,\n  output [63:0] out\n);\n  assign out = $unsigned($signed(x) >>"
+  },
+  "unsupported_control": {
+    "path": "controls/unsupported-lean.yml",
+    "sha256": "5023db3a60ae6fc88b511a8ba4d7423b681b64b3cc2a545fb683238fb99a0adf",
+    "outcome": "rejected",
+    "exit_code": 8,
+    "detail": "ast-grep rejects an unregistered language"
+  },
+  "unsupported_languages": [
+    "futhark",
+    "lean",
+    "verus"
+  ],
   "controls": {
     "logical_shift": {
       "path": "controls/logical-shift.sv",
+      "sha256": "4fde09abd6ef7d4433805185147bbec01a50c7be319b2ae954c2d139f2a60219",
       "outcome": "fail",
       "observations": [
         {
@@ -100,6 +171,7 @@
     },
     "wrong_mask": {
       "path": "controls/wrong-mask.sv",
+      "sha256": "bac9f53f7018e1b9e08d9a273c6220071e60e851171bb9176b049f07fdd39894",
       "outcome": "fail",
       "observations": [
         {

@@ -2468,6 +2468,9 @@ The [receipt](../validation/ast_grep_hdl/receipt.json) records the grammar, engi
 The candidate passes 64 boundary simulations and all-input Yosys equivalence.
 A logical-shift control and a wrong-mask control fail simulation and the miter, and the witness replay reproduces each counterexample.
 An unchanged replacement is refused before the RTL lane.
+The fixture set records one match for the positive, formatting, and comment/string cases.
+It records two matches for the ambiguous case and none for the malformed, truncated, and out-of-profile cases.
+A header-edit rule and an unregistered Lean rule are rejected.
 The pilot covers one module and one rule.
 It does not validate the grammar beyond the fixture or claim proof about ast-grep.
 

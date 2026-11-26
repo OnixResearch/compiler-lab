@@ -17,6 +17,26 @@
   "rule": "rules/shift-mask.yml",
   "reference": "reference.sv",
   "candidate": "candidate.sv",
+  "fixtures": {
+    "positive": "fixtures/positive.sv",
+    "formatting": "fixtures/formatting.sv",
+    "comment_string": "fixtures/comment-string.sv",
+    "ambiguous": "fixtures/ambiguous.sv",
+    "malformed": "fixtures/malformed.sv",
+    "truncated": "fixtures/truncated.sv",
+    "out_of_profile": "fixtures/out-of-profile.sv"
+  },
+  "fixture_expectations": {
+    "positive": 1,
+    "formatting": 1,
+    "comment_string": 1,
+    "ambiguous": 2,
+    "malformed": 0,
+    "truncated": 0,
+    "out_of_profile": 0
+  },
+  "header_control": "controls/header-edit.yml",
+  "unsupported_languages": ["futhark", "lean", "verus"],
   "controls": {
     "logical_shift": "controls/logical-shift.sv",
     "wrong_mask": "controls/wrong-mask.sv"

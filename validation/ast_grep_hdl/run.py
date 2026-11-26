@@ -143,6 +143,110 @@ def main():
         ]
     )
     matches = json.loads(scan.stdout)
+    fixtures = {}
+    for name, relative in manifest["fixtures"].items():
+        completed = run(
+            [
+                str(options.ast_grep),
+                "scan",
+                "--config",
+                str(config),
+                "--custom-languages",
+                "allow",
+                "--rule",
+                str(rule),
+                "--json",
+                str(LANE / relative),
+            ],
+            check=False,
+        )
+        if completed.returncode != 0:
+            return fail(
+                options.out,
+                "fail",
+                f"The {name} fixture scan failed",
+                stderr=completed.stderr[-2000:],
+            )
+        found = json.loads(completed.stdout)
+        expected = manifest["fixture_expectations"][name]
+        outcome = "match" if len(found) == 1 else "ambiguous" if found else "no_match"
+        fixtures[name] = {
+            "path": relative,
+            "sha256": sha256(LANE / relative),
+            "matches": len(found),
+            "expected": expected,
+            "outcome": outcome,
+        }
+        if len(found) != expected:
+            return fail(
+                options.out,
+                "fail",
+                f"The {name} fixture matched {len(found)} times, not {expected}",
+                fixtures=fixtures,
+            )
+
+    header_rule = LANE / manifest["header_control"]
+    header_scan = run(
+        [
+            str(options.ast_grep),
+            "scan",
+            "--config",
+            str(config),
+            "--custom-languages",
+            "allow",
+            "--rule",
+            str(header_rule),
+            "--json",
+            str(reference),
+        ],
+        check=False,
+    )
+    header_matches = json.loads(header_scan.stdout) if header_scan.returncode == 0 else []
+    if len(header_matches) != 1 or header_matches[0]["text"].startswith("assign out = "):
+        return fail(
+            options.out,
+            "fail",
+            "The header edit control was not rejected",
+            matches=header_matches,
+        )
+    header_control = {
+        "path": manifest["header_control"],
+        "sha256": sha256(header_rule),
+        "matches": 1,
+        "outcome": "rejected",
+        "text": header_matches[0]["text"][:120],
+    }
+
+    unsupported_rule = LANE / "controls/unsupported-lean.yml"
+    unsupported = run(
+        [
+            str(options.ast_grep),
+            "scan",
+            "--config",
+            str(config),
+            "--custom-languages",
+            "allow",
+            "--rule",
+            str(unsupported_rule),
+            "--json",
+            str(reference),
+        ],
+        check=False,
+    )
+    if unsupported.returncode == 0:
+        return fail(
+            options.out,
+            "fail",
+            "The unregistered Lean language was accepted",
+        )
+    unsupported_control = {
+        "path": "controls/unsupported-lean.yml",
+        "sha256": sha256(unsupported_rule),
+        "outcome": "rejected",
+        "exit_code": unsupported.returncode,
+        "detail": "ast-grep rejects an unregistered language",
+    }
+
     if len(matches) != 1:
         return fail(
             options.out,
@@ -223,6 +327,7 @@ def main():
         report = json.loads((control_out / "report.json").read_text())
         controls[name] = {
             "path": relative,
+            "sha256": sha256(LANE / relative),
             "outcome": report.get("outcome"),
             "observations": report.get("observations"),
         }
@@ -311,6 +416,10 @@ def main():
             "observations": rtl_report["observations"],
             "tools": rtl_report["tools"],
         },
+        "fixtures": fixtures,
+        "header_control": header_control,
+        "unsupported_control": unsupported_control,
+        "unsupported_languages": manifest["unsupported_languages"],
         "controls": controls,
         "noop_control": {
             "outcome": "rejected",
