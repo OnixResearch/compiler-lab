@@ -807,6 +807,14 @@ No analysis proposal or independent replay ran.
 The [receipt](../validation/rapx/receipt.json) records the gate.
 This record tracks [#208](https://github.com/brittonr/compiler-lab/issues/208).
 
+### a-mir-formality gate
+
+No `a-mir-formality` model or Nix-managed worker is available.
+The compiler-mode runner from #200 is not wired for this comparison.
+No trait or normalization case ran on either side.
+The [receipt](../validation/formality/receipt.json) records the gate.
+This record tracks [#207](https://github.com/brittonr/compiler-lab/issues/207).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
