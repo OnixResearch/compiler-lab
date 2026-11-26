@@ -792,7 +792,7 @@ fn the_semanteq_433_receipt_matches_its_patch() -> Result<()> {
     let receipt: serde_json::Value =
         serde_json::from_slice(&fs::read(root.join("receipt.json"))?)?;
     assert_eq!(receipt["outcome"], "pass");
-    assert_eq!(receipt["statement_audit"], "driver-pass");
+    assert_eq!(receipt["statement_audit"], "pass");
     assert_eq!(
         receipt["patch_sha256"],
         sha256(&root.join("port.patch"))?
@@ -813,5 +813,21 @@ fn the_semanteq_433_receipt_matches_its_patch() -> Result<()> {
         receipt["audit_driver"]["directions"],
         json!(["ref_to_cand:PASS", "cand_to_ref:PASS"])
     );
+    for (section, request, output) in [
+        ("repair_corpus", "audit-repair-request.json", "audit-repair-output.json"),
+        ("application", "audit-application-request.json", "audit-application-output.json"),
+        ("negative_control", "audit-negative-request.json", "audit-negative-output.json"),
+    ] {
+        assert_eq!(
+            receipt[section]["request_sha256"],
+            sha256(&root.join(request))?,
+            "{section}"
+        );
+        assert_eq!(
+            receipt[section]["output_sha256"],
+            sha256(&root.join(output))?,
+            "{section}"
+        );
+    }
     Ok(())
 }

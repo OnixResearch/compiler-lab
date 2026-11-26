@@ -687,12 +687,14 @@ These checks establish neither complete Wasm semantics, verifier soundness, rele
 `statement-audit` compares formal statement pairs with frozen references.
 It uses SemantEq `f92767000e14d11744580946980cf874324f5d19`, Lean `4.30.0-rc1`, and Mathlib `0c154d67103f74be3a0f2c509f72ccbf5be9f2a7`.
 Isolation preserves the global Lean toolchain and repair acceptance policy.
-The Lean 4.33 corpus profile is `unsupported`. Cross-version re-elaboration cannot preserve proof identity.
+The command's Lean 4.33 corpus profile remains `unsupported`. The 4.33 port below is a separate compatible profile. Cross-version re-elaboration cannot preserve proof identity.
 The [4.33 port](../validation/semanteq_433/receipt.json) applies a one-line `addDeclCore` patch and builds SemantEq and its executable on Lean 4.33.0.
 The exact-match fixture passes, and the changed-quantifier fixture stays inconclusive.
 The 4.33 audit driver passes both directions on a supplied-proof logical-rearrangement fixture.
+The repair-corpus final assertion passes both directions.
+The saturating-counter application obligation passes both directions.
+A changed final assertion is refused in both directions.
 The 4.30 audit profile stays in place.
-The repair-corpus and generated-case obligations remain open.
 
 ```sh
 nix develop .#statement-audit --command cargo build --locked

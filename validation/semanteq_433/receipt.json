@@ -2,8 +2,8 @@
   "schema": 1,
   "issue": 67,
   "outcome": "pass",
-  "scope": "semanteq-4.33-build-and-fixtures",
-  "statement_audit": "driver-pass",
+  "scope": "semanteq-4.33-port-and-audits",
+  "statement_audit": "pass",
   "semanteq": "f92767000e14d11744580946980cf874324f5d19",
   "lean": "leanprover/lean4:v4.33.0",
   "mathlib": {
@@ -28,6 +28,36 @@
     ],
     "refusals": 0
   },
+  "repair_corpus": {
+    "request": "audit-repair-request.json",
+    "request_sha256": "5e57395fce8073e1de557e8ba42f9933f94c8ce573891d422d0dde3378ee0913",
+    "output": "audit-repair-output.json",
+    "output_sha256": "6c2a7104ba80f6a41cbe5bbf580c7fa5a89525b728e0c84df26c93ada58cee00",
+    "directions": [
+      "ref_to_cand:PASS",
+      "cand_to_ref:PASS"
+    ],
+    "refusals": 0
+  },
+  "application": {
+    "request": "audit-application-request.json",
+    "request_sha256": "58faaa74ef27d72323b727318a9e89d7da896feae44cb67442f17f55dc28f6a8",
+    "output": "audit-application-output.json",
+    "output_sha256": "8a3870be739fe121fd12185aa04f751b2166ad5c6fec3575ca585906be6f43c0",
+    "directions": [
+      "ref_to_cand:PASS",
+      "cand_to_ref:PASS"
+    ],
+    "refusals": 0
+  },
+  "negative_control": {
+    "request": "audit-negative-request.json",
+    "request_sha256": "babf8f64ae9b23a84bca2e1f07ba38acc415c929e8b11ef2f39a223839e36509",
+    "output": "audit-negative-output.json",
+    "output_sha256": "89d42944b3260e391c049588ae37de7548f4153e5087925372d9ea5d1418b209",
+    "directions": 0,
+    "refusals": 2
+  },
   "fixtures": [
     {
       "id": "alpha-renaming",
@@ -46,8 +76,10 @@
     "The exact-match fixture needs no implication proof.",
     "The changed-quantifier fixture stays inconclusive.",
     "The supplied-proof logical-rearrangement fixture passes both directions.",
-    "The 4.30 audit fixtures are not yet re-pinned.",
-    "Repair-corpus and generated-case Lean 4.33 obligations remain open.",
-    "A build and a fixture run are not proof admission of any theorem."
+    "The repair-corpus final assertion passes both directions.",
+    "The saturating-counter application obligation passes both directions.",
+    "The changed final assertion is refused in both directions.",
+    "The 4.30 audit profile stays in place.",
+    "A build and an audit run are not proof admission of any theorem."
   ]
 }
