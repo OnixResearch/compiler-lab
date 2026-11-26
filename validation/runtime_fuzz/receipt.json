@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "issue": 164,
+  "checks": {
+    "harness": false,
+    "manifest": false,
+    "campaign": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No runtime fuzz harness or manifest exists.",
+    "The source-fuzz campaigns stay compile-only.",
+    "No property ran against a retained executable.",
+    "The default lanes stay unchanged."
+  ]
+}

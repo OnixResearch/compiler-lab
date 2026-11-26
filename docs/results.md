@@ -910,6 +910,14 @@ No U64 differential ran.
 The [receipt](../validation/vine_ivy/receipt.json) records the gate.
 This record tracks [#168](https://github.com/brittonr/compiler-lab/issues/168).
 
+### Runtime fuzz harness gate
+
+No runtime fuzz harness or manifest exists.
+The source-fuzz campaigns stay compile-only.
+No property ran against a retained executable.
+The [receipt](../validation/runtime_fuzz/receipt.json) records the gate.
+This record tracks [#164](https://github.com/brittonr/compiler-lab/issues/164).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
