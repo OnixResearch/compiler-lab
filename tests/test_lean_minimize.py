@@ -112,6 +112,43 @@ class LeanMinimizeTest(unittest.TestCase):
                 self.assertEqual(check["guard_exit"], 0, check)
             self.assertLess(report["reduced_bytes"], report["original_bytes"])
 
+    def test_minimizer_timeout_is_not_accepted(self):
+        import os
+        import stat
+
+        root = Path(__file__).resolve().parents[1]
+        toolchain = root / ".tools/lean4331/lean-4.33.1-darwin_aarch64"
+        if not (toolchain / "bin/lean").is_file():
+            self.skipTest("The pinned Lean toolchain is not built")
+
+        with tempfile.TemporaryDirectory() as out:
+            fake = Path(out) / "slow-minimize"
+            fake.write_text("#!/bin/sh\nsleep 10\nexit 0\n")
+            fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+            assert os.access(fake, os.X_OK)
+            report_path = Path(out) / "out/report.json"
+            process = subprocess.run(
+                [
+                    sys.executable,
+                    str(root / "validation/lean_minimize/run.py"),
+                    "--out",
+                    str(Path(out) / "out"),
+                    "--minimizer",
+                    str(fake),
+                    "--timeout-ms",
+                    "5000",
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            self.assertNotEqual(process.returncode, 0)
+            report = json.loads(report_path.read_text())
+            self.assertEqual(report["outcome"], "fail")
+            self.assertTrue(report["minimize"]["timeout"])
+            self.assertIsNone(report["minimize"]["exit"])
+
     def test_failed_final_replay_is_not_accepted(self):
         import os
         import stat

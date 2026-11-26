@@ -28,6 +28,7 @@
 - Retain the Lean guard policy and Lake configuration.
 - Check the Lean guard after each minimizer pass.
 - Record Lean project source and import provenance.
+- Test a Lean minimizer timeout.
 - Pin and build the Lean diagnostic minimizer.
 - Add localization and reproduction attribution to pipeline reports.
 - Test a stale Charon executable in the pipeline recheck.
