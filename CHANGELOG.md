@@ -5,6 +5,7 @@
 - Bind the repair run consumer to the claim contract and postcondition identities.
 - Require a clean repair summary with no unknown, unsupported, or rejected rows.
 - Add pinned cfg-if 1.0.5, equivalent 1.0.3, and colorchoice 1.0.5 independent-project corpus snapshots.
+- Run the pinned corpus and external consumer tests in the protocol workflow.
 - Add a Lean library identity check and build command.
 - Record the CIRCT HW/Comb export gate for the signed-scale pilot.
 - Add a live ast-grep mutation provider to source-fuzz.
