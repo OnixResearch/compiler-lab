@@ -26,6 +26,7 @@
 - Replay the exact retained wasm2c translation.
 - Report wasm2c translation and availability failures.
 - Add a bounded-buffer memory wasm2c profile.
+- Run the bounded-buffer memory through spacewasm.
 - Test a trap module on the wasm2c and Wasm routes.
 - Test separate wasm2c instance lifetimes.
 - Retain tool-supplied LLBC span mappings.

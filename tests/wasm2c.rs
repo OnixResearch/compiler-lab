@@ -342,8 +342,6 @@ fn a_bounded_buffer_case_matches_the_memory() {
         .arg(&wasm2c)
         .arg("--wabt-root")
         .arg(&wabt)
-        .arg("--engines")
-        .arg("cranelift")
         .arg("--min-free-mib")
         .arg("0")
         .output()
@@ -354,7 +352,7 @@ fn a_bounded_buffer_case_matches_the_memory() {
     assert_eq!(report["outcome"], "pass");
     assert_eq!(report["expected"], serde_json::json!(expected));
     let observations = report["observations"].as_array().unwrap();
-    assert_eq!(observations.len(), 3);
+    assert_eq!(observations.len(), 4);
     for observation in observations {
         assert_eq!(observation["matched"], true, "{observation}");
         assert_eq!(observation["values"], serde_json::json!(expected));
