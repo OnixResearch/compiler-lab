@@ -74,6 +74,46 @@ class LeanMinimizeTest(unittest.TestCase):
             self.assertTrue(report["sorry_introduced"])
             self.assertIn("sorry", (Path(out) / "reduced.lean").read_text())
 
+    def test_failed_final_replay_is_not_accepted(self):
+        import os
+        import stat
+
+        root = Path(__file__).resolve().parents[1]
+        toolchain = root / ".tools/lean4331/lean-4.33.1-darwin_aarch64"
+        if not (toolchain / "bin/lean").is_file():
+            self.skipTest("The pinned Lean toolchain is not built")
+
+        with tempfile.TemporaryDirectory() as out:
+            fake = Path(out) / "fake-minimize"
+            fake.write_text(
+                "#!/bin/sh\nout=''\nprev=''\nfor arg in \"$@\"; do\n"
+                "  if [ \"$prev\" = \"-o\" ]; then out=\"$arg\"; fi\n"
+                "  prev=\"$arg\"\ndone\n"
+                "printf 'this is not Lean\\n' > \"$out\"\nexit 0\n"
+            )
+            fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+            assert os.access(fake, os.X_OK)
+            report_path = Path(out) / "out/report.json"
+            process = subprocess.run(
+                [
+                    sys.executable,
+                    str(root / "validation/lean_minimize/run.py"),
+                    "--out",
+                    str(Path(out) / "out"),
+                    "--minimizer",
+                    str(fake),
+                ],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+            self.assertNotEqual(process.returncode, 0)
+            report = json.loads(report_path.read_text())
+            self.assertEqual(report["outcome"], "fail")
+            self.assertFalse(report["marker_present"])
+            self.assertNotEqual(report["reduced_guard"]["exit"], 0)
+
     def test_substituted_toolchain_is_not_accepted(self):
         root = Path(__file__).resolve().parents[1]
         minimizer = root / ".tools/lean-minimizer/.lake/build/bin/minimize"
