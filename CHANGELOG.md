@@ -17,6 +17,7 @@
 - Declare and check the bundle entry and ABI.
 - Retain and check the glue support input in the bundle.
 - Test a stale successful pipeline bundle report.
+- Reject a missing bundle artifact.
 - Retain tool-supplied LLBC span mappings.
 - Retain generated C line mappings in the pipeline provenance.
 - Detect stale pipeline span mappings.

@@ -376,6 +376,35 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
         .unwrap();
     assert_eq!(support_check["matches"], false);
 
+    let header = out.join(
+        bundle["artifacts"]["headers"][0]["path"]
+            .as_str()
+            .unwrap(),
+    );
+    fs::remove_file(&header).unwrap();
+    let missing_out = root.join("replay-missing");
+    let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
+        .args(["validate", "pipeline", "--out"])
+        .arg(&missing_out)
+        .arg("--replay-bundle")
+        .arg(out.join("cases/0000000000000001/bundle.json"))
+        .arg("--min-free-mib")
+        .arg("0")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let missing: serde_json::Value =
+        serde_json::from_slice(&fs::read(missing_out.join("replay.json")).unwrap()).unwrap();
+    assert_eq!(missing["outcome"], "fail");
+    assert_eq!(missing["all_artifacts_match"], false);
+    let header_check = missing["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|check| check["label"] == "headers")
+        .unwrap();
+    assert_eq!(header_check["matches"], false);
+
     let reduce_out = root.join("reduced");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))
         .args(["validate", "pipeline", "--out"])
