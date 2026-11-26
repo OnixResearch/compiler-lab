@@ -58,6 +58,24 @@
     "directions": 0,
     "refusals": 2
   },
+  "controls": {
+    "missing_second_direction": {
+      "request": "audit-missing-direction-request.json",
+      "request_sha256": "531f64f5d89c19779a91cb4155857c7d7892e53ddcbe8d0d26e715674be09fe3",
+      "stdout": "audit-missing-direction.out",
+      "stdout_sha256": "5ff7e9fb36aa96e755ad4215c96e4ffb6caf9f1877843ae4e83048e96591728d",
+      "outcome": "refused",
+      "exit_code": 1
+    },
+    "extra_assumption": {
+      "request": "audit-extra-request.json",
+      "request_sha256": "0735c62acc9451ae0b0e9db3673ad4561dc7bcf6b41bc89f4f7d11580b6df87b",
+      "output": "audit-extra-output.json",
+      "output_sha256": "5f31b21d3ca827e7dac458578e35551af370317a0c51d101341cabec87cd131b",
+      "directions": 0,
+      "refusals": 2
+    }
+  },
   "fixtures": [
     {
       "id": "alpha-renaming",
@@ -79,6 +97,8 @@
     "The repair-corpus final assertion passes both directions.",
     "The saturating-counter application obligation passes both directions.",
     "The changed final assertion is refused in both directions.",
+    "A missing second direction is refused.",
+    "An extra assumption is refused in both directions.",
     "The 4.30 audit profile stays in place.",
     "A build and an audit run are not proof admission of any theorem."
   ]

@@ -813,6 +813,22 @@ fn the_semanteq_433_receipt_matches_its_patch() -> Result<()> {
         receipt["audit_driver"]["directions"],
         json!(["ref_to_cand:PASS", "cand_to_ref:PASS"])
     );
+    assert_eq!(
+        receipt["controls"]["missing_second_direction"]["request_sha256"],
+        sha256(&root.join("audit-missing-direction-request.json"))?
+    );
+    assert_eq!(
+        receipt["controls"]["missing_second_direction"]["stdout_sha256"],
+        sha256(&root.join("audit-missing-direction.out"))?
+    );
+    assert_eq!(
+        receipt["controls"]["extra_assumption"]["request_sha256"],
+        sha256(&root.join("audit-extra-request.json"))?
+    );
+    assert_eq!(
+        receipt["controls"]["extra_assumption"]["output_sha256"],
+        sha256(&root.join("audit-extra-output.json"))?
+    );
     for (section, request, output) in [
         ("repair_corpus", "audit-repair-request.json", "audit-repair-output.json"),
         ("application", "audit-application-request.json", "audit-application-output.json"),

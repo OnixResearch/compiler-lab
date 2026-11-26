@@ -693,7 +693,7 @@ The exact-match fixture passes, and the changed-quantifier fixture stays inconcl
 The 4.33 audit driver passes both directions on a supplied-proof logical-rearrangement fixture.
 The repair-corpus final assertion passes both directions.
 The saturating-counter application obligation passes both directions.
-A changed final assertion is refused in both directions.
+A changed final assertion, a missing second direction, and an extra assumption are refused.
 The 4.30 audit profile stays in place.
 
 ```sh
