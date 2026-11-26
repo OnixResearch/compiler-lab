@@ -823,6 +823,13 @@ The exit code is not treated as verification evidence.
 The [receipt](../validation/flux/receipt.json) records the gate.
 This record tracks [#206](https://github.com/brittonr/compiler-lab/issues/206).
 
+### Effect normal-form gate
+
+Issue #194 owns the extraction semantics, and it remains open.
+No finite rule catalog or normal-form checker ran.
+The [receipt](../validation/effect_normal_form/receipt.json) records the gate.
+This record tracks [#195](https://github.com/brittonr/compiler-lab/issues/195).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.
