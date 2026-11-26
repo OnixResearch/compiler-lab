@@ -217,35 +217,46 @@ def main():
         "text": header_matches[0]["text"][:120],
     }
 
-    unsupported_rule = LANE / "controls/unsupported-lean.yml"
-    unsupported = run(
-        [
-            str(options.ast_grep),
-            "scan",
-            "--config",
-            str(config),
-            "--custom-languages",
-            "allow",
-            "--rule",
-            str(unsupported_rule),
-            "--json",
-            str(reference),
-        ],
-        check=False,
-    )
-    if unsupported.returncode == 0:
-        return fail(
-            options.out,
-            "fail",
-            "The unregistered Lean language was accepted",
+    unsupported_controls = []
+    for language in manifest["unsupported_languages"]:
+        unsupported_rule = options.run_dir / f"unsupported-{language}.yml"
+        unsupported_rule.write_text(
+            f"id: unsupported-{language}\n"
+            f"language: {language}\n"
+            "severity: hint\n"
+            "message: This language is not registered for the HDL pilot.\n"
+            "rule:\n"
+            "  pattern: $A\n"
         )
-    unsupported_control = {
-        "path": "controls/unsupported-lean.yml",
-        "sha256": sha256(unsupported_rule),
-        "outcome": "rejected",
-        "exit_code": unsupported.returncode,
-        "detail": "ast-grep rejects an unregistered language",
-    }
+        unsupported = run(
+            [
+                str(options.ast_grep),
+                "scan",
+                "--config",
+                str(config),
+                "--custom-languages",
+                "allow",
+                "--rule",
+                str(unsupported_rule),
+                "--json",
+                str(reference),
+            ],
+            check=False,
+        )
+        if unsupported.returncode == 0:
+            return fail(
+                options.out,
+                "fail",
+                f"The unregistered {language} language was accepted",
+            )
+        unsupported_controls.append(
+            {
+                "language": language,
+                "outcome": "rejected",
+                "exit_code": unsupported.returncode,
+                "detail": "ast-grep rejects an unregistered language",
+            }
+        )
 
     if len(matches) != 1:
         return fail(
@@ -418,7 +429,7 @@ def main():
         },
         "fixtures": fixtures,
         "header_control": header_control,
-        "unsupported_control": unsupported_control,
+        "unsupported_controls": unsupported_controls,
         "unsupported_languages": manifest["unsupported_languages"],
         "controls": controls,
         "noop_control": {

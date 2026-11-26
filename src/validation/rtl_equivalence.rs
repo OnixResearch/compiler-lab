@@ -1890,14 +1890,20 @@ mod tests {
                 "{name}"
             );
         }
-        for key in ["header_control", "unsupported_control"] {
-            let path = receipt[key]["path"].as_str().expect("A rule has a path");
-            assert_eq!(
-                receipt[key]["sha256"],
-                sha256_hex(&std::fs::read(root.join(path))?),
-                "{key}"
-            );
-        }
+        let header = receipt["header_control"]["path"]
+            .as_str()
+            .expect("The header rule has a path");
+        assert_eq!(
+            receipt["header_control"]["sha256"],
+            sha256_hex(&std::fs::read(root.join(header))?)
+        );
+        let unsupported = receipt["unsupported_controls"]
+            .as_array()
+            .expect("The receipt has unsupported controls");
+        assert_eq!(unsupported.len(), 3);
+        assert!(unsupported
+            .iter()
+            .all(|control| control["outcome"] == "rejected"));
         Ok(())
     }
 

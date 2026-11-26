@@ -1,6 +1,0 @@
-id: unsupported-lean
-language: lean
-severity: hint
-message: This language is not registered for the HDL pilot.
-rule:
-  pattern: theorem

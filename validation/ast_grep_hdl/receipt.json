@@ -2,7 +2,7 @@
   "schema": 1,
   "issue": 113,
   "outcome": "pass",
-  "commit": "89d31df20948cb55b412094858ba3390b8ec951e",
+  "commit": "c9abfc4be34fc9bcad7d2060655ce9edc2a5e7f4",
   "manifest_sha256": "0bfdad37a57db03d3a917e8ea2e30bb524dbba0b99e52b496b384dff26118675",
   "grammar": {
     "repository": "https://github.com/gmlarumbe/tree-sitter-systemverilog",
@@ -131,13 +131,26 @@
     "outcome": "rejected",
     "text": "module signed_scale(\n  input  [63:0] x,\n  input  [63:0] y,\n  output [63:0] out\n);\n  assign out = $unsigned($signed(x) >>"
   },
-  "unsupported_control": {
-    "path": "controls/unsupported-lean.yml",
-    "sha256": "5023db3a60ae6fc88b511a8ba4d7423b681b64b3cc2a545fb683238fb99a0adf",
-    "outcome": "rejected",
-    "exit_code": 8,
-    "detail": "ast-grep rejects an unregistered language"
-  },
+  "unsupported_controls": [
+    {
+      "language": "futhark",
+      "outcome": "rejected",
+      "exit_code": 8,
+      "detail": "ast-grep rejects an unregistered language"
+    },
+    {
+      "language": "lean",
+      "outcome": "rejected",
+      "exit_code": 8,
+      "detail": "ast-grep rejects an unregistered language"
+    },
+    {
+      "language": "verus",
+      "outcome": "rejected",
+      "exit_code": 8,
+      "detail": "ast-grep rejects an unregistered language"
+    }
+  ],
   "unsupported_languages": [
     "futhark",
     "lean",
