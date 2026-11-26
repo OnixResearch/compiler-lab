@@ -17,7 +17,7 @@ use rustc_borrowck::consumers::{ConsumerOptions, get_bodies_with_borrowck_facts}
 use rustc_mir_dataflow::move_paths::MoveData;
 use rustc_driver::{Callbacks, Compilation};
 use rustc_interface::interface::Compiler;
-use rustc_middle::mir::TerminatorKind;
+use rustc_middle::mir::{Operand, StatementKind, TerminatorKind};
 use rustc_middle::util::Providers;
 use rustc_middle::ty::TyCtxt;
 use rustc_session::Session;
@@ -80,11 +80,33 @@ fn record(tcx: TyCtxt<'_>, def_id: rustc_span::def_id::LocalDefId) {
         .collect();
     moved.sort();
     let exit = moved.join(" ");
+    let mut writes: Vec<String> = Vec::new();
+    let mut calls: Vec<String> = Vec::new();
+    for block in body.body.basic_blocks.iter() {
+        for statement in &block.statements {
+            if let StatementKind::Assign(assign) = &statement.kind {
+                let (place, _) = &**assign;
+                writes.push(format!("{:?}", place));
+            }
+        }
+        if let TerminatorKind::Call { func, .. } = &block.terminator().kind
+            && let Operand::Constant(constant) = func
+            && let rustc_middle::ty::TyKind::FnDef(def, _) = constant.const_.ty().kind()
+        {
+            calls.push(escape(&tcx.def_path_str(*def)));
+        }
+    }
+    writes.sort();
+    writes.dedup();
+    calls.sort();
+    calls.dedup();
     ITEMS.lock().unwrap().push(format!(
-        "{{\"name\":\"{}\",\"borrows\":{},\"drops\":{},\"exit\":\"{}\"}}",
+        "{{\"name\":\"{}\",\"borrows\":{},\"drops\":{},\"writes\":{},\"calls\":{},\"exit\":\"{}\"}}",
         escape(&name),
         serde_like(&borrows),
         drops,
+        serde_like(&writes),
+        serde_like(&calls),
         escape(&exit),
     ));
 }

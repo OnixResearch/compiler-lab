@@ -1039,8 +1039,10 @@ The `caller` body exposes three mutable borrows: `(*_1)`, `(*_5)`, and `_2`.
 The pure and callee bodies show no borrow because the mutable reference arrives as a parameter.
 The extractor also exports `MoveData` move-outs with their places and locations, and counts `Drop` terminators per body.
 The `consume` body owns a `String` and shows two drop terminators.
-The [receipt](../validation/smir_extract/borrowck-receipt.json) records the borrows, moves, and drops.
-No may-effect summary ran.
+It exports each assigned place and each direct call target.
+The `write_through` body writes `(*_1)`, and `checked_set` writes `((*_1).0: u64)`.
+The [receipt](../validation/smir_extract/borrowck-receipt.json) records the borrows, moves, drops, writes, and calls.
+The sets are raw body facts, not an interprocedural may-effect summary.
 Numeric compiler ids never leave the process.
 The fixture covers a cross-module call (`inner::helper`), a generic `wrap` instance, a struct, a branch, and a tuple return.
 
