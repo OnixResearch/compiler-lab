@@ -2952,10 +2952,10 @@ mod tests {
         let binary = std::env::var("CARGO_BIN_EXE_compiler-lab")
             .unwrap_or_else(|_| "target/debug/compiler-lab".to_owned());
         let work = tempfile::tempdir().expect("The work area opens");
-        let rocq_ocamlpath =
-            "/nix/store/v4mbjc9w1nk9mk75sv9csfkjsmqm9jh8-ocaml4.14.3-zarith-1.14/lib/ocaml/4.14.3/site-lib";
+        let rocq_ocamlpath = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(".tools/lane-tools/zarith4/lib/ocaml/4.14.3/site-lib");
         let output = std::process::Command::new(&binary)
-            .env("OCAMLPATH", rocq_ocamlpath)
+            .env("OCAMLPATH", &rocq_ocamlpath)
             .args(["run", "--lane", "rocq", "--cases", "1", "--size", "3"])
             .args(["--timeout-ms", "300000", "--out"])
             .arg(work.path().join("out"))
