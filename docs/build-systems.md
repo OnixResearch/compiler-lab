@@ -10,6 +10,7 @@ Topics: [Adapters](#adapters) · [Setup](#setup-and-phases) · [Native tools](#b
 Each adapter uses the same source snapshot, compiler, target, profile, features, and lockfile.
 The Bazel source identity ignores its generated manifests, target tree, and module lock.
 The Bazel actions receive `CC`, `CXX`, `LIBTOOL`, and the `libiconv` library path.
+The [Bazel receipt](../validation/build_system/bazel-receipt.json) records the pass for the corpus fixture and the self-probe.
 The existing `rustPlatform.buildRustPackage` package stays the Nixpkgs baseline.
 The default shell and compiler lanes stay unchanged.
 
