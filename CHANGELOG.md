@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Name the adapter and wasm2c commands in the guide.
+- Find a working C compiler for the chicken control.
+- Pin the F* and Rocq OCaml closures for the lane tests.
+- Read the Rocq zarith path from the lane tools.
 - Record Charon stage failures in the translation pipeline.
 - Retain the failed Charon source in the stage failure.
 - Replay retained pipeline stage failures.
