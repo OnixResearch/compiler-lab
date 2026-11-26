@@ -365,10 +365,11 @@ External output does not confirm a compiler defect.
 Its report holds `projects`, `setup_outcome`, and `test_scope` next to `error`.
 The built-in workspace has two crates and a controlled dependency edit.
 
-The tracked `validation/corpus/manifest.json` pins `cfg-if` 1.0.5, `equivalent` 1.0.3, `colorchoice` 1.0.5, `form_urlencoded` 1.2.2, and `stable_deref_trait` 1.2.1 as independent projects.
+The tracked `validation/corpus/manifest.json` pins `cfg-if` 1.0.5, `equivalent` 1.0.3, `colorchoice` 1.0.5, `form_urlencoded` 1.2.2, `stable_deref_trait` 1.2.1, and `number_prefix` 0.4.0 as independent projects.
 The snapshot and lock file have BLAKE3 identities.
-The first three and the fifth crates have no runtime or development dependencies.
+The crates other than `form_urlencoded` have no runtime or development dependencies.
 `form_urlencoded` uses a vendored `percent-encoding` source.
+The `number_prefix` snapshot removes absolute exclude paths from its published manifest.
 
 `--manifest` selects schema 1 project data with BLAKE3 tree identities.
 `--allow-git` allows HTTPS acquisition at exact commits.

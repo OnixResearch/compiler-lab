@@ -70,6 +70,20 @@
       "cargo_lock_blake3": "3ca4595537704bfe509029db3c33c90f0c8926f0c11deb787efc92aab487d0a7",
       "manifest": "Cargo.toml",
       "expected_reference": "success"
+    },
+    {
+      "name": "number_prefix",
+      "origin": "https://crates.io/crates/number_prefix/0.4.0",
+      "source": {
+        "kind": "snapshot",
+        "path": "number_prefix-0.4.0",
+        "blake3": "61b639d814a540ff0aa328833d0d4eb2461e53890c5cd7ae8da8203290c1165d"
+      },
+      "license": "MIT",
+      "cargo_lock": "Cargo.lock",
+      "cargo_lock_blake3": "3bfd7cf2af4a979fc7c2a888a18f6fb4f8d84d37e7c4aa2f295a9152100da03f",
+      "manifest": "Cargo.toml",
+      "expected_reference": "success"
     }
   ]
 }
