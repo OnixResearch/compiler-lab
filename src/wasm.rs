@@ -250,7 +250,7 @@ fn emit_switch(function: &mut Function, cases: &[(u64, Op, u64)], default: (Op, 
     if let Some((minimum, maximum)) = bounds.filter(|(minimum, maximum)| maximum - minimum < 256) {
         let width = (maximum - minimum + 1) as usize;
         let depth = cases.len() as u32;
-        let mut targets = [depth; 256];
+        let mut targets = vec![depth; width];
         function.instruction(&Instruction::Block(BlockType::Empty));
         for (index, &(label, _, _)) in cases.iter().enumerate().rev() {
             function.instruction(&Instruction::Block(BlockType::Empty));
@@ -266,7 +266,7 @@ fn emit_switch(function: &mut Function, cases: &[(u64, Op, u64)], default: (Op, 
         function.instruction(&Instruction::I64Const(minimum as i64));
         function.instruction(&Instruction::I64Sub);
         function.instruction(&Instruction::I32WrapI64);
-        function.instruction(&Instruction::BrTable((&targets[..width]).into(), depth));
+        function.instruction(&Instruction::BrTable((&targets[..]).into(), depth));
         for (index, &(_, op, immediate)) in cases.iter().enumerate() {
             function.instruction(&Instruction::End);
             emit_scalar(function, op, Operand::Mixed, immediate);
