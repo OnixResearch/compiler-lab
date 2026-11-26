@@ -51,6 +51,7 @@ fn a_charon_crash_is_a_translator_stage_failure() {
     assert_eq!(failures.len(), 1);
     assert_eq!(failures[0]["stage"], "charon");
     assert_eq!(failures[0]["category"], "translator_crash");
+    assert_eq!(failures[0]["attribution"], "localized");
     assert_eq!(failures[0]["seed"], 1);
     assert_eq!(failures[0]["tool"], "0.1.304");
     assert!(
@@ -80,6 +81,7 @@ fn a_charon_crash_is_a_translator_stage_failure() {
     let recheck: serde_json::Value =
         serde_json::from_slice(&fs::read(recheck_out.join("recheck.json")).unwrap()).unwrap();
     assert_eq!(recheck["outcome"], "pass");
+    assert_eq!(recheck["attribution"], "reproduced");
     assert_eq!(recheck["source_hash_matches"], true);
     assert_eq!(recheck["tool_matches"], true);
     assert_eq!(recheck["diagnostic_matches"], true);
@@ -102,6 +104,7 @@ fn a_charon_crash_is_a_translator_stage_failure() {
     let reduction: serde_json::Value =
         serde_json::from_slice(&fs::read(reduce_out.join("reduction.json")).unwrap()).unwrap();
     assert_eq!(reduction["outcome"], "pass");
+    assert_eq!(reduction["attribution"], "reproduced");
     assert_eq!(reduction["reduced_size"], 3);
     assert_eq!(reduction["final_replay_matches"], true);
     assert_eq!(reduction["original_source_matches"], true);
@@ -129,6 +132,7 @@ fn a_charon_crash_is_a_translator_stage_failure() {
     let replay: serde_json::Value =
         serde_json::from_slice(&fs::read(replay_out.join("recheck.json")).unwrap()).unwrap();
     assert_eq!(replay["outcome"], "pass");
+    assert_eq!(replay["attribution"], "reproduced");
     assert_eq!(replay["source_hash_matches"], true);
     assert_eq!(replay["diagnostic_matches"], true);
 
@@ -257,6 +261,7 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
         .iter()
         .find(|failure| failure["category"] == "execution_disagreement")
         .unwrap();
+    assert_eq!(failure["attribution"], "localized");
     assert_eq!(failure["stage"], "c-execution");
     assert!(
         failure["diagnostic"]
@@ -305,6 +310,7 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     let reduction: serde_json::Value =
         serde_json::from_slice(&fs::read(reduce_out.join("reduction.json")).unwrap()).unwrap();
     assert_eq!(reduction["outcome"], "pass");
+    assert_eq!(reduction["attribution"], "reproduced");
     assert_eq!(reduction["final_matches"], true);
     assert_eq!(reduction["tool_matches"], true);
     assert_eq!(reduction["original_source_matches"], true);

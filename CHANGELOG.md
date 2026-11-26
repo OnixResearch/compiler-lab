@@ -15,6 +15,7 @@
 - Categorize Charon failures and reject extractor rejections as crash targets.
 - Categorize C compile failures and guard the wrong-result reducer.
 - Test the pipeline C compile timeout category.
+- Add localization and reproduction attribution to pipeline reports.
 - Test a stale Charon executable in the pipeline recheck.
 - Stop the pipeline on a Rust reference disagreement.
 - Retain LLBC error messages and test unsupported Charon input.

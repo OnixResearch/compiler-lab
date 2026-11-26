@@ -134,6 +134,7 @@ struct SpanMapping {
 struct StageFailure {
     stage: String,
     category: String,
+    attribution: String,
     diagnostic: String,
     seed: u64,
     source: String,
@@ -344,6 +345,7 @@ fn run_case(
             report.failures.push(StageFailure {
                 stage: "charon".to_owned(),
                 category: charon_failure_category(&error_text).to_owned(),
+                attribution: "localized".to_owned(),
                 diagnostic: first_line(&error_text),
                 seed,
                 source: work
@@ -488,6 +490,7 @@ fn run_case(
         report.failures.push(StageFailure {
             stage: "reference".to_owned(),
             category: "reference_disagreement".to_owned(),
+            attribution: "localized".to_owned(),
             diagnostic: detail,
             seed,
             source: relative(&work.join("charon/source.rs")),
@@ -535,6 +538,7 @@ fn run_case(
                 report.failures.push(StageFailure {
                     stage: "c-execution".to_owned(),
                     category: c_failure_category(&error_text).to_owned(),
+                attribution: "localized".to_owned(),
                     diagnostic: first_line(&error_text),
                     seed,
                     source: relative(&work.join("charon/source.rs")),
@@ -567,6 +571,7 @@ fn run_case(
             report.failures.push(StageFailure {
                 stage: "c-execution".to_owned(),
                 category: "execution_disagreement".to_owned(),
+                attribution: "localized".to_owned(),
                 diagnostic: detail,
                 seed,
                 source: work
@@ -943,6 +948,7 @@ fn reduce_c_execution(
         "reduced_inputs": [input],
         "proposals": [{"inputs": [input], "matched": first_match}],
         "tool_matches": tool_matches,
+        "attribution": if passed { "reproduced" } else { "unverified" },
         "original_source_matches": original_source_matches,
         "source": source,
         "source_blake3": source_blake3,
@@ -1108,6 +1114,7 @@ fn reduce_pipeline(session: &mut Session, retained: &Path, options: &Options) ->
         "reduced_size": reduced_size,
         "budget": options.reduce_budget,
         "tool_matches": tool_matches,
+        "attribution": if passed { "reproduced" } else { "unverified" },
         "original_source_matches": original_source_matches,
         "source": reduced_size.map(|_| "reduced/source.rs"),
         "source_blake3": if reduced_size.is_some() { Some(source_blake3) } else { None },
@@ -1266,6 +1273,7 @@ fn replay_pipeline(session: &mut Session, retained: &Path, options: &Options) ->
         "source_hash_matches": source_hash_matches,
         "tool_matches": tool_matches,
         "diagnostic_matches": diagnostic_matches,
+        "attribution": if passed { "reproduced" } else { "unverified" },
         "original": {"diagnostic": original, "tool": recorded_tool, "tool_blake3": recorded_tool_hash},
         "replayed": {"diagnostic": replayed, "tool": charon_version, "tool_blake3": charon_blake3},
         "detail": if passed {
