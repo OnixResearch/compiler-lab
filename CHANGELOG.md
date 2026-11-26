@@ -10,6 +10,7 @@
 - Record per-case source, LLBC, and C provenance in the pipeline.
 - Retain tool-supplied LLBC span mappings.
 - Retain generated C line mappings in the pipeline provenance.
+- Detect stale pipeline span mappings.
 - Record the zero-offset dense-default replay result.
 - Record the shallow dense-default replay result.
 - Size the dense switch target table to its span.

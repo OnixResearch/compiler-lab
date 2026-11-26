@@ -173,7 +173,7 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     let charon = root.join("bin/charon");
     fs::write(
         &charon,
-        "#!/bin/sh\ndest=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--dest-file\" ]; then dest=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nif [ \"$1\" = \"--version\" ]; then echo 0.1.304; exit 0; fi\nprintf '{\"charon_version\":\"0.1.304\",\"has_errors\":false}' > \"$dest\"\nexit 0\n",
+        "#!/bin/sh\ndest=''\nprev=''\nfor arg in \"$@\"; do\n  if [ \"$prev\" = \"--dest-file\" ]; then dest=\"$arg\"; fi\n  prev=\"$arg\"\ndone\nif [ \"$1\" = \"--version\" ]; then echo 0.1.304; exit 0; fi\nprintf '{\"charon_version\":\"0.1.304\",\"has_errors\":false,\"functions\":[{\"span\":{\"file\":\"src/lib.rs\",\"start\":1,\"end\":2,\"source_blake3\":\"stale\"}}]}' > \"$dest\"\nexit 0\n",
     )
     .unwrap();
     fs::set_permissions(&charon, fs::Permissions::from_mode(0o755)).unwrap();
@@ -225,17 +225,21 @@ fn a_wrong_c_result_is_an_execution_stage_failure() {
     assert!(failure["observed"].is_number());
     let provenance = report["provenance"].as_array().unwrap().first().unwrap();
     assert_eq!(provenance["case"], 1);
-    assert_eq!(provenance["mapping_status"], "tool_supplied");
-    assert_eq!(provenance["span_count"], 1);
+    assert_eq!(provenance["mapping_status"], "stale");
+    assert_eq!(provenance["span_count"], 2);
     assert_eq!(provenance["source_blake3"], failure["input_blake3"]);
     assert!(provenance["llbc_blake3"].is_string());
     assert_eq!(provenance["c"].as_array().unwrap().len(), 1);
-    let mapping = &provenance["mappings"][0];
-    assert_eq!(mapping["artifact"], "c");
+    let mappings = provenance["mappings"].as_array().unwrap();
+    let llbc = mappings.iter().find(|mapping| mapping["artifact"] == "llbc").unwrap();
+    assert_eq!(llbc["stale"], true);
+    assert_eq!(llbc["file"], "src/lib.rs");
+    let mapping = mappings.iter().find(|mapping| mapping["artifact"] == "c").unwrap();
     assert_eq!(mapping["file"], "src/lib.rs");
     assert_eq!(mapping["start"], 7);
     assert_eq!(mapping["origin"], "tool_supplied");
     assert_eq!(mapping["verified"], false);
+    assert!(mapping["stale"].is_null());
 
     let reduce_out = root.join("reduced");
     let output = Command::new(env!("CARGO_BIN_EXE_compiler-lab"))

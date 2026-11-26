@@ -125,6 +125,8 @@ struct SpanMapping {
     end: Option<u64>,
     origin: String,
     verified: bool,
+    source_blake3: Option<String>,
+    stale: Option<bool>,
 }
 
 #[derive(Debug, Serialize)]
@@ -427,8 +429,9 @@ fn run_case(
             .map(|path| path.display().to_string())
             .unwrap_or_default()
     };
+    let source_blake3 = blake3::hash(probe.as_bytes()).to_hex().to_string();
     let mut mappings = Vec::new();
-    collect_spans(&root, "", &mut mappings);
+    collect_spans(&root, "", &source_blake3, &mut mappings);
     for path in &generated {
         collect_c_lines(path, &relative(path), &mut mappings)?;
     }
@@ -436,13 +439,15 @@ fn run_case(
     report.provenance.push(CaseProvenance {
         case: seed,
         source: relative(&work.join("charon/source.rs")),
-        source_blake3: blake3::hash(probe.as_bytes()).to_hex().to_string(),
+        source_blake3,
         llbc: relative(&llbc_path),
         llbc_blake3: hash_file(&llbc_path)?,
         c: generated.iter().map(|path| relative(path)).collect(),
         c_blake3: report.generated_c_blake3.clone().unwrap_or_default(),
         span_count,
-        mapping_status: if span_count == 0 {
+        mapping_status: if mappings.iter().any(|mapping| mapping.stale == Some(true)) {
+            "stale".to_owned()
+        } else if span_count == 0 {
             "unavailable".to_owned()
         } else {
             "tool_supplied".to_owned()
@@ -1178,7 +1183,12 @@ fn diagnostic_signature(text: &str) -> String {
         .to_lowercase()
 }
 
-fn collect_spans(value: &serde_json::Value, path: &str, mappings: &mut Vec<SpanMapping>) {
+fn collect_spans(
+    value: &serde_json::Value,
+    path: &str,
+    source_blake3: &str,
+    mappings: &mut Vec<SpanMapping>,
+) {
     match value {
         serde_json::Value::Object(map) => {
             for (key, value) in map {
@@ -1188,6 +1198,13 @@ fn collect_spans(value: &serde_json::Value, path: &str, mappings: &mut Vec<SpanM
                     format!("{path}.{key}")
                 };
                 if key == "span" {
+                    let recorded = value
+                        .get("source_blake3")
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::to_owned);
+                    let stale = recorded
+                        .as_deref()
+                        .map(|recorded| recorded != source_blake3);
                     mappings.push(SpanMapping {
                         artifact: "llbc".to_owned(),
                         path: next.clone(),
@@ -1199,14 +1216,16 @@ fn collect_spans(value: &serde_json::Value, path: &str, mappings: &mut Vec<SpanM
                         end: value.get("end").and_then(serde_json::Value::as_u64),
                         origin: "tool_supplied".to_owned(),
                         verified: false,
+                        source_blake3: recorded,
+                        stale,
                     });
                 }
-                collect_spans(value, &next, mappings);
+                collect_spans(value, &next, source_blake3, mappings);
             }
         }
         serde_json::Value::Array(items) => {
             for (index, value) in items.iter().enumerate() {
-                collect_spans(value, &format!("{path}[{index}]"), mappings);
+                collect_spans(value, &format!("{path}[{index}]"), source_blake3, mappings);
             }
         }
         _ => {}
@@ -1234,6 +1253,8 @@ fn collect_c_lines(path: &Path, artifact: &str, mappings: &mut Vec<SpanMapping>)
             end: None,
             origin: "tool_supplied".to_owned(),
             verified: false,
+            source_blake3: None,
+            stale: None,
         });
     }
     Ok(())
@@ -1292,6 +1313,7 @@ mod tests {
         collect_spans(
             &serde_json::json!({"charon_version": "0.1.304"}),
             "",
+            "source",
             &mut mappings,
         );
         assert!(mappings.is_empty());
@@ -1300,6 +1322,7 @@ mod tests {
                 "functions": [{"span": {"file": "src/lib.rs", "start": 1, "end": 2}}]
             }),
             "",
+            "source",
             &mut mappings,
         );
         assert_eq!(mappings.len(), 1);
@@ -1308,6 +1331,16 @@ mod tests {
         assert_eq!(mappings[0].start, Some(1));
         assert_eq!(mappings[0].origin, "tool_supplied");
         assert!(!mappings[0].verified);
+        assert_eq!(mappings[0].stale, None);
+        collect_spans(
+            &serde_json::json!({
+                "functions": [{"span": {"source_blake3": "other", "file": "src/lib.rs"}}]
+            }),
+            "",
+            "source",
+            &mut mappings,
+        );
+        assert_eq!(mappings[1].stale, Some(true));
     }
 
     #[test]
