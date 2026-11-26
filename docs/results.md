@@ -1025,6 +1025,15 @@ No LRAT certificate or Lean kernel check ran.
 The [receipt](../validation/bitvec_certificate/receipt.json) records the gate.
 This record tracks [#136](https://github.com/brittonr/compiler-lab/issues/136).
 
+### Proof milestone gate
+
+No typed concatenative core or HOL correspondence theorem ran.
+No claim composition or instruction-bound theorem ran.
+No ISA trace noninterference proof ran.
+No unbounded FIFO or ready/valid induction proof ran.
+The [receipt](../validation/proof_milestones/receipt.json) records the shared gate.
+This record tracks [#131](https://github.com/brittonr/compiler-lab/issues/131), [#132](https://github.com/brittonr/compiler-lab/issues/132), [#133](https://github.com/brittonr/compiler-lab/issues/133), [#134](https://github.com/brittonr/compiler-lab/issues/134), [#135](https://github.com/brittonr/compiler-lab/issues/135), [#137](https://github.com/brittonr/compiler-lab/issues/137), and [#138](https://github.com/brittonr/compiler-lab/issues/138).
+
 ### Matrix spacing gate
 
 No qualified TPU, CUDA, or P150 backend is available.

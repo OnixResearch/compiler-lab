@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "issue": [131, 132, 133, 134, 135, 137, 138],
+  "checks": {
+    "typed_stack": false,
+    "case_correspondence": false,
+    "claim_composition": false,
+    "instruction_bounds": false,
+    "isa_trace": false,
+    "fifo_induction": false
+  },
+  "outcome": "blocked",
+  "run": false,
+  "limitations": [
+    "No typed concatenative core or HOL correspondence theorem ran.",
+    "No claim composition or instruction-bound theorem ran.",
+    "No ISA trace noninterference proof ran.",
+    "No unbounded FIFO or ready/valid induction proof ran.",
+    "The default lanes stay unchanged."
+  ]
+}
